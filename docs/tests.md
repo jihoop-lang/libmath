@@ -22,7 +22,7 @@ Each library module is checked on its own with the default
 limits. Two additional checks load all modules together in opposite
 orders to catch name collisions and order dependencies. Those checks
 use a combined `--cubical-total` of 500,000 times the number of modules
-and a 60-second timeout. The per-declaration limit stays fixed.
+and a five-minute timeout. The per-declaration limit stays fixed.
 Joint checks such as [the reduction of six projective points](../tests/projectivelocal.jhp)
 and [the global functions calculation](../tests/projectiverecovery.jhp) use
 `--cubical-total 32000000` and a 30-second timeout.
