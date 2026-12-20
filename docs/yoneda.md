@@ -1,7 +1,7 @@
 # Categories and the Yoneda lemma
 
 A natural transformation from `Hom(−, a)` to a presheaf `P` is determined
-by what it does to the identity of `a`. The [Yoneda lemma](../lib/libmath/category/yoneda.jhp)
+by what it does to the identity of `a`. The [Yoneda lemma](../category/yoneda.jhp)
 gives an equivalence
 
 $$
@@ -11,16 +11,15 @@ $$
 
 The forward map evaluates a transformation $\alpha$ at $\mathrm{id}_a$.
 The inverse takes $u\in P(a)$ and sends each arrow $f:x\to a$ to
-$P(f)(u)$. Try [changing the wiring](https://jihoop-lang.github.io/jihoop/?example=yoneda#playground)
+$P(f)(u)$. Try [changing the wiring](https://jihoop-lang.github.io/libmath/?example=yoneda#playground)
 and watch the two lamps change places.
 
 Check the proof and run the [two-lamp example](../examples/yoneda.jhp)
 from the repository root.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/category/yoneda.jhp
-out/jihoop run examples/yoneda.jhp
+jihoop check category/yoneda.jhp
+jihoop run examples/yoneda.jhp
 ```
 
 ```text
@@ -39,7 +38,7 @@ and run `jihoop check demo.jhp`.
 
 ## Arrows and restriction
 
-[Category.{o, h}(O)](../lib/libmath/category/category.jhp) describes a category with
+[Category.{o, h}(O)](../category/category.jhp) describes a category with
 `O` in `Type.{o}` and hom-sets in `Type.{h}`. Write `Category(O)` when
 both levels are zero. The object type can have higher
 paths, and there is no requirement that isomorphisms correspond to paths
@@ -48,12 +47,12 @@ precategory.
 
 For `f : x → y` and `g : y → z`, `compose(C, x, y, z, f, g)` means
 `g ∘ f`. The paths `idThen`, `thenId` and `catAssoc` express the category
-laws in that order of arguments. [Functor](../lib/libmath/category/functor.jhp) packages
+laws in that order of arguments. [Functor](../category/functor.jhp) packages
 an object map, an arrow map and proofs that identities and composition
 are preserved. `Functor.{a, u, b, v}` takes the two levels of the source,
 then those of the target. `FunctorOn` fixes the object map first.
 
-A [presheaf](../lib/libmath/category/presheaf.jhp) assigns a set `sections(C, P, x)`
+A [presheaf](../category/presheaf.jhp) assigns a set `sections(C, P, x)`
 to each object. The third level in `Presheaf.{o, h, v}(C)` specifies the
 universe of those sets. An arrow `f : x → y` acts backwards by restriction.
 Writing this operation as `P(f)`, we have `P(g ∘ f) = P(f) ∘ P(g)`.
@@ -181,7 +180,7 @@ More generally, `yoneda(C, a, P)` takes a presheaf with values in the
 same universe as the hom-sets. See the [example for sections](geometry.md#from-basic-opens-to-a-sheaf)
 where all three levels are one.
 
-For example, take the [group category](../lib/libmath/category/groupcategory.jhp) on the
+For example, take the [group category](../category/groupcategory.jhp) on the
 integers and the additive group of the field of two elements. Signed
 parity gives a natural transformation between their representables.
 
@@ -212,5 +211,5 @@ theorem readBack(z: Int) -> Path(Bool, fst(yonedaEval(C, Z, representable(C, Bit
 The [jihoop tests](../tests/yoneda.jhp) also restrict predicates along
 this homomorphism. [CheckYoneda.agda](../tests/CheckYoneda.agda) proves
 the two inverse laws, naturality and full faithfulness independently
-in safe Cubical Agda. See [independent checks](bootstrap.md#independent-mathematical-checks)
+in safe Cubical Agda. See [independent checks](tests.md#independent-mathematical-checks)
 for the command and the limits of this comparison.

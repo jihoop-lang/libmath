@@ -2,15 +2,14 @@
 
 자연수 두 개로 만든 순서쌍에는 하나도 빠짐없이 번호를 붙일 수 있습니다.
 그렇다면 0과 1로 이루어진 모든 무한 수열에도 자연수로 번호를 붙일 수 있을까요?
-[기수 라이브러리](../../lib/libmath/cardinal.jhp)는 순서쌍을 열거하는 방법을 증명하고,
+[기수 라이브러리](../../cardinal.jhp)는 순서쌍을 열거하는 방법을 증명하고,
 무한 이진 수열의 목록을 어떻게 만들어도 그 목록에서 빠지는 수열을 구성합니다.
 
 저장소에서 [대각선 예제](../../examples/cardinal.jhp)를 실행해 보세요.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/cardinal.jhp
-out/jihoop run examples/cardinal.jhp -- 010 100 110
+jihoop check cardinal.jhp
+jihoop run examples/cardinal.jhp -- 010 100 110
 ```
 
 ```text
@@ -39,7 +38,7 @@ $$
 \operatorname{pair}(x,y) = x + \frac{(x+y)(x+y+1)}{2}
 $$
 
-[순서쌍 증명](../../lib/libmath/cardinal/pairing.jhp)은 이 식으로 매긴 번호와
+[순서쌍 증명](../../cardinal/pairing.jhp)은 이 식으로 매긴 번호와
 대각선을 따라 걸으며 얻은 순서쌍을 비교합니다. `pairUnpair`와
 `unpairPair`는 어느 방향으로 왕복하든 원래 입력으로 돌아옴을 증명합니다.
 
@@ -62,7 +61,7 @@ theorem twoLists : CountablyInfinite(cardAdd(aleph0, aleph0)) { aleph0Add }
 theorem allPairs : CountablyInfinite(cardMul(aleph0, aleph0)) { aleph0Mul }
 ```
 
-`finiteCard(n)`은 [자리가 정확히 n개인 타입](../../lib/libmath/data/slots.jhp)의
+`finiteCard(n)`은 [자리가 정확히 n개인 타입](../../data/slots.jhp)의
 크기입니다. `finiteLTAleph0(n)`은 $n<\aleph_0$을 증명합니다.
 $\aleph_0$에 유한 기수를 더하거나, 양의 유한 기수를 곱하거나, 양의 유한
 기수를 지수로 거듭제곱해도 크기가 같습니다. 지수가 0일 때는 주의해야
@@ -97,7 +96,7 @@ theorem fromSize(X: SetObject, Y: SetObject,
 어떤 전단사가 쓰였는지 잊는다는 생각은
 [호모토피 타입 이론 교재의 10.2절](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-611-ga1a258c.pdf#page=358)에서도
 살펴볼 수 있습니다. 여기서 `SetObject`는 `Type1`에 속해 `SetTrunc`에
-넣을 수 없습니다. [구현](../../lib/libmath/cardinal/basic.jhp)에서는 작은 명제를
+넣을 수 없습니다. [구현](../../cardinal/basic.jhp)에서는 작은 명제를
 값으로 갖는 모든 질문에 대해 집합이 주는 답을 기록합니다. 그중 하나가
 어떤 집합과 `X` 사이에 동치가 존재하는지 묻는 질문입니다. `fromSize`의
 증명은 바로 이 질문을 이용합니다. `Cardinal`은 `Type2`에 속하며
@@ -202,12 +201,12 @@ $\mathfrak c^2=\mathfrak c$와 $\mathfrak c^{\aleph_0}=\mathfrak c$를
 
 [하르톡스 정리](https://people.maths.ox.ac.uk/bays/teaching/b1set/B1.2.pdf#page=30)에서
 찾는 것은 주어진 집합으로 가는 단사가 없는 최소 순서수입니다.
-[정렬 코드](../../lib/libmath/cardinal/ordercode.jhp)는 소속 여부를 판정할 수 있는
+[정렬 코드](../../cardinal/ordercode.jhp)는 소속 여부를 판정할 수 있는
 부분집합 위의 정렬 순서를 나타냅니다. 양방향으로 순서를 보존하는 엄격한
 증가 함수가 있으면 두 코드를 몫에서 동일시합니다. 이 몫에서 원래 집합으로
 가는 단사가 있다면, 각 원소 앞의 시작 구간을 이용해 몫의 정렬 순서에서 자기
 자신으로 가면서 치역에 엄격한 상계가 있는 증가 함수를 얻게 됩니다.
-[하르톡스 증명](../../lib/libmath/cardinal/hartogs.jhp)은 이게 불가능함을 보이고
+[하르톡스 증명](../../cardinal/hartogs.jhp)은 이게 불가능함을 보이고
 최소성까지 증명합니다.
 
 `ExcludedMiddle`은 작은 명제에 대한 배중률입니다. 이 가정 아래
@@ -256,7 +255,7 @@ theorem nextPower(n: Nat) -> Path(Cardinal, beth(n), beth(suc(n))) -> Empty {
 받는 함수를 순서쌍 위의 함수로 바꿉니다. `cardPowMonoExponent`는 단사를
 따라 함수를 확장할 때 밑이 양수라는 증명과 배중률을 사용합니다.
 
-배중률을 주면 [슈뢰더–베른슈타인 증명](../../lib/libmath/cardinal/bernstein.jhp)이
+배중률을 주면 [슈뢰더–베른슈타인 증명](../../cardinal/bernstein.jhp)이
 양방향의 단사로 동치를 만듭니다.
 [마르틴 에스카르도의 논법](https://homotopytypetheory.org/2020/01/26/the-cantor-schroder-bernstein-theorem-for-%E2%88%9E-groupoids/)을
 이용해 어느 점에 정방향 단사를 적용하고 어느 점에서 반대 방향 단사를
@@ -264,7 +263,7 @@ theorem nextPower(n: Nat) -> Path(Cardinal, beth(n), beth(suc(n))) -> Empty {
 
 정렬 가능한 두 무한 기수의 합과 곱은 둘 중 큰 기수와 같습니다.
 `infiniteAddMax`와 `infiniteMulMax`가 이 두 등식을 증명합니다.
-[제곱 법칙](../../lib/libmath/cardinal/square.jhp)의 핵심은 순서쌍에서 더 큰
+[제곱 법칙](../../cardinal/square.jhp)의 핵심은 순서쌍에서 더 큰
 좌표를 먼저 비교하고, 그 값이 같으면 사전식으로 비교하는 것입니다.
 
 ```jihoop check
@@ -335,7 +334,7 @@ $$
 단사들과 단계 번호를 곱해도 커지지 않는 상계가 이미 있다면
 `bethOmegaBound`를 바로 쓸 수 있습니다.
 
-[쾨니히의 대각선 논법](../../lib/libmath/cardinal/koenig.jhp)은 각 좌표에서
+[쾨니히의 대각선 논법](../../cardinal/koenig.jhp)은 각 좌표에서
 함수의 상에 속하지 않는 값을 찾는 방법을 받습니다. 좌표 $n$에서
 번호가 $n$인 모든 행을 피하면 전체 표에 없는 수열 하나를 얻게 됩니다.
 베트 극한에서는 바로 다음 단계의 이진 술어를 이용해 빠진 값을 구성합니다.
@@ -440,14 +439,14 @@ $1$만큼 나아가면 지수는 $\omega+1$이 됩니다. 이 연산들을 유�
 
 | 모듈 | 제공하는 내용 |
 | --- | --- |
-| [basic.jhp](../../lib/libmath/cardinal/basic.jhp), [order.jhp](../../lib/libmath/cardinal/order.jhp) | 기수, 동등성과 비교 |
-| [laws.jhp](../../lib/libmath/cardinal/laws.jhp), [power.jhp](../../lib/libmath/cardinal/power.jhp), [exponent.jhp](../../lib/libmath/cardinal/exponent.jhp) | 산술과 단조성 |
-| [finitearithmetic.jhp](../../lib/libmath/cardinal/finitearithmetic.jhp), [infinity.jhp](../../lib/libmath/cardinal/infinity.jhp) | 유한 기수의 산술, 비둘기집 원리와 첫 무한 기수 |
-| [countable.jhp](../../lib/libmath/cardinal/countable.jhp), [sequences.jhp](../../lib/libmath/cardinal/sequences.jhp) | 가산성, 칸토어 공간과 베르 공간 |
-| [successor.jhp](../../lib/libmath/cardinal/successor.jhp), [maximum.jhp](../../lib/libmath/cardinal/maximum.jhp) | 따름기수, 비교, 무한 기수의 산술 |
-| [growth.jhp](../../lib/libmath/cardinal/growth.jhp), [hypothesis.jhp](../../lib/libmath/cardinal/hypothesis.jhp) | 알레프와 베트 계열, 연속체 가설과 일반화 연속체 가설 |
-| [stronglimit.jhp](../../lib/libmath/cardinal/stronglimit.jhp) | 공종 수열, 극한 기수와 강극한 기수 |
-| [hierarchy.jhp](../../lib/libmath/cardinal/hierarchy.jhp), [orderedkoenig.jhp](../../lib/libmath/cardinal/orderedkoenig.jhp) | 반복 극한과 상계, 쾨니히 부등식 |
+| [basic.jhp](../../cardinal/basic.jhp), [order.jhp](../../cardinal/order.jhp) | 기수, 동등성과 비교 |
+| [laws.jhp](../../cardinal/laws.jhp), [power.jhp](../../cardinal/power.jhp), [exponent.jhp](../../cardinal/exponent.jhp) | 산술과 단조성 |
+| [finitearithmetic.jhp](../../cardinal/finitearithmetic.jhp), [infinity.jhp](../../cardinal/infinity.jhp) | 유한 기수의 산술, 비둘기집 원리와 첫 무한 기수 |
+| [countable.jhp](../../cardinal/countable.jhp), [sequences.jhp](../../cardinal/sequences.jhp) | 가산성, 칸토어 공간과 베르 공간 |
+| [successor.jhp](../../cardinal/successor.jhp), [maximum.jhp](../../cardinal/maximum.jhp) | 따름기수, 비교, 무한 기수의 산술 |
+| [growth.jhp](../../cardinal/growth.jhp), [hypothesis.jhp](../../cardinal/hypothesis.jhp) | 알레프와 베트 계열, 연속체 가설과 일반화 연속체 가설 |
+| [stronglimit.jhp](../../cardinal/stronglimit.jhp) | 공종 수열, 극한 기수와 강극한 기수 |
+| [hierarchy.jhp](../../cardinal/hierarchy.jhp), [orderedkoenig.jhp](../../cardinal/orderedkoenig.jhp) | 반복 극한과 상계, 쾨니히 부등식 |
 
 [사용 예제](../../tests/cardinal.jhp)는 라이브러리가 제공하는 연산으로 증명을
 작성합니다. [유한 계산 테스트](../../tests/cardinal.jhps)는 별도로 대각선을 따라가며
@@ -457,4 +456,4 @@ $1$만큼 나아가면 지수는 $\omega+1$이 됩니다. 이 연산들을 유�
 논법을 독립적으로 확인합니다. [하르톡스 검증](../../tests/CheckHartogs.agda)은
 정렬 코드의 몫 위에서 귀납법이 성립하고, 몫 자체와 그 모든 시작 구간을
 같은 코드족으로 나타내면 모순이 생김을 보입니다. 실행 방법은
-[부트스트랩과 테스트](bootstrap.md)를 참고하세요.
+[증명과 테스트](tests.md)를 참고하세요.

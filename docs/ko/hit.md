@@ -6,12 +6,12 @@
 확인합니다. 인덱스가 변하거나 여러 타입이 서로를 재귀적으로 쓰는 타입족은
 [상호 귀납과 인덱스가 있는 타입족](families.md)을 참고하세요.
 
-저장소에서 `./dev`로 빌드합니다. 다음 명령은 라이브러리를 검사하고 프로그램 두 개를 실행합니다.
+libmath 저장소에서 라이브러리를 검사하고 프로그램 두 개를 실행하세요.
 
 ```sh
-out/jihoop check lib/libmath/hit.jhp
-out/jihoop run examples/circle.jhp
-out/jihoop run examples/winding.jhp
+jihoop check hit.jhp
+jihoop run examples/circle.jhp
+jihoop run examples/winding.jhp
 ```
 
 첫 프로그램은 원을 두 바퀴 돌면서 `true`, `false`, `true`를 출력합니다. 두 번째는
@@ -19,31 +19,10 @@ out/jihoop run examples/winding.jhp
 
 ## 원 정의하기
 
-각 예제를 `demo.jhp`로 따로 저장하고 `jihoop check demo.jhp`를 실행하세요.
-
-```jihoop check
-hit Circle {
-    base: Circle
-    loop: Path(Circle, base, base)
-}
-
-def reverse(x: Circle) -> Circle {
-    match x { base => base, loop(i) => loop(~i) }
-}
-
-theorem reverseTwice(x: Circle) -> Path(Circle, reverse(reverse(x)), x) {
-    match x { base => refl, loop(_) => refl }
-}
-```
-
-`loop(i0)`과 `loop(i1)`은 모두 `base`로 줄어듭니다. 차원 `i`가 자유 변수일 때는 항
-`loop(i)`에 방향이 남습니다. `reverseTwice`의 루프 분기에서는 차원 반전 두 번이
-서로 상쇄됩니다.
-
-의존 매칭에서는 기대 결과가 매칭 대상 변수를 참조할 수 있습니다. 검사기는 각
-생성자에 맞게 결과를 특수화하고 본문을 검사합니다. 뒤에 오는 인자가 그 변수에
-의존한다면 매칭 전에 그 인자들을 결과 함수 안으로 옮기세요. 의존 제거 원리는
-[circleInd](../../lib/libmath/topology/circle.jhp)를 참고하세요.
+[커널의 원 정의](https://jihoop-lang.github.io/jihoop/docs/ko/hit/#원-정의하기)에서 점과 루프를 먼저 살펴보세요.
+libmath의 [circle.jhp](../../topology/circle.jhp)는 `base`와 `loop`뿐 아니라
+의존 소거 원리 `circleInd`도 제공합니다. 이를 이용하면 원 위의 점에 따라
+결과 타입이 달라지는 함수를 만들 수 있습니다.
 
 ## 감김수
 
@@ -56,8 +35,8 @@ $$
 
 원 위의 타입족은 루프에 동치를 대응시킬 수 있습니다.
 [이중 덮개](../../examples/circle.jhp)는 불 값의 부정을 씁니다.
-[정수 덮개](../../lib/libmath/topology/winding.jhp)는 `ua`를 사용해
-[부호 있는 정수](../../lib/libmath/data/integer.jhp) 위에서 다음 정수로 가는 동치를
+[정수 덮개](../../topology/winding.jhp)는 `ua`를 사용해
+[부호 있는 정수](../../data/integer.jhp) 위에서 다음 정수로 가는 동치를
 대응시킵니다. 루프를 앞으로 따라가면 1을 더하고 뒤로 따라가면 1을 뺍니다.
 
 ```jihoop check
@@ -118,14 +97,14 @@ def first(t: Torus) -> Circle {
 }
 ```
 
-[선언](../../lib/libmath/topology/torus.jhp)에서 `tile`의 타입은
+[선언](../../topology/torus.jhp)에서 `tile`의 타입은
 `PathP(path i => Path(Torus, lon(i), lon(i)), lat, lat)`입니다. `i`를 어느 끝에
 고정해도 `lat(j)`를 얻습니다. `j`를 고정하면 `lon(i)`를 얻습니다. 마지막 경우에
 `loop(j)`를 반환해 보세요. 네 꼭짓점은 여전히 `base`로 가지만 열린 변에서 일치하지
 않아 검사기가 이 사상을 거부합니다. `torusEquiv`는 두 원의 곱과 동치임을 증명하고
 `torusPath`는 이 동치를 타입 사이의 경로로 바꿉니다.
 
-[2차원 구면](../../lib/libmath/topology/sphere.jhp)은 네 변이 모두 상수인 정사각형의
+[2차원 구면](../../topology/sphere.jhp)은 네 변이 모두 상수인 정사각형의
 예입니다. [두 기본군](algebra.md#기점이-있는-임의의-타입의-기본군)을 비교하면
 토러스에서는 ℤ × ℤ를, 구면에서는 자명군을 얻습니다.
 
@@ -156,9 +135,9 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
 반환해야 합니다. `B`가 명제라는 증명이 이 경로를 줍니다. 양쪽 끝에서 `u`만
 반환하면 두 번째 조건을 놓치게 됩니다.
 
-의존 버전은 [명제 절단](../../lib/libmath/foundations/truncation.jhp), 자오선의
-타입족은 [현수](../../lib/libmath/foundations/suspension.jhp), 스팬의 사상에 따라
-끝점이 달라지는 경우는 [푸시아웃](../../lib/libmath/foundations/pushout.jhp)을
+의존 버전은 [명제 절단](../../foundations/truncation.jhp), 자오선의
+타입족은 [현수](../../foundations/suspension.jhp), 스팬의 사상에 따라
+끝점이 달라지는 경우는 [푸시아웃](../../foundations/pushout.jhp)을
 참고하세요. [두 원 붙이기](eight.md#실제-원-두-개-붙이기)에서는 푸시아웃으로 8자
 공간을 복원하고 그 기본군을 계산합니다.
 
@@ -177,13 +156,13 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
   필드를 바인딩한 뒤 경로 한 겹마다 차원을 하나씩 바인딩합니다. 쓰지 않는
   바인더에는 `_`를 씁니다. 빈 매칭이나 첫 메서드가 재귀적인 경우에는 기대 결과
   타입이나 `return` 절이 필요합니다.
-- [제거](../../compiler/cubical/eliminate.jhp)는 열린 셀과 동질 상자에서
+- [제거](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/eliminate.jhp)는 열린 셀과 동질 상자에서
   계산됩니다. 재귀자는 밑면과 옆면에 사상을 적용한 뒤 고정된 목표 타입에서
   `hcomp`를 만듭니다. 의존 제거자는 원래의 채움 항을 따라 동기 안에서 `comp`를
   씁니다. 매칭을 검사할 때 이 선택을 기록합니다. 기존 의존 제거자의 동기를 상수로
   특수화해도 `comp` 규칙은 유지됩니다. 두 특수화 순서와 합성 경로를 면에 쓰는
   정육면체는 [경로 필드 테스트](../../tests/pathfields.jhp)를 참고하세요.
-- [합성](../../compiler/cubical/hitbox.jhp)은 매개변수의 변화를 따라 의존 관계
+- [합성](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/hitbox.jhp)은 매개변수의 변화를 따라 의존 관계
   순으로 필드를 옮깁니다. 계산한 끝점이 들어간 면에는 보정용 상자가 필요할 수
   있습니다. 규칙은
   [Coquand, Huber와 Mörtberg의 논문 3.2~3.4절](https://arxiv.org/abs/1802.01170)을
@@ -192,7 +171,7 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
 - 컴파일러는 논리 영역에서만 고차 귀납 타입을 허용합니다. 내부 고차 계산이
   정규화되면 일반 코드에서 불 값이나 페이로드가 없는 합 타입을 다루는 검사된
   정의를 호출할 수 있습니다.
-  [큐비컬 검사기의 한도와 신뢰 가정](cubical.md#적용-범위와-신뢰)이 적용됩니다.
+  [큐비컬 검사기의 한도와 신뢰 가정](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰)이 적용됩니다.
 
 ## 독립 검증
 

@@ -5,7 +5,7 @@ $xy=0$의 해를 아주 조금 움직여 보면 교점에서 특별한 일이 �
 원소가 두 개인 체에서 [예제](../../examples/node.jhp)를 실행해 봅시다.
 
 ```sh
-out/jihoop run examples/node.jhp
+jihoop run examples/node.jhp
 ```
 
 ```text
@@ -56,14 +56,14 @@ theorem horizontal : Equiv(Tangent(true, false, refl), Bool) {
 }
 ```
 
-[`nodeaxes.jhp`](../../lib/libmath/differential/nodeaxes.jhp)에서는
+[`nodeaxes.jhp`](../../differential/nodeaxes.jhp)에서는
 임의의 가환환과 임의의 가군을 써서 움직임을 나타낼 수 있습니다.
 일반 환에서 원점 밖의 축에 대해 위 계산을 적용하려면 0이 아닌 좌표가
 **가역원**이어야 합니다.
 
 ## 다항식 계산
 
-[`@libmath/polynomial.jhp`](../../lib/libmath/polynomial.jhp)의
+[`@libmath/polynomial.jhp`](../../polynomial.jhp)의
 `Polynomial(R, K, X)`는 `X`의 원소를 변수로 갖는 자유 가환 대수입니다.
 `K : CommRing(R)`는 `R`의 연산과 그 법칙을 담고 있습니다.
 변수가 하나라면 `Univariate(K)`와 `polyT(K)`를 쓰세요.
@@ -113,7 +113,7 @@ theorem atPoint : Path(Bool, polyEval[Bool, Bool](f2CommRing, Bool, f2CommRing,
 
 `polyUniversal`과 `polyDerivations`는 변수의 타입에 제약을 두지 않습니다.
 여러 방정식으로 몫환을 만들 때는 방정식들과 이들이 아이디얼을 생성한다는
-증명을 함께 줍니다. [`quotientJacobian`](../../lib/libmath/differential/jacobiankernel.jhp)은
+증명을 함께 줍니다. [`quotientJacobian`](../../differential/jacobiankernel.jhp)은
 몫환 위의 가군에 값을 갖는 미분을 야코비 행렬의 핵에 속하는 벡터와
 대응시킵니다. [방정식 두 개를 쓴 테스트](../../tests/jacobian.jhp)에서 두
 생성원이 주는 조건을 확인할 수 있습니다.
@@ -144,7 +144,7 @@ theorem factor[R: Type, A: Type, M: Type](K: CommRing(R), C: CommRing(A),
 ```
 
 두 번째 증명은 선형으로 확장한 사상을 생성원에 적용해 값을 계산합니다.
-[`kahlerEquiv`](../../lib/libmath/differential/represent.jhp)는 유일성까지
+[`kahlerEquiv`](../../differential/represent.jhp)는 유일성까지
 보입니다. 미분 가군에서 출발하는 선형 사상과 상대 미분을 일대일로
 대응시킵니다.
 
@@ -163,7 +163,7 @@ theorem classify[R: Type, A: Type, M: Type](K: CommRing(R), C: CommRing(A),
 
 두 가지 오른쪽 완전열로 방정식을 추가할 때 미분 가군이 어떻게 바뀌는지
 설명할 수 있습니다. $R\to A\to B$에 대한
-[`transitivityExact`](../../lib/libmath/differential/transitivity.jhp)에서
+[`transitivityExact`](../../differential/transitivity.jhp)에서
 중간 환에서 온 미분은 마지막 가군에서 0이 됩니다.
 
 $$
@@ -171,7 +171,7 @@ B\otimes_A\Omega^1_{A/R}\longrightarrow\Omega^1_{B/R}
 \longrightarrow\Omega^1_{B/A}\longrightarrow 0.
 $$
 
-$B=A/I$일 때 [`conormalExact`](../../lib/libmath/differential/conormal.jhp)는
+$B=A/I$일 때 [`conormalExact`](../../differential/conormal.jhp)는
 방정식의 미분을 기록합니다. 첫 화살표는 관계식 $f$의 동치류를
 $1\otimes df$로 보냅니다.
 
@@ -181,17 +181,17 @@ I/I^2\longrightarrow B\otimes_A\Omega^1_{A/R}
 $$
 
 두 정리 모두 첫 화살표의 단사성을 가정하지 않습니다.
-[`BaseChange`](../../lib/libmath/algebra/extension.jhp)가 스칼라 확장을 구현합니다.
-`transitivityIso`와 [`conormalIso`](../../lib/libmath/differential/conormaliso.jhp)는
+[`BaseChange`](../../algebra/extension.jhp)가 스칼라 확장을 구현합니다.
+`transitivityIso`와 [`conormalIso`](../../differential/conormaliso.jhp)는
 각각의 여핵과 마지막 가군 사이의 동형을 줍니다.
 
 | 질문 | 시작할 곳 |
 | --- | --- |
-| 미분을 써서 제곱이 0인 아이디얼을 가진 확장으로 사상을 어떻게 들어 올릴까요? | [`derivationLifts`](../../lib/libmath/differential/sections.jhp) |
-| 한 점의 여접 가군은 어떻게 구할까요? | [`pointCotangentIso`](../../lib/libmath/differential/pointfiber.jhp)가 미분 가군의 섬유를 그 점에서 사라지는 함수의 아이디얼을 제곱으로 나눈 몫과 대응시킵니다 |
-| 접벡터는 여접 가군과 어떻게 연결될까요? | [`pointTangentEquiv`와 `pointLiftEquiv`](../../lib/libmath/differential/pointtangent.jhp) |
-| 분모를 가역원으로 만들면 어떻게 될까요? | [`localizationForms`, `awayForms`와 `stalkForms`](../../lib/libmath/differential/locforms.jhp)가 국소화와 스칼라 확장을 비교합니다 |
-| 열린집합에 제한한 뒤 미분해도 될까요? | [`deriveRestriction`](../../lib/libmath/differential/regular.jhp)이 스펙트럼 위 정칙함수에 대해 증명합니다 |
+| 미분을 써서 제곱이 0인 아이디얼을 가진 확장으로 사상을 어떻게 들어 올릴까요? | [`derivationLifts`](../../differential/sections.jhp) |
+| 한 점의 여접 가군은 어떻게 구할까요? | [`pointCotangentIso`](../../differential/pointfiber.jhp)가 미분 가군의 섬유를 그 점에서 사라지는 함수의 아이디얼을 제곱으로 나눈 몫과 대응시킵니다 |
+| 접벡터는 여접 가군과 어떻게 연결될까요? | [`pointTangentEquiv`와 `pointLiftEquiv`](../../differential/pointtangent.jhp) |
+| 분모를 가역원으로 만들면 어떻게 될까요? | [`localizationForms`, `awayForms`와 `stalkForms`](../../differential/locforms.jhp)가 국소화와 스칼라 확장을 비교합니다 |
+| 열린집합에 제한한 뒤 미분해도 될까요? | [`deriveRestriction`](../../differential/regular.jhp)이 스펙트럼 위 정칙함수에 대해 증명합니다 |
 
 이제 미분을 여러 개 결합해 [고차 미분형식과 드람 코호몰로지](derham.md)를
 만들 수 있습니다. 분해를 사용한 관련 계산은 [유도 대수기하학](derived.md)에서 다룹니다.

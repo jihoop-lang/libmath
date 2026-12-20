@@ -1,14 +1,15 @@
 # 중첩 재귀
 
 다분기 트리의 각 노드에는 라벨과 자식 리스트가 있습니다. 이 리스트도 평범한
-[사용자 정의 타입](../../lib/libmath/data/list.jhp)입니다. 트리 라벨의 타입을 바꾸면
+[사용자 정의 타입](../../data/list.jhp)입니다. 트리 라벨의 타입을 바꾸면
 자식 리스트의 원소 타입도 달라집니다.
 
+접기의 문법은 [커널의 중첩 재귀](https://jihoop-lang.github.io/jihoop/docs/ko/nested/)에서 설명합니다.
+
 ```sh
-./dev
-out/jihoop check lib/libmath/data/rose.jhp
-out/jihoop run examples/rose.jhp
-out/jihoop run examples/rose.jhp -- odd
+jihoop check data/rose.jhp
+jihoop run examples/rose.jhp
+jihoop run examples/rose.jhp -- odd
 ```
 
 [예제](../../examples/rose.jhp)는 참인 라벨 수를 2로 나눈 나머지를 계산합니다.
@@ -79,7 +80,7 @@ theorem sizePair(x: Bool, y: Bool) -> Path(Nat,
 
 ## 의존 귀납법
 
-[roseMap](../../lib/libmath/data/rose.jhp)은 트리의 모든 라벨에 함수를 적용합니다.
+[roseMap](../../data/rose.jhp)은 트리의 모든 라벨에 함수를 적용합니다.
 짝을 이루는 `rosesMap`은 같은 귀납법을 리스트에서 시작합니다. 항등함수를 적용하면
 모든 트리가 그대로임을 증명하려면 두 타입 모두에 대한 법칙을 적습니다.
 
@@ -128,15 +129,15 @@ theorem step(m: Nat, n: Nat) -> Path(Nat, ack(suc(m), suc(n)), ack(m, ack(suc(m)
 }
 ```
 
-[ackermann.jhp](../../lib/libmath/data/ackermann.jhp)는 정의에 쓰이는 세 방정식과
+[ackermann.jhp](../../data/ackermann.jhp)는 정의에 쓰이는 세 방정식과
 `A(3,n) + 3 = 2^(n+3)`까지의 닫힌 형태의 공식을 증명합니다. 정리는 임의의 `n`에
 대해 성립합니다. 구체적인 단항 표기 수를 계산하려면 여전히 공간이 필요합니다.
 검사기는 `A(3,4)`를 125로 줄일 수 있지만 `A(3,5)`는
-[정규형 깊이 한도](cubical.md#적용-범위와-신뢰)를 넘습니다.
+[정규형 깊이 한도](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰)를 넘습니다.
 
 ## 적용 범위와 검사
 
-- [검사기](../../compiler/cubical/nested.jhp)는 컨테이너의 매개변수를 대입하기
+- [검사기](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/nested.jhp)는 컨테이너의 매개변수를 대입하기
   전에 정규화한 생성자 타입을 조사합니다. 재귀를 담는 각 매개변수의 타입은
   `Type`이어야 하며, 필드 전체 또는 컨테이너의 재귀 호출에서 변하지 않는
   매개변수로 나타날 수 있습니다. `Consumer(A)`에 `A -> Bool` 같은 필드가 있으면
@@ -160,5 +161,5 @@ theorem step(m: Nat, n: Nat) -> Path(Nat, ack(suc(m), suc(n)), ack(m, ack(suc(m)
 [CheckRose.agda](../../tests/CheckRose.agda)에는 항등 및 합성 증명과 경로 생성자를
 쓰는 예제를 옮겼습니다. [CheckAckermann.agda](../../tests/CheckAckermann.agda)는
 세 방정식과 1행부터 3행까지를 검사합니다. 둘 다
-[`./dev test --agda`](bootstrap.md#독립적인-수학-검증)로 실행하세요. 이 독립
+[`./dev test --agda`](tests.md#독립적인-수학-검증)로 실행하세요. 이 독립
 검증에서도 jihoop 검사기 구현은 신뢰해야 하는 부분으로 남습니다.

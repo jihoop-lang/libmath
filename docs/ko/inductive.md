@@ -5,10 +5,9 @@
 타입의 공역은 확장한 문맥에서 유효해야 합니다.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/inductive.jhp
-out/jihoop run examples/context.jhp
-out/jihoop run examples/context.jhp -- x
+jihoop check inductive.jhp
+jihoop run examples/context.jhp
+jihoop run examples/context.jhp -- x
 ```
 
 [예제](../../examples/context.jhp)는 입력에 따라 비트나 함수를 선택하는 타입이
@@ -19,28 +18,9 @@ out/jihoop run examples/context.jhp -- x
 
 ## 문맥과 타입 만들기
 
-```jihoop check
-mutual {
-    hit Ctx {
-        empty: Ctx
-        extend(g: Ctx, a: Ty(g)): Ctx
-    }
-    hit Ty : Ctx -> Type {
-        bit(g: Ctx): Ty(g)
-        pi(g: Ctx, a: Ty(g), b: Ty(extend(g, a))): Ty(g)
-    }
-}
-
-def booleanFunction : Ty(empty) {
-    pi(empty, bit(empty), bit(extend(empty, bit(empty))))
-}
-```
-
-의존하는 순서에 맞춰 타입 형성자를 선언하세요. `Ty`의 헤더에서는 `Ctx`를 쓸 수
-있습니다. 생성자는 두 타입족을 모두 참조할 수 있습니다. 검사기는 `pi`에서 `b`의
-인덱스를 검사할 때 `extend`의 메서드를 쓸 수 있도록 생성자 순서를 정합니다.
-`booleanFunction`의 마지막 인자를 `bit(empty)`로 바꾸면 바인딩 하나가 모자라 타입
-오류가 납니다.
+[커널의 문맥 예제](https://jihoop-lang.github.io/jihoop/docs/ko/inductive/#문맥과-타입-만들기)에서 `Ctx`와 `Ty`를 함께 정의합니다.
+[context.jhp](../../data/context.jhp)는 여기에 항의 타입족 `Tm`을 더합니다.
+세 타입족은 같은 문맥을 공유합니다.
 
 ## 인덱스 해석하기
 
@@ -57,11 +37,11 @@ theorem functionMeaning(g: Ctx, a: Ty(g), b: Ty(extend(g, a)), env: Env(g))
     -> Path(Type, El(piTy(g, a, b), env), (x: El(a, env)) -> El(b, (env, x))) { refl }
 ```
 
-[context.jhp](../../lib/libmath/data/context.jhp)는 문맥 `g`에서 타입이 `a`인 항을
+[context.jhp](../../data/context.jhp)는 문맥 `g`에서 타입이 `a`인 항을
 위해 세 번째 타입족 `Tm(g, a)`를 추가합니다. 불 값, 의존 함수, 약화와 명시적
 치환이 있는 작은 대상 언어입니다. 세 해석에 모두 같은 동시 귀납법을 씁니다.
 
-빈 환경은 [단위 타입](../../lib/libmath/foundations/unit.jhp)입니다. `EnvUnit`과
+빈 환경은 [단위 타입](../../foundations/unit.jhp)입니다. `EnvUnit`과
 `startEnv`는 각각 `One`과 `star`의 투명한 별칭입니다. 매개변수가 없는 `def`의
 본문이 귀납 타입이나 생성자의 이름을 직접 가리키면 반환 절이나 패턴에서도 별칭으로
 쓸 수 있습니다. 모든 경우를 다뤘는지 검사할 때 원래 이름과 별칭은 같은 분기로
@@ -78,40 +58,12 @@ theorem functionMeaning(g: Ctx, a: Ty(g), b: Ty(extend(g, a)), env: Env(g))
 생성자 메서드에서 `with`는 평소처럼 재귀 필드마다 결과 하나를 바인딩합니다. 뒤쪽
 필드의 결과는 앞쪽 결과를 쓸 수 있습니다.
 
-다음은 두 타입족의 해석 전체입니다. `arrow`에서 결과 `B`는 `A`의 값으로 확장한
-환경을 받습니다. 이 정의역은 공역의 인덱스에서 `snoc` 메서드로 계산합니다.
-
-```jihoop check
-hit One { star: One }
-mutual {
-    hit Con {
-        nil: Con
-        snoc(g: Con, a: T(g)): Con
-    }
-    hit T : Con -> Type {
-        boolean(g: Con): T(g)
-        arrow(g: Con, a: T(g), b: T(snoc(g, a))): T(g)
-    }
-}
-
-def environments(g: Con) -> Type {
-    match g return { Con(_) => Type, T(_, _) with (E) => E -> Type } {
-        nil => One
-        snoc(_, _) with (E, A) => Sigma(env: E, A(env))
-        boolean(_) => fn _ => Bool
-        arrow(_, _, _) with (_, A, B) => fn env => (x: A(env)) -> B((env, x))
-    }
-}
-
-theorem oneBit : Path(Type, environments(snoc(nil, boolean(nil))), Sigma(env: One, Bool)) {
-    refl
-}
-```
+두 타입족만으로 환경을 만드는 예제는 [커널의 인덱스 해석](https://jihoop-lang.github.io/jihoop/docs/ko/inductive/#인덱스-해석하기)을 참고하세요.
 
 ## 고차 셀
 
 인덱스 타입의 경로는 올의 해석을 바꿀 수 있습니다.
-[world.jhp](../../lib/libmath/topology/world.jhp)의 `spin`은 `hub`에서의 루프이고 그
+[world.jhp](../../topology/world.jhp)의 `spin`은 `hub`에서의 루프이고 그
 상은 `ua(colorSwap)`입니다. 타입 `State(w)`의 인덱스는 지금 만들고 있는
 세계입니다. 한편 생성자 `shift(w, s)`는 상태를 사용합니다.
 
@@ -128,7 +80,7 @@ theorem higherIndex(w: World, s: State(w))
 }
 ```
 
-[인덱스 강제 변환 규칙](../../compiler/cubical/index.jhp)은 동기를 따라 기저의
+[인덱스 강제 변환 규칙](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/index.jhp)은 동기를 따라 기저의
 결과를 운반합니다. 동기는 각 위치에서 그 위치의 인덱스의 상을 봅니다. 이
 예제에서는 그 계산으로 두 값이 맞바뀝니다.
 
@@ -145,10 +97,10 @@ theorem higherIndex(w: World, s: State(w))
   인덱스에는 [인덱스가 있는 타입족 규칙](families.md)을 그대로 적용합니다.
   [중첩 필드](nested.md)도 해당 범위 안에서 지원합니다.
 - 제거 규칙은 다른 타입족의 메서드와 고차 셀의 경계를 포함해 모든 메서드를
-  검사합니다. 통상적인 [정규화 한도](cubical.md#적용-범위와-신뢰)가 적용됩니다.
+  검사합니다. 통상적인 [정규화 한도](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰)가 적용됩니다.
   임의의 상호 재귀 정의를 지원하지는 않습니다.
 - [CheckInductive.agda](../../tests/CheckInductive.agda)는 두 예제를 독립적으로
-  옮긴 파일입니다. [`./dev test --agda`](bootstrap.md#독립적인-수학-검증)로
+  옮긴 파일입니다. [`./dev test --agda`](tests.md#독립적인-수학-검증)로
   실행하세요. 해석의 적용 규칙은 두 시스템 모두 반사성으로 증명됩니다. Cubical
   Agda 2.8.0에서는 임의의 상태를 운반할 때 중립 항으로 남을 수 있습니다.
   번역에서는 루프의 앞부분을 따라가서 얻은 유니밸런스 위의 경로를 사영해

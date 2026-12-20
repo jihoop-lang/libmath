@@ -20,7 +20,7 @@ $f$가 사라집니다.
 이 방향과 $V(I)=V(\sqrt I)$는 구성적으로 증명합니다.
 작은 타입에 값을 갖는 아이디얼에 대해 역방향을 증명할 때는 작은
 명제의 배중률과 **$A$의 원소들에 대한 정렬 순서**를 받습니다.
-[분리 정리](../../lib/libmath/descent/separation.jhp)는 $f$의 거듭제곱을
+[분리 정리](../../descent/separation.jhp)는 $f$의 거듭제곱을
 하나도 포함하지 않는 아이디얼을 같은 성질의 소아이디얼로 확장합니다.
 그 여집합인 소필터는 $D(f)$와 $V(I)$에 모두 속하는 점이 됩니다.
 
@@ -37,13 +37,13 @@ theorem zeros[A: Type](C: CommRing(A), em: ExcludedMiddle, w: WellOrder(A),
 ## 전역 함수와 기본 열린집합
 
 단면 $s$를 고정합니다. 환의 원소 $r$ 중에서 $rs$가 환의 원소로 표현되는
-것들을 모으면 아이디얼이 됩니다. [분모를 모으는 논증](../../lib/libmath/affine/recovery.jhp)으로
+것들을 모으면 아이디얼이 됩니다. [분모를 모으는 논증](../../affine/recovery.jhp)으로
 이 아이디얼이 모든 점의 소필터와 만남을 보입니다. $f=1$에 위 조건을
 적용하면 아이디얼에 $1$이 들어가므로 $s$ 자체가 환의 원소에서 옵니다.
 소멸자를 이용하면 이 원소가 유일하다는 것도 알 수 있습니다.
 
 여기서는 아이디얼 소속 조건에 `Type1`에 사는 단면들의 등식이 들어갑니다.
-[`RadicalDetection(C)`](../../lib/libmath/affine/radical.jhp)는 이런 큰 술어도
+[`RadicalDetection(C)`](../../affine/radical.jhp)는 이런 큰 술어도
 다룹니다. 거듭제곱의 존재는 명제를 증명할 때만 사용합니다.
 `orderedRadicalDetection`은 앞서 쓴 두 가정에 `PropositionalResizing`을
 더해 이 원리를 증명합니다. 이 가정은 `Type1`의 명제를 동치인 작은 명제로
@@ -65,9 +65,9 @@ def onBasic[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A) ->
 ```
 
 두 번째 동치는 $A[1/f]$와 $\Gamma(D(f),\mathcal O)$를 동일시합니다.
-[제한 사상](../../lib/libmath/affine/principalrestriction.jhp)은 항등과 합성을
+[제한 사상](../../affine/principalrestriction.jhp)은 항등과 합성을
 보존합니다. $D(fg)\subseteq D(f)$에서 분수가 $a/f^n\mapsto ag^n/(fg)^n$으로
-바뀐다는 식은 별도 가정 없이 [단면에서 직접](../../lib/libmath/affine/principalproduct.jhp)
+바뀐다는 식은 별도 가정 없이 [단면에서 직접](../../affine/principalproduct.jhp)
 증명됩니다.
 
 ## 사상의 방향이 바뀌는 이유
@@ -89,10 +89,10 @@ def readMaps[A: Type, B: Type](C: CommRing(A), D: CommRing(B), c: RecoversGlobal
 }
 ```
 
-양쪽 모두에서 좌표를 복원할 수 있으면 [`affineMapIsoCriterion`](../../lib/libmath/affine/mapsiso.jhp)으로
+양쪽 모두에서 좌표를 복원할 수 있으면 [`affineMapIsoCriterion`](../../affine/mapsiso.jhp)으로
 주어진 사상이 동형인지 판정할 수 있습니다. 복원 자료가 있는 환들의
-범주에서는 [`recoveredSpecFullyFaithful`](../../lib/libmath/affine/mapsfunctor.jhp)이
-반변 함자의 충만충실성을 증명합니다. [밑환을 고정한 경우](../../lib/libmath/affine/mapspoints.jhp)
+범주에서는 [`recoveredSpecFullyFaithful`](../../affine/mapsfunctor.jhp)이
+반변 함자의 충만충실성을 증명합니다. [밑환을 고정한 경우](../../affine/mapspoints.jhp)
 아핀 공간의 $A$값 점은 $A$의 원소를 좌표로 갖는 튜플입니다. 예를 들어
 $\mathbb F_2\times\mathbb F_2$에서 아핀 직선의 값은
 [네 개](../../tests/affinemapspoints.jhp)이며 두 사영은 각각 한 비트를 읽습니다.

@@ -6,7 +6,7 @@ easy to compute and surprising at one point. Run the
 [example](../examples/node.jhp) over the field with two elements.
 
 ```sh
-out/jihoop run examples/node.jhp
+jihoop run examples/node.jhp
 ```
 
 ```text
@@ -57,14 +57,14 @@ theorem horizontal : Equiv(Tangent(true, false, refl), Bool) {
 }
 ```
 
-[`nodeaxes.jhp`](../lib/libmath/differential/nodeaxes.jhp) allows any
+[`nodeaxes.jhp`](../differential/nodeaxes.jhp) allows any
 commutative base ring and any module of displacements. Away from the
 origin the displayed axis calculation needs the nonzero coordinate
 to be a **unit** over a general ring.
 
 ## Polynomial calculations
 
-[`@libmath/polynomial.jhp`](../lib/libmath/polynomial.jhp) provides
+[`@libmath/polynomial.jhp`](../polynomial.jhp) provides
 `Polynomial(R, K, X)`, the free commutative algebra on variables indexed
 by `X`. Here `K : CommRing(R)` records the operations and laws on `R`.
 With one variable use `Univariate(K)` and `polyT(K)`. Assigning a value
@@ -114,7 +114,7 @@ theorem atPoint : Path(Bool, polyEval[Bool, Bool](f2CommRing, Bool, f2CommRing,
 
 `polyUniversal` and `polyDerivations` work for any variable type.
 For a quotient by a family of equations, supply generators and a proof
-that they generate the ideal. [`quotientJacobian`](../lib/libmath/differential/jacobiankernel.jhp)
+that they generate the ideal. [`quotientJacobian`](../differential/jacobiankernel.jhp)
 then identifies derivations into a module over the quotient ring with assignments
 annihilated by the Jacobian. The [two-equation test](../tests/jacobian.jhp)
 checks the constraints from both generators.
@@ -144,7 +144,7 @@ theorem factor[R: Type, A: Type, M: Type](K: CommRing(R), C: CommRing(A),
 ```
 
 The second proof computes the linear extension on a generator.
-[`kahlerEquiv`](../lib/libmath/differential/represent.jhp) also gives
+[`kahlerEquiv`](../differential/represent.jhp) also gives
 uniqueness. It identifies linear maps out of the module of differentials
 with derivations.
 
@@ -162,7 +162,7 @@ theorem classify[R: Type, A: Type, M: Type](K: CommRing(R), C: CommRing(A),
 ## Equations and change of rings
 
 Two right exact sequences explain how equations change the module.
-For $R\to A\to B$, [`transitivityExact`](../lib/libmath/differential/transitivity.jhp)
+For $R\to A\to B$, [`transitivityExact`](../differential/transitivity.jhp)
 makes the differentials coming from the middle ring vanish in the last term.
 
 $$
@@ -170,7 +170,7 @@ B\otimes_A\Omega^1_{A/R}\longrightarrow\Omega^1_{B/R}
 \longrightarrow\Omega^1_{B/A}\longrightarrow 0.
 $$
 
-For $B=A/I$, [`conormalExact`](../lib/libmath/differential/conormal.jhp)
+For $B=A/I$, [`conormalExact`](../differential/conormal.jhp)
 records the differentials of the equations. The first arrow sends the
 class of a relation $f$ to $1\otimes df$.
 
@@ -180,17 +180,17 @@ I/I^2\longrightarrow B\otimes_A\Omega^1_{A/R}
 $$
 
 Neither statement assumes the first arrow is injective.
-[`BaseChange`](../lib/libmath/algebra/extension.jhp) implements extension
-of scalars. `transitivityIso` and [`conormalIso`](../lib/libmath/differential/conormaliso.jhp)
+[`BaseChange`](../algebra/extension.jhp) implements extension
+of scalars. `transitivityIso` and [`conormalIso`](../differential/conormaliso.jhp)
 give the corresponding cokernel isomorphisms.
 
 | Question | Entry point |
 | --- | --- |
-| How does a derivation give a lift to a square-zero extension? | [`derivationLifts`](../lib/libmath/differential/sections.jhp) |
-| How do I compute the cotangent module at a point? | [`pointCotangentIso`](../lib/libmath/differential/pointfiber.jhp) identifies the fiber with the augmentation ideal modulo its square |
-| How do tangent vectors pair with it? | [`pointTangentEquiv` and `pointLiftEquiv`](../lib/libmath/differential/pointtangent.jhp) |
-| What happens when denominators are inverted? | [`localizationForms`, `awayForms` and `stalkForms`](../lib/libmath/differential/locforms.jhp) compare with extension of scalars |
-| Does differentiation commute with restriction? | [`deriveRestriction`](../lib/libmath/differential/regular.jhp) for regular functions on opens of a spectrum |
+| How does a derivation give a lift to a square-zero extension? | [`derivationLifts`](../differential/sections.jhp) |
+| How do I compute the cotangent module at a point? | [`pointCotangentIso`](../differential/pointfiber.jhp) identifies the fiber with the augmentation ideal modulo its square |
+| How do tangent vectors pair with it? | [`pointTangentEquiv` and `pointLiftEquiv`](../differential/pointtangent.jhp) |
+| What happens when denominators are inverted? | [`localizationForms`, `awayForms` and `stalkForms`](../differential/locforms.jhp) compare with extension of scalars |
+| Does differentiation commute with restriction? | [`deriveRestriction`](../differential/regular.jhp) for regular functions on opens of a spectrum |
 
 The next step is to combine differentials into higher
 [forms and de Rham cohomology](derham.md). For a related calculation

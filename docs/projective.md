@@ -5,7 +5,7 @@ the extra degree comes from comparing two charts. Run
 [the example](../examples/projective.jhp) to see which classes survive.
 
 ```sh
-out/jihoop run examples/projective.jhp
+jihoop run examples/projective.jhp
 ```
 
 ```text
@@ -32,7 +32,7 @@ $$
 R[t]\longrightarrow R[t,t^{-1}]\longleftarrow R[u].
 $$
 
-[`projectiveLeftChart` and `projectiveRightChart`](../lib/libmath/projective/charts.jhp)
+[`projectiveLeftChart` and `projectiveRightChart`](../projective/charts.jhp)
 prove the open immersion property for the corresponding spaces. The
 middle ring is a localization. There is also a unique expression
 
@@ -59,7 +59,7 @@ theorem readBack[R: Type](K: CommRing(R), z: LaurentParts(K)) ->
 
 Apply [gluing along open immersions](gluing.md) to the two copies
 of the affine line and their common punctured line. This produces
-a [scheme](../lib/libmath/projective/scheme.jhp) with the two chart maps,
+a [scheme](../projective/scheme.jhp) with the two chart maps,
 a proof of their exact intersection, and an affine cover indexed by
 `Bool`. The construction works over every small commutative ring.
 
@@ -77,10 +77,10 @@ def charts[R: Type](K: CommRing(R)) -> AffineCover(fst(line(K)), Bool) {
 ```
 
 Both affine projections agree on the overlap. They give a
-[projection](../lib/libmath/projective/projection.jhp)
+[projection](../projective/projection.jhp)
 $\mathbb P^1_R\to\operatorname{Spec}R$. Setting the coordinate to zero
-in each chart gives two [disjoint sections](../lib/libmath/projective/marked.jhp),
-zero and infinity. The [chart exchange](../lib/libmath/projective/swap.jhp)
+in each chart gives two [disjoint sections](../projective/marked.jhp),
+zero and infinity. The [chart exchange](../projective/swap.jhp)
 interchanges them, acts by inversion on the overlap, and squares to the identity.
 
 ### Points with values in a ring
@@ -91,8 +91,8 @@ topological space of a scheme also has points such as generic points.
 
 | Test algebra $A$ | Chart coordinates for the maps |
 | --- | --- |
-| [Field with a zero test](../lib/libmath/projective/fieldpoints.jhp) | For $a\in A$, take $[a:1]$. Add $[1:0]$. |
-| [Local ring with a unit test](../lib/libmath/projective/localpoints.jhp) | For $a\in A$, take $[a:1]$. For $b\in\mathfrak m_A$, add $[1:b]$. |
+| [Field with a zero test](../projective/fieldpoints.jhp) | For $a\in A$, take $[a:1]$. Add $[1:0]$. |
+| [Local ring with a unit test](../projective/localpoints.jhp) | For $a\in A$, take $[a:1]$. For $b\in\mathfrak m_A$, add $[1:b]$. |
 
 A unit $b$ would duplicate the first chart at $a=b^{-1}$.
 Over $\mathbb F_2$ there are three values. Over its dual numbers there
@@ -119,9 +119,9 @@ def constants[R: Type](K: CommRing(R)) ->
 ```
 
 On the scheme, every scalar gives a
-[global section](../lib/libmath/projective/globalscalar.jhp) by pullback.
+[global section](../projective/globalscalar.jhp) by pullback.
 To prove $\Gamma(\mathbb P^1_R,\mathcal O)\cong R$,
-[`projectiveGlobal`](../lib/libmath/projective/global.jhp) needs
+[`projectiveGlobal`](../projective/global.jhp) needs
 recovery of polynomial coordinates on the affine line and injectivity
 of Laurent coordinates on the overlap. A single
 [`RadicalDetection` hypothesis](affine.md) on $R[t]$ supplies both.
@@ -136,7 +136,7 @@ The two inclusions of the affine line pull back every global function
 in the same way, since those functions are constant. Yet the inclusions
 take the origin to the two disjoint marked sections. For an affine
 target, equality on global functions would force equality of the maps.
-[`projectiveNonAffine`](../lib/libmath/projective/nonaffine.jhp) uses
+[`projectiveNonAffine`](../projective/nonaffine.jhp) uses
 this contradiction without choosing a prime of the base ring.
 [The test](../tests/projectivenonaffine.jhp) applies the argument to
 the glued scheme.
@@ -171,9 +171,9 @@ theorem matchSections[A: Type, B: Type, W: Type](G: AbelianGroup(A),
 }
 ```
 
-[`sectionPairIso`](../lib/libmath/cech/sections.jhp) identifies sections
+[`sectionPairIso`](../cech/sections.jhp) identifies sections
 of a sheaf of rings with matching pairs on a two-open cover. For
-complexes of small abelian groups [`cechTotal`](../lib/libmath/cech/total.jhp)
+complexes of small abelian groups [`cechTotal`](../cech/total.jhp)
 also accounts for the internal differential. In positive total degree
 $n$, a cochain has two local entries of degree $n$ and an overlap entry
 of degree $n-1$. Its differential is
@@ -221,7 +221,7 @@ theorem residueOfClass[R: Type](K: CommRing(R), c: R, x: Univariate(K), y: Univa
 ```
 
 The expression passes through the cohomology quotient.
-[`overlapEquality`](../lib/libmath/projective/residue.jhp) proves both
+[`overlapEquality`](../projective/residue.jhp) proves both
 directions of the criterion that two overlap forms represent the same
 class exactly when their residues agree.
 
@@ -239,7 +239,7 @@ matching pair is zero and the cokernel is measured by the residue.
 | `q ≥ 2` | 0 | 0 | 0 |
 
 The first differential $d_1$ moves right. Each arrow has zero source
-or zero target, so [`lineFirstDifferentialZero`](../lib/libmath/projective/page.jhp)
+or zero target, so [`lineFirstDifferentialZero`](../projective/page.jhp)
 proves it vanishes. `lineSecondPage(K,p,q)` gives the groups after
 taking its cohomology. The entry for one-forms in Čech
 degree one has total degree $1+1=2$.
@@ -256,7 +256,7 @@ theorem diagonal[R: Type](K: CommRing(R)) ->
 }
 ```
 
-The [total calculation](../lib/libmath/projective/line.jhp) proves the
+The [total calculation](../projective/line.jhp) proves the
 answer directly, including exactness in the middle degree. The
 isomorphisms describe additive groups over an arbitrary base.
 
@@ -277,9 +277,9 @@ theorem middle[R: Type](K: CommRing(R)) ->
 
 | Presentation | Construction | Comparison |
 | --- | --- | --- |
-| Exterior forms with pullbacks | [`fullProjectiveDeRham`](../lib/libmath/projective/exterior.jhp) | [`projectiveComparison`](../tests/laurentcomparison.jhp) |
-| Two-term complexes over polynomial rings and their localization | [`projectiveDeRham`](../lib/libmath/projective/model.jhp) | [`projectiveDeRhamTable`](../lib/libmath/projective/result.jhp) |
-| Explicit Laurent coefficients | [`lineComplex`](../lib/libmath/projective/linemodel.jhp) | [`lineComparison`](../lib/libmath/projective/comparison.jhp) |
+| Exterior forms with pullbacks | [`fullProjectiveDeRham`](../projective/exterior.jhp) | [`projectiveComparison`](../tests/laurentcomparison.jhp) |
+| Two-term complexes over polynomial rings and their localization | [`projectiveDeRham`](../projective/model.jhp) | [`projectiveDeRhamTable`](../projective/result.jhp) |
+| Explicit Laurent coefficients | [`lineComplex`](../projective/linemodel.jhp) | [`lineComparison`](../projective/comparison.jhp) |
 
 Both outer presentations are isomorphic as cochain complexes to the
 middle one. To check the full exterior comparison and its all-degree
@@ -287,7 +287,7 @@ consequence `fullProjectiveTable` in one file, use the larger total
 work allowance below. Individual library files use the defaults.
 
 ```sh
-out/jihoop check --offline --cubical-total 48000000 tests/laurentcomparison.jhp
+jihoop check --offline --cubical-total 48000000 tests/laurentcomparison.jhp
 ```
 
 The calculation uses the coordinate rings of these two charts and

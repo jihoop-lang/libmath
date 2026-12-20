@@ -9,7 +9,7 @@ $\operatorname{Spec}(\mathbb F_2\times\mathbb F_2)$ 두 벌을 붙이고,
 ## 공통 열린집합의 두 사상
 
 열린 몰입 $j:Z\to X$와 $k:Z\to Y$에서 출발합니다.
-[`glueSchemes`](../../lib/libmath/gluing/scheme.jhp)는 스킴 $S$와 두 열린 몰입
+[`glueSchemes`](../../gluing/scheme.jhp)는 스킴 $S$와 두 열린 몰입
 $l:X\to S$, $r:Y\to S$, 그리고 `GlueDiagram`의 증명을 돌려줍니다.
 $X$ 두 벌을 $U$를 따라 붙이려면 같은 열린 몰입을 두 번 넣으면 됩니다.
 아래 코드 블록을 각각 별도 파일에 저장해 `jihoop check --offline demo.jhp`로
@@ -27,19 +27,19 @@ def underlying(X: Scheme, U: Scheme, j: OpenImmersion(fst(U), fst(X))) ->
     Scheme { fst(doubled(X, U, j)) }
 ```
 
-[`GlueDiagram`](../../lib/libmath/gluing/diagram.jhp)에는 다음 세 사실이 담깁니다.
+[`GlueDiagram`](../../gluing/diagram.jhp)에는 다음 세 사실이 담깁니다.
 
 1. $l$과 $r$의 상이 $S$를 덮습니다.
 2. 두 합성 $lj$와 $rk$는 줄기 위에서의 작용까지 포함해 사상으로서 같습니다.
 3. 두 차트에서 고른 점이 $S$에서 같아지면 그 두 점에 동시에 대응하는
    $Z$의 점이 있습니다.
 
-각 점을 [두 개의 부분 좌표](../../lib/libmath/gluing/points.jhp)로 표현합니다.
+각 점을 [두 개의 부분 좌표](../../gluing/points.jhp)로 표현합니다.
 한쪽 차트의 점은 겹치는 부분에서만 다른 쪽 좌표를 갖습니다.
-두 차트의 열린집합을 보낸 상들로 [위상](../../lib/libmath/gluing/space.jhp)을 만들고,
-서로 일치하는 싹들로 [줄기의 환](../../lib/libmath/gluing/stalkring.jhp)을 만듭니다.
+두 차트의 열린집합을 보낸 상들로 [위상](../../gluing/space.jhp)을 만들고,
+서로 일치하는 싹들로 [줄기의 환](../../gluing/stalkring.jhp)을 만듭니다.
 점을 포함하는 차트를 하나 잡으면 이 환이 차트의 줄기와 동형이므로 국소환입니다.
-[국소 생성원](../../lib/libmath/gluing/generators.jhp)으로 정칙성을 정의하고,
+[국소 생성원](../../gluing/generators.jhp)으로 정칙성을 정의하고,
 두 차트가 국소적으로 아핀이라는 사실을 붙인 공간으로 옮깁니다.
 
 ## 붙인 공간에서 나가는 사상
@@ -62,7 +62,7 @@ theorem maps(Z: LocallyRingedSpace, X: LocallyRingedSpace, Y: LocallyRingedSpace
 
 정방향은 두 차트에 제한합니다. 역방향은 사상을 구성하고 양쪽 차트에
 제한한 결과를 증명합니다. 두 가지 붙이기 결과에 이 정리를 적용하면
-[`glueIso`](../../lib/libmath/gluing/uniqueness.jhp)를 얻습니다. 두 차트 사상을
+[`glueIso`](../../gluing/uniqueness.jhp)를 얻습니다. 두 차트 사상을
 보존하는 동형은 유일합니다. [항등사상을 따라 붙이는 예](../../tests/gluepushout.jhp)에서
 이를 확인할 수 있습니다.
 
@@ -70,7 +70,7 @@ theorem maps(Z: LocallyRingedSpace, X: LocallyRingedSpace, Y: LocallyRingedSpace
 
 같은 사각형은 당김 사각형이기도 합니다. $W\to Z$를 주는 것은
 $W\to X$와 $W\to Y$를 주고 $S$로 가는 두 합성이 같음을 보이는 것과 동치입니다.
-[`intersectionIso`](../../lib/libmath/gluing/intersection.jhp)는 $Z$를
+[`intersectionIso`](../../gluing/intersection.jhp)는 $Z$를
 $l(X)\cap r(Y)$ 위의 열린 부분스킴과 동일시합니다.
 
 ```jihoop check
@@ -113,7 +113,7 @@ def functions(Z: LocallyRingedSpace, X: LocallyRingedSpace, Y: LocallyRingedSpac
 좌표로 환을 계산하려면 여기에 [아핀 좌표 복원](affine.md)을 적용합니다.
 국소환 $A$에 대해 $\operatorname{Spec} A\to S$가 주어지면 닫힌 점의 상을
 포함하는 차트가 있습니다. 이 차트의 역상은 스펙트럼 전체입니다.
-따라서 [`byLocalCharts`](../../lib/libmath/gluing/localcharts.jhp)를 이용하면
+따라서 [`byLocalCharts`](../../gluing/localcharts.jhp)를 이용하면
 두 차트 각각을 거치는 경우에 명제를 따로 증명할 수 있습니다.
 겹치는 부분에서 어느 차트를 먼저 쓸지 정할 필요도 없습니다.
 

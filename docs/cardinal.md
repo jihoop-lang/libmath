@@ -1,16 +1,15 @@
 # Transfinite cardinals
 
 The naturals can number all pairs of naturals. Can they number every
-infinite sequence of bits? [The cardinal library](../lib/libmath/cardinal.jhp)
+infinite sequence of bits? [The cardinal library](../cardinal.jhp)
 proves that the first enumeration works and constructs a sequence
 missing from any proposed second enumeration.
 
 From a source checkout, try the [diagonal program](../examples/cardinal.jhp).
 
 ```sh
-./dev
-out/jihoop check lib/libmath/cardinal.jhp
-out/jihoop run examples/cardinal.jhp -- 010 100 110
+jihoop check cardinal.jhp
+jihoop run examples/cardinal.jhp -- 010 100 110
 ```
 
 ```text
@@ -39,7 +38,7 @@ $$
 \operatorname{pair}(x,y) = x + \frac{(x+y)(x+y+1)}{2}
 $$
 
-[The pairing proof](../lib/libmath/cardinal/pairing.jhp) checks the
+[The pairing proof](../cardinal/pairing.jhp) checks the
 formula against a walk along diagonals. `pairUnpair` and `unpairPair`
 prove both round trips for arbitrary inputs.
 
@@ -62,7 +61,7 @@ theorem twoLists : CountablyInfinite(cardAdd(aleph0, aleph0)) { aleph0Add }
 theorem allPairs : CountablyInfinite(cardMul(aleph0, aleph0)) { aleph0Mul }
 ```
 
-`finiteCard(n)` counts [a type with exactly n slots](../lib/libmath/data/slots.jhp).
+`finiteCard(n)` counts [a type with exactly n slots](../data/slots.jhp).
 `finiteLTAleph0(n)` proves $n<\aleph_0$. Adding a finite set, multiplying
 by a positive finite size, or raising to a positive finite power preserves
 $\aleph_0$. The zero cases matter. Every size to the zeroth power
@@ -97,7 +96,7 @@ theorem fromSize(X: SetObject, Y: SetObject,
 The idea of forgetting the particular bijection appears in
 [the HoTT book, section 10.2](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-611-ga1a258c.pdf#page=358).
 Here `SetObject` lives in `Type1`, too large for `SetTrunc`. The
-[implementation](../lib/libmath/cardinal/basic.jhp) records the answers
+[implementation](../cardinal/basic.jhp) records the answers
 a set gives to all small proposition-valued questions about sets.
 One such question asks whether the set is merely equivalent to `X`.
 This is the question used in `fromSize`. `Cardinal` lives in `Type2`,
@@ -206,11 +205,11 @@ For alephs, `cardSucc` uses the Hartogs construction to reach the next well-orde
 
 [Hartogs' theorem](https://people.maths.ox.ac.uk/bays/teaching/b1set/B1.2.pdf#page=30)
 looks for the least ordinal that does not inject into a given set.
-[Order codes](../lib/libmath/cardinal/ordercode.jhp) describe well-orders
+[Order codes](../cardinal/ordercode.jhp) describe well-orders
 on decidable subsets of the set. The quotient identifies codes with
 increasing maps in both directions. If the quotient injected back into
 the original set, its own proper initial segments would give a bounded
-increasing map from its well-order to itself. [The proof](../lib/libmath/cardinal/hartogs.jhp)
+increasing map from its well-order to itself. [The proof](../cardinal/hartogs.jhp)
 rules this out and proves minimality.
 
 `ExcludedMiddle` decides small propositions. Given it,
@@ -259,7 +258,7 @@ turns a function of two arguments into one on pairs.
 `cardPowMonoExponent` takes a positive base and excluded middle
 to extend a function along an injection.
 
-With excluded middle, [the Schröder–Bernstein proof](../lib/libmath/cardinal/bernstein.jhp)
+With excluded middle, [the Schröder–Bernstein proof](../cardinal/bernstein.jhp)
 turns injections in both directions into an equivalence. It uses
 [Martín Escardó's argument](https://homotopytypetheory.org/2020/01/26/the-cantor-schroder-bernstein-theorem-for-%E2%88%9E-groupoids/)
 to decide which points to send along the forward injection and which
@@ -268,7 +267,7 @@ equality of sizes.
 
 For two infinite well-orderable sizes, `infiniteAddMax` and
 `infiniteMulMax` identify the sum and product with their maximum.
-The key step in [the square law](../lib/libmath/cardinal/square.jhp) orders
+The key step in [the square law](../cardinal/square.jhp) orders
 pairs by their larger coordinate, then breaks ties lexicographically.
 
 ```jihoop check
@@ -338,7 +337,7 @@ the stages have no supplied well-orders. The proof asks for
 `CountableChoice` to choose injections simultaneously. With actual
 injections and a bound absorbing the tags, use `bethOmegaBound` directly.
 
-[König's diagonal argument](../lib/libmath/cardinal/koenig.jhp) takes
+[König's diagonal argument](../cardinal/koenig.jhp) takes
 a way of escaping each coordinate map. Applying it at coordinate $n$
 to all rows tagged $n$ gives one sequence missing from the whole table.
 For the beth limit, the missing entry is a binary predicate from the
@@ -442,14 +441,14 @@ are relative to `@libmath/cardinal/`.
 
 | Module | What it provides |
 | --- | --- |
-| [basic.jhp](../lib/libmath/cardinal/basic.jhp), [order.jhp](../lib/libmath/cardinal/order.jhp) | Sizes, equality and comparisons |
-| [laws.jhp](../lib/libmath/cardinal/laws.jhp), [power.jhp](../lib/libmath/cardinal/power.jhp), [exponent.jhp](../lib/libmath/cardinal/exponent.jhp) | Arithmetic and monotonicity |
-| [finitearithmetic.jhp](../lib/libmath/cardinal/finitearithmetic.jhp), [infinity.jhp](../lib/libmath/cardinal/infinity.jhp) | Finite arithmetic, pigeonhole principle and the least infinite size |
-| [countable.jhp](../lib/libmath/cardinal/countable.jhp), [sequences.jhp](../lib/libmath/cardinal/sequences.jhp) | Countability, Cantor and Baire spaces |
-| [successor.jhp](../lib/libmath/cardinal/successor.jhp), [maximum.jhp](../lib/libmath/cardinal/maximum.jhp) | Successors, comparison and infinite arithmetic |
-| [growth.jhp](../lib/libmath/cardinal/growth.jhp), [hypothesis.jhp](../lib/libmath/cardinal/hypothesis.jhp) | Aleph and beth sequences, CH and GCH |
-| [stronglimit.jhp](../lib/libmath/cardinal/stronglimit.jhp) | Cofinal sequences, limit and strong limit cardinals |
-| [hierarchy.jhp](../lib/libmath/cardinal/hierarchy.jhp), [orderedkoenig.jhp](../lib/libmath/cardinal/orderedkoenig.jhp) | Iterated limits, their bounds and König's inequality |
+| [basic.jhp](../cardinal/basic.jhp), [order.jhp](../cardinal/order.jhp) | Sizes, equality and comparisons |
+| [laws.jhp](../cardinal/laws.jhp), [power.jhp](../cardinal/power.jhp), [exponent.jhp](../cardinal/exponent.jhp) | Arithmetic and monotonicity |
+| [finitearithmetic.jhp](../cardinal/finitearithmetic.jhp), [infinity.jhp](../cardinal/infinity.jhp) | Finite arithmetic, pigeonhole principle and the least infinite size |
+| [countable.jhp](../cardinal/countable.jhp), [sequences.jhp](../cardinal/sequences.jhp) | Countability, Cantor and Baire spaces |
+| [successor.jhp](../cardinal/successor.jhp), [maximum.jhp](../cardinal/maximum.jhp) | Successors, comparison and infinite arithmetic |
+| [growth.jhp](../cardinal/growth.jhp), [hypothesis.jhp](../cardinal/hypothesis.jhp) | Aleph and beth sequences, CH and GCH |
+| [stronglimit.jhp](../cardinal/stronglimit.jhp) | Cofinal sequences, limit and strong limit cardinals |
+| [hierarchy.jhp](../cardinal/hierarchy.jhp), [orderedkoenig.jhp](../cardinal/orderedkoenig.jhp) | Iterated limits, their bounds and König's inequality |
 
 [Client proofs](../tests/cardinal.jhp) exercise the public operations.
 [Finite checks](../tests/cardinal.jhps) compare the enumerations with an
@@ -460,4 +459,4 @@ bijections and the constructive diagonal arguments through the beth
 limit. [The Hartogs cross-check](../tests/CheckHartogs.agda) verifies
 induction on the quotient of order codes and the contradiction obtained
 by representing the quotient and all its initial segments in that same
-family. See [bootstrap and testing](bootstrap.md) for the commands.
+family. See [checking the proofs](tests.md) for the commands.

@@ -19,15 +19,15 @@ Both examples work for any small commutative ring A. In the first,
 M can be any small A-module. The identifications π₁ ≅ M in the first
 row and πₙ ≅ A in the second preserve the A-module structure.
 
-After [building jihoop](bootstrap.md), run these commands from the
+After [installing jihoop](https://jihoop-lang.github.io/jihoop/#install), run these commands from the
 repository root. Save each proof block in its own file and use
-`out/jihoop check --offline FILE.jhp` to check it.
+`jihoop check --offline FILE.jhp` to check it.
 
 ```sh
-out/jihoop check --offline lib/libmath/derived/core.jhp
-out/jihoop check --offline lib/libmath/derived/spec.jhp
-out/jihoop run --offline examples/shift.jhp
-out/jihoop run --offline examples/derived.jhp
+jihoop check --offline derived/core.jhp
+jihoop check --offline derived/spec.jhp
+jihoop run --offline examples/shift.jhp
+jihoop run --offline examples/derived.jhp
 ```
 
 For another use of dual numbers see [tangent vectors](differential.md)
@@ -39,31 +39,31 @@ the same ring.
 ## Choose an import
 
 Use the prefix `@libmath/derived/` for the files in this table.
-[core.jhp](../lib/libmath/derived/core.jhp) collects the algebra of
+[core.jhp](../derived/core.jhp) collects the algebra of
 presentations, homotopy modules, weak equivalences and resolved tensors.
 The older `@libmath/derived.jhp` includes the complete self-intersection
 proof, the general component ring and the classical affine construction.
 
 | File | Use it to |
 | --- | --- |
-| [maps.jhp](../lib/libmath/derived/maps.jhp) | Form affine presentations and compose strict maps |
-| [reflection.jhp](../lib/libmath/derived/reflection.jhp) | Compute π₀ and map to a discrete ring |
-| [pilinear.jhp](../lib/libmath/derived/pilinear.jhp) | Use `piModule`, `mapPiLinear` and the homotopy functors |
-| [comparison.jhp](../lib/libmath/derived/comparison.jhp) | Prove weak equivalences and use two-out-of-three |
-| [resolvedpi.jhp](../lib/libmath/derived/resolvedpi.jhp) | Recover an ordinary tensor product from a resolved model |
-| [classicaliso.jhp](../lib/libmath/derived/classicaliso.jhp) | Identify the classical truncation with a given affine scheme |
-| [affine.jhp](../lib/libmath/derived/affine.jhp) | Apply the classical truncation functor to scheme morphisms |
-| [principal.jhp](../lib/libmath/derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
-| [spec.jhp](../lib/libmath/derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
-| [shiftaction.jhp](../lib/libmath/derived/shiftaction.jhp) | Compute the π₀ action on π₁ of A ⊕ M[1] |
-| [shiftlinear.jhp](../lib/libmath/derived/shiftlinear.jhp) | Identify π₁ with the original module M |
-| [shiftspec.jhp](../lib/libmath/derived/shiftspec.jhp) | Realize A ⊕ M[1] on Spec(A) |
-| [barlinear.jhp](../lib/libmath/derived/barlinear.jhp) | Identify πₙ of the self-intersection with A as an A-module |
+| [maps.jhp](../derived/maps.jhp) | Form affine presentations and compose strict maps |
+| [reflection.jhp](../derived/reflection.jhp) | Compute π₀ and map to a discrete ring |
+| [pilinear.jhp](../derived/pilinear.jhp) | Use `piModule`, `mapPiLinear` and the homotopy functors |
+| [comparison.jhp](../derived/comparison.jhp) | Prove weak equivalences and use two-out-of-three |
+| [resolvedpi.jhp](../derived/resolvedpi.jhp) | Recover an ordinary tensor product from a resolved model |
+| [classicaliso.jhp](../derived/classicaliso.jhp) | Identify the classical truncation with a given affine scheme |
+| [affine.jhp](../derived/affine.jhp) | Apply the classical truncation functor to scheme morphisms |
+| [principal.jhp](../derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
+| [spec.jhp](../derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
+| [shiftaction.jhp](../derived/shiftaction.jhp) | Compute the π₀ action on π₁ of A ⊕ M[1] |
+| [shiftlinear.jhp](../derived/shiftlinear.jhp) | Identify π₁ with the original module M |
+| [shiftspec.jhp](../derived/shiftspec.jhp) | Realize A ⊕ M[1] on Spec(A) |
+| [barlinear.jhp](../derived/barlinear.jhp) | Identify πₙ of the self-intersection with A as an A-module |
 
 ## Presentations and homotopy
 
 An `AffinePresentation` is a pair of a family `X : Nat -> Type` and
-a [simplicial ring](../lib/libmath/derived/simplicial.jhp) `S` on X.
+a [simplicial ring](../derived/simplicial.jhp) `S` on X.
 A morphism P → Q in `affinePresentationCategory` is a strict simplicial
 ring map from the functions of Q to those of P. For an ordinary ring
 C use `discreteAffine(C)`. A map from a constant ring into S is
@@ -76,7 +76,7 @@ out of the quotient and `piExt` to compare two such functions.
 `mapPi` uses the actual induced map on these quotients.
 `piFunctor(n)` preserves identity and composition in every degree.
 
-The [ring π₀](../lib/libmath/derived/pizero.jhp) has carrier
+The [ring π₀](../derived/pizero.jhp) has carrier
 `SimplicialPi[X](S, zero)`. Multiplication computes on vertex classes.
 `piZeroComponents` proves the coequalizer property for the two faces
 X₁ ⇉ X₀. If a smaller ring C with a map X₀ → C already satisfies
@@ -101,7 +101,7 @@ def higherModule(P: AffinePresentation, n: Nat)
 ```
 
 A map from S to a constant ring factors uniquely through π₀(S).
-[Vertex independence](../lib/libmath/derived/discrete.jhp) proves this
+[Vertex independence](../derived/discrete.jhp) proves this
 for all simplex operators. The universal map is `truncationHom`.
 
 ```jihoop check
@@ -123,25 +123,25 @@ theorem discreteTarget[X: Nat -> Type, B: Type](S: SimplicialRing(X), D: CommRin
 }
 ```
 
-The [module action](../lib/libmath/derived/pimodule.jhp) multiplies an
+The [module action](../derived/pimodule.jhp) multiplies an
 n-cycle by the constant n-simplex of a vertex. To see why it depends
 only on the vertex class, suppose b − a is the boundary of an edge z.
-For a cycle x the [prism](../lib/libmath/derived/prism.jhp) sums the n+1
+For a cycle x the [prism](../derived/prism.jhp) sums the n+1
 products of a degeneracy of x and a copy of z, with alternating signs.
 Adjacent faces cancel. Its last face is (b − a)x. Thus ax and bx give
 the same class. `piActionZero` recovers multiplication in degree zero.
 For a map f, `mapPiLinear` gives linearity after restricting scalars
 along `mapPiZero`. Given a coefficient map A → X₀, `piOver` lets A
 act through X₀ → π₀(S). A `PiModuleIso` compares this module with an
-ordinary A-module. Its [forward and inverse maps](../lib/libmath/algebra/moduleiso.jhp)
+ordinary A-module. Its [forward and inverse maps](../algebra/moduleiso.jhp)
 are both linear.
 
-A [weak equivalence](../lib/libmath/derived/weak.jhp) requires inverses
+A [weak equivalence](../derived/weak.jhp) requires inverses
 for the maps induced by f in **every** degree. The library proves
 identity, composition and both cancellation laws. The condition
 `DiscreteRing[X](S)` says that each positive homotopy group is contractible.
 This condition is preserved in both directions by weak equivalences.
-The [truncation criterion](../lib/libmath/derived/comparison.jhp) identifies
+The [truncation criterion](../derived/comparison.jhp) identifies
 it with the assertion that S → const π₀(S) is a weak equivalence.
 
 ```jihoop check
@@ -160,7 +160,7 @@ theorem discardHigher[X: Nat -> Type](S: SimplicialRing(X), d: DiscreteRing[X](S
 }
 ```
 
-For example, [augmentationWeak](../lib/libmath/derived/resolutionmaps.jhp)
+For example, [augmentationWeak](../derived/resolutionmaps.jhp)
 proves that the augmentation of the bar resolution is a weak equivalence. Base change
 of the resolution along the residue map gives a map inducing an
 isomorphism on π₀. At 𝔽₂, `pullResolutionNotWeak` uses π₁ to rule
@@ -168,27 +168,27 @@ out a weak equivalence for that map.
 
 ## A module in degree one
 
-The [split extension](../lib/libmath/algebra/trivialextension.jhp) uses
+The [split extension](../algebra/trivialextension.jhp) uses
 
 $$
 (a,x)\cdot(b,y) = (ab,\,ay+bx).
 $$
 
 The product of two pure
-module elements is zero. In [squareZeroShift](../lib/libmath/derived/shift.jhp)
+module elements is zero. In [squareZeroShift](../derived/shift.jhp)
 use the module of functions from the n+1 vertices to M, modulo constant
 functions. Each representative vanishes at the last vertex. A simplex
 operator pulls the function back and subtracts its new base value.
 
 * `shiftComponents` identifies the component ring with A.
-* [shiftHomotopy](../lib/libmath/derived/shiftone.jhp) reads the free value
+* [shiftHomotopy](../derived/shiftone.jhp) reads the free value
   of an edge and gives both inverse laws for π₁ ≅ M.
-* [shiftModuleIso](../lib/libmath/derived/shiftlinear.jhp) proves that this
+* [shiftModuleIso](../derived/shiftlinear.jhp) proves that this
   isomorphism respects scalars. The coefficient map sends a to (a,0).
-* [shiftHigher](../lib/libmath/derived/shiftnormal.jhp) shows that πₙ is
+* [shiftHigher](../derived/shiftnormal.jhp) shows that πₙ is
   contractible for n ≥ 2. The first two faces cover all the vertices
   and keep the basepoint, so normalized chains already vanish.
-* [shiftMap](../lib/libmath/derived/shiftmap.jhp) turns a linear map M → N
+* [shiftMap](../derived/shiftmap.jhp) turns a linear map M → N
   into a simplicial ring map. Its induced map on π₁ computes to the
   original linear map by `shiftCoordinateBeta`.
 
@@ -240,7 +240,7 @@ def twoPointStructure : SimplicialStructure(affineScheme(twoRing)) {
 
 ## Truncation and local rings
 
-[Classical truncation](../lib/libmath/derived/affine.jhp) sends P to
+[Classical truncation](../derived/affine.jhp) sends P to
 `classicalAffine(P)` and arrows to morphisms of schemes. The proof
 uses the functor π₀ followed contravariantly by Spec.
 `classicalWeakIso` constructs the inverse scheme morphism for any
@@ -261,7 +261,7 @@ def truncateMap(P: AffinePresentation, Q: AffinePresentation,
 ```
 
 If you already know a smaller presentation of π₀, use
-[`affineWithComponents`](../lib/libmath/derived/classicaliso.jhp).
+[`affineWithComponents`](../derived/classicaliso.jhp).
 Its first projection is the given presentation. The second is the
 scheme isomorphism from the specified scheme to the classical
 truncation of the presentation. The checker treats this isomorphism
@@ -300,7 +300,7 @@ theorem samePresentation : Path(AffinePresentation, fst(withTwoPoints),
 ```
 
 For a basic open D(f), choose a vertex a representing f. The
-[principal localization](../lib/libmath/derived/principal.jhp)
+[principal localization](../derived/principal.jhp)
 inverts the constant simplex of a in each degree. `principalComponents`
 computes π₀ as A[1/h(a)] for any component presentation h : X₀ → A.
 A strict map factors through the localization as soon as it sends a
@@ -321,18 +321,18 @@ def factorOnOpen[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), a: X(zero
 }
 ```
 
-More generally, [SimplicialDen](../lib/libmath/derived/localization.jhp)
+More generally, [SimplicialDen](../derived/localization.jhp)
 specifies a multiplicative set in each degree preserved by all
 operators. `liftSimplicialBeta` proves the factorization and
-`localDiagramExt` its uniqueness. [localizedComponents](../lib/libmath/derived/loccomponents.jhp)
+`localDiagramExt` its uniqueness. [localizedComponents](../derived/loccomponents.jhp)
 also requires that the degree-zero denominators map into the target
 denominators and cover every one of them up to mere existence.
 
-For p in Spec(A), [simplicialStalk](../lib/libmath/derived/stalks.jhp)
+For p in Spec(A), [simplicialStalk](../derived/stalks.jhp)
 pulls its prime filter back along an augmentation S → const A.
 The resulting rings are local in every degree. For the canonical
 augmentation with A = π₀(S), their ring of components is the ordinary
-local ring Aₚ. [derivedSpec](../lib/libmath/derived/spec.jhp) assembles
+local ring Aₚ. [derivedSpec](../derived/spec.jhp) assembles
 these stalks into a simplicial sheaf. In degree n use the inverse
 image of the ordinary structure sheaf on Spec(Xₙ). An operator h
 takes a local fraction b/s to h(b)/h(s).
@@ -361,18 +361,18 @@ equivalences or prove general descent for derived schemes.
 
 ## Resolved tensor products
 
-For R → A and R → B, [ResolvedTensor](../lib/libmath/derived/resolved.jhp)
+For R → A and R → B, [ResolvedTensor](../derived/resolved.jhp)
 records a specified, degreewise finite free R-module resolution
 P → A with a simplicial R-algebra structure, together with the
 strict pushout T of P ← R → B. Use `standardBasis` for a sequence
 of ranks, or `FiniteBasis` for named indices with finite enumerations.
-The [bar indices](../lib/libmath/derived/ranks.jhp) have rank 2ⁿ.
+The [bar indices](../derived/ranks.jhp) have rank 2ⁿ.
 
-[resolvedPiZero](../lib/libmath/derived/resolvedpi.jhp) exhibits π₀(T)
+[resolvedPiZero](../derived/resolvedpi.jhp) exhibits π₀(T)
 as the ordinary tensor product A ⊗_R B. It provides both ring maps,
 the commuting square and a unique factorization into any commutative
 ring. The proof tests the pushout against constant rings.
-[The unit example](../lib/libmath/derived/unit.jhp) uses P = const R
+[The unit example](../derived/unit.jhp) uses P = const R
 with rank one in every degree.
 
 ```jihoop check
@@ -394,7 +394,7 @@ theorem ordinaryUnit[R: Type, B: Type](C: CommRing(R), D: CommRing(B), k: RingHo
 }
 ```
 
-For R = A[ε]/(ε²), the [dual-number model](../lib/libmath/derived/model.jhp)
+For R = A[ε]/(ε²), the [dual-number model](../derived/model.jhp)
 accepts any right leg h : R → B. The endpoint in `dualBaseChange` is
 h(ε). The normalized differential is multiplication by this endpoint,
 which can be nonzero. Taking B = R with h the identity recovers the
@@ -422,12 +422,12 @@ k\otimes_R k &\cong k,\\
 \end{aligned}
 $$
 
-[Run the computation](https://jihoop-lang.github.io/jihoop/?example=derived#playground)
+[Run the computation](https://jihoop-lang.github.io/libmath/?example=derived#playground)
 or check the complete example from the repository root.
 
 ```sh
-out/jihoop check --offline lib/libmath/derived.jhp
-out/jihoop run --offline examples/derived.jhp
+jihoop check --offline derived.jhp
+jihoop run --offline examples/derived.jhp
 ```
 
 ```text
@@ -442,7 +442,7 @@ The [example](../examples/derived.jhp) reads the incoming differential
 on the generator in degree n+1 before and after base change. The last
 two columns send each coefficient through the quotient in degree n
 and read it back. The table samples three degrees. The following
-[theorem](../lib/libmath/derived/point.jhp) takes n as an argument.
+[theorem](../derived/point.jhp) takes n as an argument.
 
 ```jihoop check
 import "@libmath/algebra/f2.jhp" { f2Add }
@@ -464,7 +464,7 @@ theorem oneSurvives(n: Nat) -> Path(PointPi(n), pointClass(n, true), pointClass(
 ```
 
 The coefficients in degree zero act by ordinary multiplication on
-the top coefficient in each degree. The [linear isomorphism](../lib/libmath/derived/barlinear.jhp)
+the top coefficient in each degree. The [linear isomorphism](../derived/barlinear.jhp)
 uses the same quotient and coordinate maps as `barHomotopy`.
 
 ```jihoop check
@@ -488,7 +488,7 @@ theorem regularInEveryDegree(n: Nat) ->
 ### The simplicial ring
 
 The construction works over any small commutative ring A. Write
-R = A[ε]/(ε²). The [dual extension](../lib/libmath/algebra/dualextension.jhp)
+R = A[ε]/(ε²). The [dual extension](../algebra/dualextension.jhp)
 represents a + bε by a pair. Iterating it gives two rings in each degree.
 
 | Ring | Degree n | Last variable at the last face |
@@ -499,16 +499,16 @@ represents a + bε by a pair. Iterating it gives two rings in each degree.
 An n-simplex has n internal cuts and two endpoints. A monotone map
 of vertices acts on cuts by inverse image. The
 [interval description of Δᵒᵖ](https://www.math.uchicago.edu/~may/IMA/Incoming/Joyal/1NoteJan2007.pdf#page=89)
-gives [the indexing category](../lib/libmath/derived/simplex.jhp).
-[Substitution](../lib/libmath/derived/operators.jhp) sends an internal cut
+gives [the indexing category](../derived/simplex.jhp).
+[Substitution](../derived/operators.jhp) sends an internal cut
 to a variable, the low endpoint to zero and the high endpoint to
 the value in the table. The first face sets t₁ to zero, inner faces
 identify adjacent variables and degeneracies insert a gap. Identity
 and composition hold for all operators.
 
-[SimplicialRing](../lib/libmath/derived/simplicial.jhp) fixes a family of
+[SimplicialRing](../derived/simplicial.jhp) fixes a family of
 carriers `X`. It stores a commutative ring in every degree and a
-`FunctorOn` from `simplexOpposite` to [ringCategory](../lib/libmath/category/ringcategory.jhp).
+`FunctorOn` from `simplexOpposite` to [ringCategory](../category/ringcategory.jhp).
 Use `simplicialFunctor` to get the full functor. Its arrow map is `act`.
 `actId` and `actCompose` evaluate the two functor laws at an element.
 A `SimplicialHom` is a natural transformation of these functors.
@@ -521,7 +521,7 @@ the remaining term dt₁t₂.
 ### Moore normalization
 
 In degree n, intersect the kernels of d₀ through dₙ₋₁. In degree zero
-take the whole additive group. The [Moore differential](../lib/libmath/derived/moore.jhp)
+take the whole additive group. The [Moore differential](../derived/moore.jhp)
 is the last face. Its square vanishes by the simplicial identities.
 
 $$
@@ -533,24 +533,24 @@ The [usual sign convention](https://stacks.math.columbia.edu/tag/0194)
 multiplies this face by (−1)ⁿ. This leaves kernels and images unchanged
 and agrees with our formula in characteristic two.
 
-[Normal form](../lib/libmath/derived/normal.jhp) follows by induction. In a
+[Normal form](../derived/normal.jhp) follows by induction. In a
 pair (x,y) the first face kills exactly those pairs with x = 0.
 On (0,y) the remaining kernel conditions reduce to those on y.
 The normalized group therefore has one basis element t₁⋯tₙ in
 each degree, with the empty product in degree zero.
-[The last face](../lib/libmath/derived/differential.jhp) acts on its
+[The last face](../derived/differential.jhp) acts on its
 coefficient by multiplication by the high endpoint.
 
 1. On P the differential sends (a,b) to (0,a). Every cycle (0,b)
    lifts to (b,0), also at the kernel of the augmentation R → A.
-   This proves [exactness](../lib/libmath/derived/resolution.jhp).
+   This proves [exactness](../derived/resolution.jhp).
 2. Tensoring with A over R gives zero differentials.
-   [The tensor calculation](../lib/libmath/derived/tensor.jhp) checks the
+   [The tensor calculation](../derived/tensor.jhp) checks the
    universal property for balanced maps on the free rank-one modules
    and the action of the differential on pure tensors.
-3. [Homology](../lib/libmath/derived/homology.jhp) is the group of cycles
+3. [Homology](../derived/homology.jhp) is the group of cycles
    modulo the image of the incoming map. The image uses propositional
-   truncation. [The isomorphism](../lib/libmath/derived/groups.jhp) reads the
+   truncation. [The isomorphism](../derived/groups.jhp) reads the
    top coefficient and proves both inverse laws and additivity on
    this quotient.
 
@@ -567,14 +567,14 @@ theorem resolved : ResolvedSquare[DualF2, Bool, fst(derivedPoint)](
 }
 ```
 
-[ResolvedSquare](../lib/libmath/derived/model.jhp) packages an augmented
-simplicial R-algebra P → A with explicit [free module coordinates](../lib/libmath/derived/free.jhp)
-indexed by n bits in degree n. The [augmentation](../lib/libmath/derived/augmentation.jhp)
+[ResolvedSquare](../derived/model.jhp) packages an augmented
+simplicial R-algebra P → A with explicit [free module coordinates](../derived/free.jhp)
+indexed by n bits in degree n. The [augmentation](../derived/augmentation.jhp)
 induces the ring coequalizer of the two faces in degree one
 and an isomorphism on the degree-zero homology quotient.
-[All higher groups of P](../lib/libmath/derived/exact.jhp) are contractible.
+[All higher groups of P](../derived/exact.jhp) are contractible.
 The same residue map R → A is used to form the
-[pushout](../lib/libmath/derived/pushout.jhp) P ⊗_R A. Its universal property
+[pushout](../derived/pushout.jhp) P ⊗_R A. Its universal property
 quantifies over arbitrary simplicial commutative rings.
 
 The interpretation as a derived affine fiber product uses the standard
@@ -607,13 +607,13 @@ to the checked proof.
 
 ### The structure sheaf at the point
 
-[The main theorem](../lib/libmath/derived.jhp) `derivedSelfIntersection`
+[The main theorem](../derived.jhp) `derivedSelfIntersection`
 constructs a simplicial commutative ring sheaf on the space Spec(𝔽₂).
-In each degree it uses the [locally constant sheaf](../lib/libmath/derived/sheaf.jhp)
+In each degree it uses the [locally constant sheaf](../derived/sheaf.jhp)
 with stalk Bₙ. Every simplex operator acts by unital ring maps on
 sections and commutes with restriction.
 
-[simplicialSections](../lib/libmath/derived/sections.jhp) assembles those
+[simplicialSections](../derived/sections.jhp) assembles those
 maps on each open into a `SimplicialRing.{1}`. Its elements are sections
 in `Type1`. The same definition at level zero describes the stalks.
 Restriction between opens gives a natural transformation, so it
@@ -632,7 +632,7 @@ def restrictDiagram(T: Space, W: SimplicialSheaf(T), U: Open(T), V: Open(T), v: 
 }
 ```
 
-[Evaluation at the unique point](../lib/libmath/derived/structure.jhp)
+[Evaluation at the unique point](../derived/structure.jhp)
 identifies the global sections in each degree with Bₙ, compatibly
 with all operators. The map in degree zero sends b to b/1. It takes
 regular sections to regular sections and exhibits each stalk of
@@ -652,11 +652,11 @@ theorem onePoint : Sigma(p: Points(fst(fst(ordinaryPoint))),
 }
 ```
 
-[The ring of components](../lib/libmath/derived/truncation.jhp) of B is A
+[The ring of components](../derived/truncation.jhp) of B is A
 by the coequalizer property. At 𝔽₂ the map on vertices agrees
 with the homology calculation by `pointPiZero`. The theorem
 `pointTruncation` uses the actual structure sheaf of `ordinaryPoint`.
-[The ordinary self-intersection](../lib/libmath/derived/ordinary.jhp) has
+[The ordinary self-intersection](../derived/ordinary.jhp) has
 the universal property of the scheme pullback with both projections
 the identity. Maps into Spec(𝔽₂) agree on every stalk because they
 agree on 0 and 1. The theorem `pointNotDiscrete` rules out an
@@ -669,7 +669,7 @@ For smaller imports,
 `@libmath/derived/model.jhp` gives the resolution and pushout,
 `@libmath/derived/point.jhp` the homotopy groups, and
 `@libmath/derived/ordinary.jhp` the scheme comparison.
-Each of the imports above fits the [default checker limits](compiler.md)
+Each of the imports above fits the [default checker limits](https://jihoop-lang.github.io/jihoop/docs/compiler/)
 on its own. Combining large examples may require a higher total limit.
 See [the import guide](math.md#find-a-module).
 
@@ -679,11 +679,11 @@ with n = 4, checking `readPoint(n, pointClass(n, true))` against
 declaration in jihoop 0.6.0. Each new degree doubles the number
 of coefficients in the expanded ring.
 
-Use [`classCoordinate(n, b)`](../lib/libmath/derived/point.jhp) for this
+Use [`classCoordinate(n, b)`](../derived/point.jhp) for this
 calculation. It composes the same maps while n is still a variable,
 so the checker can simplify the composition before expanding the
 intermediate rings. Even at n = 100, `refl` then works for arbitrary b.
-Run `out/jihoop check --offline --cubical-stats lib/libmath/derived.jhp`
+Run `jihoop check --offline --cubical-stats derived.jhp`
 to see the cost of each declaration in the proof.
 
 [The regression tests](../tests/derived.py) check 96 bar substitutions,
@@ -694,5 +694,5 @@ the normalized bar, differential, cycle lifts and quotient. For the
 shifted ideal it uses coordinates omitting the last vertex, proves
 vanishing in all degrees ≥ 2 and computes the two idempotent actions
 on the degree-one quotient. Run
-[`./dev test --agda`](bootstrap.md#independent-mathematical-checks)
+[`./dev test --agda`](tests.md#independent-mathematical-checks)
 for these calculations.

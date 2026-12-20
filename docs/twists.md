@@ -12,7 +12,7 @@ independently.
 
 ## Which powers survive?
 
-For any commutative ring $R$, the [two-chart Čech complex](../lib/libmath/twist/complex.jhp)
+For any commutative ring $R$, the [two-chart Čech complex](../twist/complex.jhp)
 has a single differential that can be nonzero.
 
 $$
@@ -76,10 +76,10 @@ theorem boundary[R: Type](K: CommRing(R), q: Nat) ->
 }
 ```
 
-[`twistSectionValue` and `twistOverlapValue`](../lib/libmath/twist/values.jhp)
+[`twistSectionValue` and `twistOverlapValue`](../twist/values.jhp)
 compute these coordinates on representatives. The [round-trip tests](../tests/twistsvalues.jhp)
 build a representative for each coefficient block and recover the
-original block. [`upperTwistIso` and `lowerTwistIso`](../lib/libmath/twist/linear.jhp)
+original block. [`upperTwistIso` and `lowerTwistIso`](../twist/linear.jhp)
 also prove linearity over $R$ using the scalar actions on cohomology.
 
 ## Multiplication by a section
@@ -90,7 +90,7 @@ sends $[u^2]\in H^1(\mathcal O(-3))$ to $[u]\in H^1(\mathcal O(-2))$,
 since $tu^2=u$. The [monomial tests](../tests/twistsmonomials.jhp) check
 this calculation and the product of two degree-zero classes.
 
-[`twistAction`](../lib/libmath/twist/action.jhp) descends from a map of
+[`twistAction`](../twist/action.jhp) descends from a map of
 complexes, so the answer is independent of the chosen representative.
 The tests check [bilinearity](../tests/twistsbilinear.jhp) and the
 [unit and associativity laws](../tests/twistsaction.jhp).
@@ -130,19 +130,19 @@ theorem partners[R: Type](K: CommRing(R), m: Nat, i: Slot(m)) -> Path(R,
 }
 ```
 
-[`twistSerrePairing`](../lib/libmath/twist/serre.jhp) constructs both
+[`twistSerrePairing`](../twist/serre.jhp) constructs both
 isomorphisms with the linear dual of the other module. The
-[trace formula](../lib/libmath/twist/traceformula.jhp) identifies this
+[trace formula](../twist/traceformula.jhp) identifies this
 abstract pairing with the coefficient calculation on all representatives.
 The [joint test](../tests/twistsserre.jhp) checks both adjoints and the
 residue formula together.
 
 ```sh
-out/jihoop check --offline --cubical-total 32000000 tests/twistsserre.jhp
+jihoop check --offline --cubical-total 32000000 tests/twistsserre.jhp
 ```
 
 Equivalently, multiply the two classes and apply the linear trace
-$H^1(\mathcal O(-2))\to R$ given by [`twistTraceIso`](../lib/libmath/twist/traceiso.jhp).
+$H^1(\mathcal O(-2))\to R$ given by [`twistTraceIso`](../twist/traceiso.jhp).
 [The product comparison](../tests/twistsproduct.jhp) proves equality
 with the pairing on every pair of classes.
 

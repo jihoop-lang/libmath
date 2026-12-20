@@ -1,7 +1,7 @@
 # 범주와 요네다 보조정리
 
 `Hom(−, a)`에서 전층 `P`로 가는 자연변환은 `a`의 항등사상을 어디로
-보내는지만 알면 완전히 결정됩니다. [요네다 보조정리](../../lib/libmath/category/yoneda.jhp)는
+보내는지만 알면 완전히 결정됩니다. [요네다 보조정리](../../category/yoneda.jhp)는
 다음 동치를 줍니다.
 
 $$
@@ -11,16 +11,15 @@ $$
 
 정방향 사상은 자연변환 $\alpha$를 $\mathrm{id}_a$에서 평가합니다.
 역방향 사상은 $u\in P(a)$를 받아 각 화살표 $f:x\to a$를 $P(f)(u)$로
-보냅니다. [배선을 바꿔 가며](https://jihoop-lang.github.io/jihoop/?example=yoneda#playground)
+보냅니다. [배선을 바꿔 가며](https://jihoop-lang.github.io/libmath/?example=yoneda#playground)
 두 전등의 상태를 확인해 보세요.
 
 저장소 최상위 디렉터리에서 증명을 검사하고 [전등 두 개 예제](../../examples/yoneda.jhp)를
 실행할 수 있습니다.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/category/yoneda.jhp
-out/jihoop run examples/yoneda.jhp
+jihoop check category/yoneda.jhp
+jihoop run examples/yoneda.jhp
 ```
 
 ```text
@@ -39,7 +38,7 @@ both right  off  off
 
 ## 화살표와 제한
 
-[Category.{o, h}(O)](../../lib/libmath/category/category.jhp)에서 대상 타입 `O`는
+[Category.{o, h}(O)](../../category/category.jhp)에서 대상 타입 `O`는
 `Type.{o}`에, 사상 집합은 `Type.{h}`에 속합니다. 두 수준이 모두 0이면
 `Category(O)`로 씁니다. 대상 타입에는 고차 경로가 있을 수 있으며 동형과
 대상 사이의 경로가 대응해야 한다는 조건은 없습니다. 호모토피 타입 이론의
@@ -47,12 +46,12 @@ both right  off  off
 
 `f : x → y`와 `g : y → z`에 대해 `compose(C, x, y, z, f, g)`는
 `g ∘ f`를 뜻합니다. `idThen`, `thenId`, `catAssoc` 경로가 이 인자 순서로
-범주 법칙을 표현합니다. [함자](../../lib/libmath/category/functor.jhp)는 대상과
+범주 법칙을 표현합니다. [함자](../../category/functor.jhp)는 대상과
 화살표에 대한 두 사상, 그리고 항등사상과 합성을 보존한다는 증명을 묶습니다.
 `Functor.{a, u, b, v}`는 출발 범주의 두 수준과 도착 범주의 두 수준을
 차례로 받습니다. `FunctorOn`은 대상 사상을 먼저 고정합니다.
 
-[전층](../../lib/libmath/category/presheaf.jhp)은 각 대상에 집합 `sections(C, P, x)`를
+[전층](../../category/presheaf.jhp)은 각 대상에 집합 `sections(C, P, x)`를
 대응시킵니다. `Presheaf.{o, h, v}(C)`의 세 번째 수준은 이 집합이 속한
 우주를 지정합니다. 화살표 `f : x → y`는 제한을 통해 반대 방향으로
 작용합니다. 이 연산을 `P(f)`라 쓰면 `P(g ∘ f) = P(f) ∘ P(g)`입니다.
@@ -179,7 +178,7 @@ theorem embedding[O: Type](C: Category(O))
 세 수준이 모두 1입니다.
 
 정수의 덧셈군과 원소가 두 개인 체의 덧셈군으로 만든
-[군 범주](../../lib/libmath/category/groupcategory.jhp)를 생각해 봅시다.
+[군 범주](../../category/groupcategory.jhp)를 생각해 봅시다.
 부호 있는 정수의 홀짝을 구하는 함수가 두 표현 가능 전층 사이의
 자연변환을 줍니다.
 
@@ -210,5 +209,5 @@ theorem readBack(z: Int) -> Path(Bool, fst(yonedaEval(C, Z, representable(C, Bit
 [jihoop 테스트](../../tests/yoneda.jhp)는 이 준동형을 따라 술어도 제한합니다.
 [CheckYoneda.agda](../../tests/CheckYoneda.agda)는 안전 모드의 Cubical Agda로
 두 역법칙과 자연성, 충실충만성을 독립적으로 증명합니다.
-[독립 검사](bootstrap.md#독립적인-수학-검증)에서 실행 명령과
+[독립 검사](tests.md#독립적인-수학-검증)에서 실행 명령과
 비교 범위를 확인할 수 있습니다.

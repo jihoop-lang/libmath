@@ -5,7 +5,7 @@
 실행해 봅시다. 프로그램은 $\varepsilon$을 `e`로 표시합니다.
 
 ```sh
-out/jihoop run examples/differential.jhp
+jihoop run examples/differential.jhp
 ```
 
 ```text
@@ -33,7 +33,7 @@ A\xrightarrow{d}\Omega^1_{A/R}\xrightarrow{d}
 \Omega^2_{A/R}\xrightarrow{d}\cdots
 $$
 
-기본 연산은 [`@libmath/derham.jhp`](../../lib/libmath/derham.jhp)로
+기본 연산은 [`@libmath/derham.jhp`](../../derham.jhp)로
 불러오세요. 각 예제는 별도 파일로 저장해 `jihoop check`로 검사합니다.
 0차에서 외미분을 계산하면 처음의 보편 미분이 나옵니다. 어느 차수에서든
 외미분을 두 번 하면 0이 됩니다.
@@ -64,18 +64,18 @@ H^n_{\mathrm{dR}}(A/R)=\ker(d^n)/\operatorname{im}(d^{n-1}).
 $$
 
 0차에서는 앞에서 들어오는 상을 0으로 둡니다.
-[몫](../../lib/libmath/cohomology/complex.jhp)을 만들 때 상에 속한다는
+[몫](../../cohomology/complex.jhp)을 만들 때 상에 속한다는
 조건을 명제로 절단하므로, 두 동치류가 같음을 보일 때 특정 원시형식을
 지정할 필요가 없습니다. `ClosedForm`은 형식과 그 형식이 닫혀 있다는
 증명의 쌍입니다. `deRhamClass`는 이 쌍을 `DeRhamH`로 보냅니다.
 미분은 밑환에 대해 선형이므로 각 차수의 코호몰로지에
-[`deRhamModule`](../../lib/libmath/derham/scalars.jhp)로 가군 구조를 줄 수 있습니다.
+[`deRhamModule`](../../derham/scalars.jhp)로 가군 구조를 줄 수 있습니다.
 
 ## 외적과 당김
 
 1차 형식을 자기 자신과 외적하면 0입니다. 표수가 2일 때에는 부호를
 바꿔도 값이 그대로이므로 이 성질을 따로 증명해야 합니다.
-[`wedgeSquareZero`](../../lib/libmath/derham/pairing.jhp)는 계수를
+[`wedgeSquareZero`](../../derham/pairing.jhp)는 계수를
 곱하고 더해서 만든 1차 형식에도 적용됩니다.
 
 ```jihoop check
@@ -98,11 +98,11 @@ theorem alternating[R: Type, A: Type](K: CommRing(R), C: CommRing(A),
 }
 ```
 
-[두 번째 외대수 거듭제곱](../../lib/libmath/derham/square.jhp)은 교대
+[두 번째 외대수 거듭제곱](../../derham/square.jhp)은 교대
 쌍선형 사상을 표현합니다. 고차 미분형식에는
-[재귀적인 보편 성질](../../lib/libmath/derham/universal.jhp)이 있습니다.
+[재귀적인 보편 성질](../../derham/universal.jhp)이 있습니다.
 첫 형식의 차수가 $p$일 때
-[곱의 미분법](../../lib/libmath/derham/productrule.jhp)은 다음과 같습니다.
+[곱의 미분법](../../derham/productrule.jhp)은 다음과 같습니다.
 
 $$
 d(\alpha\wedge\beta)=d\alpha\wedge\beta+(-1)^p\alpha\wedge d\beta.
@@ -129,18 +129,18 @@ theorem multiply[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R,
 
 | 연산 | 파일 |
 | --- | --- |
-| 결합 법칙과 등급 교환 법칙 | [`wedgeAssoc`](../../lib/libmath/derham/associative.jhp)와 [`wedgeComm`](../../lib/libmath/derham/commutative.jhp) |
-| 환 준동형을 따른 당김과 미분의 호환성 | [`pullDeRham`](../../lib/libmath/derham/pullcomplex.jhp) |
-| 당김과 외적의 호환성 | [`pullwedge.jhp`](../../lib/libmath/derham/pullwedge.jhp) |
-| 동치류 위에 유도되는 사상 | [`pullDeRhamCohomology`](../../lib/libmath/derham/pullcohomology.jhp) |
-| 다른 코체인 복합체에서도 쓸 수 있는 곱 | [`cupProduct`](../../lib/libmath/cohomology/cup.jhp) |
+| 결합 법칙과 등급 교환 법칙 | [`wedgeAssoc`](../../derham/associative.jhp)와 [`wedgeComm`](../../derham/commutative.jhp) |
+| 환 준동형을 따른 당김과 미분의 호환성 | [`pullDeRham`](../../derham/pullcomplex.jhp) |
+| 당김과 외적의 호환성 | [`pullwedge.jhp`](../../derham/pullwedge.jhp) |
+| 동치류 위에 유도되는 사상 | [`pullDeRhamCohomology`](../../derham/pullcohomology.jhp) |
+| 다른 코체인 복합체에서도 쓸 수 있는 곱 | [`cupProduct`](../../cohomology/cup.jhp) |
 
 ## 세 가지 계산
 
 이원수 환 $B=R[\varepsilon]/(\varepsilon^2)$의 관계식을 미분하면
 $2\varepsilon\,d\varepsilon=0$입니다. 완전형식으로 나누면 1차 형식의
 상수 계수가 사라집니다. 남은 계수는 2의 배수만큼 달라도 같은 값을 나타냅니다.
-[`dualDeRhamTable`](../../lib/libmath/derham/dualresult.jhp)은 임의의
+[`dualDeRhamTable`](../../derham/dualresult.jhp)은 임의의
 밑환에서 다음과 같이 덧셈군을 계산합니다.
 
 $$
@@ -166,22 +166,22 @@ theorem first[R: Type](K: CommRing(R)) -> {
 
 * 아핀 직선 $R[t]$에서 0차와 1차 코호몰로지는 모두 형식적 미분의
   핵과 동형입니다. 1차에서
-  [`polyHOne`](../../lib/libmath/derham/polylineclasses.jhp)은
+  [`polyHOne`](../../derham/polylineclasses.jhp)은
   $[f\,dt]$를 $f'$로 보내고 역함수는 $g$를 $[tg\,dt]$로 보냅니다.
-  [비교 정리](../../lib/libmath/derham/polylinecomplex.jhp)가 이 두 항짜리
+  [비교 정리](../../derham/polylinecomplex.jhp)가 이 두 항짜리
   복합체를 미분형식 복합체와 연결합니다.
 * $R[x,y]/(x^2,y^2)$에서 0차, 1차, 2차의 덧셈군은 차례로 $R$, $R^2$,
   $R$입니다. 1차의 두 생성원은 $x\,dx$와 $y\,dy$로 나타냅니다.
   2차의 생성원은 $xy\,dx\wedge dy$입니다.
-  [1차](../../lib/libmath/derham/planehone.jhp),
-  [2차](../../lib/libmath/derham/planehtwo.jhp),
-  [나머지 차수](../../lib/libmath/derham/planeends.jhp)의 증명을 참고하세요.
+  [1차](../../derham/planehone.jhp),
+  [2차](../../derham/planehtwo.jhp),
+  [나머지 차수](../../derham/planeends.jhp)의 증명을 참고하세요.
 
 [평면 예제](../../examples/plane.jhp)를 실행하면 원소가 두 개인 체에서
 2차 형식의 계수로 가능한 열여섯 가지를 모두 볼 수 있습니다.
 
 ```sh
-out/jihoop run examples/plane.jhp
+jihoop run examples/plane.jhp
 ```
 
 ## 호지 필트레이션이 측정하는 것
@@ -209,10 +209,10 @@ theorem beforeCutoff[R: Type, A: Type](K: CommRing(R), C: CommRing(A),
 
 여기서는 전역 미분형식의 복합체 하나를 다루므로 첫 페이지에서 0이
 아닐 수 있는 행도 하나입니다.
-[`hodgeFirstPage`](../../lib/libmath/derham/firstpage.jhp)는 그 행이
+[`hodgeFirstPage`](../../derham/firstpage.jhp)는 그 행이
 미분까지 포함해 원래 복합체와 동형임을 보입니다. 그 행의 코호몰로지를
-구하면 [두 번째 페이지](../../lib/libmath/derham/hodge.jhp)가 됩니다.
-[동치류 위의 필트레이션](../../lib/libmath/derham/filtered.jhp)은
+구하면 [두 번째 페이지](../../derham/hodge.jhp)가 됩니다.
+[동치류 위의 필트레이션](../../derham/filtered.jhp)은
 단계가 동치류의 차수 이하이면 군 전체이고, 더 높으면 자명합니다.
 
 아핀 차트가 두 개이면 겹치는 부분에서 차수가 하나 더 생깁니다.

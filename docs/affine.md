@@ -21,7 +21,7 @@ the zero locus $V(I)$ the element $f$ vanishes.
 The forward implications, including $V(I)=V(\sqrt I)$, are constructive.
 For the converse with a small ideal predicate, supply excluded middle
 on small propositions and a well-order on the **elements of $A$**.
-[Separation](../lib/libmath/descent/separation.jhp) extends an ideal
+[Separation](../descent/separation.jhp) extends an ideal
 avoiding the powers of $f$ to a prime ideal with the same property.
 Its complementary filter would be a point of $D(f)$ in $V(I)$.
 
@@ -38,13 +38,13 @@ theorem zeros[A: Type](C: CommRing(A), em: ExcludedMiddle, w: WellOrder(A),
 ## Global functions and distinguished opens
 
 For a section $s$, consider the ideal of $r$ for which $rs$ comes
-from a ring element. The [denominator argument](../lib/libmath/affine/recovery.jhp)
+from a ring element. The [denominator argument](../affine/recovery.jhp)
 shows that this ideal meets every point. Applying detection at $f=1$
 puts $1$ in the ideal, so $s$ comes from a ring element. An argument
 with annihilators proves uniqueness of this element.
 
 The predicate here involves equality of sections in `Type1`.
-[`RadicalDetection(C)`](../lib/libmath/affine/radical.jhp) quantifies
+[`RadicalDetection(C)`](../affine/radical.jhp) quantifies
 over these larger predicates. It asks for the existence of a power,
 used only to prove propositions. `orderedRadicalDetection` derives it
 from the two hypotheses above and `PropositionalResizing`, which
@@ -67,10 +67,10 @@ def onBasic[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A) ->
 ```
 
 The second equivalence identifies $A[1/f]$ with $\Gamma(D(f),\mathcal O)$.
-[Restriction](../lib/libmath/affine/principalrestriction.jhp) respects
+[Restriction](../affine/principalrestriction.jhp) respects
 identities and composition. On $D(fg)\subseteq D(f)$ the formula
 $a/f^n\mapsto ag^n/(fg)^n$ holds
-[directly on sections](../lib/libmath/affine/principalproduct.jhp)
+[directly on sections](../affine/principalproduct.jhp)
 without any detection principle.
 
 ## Maps run backwards
@@ -92,11 +92,11 @@ def readMaps[A: Type, B: Type](C: CommRing(A), D: CommRing(B), c: RecoversGlobal
 }
 ```
 
-With recovery at both ends, [`affineMapIsoCriterion`](../lib/libmath/affine/mapsiso.jhp)
+With recovery at both ends, [`affineMapIsoCriterion`](../affine/mapsiso.jhp)
 detects whether a given map is an isomorphism. On the category of
-rings equipped with recovery, [`recoveredSpecFullyFaithful`](../lib/libmath/affine/mapsfunctor.jhp)
+rings equipped with recovery, [`recoveredSpecFullyFaithful`](../affine/mapsfunctor.jhp)
 packages the result for the contravariant functor. The
-[relative version](../lib/libmath/affine/mapspoints.jhp) identifies
+[relative version](../affine/mapspoints.jhp) identifies
 $A$-valued points of affine space over a base ring with tuples in $A$.
 For example, the affine line has [four values](../tests/affinemapspoints.jhp)
 over $\mathbb F_2\times\mathbb F_2$. Each projection reads one bit.

@@ -6,11 +6,10 @@ The log is a command to run on a lamp. Try it with the lamp initially
 off, then on.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/category/monad.jhp
-out/jihoop check lib/libmath/category/kleisli.jhp
-out/jihoop run examples/monad.jhp
-out/jihoop run examples/monad.jhp -- on
+jihoop check category/monad.jhp
+jihoop check category/kleisli.jhp
+jihoop run examples/monad.jhp
+jihoop run examples/monad.jhp -- on
 ```
 
 The first run prints
@@ -35,7 +34,7 @@ run `jihoop check demo.jhp`.
 ## A unit and a multiplication
 
 For a [small category](yoneda.md#arrows-and-restriction) `C`,
-[Monad(C)](../lib/libmath/category/monad.jhp) packages an endofunctor `T : C → C`, two
+[Monad(C)](../category/monad.jhp) packages an endofunctor `T : C → C`, two
 natural transformations and three laws. The unit `η : Id ⇒ T` puts a
 value into one layer of `T`. Multiplication `μ : T ∘ T ⇒ T` flattens two
 layers into one. The components at `x` are `eta(C, M, x)` and
@@ -50,7 +49,7 @@ T(f)\circ\mu_x &= \mu_y\circ T(T(f)).
 \end{aligned}
 $$
 
-[Transformation](../lib/libmath/category/functor.jhp) pairs a family of components with
+[Transformation](../category/functor.jhp) pairs a family of components with
 its naturality proof. The first equation gives the square for the unit.
 `unitSquare` proves that both paths from `x` to `T(y)` give the same arrow.
 
@@ -92,7 +91,7 @@ theorem trivialUnit[O: Type](C: Category(O), x: O)
 
 ## From multiplication to bind
 
-For a computation `f : x → T y`, its [Kleisli extension](../lib/libmath/category/kleisli.jhp)
+For a computation `f : x → T y`, its [Kleisli extension](../category/kleisli.jhp)
 `bind(C, M, x, y, f)` is the arrow `f* = μᵧ ∘ T(f) : T x → T y`.
 Mapping `f` gives a second layer. Multiplication combines the layers.
 
@@ -128,7 +127,7 @@ theorem start[O: Type](C: Category(O), M: Monad(C), x: O, y: O, f: Hom(C, x, mon
 ## Writer for any monoid
 
 Take a [monoid](algebra.md) of logs `W` with product `·` and identity
-`e`, and a set `A` of values. [Writer](../lib/libmath/category/writer.jhp) uses a small
+`e`, and a set `A` of values. [Writer](../category/writer.jhp) uses a small
 category indexed by natural numbers. Its objects are the sets
 `A`, `W × A`, `W × (W × A)`, and so on, with all functions between
 them. Moving to the next index adds a log. This family stays closed
@@ -176,5 +175,5 @@ The [jihoop tests](../tests/monad.jhp) project the three monad laws
 back to equations on logs. A [counterexample](../tests/monad_bad.jhp)
 shows why two unit laws alone do not suffice. [CheckMonad.agda](../tests/CheckMonad.agda)
 independently checks Kleisli composition and Writer in safe Cubical
-Agda. See [independent checks](bootstrap.md#independent-mathematical-checks)
+Agda. See [independent checks](tests.md#independent-mathematical-checks)
 for the command and scope.

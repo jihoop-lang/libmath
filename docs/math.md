@@ -1,9 +1,21 @@
 # Mathematics library
 
-The [installed libraries](packages.md#installed-libraries) include
-`@libmath`, a separate collection of mathematical modules. It works offline
-in standalone files and projects. The browser playground uses the same
-paths for programs with a `main` function.
+libmath is a package of mathematical structures and proofs written in
+jihoop. [Install jihoop](https://jihoop-lang.github.io/jihoop/#install),
+then add libmath to a project. Skip the first two lines for an existing project.
+
+```sh
+jihoop init parity
+cd parity
+jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
+jihoop fetch
+```
+
+Commit both `jihoop.jihoop` and `jihoop.lock` to pin the revision.
+Once fetched, `jihoop check --offline odd.jhp` needs no network.
+The browser examples already have access to the library.
+
+## First proof
 
 Save this proof as `odd.jhp` and run `jihoop check odd.jhp`. The first
 import supplies parity. The next two bring the integer and natural
@@ -19,7 +31,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## Find a module
 
-For a first proof, start with [Boolean negation](tactics.md). If you
+For a first proof, start with [Boolean negation](https://jihoop-lang.github.io/jihoop/docs/tactics/). If you
 already know groups, follow [winding numbers](hit.md#winding-numbers) into
 [fundamental groups](algebra.md). For geometry, compare the
 [point with a nilpotent](geometry.md#a-point-with-a-nonzero-nilpotent)
@@ -27,29 +39,29 @@ with its [derived self-intersection](derived.md#a-derived-self-intersection).
 
 | Subject | Example import path | Further reading |
 | --- | --- | --- |
-| [Foundations](../lib/libmath/foundations/) | `@libmath/foundations/cubical.jhp` | [Paths and univalence](cubical.md), [quotients](quotients.md) |
-| [Data](../lib/libmath/data/) | `@libmath/data/integer.jhp` | [Vectors](families.md), [lists](nested.md), [typed syntax](inductive.md) |
-| [Cardinals](../lib/libmath/cardinal/) | `@libmath/cardinal.jhp` | [Countability, alephs, beths and limits](cardinal.md) |
-| [Algebra](../lib/libmath/algebra/) | `@libmath/algebra/group.jhp` | [Groups, rings and fields](algebra.md), [quotient groups](quotients.md) |
-| [Algebraic geometry](../lib/libmath/geometry/) | `@libmath/geometry.jhp` | [Ideals, spectra and schemes](geometry.md) |
-| [Radicals and reduction](../lib/libmath/reduced.jhp) | `@libmath/reduced.jhp` | [Nilpotents and quotients](affine.md) |
-| [Prime separation](../lib/libmath/descent/) | `@libmath/descent.jhp` | [Detecting a power](affine.md) |
-| [Affine coordinates](../lib/libmath/affine/) | `@libmath/affine.jhp` | [Global and principal sections](affine.md) |
-| [Closed immersions](../lib/libmath/closed/) | `@libmath/closed.jhp` | [Equations and factorization](affine.md) |
-| [Gluing schemes](../lib/libmath/gluing/) | `@libmath/gluing.jhp` | [Two open immersions](gluing.md) |
-| [Polynomial algebras](../lib/libmath/polynomial.jhp) | `@libmath/polynomial.jhp` | [Formal differentiation and substitution](differential.md) |
-| [Kähler differentials](../lib/libmath/differential/) | `@libmath/differential.jhp` | [Derivations, tangent spaces and exact sequences](differential.md) |
-| [Cochain complexes](../lib/libmath/cohomology/) | `@libmath/cohomology.jhp` | [Quotients and filtered complexes](derham.md) |
-| [Differential forms](../lib/libmath/derham/) | `@libmath/derham.jhp` | [De Rham cohomology and the Hodge filtration](derham.md) |
-| [Čech cohomology](../lib/libmath/cech/) | `@libmath/cech.jhp` | [Matching sections and total complexes](projective.md) |
-| [The projective line](../lib/libmath/projective/) | `@libmath/projective.jhp` | [Laurent polynomials, forms and residues](projective.md) |
-| [Sheaves of modules](../lib/libmath/sheaves/) | `@libmath/sheaves.jhp` | [Frames and reconstruction](bundles.md) |
-| [Line bundles](../lib/libmath/line/) | `@libmath/line.jhp` | [Gluing with a transition function](bundles.md) |
-| [Chart coordinates](../lib/libmath/charts/) | `@libmath/charts.jhp` | [Global sections and matching polynomials](bundles.md) |
-| [Twists](../lib/libmath/twist/) | `@libmath/twist.jhp` | [Twist cohomology and duality](twists.md) |
-| [Derived algebraic geometry](../lib/libmath/derived/) | `@libmath/derived/core.jhp` | [Derived affines, homotopy and examples](derived.md) |
-| [Topology](../lib/libmath/topology/) | `@libmath/topology/winding.jhp` | [The circle and torus](hit.md), [the figure eight](eight.md) |
-| [Category theory](../lib/libmath/category/) | `@libmath/category/yoneda.jhp` | [Presheaves](yoneda.md), [monads](monad.md) |
+| [Foundations](../foundations/) | `@libmath/foundations/cubical.jhp` | [Paths and univalence](https://jihoop-lang.github.io/jihoop/docs/cubical/), [quotients](quotients.md) |
+| [Data](../data/) | `@libmath/data/integer.jhp` | [Vectors](families.md), [lists](nested.md), [typed syntax](inductive.md) |
+| [Cardinals](../cardinal/) | `@libmath/cardinal.jhp` | [Countability, alephs, beths and limits](cardinal.md) |
+| [Algebra](../algebra/) | `@libmath/algebra/group.jhp` | [Groups, rings and fields](algebra.md), [quotient groups](quotients.md) |
+| [Algebraic geometry](../geometry/) | `@libmath/geometry.jhp` | [Ideals, spectra and schemes](geometry.md) |
+| [Radicals and reduction](../reduced.jhp) | `@libmath/reduced.jhp` | [Nilpotents and quotients](affine.md) |
+| [Prime separation](../descent/) | `@libmath/descent.jhp` | [Detecting a power](affine.md) |
+| [Affine coordinates](../affine/) | `@libmath/affine.jhp` | [Global and principal sections](affine.md) |
+| [Closed immersions](../closed/) | `@libmath/closed.jhp` | [Equations and factorization](affine.md) |
+| [Gluing schemes](../gluing/) | `@libmath/gluing.jhp` | [Two open immersions](gluing.md) |
+| [Polynomial algebras](../polynomial.jhp) | `@libmath/polynomial.jhp` | [Formal differentiation and substitution](differential.md) |
+| [Kähler differentials](../differential/) | `@libmath/differential.jhp` | [Derivations, tangent spaces and exact sequences](differential.md) |
+| [Cochain complexes](../cohomology/) | `@libmath/cohomology.jhp` | [Quotients and filtered complexes](derham.md) |
+| [Differential forms](../derham/) | `@libmath/derham.jhp` | [De Rham cohomology and the Hodge filtration](derham.md) |
+| [Čech cohomology](../cech/) | `@libmath/cech.jhp` | [Matching sections and total complexes](projective.md) |
+| [The projective line](../projective/) | `@libmath/projective.jhp` | [Laurent polynomials, forms and residues](projective.md) |
+| [Sheaves of modules](../sheaves/) | `@libmath/sheaves.jhp` | [Frames and reconstruction](bundles.md) |
+| [Line bundles](../line/) | `@libmath/line.jhp` | [Gluing with a transition function](bundles.md) |
+| [Chart coordinates](../charts/) | `@libmath/charts.jhp` | [Global sections and matching polynomials](bundles.md) |
+| [Twists](../twist/) | `@libmath/twist.jhp` | [Twist cohomology and duality](twists.md) |
+| [Derived algebraic geometry](../derived/) | `@libmath/derived/core.jhp` | [Derived affines, homotopy and examples](derived.md) |
+| [Topology](../topology/) | `@libmath/topology/winding.jhp` | [The circle and torus](hit.md), [the figure eight](eight.md) |
+| [Category theory](../category/) | `@libmath/category/yoneda.jhp` | [Presheaves](yoneda.md), [monads](monad.md) |
 
 Use `@libmath/algebra.jhp` for the group, ring, field and quotient
 libraries together. The collection `@libmath/commutative.jhp` supplies
@@ -62,7 +74,7 @@ by the type of inductive definition they use.
 
 For the other subject interfaces use `@libmath/foundations.jhp`,
 `@libmath/data.jhp` and `@libmath/category.jhp`. These explicitly
-[re-export names](modules.md#publish-an-interface). Importing a single
+[re-export names](https://jihoop-lang.github.io/jihoop/docs/modules/#publish-an-interface). Importing a single
 module gives you its own public declarations and keeps the set of
 proofs to check smaller. To compute the parity of a loop's winding
 number, import both the loop and the construction that acts on it.
@@ -74,7 +86,7 @@ import "@libmath/topology/loopparity.jhp" { loopParity }
 theorem oneTurnIsOdd : Path(Bool, fst(loopParity)(loop), true) { refl }
 ```
 
-The [total work limit](compiler.md#cubical-work-limits) includes imports.
+The [total work limit](https://jihoop-lang.github.io/jihoop/docs/compiler/#cubical-work-limits) includes imports.
 Each of `@libmath/geometry.jhp`, `@libmath/derived/core.jhp`,
 `@libmath/derived/spec.jhp` and `@libmath/derived.jhp` fits the
 default limit on its own. The last file includes the complete derived
@@ -87,26 +99,26 @@ more room.
 ## Reuse a construction
 
 Choose the module that defines the concept. For example, a proof about
-natural numbers can import [nat.jhp](../lib/libmath/data/nat.jhp).
-[natset.jhp](../lib/libmath/data/natset.jhp) adds the proof that any two
-paths between the same numbers agree. [integer.jhp](../lib/libmath/data/integer.jhp)
-and [intset.jhp](../lib/libmath/data/intset.jhp) follow the same split.
+natural numbers can import [nat.jhp](../data/nat.jhp).
+[natset.jhp](../data/natset.jhp) adds the proof that any two
+paths between the same numbers agree. [integer.jhp](../data/integer.jhp)
+and [intset.jhp](../data/intset.jhp) follow the same split.
 
 | If you need | Start with | Also used by |
 | --- | --- | --- |
-| `One` and `star` | [foundations/unit](../lib/libmath/foundations/unit.jhp) | Empty environments and the whole open |
-| `IsProp`, `IsSet` and subtypes | [foundations/sets](../lib/libmath/foundations/sets.jhp) | Structures, sections and hom-sets |
-| Products of sets | [foundations/product](../lib/libmath/foundations/product.jhp) | Writer and direct products of groups |
-| Binary operations and their preservation | [algebra/operation](../lib/libmath/algebra/operation.jhp) | Group and ring homomorphisms |
-| Associativity, identity and their laws | [algebra/monoid](../lib/libmath/algebra/monoid.jhp) | Writer, groups and rings |
-| Group homomorphisms | [algebra/grouphom](../lib/libmath/algebra/grouphom.jhp) | Ring maps and group isomorphisms |
-| Modules and linear maps | [algebra/module](../lib/libmath/algebra/module.jhp) | Square-zero extensions and the π₀ action on πₙ |
-| Linear isomorphisms | [algebra/moduleiso](../lib/libmath/algebra/moduleiso.jhp) | Coordinates on the homotopy modules of derived affines |
-| A commutative ring from operations and laws | [algebra/commlaws](../lib/libmath/algebra/commlaws.jhp) | Localization and rings of sections |
-| A category of structure-preserving maps | [category/structured](../lib/libmath/category/structured.jhp) | Groups and rings |
-| A diagram of rings | [category/ringcategory](../lib/libmath/category/ringcategory.jhp) | Simplicial rings and restriction of sections |
+| `One` and `star` | [foundations/unit](../foundations/unit.jhp) | Empty environments and the whole open |
+| `IsProp`, `IsSet` and subtypes | [foundations/sets](../foundations/sets.jhp) | Structures, sections and hom-sets |
+| Products of sets | [foundations/product](../foundations/product.jhp) | Writer and direct products of groups |
+| Binary operations and their preservation | [algebra/operation](../algebra/operation.jhp) | Group and ring homomorphisms |
+| Associativity, identity and their laws | [algebra/monoid](../algebra/monoid.jhp) | Writer, groups and rings |
+| Group homomorphisms | [algebra/grouphom](../algebra/grouphom.jhp) | Ring maps and group isomorphisms |
+| Modules and linear maps | [algebra/module](../algebra/module.jhp) | Square-zero extensions and the π₀ action on πₙ |
+| Linear isomorphisms | [algebra/moduleiso](../algebra/moduleiso.jhp) | Coordinates on the homotopy modules of derived affines |
+| A commutative ring from operations and laws | [algebra/commlaws](../algebra/commlaws.jhp) | Localization and rings of sections |
+| A category of structure-preserving maps | [category/structured](../category/structured.jhp) | Groups and rings |
+| A diagram of rings | [category/ringcategory](../category/ringcategory.jhp) | Simplicial rings and restriction of sections |
 
-The same definitions work at different [universe levels](cubical.md#universe-parameters).
+The same definitions work at different [universe levels](https://jihoop-lang.github.io/jihoop/docs/cubical/#universe-parameters).
 For example, a ring of sections lives in `Type1`. At each point a germ
 lives in `Type`. The general theorem `mapZero` about ring homomorphisms
 applies directly to evaluation between them.
@@ -128,8 +140,8 @@ theorem evaluateZero(T: Space, O: RingSheaf(T), U: Open(T), x: Points(T), u: fst
 
 ## Updating existing proofs
 
-- Use the compiler and library from the same installation. In a source
-  checkout, run `./dev` to build a compiler that understands `.{u}`.
+- Update the compiler and this package separately. Use `jihoop update libmath`
+  to advance the dependency and commit the updated `jihoop.lock`.
 - Import modules you use directly. For instance, add `data/integer.jhp`
   for `Int` when using vectors, `algebra/product.jhp` for products of
   groups when using Writer, and `foundations/univalence.jhp` for the

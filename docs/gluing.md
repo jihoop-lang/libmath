@@ -10,7 +10,7 @@ that the unshared point stays separate.
 ## Give the common open twice
 
 Start with open immersions $j:Z\to X$ and $k:Z\to Y$.
-[`glueSchemes`](../lib/libmath/gluing/scheme.jhp) returns a scheme $S$,
+[`glueSchemes`](../gluing/scheme.jhp) returns a scheme $S$,
 two open immersions $l:X\to S$ and $r:Y\to S$, and a certificate
 `GlueDiagram`. To glue two copies of $X$ along $U$, supply the
 same open immersion twice. Save each code block in a separate file
@@ -28,7 +28,7 @@ def underlying(X: Scheme, U: Scheme, j: OpenImmersion(fst(U), fst(X))) ->
     Scheme { fst(doubled(X, U, j)) }
 ```
 
-[`GlueDiagram`](../lib/libmath/gluing/diagram.jhp) records three facts.
+[`GlueDiagram`](../gluing/diagram.jhp) records three facts.
 
 1. The images of $l$ and $r$ cover $S$.
 2. The two maps $lj$ and $rk$ agree as morphisms, including their
@@ -36,13 +36,13 @@ def underlying(X: Scheme, U: Scheme, j: OpenImmersion(fst(U), fst(X))) ->
 3. Whenever two chart points have equal images in $S$, a point of $Z$
    maps to both of them.
 
-The construction uses [two partial coordinates](../lib/libmath/gluing/points.jhp)
+The construction uses [two partial coordinates](../gluing/points.jhp)
 for each point. A point supplied by one chart has a coordinate in
 the other exactly on the overlap. Images of chart opens generate the
-[topology](../lib/libmath/gluing/space.jhp). Compatible germs form the
-[stalk ring](../lib/libmath/gluing/stalkring.jhp). A chart through the
+[topology](../gluing/space.jhp). Compatible germs form the
+[stalk ring](../gluing/stalkring.jhp). A chart through the
 point identifies this ring with its own stalk, so the ring is local.
-[Local generators](../lib/libmath/gluing/generators.jhp) define regularity.
+[Local generators](../gluing/generators.jhp) define regularity.
 The last step transports local affineness through the two chart immersions.
 
 ## Maps out of the union
@@ -65,7 +65,7 @@ theorem maps(Z: LocallyRingedSpace, X: LocallyRingedSpace, Y: LocallyRingedSpace
 
 The forward map restricts to the two charts. The inverse builds a
 morphism and proves its two restriction equations. Applying this to
-two presentations gives [`glueIso`](../lib/libmath/gluing/uniqueness.jhp).
+two presentations gives [`glueIso`](../gluing/uniqueness.jhp).
 The isomorphism respecting both chart maps is unique. See
 [gluing along the identity](../tests/gluepushout.jhp) for a short test.
 
@@ -73,7 +73,7 @@ The isomorphism respecting both chart maps is unique. See
 
 The same square is also a pullback. A map $W\to Z$ amounts to maps
 $W\to X$ and $W\to Y$ with equal composites into $S$.
-[`intersectionIso`](../lib/libmath/gluing/intersection.jhp) identifies
+[`intersectionIso`](../gluing/intersection.jhp) identifies
 $Z$ with the open subscheme on $l(X)\cap r(Y)$.
 
 ```jihoop check
@@ -117,7 +117,7 @@ To compute this ring in coordinates, combine the formula with
 [affine recovery](affine.md). For a local ring $A$ and a map
 $\operatorname{Spec} A\to S$, the image of the closed point lies in a chart. The
 preimage of that chart is the whole spectrum.
-[`byLocalCharts`](../lib/libmath/gluing/localcharts.jhp) therefore lets
+[`byLocalCharts`](../gluing/localcharts.jhp) therefore lets
 you prove a proposition by treating the two factorizations separately.
 On the overlap it does not choose a preferred chart.
 

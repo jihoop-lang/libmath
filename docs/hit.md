@@ -7,13 +7,12 @@ that their cases agree on every face.
 For families with varying indices or several types that recurse into
 each other, see [Mutual and indexed families](families.md).
 
-Build from this checkout with `./dev`. The following commands check the
-library and run two programs.
+From the libmath checkout, check the library and run two programs.
 
 ```sh
-out/jihoop check lib/libmath/hit.jhp
-out/jihoop run examples/circle.jhp
-out/jihoop run examples/winding.jhp
+jihoop check hit.jhp
+jihoop run examples/circle.jhp
+jihoop run examples/winding.jhp
 ```
 
 The first program prints `true`, `false`, `true` as it travels around the
@@ -21,32 +20,10 @@ circle twice. The second computes signed winding numbers for four loops.
 
 ## Define a circle
 
-Save each example separately as `demo.jhp` and run `jihoop check demo.jhp`.
-
-```jihoop check
-hit Circle {
-    base: Circle
-    loop: Path(Circle, base, base)
-}
-
-def reverse(x: Circle) -> Circle {
-    match x { base => base, loop(i) => loop(~i) }
-}
-
-theorem reverseTwice(x: Circle) -> Path(Circle, reverse(reverse(x)), x) {
-    match x { base => refl, loop(_) => refl }
-}
-```
-
-Both `loop(i0)` and `loop(i1)` reduce to `base`. With a free dimension
-`i`, the term `loop(i)` retains its direction. The loop case of
-`reverseTwice` computes by cancelling two dimension reversals.
-
-In a dependent match the expected result can refer to the scrutinee
-variable. The checker specializes that result to each constructor and
-checks the body. If later arguments depend on the variable, move them
-into the result function before matching. See
-[circleInd](../lib/libmath/topology/circle.jhp) for the dependent elimination principle.
+Start with the [circle declaration in the kernel guide](https://jihoop-lang.github.io/jihoop/docs/hit/#define-a-circle).
+In addition to `base` and `loop`, [circle.jhp](../topology/circle.jhp) supplies
+the dependent elimination principle `circleInd`. It lets the result type
+of a function depend on where its argument lies on the circle.
 
 ## Winding numbers
 
@@ -59,8 +36,8 @@ $$
 
 A type family on the circle can assign an equivalence to the loop.
 The [double cover](../examples/circle.jhp) uses boolean negation.
-The [integer cover](../lib/libmath/topology/winding.jhp) assigns the successor equivalence
-on [signed integers](../lib/libmath/data/integer.jhp) using `ua`. Following the loop
+The [integer cover](../topology/winding.jhp) assigns the successor equivalence
+on [signed integers](../data/integer.jhp) using `ua`. Following the loop
 forwards adds one, and following it backwards subtracts one.
 
 ```jihoop check
@@ -121,7 +98,7 @@ def first(t: Torus) -> Circle {
 }
 ```
 
-In [the declaration](../lib/libmath/topology/torus.jhp), `tile` has type
+In [the declaration](../topology/torus.jhp), `tile` has type
 `PathP(path i => Path(Torus, lon(i), lon(i)), lat, lat)`. Fixing
 `i` at either end gives `lat(j)`. Fixing `j` gives `lon(i)`.
 Try returning `loop(j)` in the last case. The four corners still map to
@@ -129,7 +106,7 @@ Try returning `loop(j)` in the last case. The four corners still map to
 `torusEquiv` proves the equivalence with a pair of circles, and
 `torusPath` turns that equivalence into a path of types.
 
-The [2-sphere](../lib/libmath/topology/sphere.jhp) illustrates a square whose four edges
+The [2-sphere](../topology/sphere.jhp) illustrates a square whose four edges
 are constant. Comparing [the two fundamental groups](algebra.md#fundamental-groups-of-arbitrary-pointed-types)
 gives ℤ × ℤ for the torus and the trivial group for the sphere.
 
@@ -161,9 +138,9 @@ endpoint the method must return `u`, and at the right endpoint it must
 return `v`. The proof that `B` is a proposition supplies that path.
 Returning `u` at both ends would lose the second condition.
 
-See [propositional truncation](../lib/libmath/foundations/truncation.jhp) for the dependent
-version, [suspension](../lib/libmath/foundations/suspension.jhp) for a family of meridians,
-and [pushouts](../lib/libmath/foundations/pushout.jhp) for endpoints that depend on the maps
+See [propositional truncation](../foundations/truncation.jhp) for the dependent
+version, [suspension](../foundations/suspension.jhp) for a family of meridians,
+and [pushouts](../foundations/pushout.jhp) for endpoints that depend on the maps
 of a span. [Gluing two circles](eight.md#gluing-two-actual-circles)
 uses the pushout to recover the figure eight and computes its
 fundamental group.
@@ -186,7 +163,7 @@ fundamental group.
   field, then one dimension per path layer. Use `_` for unused binders.
   An empty match or a recursive first method needs an expected result
   type or a `return` clause.
-- [Elimination](../compiler/cubical/eliminate.jhp) computes on open cells
+- [Elimination](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/eliminate.jhp) computes on open cells
   and on homogeneous boxes. A recursor maps the base and sides and
   forms an `hcomp` in its fixed target. A dependent eliminator uses
   `comp` in its motive along the original filler. The checker records
@@ -194,7 +171,7 @@ fundamental group.
   existing dependent eliminator to a constant preserves its `comp` rule.
   See the [path field tests](../tests/pathfields.jhp) for both orders
   of specialization and a cube whose faces use a composite path.
-- [Composition](../compiler/cubical/hitbox.jhp) moves fields along changing
+- [Composition](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/hitbox.jhp) moves fields along changing
   parameters in dependency order. Faces that involve computed endpoints
   can require a correcting box. The rules follow
   [Coquand, Huber and Mörtberg, sections 3.2–3.4](https://arxiv.org/abs/1802.01170).
@@ -204,7 +181,7 @@ fundamental group.
 - The compiler accepts HITs only in the logical fragment. Ordinary code
   can call a checked definition over booleans or payload-free sums after
   its internal higher computations normalize. The [limits and trust
-  assumptions of the cubical checker](cubical.md#scope-and-trust) apply.
+  assumptions of the cubical checker](https://jihoop-lang.github.io/jihoop/docs/cubical/#scope-and-trust) apply.
 
 ## Independent check
 

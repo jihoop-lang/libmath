@@ -5,7 +5,7 @@ Try [dual numbers](../examples/differential.jhp) over the field with
 two elements. The program writes `e` for $\varepsilon$.
 
 ```sh
-out/jihoop run examples/differential.jhp
+jihoop run examples/differential.jhp
 ```
 
 ```text
@@ -34,7 +34,7 @@ A\xrightarrow{d}\Omega^1_{A/R}\xrightarrow{d}
 \Omega^2_{A/R}\xrightarrow{d}\cdots
 $$
 
-Use [`@libmath/derham.jhp`](../lib/libmath/derham.jhp) for the basic
+Use [`@libmath/derham.jhp`](../derham.jhp) for the basic
 operations. Each example is a separate `jihoop check` file.
 In degree zero the exterior differential computes to the original
 universal derivation. Applying it twice gives zero in every degree.
@@ -65,18 +65,18 @@ H^n_{\mathrm{dR}}(A/R)=\ker(d^n)/\operatorname{im}(d^{n-1}).
 $$
 
 In degree zero the incoming image is zero. The
-[quotient](../lib/libmath/cohomology/complex.jhp) uses a truncated
+[quotient](../cohomology/complex.jhp) uses a truncated
 image, so equality of classes does not require picking a preferred
 primitive. `ClosedForm` pairs a form with the proof that it is closed.
 `deRhamClass` maps it into `DeRhamH`. The differential is linear over
-the base, giving [`deRhamModule`](../lib/libmath/derham/scalars.jhp)
+the base, giving [`deRhamModule`](../derham/scalars.jhp)
 in every degree.
 
 ## Products and pullbacks
 
 Wedging a one-form with itself gives zero. In characteristic
 two this needs its own proof since changing the sign has no effect.
-[`wedgeSquareZero`](../lib/libmath/derham/pairing.jhp) applies to every
+[`wedgeSquareZero`](../derham/pairing.jhp) applies to every
 one-form, including sums with coefficients.
 
 ```jihoop check
@@ -99,11 +99,11 @@ theorem alternating[R: Type, A: Type](K: CommRing(R), C: CommRing(A),
 }
 ```
 
-The [exterior square](../lib/libmath/derham/square.jhp) represents
+The [exterior square](../derham/square.jhp) represents
 alternating bilinear maps. Higher forms have a
-[recursive universal property](../lib/libmath/derham/universal.jhp).
+[recursive universal property](../derham/universal.jhp).
 For a form of degree $p$, the
-[product rule](../lib/libmath/derham/productrule.jhp) reads
+[product rule](../derham/productrule.jhp) reads
 
 $$
 d(\alpha\wedge\beta)=d\alpha\wedge\beta+(-1)^p\alpha\wedge d\beta.
@@ -130,18 +130,18 @@ theorem multiply[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R,
 
 | Operation | File |
 | --- | --- |
-| Associativity and graded commutativity | [`wedgeAssoc`](../lib/libmath/derham/associative.jhp) and [`wedgeComm`](../lib/libmath/derham/commutative.jhp) |
-| Pullback along a ring map, compatible with the differential | [`pullDeRham`](../lib/libmath/derham/pullcomplex.jhp) |
-| Compatibility with exterior products | [`pullwedge.jhp`](../lib/libmath/derham/pullwedge.jhp) |
-| Induced map on classes | [`pullDeRhamCohomology`](../lib/libmath/derham/pullcohomology.jhp) |
-| Products for other cochain complexes | [`cupProduct`](../lib/libmath/cohomology/cup.jhp) |
+| Associativity and graded commutativity | [`wedgeAssoc`](../derham/associative.jhp) and [`wedgeComm`](../derham/commutative.jhp) |
+| Pullback along a ring map, compatible with the differential | [`pullDeRham`](../derham/pullcomplex.jhp) |
+| Compatibility with exterior products | [`pullwedge.jhp`](../derham/pullwedge.jhp) |
+| Induced map on classes | [`pullDeRhamCohomology`](../derham/pullcohomology.jhp) |
+| Products for other cochain complexes | [`cupProduct`](../cohomology/cup.jhp) |
 
 ## Three calculations
 
 For dual numbers $B=R[\varepsilon]/(\varepsilon^2)$, differentiating
 the relation gives $2\varepsilon\,d\varepsilon=0$. Exact forms remove
 the constant coefficient of a one-form. Its remaining coefficient is
-defined modulo 2. [`dualDeRhamTable`](../lib/libmath/derham/dualresult.jhp)
+defined modulo 2. [`dualDeRhamTable`](../derham/dualresult.jhp)
 computes the additive groups for every base ring.
 
 $$
@@ -167,22 +167,22 @@ For the next two examples assume $2=0$ in the base.
 
 * On the affine line $R[t]$, both degrees zero and one identify with
   the kernel of formal differentiation. In degree one
-  [`polyHOne`](../lib/libmath/derham/polylineclasses.jhp) sends
+  [`polyHOne`](../derham/polylineclasses.jhp) sends
   $[f\,dt]$ to $f'$ and the inverse sends $g$ to $[tg\,dt]$.
-  The [comparison](../lib/libmath/derham/polylinecomplex.jhp)
+  The [comparison](../derham/polylinecomplex.jhp)
   connects this two-term calculation to exterior forms.
 * For $R[x,y]/(x^2,y^2)$ the additive groups in degrees zero, one and
   two are $R$, $R^2$ and $R$. Representatives in degree one are
   $x\,dx$ and $y\,dy$. In degree two the generator is $xy\,dx\wedge dy$.
-  See [degree one](../lib/libmath/derham/planehone.jhp),
-  [degree two](../lib/libmath/derham/planehtwo.jhp) and
-  [the remaining degrees](../lib/libmath/derham/planeends.jhp).
+  See [degree one](../derham/planehone.jhp),
+  [degree two](../derham/planehtwo.jhp) and
+  [the remaining degrees](../derham/planeends.jhp).
 
 Run [the plane example](../examples/plane.jhp) to see all sixteen
 coefficients of a two-form over the two-element field.
 
 ```sh
-out/jihoop run examples/plane.jhp
+jihoop run examples/plane.jhp
 ```
 
 ## What the Hodge filtration measures
@@ -208,10 +208,10 @@ theorem beforeCutoff[R: Type, A: Type](K: CommRing(R), C: CommRing(A),
 ```
 
 For this single complex of global forms the first page has one
-possibly nonzero row. [`hodgeFirstPage`](../lib/libmath/derham/firstpage.jhp)
+possibly nonzero row. [`hodgeFirstPage`](../derham/firstpage.jhp)
 identifies that row, including its differential, with the original
-complex. Its cohomology gives the [second page](../lib/libmath/derham/hodge.jhp).
-The [induced filtration on classes](../lib/libmath/derham/filtered.jhp)
+complex. Its cohomology gives the [second page](../derham/hodge.jhp).
+The [induced filtration on classes](../derham/filtered.jhp)
 is the whole group at or below the class degree and trivial above it.
 
 For two affine charts, the overlap contributes another degree.

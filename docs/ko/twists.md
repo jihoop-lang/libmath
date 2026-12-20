@@ -10,7 +10,7 @@ $a+bt$가 됩니다. 두 계수 $a,b$는 서로 독립적으로 정할 수 있�
 
 ## 어떤 거듭제곱이 남을까
 
-가환환 $R$ 위에서 [두 차트의 체흐 복합체](../../lib/libmath/twist/complex.jhp)에
+가환환 $R$ 위에서 [두 차트의 체흐 복합체](../../twist/complex.jhp)에
 0이 아닐 수 있는 미분은 하나뿐입니다.
 
 $$
@@ -72,10 +72,10 @@ theorem boundary[R: Type](K: CommRing(R), q: Nat) ->
 }
 ```
 
-[`twistSectionValue`와 `twistOverlapValue`](../../lib/libmath/twist/values.jhp)는
+[`twistSectionValue`와 `twistOverlapValue`](../../twist/values.jhp)는
 대표원에서 이 좌표를 계산합니다. [왕복 테스트](../../tests/twistsvalues.jhp)는
 각 계수 목록으로 대표원을 만든 뒤 원래의 목록을 복원합니다.
-[`upperTwistIso`와 `lowerTwistIso`](../../lib/libmath/twist/linear.jhp)는
+[`upperTwistIso`와 `lowerTwistIso`](../../twist/linear.jhp)는
 코호몰로지의 스칼라 작용에 대해 이 동형이 $R$-선형임을 증명합니다.
 
 ## 단면을 곱하기
@@ -87,7 +87,7 @@ $[u]\in H^1(\mathcal O(-2))$를 얻습니다. $tu^2=u$이기 때문입니다.
 [단항식 테스트](../../tests/twistsmonomials.jhp)에서는 이 계산과
 0차 동치류 두 개의 곱을 확인합니다.
 
-[`twistAction`](../../lib/libmath/twist/action.jhp)은 복합체 사이의 사상에서
+[`twistAction`](../../twist/action.jhp)은 복합체 사이의 사상에서
 내려오므로 어느 대표원을 골라도 결과가 같습니다.
 테스트는 [쌍선형성](../../tests/twistsbilinear.jhp)과
 [단위원의 작용 및 결합 법칙](../../tests/twistsaction.jhp)을 확인합니다.
@@ -126,19 +126,19 @@ theorem partners[R: Type](K: CommRing(R), m: Nat, i: Slot(m)) -> Path(R,
 }
 ```
 
-[`twistSerrePairing`](../../lib/libmath/twist/serre.jhp)은 양쪽 가군을
+[`twistSerrePairing`](../../twist/serre.jhp)은 양쪽 가군을
 각각 상대편의 선형 쌍대 가군과 동일시하는 두 동형을 구성합니다.
-[유수 공식](../../lib/libmath/twist/traceformula.jhp)은 이 쌍대성이 모든
+[유수 공식](../../twist/traceformula.jhp)은 이 쌍대성이 모든
 대표원에서 위 계수 계산과 일치함을 보입니다.
 [통합 테스트](../../tests/twistsserre.jhp)는 두 방향의 사상과 유수 공식을
 함께 검사합니다.
 
 ```sh
-out/jihoop check --offline --cubical-total 32000000 tests/twistsserre.jhp
+jihoop check --offline --cubical-total 32000000 tests/twistsserre.jhp
 ```
 
 같은 쌍대성을 얻는 다른 방법은 두 동치류를 먼저 곱하고
-[`twistTraceIso`](../../lib/libmath/twist/traceiso.jhp)가 주는 선형 트레이스 사상
+[`twistTraceIso`](../../twist/traceiso.jhp)가 주는 선형 트레이스 사상
 $H^1(\mathcal O(-2))\to R$을 적용하는 것입니다.
 [곱과 쌍대성의 비교](../../tests/twistsproduct.jhp)는 이 등식이 임의의 두
 동치류에 대해 성립함을 증명합니다.

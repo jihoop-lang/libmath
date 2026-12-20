@@ -5,11 +5,10 @@
 담습니다. 먼저 꺼진 전등으로, 그다음에는 켜진 전등으로 실행해 보세요.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/category/monad.jhp
-out/jihoop check lib/libmath/category/kleisli.jhp
-out/jihoop run examples/monad.jhp
-out/jihoop run examples/monad.jhp -- on
+jihoop check category/monad.jhp
+jihoop check category/kleisli.jhp
+jihoop run examples/monad.jhp
+jihoop run examples/monad.jhp -- on
 ```
 
 처음 실행한 결과입니다.
@@ -33,7 +32,7 @@ on   off     off   even
 ## 단위와 곱
 
 [작은 범주](yoneda.md#화살표와-제한) `C`에서
-[Monad(C)](../../lib/libmath/category/monad.jhp)는 자기 함자 `T : C → C`, 두
+[Monad(C)](../../category/monad.jhp)는 자기 함자 `T : C → C`, 두
 자연변환과 세 가지 법칙을 한데 묶습니다. 단위 `η : Id ⇒ T`는 값을 `T` 한 겹으로
 감쌉니다. 곱 `μ : T ∘ T ⇒ T`는 두 겹을 한 겹으로 합칩니다. `x`에서의 성분은 각각
 `eta(C, M, x)`와 `mu(C, M, x)`입니다.
@@ -47,7 +46,7 @@ T(f)\circ\mu_x &= \mu_y\circ T(T(f)).
 \end{aligned}
 $$
 
-[Transformation](../../lib/libmath/category/functor.jhp)은 성분들의 모임과 자연성
+[Transformation](../../category/functor.jhp)은 성분들의 모임과 자연성
 증명을 쌍으로 묶습니다. 첫 번째 식은 단위의 가환 사각형을 나타냅니다.
 `unitSquare`는 `x`에서 `T(y)`로 가는 두 합성이 같음을 보입니다.
 
@@ -88,7 +87,7 @@ theorem trivialUnit[O: Type](C: Category(O), x: O)
 
 ## 곱에서 bind로
 
-계산 `f : x → T y`의 [클라이슬리 확장](../../lib/libmath/category/kleisli.jhp)
+계산 `f : x → T y`의 [클라이슬리 확장](../../category/kleisli.jhp)
 `bind(C, M, x, y, f)`는 사상 `f* = μᵧ ∘ T(f) : T x → T y`입니다. `f`에 함자를
 적용하면 한 겹이 더 생기고 곱으로 두 겹을 합칩니다.
 
@@ -123,7 +122,7 @@ theorem start[O: Type](C: Category(O), M: Monad(C), x: O, y: O, f: Hom(C, x, mon
 ## 임의의 모노이드로 만드는 Writer
 
 곱 `·`와 항등원 `e`가 있는 로그의 [모노이드](algebra.md) `W`와 값의 집합 `A`를
-택합니다. [Writer](../../lib/libmath/category/writer.jhp)는 자연수를 인덱스로 하는
+택합니다. [Writer](../../category/writer.jhp)는 자연수를 인덱스로 하는
 작은 범주를 사용합니다. 대상은 집합 `A`, `W × A`, `W × (W × A)` 등이고 사상은 이들
 사이의 모든 함수입니다. 다음 인덱스로 가면 로그가 하나 늘어납니다. 이 타입족은
 `T`에 대해 닫혀 있으며 모든 집합을 담는 작은 타입이 필요하지 않습니다.
@@ -169,4 +168,4 @@ theorem remember(b: Bool) -> Path(Prod(Bool, Bool),
 추출합니다. [반례](../../tests/monad_bad.jhp)를 보면 두 단위 법칙만으로는 충분하지
 않은 이유를 알 수 있습니다. [CheckMonad.agda](../../tests/CheckMonad.agda)는
 Cubical Agda의 안전 모드로 클라이슬리 합성과 Writer를 독립적으로 검사합니다.
-명령과 범위는 [독립적인 수학 검증](bootstrap.md#독립적인-수학-검증)을 참고하세요.
+명령과 범위는 [독립적인 수학 검증](tests.md#독립적인-수학-검증)을 참고하세요.

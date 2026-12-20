@@ -2,7 +2,7 @@
 
 두 원이 한 점을 공유합니다. 그 점에서 출발해 첫 번째 원을 돌고 두 번째 원을
 돕니다. 순서를 바꾸면 다른 루프의 동치류를 얻습니다.
-[증명](../../lib/libmath/topology/eightgroup.jhp)은 π₁(S¹ ∨ S¹)을 두 생성자 위의
+[증명](../../topology/eightgroup.jhp)은 π₁(S¹ ∨ S¹)을 두 생성자 위의
 자유군과 동일시합니다. 두 루프가 기점을 고정한 채로 같은 동치류를 나타내는지도
 판정합니다.
 
@@ -16,9 +16,8 @@ $$
 인자마다 별개의 단어를 입력합니다. 결과가 빈 단어이면 프로그램은 `1`을 출력합니다.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/topology/eightgroup.jhp
-out/jihoop run examples/eight.jhp -- ab ba abBA abAB aBbAba
+jihoop check topology/eightgroup.jhp
+jihoop run examples/eight.jhp -- ab ba abBA abAB aBbAba
 ```
 
 ```text
@@ -37,13 +36,13 @@ aBbAba -> ba
 
 ## 단어와 군 연산
 
-[Spelling](../../lib/libmath/algebra/word.jhp)은 `blank`와 `snoc`로 만듭니다. 마지막
+[Spelling](../../algebra/word.jhp)은 `blank`와 `snoc`로 만듭니다. 마지막
 글자를 바로 읽을 수 있습니다. 글자를 넣을 때 마지막 글자의 역원이면 마지막 글자를
 빼고, 아니면 새 글자를 뒤에 붙입니다.
 
 `Word`는 철자열과 `Reduced`의 증명을 쌍으로 묶습니다. 매 단계에서 앞부분이 기약
 형태여야 하고 마지막 글자를 넣었을 때 그 글자가 남아야 합니다. 철자열의 동등성을
-판정할 수 있으므로 [헤드베리 정리](../../lib/libmath/foundations/decidable.jhp)에
+판정할 수 있으므로 [헤드베리 정리](../../foundations/decidable.jhp)에
 따라 철자열은 집합입니다. 따라서 `Reduced`의 임의의 두 증명이 일치하며 `wordExt`는
 철자열의 등식을 단어의 등식으로 들어 올립니다.
 
@@ -75,9 +74,9 @@ theorem alreadyReduced(x: Word) -> Path(Word, normalize(fst(x)), x) {
 
 ## 경로 읽고 그리기
 
-[FigureEight](../../lib/libmath/topology/eight.jhp)에는 점 `crossing`과 두 루프
+[FigureEight](../../topology/eight.jhp)에는 점 `crossing`과 두 루프
 `loopA`, `loopB`가 있습니다. 타입족
-[EightCover](../../lib/libmath/topology/eightcover.jhp)의 `crossing`에서의 올은
+[EightCover](../../topology/eightcover.jhp)의 `crossing`에서의 올은
 `Word`입니다. 각 루프를 따라 `ua`는 해당 글자를 넣는 순열을 타입 사이의 경로로
 바꿉니다. 빈 단어를 운반하면 루프를 읽습니다. 단어를 그릴 때는 왼쪽부터 오른쪽으로
 글자를 따라갑니다.
@@ -124,7 +123,7 @@ theorem allPathSpaces(x: FigureEight, y: FigureEight)
 
 ## 루프에서 기본군으로
 
-[일반 정의](../../lib/libmath/topology/fundamental.jhp)는 루프 공간의 집합 절단을
+[일반 정의](../../topology/fundamental.jhp)는 루프 공간의 집합 절단을
 취합니다. 여기서는 `eightLoopsSet` 덕분에 절단을 생략할 수 있습니다.
 `readLoopConcat` 증명은 경로 잇기를 단어의 곱셈과 동일시합니다. 이어서 군의
 유니밸런스로 `eightGroupPath`를 얻습니다.
@@ -165,7 +164,7 @@ theorem sameTrip(p: EightLoops) -> Decidable(Path(EightLoops, p, refl(crossing))
 **임의의** 군 G에 대해 두 루프의 동치류에서 값을 구하면 동치 Hom(π₁(S¹ ∨ S¹), G) ≃
 G × G를 얻습니다. 역방향은 단어의 값을 계산해 두 원소의 쌍을 확장합니다.
 역법칙에는 곱셈 보존의 증명까지 들어 있습니다. 기약 단어에 대해서만 같은 내용을
-기술한 정리가 [freeUniversal](../../lib/libmath/algebra/freegroup.jhp)입니다.
+기술한 정리가 [freeUniversal](../../algebra/freegroup.jhp)입니다.
 
 ```jihoop check
 import "@libmath/algebra/freegroup.jhp" { freeGroup, generatorA, generatorB, mulWord }
@@ -192,7 +191,7 @@ theorem swapped : Path(Word, fst(swap)(mul(eightGroup, classA, classB)),
 
 ## 실제 원 두 개 붙이기
 
-[Wedge](../../lib/libmath/topology/wedge.jhp)는 `One`에서 `Circle`로 가는 두 기점
+[Wedge](../../topology/wedge.jhp)는 `One`에서 `Circle`로 가는 두 기점
 포함 사상의 푸시아웃을 사용합니다. 두 원을 잇는 경로를 한 점으로 줄이면 두 루프로
 표현한 공간이 됩니다. 반대 방향에서는 `slideRight`가 그 경로를 따라 오른쪽 루프의
 기점을 옮깁니다. 두 호모토피 모두 선택한 왼쪽 기점을 고정하므로 기본군 위에도 서로
@@ -221,7 +220,7 @@ theorem rightGenerator : Path(Word,
 
 ## 정사각형 채우기
 
-[attachSquare](../../lib/libmath/topology/abelianization.jhp)는 두 루프를 토러스의
+[attachSquare](../../topology/abelianization.jhp)는 두 루프를 토러스의
 경선과 위선으로 보냅니다. 토러스의 정사각형 덕분에 두 루프의 순서를 바꿔도 됩니다.
 유도 사상 `eightDegrees`는 부호 있는 감김수를 기록하며 교환자를 0으로 보냅니다.
 `countLetters`는 모든 동치류에 대해 이 값이 부호 있는 글자의 합과 같음을 보입니다.
@@ -269,7 +268,7 @@ def factor[A: Type](D: AbelianGroup(A))
 
 ## 검증 범위
 
-[stackCorrect](../../lib/libmath/topology/wordstack.jhp)는 두 글자를 상쇄하는 유한한
+[stackCorrect](../../topology/wordstack.jhp)는 두 글자를 상쇄하는 유한한
 표로 접은 결과와 `normalize`의 철자열이 같음을 증명합니다.
 [예제](../../examples/eight.jhp)는 네이티브 바이트 스택에서 이 표를 호출합니다.
 구문 분석, 메모리 접근과 기계어는 별도로 시험합니다.

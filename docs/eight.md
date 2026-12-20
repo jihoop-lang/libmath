@@ -2,7 +2,7 @@
 
 The two circles share one point. Start there, travel around the first
 circle, then around the second. Reversing the order gives a different
-loop class. The [proof](../lib/libmath/topology/eightgroup.jhp) identifies π₁(S¹ ∨ S¹)
+loop class. The [proof](../topology/eightgroup.jhp) identifies π₁(S¹ ∨ S¹)
 with the free group on two generators. It also decides whether two
 based loops represent the same class.
 
@@ -17,9 +17,8 @@ Lowercase `a` and `b` denote the two forward loops. Uppercase `A` and
 `1` for the empty result.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/topology/eightgroup.jhp
-out/jihoop run examples/eight.jhp -- ab ba abBA abAB aBbAba
+jihoop check topology/eightgroup.jhp
+jihoop run examples/eight.jhp -- ab ba abBA abAB aBbAba
 ```
 
 ```text
@@ -39,14 +38,14 @@ The test suite checks all of them.
 
 ## Words and the group law
 
-[Spelling](../lib/libmath/algebra/word.jhp) is built from `blank` and `snoc`. The last
+[Spelling](../algebra/word.jhp) is built from `blank` and `snoc`. The last
 letter is immediately available. Pushing a letter pops the last one
 if it is the inverse, and appends the new one otherwise.
 
 A `Word` pairs a spelling with a proof of `Reduced`. At each step the
 prefix must be reduced and pushing the last letter must keep it.
 Decidable equality of spellings implies sethood by
-[Hedberg's theorem](../lib/libmath/foundations/decidable.jhp). Hence any two proofs of
+[Hedberg's theorem](../foundations/decidable.jhp). Hence any two proofs of
 `Reduced` agree, and `wordExt` lifts equality of spellings to equality
 of words.
 
@@ -80,8 +79,8 @@ in any group proves that evaluating words preserves products.
 
 ## Reading and drawing paths
 
-[FigureEight](../lib/libmath/topology/eight.jhp) has one point `crossing` and two loops
-`loopA` and `loopB`. The family [EightCover](../lib/libmath/topology/eightcover.jhp)
+[FigureEight](../topology/eight.jhp) has one point `crossing` and two loops
+`loopA` and `loopB`. The family [EightCover](../topology/eightcover.jhp)
 has fiber `Word` at `crossing`. Along each loop, `ua` turns the
 permutation that pushes its letter into a path of types. Transporting the empty word reads
 a loop. Drawing a word traces its letters from left to right.
@@ -130,7 +129,7 @@ theorem allPathSpaces(x: FigureEight, y: FigureEight)
 
 ## From loops to the fundamental group
 
-The [general definition](../lib/libmath/topology/fundamental.jhp) takes the set truncation
+The [general definition](../topology/fundamental.jhp) takes the set truncation
 of the loop space. Here `eightLoopsSet` lets us forget that truncation.
 The proof `readLoopConcat` identifies path concatenation with word
 multiplication. Group univalence then gives `eightGroupPath`.
@@ -173,7 +172,7 @@ For **any** group G, evaluation at the two loop classes gives an
 equivalence Hom(π₁(S¹ ∨ S¹), G) ≃ G × G. The inverse extends a pair
 by evaluating words. Its inverse laws include the proof that
 multiplication is preserved. The same statement for reduced words
-alone is [freeUniversal](../lib/libmath/algebra/freegroup.jhp).
+alone is [freeUniversal](../algebra/freegroup.jhp).
 
 ```jihoop check
 import "@libmath/algebra/freegroup.jhp" { freeGroup, generatorA, generatorB, mulWord }
@@ -200,7 +199,7 @@ theorem swapped : Path(Word, fst(swap)(mul(eightGroup, classA, classB)),
 
 ## Gluing two actual circles
 
-[Wedge](../lib/libmath/topology/wedge.jhp) uses the pushout of two basepoint inclusions
+[Wedge](../topology/wedge.jhp) uses the pushout of two basepoint inclusions
 from `One` to `Circle`. Collapsing the joining path gives the
 two-loop presentation. In the other direction, `slideRight` moves
 the basepoint of the right loop along that path. The two homotopies
@@ -230,7 +229,7 @@ theorem rightGenerator : Path(Word,
 
 ## Filling the square
 
-[attachSquare](../lib/libmath/topology/abelianization.jhp) sends the two loops to the
+[attachSquare](../topology/abelianization.jhp) sends the two loops to the
 longitude and latitude of the torus. The torus square makes them
 commute. The induced map `eightDegrees` records their signed winding
 numbers and sends the commutator to zero. `countLetters` identifies
@@ -281,7 +280,7 @@ Agreement at both generators proves the factorization, and
 
 ## What is checked
 
-[stackCorrect](../lib/libmath/topology/wordstack.jhp) proves that folding the finite
+[stackCorrect](../topology/wordstack.jhp) proves that folding the finite
 two-letter cancellation table gives the same spelling as `normalize`.
 The [example](../examples/eight.jhp) calls this table from a native byte
 stack. Its parsing, memory accesses and machine code are tested

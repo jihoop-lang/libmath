@@ -1,17 +1,16 @@
 # 상호 귀납과 인덱스가 있는 고차 귀납 타입
 
 타입족은 인덱스마다 서로 다른 타입을 줄 수 있습니다. 상호 귀납 블록에서는 여러
-타입족이 서로를 참조할 수 있습니다. [grove.jhp](../../lib/libmath/data/grove.jhp)는
+타입족이 서로를 참조할 수 있습니다. [grove.jhp](../../data/grove.jhp)는
 두 기능을 함께 씁니다. 나무는 숲을 담고 숲은 나무를 담을 수 있으며 둘 다 노드 수를
 추적합니다.
 
-저장소 최상위 디렉터리에서 컴파일러를 빌드하고 예제를 실행해 보세요.
+libmath 저장소 최상위 디렉터리에서 예제를 실행해 보세요.
 
 ```sh
-./dev
-out/jihoop check lib/libmath/families.jhp
-out/jihoop run examples/grove.jhp
-out/jihoop run examples/sheets.jhp
+jihoop check families.jhp
+jihoop run examples/grove.jhp
+jihoop run examples/sheets.jhp
 ```
 
 숲 예제는 `mixed`, `mixed`, `green`을 출력합니다. 잎 두 개를 맞바꿔도 색 검사
@@ -57,54 +56,19 @@ theorem lengthLaw[A: Type, n: Nat](xs: Vec(A, n)) -> Path(Nat, size(xs), n) {
 단일 타입족에서 대상과 인덱스가 모두 서로 다른 변수이면 검사기가 기대 타입에서
 의존적인 동기를 추론할 수 있습니다. 인덱스를 일반화할 때는 매개변수와 다른 지역
 가설의 타입이 보존되어야 합니다. 더 복잡한 경우에는 `return`을 쓰세요.
-[벡터 라이브러리](../../lib/libmath/data/vector.jhp)에 두 가지 형식이 모두 있으며
+[벡터 라이브러리](../../data/vector.jhp)에 두 가지 형식이 모두 있으며
 인자의 길이가 꼭 `suc(n)`이어야 하는 `vecHead` 연산도 있습니다.
 
 ## 동시 귀납법
 
-```jihoop check
-mutual {
-    hit Left {
-        start: Left
-        toLeft(x: Right): Left
-        leftEdge: Path(Left, start, toLeft(end))
-    }
-    hit Right {
-        end: Right
-        toRight(x: Left): Right
-        rightEdge: Path(Right, end, toRight(start))
-    }
-}
-
-def copy(x: Left) -> Left {
-    match x return { Left(_) => Left, Right(_) => Right } {
-        start => start
-        toLeft(_) with (r) => toLeft(r)
-        leftEdge(i) => leftEdge(i)
-        end => end
-        toRight(_) with (l) => toRight(l)
-        rightEdge(i) => rightEdge(i)
-    }
-}
-
-theorem copyEdge : Path(Path(Left, start, toLeft(end)), path i => copy(leftEdge(i)), leftEdge) {
-    refl
-}
-```
-
-검사기는 생성자를 검사하기 전에 두 타입 형성자를 모두 등록합니다. 각 변에는 다른
-타입에서 선언한 점이 필요합니다. 검사기는 이 의존 관계를 먼저 따라가며 생성자의
-시그니처끼리 순환하면 거부합니다. 타입 형성자를 통한 재귀는 허용합니다.
-
-동시 매칭에는 그룹의 모든 생성자를 다루는 절이 있어야 합니다. 타입마다 동기를
-하나씩 주거나 공통된 상수 결과를 쓸 때는 반환 절을 생략합니다. 절과 메서드의
-순서는 자유입니다. `with` 뒤의 가설은 필드 순서대로 재귀 필드에 대응합니다. 예를
-들어 `toLeft`는 `Right`에 대한 결과를 받습니다. 경로나 고차 셀의 메서드는 모든
-면에서 경계에 대한 메서드와 일치해야 합니다.
+[커널의 동시 귀납법](https://jihoop-lang.github.io/jihoop/docs/ko/families/#동시-귀납법)에서 서로 재귀적으로
+정의한 두 타입의 생성자를 한 번에 다룹니다. 여기서는 [나무와 숲](../../data/grove.jhp)을
+함께 다룹니다. 나무를 바꾸려면 그 아래의 숲부터 바꾸고, 숲을 바꾸려면
+숲을 이루는 나무마다 같은 작업을 해야 합니다.
 
 ## 두 기능 결합하기
 
-[나무와 숲의 타입족](../../lib/libmath/data/grove.jhp)에는 루트에서의 루프와 크기가
+[나무와 숲의 타입족](../../data/grove.jhp)에는 루트에서의 루프와 크기가
 같은 이웃 나무를 맞바꾸는 경로가 있습니다. 아래 매칭의 결과는 원래 크기의
 나무입니다. 자식들에 대한 재귀 가설은 더 작은 크기의 숲입니다.
 
@@ -129,7 +93,7 @@ def invert[n: Nat](t: Tree(Bool, n)) -> Tree(Bool, n) {
 
 ## 경로를 따라 인덱스 옮기기
 
-[이중 덮개](../../lib/libmath/topology/sheets.jhp)는 `Sheet : Circle -> Type`을
+[이중 덮개](../../topology/sheets.jhp)는 `Sheet : Circle -> Type`을
 선언합니다. 두 점 `red`와 `blue`는 `base` 위에 있습니다. 경로 `rise`의 타입은
 `PathP(path i => Sheet(loop(i)), red, blue)`입니다. 다른 경로 `fall`도 `loop` 위에
 있으며 양 끝점이 뒤바뀌어 있습니다.
@@ -153,10 +117,10 @@ theorem lifted : Path(Sheet(base), lap(red), blue) { sym(undyeDye(lap(red))) }
 `sheetEquiv(x) : Equiv(Sheet(x), Color(x))`를 증명합니다.
 
 다른 예는
-[인덱스가 있는 동일성 타입](../../lib/libmath/foundations/identity.jhp)입니다. 생성자
+[인덱스가 있는 동일성 타입](../../foundations/identity.jhp)입니다. 생성자
 `same(A, x)`는 인덱스 `x`에 있습니다. 귀납법으로 `Id(A, x, y)`가 `Path(A, x, y)`와
 동치임을 증명합니다.
-[루프에 적용한 예제](../../lib/libmath/topology/idloops.jhp)에서는
+[루프에 적용한 예제](../../topology/idloops.jhp)에서는
 `Id(Circle, base, base)`를 정수와 동일시합니다. `pathToId(loop)`와
 `same(Circle, base)`가 같다면 한 바퀴와 0바퀴가 같아집니다. `idDistinct` 정리는
 그런 등식에서 임의의 작은 타입의 원소를 이끌어 냅니다.
@@ -172,14 +136,14 @@ theorem lifted : Path(Sheet(base), lap(red), blue) { sym(undyeDye(lap(red))) }
   따라서도 달라질 수 있습니다. [귀납적 귀납 블록](inductive.md)에서는 앞서 나온
   타입을 같은 블록의 타입족 인덱스로 쓸 수도 있습니다. 사용자 정의 컨테이너 안의
   재귀 필드는 [중첩 재귀](nested.md)를 참고하세요.
-  [검사기 한도](cubical.md#적용-범위와-신뢰) 안에서 그룹마다 타입은 최대 128개,
+  [검사기 한도](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰) 안에서 그룹마다 타입은 최대 128개,
   생성자는 합쳐서 최대 128개입니다.
 - 인덱스를 고정해도 매칭의 모든 메서드를 검사합니다. 인덱스를 단일화해 경우를
   제외하지 않습니다. 특히 `Id`의 양 끝점을 고정했다고 해서 모든 루프를 `same`과
   동일시하는 귀납법을 쓸 수는 없습니다.
-  [동기 검사기](../../compiler/cubical/motive.jhp)는 추론 중에 반복되는 인덱스와
+  [동기 검사기](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/motive.jhp)는 추론 중에 반복되는 인덱스와
   매개변수를 고정합니다.
-- [인덱스 강제 변환](../../compiler/cubical/index.jhp)은 인덱스의 선을 보존합니다.
+- [인덱스 강제 변환](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/index.jhp)은 인덱스의 선을 보존합니다.
   이에 대한 귀납법은 대응하는 동기의 선을 따라 결과를 운반합니다. 인덱스 타입이
   매개변수에 의존하지 않으면 매개변수를 먼저 옮긴 다음 인덱스의 선을 다시 따라갈
   수 있습니다. 의존한다면 각 인덱스에 대해 앞선 인덱스들 위의 정사각형을 채웁니다.

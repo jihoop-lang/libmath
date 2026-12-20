@@ -1,14 +1,15 @@
 # Nested recursion
 
 Each node of a rose tree has a label and a list of children. The list
-is an ordinary [user-defined type](../lib/libmath/data/list.jhp). Changing the tree
+is an ordinary [user-defined type](../data/list.jhp). Changing the tree
 label type also changes the element type of its child lists.
 
+For the syntax of the fold, see [nested recursion in the kernel guide](https://jihoop-lang.github.io/jihoop/docs/nested/).
+
 ```sh
-./dev
-out/jihoop check lib/libmath/data/rose.jhp
-out/jihoop run examples/rose.jhp
-out/jihoop run examples/rose.jhp -- odd
+jihoop check data/rose.jhp
+jihoop run examples/rose.jhp
+jihoop run examples/rose.jhp -- odd
 ```
 
 The [example](../examples/rose.jhp) counts true labels modulo two.
@@ -84,7 +85,7 @@ traversal, returning the list of sizes.
 
 ## Dependent induction
 
-[roseMap](../lib/libmath/data/rose.jhp) maps a function over a tree. Its companion
+[roseMap](../data/rose.jhp) maps a function over a tree. Its companion
 `rosesMap` starts the same induction on a list. To prove that mapping
 the identity fixes every tree, state the law for both types.
 
@@ -134,15 +135,15 @@ theorem step(m: Nat, n: Nat) -> Path(Nat, ack(suc(m), suc(n)), ack(m, ack(suc(m)
 }
 ```
 
-[ackermann.jhp](../lib/libmath/data/ackermann.jhp) proves the three defining equations
+[ackermann.jhp](../data/ackermann.jhp) proves the three defining equations
 and closed formulas through `A(3,n) + 3 = 2^(n+3)`. The theorem holds
 for arbitrary `n`. Computing a specific unary numeral still consumes
 space. The checker reduces `A(3,4)` to 125, while `A(3,5)` would exceed
-its [normal form depth limit](cubical.md#scope-and-trust).
+its [normal form depth limit](https://jihoop-lang.github.io/jihoop/docs/cubical/#scope-and-trust).
 
 ## Scope and checking
 
-- The [checker](../compiler/cubical/nested.jhp) examines normalized
+- The [checker](https://github.com/jihoop-lang/jihoop/blob/main/compiler/cubical/nested.jhp) examines normalized
   constructor types before substituting the container's parameters.
   Each parameter carrying recursion has type `Type` and can appear as
   a whole field, or as a uniform parameter of a recursive container
@@ -170,6 +171,6 @@ its [normal form depth limit](cubical.md#scope-and-trust).
 composition proofs and the example with a path constructor.
 [CheckAckermann.agda](../tests/CheckAckermann.agda) checks all three
 equations and the first three nonzero rows. Run both with
-[`./dev test --agda`](bootstrap.md#independent-mathematical-checks).
+[`./dev test --agda`](tests.md#independent-mathematical-checks).
 These independent checks leave the implementation of the jihoop
 checker in the trusted base.

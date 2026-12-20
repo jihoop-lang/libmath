@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+mkdir -p out
+if [ "$*" = 'test --agda' ]; then
+    work=$(mktemp -d out/agda.XXXXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    cp tests/Check*.agda "$work/"
+    "${AGDA:-agda}" --no-libraries --ignore-interfaces -i "$work" "$work/CheckAll.agda"
+    exit
+fi
+package=site/builder
+. ./scripts/toolchain
+export PYTHONPATH="$PWD/scripts"
+case "$*" in
+    'test --cross')
+        (cd "$package" && "$compiler" fetch)
+        python3 -Bu tests/targets.py "$compiler" "$core"
+        ;;
+    '') "$compiler" check --offline mod.jhp ;;
+    test|'test --package')
+        python3 -Bu tests/package.py "$compiler"
+        if [ "$*" = test ]; then python3 -Bu tests/run.py "$compiler"; fi
+        ;;
+    'test --script')
+        script=${JIHOOP_SCRIPT:-}
+        if [ -z "$script" ]; then
+            if [ -x ../jihoop-script/out/jihoop-script ]; then
+                script=../jihoop-script/out/jihoop-script
+            else
+                script=jihoop-script
+            fi
+        fi
+        script=$(command -v "$script") || { echo 'Install jihoop-script or set JIHOOP_SCRIPT.' >&2; exit 1; }
+        work=$(mktemp -d out/proofs.XXXXXXXX)
+        trap 'rm -rf "$work"' EXIT
+        trap 'exit 1' HUP INT TERM
+        printf 'dep libmath path "../.."\n' > "$work/jihoop.jihoop"
+        compiler=$(realpath "$compiler")
+        script=$(realpath "$script")
+        PATH='' "$script" run tests/generators.jhps -- "$compiler" "$PWD/$work" "$PWD" "$script"
+        ;;
+    *) echo 'usage: ./dev [test [--package | --script | --agda | --cross]]' >&2; exit 2 ;;
+esac

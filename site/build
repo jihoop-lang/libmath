@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export LC_ALL=C PYTHONPATH="$PWD/scripts"
+umask 022
+package=site/builder
+. ./scripts/toolchain
+(cd "$package" && "$compiler" fetch)
+pin=$(awk -F'"' '/^pin "folio" / {print $(NF-1)}' "$package/jihoop.lock")
+folio=${FOLIO_DIR:-$package/.jihoop/deps/$pin}
+base=out/libmath-site
+mkdir -p "$base"
+work=$(mktemp -d "$base/build.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+dest="$work/dist"
+mkdir -p "$dest" "$work/site"
+cp -R site/folio.toml site/layouts site/public "$work/site/"
+version=$(awk -F'"' '/version "/ {print $2}' jihoop.jihoop)
+"$compiler" build --offline -O3 "$folio/src/main.jhp" -o "$work/folio"
+"$compiler" build --offline -O3 --target wasm32 "$core/compiler/main.jhp" -o "$dest/jihoop.wasm"
+chmod 644 "$dest/jihoop.wasm"
+cp LICENSE "$dest/LICENSE.txt"
+python3 -B site/assets.py stage "$work" "$core"
+"$work/folio" build "$work/site/folio.toml" --runtime "$folio/runtime" --out "$dest" --release "$version"
+python3 -B site/assets.py links "$dest"
+node "$folio/runtime/typeset.cjs" "$dest"
+if [ -d "$base/dist" ]; then mv "$base/dist" "$work/previous"; fi
+mv "$dest" "$base/dist"
+echo "Built $base/dist"
