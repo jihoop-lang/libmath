@@ -1,5 +1,7 @@
 # libmath
 
+[The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
+
 A library of machine-checked mathematics for [jihoop](https://github.com/jihoop-lang/jihoop).
 The modules cover cubical foundations, data types, transfinite cardinals,
 algebra, topology, categories, algebraic geometry and derived geometry.

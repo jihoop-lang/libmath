@@ -15,7 +15,8 @@ to try a local checkout of Folio.
 ./site/build
 python3 -B tests/site.py
 node tests/playground.mjs
-python3 -m http.server --bind 127.0.0.1 --directory out/libmath-site/dist 4179
+# Install the current Folio CLI with jpm install folio to preview the site.
+FOLIO_PORT=4179 folio serve out/libmath-site/dist
 ```
 
 Open [the preview](http://127.0.0.1:4179/). The [Pages workflow](../.github/workflows/pages.yml)
