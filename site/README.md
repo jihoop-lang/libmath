@@ -6,14 +6,14 @@
 
 ## Build and test
 
-Run from the repository root on Linux with Git, Jihoop Script, Python 3 (site checks), gzip and a recent
+Run from the repository root on Linux with Git, Jihoop Script, gzip and a recent
 Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of jihoop and Folio. Set `JIHOOP` to use an existing compiler or `FOLIO_DIR`
 to try a local checkout of Folio.
 
 ```sh
 ./site/build
-python3 -B tests/site.py
+jihoop-script site/builder/test.jhps
 node tests/playground.mjs
 # Install the current Folio CLI with jpm install folio to preview the site.
 FOLIO_PORT=4179 folio serve out/libmath-site/dist
@@ -47,7 +47,7 @@ NODE_PATH="$PWD/out/browser/node_modules" node tests/browser.mjs
   filesystem used for proofs. Readers can use `@libmath/` paths both online
   and in a [project with the dependency installed](../docs/math.md).
 - Folio uses its bundled KaTeX to render math in advance. The
-  [site test](../tests/site.py) checks formulas, module and declaration
+  [site test](builder/test.jhps) checks formulas, module and declaration
   coverage, search, links and translated anchors.
 
 The layout and rabbit icon come from the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/main/site).
