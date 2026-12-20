@@ -12,7 +12,6 @@ if [ "$*" = 'test --agda' ]; then
 fi
 package=site/builder
 . ./scripts/toolchain
-export PYTHONPATH="$PWD/scripts"
 script=${JIHOOP_SCRIPT:-jihoop-script}
 if [ -z "${JIHOOP_SCRIPT:-}" ] && [ -x ../jihoop-script/out/jihoop-script ]; then
     script=../jihoop-script/out/jihoop-script
@@ -20,14 +19,19 @@ fi
 case "$*" in
     'test --cross')
         (cd "$package" && "$compiler" fetch)
-        python3 -Bu tests/targets.py "$compiler" "$core"
+        work=$(mktemp -d "$PWD/out/targets.XXXXXXXX")
+        trap 'rm -rf "$work"' EXIT
+        "$script" tests/targets.jhps "$(realpath "$compiler")" "$work" "$core"
         ;;
     '') "$compiler" check --offline mod.jhp ;;
     test|'test --package')
         work=$(mktemp -d "$PWD/out/package.XXXXXXXX")
         trap 'rm -rf "$work"' EXIT
         "$script" tests/package.jhps "$(realpath "$compiler")" "$work"
-        if [ "$*" = test ]; then python3 -Bu tests/run.py "$compiler"; fi
+        if [ "$*" = test ]; then
+            printf 'dep libmath path "../.."\n' > "$work/jihoop.jihoop"
+            "$script" tests/run.jhps "$(realpath "$compiler")" "$work"
+        fi
         ;;
     'test --script')
         script=$(command -v "$script") || { echo 'Install jihoop-script or set JIHOOP_SCRIPT.' >&2; exit 1; }

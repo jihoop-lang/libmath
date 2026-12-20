@@ -13,10 +13,10 @@ jihoop run examples/winding.jhp
 
 ## Modules and integration tests
 
-`./dev test` uses Python 3 to run the programs, reject invalid proofs
+`./dev test` uses Jihoop Script to run the programs, reject invalid proofs
 and check the examples in both languages. Independent calculations
-cover [126 winding numbers](../tests/hit.py) and
-[120 indexed transports](../tests/families.py). Set `JIHOOP` to choose the compiler.
+cover [126 winding numbers](../tests/hit.jhps) and
+[120 indexed transports](../tests/families.jhps). Set `JIHOOP` to choose the compiler.
 
 Each library module is checked on its own with the default
 limits. Two additional checks load all modules together in opposite
@@ -61,12 +61,12 @@ and the hypotheses of classical results.
 fractions, chart pullbacks and arithmetic on glued sections.
 They repeat the enumeration for the dual numbers, which have just
 one prime, and check 36 computations of section arithmetic and residues.
-[Differential tests](../tests/differential.py) enumerate derivations of
+[Differential tests](../tests/differential.jhps) enumerate derivations of
 two finite algebras, compare closed forms and boundaries by enumerating
 cosets, and generate 484 coordinate checks and four rejected claims.
 They compute the expected tangent vectors by multiplying dual numbers
 and the expected projective line residues from the exponents on the two charts.
-The [derived affine tests](../tests/derived.py) check 96 bar substitutions,
+The [derived affine tests](../tests/derived.jhps) check 96 bar substitutions,
 16 scalar actions and a class in degree 100. They compare 92 calculations
 in a square-zero extension with vertex coordinates, and 16 induced maps
 on π₁ with the two coordinate projections.

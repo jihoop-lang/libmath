@@ -42,7 +42,7 @@ NODE_PATH="$PWD/out/browser/node_modules" node tests/browser.mjs
 - Put `jihoop check` on proof fences and `jihoop run` on runnable programs.
   The [worker test](../tests/playground.mjs) compares both translations with
   the Markdown and checks the code with the WebAssembly compiler.
-- [library.py](../scripts/library.py) enumerates the package modules.
+- [library.jhps](../scripts/library.jhps) enumerates the package modules.
   The build stages them under `lib/libmath/` for Folio and the in-memory
   filesystem used for proofs. Readers can use `@libmath/` paths both online
   and in a [project with the dependency installed](../docs/math.md).

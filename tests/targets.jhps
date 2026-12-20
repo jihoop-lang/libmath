@@ -1,0 +1,79 @@
+// Exercise clients and compiler hosts with a single isolated WASI tree.
+import "@std/path.jhps" as path
+import "../scripts/library.jhps" { modules, ensure_parent }
+import "cases.jhps" { CASES, FAILURES }
+import "driver.jhps" { compiler, work, invoke, verify_image }
+
+let core = path.absolute(args[2])
+let host = run(["uname","-m"]).stdout.trim()
+let other = if host == "x86_64" { "aarch64" } else { "x86_64" }
+fn tool(name) {
+    let result = run(["sh","-c", 'command -v "$1"', "which", name])
+    assert(result.status == 0, "missing {name}")
+    path.absolute(result.stdout.trim())
+}
+let node = tool(env("NODE","node"))
+let qemu = tool(env("QEMU_" + other.upper(), "qemu-" + other))
+fn runner(target, tree = false) {
+    if target == host { return [] }
+    if target == other { return [qemu] }
+    let options = if tree { ["--dir", work] } else { [] }
+    [node, "--no-warnings", path.absolute("scripts/wasi.cjs")] + options
+}
+
+fn clients(target, flags) {
+    let file = work + "/client"
+    let engine = runner(target)
+    var last = null
+    for source, argv, status, output in CASES {
+        if source != last {
+            invoke([compiler, "build", "--offline", "--target", target] + flags + [source, "-o", file], timeout=60)
+            if target == "wasm32" { assert(read_bytes(file).starts_with(b"\0asm")) }
+            else { verify_image(file, target) }
+            last = source
+        }
+        invoke(engine + [file] + argv, status=status, output=output)
+    }
+    println(target, flags, len(CASES), "client programs passed")
+}
+
+fn check_host(target, flags) {
+    let exe = work + "/bin/" + target
+    invoke([compiler, "build"] + flags + ["--target", target, core + "/compiler/main.jhp", "-o", exe])
+    let command = runner(target, true) + [exe]
+    fn check(argv, status=0, error=null) {
+        invoke(command + argv, dir=work, timeout=90, status=status, error=error)
+    }
+    for library, program in [
+        ["foundations/univalence", "cubical"], ["algebra/f2", "tactics"], ["hit", "hit"],
+        ["families", "families"], ["algebra", "algebra"], ["cardinal", "cardinal"],
+        ["geometry", "scheme"], ["topology/torusgroup", "torusgroup"], ["topology", "topology"],
+        ["topology/abelianization", "eightgroup"], ["foundations/settrunc", "settrunc"],
+        ["algebra/quotgroup", "quotient"], ["topology/winding", "pathfields"],
+        ["algebra/image", "firstiso"], ["algebra/modtwo", "modtwo"], ["category/yoneda", "yoneda"],
+        ["category/kleisli", "monad"], ["data/rose", "rose"], ["inductive", "inductive"],
+    ] {
+        check(["check", "--offline", library + ".jhp"])
+        check(["build", "--offline"] + flags + ["tests/{program}.jhp", "-o", "program"])
+        invoke(runner(target) + [work + "/program"], status=42)
+    }
+    for library in ["derived/core","derived/affine","derived/spec","derived","tests/math","tests/hodgepage","tests/linebundle","tests/linecharts"] {
+        check(["check", "--offline", library + ".jhp"])
+    }
+    for file, message in FAILURES.items() { check(["check","--offline",file], 1, message) }
+    println(target, flags, "compiler host proofs and diagnostics passed")
+}
+
+for file in modules() + ["jihoop.jihoop"] + path.glob("tests/**/*") {
+    let dest = work + "/" + file
+    ensure_parent(dest)
+    write_bytes(dest, read_bytes(file))
+}
+assert(run(["cp","-R",core + "/lib",work + "/lib"]).status == 0)
+mkdir(work + "/bin")
+for flags in [[], ["-O3"]] {
+    for target in [host, other, "wasm32"] {
+        clients(target, flags)
+        check_host(target, flags)
+    }
+}

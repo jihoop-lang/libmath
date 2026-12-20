@@ -1,0 +1,199 @@
+import "finite.jhps" { product }
+import "driver.jhps" { invoke }
+pub let OUTPUT = `F2 tensor^L_R F2,  R = F2[e]/(e^2)
+n   d_(n+1)(1)    over F2     [0]  [1]
+0   e             0           0    1
+1   e             0           0    1
+2   e             0           0    1
+`
+pub let SHIFT_OUTPUT = `A = F2 x F2,  M = F2 via the first projection
+A + M[1]    pi_0 = A,  pi_1 = M,  pi_n = 0 for n >= 2
+e        e*[0]  e*[1]
+(0,0)    0      0
+(1,0)    0      1
+(0,1)    0      0
+(1,1)    0      1
+`
+pub let OPERATORS = `
+def oneN : Nat { suc(zero) }
+def twoN : Nat { suc(oneN) }
+def first : Slot(twoN) { firstSlot(Slot(oneN)) }
+def second : Slot(twoN) { laterSlot(Slot(oneN), firstSlot(Empty)) }
+def B : SimplicialRing(Bar(Bool)) { simplicialBar(f2CommRing, zeroRoot(f2CommRing)) }
+def face2(i: SimplexOp(twoN, oneN)) -> Bar(Bool, twoN) -> DualF2 {
+    fst(act[Bar(Bool)](B, twoN, oneN, i))
+}
+def repeat1(i: Slot(twoN)) -> DualF2 -> Bar(Bool, twoN) {
+    fst(act[Bar(Bool)](B, oneN, twoN, degeneracyOp(oneN, i)))
+}
+def face1(i: SimplexOp(oneN, zero)) -> DualF2 -> Bool {
+    fst(act[Bar(Bool)](B, oneN, zero, i))
+}
+def before(i: SimplexOp(oneN, zero)) -> Dual(DualF2) -> DualF2 {
+    fst(act[Bar(DualF2)](simplicialBar(dualRing, (epsilon, epsilonSquare)), oneN, zero, i))
+}
+`
+pub let SHIFT = `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/algebra/module.jhp" *
+import "@libmath/algebra/ring.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/data/slots.jhp" *
+import "@libmath/derived/interval.jhp" *
+import "@libmath/derived/shift.jhp" *
+import "@libmath/derived/simplex.jhp" *
+import "@libmath/derived/simplicial.jhp" *
+import "@libmath/foundations/empty.jhp" *
+import "@libmath/foundations/product.jhp" *
+
+def oneN : Nat { suc(zero) }
+def twoN : Nat { suc(oneN) }
+def first : Slot(twoN) { firstSlot(Slot(oneN)) }
+def second : Slot(twoN) { laterSlot(Slot(oneN), firstSlot(Empty)) }
+def V : Module(Bool, Bool, f2CommRing) { regularModule(f2CommRing) }
+def X(n: Nat) -> Type { ShiftRing(Bool, Bool, f2Add, n) }
+def S : SimplicialRing(X) { squareZeroShift[Bool, Bool](f2CommRing, V) }
+def high(t: Cut(Empty)) -> Bool {
+    match t { lowCut => false, highCut => true, insideCut(i) => match i {} }
+}
+def tri(a: Bool, x: Bool, y: Bool) -> X(twoN) {
+    (a, (fn v => if high(fst(v)(first)) { x } else { and2(high(fst(v)(second)), y) }, refl))
+}
+def edgeRead(u: X(oneN)) -> Prod(Bool, Bool) { (fst(u), fst(snd(u))(finalOp(zero))) }
+def d(r: SimplexOp(twoN, oneN), u: X(twoN)) -> Prod(Bool, Bool) {
+    edgeRead(fst(act[X](S, twoN, oneN, r))(u))
+}
+def triRead(u: X(twoN)) -> Prod(Bool, Bool) {
+    (snd(d(faceOp(oneN, second), u)), snd(d(faceOp(oneN, first), u)))
+}
+def repeat(i: Slot(twoN), x: Bool) -> Prod(Bool, Bool) {
+    let e: X(oneN) = (false, (fn v => and2(high(fst(v)(firstSlot(Empty))), x), refl))
+    triRead(fst(act[X](S, oneN, twoN, degeneracyOp(oneN, i)))(e))
+}
+def prodValues(x: X(twoN), y: X(twoN)) -> Prod(Bool, Bool) {
+    triRead(times(fst(fst(S)(twoN)), x, y))
+}
+`
+pub let SHIFT_MAP = `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/algebra/module.jhp" *
+import "@libmath/derived/shiftmap.jhp" *
+import "@libmath/geometry/twopoints.jhp" *
+
+def atPoint(p: Bool, e: F2Pair, x: Bool) -> Bool {
+    let V = restrictScalars[F2Pair, Bool, Bool](twoRing, f2CommRing, coordinateHom(p), regularModule(f2CommRing))
+    shiftCoordinate[F2Pair, Bool, Bool](twoRing, V, V, multiplyLinear[F2Pair, Bool](twoRing, V, e), x)
+}
+`
+pub let BAR_ACTION = `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/derived/barlinear.jhp" *
+`
+
+fn pair(x, y) {
+    return "({str(x).lower()}, {str(y).lower()})"
+}
+
+fn substitutions() {
+    for a, b, c, d in product([false, true], repeat=4) {
+        var x = pair(pair(a, b), pair(c, d))
+        yield ["DualF2", "face2(faceOp(oneN, first), {x})", pair(a, b)]
+        yield ["DualF2", "face2(faceOp(oneN, second), {x})", pair(a, b != c)]
+        yield ["DualF2", "face2(finalOp(oneN), {x})", pair(a, c)]
+        yield ["DualF2", "before(faceOp(zero, firstSlot(Empty)), {x})", pair(a, b)]
+        yield ["DualF2", "before(finalOp(zero), {x})", pair(a, b != c)]
+    }
+    for a, b in product([false, true], repeat=2) {
+        var x = pair(a, b)
+        var z = pair(false, false)
+        yield ["Bool", "face1(faceOp(zero, firstSlot(Empty)), {x})", str(a).lower()]
+        yield ["Bool", "face1(finalOp(zero), {x})", str(a).lower()]
+        yield ["Bar(Bool, twoN)", "repeat1(first, {x})", pair(x, z)]
+        yield ["Bar(Bool, twoN)", "repeat1(second, {x})", pair(pair(a, false), pair(b, false))]
+    }
+}
+
+fn shifted() {
+
+    fn tri(a, x, y) {
+        return "tri({a}, {x}, {y})".lower()
+    }
+    for a, x, y in product([false, true], repeat=3) {
+        for face, value in zip(["faceOp(oneN, first)", "faceOp(oneN, second)", "finalOp(oneN)"], [y, x, x != y]) {
+            yield ["Prod(Bool, Bool)", "d({face}, {tri(a, x, y)})", pair(a, value)]
+        }
+        for b, u, v in product([false, true], repeat=3) {
+            yield ["Prod(Bool, Bool)",
+                "prodValues({tri(a, x, y)}, {tri(b, u, v)})",
+                pair((a && u) != (b && x), (a && v) != (b && y))]
+        }
+    }
+    for x in [false, true] {
+        yield ["Prod(Bool, Bool)", "repeat(first, {str(x).lower()})", pair(x, x)]
+        yield ["Prod(Bool, Bool)", "repeat(second, {str(x).lower()})", pair(x, false)]
+    }
+}
+
+fn induced() {
+    for p, a, b, x in product([false, true], repeat=4) {
+        var call = "atPoint({str(p).lower()}, {pair(a, b)}, {str(x).lower()})"
+        yield ["Bool", call, str((if p { b } else { a }) && x).lower()]
+    }
+}
+
+fn bar_scalars() {
+    for n, r, x in [[i, a, b] for i in range(4) for a in [false,true] for b in [false,true]] {
+        var degree = (("suc(" * n) + "zero") + (")" * n)
+        var call = "barAction(f2CommRing, {degree}, {str(r).lower()}, {str(x).lower()})"
+        yield ["Bool", call, str(r && x).lower()]
+    }
+}
+
+pub fn verify(tmp, compiler) {
+    var source = tmp + "/derived.jhp"
+    var prefix = `import "@libmath/algebra/dual.jhp" *
+import "@libmath/algebra/dualextension.jhp" *
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/data/slots.jhp" *
+import "@libmath/derived/bar.jhp" *
+import "@libmath/derived/interval.jhp" *
+import "@libmath/derived/operators.jhp" *
+import "@libmath/derived/power.jhp" *
+import "@libmath/derived/simplex.jhp" *
+import "@libmath/derived/simplicial.jhp" *
+import "@libmath/foundations/empty.jhp" *
+`
+    var cases = list(substitutions())
+    var shift = list(shifted())
+    var maps = list(induced())
+    var scalars = list(bar_scalars())
+    for definitions, checks in [[prefix + OPERATORS, cases], [SHIFT, shift], [SHIFT_MAP, maps], [BAR_ACTION, scalars]] {
+        write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
+        invoke([compiler, "check", "--offline", source])
+    }
+    var point = "import \"@libmath/data/nat.jhp\" *\nimport \"@libmath/derived/point.jhp\" *\n"
+    var high = (("suc(" * 100) + "zero") + (")" * 100)
+    write_text(source, point + "theorem high(b: Bool) -> Path(Bool, classCoordinate({high}, b), b) {{ refl }}")
+    invoke([compiler, "check", "--offline", source])
+    write_text(source, prefix + "def bad : Root(f2CommRing) {{ (true, refl) }}")
+    invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
+    write_text(source, (prefix + OPERATORS) + `
+def flipCut(i: Slot(twoN)) -> Cut(Slot(zero)) {
+    match i { firstSlot => highCut(Empty), laterSlot(_) => lowCut(Empty) }
+}
+theorem bad : Path(Bool, cutLe(zero, flipCut(first), flipCut(second)), true) { refl }
+`)
+    invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
+    write_text(source, point + `
+def seven : Nat { suc(suc(suc(suc(suc(suc(suc(zero))))))) }
+theorem bad : Path(Bool, classCoordinate(seven, true), false) { refl }
+`)
+    invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
+    write_text(source, SHIFT_MAP + `
+theorem bad : Path(Bool, atPoint(false, idempotent(true), true), true) { refl }
+`)
+    invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
+    println("Derived affines, {len(cases)} bar substitutions, {len(shift)} square-zero calculations, {len(maps)} induced maps, {len(scalars)} scalar actions and four rejections passed")
+}
