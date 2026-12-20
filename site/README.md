@@ -6,7 +6,7 @@
 
 ## Build and test
 
-Run from the repository root on Linux with Git, Python 3, gzip and a recent
+Run from the repository root on Linux with Git, Jihoop Script, Python 3 (site checks), gzip and a recent
 Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of jihoop and Folio. Set `JIHOOP` to use an existing compiler or `FOLIO_DIR`
 to try a local checkout of Folio.
@@ -35,7 +35,7 @@ NODE_PATH="$PWD/out/browser/node_modules" node tests/browser.mjs
 - Add matching Markdown files in [docs](../docs/) and [docs/ko](../docs/ko/).
   Keep headings in the same order for language switching. Add each chapter
   to both `README.md` files for the sidebar and offline reader.
-- Link to a module by its relative GitHub path. [assets.py](assets.py)
+- Link to a module by its relative GitHub path. [assets.jhps](assets.jhps)
   maps links to API pages in the web manual. Source links point to the
   actual file and line in this repository.
 - Put `jihoop check` on proof fences and `jihoop run` on runnable programs.

@@ -1,0 +1,46 @@
+// Present the package as @libmath for Folio and the browser worker.
+import "../scripts/library.jhps" { modules, ensure_parent }
+import "@std/path.jhps" as path
+import "@std/re.jhps" as re
+
+fn stage(work, core) {
+    let files = {p[len(core)+1:]: read_text(p) for p in path.glob("lib/**/*.jhp", core)}
+    let sources = modules()
+    for source in sources {
+        let key = "lib/libmath/{source}"
+        files[key] = read_text(source)
+        ensure_parent("{work}/{key}")
+        write_text("{work}/{key}", files[key])
+    }
+    write_text("{work}/dist/lib.json", json_stringify(files))
+    let examples = {p: read_text(p) for p in path.glob("examples/**/*.jhp")}
+    write_text("{work}/dist/examples.json", json_stringify(examples))
+
+    // Rewrite only links with a corresponding generated API page.
+    let names = set(sources)
+    let pattern = re.compile(`\]\(((?:\.\./)+)([^)\s]+\.jhp)\)`)
+    for doc in path.glob("docs/**/*.md") {
+        let text = read_text(doc)
+        var start = 0
+        var result = ""
+        for m in re.finditer(pattern, text) {
+            let prefix, name = m.groups
+            if name in names {
+                result += text[start:m.start] + "]({prefix}lib/libmath/{name})"
+                start = m.end
+            }
+        }
+        ensure_parent("{work}/{doc}")
+        write_text("{work}/{doc}", result + text[start:])
+    }
+}
+
+if args[0] == "stage" {
+    stage(args[1], args[2])
+} else {
+    assert(args[0] == "links")
+    let root = "https://github.com/jihoop-lang/libmath/blob/main/"
+    for page in path.glob("docs/**/api/libmath/**/index.html", args[1]) {
+        write_text(page, read_text(page).replace(root + "lib/libmath/", root))
+    }
+}
