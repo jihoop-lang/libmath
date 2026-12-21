@@ -49,7 +49,7 @@ JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
 On Linux, `./dev` checks the root module. Set `JIHOOP` to select a compiler.
-With no compiler installed, Git and the bundled seed of the pinned jihoop
+By default, Git and the bundled seed of the pinned jihoop
 revision supply one. [The test guide](docs/tests.md) explains the suites.
 
 | Command | Coverage | Additional tools |
