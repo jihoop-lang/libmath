@@ -109,7 +109,7 @@ the image of the index at that position. Here this computes a swap.
   arbitrary mutually recursive definitions.
 - [CheckInductive.agda](../tests/CheckInductive.agda) independently
   transcribes both examples. Run
-  [`./dev test --agda`](tests.md#independent-mathematical-checks). The application
+  [`jbuild test agda`](tests.md#independent-mathematical-checks). The application
   rule for the interpretation holds by reflexivity in both systems.
   In Cubical Agda 2.8.0, transport of an arbitrary state can stay
   neutral. The translation proves `rideAny` by following the prefix

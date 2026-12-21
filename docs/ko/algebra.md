@@ -359,7 +359,7 @@ theorem twiceAround : Path(Bool, oddTurns(concat(loop, base, loop)), false) { re
 체를 옮긴 파일입니다. [CheckGroupPath.agda](../../tests/CheckGroupPath.agda)는 이
 파일을 불러와 군의 유니밸런스의 두 왕복 법칙과 상수가 아닌 부호 반전 루프를
 검사합니다. Cubical Agda 2.8.0으로
-[`./dev test --agda`](tests.md#독립적인-수학-검증)를 실행하세요.
+[`jbuild test agda`](tests.md#독립적인-수학-검증)를 실행하세요.
 
 손으로 옮긴 번역으로 수학적 논증을 검사합니다. jihoop 검사기와 정규화 규칙은
 여전히 신뢰해야 하는 구현에 속합니다.

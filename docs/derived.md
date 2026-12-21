@@ -686,7 +686,7 @@ intermediate rings. Even at n = 100, `refl` then works for arbitrary b.
 Run `jihoop check --offline --cubical-stats derived.jhp`
 to see the cost of each declaration in the proof.
 
-[The regression tests](../tests/derived.jhps) check 96 bar substitutions,
+[The regression tests](../testing/derived.jhps) check 96 bar substitutions,
 a round trip in degree 100, 92 face, degeneracy and product calculations
 for a square-zero extension, 16 induced maps on classes, 16 scalar actions
 and four rejected claims. [Cubical Agda](../tests/CheckDerived.agda) independently checks
@@ -694,5 +694,5 @@ the normalized bar, differential, cycle lifts and quotient. For the
 shifted ideal it uses coordinates omitting the last vertex, proves
 vanishing in all degrees ≥ 2 and computes the two idempotent actions
 on the degree-one quotient. Run
-[`./dev test --agda`](tests.md#independent-mathematical-checks)
+[`jbuild test agda`](tests.md#independent-mathematical-checks)
 for these calculations.

@@ -1,0 +1,47 @@
+group cross "Linux and WASI with QEMU and Node" optional {
+    matrix "x86_64" "aarch64" "wasm32"
+    before {
+        needs build
+        env "JIHOOP" "${jihoop}"
+        env "JBUILD_CORE" "${core}"
+        prelude `import "testing/targets.jhps" as targets`
+    }
+    test clients "Run every catalog program on each architecture" {
+        script `targets.clients(args[0], [])` "${variant}"
+    }
+    test optimized "Run optimized client programs on each architecture" {
+        script `targets.clients(args[0], ["-O3"])` "${variant}"
+    }
+    test hosts "Build a compiler for each host and check the library and rejected proofs" {
+        script `targets.check_host(args[0], [])` "${variant}"
+    }
+    test optimized-hosts "Check the library with each optimized compiler" {
+        script `targets.check_host(args[0], ["-O3"])` "${variant}"
+    }
+}
+
+group agda "Independent cubical transcriptions with Agda" optional {
+    test proofs "Check all safe cubical developments from source in an isolated tree" {
+        exec "sh" "-eu" "-c" `cp tests/Check*.agda "$JBUILD_TMP/"
+exec "$${AGDA:-agda}" --no-libraries --ignore-interfaces -i "$JBUILD_TMP" "$JBUILD_TMP/CheckAll.agda"`
+    }
+}
+
+group site "Bilingual library and playground with Node" optional {
+    before { needs site }
+    test manual "Verify formulas, links, declarations and search" {
+        exec "${script}" "site/builder/test.jhps"
+    }
+    test playground "Check examples and proofs in the web worker" {
+        exec "node" "tests/playground.mjs"
+    }
+}
+
+group browser "Local Folio preview with Playwright and Chrome" optional {
+    test examples "Check navigation and run proofs on desktop and mobile" {
+        needs site
+        env "PATH" "${root}/../folio/out:${path}"
+        env "FOLIO_PORT" "0"
+        exec "folio" "serve" "out/libmath-site/dist" "--" "node" "tests/browser.mjs" timeout 180
+    }
+}

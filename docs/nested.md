@@ -171,6 +171,6 @@ its [normal form depth limit](https://jihoop-lang.github.io/jihoop/docs/cubical/
 composition proofs and the example with a path constructor.
 [CheckAckermann.agda](../tests/CheckAckermann.agda) checks all three
 equations and the first three nonzero rows. Run both with
-[`./dev test --agda`](tests.md#independent-mathematical-checks).
+[`jbuild test agda`](tests.md#independent-mathematical-checks).
 These independent checks leave the implementation of the jihoop
 checker in the trusted base.

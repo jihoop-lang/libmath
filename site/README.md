@@ -12,9 +12,7 @@ of jihoop and Folio. Set `JIHOOP` to use an existing compiler or `FOLIO_DIR`
 to try a local checkout of Folio.
 
 ```sh
-./site/build
-jihoop-script site/builder/test.jhps
-node tests/playground.mjs
+jbuild test site
 # Install the current Folio CLI with jpm install folio to preview the site.
 FOLIO_PORT=4179 folio serve out/libmath-site/dist
 ```
@@ -26,9 +24,11 @@ asset URLs relative to support the `/libmath/` deployment path.
 To test in Chrome, run the following in another terminal. Set `CHROME` to
 a Chromium binary or `BASE` to a different URL ending in `/`.
 
+`jbuild test browser` starts a temporary Folio server and closes it when the check finishes.
+
 ```sh
 npm install --prefix out/browser --no-save playwright-core
-NODE_PATH="$PWD/out/browser/node_modules" node tests/browser.mjs
+NODE_PATH="$PWD/out/browser/node_modules" jbuild test browser
 ```
 
 ## Write a chapter or add a module

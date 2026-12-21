@@ -272,10 +272,10 @@ def factor[A: Type](D: AbelianGroup(A))
 표로 접은 결과와 `normalize`의 철자열이 같음을 증명합니다.
 [예제](../../examples/eight.jhp)는 네이티브 바이트 스택에서 이 표를 호출합니다.
 구문 분석, 메모리 접근과 기계어는 별도로 시험합니다.
-[테스트](../../tests/eightgroup.jhps)는 실행 파일의 결과를 역원 쌍을 반복해서 지운
+[테스트](../../testing/eightgroup.jhps)는 실행 파일의 결과를 역원 쌍을 반복해서 지운
 결과와 비교하고 생성한 경로 식, 역원, 판정과 토러스의 두 좌표를 검사합니다.
 
-`./dev test --agda`는 [자유군](../../tests/CheckFreeGroup.agda),
+`jbuild test agda`는 [자유군](../../tests/CheckFreeGroup.agda),
 [덮개와 기본군](../../tests/CheckEight.agda),
 [푸시아웃](../../tests/CheckWedge.agda),
 [아벨화](../../tests/CheckAbelianization.agda)를 Cubical Agda로 독립적으로 옮긴

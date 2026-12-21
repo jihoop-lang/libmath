@@ -1,19 +1,4 @@
 import "finite.jhps" { product }
-import "driver.jhps" { invoke }
-pub let OUTPUT = `F2 tensor^L_R F2,  R = F2[e]/(e^2)
-n   d_(n+1)(1)    over F2     [0]  [1]
-0   e             0           0    1
-1   e             0           0    1
-2   e             0           0    1
-`
-pub let SHIFT_OUTPUT = `A = F2 x F2,  M = F2 via the first projection
-A + M[1]    pi_0 = A,  pi_1 = M,  pi_n = 0 for n >= 2
-e        e*[0]  e*[1]
-(0,0)    0      0
-(1,0)    0      1
-(0,1)    0      0
-(1,1)    0      1
-`
 pub let OPERATORS = `
 def oneN : Nat { suc(zero) }
 def twoN : Nat { suc(oneN) }
@@ -95,7 +80,7 @@ fn pair(x, y) {
     return "({str(x).lower()}, {str(y).lower()})"
 }
 
-fn substitutions() {
+pub fn substitutions() {
     for a, b, c, d in product([false, true], repeat=4) {
         var x = pair(pair(a, b), pair(c, d))
         yield ["DualF2", "face2(faceOp(oneN, first), {x})", pair(a, b)]
@@ -114,7 +99,7 @@ fn substitutions() {
     }
 }
 
-fn shifted() {
+pub fn shifted() {
 
     fn tri(a, x, y) {
         return "tri({a}, {x}, {y})".lower()
@@ -135,14 +120,14 @@ fn shifted() {
     }
 }
 
-fn induced() {
+pub fn induced() {
     for p, a, b, x in product([false, true], repeat=4) {
         var call = "atPoint({str(p).lower()}, {pair(a, b)}, {str(x).lower()})"
         yield ["Bool", call, str((if p { b } else { a }) && x).lower()]
     }
 }
 
-fn bar_scalars() {
+pub fn bar_scalars() {
     for n, r, x in [[i, a, b] for i in range(4) for a in [false,true] for b in [false,true]] {
         var degree = (("suc(" * n) + "zero") + (")" * n)
         var call = "barAction(f2CommRing, {degree}, {str(r).lower()}, {str(x).lower()})"
@@ -150,9 +135,7 @@ fn bar_scalars() {
     }
 }
 
-pub fn verify(tmp, compiler) {
-    var source = tmp + "/derived.jhp"
-    var prefix = `import "@libmath/algebra/dual.jhp" *
+pub let PREFIX = `import "@libmath/algebra/dual.jhp" *
 import "@libmath/algebra/dualextension.jhp" *
 import "@libmath/algebra/f2.jhp" *
 import "@libmath/data/nat.jhp" *
@@ -165,35 +148,3 @@ import "@libmath/derived/simplex.jhp" *
 import "@libmath/derived/simplicial.jhp" *
 import "@libmath/foundations/empty.jhp" *
 `
-    var cases = list(substitutions())
-    var shift = list(shifted())
-    var maps = list(induced())
-    var scalars = list(bar_scalars())
-    for definitions, checks in [[prefix + OPERATORS, cases], [SHIFT, shift], [SHIFT_MAP, maps], [BAR_ACTION, scalars]] {
-        write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
-        invoke([compiler, "check", "--offline", source])
-    }
-    var point = "import \"@libmath/data/nat.jhp\" *\nimport \"@libmath/derived/point.jhp\" *\n"
-    var high = (("suc(" * 100) + "zero") + (")" * 100)
-    write_text(source, point + "theorem high(b: Bool) -> Path(Bool, classCoordinate({high}, b), b) {{ refl }}")
-    invoke([compiler, "check", "--offline", source])
-    write_text(source, prefix + "def bad : Root(f2CommRing) {{ (true, refl) }}")
-    invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
-    write_text(source, (prefix + OPERATORS) + `
-def flipCut(i: Slot(twoN)) -> Cut(Slot(zero)) {
-    match i { firstSlot => highCut(Empty), laterSlot(_) => lowCut(Empty) }
-}
-theorem bad : Path(Bool, cutLe(zero, flipCut(first), flipCut(second)), true) { refl }
-`)
-    invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
-    write_text(source, point + `
-def seven : Nat { suc(suc(suc(suc(suc(suc(suc(zero))))))) }
-theorem bad : Path(Bool, classCoordinate(seven, true), false) { refl }
-`)
-    invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
-    write_text(source, SHIFT_MAP + `
-theorem bad : Path(Bool, atPoint(false, idempotent(true), true), true) { refl }
-`)
-    invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
-    println("Derived affines, {len(cases)} bar substitutions, {len(shift)} square-zero calculations, {len(maps)} induced maps, {len(scalars)} scalar actions and four rejections passed")
-}

@@ -161,5 +161,5 @@ theorem step(m: Nat, n: Nat) -> Path(Nat, ack(suc(m), suc(n)), ack(m, ack(suc(m)
 [CheckRose.agda](../../tests/CheckRose.agda)에는 항등 및 합성 증명과 경로 생성자를
 쓰는 예제를 옮겼습니다. [CheckAckermann.agda](../../tests/CheckAckermann.agda)는
 세 방정식과 1행부터 3행까지를 검사합니다. 둘 다
-[`./dev test --agda`](tests.md#독립적인-수학-검증)로 실행하세요. 이 독립
+[`jbuild test agda`](tests.md#독립적인-수학-검증)로 실행하세요. 이 독립
 검증에서도 jihoop 검사기 구현은 신뢰해야 하는 부분으로 남습니다.

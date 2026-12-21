@@ -1,10 +1,9 @@
 // Exercise clients and compiler hosts with a single isolated WASI tree.
 import "@std/path.jhps" as path
 import "../scripts/library.jhps" { modules, ensure_parent }
-import "cases.jhps" { CASES, FAILURES }
-import "driver.jhps" { compiler, work, invoke, verify_image }
-
-let core = path.absolute(args[2])
+import "driver.jhps" { compiler, work, invoke, rows }
+import "@std/testing.jhps" { check_linux_image, run_checked }
+let core = path.absolute(env("JBUILD_CORE"))
 let host = run(["uname","-m"]).stdout.trim()
 let other = if host == "x86_64" { "aarch64" } else { "x86_64" }
 fn tool(name) {
@@ -21,23 +20,36 @@ fn runner(target, tree = false) {
     [node, "--no-warnings", path.absolute("scripts/wasi.cjs")] + options
 }
 
-fn clients(target, flags) {
+pub fn clients(target, flags) {
     let file = work + "/client"
     let engine = runner(target)
     var last = null
-    for source, argv, status, output in CASES {
+    let cases = rows("programs")
+    for row in cases {
+        let source, argv, status, output = row.source, row.args, row.status, row.stdout
         if source != last {
             invoke([compiler, "build", "--offline", "--target", target] + flags + [source, "-o", file], timeout=60)
             if target == "wasm32" { assert(read_bytes(file).starts_with(b"\0asm")) }
-            else { verify_image(file, target) }
+            else { check_linux_image(read_bytes(file), target) }
             last = source
         }
         invoke(engine + [file] + argv, status=status, output=output)
     }
-    println(target, flags, len(CASES), "client programs passed")
+    println(target, flags, len(cases), "client programs passed")
 }
 
-fn check_host(target, flags) {
+fn stage() {
+    for file in modules() + ["jihoop.jihoop", "tests/jihoop.jihoop"] + path.glob("tests/**/*.jhp") {
+        let dest = work + "/" + file
+        ensure_parent(dest)
+        write_bytes(dest, read_bytes(file))
+    }
+    run_checked(["cp", "-R", core + "/lib", work + "/lib"])
+    mkdir(work + "/bin")
+}
+
+pub fn check_host(target, flags) {
+    stage()
     let exe = work + "/bin/" + target
     invoke([compiler, "build"] + flags + ["--target", target, core + "/compiler/main.jhp", "-o", exe])
     let command = runner(target, true) + [exe]
@@ -60,20 +72,6 @@ fn check_host(target, flags) {
     for library in ["derived/core","derived/affine","derived/spec","derived","tests/math","tests/hodgepage","tests/linebundle","tests/linecharts"] {
         check(["check", "--offline", library + ".jhp"])
     }
-    for file, message in FAILURES.items() { check(["check","--offline",file], 1, message) }
+    for row in rows("rejected") { check(["check","--offline",row.source], 1, row.diagnostic) }
     println(target, flags, "compiler host proofs and diagnostics passed")
-}
-
-for file in modules() + ["jihoop.jihoop"] + path.glob("tests/**/*") {
-    let dest = work + "/" + file
-    ensure_parent(dest)
-    write_bytes(dest, read_bytes(file))
-}
-assert(run(["cp","-R",core + "/lib",work + "/lib"]).status == 0)
-mkdir(work + "/bin")
-for flags in [[], ["-O3"]] {
-    for target in [host, other, "wasm32"] {
-        clients(target, flags)
-        check_host(target, flags)
-    }
 }

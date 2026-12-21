@@ -644,11 +644,11 @@ A입니다. 𝔽₂에서 꼭짓점 위의 사상은 `pointPiZero`에 의해 호
 `jihoop check --offline --cubical-stats derived.jhp`로 증명의 선언별
 비용을 확인하세요.
 
-[회귀 테스트](../../tests/derived.jhps)는 바 치환 96개, 100차에서의 왕복, 제곱 영
+[회귀 테스트](../../testing/derived.jhps)는 바 치환 96개, 100차에서의 왕복, 제곱 영
 확장의 면·퇴화·곱 계산 92개, 동치류 위의 유도 사상 16개, 스칼라 작용 16개와
 거부되어야 하는 주장 4개를 검사합니다.
 [Cubical Agda](../../tests/CheckDerived.agda)는 정규화한 바 구성, 미분, 순환의
 들어 올리기와 몫을 독립적으로 검사합니다. 이동한 아이디얼에는 마지막 꼭짓점을
 생략한 좌표를 써서 모든 차수 ≥ 2에서 사라짐을 증명하고 1차 몫에서 두 멱등원의
 작용을 계산합니다. 이 계산들은
-[`./dev test --agda`](tests.md#독립적인-수학-검증)로 실행합니다.
+[`jbuild test agda`](tests.md#독립적인-수학-검증)로 실행합니다.

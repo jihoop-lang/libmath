@@ -5,18 +5,23 @@ The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).
 
+Browse [the test plan](../build.jbuild) with [jbuild](https://github.com/jihoop-lang/jbuild). Run `jbuild test --groups` for an overview or `jbuild test --list` for names and locations.
+
 ```sh
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
-./dev test
+jbuild test --show programs/winding
+jbuild test programs/winding
+jbuild test programs
+jbuild test
 ```
 
 ## Modules and integration tests
 
-`./dev test` uses Jihoop Script to run the programs, reject invalid proofs
+`jbuild test` uses Jihoop Script to run the programs, reject invalid proofs
 and check the examples in both languages. Independent calculations
-cover [126 winding numbers](../tests/hit.jhps) and
-[120 indexed transports](../tests/families.jhps). Set `JIHOOP` to choose the compiler.
+cover [126 winding numbers](../testing/hit.jhps) and
+[120 indexed transports](../testing/families.jhps). Set `JIHOOP` to choose the compiler.
 
 Each library module is checked on its own with the default
 limits. Two additional checks load all modules together in opposite
@@ -36,61 +41,61 @@ the same 30-second timeout.
 
 ## Generated proofs and cross-compilation
 
-`./dev test --script` uses [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)
+`jbuild test script` uses [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)
 to generate tests. Set `JIHOOP_SCRIPT` to select the executable.
-`./dev test --cross` uses Node.js and QEMU to run examples on x86-64,
+`jbuild test cross` uses Node.js and QEMU to run examples on x86-64,
 AArch64 and WASI and check key proofs with each compiler host.
 
-[Tactic tests](../tests/tactics.jhps) check associativity and commutativity
+[Tactic tests](../testing/tactics.jhps) check associativity and commutativity
 against all 16 truth tables for binary operations on booleans. They also
 check the inputs printed for failed proofs. The [cross-target program](../tests/tactics.jhp)
 computes with paths built by `rw` and `trans`.
 
-[Algebra tests](../tests/algebra.jhps) compare 525 calculations of sums,
-negation, transport and loop parity with Jihoop Script. [Torus tests](../tests/torusgroup.jhps)
+[Algebra tests](../testing/algebra.jhps) compare 525 calculations of sums,
+negation, transport and loop parity with Jihoop Script. [Torus tests](../testing/torusgroup.jhps)
 compare both coordinates of 169 walks with independent signed counts,
 using the torus proof directly and via the general product theorem.
-[Cardinal tests](../tests/cardinal.jhps) check pairing, interleaving and
+[Cardinal tests](../testing/cardinal.jhps) check pairing, interleaving and
 natural number comparisons, exercise inequalities between finite stages
 and run the diagonal program on all 530 binary squares of sides one to
 three. The [client](../tests/cardinal.jhp) also checks iterated limits
 and the hypotheses of classical results.
 
-[Geometry tests](../tests/geometry.jhps) enumerate all 16 subsets of
+[Geometry tests](../testing/geometry.jhps) enumerate all 16 subsets of
 𝔽₂ × 𝔽₂ to find its primes and compare 98 computations of basic opens,
 fractions, chart pullbacks and arithmetic on glued sections.
 They repeat the enumeration for the dual numbers, which have just
 one prime, and check 36 computations of section arithmetic and residues.
-[Differential tests](../tests/differential.jhps) enumerate derivations of
+[Differential tests](../testing/differential.jhps) enumerate derivations of
 two finite algebras, compare closed forms and boundaries by enumerating
 cosets, and generate 484 coordinate checks and four rejected claims.
 They compute the expected tangent vectors by multiplying dual numbers
 and the expected projective line residues from the exponents on the two charts.
-The [derived affine tests](../tests/derived.jhps) check 96 bar substitutions,
+The [derived affine tests](../testing/derived.jhps) check 96 bar substitutions,
 16 scalar actions and a class in degree 100. They compare 92 calculations
 in a square-zero extension with vertex coordinates, and 16 induced maps
 on π₁ with the two coordinate projections.
 The [scheme client](../tests/scheme.jhp) also checks a quotient map,
 localization at zero divisors and an open subscheme on all three hosts.
-[Yoneda tests](../tests/yoneda.jhps) enumerate all 256 endomaps of the
+[Yoneda tests](../testing/yoneda.jhps) enumerate all 256 endomaps of the
 four functions on booleans. They compare the four natural ones and
 their composites with the results of the Yoneda equivalence.
-[Monad tests in Jihoop Script](../tests/monad.jhps) compare both ways of grouping all 27
+[Monad tests in Jihoop Script](../testing/monad.jhps) compare both ways of grouping all 27
 sequences of three button presses with direct execution. They also
 reject violations of naturality and each unit law. A [separate
 example](../tests/monad_bad.jhp) satisfies both unit laws but fails
 associativity.
-[Figure eight tests](../tests/eightgroup.jhps) compare 156 based loops
+[Figure eight tests](../testing/eightgroup.jhps) compare 156 based loops
 with reduced words and torus degrees. They also run the native stack
 on 1,371 words with and without optimization.
-[Quotient tests](../tests/quotient.jhps) check 588 equations for signed
+[Quotient tests](../testing/quotient.jhps) check 588 equations for signed
 division, residues, sums and witnesses of equality of classes.
-[Nested recursion tests](../tests/rose.jhps)
+[Nested recursion tests](../testing/rose.jhps)
 fold 120 generated trees in two ways and check 36 Ackermann values.
 The [group and field proofs](../tests/algebra.jhp)
 and [nested proofs](../tests/rose.jhp) run on all compiler hosts.
 
-[Inductive-inductive tests](../tests/inductive.jhps) check variable
+[Inductive-inductive tests](../testing/inductive.jhps) check variable
 lookup in every bit environment through five bindings and generate
 up to thirteen families indexed by earlier members of a single block.
 [The example proofs](../tests/inductive.jhp) also test moving indices,
@@ -102,7 +107,7 @@ Run the optional translations with Agda 2.8.0 on `PATH`, or set
 `AGDA` to the path to its executable.
 
 ```sh
-./dev test --agda
+jbuild test agda
 ```
 
 The driver copies the modules into a fresh temporary directory, checks

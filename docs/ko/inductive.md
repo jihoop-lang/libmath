@@ -100,7 +100,7 @@ theorem higherIndex(w: World, s: State(w))
   검사합니다. 통상적인 [정규화 한도](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰)가 적용됩니다.
   임의의 상호 재귀 정의를 지원하지는 않습니다.
 - [CheckInductive.agda](../../tests/CheckInductive.agda)는 두 예제를 독립적으로
-  옮긴 파일입니다. [`./dev test --agda`](tests.md#독립적인-수학-검증)로
+  옮긴 파일입니다. [`jbuild test agda`](tests.md#독립적인-수학-검증)로
   실행하세요. 해석의 적용 규칙은 두 시스템 모두 반사성으로 증명됩니다. Cubical
   Agda 2.8.0에서는 임의의 상태를 운반할 때 중립 항으로 남을 수 있습니다.
   번역에서는 루프의 앞부분을 따라가서 얻은 유니밸런스 위의 경로를 사영해

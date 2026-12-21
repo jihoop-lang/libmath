@@ -460,5 +460,5 @@ elements, and calculates its stalks by the cross-product relation. It
 also checks existence and uniqueness of compatible germ assignments
 and the two-point gluing calculation. The general scheme construction
 and the local regularity argument are checked in jihoop. Run
-[`./dev test --agda`](tests.md#independent-mathematical-checks) for
+[`jbuild test agda`](tests.md#independent-mathematical-checks) for
 the independent calculations.

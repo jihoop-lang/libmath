@@ -1,0 +1,33 @@
+import "finite.jhps" { random_index }
+
+pub fn moves() {
+    var header = `hit Ticket(A: Type) : Circle -> Type { issue(z: A): Ticket(A, base) }
+def redeem[x: Circle](v: Ticket(Int, x)) -> Cover(x) { match v { issue(z) => z } }
+`
+    var choices = []
+    for label in [-1, 1] {
+        for index in [-1, 1] {
+            var name = "move" + str(len(choices))
+            choices.push([name, label + index])
+            var i = if label > 0 { "i" } else { "~i" }
+            var j = if index > 0 { "i" } else { "~i" }
+            header += "def {name}(v:Ticket(Int,base)) -> Ticket(Int,base) {{\n    transport(path i => Ticket(ua(successor,{i}),loop({j})),v)\n}}\n"
+        }
+    }
+    var rng = random_index(150)
+    var runs = [[choice] * n for n in range(1, 16) for choice in choices]
+    runs += [[choices[rng(len(choices))] for _ in range(1 + (i % 15))] for i in range(60)]
+    var checks = []
+    for i, seq in enumerate(runs) {
+        var term = "issue(Int,Above(zero))"
+        var result = 0
+        for name, delta in seq {
+            term = "{name}({term})"
+            result += delta
+        }
+        var n = if result >= 0 { result } else { -1 - result }
+        var expected = ((((if result >= 0 { "Above" } else { "Below" }) + "(") + ("suc(" * n)) + "zero") + (")" * (n + 1))
+        checks.push("theorem t{i}: Path(Int,redeem({term}),{expected}) {{ refl }}")
+    }
+    return [header, checks]
+}

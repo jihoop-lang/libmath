@@ -50,17 +50,21 @@ JIHOOP_DOCS=docs jihoop doc math
 JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
-On Linux, `./dev` checks the root module. Set `JIHOOP` to select a compiler.
+On Linux with [jbuild](https://github.com/jihoop-lang/jbuild), `jbuild build` checks the root module. Set `JIHOOP` to select a compiler.
 By default, Git and the bundled seed of the pinned jihoop
 revision supply one. [The test guide](docs/tests.md) explains the suites.
 
+Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
+Read the setup and expectations with `jbuild test --show programs/winding`.
+Run `jbuild test programs/winding` for just that case or `jbuild test programs` for the group.
+
 | Command | Coverage | Additional tools |
 | --- | --- | --- |
-| `./dev test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Jihoop Script |
-| `./dev test --cross` | Native and WASI clients and compiler hosts | Jihoop Script, Node, QEMU |
-| `./dev test --script` | Proof generators and independent finite calculations | [Jihoop Script](https://github.com/jihoop-lang/jihoop-script) |
-| `./dev test --agda` | Independent Cubical Agda translations | Agda |
-| `./site/build` | [Website](site/README.md), reference and playground | Jihoop Script, Node, Git |
+| `jbuild test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Jihoop Script |
+| `jbuild test cross` | Native and WASI clients and compiler hosts | Jihoop Script, Node, QEMU |
+| `jbuild test script` | Proof generators and independent finite calculations | [Jihoop Script](https://github.com/jihoop-lang/jihoop-script) |
+| `jbuild test agda` | Independent Cubical Agda translations | Agda |
+| `jbuild test site` | [Website](site/README.md), reference and playground | Jihoop Script, Node, Git |
 
 The original modules and their documentation were split from
 [jihoop](https://github.com/jihoop-lang/jihoop). The history records

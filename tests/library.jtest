@@ -1,0 +1,217 @@
+group package "Install the library and use both manuals offline" {
+    before {
+        needs build
+        env "JIHOOP" "${jihoop}"
+        prelude `import "@std/testing.jhps" { run_checked }
+        let work = env("JBUILD_TMP")
+        let compiler = env("JIHOOP")
+        fn checked(argv, cwd, environment = null) {
+            let opts = {"cwd": cwd}
+            if environment != null { opts.env = environment }
+            run_checked(argv, opts).stdout
+        }`
+    }
+    test offline "Pin a Git dependency, remove its origin and check README, dotted and root imports" {
+        script """
+            import "scripts/library.jhps" { modules, ensure_parent }
+            let source = work + "/libmath"
+            let project = work + "/client"
+            fn git(...argv) { checked(["git"] + argv, source).trim() }
+
+            mkdir(source)
+            for file in ["jihoop.jihoop"] + modules() {
+                ensure_parent("{source}/{file}")
+                write_text("{source}/{file}", read_text(file))
+            }
+            git("init", "-q", "-b", "main")
+            git("add", ".")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false", "commit", "-qm", "Test libmath")
+            let revision = git("rev-parse", "HEAD")
+            checked([compiler, "init", "client"], work)
+            checked([compiler, "add", "libmath", "git", "file://" + source.replace("%", "%25").replace(" ", "%20").replace("#", "%23"), "branch", "main"], project)
+            checked([compiler, "fetch"], project)
+            assert(revision in read_text(project + "/jihoop.lock"))
+            checked(["mv", source, work + "/unavailable"], work)
+            let snippet = read_text("README.md").split("```jihoop\n")[1].split("```")[0]
+            write_text(project + "/proof.jhp", snippet)
+            write_text(project + "/dotted.jhp", "import libmath.data.nat\ndef z : nat.Nat {{ nat.zero }}\n")
+            write_text(project + "/root.jhp", "import libmath\ndef z : Bool {{ true }}\n")
+            for file in ["proof.jhp", "dotted.jhp", "root.jhp"] {
+                checked([compiler, "check", "--offline", file], project, {"PATH": ""})
+            }
+            """
+    }
+    test manuals "Find each installed manual page and search for declarations in both languages" {
+        script """
+            import "@std/path.jhps" as path
+            import "@std/re.jhps" as re
+            for docs in ["docs", "docs/ko"] {
+                let config = {"PATH": "", "JIHOOP_DOCS": docs}
+                let index = read_text("{docs}/README.md")
+                assert(checked([compiler, "doc"], ".", config).split("\n")[0] == index.split("\n")[0][2:])
+                let names = re.findall(`^- \[.*?\]\((\w+)\.md\)`, index, re.M)
+                assert(set(names + ["README"]) == set([path.stem(p) for p in path.glob("*.md", docs)]))
+                for name in names {
+                    assert(checked([compiler, "doc", name], ".", config) == read_text("{docs}/{name}.md"), name)
+                }
+                let searches = if docs == "docs/ko" { [["요네다 보조정리", "yoneda"]] } else {
+                    [["Hartogs", "cardinal"], ["Kleisli", "monad"], ["Zariski", "geometry"],
+                     ["Moore normalization", "derived"], ["quotientJacobian", "differential"],
+                     ["hodgeFirstPage", "derham"], ["principalSectionEquiv", "affine"],
+                     ["glueUniversal", "gluing"], ["lineSecondPage", "projective"],
+                     ["twistOverlapValue", "twists"], ["framedSheafIso", "bundles"]]
+                }
+                for query, name in searches {
+                    assert(checked([compiler, "search", query], ".", config).starts_with("jihoop doc {name} "), query)
+                }
+            }
+            """
+    }
+}
+
+group library "Public imports, ordering and documentation examples" {
+    before {
+        use client
+        prelude `import "scripts/library.jhps" { modules as library_modules }
+        let source = tmp + "/library.jhp"`
+    }
+    test examples "Check matching English and Korean examples and execute runnable snippets" {
+        script """
+            import "@std/re.jhps" as re
+            var total = 0
+            for page in sorted(path.glob("docs/*.md")) {
+
+                fn snippets(path) {
+                    return re.findall("^```jihoop (check|run)\\n(.*?)^```$", read_text(path), re.S | re.M)
+                }
+                var blocks = snippets(page)
+                assert(blocks == snippets("docs/ko/" + path.basename(page)), page)
+                for mode, code in blocks {
+                    write_text(source, code)
+                    var expected = if (mode == "run") && (path.stem(page) == "cardinal") { "10\n" } else { "" }
+                    invoke([compiler, mode, "--offline", source], output=expected)
+                    total += 1
+                }
+            }
+            println(total, "bilingual examples passed")
+            """
+    }
+    test modules "Type check each public module as an independent entry" {
+        script `
+            var modules = library_modules()
+            assert(len(modules) > 0 && ("mod.jhp" in modules))
+            for path in modules {
+                invoke([compiler, "check", path])
+            }
+        `
+    }
+    test all "Open every public name together in both forward and reverse order" {
+        script `
+            var modules = library_modules()
+            assert(len(modules) > 0 && ("mod.jhp" in modules))
+            // Open every public name together in both orders. The unoptimized
+            // bootstrap compiler needs extra wall time, with identical proof limits.
+            var combined_work = str(500000 * len(modules))
+            for order in [modules, modules[::-1]] {
+                write_text(source, join(["import \"@libmath/{p}\" *\n" for p in order], ""))
+                invoke([compiler, "check", "--cubical-total", combined_work, source], timeout=300)
+            }
+        `
+    }
+    test writer "Keep optional names private in Writer and vector imports" {
+        write "${tmp}/library.jhp" `import "@libmath/category/writer.jhp" *
+import "@libmath/data/vector.jhp" *
+import "@libmath/geometry/space.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/foundations/unit.jhp" *
+import "@libmath/foundations/product.jhp" *
+def Group : Type {Bool}
+def Int : Type {Bool}
+def univalence : Bool {true}
+theorem firstLog : Path(Type, Written(One, Bool, suc(zero)), Prod(One, Bool)) {refl}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/library.jhp" stdout "" stderr ""
+    }
+    test rings "Expose additive maps without leaking group isomorphisms" {
+        write "${tmp}/library.jhp" `import "@libmath/derived/simplicial.jhp" *
+import "@libmath/algebra/grouphom.jhp" *
+import "@libmath/algebra/ring.jhp" *
+import "@libmath/algebra/ringhom.jhp" *
+def GroupIso : Type {Bool}
+def univalence : Bool {true}
+def underlying[A: Type](C: CommRing(A)) -> GroupHom(A, A, additive(fst(C)), additive(fst(C))) {addHom[A, A](C, C, idRingHom(C))}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/library.jhp" stdout "" stderr ""
+    }
+    test algebra "Use algebra without reserving the circle name" {
+        write "${tmp}/library.jhp" `import "@libmath/algebra.jhp" *
+hit Circle { base: Circle }
+theorem oddOne : Path(Bool, oddInt(up(intZero)), true) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/library.jhp" stdout "" stderr ""
+    }
+    test topology "Use abelianization and the torus without reserving Sphere or Wedge" {
+        write "${tmp}/library.jhp" `import "@libmath/topology/abelianization.jhp" *
+import "@libmath/topology/eightgroup.jhp" *
+import "@libmath/topology/torusgroup.jhp" *
+hit Sphere { pole: Sphere }
+def Wedge : Type { Bool }
+theorem degree : Path(Lattice, fst(eightDegrees)(classA), eastDegree) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/library.jhp" stdout "" stderr ""
+    }
+    test order "Check a Yoneda client after three different import orders" {
+        script `
+            var orders = [["algebra",
+                "topology/loopparity",
+                "hit",
+                "topology",
+                "topology/abelianization",
+                "topology/wordstack",
+                "families",
+                "data/rose",
+                "data/ackermann",
+                "inductive",
+                "category/yoneda",
+                "category/groupcategory",
+                "category/writer",
+                "category/kleisli"],
+                ["topology/abelianization",
+                "data/ackermann",
+                "topology",
+                "data/rose",
+                "category/groupcategory",
+                "families",
+                "algebra",
+                "topology/loopparity",
+                "topology/wordstack",
+                "category/yoneda",
+                "inductive",
+                "hit",
+                "category/kleisli",
+                "category/writer"],
+                ["hit",
+                "category/yoneda",
+                "category/groupcategory",
+                "inductive",
+                "topology",
+                "families",
+                "algebra",
+                "topology/loopparity",
+                "topology/wordstack",
+                "category/writer",
+                "category/kleisli",
+                "data/ackermann",
+                "data/rose",
+                "topology/abelianization"]]
+            var client = path.absolute("tests/yoneda.jhp")
+            for order in orders {
+                var imports = join(["import \"@libmath/{name}.jhp\" *\n" for name in order], "")
+                write_text(source, imports)
+                invoke([compiler, "check", source])
+                write_text(source, imports + "include \"{client}\"\n")
+                invoke([compiler, "check", "--cubical-total", "4000000", source])
+            }
+        `
+    }
+}

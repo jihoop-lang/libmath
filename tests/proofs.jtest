@@ -1,0 +1,280 @@
+group cubical "Library univalence and proof erasure" {
+    before {
+        use client
+        prelude `import "testing/cubical.jhps" { NEGATION, permutation_program }`
+    }
+    test library "Check foundations as modules and reject executables with no main" {
+        script `
+            for path in ["foundations/cubical.jhp", "foundations/univalence.jhp"] {
+                invoke([compiler, "check", path])
+                invoke([compiler, "build", path, "-o", tmp + "/unused"], status=1, error="missing main")
+            }
+        `
+    }
+    test permutations "Check six permutations and 216 universe boxes" {
+        script `
+            var src = tmp + "/logic.jhp"
+            var prefix = "import \"@libmath/foundations/cubical.jhp\" *\n"
+            write_text(src, prefix + permutation_program())
+            invoke([compiler, "check", src])
+        `
+    }
+    test erasure "Keep only the two switch conversions in executable code" {
+        script `
+            var ir = invoke([compiler, "emit-core", "examples/univalence.jhp"], output=null).stdout
+            assert((b"call toSwitch " in ir) && (b"call toBool " in ir))
+            for name in [b"ua", b"encode", b"decode", b"transport", b"equiv"] {
+                assert(!(name in ir))
+            }
+        `
+    }
+    test bytes "Compare binaries with and without an opaque proof" {
+        script `
+            var src = tmp + "/logic.jhp"
+            var prefix = "import \"@libmath/foundations/cubical.jhp\" *\n"
+            var program = "fn main() -> i64 {{ 42 }}"
+            var paths = [tmp + "/plain", tmp + "/with-proof"]
+            var sealed = "opaque p(x:Bool)->Path(Bool,neg(neg(x)),x) {{ involution(x) }}\n"
+            for text, binary in zip([program, ((prefix + NEGATION) + sealed) + program], paths) {
+                write_text(src, text)
+                invoke([compiler, "build", src, "-o", binary])
+            }
+            assert(read_bytes(paths[0]) == read_bytes(paths[1]))
+        `
+    }
+}
+
+group hit "Winding calculations on the circle" {
+    before {
+        use client
+        prelude `import "testing/hit.jhps" { words }`
+    }
+    test loops "Check 126 winding numbers against independently reduced words" {
+        script `
+            var source = tmp + "/hit.jhp"
+            var imports = "import \"@libmath/hit.jhp\" *\n"
+            var checks = ["theorem w{i}: {eq} {{ refl }}" for i, eq in enumerate(words())]
+            assert(len(checks) == 126)
+            for i in range(0, len(checks), 12) {
+                write_text(source, imports + join(checks[i:i + 12], "\n"))
+                invoke([compiler, "check", source])
+            }
+        `
+    }
+    test reverse "Reject a wrong winding for the reverse loop" {
+        script `
+            var source = tmp + "/hit.jhp"
+            var imports = "import \"@libmath/hit.jhp\" *\n"
+            write_text(source, imports + "theorem wrong: Path(Int, winding(sym(loop)), Above(zero)) {{ refl }}")
+            invoke([compiler, "check", source], status=1, error="Below(zero) != Above(zero)")
+        `
+    }
+    test erasure "Retain count while erasing transport and circle data" {
+        script `
+            var ir = invoke([compiler, "emit-core", "examples/winding.jhp"], output=null).stdout
+            assert((b"call count " in ir) && (b"fn count " in ir))
+            for name in [b"loopSpace", b"Cover", b"transport", b"winding", b"Circle"] {
+                assert(!(name in ir))
+            }
+        `
+    }
+}
+
+group family-errors "Reject incorrect indexed families and transports" {
+    before {
+        needs build
+        env "JIHOOP" "${jihoop}"
+    }
+    each {
+        script `import "@std/path.jhps" as path
+        let tmp = env("JBUILD_TMP")
+        write_text(tmp + "/jihoop.jihoop", "dep libmath path " + json_stringify(path.relative(cwd(), tmp)))
+        write_text(tmp + "/bad.jhp", "import \"@libmath/families.jhp\" *\n" + args[0])` "${source}"
+        exec "${jihoop}" "check" "--offline" "${tmp}/bad.jhp" expect
+    }
+    case head "Do not infer a head for the empty vector" "def bad: Bool { vecHead(vnil(Bool)) }" status 1 diagnostic "cannot infer type argument"
+    case index "Require the right vector index" "def bad: Bool { vecHead[Bool,suc(zero)](vcons(Bool,zero,true,vnil(Bool))) }" status 1 diagnostic "type mismatch"
+    case height "Check tree height" "def bad: Tree(Bool,zero) { node(Bool,zero,true,bare(Bool)) }" status 1 diagnostic "type mismatch"
+    case forest "Keep element types consistent" "def bad: Forest(Bool,zero) { bare(Circle) }" status 1 diagnostic "type mismatch"
+    case tree "Distinguish trees and forests" "def bad(x: Tree(Bool,zero)) -> Forest(Bool,zero) { x }" status 1 diagnostic "type mismatch"
+    case sheet "Enforce both sheet boundaries" "def bad[x:Circle](v:Sheet(x)) -> Color(x) { match v { red=>true, blue=>false, rise(i)=>uaLine(colorSwap,false,i), fall(i)=>uaLine(colorSwap,true,i) } }" status 1 diagnostic "boundary mismatch"
+    case color "Detect a wrong color after a turn" "theorem bad: Path(Bool,dye(turnSheet(red)),true) { refl }" status 1 diagnostic "refl endpoints differ"
+    case identity "Disallow collapsing all identity proofs" "theorem bad(A:Type,x:A,p:Id(A,x,x)) -> Path(Id(A,x,x),p,same(A,x)) { match p { same=>refl } }" status 1 diagnostic "refl endpoints differ"
+    case motive "Validate an explicit motive" "theorem bad(A:Type,x:A,p:Id(A,x,x)) -> Path(Id(A,x,x),p,same(A,x)) { match p return { Id(y,e) => Path(Id(A,x,x),e,same(A,x)) } { same=>refl } }" status 1 diagnostic "type mismatch"
+    case loop "Preserve the identity of a nontrivial loop" "theorem bad: Path(Id(Circle,base,base),pathToId(loop),same(Circle,base)) { refl }" status 1 diagnostic "refl endpoints differ"
+    case transport "Reject a color invariant under a full turn" "theorem bad: Path(Bool,dye(transport(path i=>Sheet(loop(i)),red)),dye(red)) { refl }" status 1 diagnostic "refl endpoints differ"
+}
+
+group families "Transport along indexed paths and squares" {
+    before {
+        use client
+        prelude `import "testing/families.jhps" { moves }`
+    }
+    test moves "Check 120 indexed transports in batches of eight" {
+        script `
+            var src = tmp + "/families.jhp"
+            var header, checks = moves()
+            assert(len(checks) == 120)
+            var winding = "import \"@libmath/hit.jhp\" *\n"
+            for offset in range(0, len(checks), 8) {
+                write_text(src, (winding + header) + join(checks[offset:offset + 8], "\n"))
+                invoke([compiler, "check", src])
+            }
+        `
+    }
+    test square "Reject a swapped square coordinate at the starting boundary" {
+        script `
+            var src = tmp + "/families.jhp"
+            var square = read_text("tests/families.jhp")
+            var wrong = square.replace("panel(_, i, j) => loop(j)", "panel(_, i, j) => loop(i)")
+            assert(square != wrong)
+            write_text(src, wrong)
+            invoke([compiler, "check", src], status=1, error="boundary mismatch at i0 (loop(i) != base)")
+        `
+    }
+    test erasure "Erase family constructors and transport from grove and sheets" {
+        script `
+            for name in ["grove", "sheets"] {
+                var ir = invoke([compiler, "emit-core", "examples/{name}.jhp"], output=null).stdout
+                for symbol in [b"Tree", b"Forest", b"Sheet", b"transport", b"match ", b"uaLine"] {
+                    assert(!(symbol in ir))
+                }
+            }
+        `
+    }
+}
+
+group differential "Finite models for differentials and de Rham cohomology" {
+    before {
+        use client
+        prelude `import "testing/differential.jhps" as d
+        let source = tmp + "/differential.jhp"`
+    }
+    test models "Compare program output with independently enumerated maps, points and residues" {
+        script `
+            import "testing/driver.jhps" { rows }
+            let expected = {row.id: row.stdout for row in rows("programs")}
+            assert(expected["programs/differential"] == d.OUTPUT)
+            assert(expected["programs/node"] == d.NODE_OUTPUT)
+            assert(expected["programs/plane"] == d.PLANE_OUTPUT)
+            assert(expected["programs/projective"] == d.PROJECTIVE_OUTPUT)
+        `
+    }
+    test coordinates "Identify de Rham cosets with coordinate fibers and count derivations modulo three" {
+        script `
+            d.check_plane()
+            assert(len(d.modular_dual(3)) == 3)
+        `
+    }
+    test dual "Compute dual-number derivatives and residues" {
+        script `
+            let definitions, cases = d.DUAL, d.dual_cases()
+            var proofs = ["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(cases)]
+            write_text(source, definitions + join(proofs, ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test plane "Check derivatives and cohomology classes of each plane coordinate" {
+        script `
+            let definitions, cases = d.PLANE, d.plane_cases()
+            var proofs = ["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(cases)]
+            write_text(source, definitions + join(proofs, ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test mod4 "Compute derivations with coefficients modulo four" {
+        script `
+            var fixture = path.relative("tests/dualquotient.jhp", tmp)
+            var mod4 = "import \"{fixture}\" {{ z4 }}\n" + d.MOD4
+            let definitions, cases = mod4, d.mod4_cases()
+            var proofs = ["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(cases)]
+            write_text(source, definitions + join(proofs, ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test reject "Reject false derivative, residue, product and relation equations" {
+        script `
+            import "testing/differential.jhps" { pair, plane, DUAL, PLANE, BAD_PRODUCT }
+            var fixture = path.relative("tests/dualquotient.jhp", tmp)
+            var mod4 = "import \"{fixture}\" {{ z4 }}\n" + d.MOD4
+            var wrong_bit = "refl endpoints differ (true != false)"
+            var wrong_relation = "refl endpoints differ ({plane(8)} != {plane(0)})"
+            var bad = [[DUAL, "theorem bad : Path(Bool, fst(act({pair(1)}, refl, {pair(2)})), false) {{ refl }}", wrong_bit],
+                [DUAL, "theorem bad : Path(Bool, residue({pair(2)}), false) {{ refl }}", wrong_bit],
+                [PLANE, BAD_PRODUCT, wrong_bit],
+                [mod4, "theorem bad : Allowed({plane(1)}) {{ refl }}", wrong_relation]]
+            for definitions, claim, error in bad {
+                write_text(source, definitions + claim)
+                invoke([compiler, "check", "--offline", source], status=1, error=error)
+            }
+        `
+    }
+}
+
+group derived "Bar resolutions, induced maps and square-zero extensions" {
+    before {
+        use client
+        prelude `import "testing/derived.jhps" as d
+        let source = tmp + "/derived.jhp"`
+    }
+    test substitutions "Check bar substitutions" {
+        script `
+            let definitions, checks = d.PREFIX + d.OPERATORS, list(d.substitutions())
+            write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test shift "Check square-zero calculations" {
+        script `
+            let definitions, checks = d.SHIFT, list(d.shifted())
+            write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test maps "Check induced maps on the shift" {
+        script `
+            let definitions, checks = d.SHIFT_MAP, list(d.induced())
+            write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test scalars "Check scalar actions on the bar construction" {
+        script `
+            let definitions, checks = d.BAR_ACTION, list(d.bar_scalars())
+            write_text(source, definitions + join(["theorem check{i} : Path({item[0]}, {item[1]}, {item[2]}) {{ refl }}\n" for i, item in enumerate(checks)], ""))
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test degree "Round-trip the coordinate in degree 100" {
+        script `
+            var point = "import \"@libmath/data/nat.jhp\" *\nimport \"@libmath/derived/point.jhp\" *\n"
+            var high = (("suc(" * 100) + "zero") + (")" * 100)
+            write_text(source, point + "theorem high(b: Bool) -> Path(Bool, classCoordinate({high}, b), b) {{ refl }}")
+            invoke([compiler, "check", "--offline", source])
+        `
+    }
+    test reject "Reject a false root, non-monotone cut, wrong coordinate and wrong induced map" {
+        script """
+            import "testing/derived.jhps" { PREFIX as prefix, OPERATORS, SHIFT_MAP }
+                var point = "import \"@libmath/data/nat.jhp\" *\nimport \"@libmath/derived/point.jhp\" *\n"
+                write_text(source, prefix + "def bad : Root(f2CommRing) {{ (true, refl) }}")
+                invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
+                write_text(source, (prefix + OPERATORS) + `
+            def flipCut(i: Slot(twoN)) -> Cut(Slot(zero)) {
+                match i { firstSlot => highCut(Empty), laterSlot(_) => lowCut(Empty) }
+            }
+            theorem bad : Path(Bool, cutLe(zero, flipCut(first), flipCut(second)), true) { refl }
+            `)
+                invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
+                write_text(source, point + `
+            def seven : Nat { suc(suc(suc(suc(suc(suc(suc(zero))))))) }
+            theorem bad : Path(Bool, classCoordinate(seven, true), false) { refl }
+            `)
+                invoke([compiler, "check", source], status=1, error="refl endpoints differ (true != false)")
+                write_text(source, SHIFT_MAP + `
+            theorem bad : Path(Bool, atPoint(false, idempotent(true), true), true) { refl }
+            `)
+                invoke([compiler, "check", source], status=1, error="refl endpoints differ (false != true)")
+            """
+    }
+}

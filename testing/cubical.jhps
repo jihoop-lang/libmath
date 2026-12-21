@@ -1,5 +1,4 @@
 import "finite.jhps" { product, permutations }
-import "driver.jhps" { invoke }
 pub let NEGATION = `
 def neg(x: Bool) -> Bool { !x }
 theorem involution(x: Bool) -> Path(Bool, neg(neg(x)), x) {
@@ -8,7 +7,7 @@ theorem involution(x: Bool) -> Path(Bool, neg(neg(x)), x) {
 def flip : Equiv(Bool, Bool) { equiv(neg, neg, involution, involution) }
 `
 
-fn permutation_program() {
+pub fn permutation_program() {
     var values = ["One", "Two", "Three"]
     var code = [`type Digit = One | Two | Three
 def upper(p: Path(Type, Digit, Digit)) -> Path(Type, Digit, Digit) {
@@ -47,29 +46,4 @@ def cross(l: Path(Type, Digit, Digit), b: Path(Type, Digit, Digit), r: Path(Type
         }
     }
     return join(code, "\n")
-}
-
-pub fn verify(tmp, compiler) {
-    for path in ["foundations/cubical.jhp", "foundations/univalence.jhp"] {
-        invoke([compiler, "check", path])
-        invoke([compiler, "build", path, "-o", tmp + "/unused"], status=1, error="missing main")
-    }
-    var src = tmp + "/logic.jhp"
-    var prefix = "import \"@libmath/foundations/cubical.jhp\" *\n"
-    write_text(src, prefix + permutation_program())
-    invoke([compiler, "check", src])
-    var ir = invoke([compiler, "emit-core", "examples/univalence.jhp"], output=null).stdout
-    assert((b"call toSwitch " in ir) && (b"call toBool " in ir))
-    for name in [b"ua", b"encode", b"decode", b"transport", b"equiv"] {
-        assert(!(name in ir))
-    }
-    var program = "fn main() -> i64 {{ 42 }}"
-    var paths = [tmp + "/plain", tmp + "/with-proof"]
-    var sealed = "opaque p(x:Bool)->Path(Bool,neg(neg(x)),x) {{ involution(x) }}\n"
-    for text, binary in zip([program, ((prefix + NEGATION) + sealed) + program], paths) {
-        write_text(src, text)
-        invoke([compiler, "build", src, "-o", binary])
-    }
-    assert(read_bytes(paths[0]) == read_bytes(paths[1]))
-    println("Library univalence, 6 permutations, 216 universe boxes and runtime erasure passed")
 }
