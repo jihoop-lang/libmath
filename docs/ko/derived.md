@@ -644,7 +644,7 @@ A입니다. 𝔽₂에서 꼭짓점 위의 사상은 `pointPiZero`에 의해 호
 `jihoop check --offline --cubical-stats derived.jhp`로 증명의 선언별
 비용을 확인하세요.
 
-[회귀 테스트](../../tests/derived.py)는 바 치환 96개, 100차에서의 왕복, 제곱 영
+[회귀 테스트](../../tests/derived.jhps)는 바 치환 96개, 100차에서의 왕복, 제곱 영
 확장의 면·퇴화·곱 계산 92개, 동치류 위의 유도 사상 16개, 스칼라 작용 16개와
 거부되어야 하는 주장 4개를 검사합니다.
 [Cubical Agda](../../tests/CheckDerived.agda)는 정규화한 바 구성, 미분, 순환의

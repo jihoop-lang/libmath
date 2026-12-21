@@ -1,5 +1,7 @@
 # libmath
 
+[The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
+
 A library of machine-checked mathematics for [jihoop](https://github.com/jihoop-lang/jihoop).
 The modules cover cubical foundations, data types, transfinite cardinals,
 algebra, topology, categories, algebraic geometry and derived geometry.
@@ -54,11 +56,11 @@ revision supply one. [The test guide](docs/tests.md) explains the suites.
 
 | Command | Coverage | Additional tools |
 | --- | --- | --- |
-| `./dev test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Python 3 |
-| `./dev test --cross` | Native and WASI clients and compiler hosts | Python 3, Node, QEMU |
+| `./dev test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Jihoop Script |
+| `./dev test --cross` | Native and WASI clients and compiler hosts | Jihoop Script, Node, QEMU |
 | `./dev test --script` | Proof generators and independent finite calculations | [Jihoop Script](https://github.com/jihoop-lang/jihoop-script) |
 | `./dev test --agda` | Independent Cubical Agda translations | Agda |
-| `./site/build` | [Website](site/README.md), reference and playground | Python 3, Node, Git |
+| `./site/build` | [Website](site/README.md), reference and playground | Jihoop Script, Node, Git |
 
 The original modules and their documentation were split from
 [jihoop](https://github.com/jihoop-lang/jihoop). The history records

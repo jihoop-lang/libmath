@@ -6,16 +6,17 @@
 
 ## Build and test
 
-Run from the repository root on Linux with Git, Python 3, gzip and a recent
+Run from the repository root on Linux with Git, Jihoop Script, gzip and a recent
 Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of jihoop and Folio. Set `JIHOOP` to use an existing compiler or `FOLIO_DIR`
 to try a local checkout of Folio.
 
 ```sh
 ./site/build
-python3 -B tests/site.py
+jihoop-script site/builder/test.jhps
 node tests/playground.mjs
-python3 -m http.server --bind 127.0.0.1 --directory out/libmath-site/dist 4179
+# Install the current Folio CLI with jpm install folio to preview the site.
+FOLIO_PORT=4179 folio serve out/libmath-site/dist
 ```
 
 Open [the preview](http://127.0.0.1:4179/). The [Pages workflow](../.github/workflows/pages.yml)
@@ -35,18 +36,18 @@ NODE_PATH="$PWD/out/browser/node_modules" node tests/browser.mjs
 - Add matching Markdown files in [docs](../docs/) and [docs/ko](../docs/ko/).
   Keep headings in the same order for language switching. Add each chapter
   to both `README.md` files for the sidebar and offline reader.
-- Link to a module by its relative GitHub path. [assets.py](assets.py)
+- Link to a module by its relative GitHub path. [assets.jhps](assets.jhps)
   maps links to API pages in the web manual. Source links point to the
   actual file and line in this repository.
 - Put `jihoop check` on proof fences and `jihoop run` on runnable programs.
   The [worker test](../tests/playground.mjs) compares both translations with
   the Markdown and checks the code with the WebAssembly compiler.
-- [library.py](../scripts/library.py) enumerates the package modules.
+- [library.jhps](../scripts/library.jhps) enumerates the package modules.
   The build stages them under `lib/libmath/` for Folio and the in-memory
   filesystem used for proofs. Readers can use `@libmath/` paths both online
   and in a [project with the dependency installed](../docs/math.md).
 - Folio uses its bundled KaTeX to render math in advance. The
-  [site test](../tests/site.py) checks formulas, module and declaration
+  [site test](builder/test.jhps) checks formulas, module and declaration
   coverage, search, links and translated anchors.
 
 The layout and rabbit icon come from the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/main/site).

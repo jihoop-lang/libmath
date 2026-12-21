@@ -1,0 +1,62 @@
+// Install a disposable Git dependency, then take its origin offline.
+import "../scripts/library.jhps" { modules, ensure_parent }
+import "@std/path.jhps" as path
+import "@std/re.jhps" as re
+
+let compiler = args[0]
+let work = args[1]
+let source = work + "/libmath"
+let project = work + "/client"
+fn checked(argv, cwd, environment = null) {
+    let opts = {"cwd": cwd}
+    if environment != null { opts.env = environment }
+    let result = run(argv, opts)
+    assert(result.status == 0, "{argv}: {result.stderr}")
+    result.stdout
+}
+fn git(...argv) { checked(["git"] + argv, source).trim() }
+
+mkdir(source)
+for file in ["jihoop.jihoop"] + modules() {
+    ensure_parent("{source}/{file}")
+    write_text("{source}/{file}", read_text(file))
+}
+git("init", "-q", "-b", "main")
+git("add", ".")
+git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false", "commit", "-qm", "Test libmath")
+let revision = git("rev-parse", "HEAD")
+checked([compiler, "init", "client"], work)
+checked([compiler, "add", "libmath", "git", "file://" + source.replace("%", "%25").replace(" ", "%20").replace("#", "%23"), "branch", "main"], project)
+checked([compiler, "fetch"], project)
+assert(revision in read_text(project + "/jihoop.lock"))
+checked(["mv", source, work + "/unavailable"], work)
+let snippet = read_text("README.md").split("```jihoop\n")[1].split("```")[0]
+write_text(project + "/proof.jhp", snippet)
+write_text(project + "/dotted.jhp", "import libmath.data.nat\ndef z : nat.Nat {{ nat.zero }}\n")
+write_text(project + "/root.jhp", "import libmath\ndef z : Bool {{ true }}\n")
+for file in ["proof.jhp", "dotted.jhp", "root.jhp"] {
+    checked([compiler, "check", "--offline", file], project, {"PATH": ""})
+}
+println("Pinned Git package, README and dotted and root imports passed offline")
+
+for docs in ["docs", "docs/ko"] {
+    let config = {"PATH": "", "JIHOOP_DOCS": docs}
+    let index = read_text("{docs}/README.md")
+    assert(checked([compiler, "doc"], ".", config).split("\n")[0] == index.split("\n")[0][2:])
+    let names = re.findall(`^- \[.*?\]\((\w+)\.md\)`, index, re.M)
+    assert(set(names + ["README"]) == set([path.stem(p) for p in path.glob("*.md", docs)]))
+    for name in names {
+        assert(checked([compiler, "doc", name], ".", config) == read_text("{docs}/{name}.md"), name)
+    }
+    let searches = if docs == "docs/ko" { [["요네다 보조정리", "yoneda"]] } else {
+        [["Hartogs", "cardinal"], ["Kleisli", "monad"], ["Zariski", "geometry"],
+         ["Moore normalization", "derived"], ["quotientJacobian", "differential"],
+         ["hodgeFirstPage", "derham"], ["principalSectionEquiv", "affine"],
+         ["glueUniversal", "gluing"], ["lineSecondPage", "projective"],
+         ["twistOverlapValue", "twists"], ["framedSheafIso", "bundles"]]
+    }
+    for query, name in searches {
+        assert(checked([compiler, "search", query], ".", config).starts_with("jihoop doc {name} "), query)
+    }
+}
+println("Both offline manuals and searches passed")

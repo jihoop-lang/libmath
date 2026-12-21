@@ -1,0 +1,280 @@
+import "driver.jhps" { invoke, compiler, work, verify_image }
+import "cases.jhps" { CASES, FAILURES }
+import "../scripts/library.jhps" { modules as library_modules }
+import "@std/re.jhps" as re
+import "@std/path.jhps" as path
+import "cubical.jhps" as cubical
+import "hit.jhps" as hit
+import "families.jhps" as families
+import "differential.jhps" as differential
+import "derived.jhps" as derived
+let machine = run(["uname", "-m"]).stdout.trim()
+
+fn positive(tmp) {
+    var binary = tmp + "/program with spaces"
+    for path, args, status, output in CASES {
+        invoke([compiler, "check", path])
+        invoke([compiler, "build", path, "-o", binary])
+        verify_image(binary, machine)
+        invoke([binary, ...args], status=status, output=output)
+        invoke([compiler, "run", path, "--", ...args], status=status, output=output)
+        invoke([compiler, "run", "-O3", path, "--", ...args], status=status, output=output)
+    }
+    for path, text in FAILURES.items() {
+        for cmd in [["check", path], ["build", path, "-o", binary]] {
+            invoke([compiler, ...cmd], status=1, error=text)
+        }
+    }
+    println(len(CASES), "native programs and", len(FAILURES), "rejected proofs passed")
+}
+
+fn documentation(tmp) {
+    var source = tmp + "/proof.jhp"
+    var total = 0
+    for page in sorted(path.glob("docs/*.md")) {
+
+        fn snippets(path) {
+            return re.findall("^```jihoop (check|run)\\n(.*?)^```$", read_text(path), re.S | re.M)
+        }
+        var blocks = snippets(page)
+        assert(blocks == snippets("docs/ko/" + path.basename(page)), page)
+        for mode, code in blocks {
+            write_text(source, code)
+            var expected = if (mode == "run") && (path.stem(page) == "cardinal") { "10\n" } else { "" }
+            invoke([compiler, mode, "--offline", source], output=expected)
+            total += 1
+        }
+    }
+    println(total, "bilingual examples passed")
+}
+
+fn library_imports(tmp) {
+    for name in ["math",
+        "bilinear",
+        "quotlinear",
+        "extension",
+        "cokernel",
+        "idealproduct",
+        "reduction",
+        "radical",
+        "derivation",
+        "kahler",
+        "localderivation",
+        "locforms",
+        "regular",
+        "transitivity",
+        "epiforms",
+        "quotientderivation",
+        "conormal",
+        "pointtangent",
+        "pointfiber",
+        "polynomial",
+        "hypersurface",
+        "jacobian",
+        "node",
+        "inversion",
+        "laurent",
+        "laurentdivision",
+        "laurentsplit",
+        "line",
+        "residue",
+        "linecomparison",
+        "linepage",
+        "gluespace",
+        "glueuniversal",
+        "gluestalk",
+        "gluegenerators",
+        "gluescheme",
+        "glueidentity",
+        "gluepushout",
+        "glueintersection",
+        "gluelocal",
+        "gluecoordinates",
+        "schemeover",
+        "affinepoints",
+        "awaydetection",
+        "affinerecovery",
+        "affineprincipal",
+        "separation",
+        "reducedspec",
+        "closedimmersion",
+        "closeduniversal",
+        "sheaves",
+        "sheavesdescent",
+        "sheavesframe",
+        "framed",
+        "framedpoints",
+        "linebundle",
+        "linecharts",
+        "charts",
+        "chartsaffine",
+        "chartsprojective",
+        "projectivescheme",
+        "projectivemarked",
+        "projectiveconstants",
+        "twists",
+        "twistsmonomials",
+        "cohomology",
+        "cohomologymodule",
+        "cup",
+        "graded",
+        "cech",
+        "cechgluing",
+        "cechrows",
+        "cechtotal",
+        "cechtotalmap",
+        "cechcomparison",
+        "cechderham",
+        "cechnested",
+        "cechsplit",
+        "forms",
+        "exterior",
+        "wedge",
+        "alternating",
+        "exteriorsquare",
+        "wedgeassoc",
+        "productrule",
+        "derham",
+        "derhamcup",
+        "relatived",
+        "pullback",
+        "pullcomplex",
+        "pullcohomology",
+        "hodge",
+        "hodgepage",
+        "hodgeclasses",
+        "dualforms",
+        "dualquotient",
+        "dualtable",
+        "polyline",
+        "plane"] {
+        invoke([compiler, "check", "--offline", "tests/{name}.jhp"])
+    }
+    invoke([compiler, "check", "--offline", "--cubical-total", "48000000", "tests/laurentcomparison.jhp"], timeout=30)
+    invoke([compiler, "check", "--offline", "--cubical-total", "64000000", "tests/projectivelinebundle.jhp"], timeout=30)
+    for name in ["projectiveprojection",
+        "projectivepoints",
+        "projectiveglobal",
+        "projectiveswap",
+        "projectiverecovery",
+        "projectivelocal",
+        "projectivenonaffine",
+        "twistsvalues",
+        "twistslinear",
+        "twistsserre",
+        "twistsproduct",
+        "twistsbilinear",
+        "twistsaction",
+        "affinemaps",
+        "affinemapspoints",
+        "chartsmodel"] {
+        invoke([compiler, "check", "--offline", "--cubical-total", "32000000", "tests/{name}.jhp"], timeout=30)
+    }
+    var modules = library_modules()
+    assert(len(modules) > 0 && ("mod.jhp" in modules))
+    for path in modules {
+        invoke([compiler, "check", path])
+    }
+    var source = tmp + "/library.jhp"
+    // Open every public name together in both orders. The unoptimized
+    // bootstrap compiler needs extra wall time, with identical proof limits.
+    var combined_work = str(500000 * len(modules))
+    for order in [modules, modules[::-1]] {
+        write_text(source, join(["import \"@libmath/{p}\" *\n" for p in order], ""))
+        invoke([compiler, "check", "--cubical-total", combined_work, source], timeout=300)
+    }
+    write_text(source, `import "@libmath/category/writer.jhp" *
+import "@libmath/data/vector.jhp" *
+import "@libmath/geometry/space.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/foundations/unit.jhp" *
+import "@libmath/foundations/product.jhp" *
+def Group : Type {Bool}
+def Int : Type {Bool}
+def univalence : Bool {true}
+theorem firstLog : Path(Type, Written(One, Bool, suc(zero)), Prod(One, Bool)) {refl}
+`)
+    invoke([compiler, "check", "--offline", source])
+    write_text(source, `import "@libmath/derived/simplicial.jhp" *
+import "@libmath/algebra/grouphom.jhp" *
+import "@libmath/algebra/ring.jhp" *
+import "@libmath/algebra/ringhom.jhp" *
+def GroupIso : Type {Bool}
+def univalence : Bool {true}
+def underlying[A: Type](C: CommRing(A)) -> GroupHom(A, A, additive(fst(C)), additive(fst(C))) {addHom[A, A](C, C, idRingHom(C))}
+`)
+    invoke([compiler, "check", "--offline", source])
+    write_text(source, `import "@libmath/algebra.jhp" *
+hit Circle { base: Circle }
+theorem oddOne : Path(Bool, oddInt(up(intZero)), true) { refl }
+`)
+    invoke([compiler, "check", source])
+    write_text(source, `import "@libmath/topology/abelianization.jhp" *
+import "@libmath/topology/eightgroup.jhp" *
+import "@libmath/topology/torusgroup.jhp" *
+hit Sphere { pole: Sphere }
+def Wedge : Type { Bool }
+theorem degree : Path(Lattice, fst(eightDegrees)(classA), eastDegree) { refl }
+`)
+    invoke([compiler, "check", source])
+    var orders = [["algebra",
+        "topology/loopparity",
+        "hit",
+        "topology",
+        "topology/abelianization",
+        "topology/wordstack",
+        "families",
+        "data/rose",
+        "data/ackermann",
+        "inductive",
+        "category/yoneda",
+        "category/groupcategory",
+        "category/writer",
+        "category/kleisli"],
+        ["topology/abelianization",
+        "data/ackermann",
+        "topology",
+        "data/rose",
+        "category/groupcategory",
+        "families",
+        "algebra",
+        "topology/loopparity",
+        "topology/wordstack",
+        "category/yoneda",
+        "inductive",
+        "hit",
+        "category/kleisli",
+        "category/writer"],
+        ["hit",
+        "category/yoneda",
+        "category/groupcategory",
+        "inductive",
+        "topology",
+        "families",
+        "algebra",
+        "topology/loopparity",
+        "topology/wordstack",
+        "category/writer",
+        "category/kleisli",
+        "data/ackermann",
+        "data/rose",
+        "topology/abelianization"]]
+    var client = path.absolute("tests/yoneda.jhp")
+    for order in orders {
+        var imports = join(["import \"@libmath/{name}.jhp\" *\n" for name in order], "")
+        write_text(source, imports)
+        invoke([compiler, "check", source])
+        write_text(source, imports + "include \"{client}\"\n")
+        invoke([compiler, "check", "--cubical-total", "4000000", source])
+    }
+}
+
+positive(work)
+cubical.verify(work, compiler)
+hit.verify(work, compiler)
+families.verify(work, compiler)
+differential.verify(work, compiler)
+derived.verify(work, compiler)
+documentation(work)
+library_imports(work)
+println("Each module checked individually and all modules checked together in both orders")
