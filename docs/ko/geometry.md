@@ -161,6 +161,35 @@ $f$의 거듭제곱을 곱한 뒤 공통 원상을 얻고, 그 거듭제곱의 �
 각각 주어진 분수가 되는 $x\in A$를 얻습니다. `jbuild test imports/globalcover`로
 확인하세요.
 
+### 기저에서 모든 열린집합으로 확장하기
+
+열린집합 $U$ 위의 [단면](../../constructive/sections.jhp)은 $D(f)\le U$인
+모든 기본 열린집합에 값을 주고, 이 값이 제한 사상과 호환된다는 증명을
+담습니다. [ZCover](../../constructive/site.jhp)는 $U$에 포함되며 그 합집합이
+$U$를 덮는 임의의 작은 열린집합족을 허용합니다. 두 열린집합의 교집합에서
+값이 일치하는지 확인합니다. 단면의 타입과 각 포함 관계는 모두 작습니다.
+
+[extendBasisSheaf](../../constructive/extend.jhp)는 이 단면들이 유일하게
+붙는다는 정리입니다. $D(f)$에서의 값을 구하려면 덮개의 각 원소 $V_i$에
+대해 $D(f)\wedge V_i$에 포함되는 **모든** 기본 열린집합을 씁니다.
+분배법칙에 의해 이들이 $D(f)$를 덮으므로 세분을 따로 고를 필요가 없습니다.
+$D(f)$ 위에서 $f$에 해당하는 값을 읽으면 원래 기저의 단면을 얻으며,
+이 대응은 제한과 가환합니다. 반대 방향으로는
+[restrictBasisSheaf와 zReconstruct](../../constructive/comparison.jhp)를
+써서 임의의 층을 $U$에 대해 자연스럽게 복원합니다. 빈 덮개를 적용하면
+공집합 위의 단면 타입이 축약 가능하다는 결론을 얻습니다.
+
+* [zFunctionSheaf](../../constructive/opensheaf.jhp)는 $D(f)$에 $A[1/f]$를
+  대응시킵니다. [zGlobalFunctions](../../constructive/coordinates.jhp)로
+  전역 단면을 $A$와 동일시합니다.
+* [zModuleSheaf](../../constructive/openmodule.jhp)는 임의의 가군 차트족에
+  적용할 수 있습니다. `tensorChart`를 쓰면 $M$에 딸린 층을 얻습니다.
+  [zGlobalModule](../../constructive/globalsections.jhp)은 $x\in M$을
+  각 $f$에서 차트 사상으로 보낸 값을 갖는 전역 단면으로 보냅니다.
+
+두 층의 붙이기와 전역 단면을 기본 열린집합에서 읽는 계산은
+`jbuild test imports/opensheaf`로 확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와

@@ -167,6 +167,35 @@ fractions gives `zGlobalDescent`, with $x\in A$ mapping to each
 specified fraction under the original $A\to A[1/g_i]$.
 Run `jbuild test imports/globalcover`.
 
+### Extending from the basis to every open
+
+For an open $U$, a [section](../constructive/sections.jhp) consists of
+a value on each $D(f)\le U$ compatible with further restriction.
+[ZCover](../constructive/site.jhp) allows any small family of opens
+below $U$ whose join covers $U$. The overlap condition uses the meet
+of two opens. The section type and every inclusion remain small.
+
+[extendBasisSheaf](../constructive/extend.jhp) glues such families
+uniquely. To find the value on $D(f)$, use **all** basic opens inside
+$D(f)\wedge V_i$ for all members $V_i$ of the cover. Distributivity
+proves that they cover $D(f)$. This avoids choosing a refinement.
+Evaluation at $f$ gives the original section type on $D(f)$ and
+commutes with restriction. In the other direction,
+[restrictBasisSheaf and zReconstruct](../constructive/comparison.jhp)
+recover any sheaf on the frame, naturally in $U$. The empty family
+gives a contractible section type on the bottom open.
+
+* [zFunctionSheaf](../constructive/opensheaf.jhp) has sections
+  $A[1/f]$ on $D(f)$. [zGlobalFunctions](../constructive/coordinates.jhp)
+  identifies the global sections with $A$.
+* [zModuleSheaf](../constructive/openmodule.jhp) accepts any family of
+  module charts. With `tensorChart` it gives the associated sheaf of $M$.
+  [zGlobalModule](../constructive/globalsections.jhp) sends each $x\in M$
+  to the section with value given by the chart map at every $f$.
+
+Run `jbuild test imports/opensheaf` for the two gluing results and the
+computation of both global maps on basic opens.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of

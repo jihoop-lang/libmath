@@ -1,0 +1,86 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/sets.jhp" { subtypePath }
+import "basis.jhp" { zBasicLeast, zGenerator, zJoin }
+import "basissheaf.jhp" { BasisRestriction, BasisSheaf, basisSeparated }
+import "opens.jhp" { ZOpen }
+import "refinement.jhp" { ZPieces, pasteBasic, pieceBasic, pieceBelow, pieceCover }
+import "sections.jhp" { ZCompatible, ZSection, extendBasis, zSectionExt, zSectionRestrict }
+import "site.jhp" { ZCover, ZGlue, ZMatching, ZPresheaf, ZSheaf, zRestriction }
+
+pub opaque pasteCompatible[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    U: ZOpen(C), J: Type, V: J -> ZOpen(C), h: ZCover(C, U, J, V), y: (i: J) -> ZSection(C, F, r, V(i)),
+    e: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, y)) ->
+    ZCompatible(C, F, r, U, fn f => fn p => fst(pasteBasic(C, F, r, S, U, J, V, h, y, e, f, p))) {
+    let t = pasteBasic(C, F, r, S, U, J, V, h, y, e)
+    fn f => fn g => fn p => fn q => fn j => {
+        let x = fst(t(f, p))
+        let W = zJoin(C, J, V)
+        let a = pieceCover(C, J, V, g, zBasicLeast(C, g, W, snd(h)(g, q)))
+        let b = pieceBasic(C, J, V, g)
+        let k = pieceBelow(C, J, V, g)
+        basisSeparated(C, F, r, S, g, ZPieces(C, J, V, g), b, k, a, r(f, g, j, x), fst(t(g, q)), fn v => {
+            let w: ZPieces(C, J, V, f) = (fst(v), (b(v), (fst(snd(snd(v))), j(b(v), snd(snd(snd(v)))))))
+            let l = pieceBelow(C, J, V, f, w)
+            let d = snd(t(f, p))(w)
+            let c = concat(fst(snd(snd(S)))(f, g, b(v), j, k(v), l, x), d(i1), d)
+            concat(c, snd(t(g, q))(v, i0), sym(snd(t(g, q))(v)))
+        })
+    }
+}
+
+pub def pasteSections[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    U: ZOpen(C), J: Type, V: J -> ZOpen(C), h: ZCover(C, U, J, V), y: (i: J) -> ZSection(C, F, r, V(i)),
+    e: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, y)) ->
+    ZGlue(C, extendBasis(C, F, r, fst(S)), U, J, V, h, y) {
+    let t = pasteBasic(C, F, r, S, U, J, V, h, y, e)
+    let x: ZSection(C, F, r, U) = (fn f => fn p => fst(t(f, p)), pasteCompatible(C, F, r, S, U, J, V, h, y, e));
+    (x, fn i => zSectionExt(C, F, r, fst(S), V(i), zSectionRestrict(C, F, r, U, V(i), fst(h)(i), x), y(i),
+        fn f => fn p => {
+            let w: ZPieces(C, J, V, f) = (i, (f, (p, zGenerator(C, f))))
+            let l = t(f, fst(h)(i, f, p))
+            concat(sym(fst(snd(S))(f, pieceBelow(C, J, V, f, w), fst(l))), fst(y(i))(f, p), snd(l)(w))
+        }))
+}
+
+pub opaque zSectionsSeparated[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r), U: ZOpen(C), J: Type, V: J -> ZOpen(C), h: ZCover(C, U, J, V),
+    x: ZSection(C, F, r, U), y: ZSection(C, F, r, U),
+    e: (i: J) -> Path(ZSection(C, F, r, V(i)), zSectionRestrict(C, F, r, U, V(i), fst(h)(i), x),
+        zSectionRestrict(C, F, r, U, V(i), fst(h)(i), y))) -> Path(ZSection(C, F, r, U), x, y) {
+    zSectionExt(C, F, r, fst(S), U, x, y, fn f => fn p => {
+        let W = zJoin(C, J, V)
+        let a = pieceCover(C, J, V, f, zBasicLeast(C, f, W, snd(h)(f, p)))
+        let b = pieceBasic(C, J, V, f)
+        let k = pieceBelow(C, J, V, f)
+        basisSeparated(C, F, r, S, f, ZPieces(C, J, V, f), b, k, a, fst(x)(f, p), fst(y)(f, p), fn w => {
+            let q = fst(snd(snd(w)))
+            let u = fst(h)(fst(w), b(w), q)
+            path i => hcomp(F(b(w)), fst(e(fst(w), i))(b(w), q), j => {
+                i = i0 => snd(x)(f, b(w), p, u, k(w), ~j)
+                i = i1 => snd(y)(f, b(w), p, u, k(w), ~j)
+            })
+        })
+    })
+}
+
+pub opaque zGlueExt[A: Type](C: CommRing(A), P: ZPresheaf(C), U: ZOpen(C), J: Type, V: J -> ZOpen(C),
+    h: ZCover(C, U, J, V), y: (i: J) -> fst(P)(V(i)), x: ZGlue(C, P, U, J, V, h, y), z: ZGlue(C, P, U, J, V, h, y),
+    p: Path(fst(P)(U), fst(x), fst(z))) -> Path(ZGlue(C, P, U, J, V, h, y), x, z) {
+    let k = fn (a: fst(P)(U)) => fn (i: J) => zRestriction(C, P, U, V(i), fst(h)(i), a)
+    let B = fn (a: fst(P)(U)) => (i: J) -> Path(fst(P)(V(i)), k(a, i), y(i))
+    subtypePath[fst(P)(U)](B, fn a => fn u => fn v => path t => fn i =>
+        fst(snd(P))(V(i), k(a, i), y(i), u(i), v(i), t), x, z, p)
+}
+
+// Extension from a basis is a sheaf for all small covers of all opens.
+pub opaque extendBasisSheaf[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r))
+    -> ZSheaf(C, extendBasis(C, F, r, fst(S))) {
+    let P = extendBasis(C, F, r, fst(S))
+    fn U => fn J => fn V => fn h => fn y => fn e => {
+        let x = pasteSections(C, F, r, S, U, J, V, h, y, e);
+        (x, fn z => zGlueExt(C, P, U, J, V, h, y, x, z,
+            zSectionsSeparated(C, F, r, S, U, J, V, h, fst(x), fst(z), fn i =>
+                concat(snd(x)(i), snd(z)(i, i0), sym(snd(z)(i))))))
+    }
+}
