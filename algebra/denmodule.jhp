@@ -1,0 +1,53 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/truncation.jhp" { Trunc }
+import "away.jhp" { localizationWritten }
+import "denscalars.jhp" { denScalarExtension }
+import "extension.jhp" { ScalarExtension, extensionIso, extensionModule }
+import "fraction.jhp" { Den, Denominators, Localization }
+import "localization.jhp" { denUnit, localizationHom, localizationRing }
+import "loclift.jhp" { Inverts, liftLocalization, locLiftBeta }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "moduleden.jhp" { ClearsDen, ReflectsDen }
+import "moduleiso.jhp" { ModuleIso }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+
+pub def ModuleLocalization[A: Type, M: Type](C: CommRing(A), S: Denominators(C), V: Module(A, M, C)) -> Type {
+    ScalarExtension[A, Localization(C, S), M](C, localizationRing(C, S), localizationHom(C, S), V)
+}
+
+pub def localizedModule[A: Type, M: Type](C: CommRing(A), S: Denominators(C), V: Module(A, M, C)) ->
+    Module(Localization(C, S), ModuleLocalization[A, M](C, S, V), localizationRing(C, S)) {
+    extensionModule[A, Localization(C, S), M](C, localizationRing(C, S), localizationHom(C, S), V)
+}
+
+pub def overLocalization[A: Type, B: Type, N: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), u: Inverts[A, B](C, S, D, h), W: Module(B, N, D)) ->
+    Module(Localization(C, S), N, localizationRing(C, S)) {
+    restrictScalars[Localization(C, S), B, N](localizationRing(C, S), D, liftLocalization[A, B](C, S, D, h, u), W)
+}
+
+// A[S⁻¹] ⊗ M ≅ N, using an arbitrary action of A[S⁻¹] on the target.
+// The comparison computes to i on every base generator.
+pub def denModuleIso[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), u: Inverts[A, B](C, S, D, h), V: Module(A, M, C), W: Module(B, N, D),
+    i: LinearMap[A, M, N](C, V, restrictScalars[A, B, N](C, D, h, W)),
+    c: ClearsDen[A, M, N](C, S, restrictScalars[A, B, N](C, D, h, W), fst(fst(i))),
+    r: ReflectsDen[A, M, N](C, S, V, fst(fst(i)))) ->
+    ModuleIso[Localization(C, S), ModuleLocalization[A, M](C, S, V), N](localizationRing(C, S),
+        localizedModule[A, M](C, S, V), overLocalization[A, B, N](C, S, D, h, u, W)) {
+    let L = Localization(C, S)
+    let E = localizationRing(C, S)
+    let k = localizationHom(C, S)
+    let T = overLocalization[A, B, N](C, S, D, h, u, W)
+    let F = restrictScalars[A, L, N](C, E, k, T)
+    let e = locLiftBeta[A, B](C, S, D, h, u)
+    let p = fn (a: A) => fn (y: N) => path t => scalar[B, N](D, W, e(a, t), y)
+    let f = fst(fst(i))
+    let j: LinearMap[A, M, N](C, V, F) = (fst(i),
+        fn a => fn x => concat(snd(i)(a, x), p(a, f(x), i0), path t => p(a, f(x), ~t)))
+    let b: ClearsDen[A, M, N](C, S, F, f) = fn y => transport(path t =>
+        Trunc(Sigma(s: Den(C, S), Sigma(x: M, Path(N, p(fst(s), y, ~t), f(x))))), c(y))
+    extensionIso[A, L, M, N](C, E, k, V, T, j, denScalarExtension[A, L, M, N](C, S, E, k,
+        denUnit(C, S), localizationWritten(C, S), V, T, j, b, r))
+}

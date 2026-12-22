@@ -1,0 +1,59 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhp" { WrittenFraction }
+import "dencomparison.jhp" { denComparisonBiInv }
+import "denscalars.jhp" { invertsDenOver }
+import "fraction.jhp" { Denominators, Localization, localize }
+import "linear.jhp" { ringLinear }
+import "localization.jhp" { denUnit, localizationHom, localizationRing }
+import "locden.jhp" { localizationClears }
+import "loclift.jhp" { Inverts, liftLocalization, locLiftBeta }
+import "module.jhp" { LinearMap, regularModule, restrictScalars }
+import "moduleden.jhp" { ClearsDen, DenFraction, ReflectsDen }
+import "ring.jhp" { CommRing, times }
+import "ringequiv.jhp" { RingEquiv }
+import "ringhom.jhp" { RingHom, addHom, mapMul }
+
+// A test for a ring map to present A[S⁻¹], phrased entirely in
+// terms of units, fractions and equality in A and B.
+pub def IsDenLocalization[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D)) -> Type {
+    let W = restrictScalars[A, B, B](C, D, h, regularModule(D))
+    Sigma(u: Inverts[A, B](C, S, D, h), Sigma(c: ClearsDen[A, A, B](C, S, W, fst(h)),
+        ReflectsDen[A, A, B](C, S, regularModule(C), fst(h))))
+}
+
+pub opaque denWritten[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), d: IsDenLocalization[A, B](C, S, D, h), b: B) ->
+    Trunc(WrittenFraction[A, B](C, D, h, b)) {
+    let W = restrictScalars[A, B, B](C, D, h, regularModule(D))
+    let P = WrittenFraction[A, B](C, D, h, b)
+    truncRec[DenFraction[A, A, B](C, S, W, fst(h), b), Trunc(P)](fn w =>
+        inc(P, (fst(snd(w)), (fst(fst(w)), (fst(d)(fst(w)), snd(snd(w)))))), truncIsProp(P), fst(snd(d))(b))
+}
+
+pub opaque denRingBiInv[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), d: IsDenLocalization[A, B](C, S, D, h)) ->
+    BiInv(Localization(C, S), B, fst(liftLocalization[A, B](C, S, D, h, fst(d)))) {
+    let L = Localization(C, S)
+    let E = localizationRing(C, S)
+    let i = localizationHom(C, S)
+    let W = restrictScalars[A, L, L](C, E, i, regularModule(E))
+    let T = restrictScalars[A, B, B](C, D, h, regularModule(D))
+    let k = liftLocalization[A, B](C, S, D, h, fst(d))
+    let e = locLiftBeta[A, B](C, S, D, h, fst(d))
+    let l: LinearMap[A, L, B](C, W, T) = (addHom[L, B](E, D, k), fn a => fn y =>
+        concat(mapMul[L, B](E, D, k, localize(C, S, a), y), times(fst(D), fst(h)(a), fst(k)(y)),
+            path t => times(fst(D), e(a, t), fst(k)(y))))
+    denComparisonBiInv[A, A, L, B](C, S, regularModule(C), W, T, ringLinear[A, L](C, E, i),
+        ringLinear[A, B](C, D, h), l, e, invertsDenOver[A, L, L](C, S, E, i, denUnit(C, S), regularModule(E)),
+        invertsDenOver[A, B, B](C, S, D, h, fst(d), regularModule(D)), localizationClears(C, S),
+        fst(snd(d)), snd(snd(d)))
+}
+
+pub def denRingEquiv[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), d: IsDenLocalization[A, B](C, S, D, h)) ->
+    RingEquiv(Localization(C, S), B, localizationRing(C, S), D) {
+    (liftLocalization[A, B](C, S, D, h, fst(d)), denRingBiInv[A, B](C, S, D, h, d))
+}

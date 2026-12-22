@@ -435,6 +435,26 @@ degeneracy clears that equation while preserving normalization.
 Run `jbuild test imports/piden` for [the general image and the simplicial
 stalk](../tests/piden.jhp) at any given prime filter of $A$.
 
+The three tests form a `PiDenFractions` witness. With this witness,
+[piDenRingEquiv](../derived/pidenring.jhp) and
+[piDenComparison](../derived/pideniso.jhp) give the isomorphisms
+
+$$
+A[U^{-1}]\cong\pi_0(T),\qquad
+A[U^{-1}]\otimes_A\pi_n(S)\cong\pi_n(T).
+$$
+
+The module on the right uses the first isomorphism for its scalar action.
+`piDenRingAt` computes the image of $a/1$. The second projection of
+`piDenComparison` sends $1\otimes x$ to $\pi_n(i)(x)$.
+[piDenBaseChange](../derived/pidenextension.jhp) states the universal
+property over $\pi_0(T)$ itself. In particular, the same proof gives the
+homotopy of [the simplicial stalk](../derived/stalkpi.jhp) at $p$ by
+taking $U$ to be its prime filter.
+
+Run `jbuild test imports/pideniso imports/pistalkiso` for the
+[comparison](../tests/pideniso.jhp) and its [stalk instance](../tests/pistalkiso.jhp).
+
 ### Restricting homotopy modules
 
 For every $f\in\pi_0(S)$ one may use the [tensor presentation](geometry.md#restriction-between-presentations)

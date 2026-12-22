@@ -409,6 +409,26 @@ $$
 [일반적인 상과 주어진 소 필터에서의 단체환 줄기](../../tests/piden.jhp)에
 적용한 예는 `jbuild test imports/piden`으로 확인합니다.
 
+세 가지 조건을 묶은 것이 `PiDenFractions`입니다. 이 증명을
+[piDenRingEquiv](../../derived/pidenring.jhp)와
+[piDenComparison](../../derived/pideniso.jhp)에 넘기면 다음 동형을 얻습니다.
+
+$$
+A[U^{-1}]\cong\pi_0(T),\qquad
+A[U^{-1}]\otimes_A\pi_n(S)\cong\pi_n(T).
+$$
+
+오른쪽 가군의 스칼라 작용은 첫 번째 환 동형을 따릅니다.
+`piDenRingAt`은 $a/1$의 상을 계산합니다. `piDenComparison`의 둘째
+사영은 $1\otimes x$가 $\pi_n(i)(x)$로 간다는 증명입니다.
+[piDenBaseChange](../../derived/pidenextension.jhp)는 $\pi_0(T)$ 위에서의
+스칼라 확장 보편 성질을 줍니다. 특히 $U$를 점 $p$의 소 필터로 놓으면
+같은 증명으로 [단체환 줄기](../../derived/stalkpi.jhp)의 호모토피를 구합니다.
+
+[일반 동형](../../tests/pideniso.jhp)과
+[줄기에 적용한 예](../../tests/pistalkiso.jhp)는
+`jbuild test imports/pideniso imports/pistalkiso`로 검사합니다.
+
 ### 호모토피 가군의 제한 사상
 
 각 $f\in\pi_0(S)$에 대해 $D(f)$에서 $\pi_n(S)$의
