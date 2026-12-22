@@ -1,0 +1,64 @@
+import "../algebra/away.jhp" { ringPower }
+import "../algebra/fraction.jhp" { Den, Denominators, Multiplicative }
+import "../algebra/multiples.jhp" { Multiples }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "basis.jhp" { ZIncl, zBasic, zGenerator, zGreatest }
+import "frame.jhp" { zProduct }
+import "opens.jhp" { belowProp, zRefl }
+
+// Invert all elements that are units on D(f). This predicate depends
+// only on the open, and reverses inclusions without choosing powers.
+opaque saturatedLaws[A: Type](C: CommRing(A), f: A) -> Multiplicative(C, ZIncl(C, f)) {
+    let U = zBasic(C, f);
+    (fn a => belowProp(C, U, zBasic(C, a)), (zGreatest(C, U),
+        fn a => fn b => fn p => fn q => fn x => fn h =>
+            transport(path i => fst(zProduct(C, a, b, ~i))(x), (p(x, h), q(x, h)))))
+}
+
+opaque saturationData[A: Type](C: CommRing(A), f: A) ->
+    Sigma(U: Denominators(C), (a: A) -> Sigma(i: ZIncl(C, f, a) -> fst(U)(a), fst(U)(a) -> ZIncl(C, f, a))) {
+    ((ZIncl(C, f), saturatedLaws(C, f)), fn a => (fn p => p, fn p => p))
+}
+
+pub def zSaturated[A: Type](C: CommRing(A), f: A) -> Denominators(C) {
+    fst(saturationData(C, f))
+}
+
+pub def zDenIntro[A: Type](C: CommRing(A), f: A, a: A) -> ZIncl(C, f, a) -> fst(zSaturated(C, f))(a) {
+    fst(snd(saturationData(C, f))(a))
+}
+
+pub def zDenBelow[A: Type](C: CommRing(A), f: A, t: Den(C, zSaturated(C, f))) -> ZIncl(C, f, fst(t)) {
+    snd(snd(saturationData(C, f))(fst(t)))(snd(t))
+}
+
+pub def zSelfDen[A: Type](C: CommRing(A), f: A) -> Den(C, zSaturated(C, f)) {
+    (f, zDenIntro(C, f, f, zRefl(C, zBasic(C, f))))
+}
+
+pub def zDenIncl[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f), t: Den(C, zSaturated(C, f))) ->
+    Den(C, zSaturated(C, g)) {
+    (fst(t), zDenIntro(C, g, fst(t), fn x => fn p => zDenBelow(C, f, t, x, j(x, p))))
+}
+
+// Every such denominator divides a power of f, including exponent zero.
+pub def PowerMultiple[A: Type](C: CommRing(A), f: A, a: A) -> Type {
+    Sigma(k: Nat, Sigma(b: A, Path(A, times(fst(C), b, a), ringPower(C, f, k))))
+}
+
+pub opaque zPowerMultiple[A: Type](C: CommRing(A), f: A, t: Den(C, zSaturated(C, f))) ->
+    Trunc(PowerMultiple(C, f, fst(t))) {
+    let a = fst(t)
+    let P = PowerMultiple(C, f, a)
+    let e = truncIsProp(P)
+    let v = ringPower(C, f)
+    truncRec[Sigma(k: Nat, Multiples(C, a, v(k))), Trunc(P)](fn w => {
+        let k = fst(w)
+        truncRec[FiberOf(A, A, times(fst(C), a), v(k)), Trunc(P)](fn h =>
+            inc(P, (k, (fst(h), concat(snd(C)(fst(h), a), v(k), snd(h))))), e, snd(w))
+    }, e, zDenBelow(C, f, t, f, zGenerator(C, f)))
+}

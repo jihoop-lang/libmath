@@ -1,5 +1,5 @@
 import "../foundations/cubical.jhp" { concat }
-import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/equivalence.jhp" { BiInv, inverseLeft }
 import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
 import "away.jhp" { WrittenFraction }
 import "dencomparison.jhp" { denComparisonBiInv }
@@ -12,8 +12,8 @@ import "loclift.jhp" { Inverts, liftLocalization, locLiftBeta }
 import "module.jhp" { LinearMap, regularModule, restrictScalars }
 import "moduleden.jhp" { ClearsDen, DenFraction, ReflectsDen }
 import "ring.jhp" { CommRing, times }
-import "ringequiv.jhp" { RingEquiv }
-import "ringhom.jhp" { RingHom, addHom, mapMul }
+import "ringequiv.jhp" { RingEquiv, reverseRingEquiv }
+import "ringhom.jhp" { RingHom, addHom, composeRingHom, mapMul }
 
 // A test for a ring map to present A[S⁻¹], phrased entirely in
 // terms of units, fractions and equality in A and B.
@@ -56,4 +56,23 @@ pub def denRingEquiv[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: Co
     h: RingHom(A, B, C, D), d: IsDenLocalization[A, B](C, S, D, h)) ->
     RingEquiv(Localization(C, S), B, localizationRing(C, S), D) {
     (liftLocalization[A, B](C, S, D, h, fst(d)), denRingBiInv[A, B](C, S, D, h, d))
+}
+
+// The factorization property for any ring passing the three tests.
+pub opaque denFactorization[A: Type, B: Type, E: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), d: IsDenLocalization[A, B](C, S, D, h), R: CommRing(E),
+    k: RingHom(A, E, C, R), u: Inverts[A, E](C, S, R, k)) ->
+    Sigma(g: RingHom(B, E, D, R), (a: A) -> Path(E, fst(g)(fst(h)(a)), fst(k)(a))) {
+    let L = Localization(C, S)
+    let F = localizationRing(C, S)
+    let e = denRingEquiv[A, B](C, S, D, h, d)
+    let b = fst(reverseRingEquiv[L, B](F, D, e))
+    let w = liftLocalization[A, E](C, S, R, k, u)
+    let q = inverseLeft[L, B](fst(fst(e)), snd(e))
+    let t = locLiftBeta[A, B](C, S, D, h, fst(d));
+    (composeRingHom[B, L, E](D, F, R, b, w), fn a =>
+        path i => hcomp(E, fst(w)(q(localize(C, S, a), i)), j => {
+            i = i0 => fst(w)(fst(b)(t(a, j)))
+            i = i1 => locLiftBeta[A, E](C, S, R, k, u, a, j)
+        }))
 }

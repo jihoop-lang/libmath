@@ -455,6 +455,35 @@ taking $U$ to be its prime filter.
 Run `jbuild test imports/pideniso imports/pistalkiso` for the
 [comparison](../tests/pideniso.jhp) and its [stalk instance](../tests/pistalkiso.jhp).
 
+### A simplicial ring on every basic open
+
+Write $A=\pi_0(S)$. A component $f\in A$ specifies a basic open without
+a choice of vertex. In degree $m$, [openDen](../derived/openden.jhp)
+uses the multiplicative set
+$$
+  U_{f,m}=\{b\in S_m\mid D(f)\subseteq D(\tau_m b)\}.
+$$
+Here $\tau_m$ sends a simplex to its component. This is the
+[preimage](../derived/preimageden.jhp) of the
+[saturation of the powers of $f$](../constructive/saturation.jhp).
+Membership gives a truncated witness that $\tau_m b$ divides some
+$f^k$. It requires neither a chosen exponent nor a prime ideal.
+
+[basicSimplicial](../derived/basiclocal.jhp) localizes at these sets.
+Each simplex operator acts on a fraction by acting on its two entries.
+For $D(g)\subseteq D(f)$ we have $U_{f,m}\subseteq U_{g,m}$, so
+[basicRestrict](../derived/basicrestriction.jhp) is a strict simplicial
+ring map. It [commutes with the maps from $S$](../derived/basictriangle.jhp)
+and satisfies [identity and composition](../derived/basiclaws.jhp).
+The inclusion need only hold in $A$. The construction does not assume
+that an arbitrary lift of a component unit is a unit in $S_0$.
+
+[basicPiFractions](../derived/basicfractions.jhp) proves inversion,
+clearing and equality detection on homotopy groups. The
+[checked example](../tests/basicsections.jhp) changes the equation of
+an open in both directions and computes an operator on a fraction by
+reflexivity. Run `jbuild test imports/basicsections`.
+
 ### Restricting homotopy modules
 
 For every $f\in\pi_0(S)$ one may use the [tensor presentation](geometry.md#restriction-between-presentations)

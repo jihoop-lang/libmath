@@ -429,6 +429,37 @@ $$
 [줄기에 적용한 예](../../tests/pistalkiso.jhp)는
 `jbuild test imports/pideniso imports/pistalkiso`로 검사합니다.
 
+### 모든 기본 열린집합 위의 단체환
+
+$A=\pi_0(S)$라 합시다. 성분 $f\in A$만 주어져도 꼭짓점을 고르지 않고
+기본 열린집합을 지정할 수 있습니다. [openDen](../../derived/openden.jhp)은
+차수 $m$에서 다음 곱셈적 집합을 사용합니다.
+
+$$
+  U_{f,m}=\{b\in S_m\mid D(f)\subseteq D(\tau_m b)\}.
+$$
+
+여기서 $\tau_m$은 단체를 그 성분으로 보냅니다. 이 집합은
+[$f$의 거듭제곱들의 포화](../../constructive/saturation.jhp)의
+[역상](../../derived/preimageden.jhp)입니다. $b$가 이 집합에 속하면
+어떤 $f^k$가 $\tau_m b$의 배수라는 명제적 절단을 얻습니다.
+지수를 미리 고르거나 소 아이디얼을 가정할 필요가 없습니다.
+
+[basicSimplicial](../../derived/basiclocal.jhp)은 이 집합들에 대해
+국소화합니다. 단체 연산자는 분자와 분모에 각각 작용합니다.
+$D(g)\subseteq D(f)$이면 $U_{f,m}\subseteq U_{g,m}$이므로
+[basicRestrict](../../derived/basicrestriction.jhp)는 엄밀한 단체환 사상입니다.
+이 사상은 [$S$에서 오는 사상과 가환](../../derived/basictriangle.jhp)하며
+[항등 및 합성 법칙](../../derived/basiclaws.jhp)을 만족합니다. 포함 관계는
+$A$에서만 성립해도 됩니다. 성분환의 가역원을 $S_0$로 들어 올린
+임의의 원소가 가역원이라는 가정도 쓰지 않습니다.
+
+[basicPiFractions](../../derived/basicfractions.jhp)는 호모토피 군에서
+분모의 가역성, 분모 제거, 등식 판정을 증명합니다.
+[검사한 예제](../../tests/basicsections.jhp)는 같은 열린집합의 두 표현 사이를
+왕복하고, 단체 연산자가 분수에 작용한 결과를 반사성으로 확인합니다.
+`jbuild test imports/basicsections`로 실행할 수 있습니다.
+
 ### 호모토피 가군의 제한 사상
 
 각 $f\in\pi_0(S)$에 대해 $D(f)$에서 $\pi_n(S)$의

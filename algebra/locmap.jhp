@@ -1,8 +1,9 @@
-import "fraction.jhp" { Den, Denominators, Fraction, Localization, fraction, localize }
+import "../foundations/quotient.jhp" { Respects, quotExt, quotRec, relate }
+import "fraction.jhp" { Den, Denominators, Fraction, Localization, SameFrac, denOne, fraction, fractionPath, locSet, localize }
 import "localization.jhp" { clearDen, denUnit, localizationHom, localizationRing }
-import "loclift.jhp" { evalFracUnique, liftLocalization, locLift, locLiftBeta }
+import "loclift.jhp" { evalFracUnique, liftLocalization, locLift }
 import "ring.jhp" { CommRing }
-import "ringhom.jhp" { RingHom, RingLaws, composeRingHom }
+import "ringhom.jhp" { RingHom, RingLaws, composeRingHom, mapOne }
 
 // A ring homomorphism may change both the ring and the denominators.
 pub def MapsDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
@@ -10,12 +11,48 @@ pub def MapsDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRin
     (s: Den(C, S)) -> fst(T)(fst(h)(fst(s)))
 }
 
-pub def mapFractionValue[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
-    h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h)) -> Localization(C, S) -> Localization(D, T) {
+// Compute on a representative by mapping its two entries. The lift
+// into the target localization proves this respects the relation.
+def mappedRepresentative[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h)) -> Fraction(C, S) -> Localization(D, T) {
+    fn x => fraction(D, T, (fst(h)(fst(x)), (fst(h)(fst(snd(x))), u(snd(x)))))
+}
+
+opaque liftOnRepresentative[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h), x: Fraction(C, S)) -> {
     let L = Localization(D, T)
     let E = localizationRing(D, T)
     let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
-    locLift[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))))
+    Path(L, locLift[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))), fraction(C, S, x)),
+        mappedRepresentative[A, B](C, S, D, T, h, u, x))
+} {
+    let L = Localization(D, T)
+    let E = localizationRing(D, T)
+    let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
+    let y: Fraction(D, T) = (fst(h)(fst(x)), (fst(h)(fst(snd(x))), u(snd(x))))
+    evalFracUnique[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))),
+        x, fraction(D, T, y), clearDen(D, T, y))
+}
+
+opaque mapRespectsFractions[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h)) ->
+    Respects(Fraction(C, S), Localization(D, T), SameFrac(C, S), mappedRepresentative[A, B](C, S, D, T, h, u)) {
+    let L = Localization(D, T)
+    let E = localizationRing(D, T)
+    let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
+    let g = locLift[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))))
+    let p = liftOnRepresentative[A, B](C, S, D, T, h, u)
+    fn x => fn y => fn r => path i =>
+        hcomp(L, g(relate(Fraction(C, S), SameFrac(C, S), x, y, r, i)), j => {
+            i = i0 => p(x, j)
+            i = i1 => p(y, j)
+        })
+}
+
+pub def mapFractionValue[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h)) -> Localization(C, S) -> Localization(D, T) {
+    quotRec[Fraction(C, S), Localization(D, T)](SameFrac(C, S), locSet(D, T),
+        mappedRepresentative[A, B](C, S, D, T, h, u), mapRespectsFractions[A, B](C, S, D, T, h, u))
 }
 
 pub opaque mapFractionLaws[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
@@ -25,7 +62,10 @@ pub opaque mapFractionLaws[A: Type, B: Type](C: CommRing(A), S: Denominators(C),
     let L = Localization(D, T)
     let E = localizationRing(D, T)
     let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
-    snd(liftLocalization[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s)))))
+    let g = liftLocalization[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))))
+    let p = quotExt[Fraction(C, S), L](SameFrac(C, S), locSet(D, T), fst(g), mapFractionValue[A, B](C, S, D, T, h, u),
+        liftOnRepresentative[A, B](C, S, D, T, h, u))
+    transport(path i => RingLaws[Localization(C, S), L](localizationRing(C, S), E, p(i)), snd(g))
 }
 
 pub def mapLocalization[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
@@ -37,20 +77,15 @@ pub def mapLocalization[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D:
 pub opaque mapLocalized[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
     h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h), a: A) -> Path(Localization(D, T),
         fst(mapLocalization[A, B](C, S, D, T, h, u))(localize(C, S, a)), localize(D, T, fst(h)(a))) {
-    let L = Localization(D, T)
-    let E = localizationRing(D, T)
-    let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
-    locLiftBeta[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))), a)
+    let s = denOne(C, S)
+    let b = fst(h)(a)
+    let p = fractionPath(D, T, (b, (fst(h)(fst(s)), u(s))), (b, denOne(D, T)), refl, mapOne[A, B](C, D, h))
+    path i => fraction(D, T, p(i))
 }
 
 pub opaque mapFraction[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
     h: RingHom(A, B, C, D), u: MapsDen[A, B](C, S, D, T, h), x: Fraction(C, S)) -> Path(Localization(D, T),
         fst(mapLocalization[A, B](C, S, D, T, h, u))(fraction(C, S, x)),
         fraction(D, T, (fst(h)(fst(x)), (fst(h)(fst(snd(x))), u(snd(x)))))) {
-    let L = Localization(D, T)
-    let E = localizationRing(D, T)
-    let k = composeRingHom[A, B, L](C, D, E, h, localizationHom(D, T))
-    let y: Fraction(D, T) = (fst(h)(fst(x)), (fst(h)(fst(snd(x))), u(snd(x))))
-    evalFracUnique[A, L](C, S, E, k, fn s => denUnit(D, T, (fst(h)(fst(s)), u(s))),
-        x, fraction(D, T, y), clearDen(D, T, y))
+    refl
 }
