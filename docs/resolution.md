@@ -35,3 +35,31 @@ and `polynomialMapCompose`.
 
 Run `jbuild test imports/freediagonal` to check the [first two stages and
 functoriality](../tests/freediagonal.jhp).
+
+## Why the augmentation is a weak equivalence
+
+[Evaluation](../resolution/augmentation.jhp) collapses all the layers of
+polynomials. Its section sends an element to the corresponding nested
+variable. On the underlying simplicial sets, the composite in the other
+order is homotopic to the identity. At cut $i$, the [contraction](../resolution/contraction.jhp)
+uses the map of levels $j\mapsto\max(i,j)$, then puts the missing
+brackets back. Monotone maps preserve binary maxima, so this works
+simultaneously for every simplex operator.
+
+The section need not preserve zero. For a map $s$ of simplicial sets,
+[pointFunction](../derived/based.jhp) sends $x$ to $s(x)-s(0)$.
+To see why a pointed function $f$ [respects classes](../derived/basedpi.jhp),
+suppose $d_{n+1}z=y-x$ for a normalized chain $z$. Put $t=s_n x$,
+using the last degeneracy. The early faces of $f(t+z)-f(t)$ vanish
+and the final face is $f(y)-f(x)$. This also works in degree zero.
+The [prism argument](../derived/homotopypi.jhp) subtracts the value
+at zero and then the initial map. The alternating sum of the resulting
+prism terms gives an explicit bounding chain.
+
+[weakRetraction](../derived/retraction.jhp) assembles the two inverse
+laws on homotopy classes. Apply [diagonalWeak](../resolution/weak.jhp)
+to a simplicial algebra or `weakOverConstants` to a simplicial ring over
+a constant base. For ordinary algebras use `freeAugmentationWeak`.
+By naturality and two out of three, [resolveWeak](../resolution/invariance.jhp)
+shows that `resolveMap` preserves and reflects weak equivalences.
+Run `jbuild test imports/freeweak` for [both forms of input](../tests/freeweak.jhp).

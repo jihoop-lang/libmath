@@ -1,0 +1,66 @@
+import "../algebra/ring.jhp" { additive, ringZero }
+import "../algebra/ringhom.jhp" { addHom, mapZero }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat }
+import "faceofrepeat.jhp" { adjacentFace, startsSlot }
+import "identities.jhp" { endSlot, keepSlot }
+import "moore.jhp" { MooreChains, mooreD }
+import "omission.jhp" { omitFaceOp, omitFinalOp, omitOp }
+import "prismsum.jhp" { alternating, atEnd, atEndEarly, atEndLast, mapAlternating, prismRow }
+import "simplicial.jhp" { SimplicialRing, act }
+
+// Row j of the matrix of faces of the prism terms. Only columns j-1
+// and j can contribute. The first row must vanish.
+pub def RowPattern[X: Nat -> Type](S: SimplicialRing(X), n: Nat, terms: Slot(suc(n)) -> X(suc(n)),
+    v: Slot(suc(suc(n))) -> X(n)) -> Type {
+    let z = ringZero(fst(fst(S)(n)))
+    Sigma(start: (j: Slot(suc(suc(n)))) -> Path(X(n), z, if startsSlot(suc(n), j) { v(j) } else { z }),
+        (i: Slot(suc(n))) -> (j: Slot(suc(suc(n)))) ->
+            Path(X(n), fst(act[X](S, suc(n), n, omitOp(n, j)))(terms(i)), if adjacentFace(n, i, j) { v(j) } else { z }))
+}
+
+pub def rowSum[X: Nat -> Type](S: SimplicialRing(X), n: Nat, terms: Slot(suc(n)) -> X(suc(n))) -> X(suc(n)) {
+    let R = fst(fst(S)(suc(n)))
+    alternating(additive(R), n, ringZero(R), terms)
+}
+
+pub opaque rowFace[X: Nat -> Type](S: SimplicialRing(X), n: Nat, terms: Slot(suc(n)) -> X(suc(n)),
+    v: Slot(suc(suc(n))) -> X(n), p: RowPattern[X](S, n, terms, v), j: Slot(suc(suc(n)))) -> Path(X(n),
+        fst(act[X](S, suc(n), n, omitOp(n, j)))(rowSum[X](S, n, terms)),
+        atEnd(additive(fst(fst(S)(n))), suc(n), j, v(j))) {
+    let C = fst(S)(suc(n))
+    let D = fst(S)(n)
+    let h = act[X](S, suc(n), n, omitOp(n, j))
+    let H = additive(fst(D))
+    let q = mapAlternating[X(suc(n)), X(n)](additive(fst(C)), H, addHom[X(suc(n)), X(n)](C, D, h),
+        n, ringZero(fst(C)), terms)
+    let a = concat(mapZero[X(suc(n)), X(n)](C, D, h), fst(p)(j, i1), fst(p)(j))
+    path t => hcomp(X(n), alternating(H, n, a(t), fn i => snd(p)(i, j, t)), k => {
+        t = i0 => q(~k)
+        t = i1 => prismRow(H, n, j, v(j), k)
+    })
+}
+
+pub def rowChain[X: Nat -> Type](S: SimplicialRing(X), n: Nat, terms: Slot(suc(n)) -> X(suc(n)),
+    v: Slot(suc(suc(n))) -> X(n), p: RowPattern[X](S, n, terms, v)) -> MooreChains[X](S, suc(n)) {
+    let y = rowSum[X](S, n, terms)
+    let G = additive(fst(fst(S)(n)));
+    (y, fn i => {
+        let j = keepSlot(suc(n), i)
+        path t => hcomp(X(n), rowFace[X](S, n, terms, v, p, j, t), k => {
+            t = i0 => fst(act[X](S, suc(n), n, omitFaceOp(n, i, k)))(y)
+            t = i1 => atEndEarly(G, suc(n), i, v(j), k)
+        })
+    })
+}
+
+pub opaque rowBoundary[X: Nat -> Type](S: SimplicialRing(X), n: Nat, terms: Slot(suc(n)) -> X(suc(n)),
+    v: Slot(suc(suc(n))) -> X(n), p: RowPattern[X](S, n, terms, v)) ->
+    Path(X(n), fst(mooreD[X](S, n, rowChain[X](S, n, terms, v, p))), v(endSlot(suc(n)))) {
+    let j = endSlot(suc(n))
+    path t => hcomp(X(n), rowFace[X](S, n, terms, v, p, j, t), k => {
+        t = i0 => fst(act[X](S, suc(n), n, omitFinalOp(n, k)))(rowSum[X](S, n, terms))
+        t = i1 => atEndLast(additive(fst(fst(S)(n))), suc(n), v(j), k)
+    })
+}

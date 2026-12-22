@@ -1,0 +1,105 @@
+import "../algebra/group.jhp" { groupSet, invMul, unit, unitMul }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/ring.jhp" { additive, ringZero }
+import "../algebra/ringhom.jhp" { addHom, mapZero }
+import "../algebra/subgroup.jhp" { difference, differenceUnique }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat, sym }
+import "cycles.jhp" { PiCycle, piClass, piExt, piRelate }
+import "interval.jhp" { Cut, highCut, lowCut, onCuts }
+import "nullprism.jhp" { NullPrism, fillNullPrism }
+import "pi.jhp" { SimplicialPi, simplicialPiGroup }
+import "pimap.jhp" { mapCycle, mapPi }
+import "sethomotopy.jhp" { HomotopyFunctions, HomotopyNatural, SetHomotopy, underlyingFunction }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing, act }
+
+pub def homotopyDifference[X: Nat -> Type, Y: Nat -> Type](T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), J: HomotopyFunctions(X, Y)) -> HomotopyFunctions(X, Y) {
+    fn n => fn u => fn x => difference(additive(fst(fst(T)(n))), H(n, u, x), J(n, u, x))
+}
+
+pub opaque naturalDifference[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), J: HomotopyFunctions(X, Y), p: HomotopyNatural[X, Y](S, T, H),
+    q: HomotopyNatural[X, Y](S, T, J)) -> HomotopyNatural[X, Y](S, T, homotopyDifference[X, Y](T, H, J)) {
+    fn n => fn m => fn r => fn u => fn x => {
+        let G = additive(fst(fst(T)(n)))
+        let L = additive(fst(fst(T)(m)))
+        let a = addHom[Y(n), Y(m)](fst(T)(n), fst(T)(m), act[Y](T, n, m, r))
+        let b = path i => difference(L, p(n, m, r, u, x, i), q(n, m, r, u, x, i))
+        concat(mapDifference[Y(n), Y(m)](G, L, a, H(n, u, x), J(n, u, x)), b(i1), b)
+    }
+}
+
+// Translate each map so that it preserves zero. Subtracting the initial
+// map then produces a prism with both required vanishing properties.
+pub def centeredAt[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y)) -> HomotopyFunctions(X, Y) {
+    homotopyDifference[X, Y](T, fn n => fn u => fn x => H(n, u, ringZero(fst(fst(S)(n)))), H)
+}
+
+pub def relativeHomotopy[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y)) -> HomotopyFunctions(X, Y) {
+    let J = centeredAt[X, Y](S, T, H)
+    homotopyDifference[X, Y](T, fn n => fn u => J(n, lowCut(Slot(n))), J)
+}
+
+pub opaque relativeNull[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), p: HomotopyNatural[X, Y](S, T, H)) ->
+    NullPrism[X, Y](S, T, relativeHomotopy[X, Y](S, T, H)) {
+    let J = centeredAt[X, Y](S, T, H)
+    let z = fn (n: Nat) => ringZero(fst(fst(S)(n)))
+    let l = fn (n: Nat) => lowCut(Slot(n))
+    let a = naturalDifference[X, Y](S, T, fn n => fn u => fn x => H(n, u, z(n)), H,
+        fn n => fn m => fn r => fn u => fn x => {
+            let v = onCuts(n, m, fst(r), u)
+            concat(p(n, m, r, u, z(n)), H(m, v, z(m)),
+                path i => H(m, v, mapZero[X(n), X(m)](fst(S)(n), fst(S)(m), act[X](S, n, m, r), i)))
+        }, p)
+    let g = fn (n: Nat) => additive(fst(fst(T)(n)));
+    (naturalDifference[X, Y](S, T, fn n => fn u => J(n, l(n)), J, fn n => fn m => fn r => fn u => a(n, m, r, l(n)), a),
+        (fn n => fn u => {
+            let b = fn (v: Cut(Slot(n))) => invMul[Y(n)](g(n), H(n, v, z(n)))
+            let w = unit[Y(n)](g(n))
+            concat(path i => difference[Y(n)](g(n), b(l(n), i), b(u, i)), w, invMul[Y(n)](g(n), w))
+        }, fn n => fn x => invMul[Y(n)](g(n), J(n, l(n), x))))
+}
+
+pub opaque homotopicCycles[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), p: HomotopyNatural[X, Y](S, T, H), n: Nat, x: PiCycle[X](S, n),
+    y: PiCycle[Y](T, n), z: PiCycle[Y](T, n),
+    l: Path(Y(n), centeredAt[X, Y](S, T, H, n, lowCut(Slot(n)), fst(fst(x))), fst(fst(y))),
+    r: Path(Y(n), centeredAt[X, Y](S, T, H, n, highCut(Slot(n)), fst(fst(x))), fst(fst(z)))) ->
+    Path(SimplicialPi[Y](T, n), piClass[Y](T, n, y), piClass[Y](T, n, z)) {
+    let a = fillNullPrism[X, Y](S, T, relativeHomotopy[X, Y](S, T, H), relativeNull[X, Y](S, T, H, p), n, x)
+    let d = difference(additive(fst(fst(T)(n))))
+    piRelate[Y](T, n, y, z, fst(a), concat(snd(a), d(fst(fst(y)), fst(fst(z))), path i => d(l(i), r(i))))
+}
+
+pub opaque centeredValue[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), n: Nat, u: Cut(Slot(n)), f: X(n) -> Y(n),
+    a: (x: X(n)) -> Path(Y(n), H(n, u, x), f(x)),
+    b: Path(Y(n), f(ringZero(fst(fst(S)(n)))), ringZero(fst(fst(T)(n)))), x: X(n)) ->
+    Path(Y(n), centeredAt[X, Y](S, T, H, n, u, x), f(x)) {
+    let G = additive(fst(fst(T)(n)))
+    let z = ringZero(fst(fst(T)(n)))
+    let e = concat(a(ringZero(fst(fst(S)(n)))), z, b)
+    concat(path i => difference(G, e(i), a(x, i)), f(x),
+        sym(differenceUnique(G, z, f(x), f(x), unitMul(G, f(x)))))
+}
+
+// A homotopy in the underlying simplicial sets suffices, including for π₀.
+pub opaque homotopyOnPi[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Y](S, T),
+    h: SetHomotopy[X, Y](S, T, fst(underlyingFunction[X, Y](S, T, f)), fst(underlyingFunction[X, Y](S, T, g))),
+    n: Nat) -> Path(SimplicialPi[X](S, n) -> SimplicialPi[Y](T, n),
+        fst(mapPi[X, Y](S, T, f, n)), fst(mapPi[X, Y](S, T, g, n))) {
+    let Q = SimplicialPi[Y](T, n)
+    let a = centeredValue[X, Y](S, T, fst(h), n)
+    let b = mapZero[X(n), Y(n)](fst(S)(n), fst(T)(n))
+    piExt[X, Q](S, n, groupSet[Q](simplicialPiGroup[Y](T, n)), fst(mapPi[X, Y](S, T, f, n)),
+        fst(mapPi[X, Y](S, T, g, n)), fn x => homotopicCycles[X, Y](S, T, fst(h), fst(snd(h)), n, x,
+            mapCycle[X, Y](S, T, f, n, x), mapCycle[X, Y](S, T, g, n, x),
+            a(lowCut(Slot(n)), fst(fst(f)(n)), fst(snd(snd(h)))(n), b(fst(f)(n)), fst(fst(x))),
+            a(highCut(Slot(n)), fst(fst(g)(n)), snd(snd(snd(h)))(n), b(fst(g)(n)), fst(fst(x)))))
+}

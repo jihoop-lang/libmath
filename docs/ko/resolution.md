@@ -34,3 +34,31 @@ $x$를 $[x]$로 보냅니다. 변수에 임의의 값을 배정하면 자유대�
 
 [처음 두 차수와 함자성](../../tests/freediagonal.jhp)은
 `jbuild test imports/freediagonal`로 검사하세요.
+
+## 증대 사상이 약동치인 이유
+
+[평가 사상](../../resolution/augmentation.jhp)은 모든 단계의 다항식을
+평가합니다. 단면은 각 원소를 그에 대응하는 중첩 변수로 보냅니다.
+평가한 뒤 단면을 적용하는 합성은 바탕 단체 집합에서 항등 사상과
+호모토픽합니다. 절단점 $i$에서 [수축](../../resolution/contraction.jhp)은
+단계의 사상 $j\mapsto\max(i,j)$를 적용한 뒤 빠진 괄호를 다시 붙입니다.
+단조 사상은 두 값의 최댓값을 보존하므로 모든 단체 연산과 호환됩니다.
+
+단면은 영점을 보존하지 않을 수 있습니다. 단체 집합의 사상 $s$에 대해
+[pointFunction](../../derived/based.jhp)은 $x$를 $s(x)-s(0)$으로 보냅니다.
+영점을 보존하는 함수 $f$가 [호모토피류 위에 함수를 유도하는 이유](../../derived/basedpi.jhp)를
+살펴봅시다. 정규화된 사슬 $z$가 $d_{n+1}z=y-x$를 만족한다고 합시다.
+마지막 퇴화 사상을 써서 $t=s_n x$로 놓으면 $f(t+z)-f(t)$의 앞쪽 면은
+모두 0이고 마지막 면은 $f(y)-f(x)$입니다. 이 계산은 0차에서도 성립합니다.
+[프리즘 증명](../../derived/homotopypi.jhp)에서는 영점에서의 값을 빼고
+다시 시작 사상을 뺍니다. 이렇게 얻은 프리즘 항들의 교대합이 두 끝값의
+차이를 경계로 갖는 사슬입니다.
+
+[weakRetraction](../../derived/retraction.jhp)은 호모토피류 위에서 양쪽
+역함수 법칙을 증명합니다. 단체 대수에는 [diagonalWeak](../../resolution/weak.jhp)를,
+상수환 위의 단체환에는 `weakOverConstants`를, 보통 대수에는
+`freeAugmentationWeak`를 적용하세요. [resolveWeak](../../resolution/invariance.jhp)는
+자연성과 셋 중 둘의 성질로 원래 사상이 약동치일 필요충분조건이
+`resolveMap`으로 얻은 사상이 약동치임을 증명합니다.
+[두 종류의 입력](../../tests/freeweak.jhp)은 `jbuild test imports/freeweak`로
+검사하세요.
