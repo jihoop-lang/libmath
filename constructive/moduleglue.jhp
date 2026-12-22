@@ -1,0 +1,97 @@
+import "../algebra/extensionideal.jhp" { ScaledLift }
+import "../algebra/group.jhp" { groupSet }
+import "../algebra/module.jhp" { LinearMap, Module, oneScalar, scalar }
+import "../algebra/modulecomparison.jhp" { InvertsAction }
+import "../algebra/modulepower.jhp" { ModuleEqual, PowerClears, PowerReflects }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, zero }
+import "../data/slots.jhp" { Slot }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/truncation.jhp" { Trunc, truncRec }
+import "basiccover.jhp" { BasicCover, FiniteBasicCover, zFiniteCover, zModuleDetect }
+import "compatible.jhp" { PowerMatching, finiteScaledLift }
+
+pub def ModuleGlue[M: Type, J: Type, T: J -> Type](r: (i: J) -> M -> T(i), y: (i: J) -> T(i)) -> Type {
+    Sigma(x: M, (i: J) -> Path(T(i), r(i, x), y(i)))
+}
+
+pub opaque moduleGlueProp[A: Type, M: Type, J: Type, T: J -> Type](C: CommRing(A), V: Module(A, M, C),
+    W: (i: J) -> Module(A, T(i), C), r: (i: J) -> M -> T(i), f: A, g: J -> A, h: BasicCover(C, f, J, g),
+    d: InvertsAction[A, M](C, V, f), b: (i: J) -> PowerReflects[A, M, T(i)](C, V, g(i), r(i)),
+    y: (i: J) -> T(i)) -> IsProp(ModuleGlue[M, J, T](r, y)) {
+    let P = fn (x: M) => (i: J) -> Path(T(i), r(i, x), y(i))
+    fn u => fn v => subtypePath[M](P, fn x => fn p => fn q => path t => fn i =>
+        groupSet(fst(fst(W(i))), r(i, x), y(i), p(i), q(i), t), u, v,
+        zModuleDetect[A, M](C, V, f, J, g, h, d, fst(u), fst(v), fn i =>
+            b(i, fst(u), fst(v), concat(snd(u)(i), r(i, fst(v)), sym(snd(v)(i))))))
+}
+
+opaque divideLift[A: Type, M: Type, J: Type, T: J -> Type](C: CommRing(A), V: Module(A, M, C),
+    W: (i: J) -> Module(A, T(i), C), r: (i: J) -> LinearMap[A, M, T(i)](C, V, W(i)), f: A,
+    d: InvertsAction[A, M](C, V, f), e: (i: J) -> InvertsAction[A, T(i)](C, W(i), f), y: (i: J) -> T(i),
+    k: Nat, p: ScaledLift[A, M, J, T](C, V, W, r, y, ringPower(C, f, k)))
+    -> ModuleGlue[M, J, T](fn i => fst(fst(r(i))), y) {
+    let a = ringPower(C, f, k)
+    let inv = snd(d(k))
+    let x = fst(inv)(fst(p))
+    let q = snd(inv)(fst(p));
+    (x, fn i => biInjective[T(i), T(i)](scalar[A, T(i)](C, W(i), a), e(i, k), fst(fst(r(i)))(x), y(i),
+        path t => hcomp(T(i), fst(fst(r(i)))(q(t)), j => {
+            t = i0 => snd(r(i))(a, x, j)
+            t = i1 => snd(p)(i, j)
+        })))
+}
+
+// It suffices to agree on a subcover. Apply matching with exponent
+// zero, then test equality inside each remaining target module.
+pub opaque glueFromSubcover[A: Type, M: Type, J: Type, T: J -> Type](C: CommRing(A), V: Module(A, M, C),
+    W: (i: J) -> Module(A, T(i), C), r: (i: J) -> LinearMap[A, M, T(i)](C, V, W(i)), f: A, g: J -> A,
+    e: (i: J) -> InvertsAction[A, T(i)](C, W(i), f), y: (i: J) -> T(i), m: PowerMatching[A, M, J, T](C, V, W, r, g, y),
+    K: Type, u: K -> J, h: BasicCover(C, f, K, fn i => g(u(i))),
+    p: ModuleGlue[M, K, fn i => T(u(i))](fn i => fst(fst(r(u(i)))), fn i => y(u(i))))
+    -> ModuleGlue[M, J, T](fn i => fst(fst(r(i))), y) {
+    let x = fst(p)
+    let t = fn (i: J) => fst(fst(r(i)))(x)
+    let one = fn (i: J) => oneScalar[A, T(i)](C, W(i), y(i));
+    (x, fn j => zModuleDetect[A, T(j)](C, W(j), f, K, fn i => g(u(i)), h, e(j), t(j), y(j), fn i =>
+        transport(path w => Trunc(ModuleEqual[A, T(j)](C, W(j), g(u(i)), t(j), one(j, w))),
+            m(u(i), zero, x, concat(one(u(i)), t(u(i)), sym(snd(p)(i))), j))))
+}
+
+// Arbitrary small covers. Compactness is used only under the proof
+// that the entire type of gluings is a proposition.
+pub opaque moduleDescent[A: Type, M: Type, J: Type, T: J -> Type](C: CommRing(A), V: Module(A, M, C),
+    W: (i: J) -> Module(A, T(i), C), r: (i: J) -> LinearMap[A, M, T(i)](C, V, W(i)),
+    f: A, g: J -> A, h: BasicCover(C, f, J, g),
+    d: InvertsAction[A, M](C, V, f), e: (i: J) -> InvertsAction[A, T(i)](C, W(i), f),
+    c: (i: J) -> PowerClears[A, M, T(i)](C, W(i), g(i), fst(fst(r(i)))),
+    b: (i: J) -> PowerReflects[A, M, T(i)](C, V, g(i), fst(fst(r(i)))),
+    y: (i: J) -> T(i), m: PowerMatching[A, M, J, T](C, V, W, r, g, y))
+    -> IsContr(ModuleGlue[M, J, T](fn i => fst(fst(r(i))), y)) {
+    let t = fn (i: J) => fst(fst(r(i)))
+    let L = ModuleGlue[M, J, T](t, y)
+    let prop = moduleGlueProp[A, M, J, T](C, V, W, t, f, g, h, d, b, y)
+    let z = truncRec[FiniteBasicCover(C, f, J, g), L](fn w => {
+        let n = fst(w)
+        let u = fst(snd(w))
+        let q = snd(snd(w))
+        let K = Slot(n)
+        let U = fn (i: K) => T(u(i))
+        let E = fn (i: K) => W(u(i))
+        let l = fn (i: K) => r(u(i))
+        let a = fn (i: K) => y(u(i))
+        let F = ScaledLift[A, M, K, U](C, V, E, l, a)
+        let P = fn (k: Nat) => F(ringPower(C, f, k))
+        let p = finiteScaledLift[A, M](C, V, n, U, E, l, f, fn i => g(u(i)), q, a, fn i => c(u(i)),
+            fn i => fn k => fn x => fn v => fn j => m(u(i), k, x, v, u(j)))
+        truncRec[Sigma(k: Nat, Trunc(P(k))), L](fn v => truncRec[P(fst(v)), L](fn s =>
+            glueFromSubcover[A, M, J, T](C, V, W, r, f, g, e, y, m, K, u, q,
+                divideLift[A, M, K, U](C, V, E, l, f, d, fn i => e(u(i)), a, fst(v), s)), prop, snd(v)), prop, p)
+    }, prop, zFiniteCover(C, f, J, g, h));
+    (z, prop(z))
+}

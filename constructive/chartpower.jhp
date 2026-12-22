@@ -1,0 +1,71 @@
+import "../algebra/linear.jhp" { idLinear }
+import "../algebra/module.jhp" { Module, scalar, scalarAssoc }
+import "../algebra/modulecomparison.jhp" { InvertsAction, fractionReflects }
+import "../algebra/modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects }
+import "../algebra/powers.jhp" { powerProduct, ringPower }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "chart.jhp" {
+    ModuleChart, chartClears, chartImage, chartInverts, chartLinear, chartOverBase, chartReflects
+}
+import "presheaf.jhp" { chartMap, restrictModule, restrictModuleBase }
+import "restriction.jhp" { ZIncl, zRight }
+
+pub opaque restrictClears[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, g: A,
+    U: ModuleChart[A, M](C, V, f), T: ModuleChart[A, M](C, V, g), j: ZIncl(C, g, f))
+    -> PowerClears[A, fst(U), fst(T)](C, chartOverBase[A, M](C, V, g, T), g, restrictModule[A, M](C, V, f, g, U, T, j)) {
+    let W = chartOverBase[A, M](C, V, g, T)
+    let a = chartImage[A, M](C, V, f, U)
+    let b = chartImage[A, M](C, V, g, T)
+    let r = restrictModule[A, M](C, V, f, g, U, T, j)
+    let F = ModuleFraction[A, fst(U), fst(T)](C, W, g, r)
+    fn y => truncRec[ModuleFraction[A, M, fst(T)](C, W, g, b, y), Trunc(F(y))](fn w => {
+        let x = fst(snd(w))
+        inc(F(y), (fst(w), (a(x), concat(snd(snd(w)), r(a(x)), sym(restrictModuleBase[A, M](C, V, f, g, U, T, j, x))))))
+    }, truncIsProp(F(y)), chartClears[A, M](C, V, g, T, y))
+}
+
+pub opaque restrictReflects[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, g: A,
+    U: ModuleChart[A, M](C, V, f), T: ModuleChart[A, M](C, V, g), j: ZIncl(C, g, f))
+    -> PowerReflects[A, fst(U), fst(T)](C, chartOverBase[A, M](C, V, f, U), g, restrictModule[A, M](C, V, f, g, U, T, j)) {
+    let r = chartMap[A, M, M](C, V, V, f, g, U, T, j, idLinear[A, M](C, V))
+    let e = restrictModuleBase[A, M](C, V, f, g, U, T, j)
+    fractionReflects[A, M, fst(U), fst(T)](C, V, chartOverBase[A, M](C, V, f, U), chartOverBase[A, M](C, V, g, T),
+        f, g, chartLinear[A, M](C, V, f, U), r, chartInverts[A, M](C, V, f, U), chartClears[A, M](C, V, f, U),
+        fn x => fn y => fn p => chartReflects[A, M](C, V, g, T, x, y, path t => hcomp(fst(T), p(t), i => {
+            t = i0 => e(x, i)
+            t = i1 => e(y, i)
+        })))
+}
+
+// On D(g), multiplication by g^n is cancellable. Thus restriction
+// to D(fg) detects agreement after multiplying by a power of f alone.
+pub opaque dropModuleUnitFactor[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, g: A,
+    u: InvertsAction[A, M](C, V, g), x: M, y: M, q: ModuleEqual[A, M](C, V, times(fst(C), f, g), x, y))
+    -> ModuleEqual[A, M](C, V, f, x, y) {
+    let s = scalar[A, M](C, V)
+    let n = fst(q)
+    let a = ringPower(C, f, n)
+    let b = ringPower(C, g, n)
+    let p = concat(powerProduct(C, f, g, n), times(fst(C), b, a), snd(C)(a, b))
+    let h = fn (v: M) => concat(path i => s(p(i), v), s(b, s(a, v)), scalarAssoc[A, M](C, V, b, a, v));
+    (n, biInjective[M, M](s(b), u(n), s(a, x), s(a, y), path t => hcomp(M, snd(q)(t), i => {
+        t = i0 => h(x, i)
+        t = i1 => h(y, i)
+    })))
+}
+
+pub opaque overlapReflects[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, g: A,
+    T: ModuleChart[A, M](C, V, g), H: ModuleChart[A, M](C, V, times(fst(C), f, g)))
+    -> PowerReflects[A, fst(T), fst(H)](C, chartOverBase[A, M](C, V, g, T), f,
+        restrictModule[A, M](C, V, g, times(fst(C), f, g), T, H, zRight(C, f, g))) {
+    let W = chartOverBase[A, M](C, V, g, T)
+    let b = times(fst(C), f, g)
+    let E = ModuleEqual[A, fst(T)](C, W)
+    let q = restrictReflects[A, M](C, V, g, b, T, H, zRight(C, f, g))
+    fn x => fn y => fn h => truncRec[E(b, x, y), Trunc(E(f, x, y))](fn w =>
+        inc(E(f, x, y), dropModuleUnitFactor[A, fst(T)](C, W, f, g, chartInverts[A, M](C, V, g, T), x, y, w)),
+        truncIsProp(E(f, x, y)), q(x, y, h))
+}

@@ -1,0 +1,76 @@
+import "../algebra/ring.jhp" { CommRing, times }
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/sets.jhp" { IsSet }
+import "basiccover.jhp" { BasicCover }
+import "basis.jhp" { ZIncl, zBasic, zFamily }
+import "opens.jhp" { BelowOpen, zBottom, zLeast }
+import "restriction.jhp" { zLeft, zRight }
+
+pub def BasisRestriction[A: Type](C: CommRing(A), F: A -> Type) -> Type {
+    (f: A) -> (g: A) -> ZIncl(C, g, f) -> F(f) -> F(g)
+}
+
+pub def BasisMatching[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    J: Type, g: J -> A, y: (i: J) -> F(g(i))) -> Type {
+    (i: J) -> (j: J) -> {
+        let b = times(fst(C), g(i), g(j))
+        Path(F(b), r(g(i), b, zLeft(C, g(i), g(j)), y(i)), r(g(j), b, zRight(C, g(i), g(j)), y(j)))
+    }
+}
+
+pub def BasisGlue[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), f: A, J: Type, g: J -> A,
+    u: (i: J) -> ZIncl(C, g(i), f), y: (i: J) -> F(g(i))) -> Type {
+    Sigma(x: F(f), (i: J) -> Path(F(g(i)), r(f, g(i), u(i), x), y(i)))
+}
+
+pub def BasisDescent[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)) -> Type1 {
+    (f: A) -> (J: Type) -> (g: J -> A) -> (u: (i: J) -> ZIncl(C, g(i), f)) -> BasicCover(C, f, J, g) ->
+        (y: (i: J) -> F(g(i))) -> BasisMatching(C, F, r, J, g, y) -> IsContr(BasisGlue(C, F, r, f, J, g, u, y))
+}
+
+pub def BasisSheaf[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)) -> Type1 {
+    Sigma(s: (f: A) -> IsSet(F(f)),
+    Sigma(id: (f: A) -> (j: ZIncl(C, f, f)) -> (x: F(f)) -> Path(F(f), r(f, f, j, x), x),
+    Sigma(composition: (f: A) -> (g: A) -> (b: A) -> (j: ZIncl(C, g, f)) -> (k: ZIncl(C, b, g)) -> (w: ZIncl(C, b, f)) ->
+        (x: F(f)) -> Path(F(b), r(g, b, k, r(f, g, j, x)), r(f, b, w, x)), BasisDescent(C, F, r))))
+}
+
+pub def basisDescent[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r)) -> BasisDescent(C, F, r) {
+    snd(snd(snd(S)))
+}
+
+pub opaque basisSeparated[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    f: A, J: Type, g: J -> A, u: (i: J) -> ZIncl(C, g(i), f), h: BasicCover(C, f, J, g), x: F(f), y: F(f),
+    e: (i: J) -> Path(F(g(i)), r(f, g(i), u(i), x), r(f, g(i), u(i), y))) -> Path(F(f), x, y) {
+    let t = fn (i: J) => r(f, g(i), u(i), y)
+    let p = fst(snd(snd(S)))
+    let m: BasisMatching(C, F, r, J, g, t) = fn i => fn j => {
+        let b = times(fst(C), g(i), g(j))
+        let l = zLeft(C, g(i), g(j))
+        let k = zRight(C, g(i), g(j))
+        let w: ZIncl(C, b, f) = fn z => fn v => u(i, z, l(z, v))
+        concat(p(f, g(i), b, u(i), l, w, y), r(g(j), b, k, t(j)), sym(p(f, g(j), b, u(j), k, w, y)))
+    }
+    let a = basisDescent(C, F, r, S, f, J, g, u, h, t, m)
+    let q = contrProp[BasisGlue(C, F, r, f, J, g, u, t)](a, (x, e), (y, fn i => refl))
+    path i => fst(q(i))
+}
+
+pub opaque basisEmpty[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    f: A, n: BelowOpen(C, zBasic(C, f), zBottom(C))) -> IsContr(F(f)) {
+    let g = fn (i: Empty) => f
+    let u: (i: Empty) -> ZIncl(C, g(i), f) = fn i => match i {}
+    let h: BasicCover(C, f, Empty, g) = fn x => fn p => zLeast(C, zFamily(C, Empty, g), x, n(x, p))
+    let c = basisDescent(C, F, r, S, f, Empty, g, u, h, fn i => match i {}, fn i => match i {})
+    let x = fst(fst(c));
+    (x, fn y => basisSeparated(C, F, r, S, f, Empty, g, u, h, x, y, fn i => match i {}))
+}
+
+pub opaque changeRestriction[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: BasisRestriction(C, F), e: (f: A) -> (g: A) -> (j: ZIncl(C, g, f)) -> (x: F(f)) ->
+        Path(F(g), r(f, g, j, x), s(f, g, j, x)), H: BasisSheaf(C, F, r)) -> BasisSheaf(C, F, s) {
+    transport(path t => BasisSheaf(C, F, fn f => fn g => fn j => fn x => e(f, g, j, x, t)), H)
+}

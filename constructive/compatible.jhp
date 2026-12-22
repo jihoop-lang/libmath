@@ -1,0 +1,72 @@
+import "../algebra/extensionideal.jhp" { ScaledLift, extensionIdeal }
+import "../algebra/module.jhp" { LinearMap, Module, scalar }
+import "../algebra/modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, modulePowerAdd }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/radical.jhp" { Radical, radicalProp, radicalWitness }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, plusNat }
+import "../data/slotbound.jhp" { SlotBound, uniformSlotBound }
+import "../data/slots.jhp" { Slot }
+import "../foundations/truncation.jhp" { Trunc, inc, truncRec }
+import "basiccover.jhp" { BasicCover, zPowerCover }
+
+// Test agreement on overlaps without fixing a presentation there.
+// If x represents g_i^k y_i, its image in T_j must agree with
+// g_i^k y_j after multiplying both sides by another power of g_i.
+pub def PowerMatching[A: Type, M: Type, J: Type, T: J -> Type](C: CommRing(A), V: Module(A, M, C),
+    W: (i: J) -> Module(A, T(i), C), r: (i: J) -> LinearMap[A, M, T(i)](C, V, W(i)), g: J -> A, y: (i: J) -> T(i))
+    -> Type {
+    let s = fn (i: J) => scalar[A, T(i)](C, W(i));
+    (i: J) -> (k: Nat) -> (x: M) -> Path(T(i), s(i, ringPower(C, g(i), k), y(i)), fst(fst(r(i)))(x)) ->
+        (j: J) -> Trunc(ModuleEqual[A, T(j)](C, W(j), g(i), fst(fst(r(j)))(x), s(j, ringPower(C, g(i), k), y(j))))
+}
+
+opaque extensionPower[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), n: Nat, T: Slot(n) -> Type,
+    W: (i: Slot(n)) -> Module(A, T(i), C), r: (i: Slot(n)) -> LinearMap[A, M, T(i)](C, V, W(i)),
+    g: Slot(n) -> A, y: (i: Slot(n)) -> T(i),
+    c: (i: Slot(n)) -> PowerClears[A, M, T(i)](C, W(i), g(i), fst(fst(r(i)))),
+    m: PowerMatching[A, M, Slot(n), T](C, V, W, r, g, y), i: Slot(n))
+    -> Radical(C, fn a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)), g(i)) {
+    let F = ScaledLift[A, M, Slot(n), T](C, V, W, r, y)
+    let P = fn (a: A) => Trunc(F(a))
+    let b = g(i)
+    let p = ringPower(C, b)
+    let R = Radical(C, P, b)
+    let prop = radicalProp(C, P, b)
+    let s = fn (j: Slot(n)) => scalar[A, T(j)](C, W(j))
+    let h = fn (j: Slot(n)) => modulePowerAdd[A, T(j)](C, W(j), b)
+    truncRec[ModuleFraction[A, M, T(i)](C, W(i), b, fst(fst(r(i))), y(i)), R](fn q => {
+        let k = fst(q)
+        let x = fst(snd(q))
+        let t = fn (j: Slot(n)) => fst(fst(r(j)))(x)
+        let u = fn (j: Slot(n)) => s(j, p(k), y(j))
+        let Q = fn (j: Slot(n)) => fn (l: Nat) => Path(T(j), s(j, p(l), t(j)), s(j, p(l), u(j)))
+        let z = uniformSlotBound(n, Q, fn j => fn l => fn a => fn e =>
+            path v => hcomp(T(j), s(j, p(a), e(v)), w => {
+                v = i0 => h(j, a, l, t(j), ~w)
+                v = i1 => h(j, a, l, u(j), ~w)
+            }), m(i, k, x, snd(snd(q))))
+        truncRec[SlotBound(n, Q), R](fn w => {
+            let l = fst(w)
+            let a = plusNat(l, k)
+            radicalWitness(C, P, b, a, inc(F(p(a)), (scalar[A, M](C, V, p(l), x), fn j =>
+                path v => hcomp(T(j), snd(w)(j, v), o => {
+                    v = i0 => snd(r(j))(p(l), x, ~o)
+                    v = i1 => h(j, l, k, y(j), ~o)
+                }))))
+        }, prop, z)
+    }, prop, c(i, y(i)))
+}
+
+// All local denominators can be replaced by a single power of f.
+// The empty cover is included, since its covering inequality says
+// that f is nilpotent.
+pub opaque finiteScaledLift[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), n: Nat, T: Slot(n) -> Type,
+    W: (i: Slot(n)) -> Module(A, T(i), C), r: (i: Slot(n)) -> LinearMap[A, M, T(i)](C, V, W(i)),
+    f: A, g: Slot(n) -> A, h: BasicCover(C, f, Slot(n), g), y: (i: Slot(n)) -> T(i),
+    c: (i: Slot(n)) -> PowerClears[A, M, T(i)](C, W(i), g(i), fst(fst(r(i)))),
+    m: PowerMatching[A, M, Slot(n), T](C, V, W, r, g, y))
+    -> Radical(C, fn a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)), f) {
+    zPowerCover(C, f, Slot(n), g, h, fn a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)),
+        extensionIdeal[A, M, Slot(n), T](C, V, W, r, y), extensionPower[A, M](C, V, n, T, W, r, g, y, c, m))
+}

@@ -415,6 +415,13 @@ induced by *any* strict map over $S$ between these localizations.
 localizations and their strict restriction. Run `jbuild test imports/pichart`
 with the registered combined budget of 48 million.
 
+The [sheaf condition on the basis](geometry.md#the-sheaf-condition-on-the-basis)
+now applies to $M=\pi_n(S)$ for every $n$. The [checked client](../tests/pisheaf.jhp)
+uses `tensorSheaf` at `piModule` to construct this quasi-coherent sheaf.
+Together with `piChart` this describes the values at all specified
+principal localizations. Run `jbuild test imports/pisheaf`. Descent for
+the entire simplicial ring requires further homotopy coherence.
+
 ## Resolved tensor products
 
 For R → A and R → B, [ResolvedTensor](../derived/resolved.jhp)

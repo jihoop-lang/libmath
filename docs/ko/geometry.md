@@ -125,6 +125,35 @@ $A[1/f]\to A[1/g]$과 호환됨을 증명합니다. 환의 분수에 항등 사�
 텐서곱 표현과의 동형이 제한 사상과 가환함을 보입니다.
 `jbuild test imports/chartmodule`로 확인하세요.
 
+### 기저에서의 층 조건
+
+[BasisSheaf](../../constructive/basissheaf.jhp)는 각 단면 타입이 집합이고,
+제한 사상이 항등과 합성을 보존하며, 일치하는 단면족을 붙이는 방법의
+타입이 축약 가능하다는 조건입니다. 임의의 작은 타입을 지표로 사용합니다.
+$D(g_i)$가 $D(f)$를 덮는다는 조건은 각 포함과 부등식
+$D(f)\leq\bigvee_i D(g_i)$로 표현합니다. 일치 여부는 $D(g_i g_j)$에서
+확인합니다.
+
+* [zStructureSheaf](../../constructive/structure.jhp)는 환 $A[1/f]$와 환 사상
+  `zRestrict`를 씁니다.
+* [tensorSheaf](../../constructive/associated.jhp)는 임의의 가군 $M$에 대해
+  $A[1/f]\otimes_A M$을 씁니다.
+* [chartDescent](../../constructive/sheaf.jhp)는 덮개의 각 원소와 교집합마다
+  독립적인 표현을 허용합니다.
+
+유일성을 보일 때는 두 단면을 같게 만드는 스칼라들의 아이디얼을 씁니다.
+존재성을 보일 때는 $(a y_i)_i$의 공통 원상이 존재하도록 하는
+[스칼라 $a$의 아이디얼](../../algebra/extensionideal.jhp)을 씁니다.
+유한 부분덮개에서 분모를 없애고 [교집합에서 얻은 지수들의 공통 상계](../../constructive/compatible.jhp)를
+구하면 각 $g_i$가 이 아이디얼의 근기에 속합니다. 덮개 부등식을 적용해
+$f$의 거듭제곱을 곱한 뒤 공통 원상을 얻고, 그 거듭제곱의 작용을 역으로
+돌립니다. [지수가 0인 일치 조건](../../constructive/moduleglue.jhp)을 쓰면
+부분덮개 밖의 단면도 복원됩니다. 유일성 덕분에 유한 부분덮개의 존재만
+알면 충분합니다. 점, 소 아이디얼, 대표를 고르는 선택 원리가 필요 없습니다.
+
+합이 1인 두 생성원의 덮개와 쌍대수의 $D(\epsilon)$ 위 빈 덮개는
+`jbuild test imports/chartsheaf`로 확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와

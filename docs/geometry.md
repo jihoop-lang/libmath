@@ -131,6 +131,35 @@ fractions the map induced by the identity agrees with `zRestrict`.
 The tensor isomorphisms commute with restriction by
 `chartComparisonNatural`. Run `jbuild test imports/chartmodule`.
 
+### The sheaf condition on the basis
+
+[BasisSheaf](../constructive/basissheaf.jhp) asks for sets, functorial
+restrictions and a contractible type of gluings for every matching
+family. The index type is any small type. The cover of $D(f)$ by
+$D(g_i)$ consists of inclusions and the inequality
+$D(f)\leq\bigvee_i D(g_i)$. Agreement is tested on $D(g_i g_j)$.
+
+* [zStructureSheaf](../constructive/structure.jhp) uses ordinary
+  $A[1/f]$ with the ring maps `zRestrict`.
+* [tensorSheaf](../constructive/associated.jhp) uses
+  $A[1/f]\otimes_A M$ for any module $M$.
+* [chartDescent](../constructive/sheaf.jhp) even allows independent
+  presentations of every member and every overlap.
+
+For uniqueness form the ideal of scalars equalizing two sections.
+For existence use the [ideal of scalars](../algebra/extensionideal.jhp)
+$a$ for which $(a y_i)_i$ has a common lift. On a finite subcover,
+clearing denominators and [bounding the overlap exponents](../constructive/compatible.jhp)
+put each $g_i$ in the radical of this ideal. The covering inequality
+then gives a lift after multiplying by a power of $f$, which acts
+invertibly. [Matching with exponent zero](../constructive/moduleglue.jhp)
+recovers the sections outside this subcover. Uniqueness lets the proof
+use mere existence of a finite subcover. No choice of points, prime
+ideals or representatives is required.
+
+Run `jbuild test imports/chartsheaf` for two generators with sum one
+and the empty cover of $D(\epsilon)$ in the dual numbers.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of

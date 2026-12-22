@@ -390,6 +390,13 @@ $S$ 위에서 두 국소화를 잇는 임의의 엄밀한 사상이 호모토피
 표준 국소화 두 개와 그 사이의 엄밀한 제한 사상도 대입합니다.
 `jbuild test imports/pichart`로 실행하며 등록된 전체 한도는 4,800만입니다.
 
+이제 모든 $n$에 대해 $M=\pi_n(S)$에
+[기저에서의 층 조건](geometry.md#기저에서의-층-조건)을 적용할 수 있습니다.
+[검사한 예제](../../tests/pisheaf.jhp)는 `piModule`에 `tensorSheaf`를
+적용하여 이 준연접층을 구성합니다. `piChart`와 함께 쓰면 주어진 모든
+기본 국소화에서의 값을 알 수 있습니다. `jbuild test imports/pisheaf`로
+확인하세요. 단체환 전체의 내림에는 고차 호모토피의 정합성이 더 필요합니다.
+
 ## 분해를 이용한 텐서곱
 
 R → A와 R → B에 대해 [ResolvedTensor](../../derived/resolved.jhp)는 단체

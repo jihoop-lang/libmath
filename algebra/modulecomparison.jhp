@@ -3,12 +3,12 @@ import "../data/nataddition.jhp" { plusNatComm }
 import "../foundations/cubical.jhp" { concat, sym }
 import "../foundations/equivalence.jhp" { BiInv, biInjective }
 import "../foundations/surjection.jhp" { FiberOf, Injective, fiberProp }
-import "../foundations/truncation.jhp" { truncRec }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
 import "away.jhp" { mapPowerUnit, ringPower }
 import "localring.jhp" { IsUnit }
 import "ringhom.jhp" { RingHom }
 import "group.jhp" { groupSet }
-import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "module.jhp" { LinearMap, Module, multiplyLinear, restrictScalars, scalar }
 import "modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects, raiseFraction, unitScalarInv }
 import "ring.jhp" { CommRing }
 
@@ -36,47 +36,76 @@ pub opaque cancelModulePower[A: Type, M: Type, N: Type](C: CommRing(A), V: Modul
         }))
 }
 
-// Injectivity uses fractions in the source and reflection in the
-// target. The target need not have a fraction presentation yet.
-pub opaque comparisonInjective[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), V: Module(A, M, C),
-    W: Module(A, N, C), T: Module(A, P, C), f: A, i: LinearMap[A, M, N](C, V, W),
+// Transfer reflection from M → P to N → P by clearing the same
+// power of f in both arguments. The final equalizing power may
+// belong to a different element t0.
+pub opaque fractionReflects[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), V: Module(A, M, C),
+    W: Module(A, N, C), T: Module(A, P, C), f: A, t0: A, i: LinearMap[A, M, N](C, V, W),
     l: LinearMap[A, N, P](C, W, T), d: InvertsAction[A, N](C, W, f),
     c: PowerClears[A, M, N](C, W, f, fst(fst(i))),
-    r: PowerReflects[A, M, P](C, V, f, fn x => fst(fst(l))(fst(fst(i))(x)))) -> Injective(N, P, fst(fst(l))) {
+    r: PowerReflects[A, M, P](C, V, t0, fn x => fst(fst(l))(fst(fst(i))(x))))
+    -> PowerReflects[A, N, P](C, W, t0, fst(fst(l))) {
     let F = ModuleFraction[A, M, N](C, W, f, fst(fst(i)))
     let s = scalar[A, N](C, W)
     let t = scalar[A, P](C, T)
     let g = fst(fst(i))
     let h = fst(fst(l))
     let pow = ringPower(C, f)
-    let set = groupSet(fst(fst(W)))
-    fn y => fn z => fn e => truncRec[F(y), Path(N, y, z)](fn u => truncRec[F(z), Path(N, y, z)](fn v => {
-        let n = fst(u)
-        let m = fst(v)
-        let b = plusNat(n, m)
-        let a = pow(b)
-        let x = fst(snd(u))
-        let w = fst(snd(v))
-        let X = scalar[A, M](C, V, pow(m), x)
-        let Y = scalar[A, M](C, V, pow(n), w)
-        let p = concat(path j => s(pow(plusNatComm(n, m, j)), y), g(X),
-            raiseFraction[A, M, N](C, V, W, f, i, y, m, n, x, snd(snd(u))))
-        let q = raiseFraction[A, M, N](C, V, W, f, i, z, n, m, w, snd(snd(v)))
-        let k = path j => hcomp(P, t(a, e(j)), o => {
-            j = i0 => snd(l)(a, y, ~o)
-            j = i1 => snd(l)(a, z, ~o)
-        })
-        let eq = path j => hcomp(P, k(j), o => {
-            j = i0 => h(p(o))
-            j = i1 => h(q(o))
-        })
-        let line = truncRec[ModuleEqual[A, M](C, V, f, X, Y), Path(N, g(X), g(Y))](
-            cancelModulePower[A, M, N](C, V, W, f, d, i, X, Y), set(g(X), g(Y)), r(X, Y, eq))
-        biInjective[N, N](s(a), d(b), y, z, path j => hcomp(N, line(j), o => {
-            j = i0 => p(~o)
-            j = i1 => q(~o)
-        }))
-    }, set(y, z), c(z)), set(y, z), c(y))
+    let E = ModuleEqual[A, N](C, W, t0)
+    fn y => fn z => fn e => {
+        let Q = Trunc(E(y, z))
+        let prop = truncIsProp(E(y, z))
+        truncRec[F(y), Q](fn u => truncRec[F(z), Q](fn v => {
+            let n = fst(u)
+            let m = fst(v)
+            let b = plusNat(n, m)
+            let a = pow(b)
+            let x = fst(snd(u))
+            let w = fst(snd(v))
+            let X = scalar[A, M](C, V, pow(m), x)
+            let Y = scalar[A, M](C, V, pow(n), w)
+            let p = concat(path j => s(pow(plusNatComm(n, m, j)), y), g(X),
+                raiseFraction[A, M, N](C, V, W, f, i, y, m, n, x, snd(snd(u))))
+            let q = raiseFraction[A, M, N](C, V, W, f, i, z, n, m, w, snd(snd(v)))
+            let k = path j => hcomp(P, t(a, e(j)), o => {
+                j = i0 => snd(l)(a, y, ~o)
+                j = i1 => snd(l)(a, z, ~o)
+            })
+            let eq = path j => hcomp(P, k(j), o => {
+                j = i0 => h(p(o))
+                j = i1 => h(q(o))
+            })
+            truncRec[ModuleEqual[A, M](C, V, t0, X, Y), Q](fn t => {
+                let c0 = ringPower(C, t0, fst(t))
+                let line = path j => hcomp(N, g(snd(t)(j)), o => {
+                    j = i0 => snd(i)(c0, X, o)
+                    j = i1 => snd(i)(c0, Y, o)
+                })
+                let uv = path j => hcomp(N, line(j), o => {
+                    j = i0 => s(c0, p(~o))
+                    j = i1 => s(c0, q(~o))
+                })
+                let comm = snd(multiplyLinear[A, N](C, W, c0))(a)
+                inc(E(y, z), (fst(t), biInjective[N, N](s(a), d(b), s(c0, y), s(c0, z),
+                    path j => hcomp(N, uv(j), o => {
+                        j = i0 => comm(y, o)
+                        j = i1 => comm(z, o)
+                    }))))
+            }, prop, r(X, Y, eq))
+        }, prop, c(z)), prop, c(y))
+    }
+}
+
+// For the same denominator the equalizing power cancels.
+pub opaque comparisonInjective[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), V: Module(A, M, C),
+    W: Module(A, N, C), T: Module(A, P, C), f: A, i: LinearMap[A, M, N](C, V, W),
+    l: LinearMap[A, N, P](C, W, T), d: InvertsAction[A, N](C, W, f),
+    c: PowerClears[A, M, N](C, W, f, fst(fst(i))),
+    r: PowerReflects[A, M, P](C, V, f, fn x => fst(fst(l))(fst(fst(i))(x)))) -> Injective(N, P, fst(fst(l))) {
+    let q = fractionReflects[A, M, N, P](C, V, W, T, f, f, i, l, d, c, r)
+    fn y => fn z => fn e => truncRec[ModuleEqual[A, N](C, W, f, y, z), Path(N, y, z)](fn p =>
+        biInjective[N, N](scalar[A, N](C, W, ringPower(C, f, fst(p))), d(fst(p)), y, z, snd(p)),
+        groupSet(fst(fst(W)), y, z), q(y, z, e))
 }
 
 pub opaque moduleComparison[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), V: Module(A, M, C),
