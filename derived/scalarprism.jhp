@@ -1,0 +1,106 @@
+import "../algebra/group.jhp" { invMul }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/ring.jhp" { additive, ringZero, times, timesZero }
+import "../algebra/ringhom.jhp" { addHom, mapMul }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhp" { concat, sym }
+import "clamp.jhp" { clampNatural, clampOp }
+import "cycles.jhp" { PiCycle }
+import "faceofrepeat.jhp" { RepeatRule, adjacentFace, boundaryCut, boundaryFirst, repeatFaceRule }
+import "interval.jhp" { Cut, insideCut, lowCut, onCuts }
+import "omission.jhp" { omitCuts, omitOp }
+import "prismface.jhp" { cycleThroughZero }
+import "prismrows.jhp" { RowPattern }
+import "simplex.jhp" { SimplexOp, degeneracyOp, simplexCompose, simplexExt, simplexId }
+import "simplicial.jhp" { SimplicialRing, act, actCompose }
+
+// Vary the scalar through the represented simplex while keeping the
+// cycle fixed. Subtract the initial product so the first row vanishes.
+pub def scalarProductAt[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: X(n),
+    m: Nat, f: SimplexOp(n, m), u: Cut(Slot(m))) -> X(m) {
+    let a = act[X](S, n, m)
+    times(fst(fst(S)(m)), fst(a(clampOp(n, m, f, u)))(b), fst(a(f))(x))
+}
+
+pub def scalarChange[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: X(n),
+    m: Nat, f: SimplexOp(n, m), u: Cut(Slot(m))) -> X(m) {
+    let h = scalarProductAt[X](S, n, b, x, m, f)
+    difference(additive(fst(fst(S)(m))), h(lowCut(Slot(m))), h(u))
+}
+
+pub opaque scalarProductNatural[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: X(n),
+    m: Nat, k: Nat, f: SimplexOp(n, m), g: SimplexOp(m, k), u: Cut(Slot(m))) -> Path(X(k),
+        fst(act[X](S, m, k, g))(scalarProductAt[X](S, n, b, x, m, f, u)),
+        scalarProductAt[X](S, n, b, x, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u))) {
+    let a = act[X](S, n, m)
+    let w = clampOp(n, m, f, u)
+    let r = clampNatural(n, m, k, f, g, u)
+    let p = concat(actCompose[X](S, n, m, k, w, g, b), fst(act[X](S, n, k, r(i1)))(b),
+        path i => fst(act[X](S, n, k, r(i)))(b))
+    let q = actCompose[X](S, n, m, k, f, g, x)
+    concat(mapMul[X(m), X(k)](fst(S)(m), fst(S)(k), act[X](S, m, k, g), fst(a(w))(b), fst(a(f))(x)),
+        times(fst(fst(S)(k)), p(i1), q(i1)), path i => times(fst(fst(S)(k)), p(i), q(i)))
+}
+
+pub opaque scalarChangeNatural[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: X(n),
+    m: Nat, k: Nat, f: SimplexOp(n, m), g: SimplexOp(m, k), u: Cut(Slot(m))) -> Path(X(k),
+        fst(act[X](S, m, k, g))(scalarChange[X](S, n, b, x, m, f, u)),
+        scalarChange[X](S, n, b, x, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u))) {
+    let C = fst(S)(m)
+    let D = fst(S)(k)
+    let G = additive(fst(D))
+    let h = addHom[X(m), X(k)](C, D, act[X](S, m, k, g))
+    let t = scalarProductAt[X](S, n, b, x, m, f)
+    let w = lowCut(Slot(m))
+    let p = scalarProductNatural[X](S, n, b, x, m, k, f, g)
+    concat(mapDifference[X(m), X(k)](additive(fst(C)), G, h, t(w), t(u)),
+        difference(G, p(w, i1), p(u, i1)), path i => difference(G, p(w, i), p(u, i)))
+}
+
+opaque scalarRepeat[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n),
+    a: Bool, f: SimplexOp(n, n), u: Cut(Slot(n)), v: Cut(Slot(n))) -> RepeatRule(n, a, fst(f), u, v) ->
+    Path(X(n), scalarChange[X](S, n, b, fst(fst(x)), n, f, u),
+        if a { scalarChange[X](S, n, b, fst(fst(x)), n, simplexId(n), v) } else { ringZero(fst(fst(S)(n))) }) {
+    let t = fst(fst(x))
+    let R = fst(fst(S)(n))
+    let G = additive(R)
+    let z = ringZero(R)
+    if a { fn p => {
+        let e = simplexExt(n, n, f, simplexId(n), fn i => path j => fst(p)(j, i))
+        path j => scalarChange[X](S, n, b, t, n, e(j), snd(p)(j))
+    } } else { fn p => {
+        let q = cycleThroughZero[X](S, n, x, f, p)
+        let h = fn (c: Cut(Slot(n))) => {
+            let w = fst(act[X](S, n, n, clampOp(n, n, f, c)))(b)
+            concat(path j => times(R, w, q(j)), z, timesZero(R, w))
+        }
+        concat(path j => difference(G, h(lowCut(Slot(n)), j), h(u, j)), z, invMul(G, z))
+    } }
+}
+
+pub def scalarTerm[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n), i: Slot(suc(n))) ->
+    X(suc(n)) {
+    scalarChange[X](S, n, b, fst(fst(x)), suc(n), degeneracyOp(n, i), insideCut(Slot(suc(n)), i))
+}
+
+pub opaque scalarRows[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n)) ->
+    RowPattern[X](S, n, scalarTerm[X](S, n, b, x), fn j =>
+        scalarChange[X](S, n, b, fst(fst(x)), n, simplexId(n), boundaryCut(n, j))) {
+    let a = fst(fst(x))
+    let r = simplexId(n)
+    let G = additive(fst(fst(S)(n)));
+    (fn j => match j {
+        firstSlot => concat(sym(invMul(G, scalarProductAt[X](S, n, b, a, n, r, lowCut(Slot(n))))),
+            scalarChange[X](S, n, b, a, n, r, boundaryFirst(n, i0)),
+            path k => scalarChange[X](S, n, b, a, n, r, boundaryFirst(n, ~k)))
+        laterSlot(_) => refl
+    }, fn i => fn j => {
+        let f = degeneracyOp(n, i)
+        let g = omitOp(n, j)
+        let p = scalarRepeat[X](S, n, b, x, adjacentFace(n, i, j), simplexCompose(n, suc(n), n, f, g),
+            omitCuts(n, j, i), boundaryCut(n, j), repeatFaceRule(n, i, j))
+        concat(scalarChangeNatural[X](S, n, b, a, suc(n), n, f, g, insideCut(Slot(suc(n)), i)), p(i1), p)
+    })
+}

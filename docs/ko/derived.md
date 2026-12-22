@@ -340,6 +340,26 @@ def sectionsOf(P: AffinePresentation, U: Open(schemeSpace(classicalAffine(P))))
 다룹니다. 약한 동치에 관해 국소화한 범주를 구성하거나 유도 스킴의 일반적인 내림을
 증명하지는 않습니다.
 
+### 단체를 순환에 곱하기
+
+$b\in S_n$의 낮은 꼭짓점이 나타내는 류를 $\tau_n(b)$라고 씁니다.
+[이 사상](../../derived/simplexclass.jhp)은 모든 단체 연산자와 호환됩니다.
+무어 순환 $x$에 대해 $bx$도 순환이고,
+[simplexAction](../../derived/simplexaction.jhp)은
+$[bx]=\tau_n(b)\cdot[x]$를 증명합니다. 따라서 단체 위에서 값이 변하는
+분모도 사용할 수 있습니다.
+
+증명에서는 단체 연산자의 각 절단과 매개변수 $u$의
+[최솟값](../../derived/clamp.jhp)을 취합니다. $u$가 최소 절단에서 최대
+절단까지 움직이면 낮은 꼭짓점에 고정된 상수 단체와 원래 단체가 이어집니다.
+여기에 $x$의 해당 퇴화 단체를 곱해
+[정규화된 프리즘](../../derived/scalarboundary.jhp)을 만듭니다. 마지막 면은
+$bx$에서 상수 단체와 $x$의 곱을 뺀 값입니다.
+
+$A\oplus M[1]$에서 스칼라 성분이 $a$인 변은 모두 $\pi_1=M$에
+$x\mapsto ax$로 작용합니다. 가군 성분을 임의로 두고 $a=1$인
+[예제](../../tests/simplexaction.jhp)는 `jbuild test imports/simplexaction`으로 확인합니다.
+
 ### 모든 호모토피 가군의 국소화
 
 단체 가환환 $S$의 임의의 꼭짓점 $a$를 고르고 각 차수에서 $a$의 상수 단체를

@@ -1,0 +1,32 @@
+import "../data/nat.jhp" { Nat, zero }
+import "../data/slots.jhp" { Slot }
+import "cutmin.jhp" { cutMin, cutMinMonotone, mapCutMin }
+import "discrete.jhp" { lowVertex }
+import "interval.jhp" { Cut, highCut, lowCut, onCuts }
+import "maps.jhp" { degenerateOp }
+import "simplex.jhp" { SimplexOp, simplexCompose, simplexExt }
+
+// A contraction of the represented simplex. Only internal cuts are
+// clamped, since endpoint values of all simplex operators are fixed.
+pub def clampOp(n: Nat, m: Nat, f: SimplexOp(n, m), u: Cut(Slot(m))) -> SimplexOp(n, m) {
+    (fn i => cutMin(m, u, fst(f)(i)), fn i => fn j => fn p =>
+        cutMinMonotone(m, u, fst(f)(i), fst(f)(j), snd(f)(i, j, p)))
+}
+
+pub opaque clampLow(n: Nat, m: Nat, f: SimplexOp(n, m)) ->
+    Path(SimplexOp(n, m), clampOp(n, m, f, lowCut(Slot(m))), simplexCompose(n, zero, m, lowVertex(n), degenerateOp(m))) {
+    simplexExt(n, m, clampOp(n, m, f, lowCut(Slot(m))), simplexCompose(n, zero, m, lowVertex(n), degenerateOp(m)), fn i => refl)
+}
+
+pub opaque clampHigh(n: Nat, m: Nat, f: SimplexOp(n, m)) ->
+    Path(SimplexOp(n, m), clampOp(n, m, f, highCut(Slot(m))), f) {
+    simplexExt(n, m, clampOp(n, m, f, highCut(Slot(m))), f, fn i => refl)
+}
+
+pub opaque clampNatural(n: Nat, m: Nat, k: Nat, f: SimplexOp(n, m), g: SimplexOp(m, k), u: Cut(Slot(m))) ->
+    Path(SimplexOp(n, k), simplexCompose(n, m, k, clampOp(n, m, f, u), g),
+        clampOp(n, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u))) {
+    simplexExt(n, k, simplexCompose(n, m, k, clampOp(n, m, f, u), g),
+        clampOp(n, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u)),
+        fn i => mapCutMin(m, k, g, u, fst(f)(i)))
+}

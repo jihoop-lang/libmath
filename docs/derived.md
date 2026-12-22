@@ -360,6 +360,26 @@ is outside the scope of this record. The library works with strict
 presentations. It does not construct the category localized at weak
 equivalences or prove general descent for derived schemes.
 
+### Multiplying a cycle by a simplex
+
+For any $b\in S_n$, let $\tau_n(b)$ be the class of its low vertex.
+The [component map](../derived/simplexclass.jhp) commutes with every
+simplicial operator. For a Moore cycle $x$, the product $bx$ is a cycle
+and [simplexAction](../derived/simplexaction.jhp) proves
+$[bx]=\tau_n(b)\cdot[x]$. In particular a denominator can vary across
+the simplex.
+
+The proof [clamps each cut](../derived/clamp.jhp) of a simplex operator
+at a parameter $u$ by taking its minimum with $u$. As $u$ runs from
+the least to the greatest cut, this joins the constant low vertex to
+the original simplex. Multiplication by the corresponding degeneracies
+of $x$ gives a [normalized prism](../derived/scalarboundary.jhp) whose
+last face is $bx$ minus the constant vertex times $x$.
+
+In $A\oplus M[1]$ any edge with scalar component $a$ acts by $x\mapsto ax$
+on $\pi_1=M$. Run [the unit edge test](../tests/simplexaction.jhp) with
+`jbuild test imports/simplexaction`. The module coordinate is arbitrary.
+
 ### Localizing every homotopy module
 
 Let $a$ be any vertex of a simplicial commutative ring $S$, and $T$
