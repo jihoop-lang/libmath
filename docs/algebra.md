@@ -342,6 +342,26 @@ In [𝔽₂](../algebra/f2.jhp) zero is `false`, one is `true`, addition is XOR
 and multiplication is AND. Passing `false` in place of `true` in
 `oneOverOne` fails because `trueNonzero` proves the wrong proposition.
 
+## Tensor products of commutative algebras
+
+For ring maps $R\to A$ and $R\to B$, [AlgebraTensor](../algebra/tensorring.jhp)
+is the scalar extension of the underlying $R$-module of $A$ to $B$.
+The [module of linear maps](../algebra/hommodule.jhp) lets us
+[extend multiplication in both variables](../algebra/extendbilinear.jhp).
+The equation $(1\otimes a)(1\otimes a')=1\otimes(aa')$ computes on
+generators. Bilinearity then determines the product on the whole module.
+
+Use `tensorRing`, `tensorLeft` and `tensorRight` for the ring and its
+two structure maps. The [universal property](../algebra/generatedpushout.jhp)
+in `tensorPushout` gives the map into any other commuting square,
+both triangle laws and uniqueness. For arguments using only this
+property, `ringTensors` supplies a [choice of tensor products](../algebra/pushout.jhp)
+over a fixed base. No axiom of choice is needed.
+
+The [examples](../tests/tensorring.jhp) include the two distinct points of
+$\operatorname{Spec}(\mathbf F_2\times\mathbf F_2)$. Their fiber product
+has the zero ring as its coordinate ring. Run `jbuild test imports/tensorring`.
+
 ## From loops to a bit
 
 [parity.jhp](../algebra/parity.jhp) defines the homomorphism

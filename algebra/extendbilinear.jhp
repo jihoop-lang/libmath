@@ -1,0 +1,50 @@
+import "bilinear.jhp" { BilinearMap }
+import "extension.jhp" { ScalarExtension, extensionExt, extensionLift, extensionModule }
+import "group.jhp" { mul }
+import "hommodule.jhp" { curryLinear, homModule, uncurryLinear }
+import "linear.jhp" { composeLinear }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+
+// Extension of a map is linear in the map being extended.
+pub def extendOperator[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), D: CommRing(B),
+    k: RingHom(A, B, C, D), V: Module(A, M, C), W: Module(B, N, D)) -> {
+    let T = restrictScalars[A, B, N](C, D, k, W)
+    let X = ScalarExtension[A, B, M](C, D, k, V)
+    let U = extensionModule[A, B, M](C, D, k, V)
+    let H = LinearMap[B, X, N](D, U, W)
+    LinearMap[A, LinearMap[A, M, N](C, V, T), H](C, homModule[A, M, N](C, V, T),
+        restrictScalars[A, B, H](C, D, k, homModule[B, X, N](D, U, W)))
+} {
+    let T = restrictScalars[A, B, N](C, D, k, W)
+    let X = ScalarExtension[A, B, M](C, D, k, V)
+    let U = extensionModule[A, B, M](C, D, k, V)
+    let L = homModule[A, M, N](C, V, T)
+    let H = homModule[B, X, N](D, U, W)
+    let h = extensionLift[A, B, M, N](C, D, k, V, W)
+    let e = extensionExt[A, B, M, N](C, D, k, V, W);
+    ((h, fn f => fn g => e(h(mul(fst(fst(L)), f, g)), mul(fst(fst(H)), h(f), h(g)), fn x => refl)),
+        fn a => fn f => e(h(scalar[A, LinearMap[A, M, N](C, V, T)](C, L, a, f)),
+            scalar[B, LinearMap[B, X, N](D, U, W)](D, H, fst(k)(a), h(f)), fn x => refl))
+}
+
+// Extend in each variable. Evaluation on the two generators computes
+// definitionally, even when the generating modules have relations.
+pub def extendBilinear[A: Type, B: Type, L: Type, M: Type, N: Type](C: CommRing(A), D: CommRing(B),
+    k: RingHom(A, B, C, D), U: Module(A, L, C), V: Module(A, M, C), W: Module(B, N, D),
+    f: BilinearMap[A, L, M, N](C, U, V, restrictScalars[A, B, N](C, D, k, W))) ->
+    BilinearMap[B, ScalarExtension[A, B, L](C, D, k, U), ScalarExtension[A, B, M](C, D, k, V), N](D,
+        extensionModule[A, B, L](C, D, k, U), extensionModule[A, B, M](C, D, k, V), W) {
+    let T = restrictScalars[A, B, N](C, D, k, W)
+    let X = ScalarExtension[A, B, M](C, D, k, V)
+    let Y = ScalarExtension[A, B, L](C, D, k, U)
+    let E = extensionModule[A, B, M](C, D, k, V)
+    let H = LinearMap[B, X, N](D, E, W)
+    let Z = homModule[B, X, N](D, E, W)
+    let h = composeLinear[A, L, LinearMap[A, M, N](C, V, T), H](C, U, homModule[A, M, N](C, V, T),
+        restrictScalars[A, B, H](C, D, k, Z), curryLinear[A, L, M, N](C, U, V, T, f),
+        extendOperator[A, B, M, N](C, D, k, V, W))
+    uncurryLinear[B, Y, X, N](D, extensionModule[A, B, L](C, D, k, U), E, W,
+        extensionLift[A, B, L, H](C, D, k, U, Z, h))
+}

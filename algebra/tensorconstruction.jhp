@@ -1,0 +1,55 @@
+import "algebramodule.jhp" { algebraModule, algebraProduct }
+import "bilinear.jhp" { BilinearMap }
+import "extendbilinear.jhp" { extendBilinear }
+import "extension.jhp" { ScalarExtension, extensionExt, extensionModule, extensionUnit, extensionUniversal }
+import "generatedpushout.jhp" { generatedTensor }
+import "pushout.jhp" { RingTensorProducts, RingTensorOn }
+import "generatedring.jhp" { LinearGenerators }
+import "module.jhp" { Module, restrictScalars }
+import "postbilinear.jhp" { postBilinear }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+
+pub def extensionGenerators[R: Type, B: Type, M: Type](K: CommRing(R), D: CommRing(B), k: RingHom(R, B, K, D),
+    U: Module(R, M, K)) -> LinearGenerators[B, M, ScalarExtension[R, B, M](K, D, k, U)](D,
+        extensionModule[R, B, M](K, D, k, U), fst(fst(extensionUnit[R, B, M](K, D, k, U)))) {
+    fn Y => fn V => fn f => fn g => fn p => fn t => path i =>
+        fst(fst(extensionExt[R, B, M, Y](K, D, k, U, V, f, g, p, i)))(t)
+}
+
+// The underlying B-module is the existing scalar extension. Its
+// multiplication is determined by (1 ⊗ x)(1 ⊗ y) = 1 ⊗ (xy).
+pub def AlgebraTensor[R: Type, A: Type, B: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D)) -> Type {
+    ScalarExtension[R, B, A](K, D, k, algebraModule[R, A](K, C, h))
+}
+
+pub def tensorMultiply[R: Type, A: Type, B: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D)) -> {
+    let X = AlgebraTensor[R, A, B](K, C, D, h, k)
+    let W = extensionModule[R, B, A](K, D, k, algebraModule[R, A](K, C, h))
+    BilinearMap[B, X, X, X](D, W, W, W)
+} {
+    let U = algebraModule[R, A](K, C, h)
+    let X = AlgebraTensor[R, A, B](K, C, D, h, k)
+    let W = extensionModule[R, B, A](K, D, k, U)
+    let f = postBilinear[R, A, A, A, X](K, U, U, U, restrictScalars[R, B, X](K, D, k, W),
+        algebraProduct[R, A](K, C, h), extensionUnit[R, B, A](K, D, k, U))
+    extendBilinear[R, B, A, A, X](K, D, k, U, U, W, f)
+}
+
+pub def algebraTensor[R: Type, A: Type, B: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D)) ->
+    RingTensorOn[R, A, B, AlgebraTensor[R, A, B](K, C, D, h, k)](K, C, D, h, k) {
+    let U = algebraModule[R, A](K, C, h)
+    let X = AlgebraTensor[R, A, B](K, C, D, h, k)
+    generatedTensor[R, A, B, X](K, C, D, h, k, extensionModule[R, B, A](K, D, k, U),
+        extensionUnit[R, B, A](K, D, k, U), extensionGenerators[R, B, A](K, D, k, U),
+        tensorMultiply[R, A, B](K, C, D, h, k), fn x => fn y => refl, extensionUniversal[R, B, A](K, D, k, U))
+}
+
+// Keep the presentation abstract when passing through many functors.
+pub opaque ringTensors[R: Type](K: CommRing(R)) -> RingTensorProducts[R](K) {
+    fn A => fn B => fn C => fn D => fn h => fn k =>
+        (AlgebraTensor[R, A, B](K, C, D, h, k), algebraTensor[R, A, B](K, C, D, h, k))
+}
