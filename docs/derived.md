@@ -562,6 +562,30 @@ Check the [canonical sheaf](../tests/pibasis.jhp), the
 [equality of sections and scalar actions](../tests/piopennatural.jhp)
 with `jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`.
 
+### Pullback and weak equivalences
+
+Let $h:S\to T$ be a simplicial ring map. Take $f\in\pi_0(S)$ and
+$g\in\pi_0(T)$ with $D(g)\subseteq D(\pi_0(h)(f))$.
+[Basic pullback](../derived/basicpull.jhp) gives a simplicial ring map
+between the corresponding localizations. Its square with the two
+localization maps commutes. Over the identity it agrees with
+[restriction](../derived/pullidentity.jhp). For two successive maps,
+[overCompose](../derived/overlaws.jhp) constructs the required inclusion
+and [basicPullCompose](../derived/pullcomposition.jhp) proves equality
+of the composite with the direct pullback.
+
+Take the full inverse image, so $g=\pi_0(h)(f)$. If $\pi_n(h)$ is an
+equivalence then the localized map is an equivalence in degree $n$.
+The [proof](../derived/weakpower.jhp) compares fractions across the
+commuting square, allowing the scalar ring to change. Applied in every
+degree, this shows that [weak equivalences](../derived/weakopen.jhp)
+are preserved. For a smaller subopen the map may further localize
+the target, so the same conclusion need not hold.
+
+Check the [pullback laws](../tests/basicpull.jhp) and the
+[weak equivalence on the actual localizations](../tests/weakopen.jhp)
+with `jbuild test imports/basicpull imports/weakopen`.
+
 ## Resolved tensor products
 
 For the functorial construction on arbitrary algebras see

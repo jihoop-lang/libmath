@@ -539,6 +539,29 @@ $\pi_n(S)$에 [대응하는 가군 층](geometry.md#가군-표현-사이의-제�
 `jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`로
 확인할 수 있습니다.
 
+### 당김과 약한 동치
+
+단체환 사상 $h:S\to T$와 두 원소 $f\in\pi_0(S)$, $g\in\pi_0(T)$가
+$D(g)\subseteq D(\pi_0(h)(f))$를 만족한다고 합시다.
+[기본 열린집합의 당김](../../derived/basicpull.jhp)은 두 국소화 사이의
+단체환 사상을 줍니다. 이 사상과 양쪽의 국소화 사상이 이루는 사각형은
+가환합니다. 항등 사상을 따라 당기면 기존의
+[제한 사상](../../derived/pullidentity.jhp)과 일치합니다. 두 사상을 연달아
+적용할 때는 [overCompose](../../derived/overlaws.jhp)가 필요한 포함 관계를
+만들고, [basicPullCompose](../../derived/pullcomposition.jhp)가 두 번 당긴 결과와
+합성 사상을 따라 한 번에 당긴 결과가 같음을 증명합니다.
+
+역상 전체를 택해 $g=\pi_0(h)(f)$라 둡시다. $\pi_n(h)$가 동치이면
+국소화한 사상도 $n$차에서 동치입니다. [증명](../../derived/weakpower.jhp)에서는
+계수환이 달라지는 경우까지 포함해 가환 사각형 양쪽의 분수를 비교합니다.
+모든 차수에 적용하면 [약한 동치](../../derived/weakopen.jhp)가 보존됩니다.
+더 작은 열린집합을 택하면 공역에 국소화가 한 번 더 일어날 수 있으므로
+일반적으로 이 결론을 내릴 수 없습니다.
+
+[당김의 법칙](../../tests/basicpull.jhp)과
+[실제 국소화 사이의 약한 동치](../../tests/weakopen.jhp)를
+`jbuild test imports/basicpull imports/weakopen`으로 확인할 수 있습니다.
+
 ## 분해를 이용한 텐서곱
 
 임의의 대수에서 시작하는 함자적 구성은 [단체 다항식 대수](resolution.md)를 보세요.
