@@ -63,3 +63,12 @@ a constant base. For ordinary algebras use `freeAugmentationWeak`.
 By naturality and two out of three, [resolveWeak](../resolution/invariance.jhp)
 shows that `resolveMap` preserves and reflects weak equivalences.
 Run `jbuild test imports/freeweak` for [both forms of input](../tests/freeweak.jhp).
+
+## Strict pushouts
+
+[tensorDiagram](../tensor/diagram.jhp) assembles a choice of ring
+pushout in each degree of a simplicial span. The base may also vary
+with the degree. [diagramPushout](../tensor/universal.jhp) proves its
+universal property for strict simplicial maps. [tensorHom](../tensor/change.jhp)
+acts on maps of spans. These results concern strict pushouts. Invariance
+of a derived tensor product under weak equivalences is a separate question.

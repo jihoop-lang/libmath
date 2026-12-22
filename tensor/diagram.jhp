@@ -1,0 +1,90 @@
+import "../algebra/pushout.jhp" { RingTensorProducts }
+import "../category/ringcategory.jhp" { RingObject }
+import "../data/nat.jhp" { Nat }
+import "../derived/simplex.jhp" { SimplexOp, simplexCompose, simplexId }
+import "../derived/simplicial.jhp" {
+    AffinePresentation, SimplicialHom, SimplicialRing, act, actCompose, actId, makeSimplicialHom, makeSimplicialRing,
+    simplicialNatural
+}
+import "arrow.jhp" { RingSpanMap, tensorArrow, tensorMap, tensorMapCompose, tensorMapId }
+import "span.jhp" { RingSpan, SpanTensor, solveSpan, tensorInl, tensorInr }
+
+pub def DiagramMap(A: AffinePresentation, B: AffinePresentation) -> Type {
+    SimplicialHom[fst(A), fst(B)](snd(A), snd(B))
+}
+
+pub def atDegree(A: AffinePresentation, n: Nat) -> RingObject { (fst(A)(n), fst(snd(A))(n)) }
+
+pub def SimplicialSpan : Type1 {
+    Sigma(R: AffinePresentation, Sigma(A: AffinePresentation, Sigma(B: AffinePresentation,
+        Sigma(h: DiagramMap(R, A), DiagramMap(R, B)))))
+}
+
+pub def simplicialSpan[R: Nat -> Type, A: Nat -> Type, B: Nat -> Type](
+    K: SimplicialRing(R), C: SimplicialRing(A), D: SimplicialRing(B),
+    h: SimplicialHom[R, A](K, C), k: SimplicialHom[R, B](K, D)) -> SimplicialSpan {
+    ((R, K), ((A, C), ((B, D), (h, k))))
+}
+
+pub def diagramA(S: SimplicialSpan) -> AffinePresentation { fst(snd(S)) }
+pub def diagramB(S: SimplicialSpan) -> AffinePresentation { fst(snd(snd(S))) }
+pub def diagramLegA(S: SimplicialSpan) -> DiagramMap(fst(S), diagramA(S)) { fst(snd(snd(snd(S)))) }
+pub def diagramLegB(S: SimplicialSpan) -> DiagramMap(fst(S), diagramB(S)) { snd(snd(snd(snd(S)))) }
+
+pub def degreeSpan(S: SimplicialSpan, n: Nat) -> RingSpan {
+    (atDegree(fst(S), n), (atDegree(diagramA(S), n), (atDegree(diagramB(S), n),
+        (fst(diagramLegA(S))(n), fst(diagramLegB(S))(n)))))
+}
+
+pub def spanAction(S: SimplicialSpan, n: Nat, m: Nat, r: SimplexOp(n, m)) ->
+    RingSpanMap(degreeSpan(S, n), degreeSpan(S, m)) {
+    let R = fst(S)
+    let A = diagramA(S)
+    let B = diagramB(S);
+    (act[fst(A)](snd(A), n, m, r), (act[fst(B)](snd(B), n, m, r), (act[fst(R)](snd(R), n, m, r),
+        (fn x => path i => simplicialNatural[fst(R), fst(A)](snd(R), snd(A), diagramLegA(S), n, m, r, x, ~i),
+         fn x => path i => simplicialNatural[fst(R), fst(B)](snd(R), snd(B), diagramLegB(S), n, m, r, x, ~i)))))
+}
+
+// The presentation of each pushout can be chosen independently.
+pub def DegreeTensors(S: SimplicialSpan) -> Type1 { (n: Nat) -> SpanTensor(degreeSpan(S, n)) }
+
+pub def chooseTensors(S: SimplicialSpan, t: (R: RingObject) -> RingTensorProducts[fst(R)](snd(R))) -> DegreeTensors(S) {
+    fn n => solveSpan(degreeSpan(S, n), t(atDegree(fst(S), n)))
+}
+
+pub def TensorFamily(S: SimplicialSpan, P: DegreeTensors(S), n: Nat) -> Type { fst(P(n)) }
+
+pub def tensorDiagram(S: SimplicialSpan, P: DegreeTensors(S)) -> SimplicialRing(TensorFamily(S, P)) {
+    let F = degreeSpan(S)
+    let h = spanAction(S)
+    let A = diagramA(S)
+    let B = diagramB(S)
+    makeSimplicialRing[TensorFamily(S, P)](fn n => fst(snd(P(n))),
+        fn n => fn m => fn r => tensorMap(F(n), F(m), P(n), P(m), h(n, m, r)),
+        fn n => tensorMapId(F(n), P(n), h(n, n, simplexId(n)), actId[fst(A)](snd(A), n), actId[fst(B)](snd(B), n)),
+        fn n => fn m => fn k => fn r => fn s =>
+            tensorMapCompose(F(n), F(m), F(k), P(n), P(m), P(k), h(n, m, r), h(m, k, s),
+                h(n, k, simplexCompose(n, m, k, r, s)), actCompose[fst(A)](snd(A), n, m, k, r, s),
+                actCompose[fst(B)](snd(B), n, m, k, r, s)))
+}
+
+pub def tensorPresentation(S: SimplicialSpan, P: DegreeTensors(S)) -> AffinePresentation {
+    (TensorFamily(S, P), tensorDiagram(S, P))
+}
+
+pub def tensorLegA(S: SimplicialSpan, P: DegreeTensors(S)) -> DiagramMap(diagramA(S), tensorPresentation(S, P)) {
+    let A = diagramA(S)
+    let F = degreeSpan(S)
+    makeSimplicialHom[fst(A), TensorFamily(S, P)](snd(A), tensorDiagram(S, P), fn n => tensorInl(F(n), P(n)),
+        fn n => fn m => fn r => fn x => path i =>
+            fst(snd(tensorArrow(F(n), F(m), P(n), P(m), spanAction(S, n, m, r))))(x, ~i))
+}
+
+pub def tensorLegB(S: SimplicialSpan, P: DegreeTensors(S)) -> DiagramMap(diagramB(S), tensorPresentation(S, P)) {
+    let B = diagramB(S)
+    let F = degreeSpan(S)
+    makeSimplicialHom[fst(B), TensorFamily(S, P)](snd(B), tensorDiagram(S, P), fn n => tensorInr(F(n), P(n)),
+        fn n => fn m => fn r => fn x => path i =>
+            snd(snd(tensorArrow(F(n), F(m), P(n), P(m), spanAction(S, n, m, r))))(x, ~i))
+}

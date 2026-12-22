@@ -62,3 +62,11 @@ $x$를 $[x]$로 보냅니다. 변수에 임의의 값을 배정하면 자유대�
 `resolveMap`으로 얻은 사상이 약동치임을 증명합니다.
 [두 종류의 입력](../../tests/freeweak.jhp)은 `jbuild test imports/freeweak`로
 검사하세요.
+
+## 엄밀한 푸시아웃
+
+[tensorDiagram](../../tensor/diagram.jhp)은 단체환의 도표 $A\leftarrow R\to B$에서
+차수마다 주어진 환의 푸시아웃을 모아 단체환을 만듭니다. 밑환도 차수에 따라
+달라질 수 있습니다. [diagramPushout](../../tensor/universal.jhp)은 엄밀한 단체환
+사상에 대한 보편 성질을 증명합니다. [tensorHom](../../tensor/change.jhp)은 도표
+사상에 작용합니다. 유도 텐서곱이 약동치에 대해 불변인지는 별도로 증명해야 합니다.
