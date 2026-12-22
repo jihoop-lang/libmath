@@ -95,6 +95,24 @@ For example, multiplying both entries of (0,1)/1 by (1,0) gives
 [killedOnLeft](../tests/scheme.jhp) and the
 [usual localization relation](https://stacks.math.columbia.edu/tag/00CM).
 
+### Localizing a module
+
+For any $A$-module $M$, [ModuleAway](../algebra/modulelocalization.jhp)
+is the tensor product $A[1/f]\otimes_A M$. Write $i$ for the linear map
+`awayLinear`. The following results in [moduleaway.jhp](../algebra/moduleaway.jhp)
+hold without any regularity condition on $f$.
+
+* `awayModuleClears` proves that each $y$ admits $f^n y=i(x)$.
+* `awayModuleReflects` and `awayModuleRelate` identify $i(x)=i(x')$
+  with mere existence of $n$ such that $f^n x=f^n x'$.
+
+To prove reflection, send $x$ to $(0,x)$ in the localization of the
+square-zero extension $A\oplus M$ at $(f,0)$ and use the equality
+criterion for ring fractions. For another $A[1/f]$-module with a
+linear map from $M$, these same two tests suffice to obtain the
+linear isomorphism `moduleAwayIso`. Its forward map evaluates pure
+tensors by computation. Run `jbuild test imports/moduleaway`.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of

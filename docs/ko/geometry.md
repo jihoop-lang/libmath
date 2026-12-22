@@ -91,6 +91,24 @@ theorem invert[A: Type](C: CommRing(A), f: A)
 됩니다. [killedOnLeft](../../tests/scheme.jhp)와
 [일반적인 국소화 관계](https://stacks.math.columbia.edu/tag/00CM)를 참고하세요.
 
+### 가군의 국소화
+
+임의의 $A$-가군 $M$에 대해 [ModuleAway](../../algebra/modulelocalization.jhp)는
+텐서곱 $A[1/f]\otimes_A M$입니다. 선형 사상 `awayLinear`를 $i$라고 쓰겠습니다.
+[moduleaway.jhp](../../algebra/moduleaway.jhp)의 다음 정리들은 $f$가
+영인수여도 성립합니다.
+
+* `awayModuleClears`는 각 $y$에 대해 $f^n y=i(x)$인 $n,x$가 존재함을 증명합니다.
+* `awayModuleReflects`와 `awayModuleRelate`는 $i(x)=i(x')$와 어떤 $n$에
+  대해 $f^n x=f^n x'$라는 명제가 동치임을 보입니다.
+
+등식에서 거듭제곱을 얻기 위해 제곱 영 확장 $A\oplus M$을 $(f,0)$에서
+국소화하고 $x$를 $(0,x)$의 상으로 보낸 뒤 환의 분수에 대한 등식 판정법을
+사용합니다. 다른 $A[1/f]$-가군과 $M$에서 오는 선형 사상이 있을 때에도
+이 두 조건을 확인하면 선형 동형 `moduleAwayIso`를 얻습니다. 정방향 사상은
+순수 텐서에서 계산으로 값이 정해집니다. `jbuild test imports/moduleaway`로
+확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와

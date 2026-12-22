@@ -1,0 +1,117 @@
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhp" { Away, awayHom, awayRing, awayUnit, localizationAway, ringPower }
+import "awayfraction.jhp" { PowerEqual, awayPowerEqual, awayPowerFraction }
+import "extension.jhp" { extensionEval, extensionUnit }
+import "extensionfraction.jhp" { extensionClears }
+import "group.jhp" { mul, mulUnit, unitMul }
+import "module.jhp" { LinearMap, Module, regularModule, restrictScalars, scalar, scalarZero }
+import "modulecomparison.jhp" { cancelModulePower }
+import "modulelocalization.jhp" { ModuleAway, invertsActionOver, moduleAway }
+import "modulepower.jhp" { ModuleEqual, PowerClears, PowerReflects }
+import "powers.jhp" { mapRingPower }
+import "ring.jhp" { CommRing, additive, plus, ringZero, times, timesZero }
+import "ringhom.jhp" { RingHom, composeRingHom, mapAdd, mapMul }
+import "trivialextension.jhp" { splitExtension, splitSection }
+
+pub def awayLinear[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A)
+    -> LinearMap[A, M, ModuleAway[A, M](C, V, f)](C, V, restrictScalars[A, Away(C, f), ModuleAway[A, M](C, V, f)](
+        C, awayRing(C, f), awayHom(C, f), moduleAway[A, M](C, V, f))) {
+    extensionUnit[A, Away(C, f), M](C, awayRing(C, f), awayHom(C, f), V)
+}
+
+pub def awayModuleClears[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A)
+    -> PowerClears[A, M, ModuleAway[A, M](C, V, f)](C, restrictScalars[A, Away(C, f), ModuleAway[A, M](C, V, f)](
+        C, awayRing(C, f), awayHom(C, f), moduleAway[A, M](C, V, f)), f, fst(fst(awayLinear[A, M](C, V, f)))) {
+    extensionClears[A, Away(C, f), M](C, awayRing(C, f), awayHom(C, f), f, awayPowerFraction(C, f), V)
+}
+
+pub opaque awayModuleRelate[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, x: M, y: M,
+    w: ModuleEqual[A, M](C, V, f, x, y)) -> {
+    let i = fst(fst(awayLinear[A, M](C, V, f)))
+    Path(ModuleAway[A, M](C, V, f), i(x), i(y))
+} {
+    let N = ModuleAway[A, M](C, V, f)
+    let W = moduleAway[A, M](C, V, f)
+    let D = awayRing(C, f)
+    let k = awayHom(C, f)
+    cancelModulePower[A, M, N](C, V, restrictScalars[A, Away(C, f), N](C, D, k, W), f,
+        invertsActionOver[A, Away(C, f), N](C, D, k, f, awayUnit(C, f), W), awayLinear[A, M](C, V, f), x, y, w)
+}
+
+// To detect equality of tensors, map the module to the square-zero
+// summand of (A ⊕ M)[1/(f,0)]. Ring fractions already detect equality.
+def infinitesimal[A: Type, M: Type](C: CommRing(A), x: M) -> Prod(A, M) { (ringZero(fst(C)), x) }
+
+opaque splitScale[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), a: A, x: M)
+    -> Path(Prod(A, M), times(fst(splitExtension[A, M](C, V)), fst(splitSection[A, M](C, V))(a),
+        infinitesimal[A, M](C, x)), infinitesimal[A, M](C, scalar[A, M](C, V, a, x))) {
+    let G = fst(fst(V))
+    let y = scalar[A, M](C, V, a, x)
+    path i => (timesZero(fst(C), a, i), concat(path j => mul(G, y, scalarZero[A, M](C, V, ringZero(fst(C)), j)),
+        y, mulUnit(G, y), i))
+}
+
+def splitTestLaws[A: Type, M: Type, B: Type](C: CommRing(A), V: Module(A, M, C), D: CommRing(B),
+    h: RingHom(Prod(A, M), B, splitExtension[A, M](C, V), D), k: RingHom(A, B, C, D),
+    e: (a: A) -> Path(B, fst(k)(a), fst(h)(fst(splitSection[A, M](C, V))(a))))
+    -> LinearMap[A, M, B](C, V, restrictScalars[A, B, B](C, D, k, regularModule(D))) {
+    let E = Prod(A, M)
+    let R = splitExtension[A, M](C, V)
+    let j = infinitesimal[A, M](C)
+    let z = ringZero(fst(C))
+    let m = mul(fst(fst(V)))
+    let l = fst(splitSection[A, M](C, V));
+    ((fn x => fst(h)(j(x)), fn x => fn y => concat(
+        path t => fst(h)((unitMul(additive(fst(C)), z, ~t), m(x, y))),
+        plus(fst(D), fst(h)(j(x)), fst(h)(j(y))), mapAdd[E, B](R, D, h, j(x), j(y)))),
+     fn a => fn x => path t => hcomp(B, mapMul[E, B](R, D, h, l(a), j(x), t), o => {
+        t = i0 => fst(h)(splitScale[A, M](C, V, a, x, o))
+        t = i1 => times(fst(D), e(a, ~o), fst(h)(j(x)))
+     }))
+}
+
+opaque splitTest[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, x: M, y: M,
+    p: Path(ModuleAway[A, M](C, V, f), fst(fst(awayLinear[A, M](C, V, f)))(x),
+        fst(fst(awayLinear[A, M](C, V, f)))(y))) -> {
+    let R = splitExtension[A, M](C, V)
+    let d = fst(splitSection[A, M](C, V))(f)
+    let h = fst(awayHom(R, d))
+    Path(Away(R, d), h(infinitesimal[A, M](C, x)), h(infinitesimal[A, M](C, y)))
+} {
+    let E = Prod(A, M)
+    let R = splitExtension[A, M](C, V)
+    let l = splitSection[A, M](C, V)
+    let d = fst(l)(f)
+    let B = Away(R, d)
+    let D = awayRing(R, d)
+    let h = awayHom(R, d)
+    let b = composeRingHom[A, E, B](C, R, D, l, h)
+    let k = snd(snd(localizationAway(C, f)))(B, D, b, awayUnit(R, d))
+    let W = restrictScalars[Away(C, f), B, B](awayRing(C, f), D, fst(k), regularModule(D))
+    let a = composeRingHom[A, Away(C, f), B](C, awayRing(C, f), D, awayHom(C, f), fst(k))
+    let i = splitTestLaws[A, M, B](C, V, D, h, a, snd(k))
+    path t => extensionEval[A, Away(C, f), M, B](C, awayRing(C, f), awayHom(C, f), V, W, i, p(t))
+}
+
+pub opaque awayModuleReflects[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A)
+    -> PowerReflects[A, M, ModuleAway[A, M](C, V, f)](C, V, f, fst(fst(awayLinear[A, M](C, V, f)))) {
+    let E = Prod(A, M)
+    let R = splitExtension[A, M](C, V)
+    let l = splitSection[A, M](C, V)
+    let d = fst(l)(f)
+    let j = infinitesimal[A, M](C)
+    let q = fn (n: Nat) => fn (x: M) => concat(
+        path t => times(fst(R), mapRingPower[A, E](C, R, l, f, n, ~t), j(x)),
+        j(scalar[A, M](C, V, ringPower(C, f, n), x)), splitScale[A, M](C, V, ringPower(C, f, n), x))
+    fn x => fn y => fn p => {
+        let P = ModuleEqual[A, M](C, V, f, x, y)
+        truncRec[PowerEqual(R, d, j(x), j(y)), Trunc(P)](fn w => inc(P, (fst(w),
+            path t => hcomp(M, snd(snd(w)(t)), o => {
+                t = i0 => snd(q(fst(w), x, o))
+                t = i1 => snd(q(fst(w), y, o))
+            }))), truncIsProp(P), awayPowerEqual(R, d, j(x), j(y), splitTest[A, M](C, V, f, x, y, p)))
+    }
+}
