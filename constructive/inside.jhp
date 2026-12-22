@@ -1,0 +1,72 @@
+import "../algebra/away.jhp" { IsAway }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "basis.jhp" { zBasic, zGenerator, zGreatest, zJoin, zJoinLeast, zTop }
+import "frame.jhp" { zProduct }
+import "maps.jhp" { zPullBasic, zPullJoin, zPullMono }
+import "opens.jhp" { BelowOpen, ZOpen, belowProp, zExt, zMeet }
+import "principal.jhp" { zInside, zInsidePull, zPullInside }
+
+pub def zInsideMono[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, V: ZOpen(D), W: ZOpen(D), j: BelowOpen(D, V, W)) ->
+    BelowOpen(C, zInside[A, B](C, D, h, f, V), zInside[A, B](C, D, h, f, W)) {
+    fn x => fn p => (fst(p), j(fst(h)(x), snd(p)))
+}
+
+pub def zInsideOrder[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, H: IsAway[A, B](C, D, h, f), V: ZOpen(D), W: ZOpen(D)) ->
+    Equiv(BelowOpen(D, V, W), BelowOpen(C, zInside[A, B](C, D, h, f, V), zInside[A, B](C, D, h, f, W))) {
+    let F = zInside[A, B](C, D, h, f)
+    let e = zPullInside[A, B](C, D, h, f, H)
+    let X = BelowOpen(D, V, W)
+    let Y = BelowOpen(C, F(V), F(W))
+    let a = zInsideMono[A, B](C, D, h, f, V, W)
+    let b = fn (p: Y) => transport(path i => BelowOpen(D, e(V, i), e(W, i)), zPullMono[A, B](C, D, h, F(V), F(W), p))
+    equiv[X, Y](a, b, fn x => belowProp(D, V, W, b(a(x)), x), fn y => belowProp(C, F(V), F(W), a(b(y)), y))
+}
+
+pub opaque zInsideTop[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A) -> Path(ZOpen(C), zInside[A, B](C, D, h, f, zTop(D)), zBasic(C, f)) {
+    let F = zInside[A, B](C, D, h, f)
+    zExt(C, F(zTop(D)), zBasic(C, f), fn x => fn p => fst(p), fn x => fn p => (p,
+        zGreatest(D, zBasic(D, fst(h)(x)), fst(h)(x), zGenerator(D, fst(h)(x)))))
+}
+
+pub opaque zInsideBasic[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, H: IsAway[A, B](C, D, h, f), a: A) ->
+    Path(ZOpen(C), zInside[A, B](C, D, h, f, zBasic(D, fst(h)(a))), zBasic(C, times(fst(C), f, a))) {
+    let F = zInside[A, B](C, D, h, f)
+    path i => hcomp(ZOpen(C), zInsidePull[A, B](C, D, h, f, H, zBasic(C, a), i), j => {
+        i = i0 => F(zPullBasic[A, B](C, D, h, a, j))
+        i = i1 => zProduct(C, f, a, ~j)
+    })
+}
+
+pub opaque zInsideMeet[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, V: ZOpen(D), W: ZOpen(D)) -> {
+    let F = zInside[A, B](C, D, h, f)
+    Path(ZOpen(C), F(zMeet(D, V, W)), zMeet(C, F(V), F(W)))
+} {
+    let F = zInside[A, B](C, D, h, f)
+    zExt(C, F(zMeet(D, V, W)), zMeet(C, F(V), F(W)),
+        fn x => fn p => ((fst(p), fst(snd(p))), (fst(p), snd(snd(p)))),
+        fn x => fn q => (fst(fst(q)), (snd(fst(q)), snd(snd(q)))))
+}
+
+// Pull the join back into the localization, where it is the original
+// union. Its image in the ambient frame is already below D(f).
+pub opaque zInsideJoin[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, H: IsAway[A, B](C, D, h, f), J: Type, V: J -> ZOpen(D)) ->
+    Path(ZOpen(C), zInside[A, B](C, D, h, f, zJoin(D, J, V)), zJoin(C, J, fn j => zInside[A, B](C, D, h, f, V(j)))) {
+    let F = zInside[A, B](C, D, h, f)
+    let U = fn (j: J) => F(V(j))
+    let W = zJoin(C, J, U)
+    let e = zPullInside[A, B](C, D, h, f, H)
+    let r = concat(zPullJoin[A, B](C, D, h, J, U), zJoin(D, J, V), path i => zJoin(D, J, fn j => e(V(j), i)))
+    let q = zJoinLeast(C, J, U, zBasic(C, f), fn j => fn x => fn p => fst(p))
+    path i => hcomp(ZOpen(C), zInsidePull[A, B](C, D, h, f, H, W, i), k => {
+        i = i0 => F(r(k))
+        i = i1 => zExt(C, zMeet(C, zBasic(C, f), W), W, fn x => fn p => snd(p), fn x => fn p => (q(x, p), p), k)
+    })
+}

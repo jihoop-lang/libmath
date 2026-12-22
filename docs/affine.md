@@ -81,6 +81,27 @@ separate question of whether points detect every cover.
 Run `jbuild test imports/zariskilattice` to check the comparison,
 including the fact that every support sends $ε$ to the bottom.
 
+### Working inside a basic open
+
+The open frame of $A[1/f]$ is the [interval below $D(f)$](../constructive/principal.jhp).
+For the localization map $h$, an open $V$ corresponds to $D(f)\wedge h^{-1}(V)$,
+where $h^{-1}$ here means contraction of the radical ideal. The inverse
+is `zPull`. This equivalence works for any presentation satisfying
+`IsAway`. It [preserves and reflects order](../constructive/inside.jhp),
+preserves meets and small joins, and sends $D(h(a))$ to $D(fa)$.
+
+To prove the inverse law, [zTesting](../constructive/detection.jhp) tests
+$a\in U$ by maps to small rings where $a$ is invertible and $U$ vanishes.
+All these rings must satisfy $1=0$. For the converse it suffices to
+test $(A/U)[1/a]$. This argument works even if no points are known.
+
+For $D(g)\le D(f)$, [zRestrictAway](../constructive/nested.jhp) proves
+that the restriction map itself is localization at $g/1$.
+For arbitrary $f,g$, `zOverlapRing` gives
+$A[1/f][1/(g/1)]\cong A[1/(fg)]$. Its map agrees with restriction
+on every fraction from $A[1/f]$. Run `jbuild test imports/zariskiprincipal`
+to check these formulas, including the empty and unit charts.
+
 ## Detecting a power
 
 Recall that a point $p$ records possible denominators. Thus $p\in D(f)$
