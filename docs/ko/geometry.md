@@ -154,6 +154,13 @@ $f$의 거듭제곱을 곱한 뒤 공통 원상을 얻고, 그 거듭제곱의 �
 합이 1인 두 생성원의 덮개와 쌍대수의 $D(\epsilon)$ 위 빈 덮개는
 `jbuild test imports/chartsheaf`로 확인하세요.
 
+전체 아핀 공간의 덮개에 [globalChartDescent](../../constructive/recovery.jhp)를
+적용하면 원래 가군 $M$의 원소를 유일하게 복원합니다.
+[unitChart](../../constructive/global.jhp)는 $D(1)$에서 $M$의 항등 사상을 씁니다.
+환의 분수에 적용한 `zGlobalDescent`는 원래의 $A\to A[1/g_i]$로 보냈을 때
+각각 주어진 분수가 되는 $x\in A$를 얻습니다. `jbuild test imports/globalcover`로
+확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와

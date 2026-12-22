@@ -422,6 +422,12 @@ Together with `piChart` this describes the values at all specified
 principal localizations. Run `jbuild test imports/pisheaf`. Descent for
 the entire simplicial ring requires further homotopy coherence.
 
+For a cover by $D([a_i])$ with specified localizations $S\to T_i$,
+`recoverPi` in the same client recovers a unique $x\in\pi_n(S)$
+from matching $y_i\in\pi_n(T_i)$. Its conclusion uses the original
+maps on homotopy groups. The overlap comparisons take place in
+the tensor charts at $[a_i][a_j]$.
+
 ## Resolved tensor products
 
 For R → A and R → B, [ResolvedTensor](../derived/resolved.jhp)

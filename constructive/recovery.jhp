@@ -1,0 +1,48 @@
+import "../algebra/away.jhp" { Away, awayHom }
+import "../algebra/module.jhp" { Module, regularModule }
+import "../algebra/ring.jhp" { CommRing, ringOne, times }
+import "../foundations/contractible.jhp" { IsContr }
+import "basiccover.jhp" { BasicCover }
+import "basis.jhp" { zBasic, zGreatest }
+import "basissheaf.jhp" { BasisMatching }
+import "global.jhp" { unitChart }
+import "module.jhp" { ModuleChart, chartImage, fractionChart }
+import "moduleglue.jhp" { ModuleGlue }
+import "presheaf.jhp" { restrictModule, restrictModuleBase }
+import "restriction.jhp" { zLeft, zRestrict, zRight }
+import "ringcomparison.jhp" { restrictFraction }
+import "sheaf.jhp" { ChartMatching, chartDescent }
+
+opaque glueMapPath[M: Type, J: Type, T: J -> Type](r: (i: J) -> M -> T(i), s: (i: J) -> M -> T(i),
+    e: (i: J) -> (x: M) -> Path(T(i), r(i, x), s(i, x)), y: (i: J) -> T(i), a: IsContr(ModuleGlue[M, J, T](r, y)))
+    -> IsContr(ModuleGlue[M, J, T](s, y)) {
+    transport(path t => IsContr(ModuleGlue[M, J, T](fn i => fn x => e(i, x, t), y)), a)
+}
+
+// A compatible family over the whole affine comes from a unique
+// element of M, even when the charts use different presentations.
+pub opaque globalChartDescent[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), J: Type, g: J -> A,
+    h: BasicCover(C, ringOne(fst(C)), J, g), T: (i: J) -> ModuleChart[A, M](C, V, g(i)),
+    H: (i: J) -> (j: J) -> ModuleChart[A, M](C, V, times(fst(C), g(i), g(j))),
+    y: (i: J) -> fst(T(i)), e: ChartMatching[A, M](C, V, J, g, T, H, y))
+    -> IsContr(ModuleGlue[M, J, fn i => fst(T(i))](fn i => chartImage[A, M](C, V, g(i), T(i)), y)) {
+    let a = ringOne(fst(C))
+    let u = fn (i: J) => zGreatest(C, zBasic(C, g(i)))
+    let U = unitChart[A, M](C, V)
+    let r = fn (i: J) => restrictModule[A, M](C, V, a, g(i), U, T(i), u(i))
+    glueMapPath[M, J, fn i => fst(T(i))](r, fn i => chartImage[A, M](C, V, g(i), T(i)),
+        fn i => restrictModuleBase[A, M](C, V, a, g(i), U, T(i), u(i)), y,
+        chartDescent[A, M](C, V, a, J, g, u, h, U, T, H, y, e))
+}
+
+pub opaque zGlobalDescent[A: Type](C: CommRing(A), J: Type, g: J -> A, h: BasicCover(C, ringOne(fst(C)), J, g),
+    y: (i: J) -> Away(C, g(i)), e: BasisMatching(C, Away(C), fn f => fn b => fn j => fst(zRestrict(C, f, b, j)), J, g, y))
+    -> IsContr(Sigma(x: A, (i: J) -> Path(Away(C, g(i)), fst(awayHom(C, g(i)))(x), y(i)))) {
+    let b = fn (i: J) => fn (j: J) => times(fst(C), g(i), g(j))
+    globalChartDescent[A, A](C, regularModule(C), J, g, h, fn i => fractionChart(C, g(i)),
+        fn i => fn j => fractionChart(C, b(i, j)), y, fn i => fn j =>
+            path t => hcomp(Away(C, b(i, j)), e(i, j, t), k => {
+                t = i0 => restrictFraction(C, g(i), b(i, j), zLeft(C, g(i), g(j)), y(i), ~k)
+                t = i1 => restrictFraction(C, g(j), b(i, j), zRight(C, g(i), g(j)), y(j), ~k)
+            }))
+}

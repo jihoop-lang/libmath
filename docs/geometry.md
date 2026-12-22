@@ -160,6 +160,13 @@ ideals or representatives is required.
 Run `jbuild test imports/chartsheaf` for two generators with sum one
 and the empty cover of $D(\epsilon)$ in the dual numbers.
 
+For a cover of the entire affine, [globalChartDescent](../constructive/recovery.jhp)
+recovers the unique element of $M$ itself. [unitChart](../constructive/global.jhp)
+uses the identity on $M$ at $D(1)$. Applying the result to ordinary
+fractions gives `zGlobalDescent`, with $x\in A$ mapping to each
+specified fraction under the original $A\to A[1/g_i]$.
+Run `jbuild test imports/globalcover`.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of
