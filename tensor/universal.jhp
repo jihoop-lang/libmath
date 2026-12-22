@@ -1,0 +1,95 @@
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom }
+import "../data/nat.jhp" { Nat }
+import "../derived/maps.jhp" { simplicialHomExt }
+import "../derived/simplex.jhp" { SimplexOp }
+import "../derived/simplicial.jhp" { AffinePresentation, SimplicialRing, act, makeSimplicialHom, simplicialNatural }
+import "../foundations/cubical.jhp" { concat, sym }
+import "arrow.jhp" { tensorArrow }
+import "diagram.jhp" {
+    DegreeTensors, DiagramMap, SimplicialSpan, TensorFamily, degreeSpan, diagramA, diagramB, diagramLegA, diagramLegB,
+    spanAction, tensorDiagram, tensorLegA, tensorLegB, tensorPresentation
+}
+import "span.jhp" { tensorCommutes, tensorDescend, tensorInl, tensorInr, tensorUnique }
+
+pub def DiagramCommutes(S: SimplicialSpan, Y: AffinePresentation, u: DiagramMap(diagramA(S), Y),
+    v: DiagramMap(diagramB(S), Y)) -> Type {
+    (n: Nat) -> (x: fst(fst(S))(n)) -> Path(fst(Y)(n), fst(fst(u)(n))(fst(fst(diagramLegA(S))(n))(x)),
+        fst(fst(v)(n))(fst(fst(diagramLegB(S))(n))(x)))
+}
+
+pub def ExtendsDiagram(S: SimplicialSpan, X: AffinePresentation, Y: AffinePresentation,
+    i: DiagramMap(diagramA(S), X), j: DiagramMap(diagramB(S), X),
+    u: DiagramMap(diagramA(S), Y), v: DiagramMap(diagramB(S), Y), t: DiagramMap(X, Y)) -> Type {
+    Sigma(l: (n: Nat) -> (a: fst(diagramA(S))(n)) -> Path(fst(Y)(n), fst(fst(t)(n))(fst(fst(i)(n))(a)), fst(fst(u)(n))(a)),
+        (n: Nat) -> (b: fst(diagramB(S))(n)) -> Path(fst(Y)(n), fst(fst(t)(n))(fst(fst(j)(n))(b)), fst(fst(v)(n))(b)))
+}
+
+pub def DiagramPushout(S: SimplicialSpan, X: AffinePresentation,
+    i: DiagramMap(diagramA(S), X), j: DiagramMap(diagramB(S), X)) -> Type1 {
+    Sigma(c: DiagramCommutes(S, X, i, j),
+        (Y: Nat -> Type) -> (T: SimplicialRing(Y)) -> (u: DiagramMap(diagramA(S), (Y, T))) ->
+        (v: DiagramMap(diagramB(S), (Y, T))) -> DiagramCommutes(S, (Y, T), u, v) ->
+        Sigma(t: DiagramMap(X, (Y, T)), Sigma(b: ExtendsDiagram(S, X, (Y, T), i, j, u, v, t),
+            (g: DiagramMap(X, (Y, T))) -> ExtendsDiagram(S, X, (Y, T), i, j, u, v, g) -> Path(DiagramMap(X, (Y, T)), g, t))))
+}
+
+pub def factorAt(S: SimplicialSpan, P: DegreeTensors(S), Y: AffinePresentation,
+    u: DiagramMap(diagramA(S), Y), v: DiagramMap(diagramB(S), Y), w: DiagramCommutes(S, Y, u, v), n: Nat) ->
+    Sigma(t: RingHom(fst(P(n)), fst(Y)(n), fst(snd(P(n))), fst(snd(Y))(n)),
+    Sigma(l: (a: fst(diagramA(S))(n)) -> Path(fst(Y)(n), fst(t)(fst(tensorInl(degreeSpan(S, n), P(n)))(a)), fst(fst(u)(n))(a)),
+        (b: fst(diagramB(S))(n)) -> Path(fst(Y)(n), fst(t)(fst(tensorInr(degreeSpan(S, n), P(n)))(b)), fst(fst(v)(n))(b)))) {
+    tensorDescend(degreeSpan(S, n), P(n), (fst(Y)(n), fst(snd(Y))(n)), fst(u)(n), fst(v)(n), w(n))
+}
+
+pub opaque factorNatural(S: SimplicialSpan, P: DegreeTensors(S), Y: AffinePresentation,
+    u: DiagramMap(diagramA(S), Y), v: DiagramMap(diagramB(S), Y), w: DiagramCommutes(S, Y, u, v),
+    n: Nat, m: Nat, r: SimplexOp(n, m), x: fst(P(n))) ->
+    Path(fst(Y)(m), fst(fst(factorAt(S, P, Y, u, v, w, m)))(fst(act[TensorFamily(S, P)](tensorDiagram(S, P), n, m, r))(x)),
+        fst(act[fst(Y)](snd(Y), n, m, r))(fst(fst(factorAt(S, P, Y, u, v, w, n)))(x))) {
+    let F = degreeSpan(S)
+    let A = diagramA(S)
+    let B = diagramB(S)
+    let X = TensorFamily(S, P)
+    let Z = fst(Y)
+    let C = fst(tensorDiagram(S, P))
+    let D = fst(snd(Y))
+    let t = factorAt(S, P, Y, u, v, w)
+    let d = tensorArrow(F(n), F(m), P(n), P(m), spanAction(S, n, m, r))
+    let a = act[Z](snd(Y), n, m, r)
+    let f = composeRingHom[X(n), X(m), Z(m)](C(n), C(m), D(m), fst(d), fst(t(m)))
+    let g = composeRingHom[X(n), Z(n), Z(m)](C(n), D(n), D(m), fst(t(n)), a)
+    let z = tensorUnique(F(n), P(n), (Z(m), D(m)), f, g, fn b => {
+        let l = fst(snd(t(m)))(fst(act[fst(A)](snd(A), n, m, r))(b))
+        let e = concat(path i => fst(fst(t(m)))(fst(snd(d))(b, i)), l(i1), l)
+        path i => hcomp(Z(m), simplicialNatural[fst(A), Z](snd(A), snd(Y), u, n, m, r, b, i), j => {
+            i = i0 => e(~j)
+            i = i1 => fst(a)(fst(snd(t(n)))(b, ~j))
+        })
+    }, fn b => {
+        let l = snd(snd(t(m)))(fst(act[fst(B)](snd(B), n, m, r))(b))
+        let e = concat(path i => fst(fst(t(m)))(snd(snd(d))(b, i)), l(i1), l)
+        path i => hcomp(Z(m), simplicialNatural[fst(B), Z](snd(B), snd(Y), v, n, m, r, b, i), j => {
+            i = i0 => e(~j)
+            i = i1 => fst(a)(snd(snd(t(n)))(b, ~j))
+        })
+    })
+    path i => fst(z(i))(x)
+}
+
+pub def diagramPushout(S: SimplicialSpan, P: DegreeTensors(S)) ->
+    DiagramPushout(S, tensorPresentation(S, P), tensorLegA(S, P), tensorLegB(S, P)) {
+    let X = TensorFamily(S, P)
+    let U = tensorDiagram(S, P)
+    let F = degreeSpan(S);
+    (fn n => tensorCommutes(F(n), P(n)), fn Y => fn T => fn u => fn v => fn w => {
+        let t = factorAt(S, P, (Y, T), u, v, w)
+        let l = makeSimplicialHom[X, Y](U, T, fn n => fst(t(n)), factorNatural(S, P, (Y, T), u, v, w));
+        (l, ((fn n => fst(snd(t(n))), fn n => snd(snd(t(n)))),
+            fn g => fn q => simplicialHomExt[X, Y](U, T, g, l, fn n => {
+                let p = tensorUnique(F(n), P(n), (Y(n), fst(T)(n)), fst(g)(n), fst(t(n)),
+                    fn a => concat(fst(q)(n, a), fst(snd(t(n)))(a, i0), sym(fst(snd(t(n)))(a))),
+                    fn b => concat(snd(q)(n, b), snd(snd(t(n)))(b, i0), sym(snd(snd(t(n)))(b))))
+                fn x => path i => fst(p(i))(x)
+            })))
+    })
+}

@@ -1,0 +1,54 @@
+import "../algebra/extensionideal.jhp" { moduleEqualizingIdeal }
+import "../algebra/group.jhp" { groupSet }
+import "../algebra/ideal.jhp" { Ideal }
+import "../algebra/module.jhp" { Module, scalar }
+import "../algebra/modulecomparison.jhp" { InvertsAction }
+import "../algebra/modulepower.jhp" { ModuleEqual }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/radical.jhp" { Radical }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "basis.jhp" { zBasic, zFamilyLeast, zGenerator, zJoinBasis }
+import "compact.jhp" { Subcover, zCompact }
+import "opens.jhp" { BelowOpen, zRadical }
+
+pub import "basis.jhp" { BasicCover }
+
+pub def FiniteBasicCover[A: Type](C: CommRing(A), f: A, J: Type, g: J -> A) -> Type {
+    Sigma(n: Nat, Sigma(u: Slot(n) -> J, BasicCover(C, f, Slot(n), fn i => g(u(i)))))
+}
+
+pub opaque zFiniteCover[A: Type](C: CommRing(A), f: A, J: Type, g: J -> A, h: BasicCover(C, f, J, g))
+    -> Trunc(FiniteBasicCover(C, f, J, g)) {
+    let U = zBasic(C, f)
+    let F = fn (i: J) => zBasic(C, g(i))
+    let B = FiniteBasicCover(C, f, J, g)
+    let p = transport(path t => BelowOpen(C, U, zJoinBasis(C, J, g, ~t)), h)
+    truncRec[Subcover(C, U, J, F), Trunc(B)](fn w => {
+        let n = fst(w)
+        let u = fst(snd(w))
+        inc(B, (n, (u, transport(path t => BelowOpen(C, U, zJoinBasis(C, Slot(n), fn i => g(u(i)), t)),
+            snd(snd(w))))))
+    }, truncIsProp(B), zCompact(C, f, J, F, p))
+}
+
+pub def zPowerCover[A: Type](C: CommRing(A), f: A, J: Type, g: J -> A, h: BasicCover(C, f, J, g),
+    P: A -> Type, I: Ideal(C, P), p: (i: J) -> Radical(C, P, g(i))) -> Radical(C, P, f) {
+    zFamilyLeast(C, J, g, zRadical(C, P, I), p, f, h(f, zGenerator(C, f)))
+}
+
+// Even for an infinite family, vanishing after possibly different
+// powers on each member detects equality on D(f).
+pub opaque zModuleDetect[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, J: Type, g: J -> A,
+    h: BasicCover(C, f, J, g), d: InvertsAction[A, M](C, V, f), x: M, y: M,
+    p: (i: J) -> Trunc(ModuleEqual[A, M](C, V, g(i), x, y))) -> Path(M, x, y) {
+    let s = scalar[A, M](C, V)
+    let P = fn (a: A) => Path(M, s(a, x), s(a, y))
+    let q = zPowerCover(C, f, J, g, h, P, moduleEqualizingIdeal[A, M](C, V, x, y), p)
+    truncRec[ModuleEqual[A, M](C, V, f, x, y), Path(M, x, y)](fn w =>
+        biInjective[M, M](s(ringPower(C, f, fst(w))), d(fst(w)), x, y, snd(w)),
+        groupSet(fst(fst(V)), x, y), q)
+}

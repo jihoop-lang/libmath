@@ -1,0 +1,52 @@
+import "../data/nat.jhp" { Nat }
+import "../derived/simplex.jhp" { SimplexOp }
+import "../derived/simplicial.jhp" { act, makeSimplicialHom, simplicialNatural }
+import "arrow.jhp" { RingSpanMap, mapA, mapB, tensorMap, tensorMapSquare }
+import "diagram.jhp" {
+    DegreeTensors, DiagramMap, SimplicialSpan, TensorFamily, degreeSpan, diagramA, diagramB, diagramLegA, diagramLegB,
+    spanAction, tensorDiagram, tensorPresentation
+}
+
+pub def SimplicialSpanMap(S: SimplicialSpan, T: SimplicialSpan) -> Type {
+    Sigma(a: DiagramMap(diagramA(S), diagramA(T)), Sigma(b: DiagramMap(diagramB(S), diagramB(T)),
+    Sigma(c: DiagramMap(fst(S), fst(T)),
+        Sigma(l: (n: Nat) -> (x: fst(fst(S))(n)) -> Path(fst(diagramA(T))(n),
+            fst(fst(a)(n))(fst(fst(diagramLegA(S))(n))(x)), fst(fst(diagramLegA(T))(n))(fst(fst(c)(n))(x))),
+        (n: Nat) -> (x: fst(fst(S))(n)) -> Path(fst(diagramB(T))(n),
+            fst(fst(b)(n))(fst(fst(diagramLegB(S))(n))(x)), fst(fst(diagramLegB(T))(n))(fst(fst(c)(n))(x)))))))
+}
+
+pub def spanMapAt(S: SimplicialSpan, T: SimplicialSpan, f: SimplicialSpanMap(S, T), n: Nat) ->
+    RingSpanMap(degreeSpan(S, n), degreeSpan(T, n)) {
+    let p = snd(snd(snd(f)));
+    (fst(fst(f))(n), (fst(fst(snd(f)))(n), (fst(fst(snd(snd(f))))(n), (fst(p)(n), snd(p)(n)))))
+}
+
+// Naturality only needs squares on the two legs. This version also
+// applies to a family parameterized by simplices of the interval.
+pub opaque tensorNaturalAt(S: SimplicialSpan, T: SimplicialSpan, P: DegreeTensors(S), Q: DegreeTensors(T),
+    n: Nat, m: Nat, r: SimplexOp(n, m), h: RingSpanMap(degreeSpan(S, n), degreeSpan(T, n)),
+    k: RingSpanMap(degreeSpan(S, m), degreeSpan(T, m)),
+    a: (x: fst(diagramA(S))(n)) -> Path(fst(diagramA(T))(m),
+        mapA(degreeSpan(S, m), degreeSpan(T, m), k, fst(act[fst(diagramA(S))](snd(diagramA(S)), n, m, r))(x)),
+        fst(act[fst(diagramA(T))](snd(diagramA(T)), n, m, r))(mapA(degreeSpan(S, n), degreeSpan(T, n), h, x))),
+    b: (x: fst(diagramB(S))(n)) -> Path(fst(diagramB(T))(m),
+        mapB(degreeSpan(S, m), degreeSpan(T, m), k, fst(act[fst(diagramB(S))](snd(diagramB(S)), n, m, r))(x)),
+        fst(act[fst(diagramB(T))](snd(diagramB(T)), n, m, r))(mapB(degreeSpan(S, n), degreeSpan(T, n), h, x))), x: fst(P(n))) ->
+    Path(fst(Q(m)), fst(tensorMap(degreeSpan(S, m), degreeSpan(T, m), P(m), Q(m), k))(
+        fst(act[TensorFamily(S, P)](tensorDiagram(S, P), n, m, r))(x)),
+        fst(act[TensorFamily(T, Q)](tensorDiagram(T, Q), n, m, r))(
+        fst(tensorMap(degreeSpan(S, n), degreeSpan(T, n), P(n), Q(n), h))(x))) {
+    tensorMapSquare(degreeSpan(S, n), degreeSpan(S, m), degreeSpan(T, n), degreeSpan(T, m),
+        P(n), P(m), Q(n), Q(m), spanAction(S, n, m, r), spanAction(T, n, m, r), h, k, a, b, x)
+}
+
+pub def tensorHom(S: SimplicialSpan, T: SimplicialSpan, P: DegreeTensors(S), Q: DegreeTensors(T),
+    f: SimplicialSpanMap(S, T)) -> DiagramMap(tensorPresentation(S, P), tensorPresentation(T, Q)) {
+    let h = spanMapAt(S, T, f)
+    let a = simplicialNatural[fst(diagramA(S)), fst(diagramA(T))](snd(diagramA(S)), snd(diagramA(T)), fst(f))
+    let b = simplicialNatural[fst(diagramB(S)), fst(diagramB(T))](snd(diagramB(S)), snd(diagramB(T)), fst(snd(f)))
+    makeSimplicialHom[TensorFamily(S, P), TensorFamily(T, Q)](tensorDiagram(S, P), tensorDiagram(T, Q),
+        fn n => tensorMap(degreeSpan(S, n), degreeSpan(T, n), P(n), Q(n), h(n)),
+        fn n => fn m => fn r => tensorNaturalAt(S, T, P, Q, n, m, r, h(n), h(m), a(n, m, r), b(n, m, r)))
+}

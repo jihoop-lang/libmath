@@ -1,0 +1,50 @@
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "nat.jhp" { Nat, plusNat, suc, zero }
+import "nataddition.jhp" { plusNatComm }
+import "slots.jhp" { Slot, firstSlot, laterSlot }
+
+// A commutative operation and a seed suffice to combine finitely many
+// witnesses of upward-closed conditions. Neither associativity nor a
+// choice of individual witnesses is required.
+pub def SlotWitness(A: Type, n: Nat, P: Slot(n) -> A -> Type) -> Type {
+    Sigma(m: A, (i: Slot(n)) -> P(i, m))
+}
+
+pub opaque commonSlotWitness(A: Type, base: A, combine: A -> A -> A,
+    comm: (a: A) -> (b: A) -> Path(A, combine(a, b), combine(b, a)), n: Nat)
+    -> (P: Slot(n) -> A -> Type) ->
+    ((i: Slot(n)) -> (m: A) -> (k: A) -> P(i, m) -> P(i, combine(k, m))) ->
+    ((i: Slot(n)) -> Trunc(Sigma(m: A, P(i, m)))) -> Trunc(SlotWitness(A, n, P)) {
+    match n {
+        zero => fn P => fn up => fn h => inc(SlotWitness(A, zero, P), (base, fn i => match i {}))
+        suc(l) with (ih) => fn P => fn up => fn h => {
+            let a = firstSlot(Slot(l))
+            let b = laterSlot(Slot(l))
+            let Q = fn (i: Slot(l)) => P(b(i))
+            let B = SlotWitness(A, suc(l), P)
+            let s = truncIsProp(B)
+            let w = ih(Q, fn i => up(b(i)), fn i => h(b(i)))
+            truncRec[Sigma(m: A, P(a, m)), Trunc(B)](fn u => truncRec[SlotWitness(A, l, Q), Trunc(B)](fn v => {
+                let m = fst(u)
+                let k = fst(v)
+                inc(B, (combine(m, k), fn i => match i {
+                    firstSlot => transport(path t => P(a, comm(k, m, t)), up(a, m, k, snd(u)))
+                    laterSlot(j) => up(b(j), k, m, snd(v)(j))
+                }))
+            }, s, w), s, h(a))
+        }
+    }
+}
+
+// Simultaneously satisfy finitely many upward-closed conditions.
+// The sum bounds both witnesses. No countable choice or decidable
+// membership is used, even when n is a variable.
+pub def SlotBound(n: Nat, P: Slot(n) -> Nat -> Type) -> Type {
+    Sigma(m: Nat, (i: Slot(n)) -> P(i, m))
+}
+
+pub opaque uniformSlotBound(n: Nat) -> (P: Slot(n) -> Nat -> Type) ->
+    ((i: Slot(n)) -> (m: Nat) -> (k: Nat) -> P(i, m) -> P(i, plusNat(k, m))) ->
+    ((i: Slot(n)) -> Trunc(Sigma(m: Nat, P(i, m)))) -> Trunc(SlotBound(n, P)) {
+    commonSlotWitness(Nat, zero, plusNat, plusNatComm, n)
+}

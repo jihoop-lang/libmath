@@ -1,0 +1,70 @@
+import "../algebra/ring.jhp" { CommRing }
+import "basis.jhp" { ZIncl, zBasic, zBasicLeast, zFamily, zFamilyLeast, zGenerator, zIntoJoin, zJoin, zMember }
+import "basissheaf.jhp" { BasisRestriction, BasisSheaf }
+import "extend.jhp" { pasteSections, zSectionsSeparated }
+import "opens.jhp" { zMeet, zProp }
+import "sections.jhp" { ZSection, extendBasis, sectionFromBasic, zSectionExt, zSectionRestrict }
+import "site.jhp" { ZCover, ZMatching, zMeetLeft, zMeetRight }
+
+pub def zFamilyCover[A: Type](C: CommRing(A), J: Type, f: J -> A) ->
+    ZCover(C, zFamily(C, J, f), J, fn i => zBasic(C, f(i))) {
+    let V = fn (i: J) => zBasic(C, f(i));
+    (fn i => zBasicLeast(C, f(i), zFamily(C, J, f), zMember(C, J, f, i)),
+        zFamilyLeast(C, J, f, zJoin(C, J, V), fn i => zIntoJoin(C, J, V, i, f(i), zGenerator(C, f(i)))))
+}
+
+// Check equality only at the generators of this open.
+pub opaque zFamilyExt[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    J: Type, f: J -> A, x: ZSection(C, F, r, zFamily(C, J, f)), y: ZSection(C, F, r, zFamily(C, J, f)),
+    p: (i: J) -> Path(F(f(i)), fst(x)(f(i), zMember(C, J, f, i)), fst(y)(f(i), zMember(C, J, f, i)))) ->
+    Path(ZSection(C, F, r, zFamily(C, J, f)), x, y) {
+    let U = zFamily(C, J, f)
+    let V = fn (i: J) => zBasic(C, f(i))
+    let h = zFamilyCover(C, J, f)
+    let k = fn (i: J) => zSectionRestrict(C, F, r, U, V(i), fst(h)(i))
+    zSectionsSeparated(C, F, r, S, U, J, V, h, x, y, fn i =>
+        zSectionExt(C, F, r, fst(S), V(i), k(i, x), k(i, y), fn b => fn t => {
+            let j = zBasicLeast(C, b, V(i), t)
+            let u = zMember(C, J, f, i)
+            let v = fst(h)(i, b, t)
+            path l => hcomp(F(b), r(f(i), b, j, p(i, l)), a => {
+                l = i0 => snd(x)(f(i), b, u, v, j, a)
+                l = i1 => snd(y)(f(i), b, u, v, j, a)
+            })
+        }))
+}
+
+pub def CompatibleOnBasics[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    J: Type, f: J -> A, y: (i: J) -> F(f(i))) -> Type {
+    (i: J) -> (j: J) -> (b: A) -> (u: ZIncl(C, b, f(i))) -> (v: ZIncl(C, b, f(j))) ->
+        Path(F(b), r(f(i), b, u, y(i)), r(f(j), b, v, y(j)))
+}
+
+// Sections on a family of basic opens that agree on common
+// refinements determine one section on the union.
+pub opaque zFamilyGlue[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    J: Type, f: J -> A, y: (i: J) -> F(f(i)), p: CompatibleOnBasics(C, F, r, J, f, y)) ->
+    Sigma(x: ZSection(C, F, r, zFamily(C, J, f)),
+        (i: J) -> Path(F(f(i)), fst(x)(f(i), zMember(C, J, f, i)), y(i))) {
+    let U = zFamily(C, J, f)
+    let V = fn (i: J) => zBasic(C, f(i))
+    let h = zFamilyCover(C, J, f)
+    let t = fn (i: J) => sectionFromBasic(C, F, r, S, f(i), y(i))
+    let m: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, t) = fn i => fn j => {
+        let W = zMeet(C, V(i), V(j))
+        zSectionExt(C, F, r, fst(S), W,
+            zSectionRestrict(C, F, r, V(i), W, zMeetLeft(C, V(i), V(j)), t(i)),
+            zSectionRestrict(C, F, r, V(j), W, zMeetRight(C, V(i), V(j)), t(j)),
+            fn b => fn q => p(i, j, b, zBasicLeast(C, b, V(i), fst(q)), zBasicLeast(C, b, V(j), snd(q))))
+    }
+    let s = pasteSections(C, F, r, S, U, J, V, h, t, m);
+    (fst(s), fn i => {
+        let a = f(i)
+        let q = zGenerator(C, a)
+        let l = zProp(C, U, a, fst(h)(i, a, q), zMember(C, J, f, i))
+        path j => hcomp(F(a), fst(snd(s)(i, j))(a, q), k => {
+            j = i0 => fst(fst(s))(a, l(k))
+            j = i1 => fst(snd(S))(a, zBasicLeast(C, a, V(i), q), y(i), k)
+        })
+    })
+}

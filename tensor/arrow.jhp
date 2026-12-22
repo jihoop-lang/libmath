@@ -1,0 +1,101 @@
+import "../algebra/ringhom.jhp" { idRingHom }
+import "../foundations/cubical.jhp" { concat, sym }
+import "span.jhp" {
+    RingArrow, RingSpan, SpanTensor, legA, legB, spanA, spanB, tensorCommutes, tensorDescend, tensorInl,
+    tensorInr, tensorObject, tensorUnique, thenRing
+}
+
+pub def RingSpanMap(S: RingSpan, T: RingSpan) -> Type {
+    Sigma(a: RingArrow(spanA(S), spanA(T)), Sigma(b: RingArrow(spanB(S), spanB(T)), Sigma(c: RingArrow(fst(S), fst(T)),
+        Sigma(l: (x: fst(fst(S))) -> Path(fst(spanA(T)), fst(a)(fst(legA(S))(x)), fst(legA(T))(fst(c)(x))),
+            (x: fst(fst(S))) -> Path(fst(spanB(T)), fst(b)(fst(legB(S))(x)), fst(legB(T))(fst(c)(x)))))))
+}
+
+pub def mapA(S: RingSpan, T: RingSpan, f: RingSpanMap(S, T)) -> fst(spanA(S)) -> fst(spanA(T)) { fst(fst(f)) }
+pub def mapB(S: RingSpan, T: RingSpan, f: RingSpanMap(S, T)) -> fst(spanB(S)) -> fst(spanB(T)) { fst(fst(snd(f))) }
+
+pub def tensorArrow(S: RingSpan, T: RingSpan, P: SpanTensor(S), Q: SpanTensor(T), f: RingSpanMap(S, T)) ->
+    Sigma(u: RingArrow(tensorObject(S, P), tensorObject(T, Q)),
+    Sigma(l: (x: fst(spanA(S))) -> Path(fst(Q), fst(u)(fst(tensorInl(S, P))(x)), fst(tensorInl(T, Q))(mapA(S, T, f, x))),
+        (x: fst(spanB(S))) -> Path(fst(Q), fst(u)(fst(tensorInr(S, P))(x)), fst(tensorInr(T, Q))(mapB(S, T, f, x))))) {
+    let Y = tensorObject(T, Q)
+    let i = tensorInl(T, Q)
+    let j = tensorInr(T, Q)
+    let u = thenRing(spanA(S), spanA(T), Y, fst(f), i)
+    let v = thenRing(spanB(S), spanB(T), Y, fst(snd(f)), j)
+    let c = fst(snd(snd(f)))
+    let q = snd(snd(snd(f)))
+    tensorDescend(S, P, Y, u, v, fn x => path t => hcomp(fst(Q), tensorCommutes(T, Q, fst(c)(x), t), k => {
+        t = i0 => fst(i)(fst(q)(x, ~k))
+        t = i1 => fst(j)(snd(q)(x, ~k))
+    }))
+}
+
+pub def tensorMap(S: RingSpan, T: RingSpan, P: SpanTensor(S), Q: SpanTensor(T), f: RingSpanMap(S, T)) ->
+    RingArrow(tensorObject(S, P), tensorObject(T, Q)) {
+    fst(tensorArrow(S, T, P, Q, f))
+}
+
+pub opaque tensorMapId(S: RingSpan, P: SpanTensor(S), f: RingSpanMap(S, S),
+    a: (x: fst(spanA(S))) -> Path(fst(spanA(S)), mapA(S, S, f, x), x),
+    b: (x: fst(spanB(S))) -> Path(fst(spanB(S)), mapB(S, S, f, x), x), y: fst(P)) ->
+    Path(fst(P), fst(tensorMap(S, S, P, P, f))(y), y) {
+    let X = tensorObject(S, P)
+    let h = tensorArrow(S, S, P, P, f)
+    let p = tensorUnique(S, P, X, fst(h), idRingHom(snd(X)),
+        fn x => concat(fst(snd(h))(x), fst(tensorInl(S, P))(x), path i => fst(tensorInl(S, P))(a(x, i))),
+        fn x => concat(snd(snd(h))(x), fst(tensorInr(S, P))(x), path i => fst(tensorInr(S, P))(b(x, i))))
+    path i => fst(p(i))(y)
+}
+
+pub opaque tensorMapCompose(S: RingSpan, T: RingSpan, U: RingSpan,
+    P: SpanTensor(S), Q: SpanTensor(T), L: SpanTensor(U), f: RingSpanMap(S, T), g: RingSpanMap(T, U), h: RingSpanMap(S, U),
+    a: (x: fst(spanA(S))) -> Path(fst(spanA(U)), mapA(T, U, g, mapA(S, T, f, x)), mapA(S, U, h, x)),
+    b: (x: fst(spanB(S))) -> Path(fst(spanB(U)), mapB(T, U, g, mapB(S, T, f, x)), mapB(S, U, h, x)), y: fst(P)) ->
+    Path(fst(L), fst(tensorMap(T, U, Q, L, g))(fst(tensorMap(S, T, P, Q, f))(y)), fst(tensorMap(S, U, P, L, h))(y)) {
+    let l = tensorArrow(S, T, P, Q, f)
+    let r = tensorArrow(T, U, Q, L, g)
+    let m = tensorArrow(S, U, P, L, h)
+    let t = thenRing(tensorObject(S, P), tensorObject(T, Q), tensorObject(U, L), fst(l), fst(r))
+    let z = tensorUnique(S, P, tensorObject(U, L), t, fst(m), fn x => {
+        let p = fst(snd(r))(mapA(S, T, f, x))
+        let q = concat(path i => fst(fst(r))(fst(snd(l))(x, i)), p(i1), p)
+        path i => hcomp(fst(L), fst(tensorInl(U, L))(a(x, i)), j => {
+            i = i0 => q(~j)
+            i = i1 => fst(snd(m))(x, ~j)
+        })
+    }, fn x => {
+        let p = snd(snd(r))(mapB(S, T, f, x))
+        let q = concat(path i => fst(fst(r))(snd(snd(l))(x, i)), p(i1), p)
+        path i => hcomp(fst(L), fst(tensorInr(U, L))(b(x, i)), j => {
+            i = i0 => q(~j)
+            i = i1 => snd(snd(m))(x, ~j)
+        })
+    })
+    path i => fst(z(i))(y)
+}
+
+pub def composeSpanMap(S: RingSpan, T: RingSpan, U: RingSpan, f: RingSpanMap(S, T), g: RingSpanMap(T, U))
+    -> RingSpanMap(S, U) {
+    let a = fst(snd(snd(f)))
+    let b = fst(snd(snd(g)))
+    let l = snd(snd(snd(f)))
+    let r = snd(snd(snd(g)));
+    (thenRing(spanA(S), spanA(T), spanA(U), fst(f), fst(g)),
+        (thenRing(spanB(S), spanB(T), spanB(U), fst(snd(f)), fst(snd(g))),
+        (thenRing(fst(S), fst(T), fst(U), a, b),
+        (fn x => concat(path i => mapA(T, U, g, fst(l)(x, i)), fst(r)(fst(a)(x), i1), fst(r)(fst(a)(x))),
+         fn x => concat(path i => mapB(T, U, g, snd(l)(x, i)), snd(r)(fst(a)(x), i1), snd(r)(fst(a)(x)))))))
+}
+
+pub opaque tensorMapSquare(S: RingSpan, T: RingSpan, U: RingSpan, V: RingSpan,
+    P: SpanTensor(S), Q: SpanTensor(T), L: SpanTensor(U), M: SpanTensor(V),
+    f: RingSpanMap(S, T), g: RingSpanMap(U, V), h: RingSpanMap(S, U), k: RingSpanMap(T, V),
+    a: (x: fst(spanA(S))) -> Path(fst(spanA(V)), mapA(T, V, k, mapA(S, T, f, x)), mapA(U, V, g, mapA(S, U, h, x))),
+    b: (x: fst(spanB(S))) -> Path(fst(spanB(V)), mapB(T, V, k, mapB(S, T, f, x)), mapB(U, V, g, mapB(S, U, h, x))),
+    y: fst(P)) -> Path(fst(M), fst(tensorMap(T, V, Q, M, k))(fst(tensorMap(S, T, P, Q, f))(y)),
+        fst(tensorMap(U, V, L, M, g))(fst(tensorMap(S, U, P, L, h))(y))) {
+    let t = composeSpanMap(S, U, V, h, g)
+    let r = tensorMapCompose(S, U, V, P, L, M, h, g, t, fn x => refl, fn x => refl, y)
+    concat(tensorMapCompose(S, T, V, P, Q, M, f, k, t, a, b, y), r(i0), sym(r))
+}

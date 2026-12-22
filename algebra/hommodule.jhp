@@ -1,0 +1,79 @@
+import "abelianlaws.jhp" { abelianFromLaws }
+import "additivemaps.jhp" { negateHom }
+import "bilinear.jhp" { BilinearMap, bilinearLeft, linearLaws }
+import "group.jhp" { AbelianGroup, invMul, inverse, mul, mulAssoc, unitMul }
+import "grouphom.jhp" { homInverse }
+import "linear.jhp" { composeLinear, linearExt, linearSet, zeroLinear }
+import "module.jhp" { LinearMap, Module, multiplyLinear, oneScalar, scalar, scalarAssoc, scalarHom }
+import "moduleproduct.jhp" { sumLinear }
+import "ring.jhp" { CommRing, plus, ringOne, times }
+
+pub def negateLinear[A: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, M, C), V: Module(A, N, C),
+    f: LinearMap[A, M, N](C, U, V)) -> LinearMap[A, M, N](C, U, V) {
+    let G = fst(fst(V))
+    let h = negateHom[M, N](fst(fst(U)), fst(V), fst(f));
+    (h, fn a => fn x => {
+        let g = scalarHom[A, N](C, V, a)
+        let p = homInverse[N, N](G, G, g, fst(fst(f))(x))
+        path i => hcomp(N, inverse(G, snd(f)(a, x, i)), j => {
+            i = i0 => fst(h)(scalar[A, M](C, U, a, x))
+            i = i1 => p(~j)
+        })
+    })
+}
+
+pub def linearAbelian[A: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, M, C), V: Module(A, N, C)) ->
+    AbelianGroup(LinearMap[A, M, N](C, U, V)) {
+    let H = LinearMap[A, M, N](C, U, V)
+    let z = zeroLinear[A, M, N](C, U, V)
+    let neg = negateLinear[A, M, N](C, U, V)
+    let a = sumLinear[A, M, N](C, U, V)
+    let e = linearExt[A, M, N](C, U, V)
+    let G = fst(fst(V))
+    abelianFromLaws[H](z, neg, a, (linearSet[A, M, N](C, U, V),
+        (fn f => fn g => fn h => e(a(a(f, g), h), a(f, a(g, h)),
+            fn x => mulAssoc(G, fst(fst(f))(x), fst(fst(g))(x), fst(fst(h))(x))),
+        (fn f => fn g => e(a(f, g), a(g, f), fn x => snd(fst(V))(fst(fst(f))(x), fst(fst(g))(x))),
+        (fn f => e(a(z, f), f, fn x => unitMul(G, fst(fst(f))(x))),
+         fn f => e(a(neg(f), f), z, fn x => invMul(G, fst(fst(f))(x))))))))
+}
+
+// The internal Hom of modules, with pointwise operations.
+pub def homModule[A: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, M, C), V: Module(A, N, C)) ->
+    Module(A, LinearMap[A, M, N](C, U, V), C) {
+    let H = LinearMap[A, M, N](C, U, V)
+    let s = fn (a: A) => fn (f: H) => composeLinear[A, M, N, N](C, U, V, V, f, multiplyLinear[A, N](C, V, a))
+    let e = linearExt[A, M, N](C, U, V)
+    let a = sumLinear[A, M, N](C, U, V)
+    let b = snd(snd(V));
+    (linearAbelian[A, M, N](C, U, V), (s,
+        (fn r => fn f => fn g => e(s(r, a(f, g)), a(s(r, f), s(r, g)),
+            fn x => fst(b)(r, fst(fst(f))(x), fst(fst(g))(x))),
+        (fn f => fn r => fn t => e(s(plus(fst(C), r, t), f), a(s(r, f), s(t, f)),
+            fn x => fst(snd(b))(fst(fst(f))(x), r, t)),
+        (fn r => fn t => fn f => e(s(times(fst(C), r, t), f), s(r, s(t, f)),
+            fn x => scalarAssoc[A, N](C, V, r, t, fst(fst(f))(x))),
+         fn f => e(s(ringOne(fst(C)), f), f, fn x => oneScalar[A, N](C, V, fst(fst(f))(x))))))))
+}
+
+pub def curryLinear[A: Type, L: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C),
+    W: Module(A, N, C), f: BilinearMap[A, L, M, N](C, U, V, W)) ->
+    LinearMap[A, L, LinearMap[A, M, N](C, V, W)](C, U, homModule[A, M, N](C, V, W)) {
+    let h = bilinearLeft[A, L, M, N](C, U, V, W, f)
+    let e = linearExt[A, M, N](C, V, W)
+    let g = snd(snd(f))
+    let a = sumLinear[A, M, N](C, V, W)
+    let m = mul(fst(fst(U)))
+    let s = fst(snd(homModule[A, M, N](C, V, W)));
+    ((h, fn x => fn y => e(h(m(x, y)), a(h(x), h(y)), fn z => fst(g(z))(x, y))),
+        fn b => fn x => e(h(scalar[A, L](C, U, b, x)), s(b, h(x)), fn z => snd(g(z))(b, x)))
+}
+
+pub def uncurryLinear[A: Type, L: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C),
+    W: Module(A, N, C), f: LinearMap[A, L, LinearMap[A, M, N](C, V, W)](C, U, homModule[A, M, N](C, V, W))) ->
+    BilinearMap[A, L, M, N](C, U, V, W) {
+    let h = fst(fst(f));
+    (fn x => fst(fst(h(x))), (fn x => linearLaws[A, M, N](C, V, W, h(x)),
+        fn z => (fn x => fn y => path i => fst(fst(snd(fst(f))(x, y, i)))(z),
+            fn a => fn x => path i => fst(fst(snd(f)(a, x, i)))(z))))
+}

@@ -1,0 +1,78 @@
+import "../algebra/linear.jhp" { idLinear }
+import "../algebra/module.jhp" { Module }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, sym }
+import "basiccover.jhp" { BasicCover }
+import "chartpower.jhp" { overlapReflects, restrictClears, restrictReflects }
+import "compatible.jhp" { PowerMatching }
+import "basicchart.jhp" { ModuleChart, chartInverts, chartInvertsOn, chartOverBase }
+import "moduleglue.jhp" { ModuleGlue, moduleDescent }
+import "presheaf.jhp" { chartMap, restrictModule, restrictModuleCompose }
+import "restrictpower.jhp" { agreeOnOverlap }
+import "restriction.jhp" { ZIncl, zLeft, zRight }
+
+// Charts on D(g_i g_j) can be chosen independently of those on D(g_i).
+pub def ChartMatching[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), J: Type, g: J -> A,
+    T: (i: J) -> ModuleChart[A, M](C, V, g(i)),
+    H: (i: J) -> (j: J) -> ModuleChart[A, M](C, V, times(fst(C), g(i), g(j))), y: (i: J) -> fst(T(i))) -> Type {
+    (i: J) -> (j: J) -> {
+        let b = times(fst(C), g(i), g(j))
+        Path(fst(H(i, j)), restrictModule[A, M](C, V, g(i), b, T(i), H(i, j), zLeft(C, g(i), g(j)), y(i)),
+            restrictModule[A, M](C, V, g(j), b, T(j), H(i, j), zRight(C, g(i), g(j)), y(j)))
+    }
+}
+
+pub def ChartGlue[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, J: Type, g: J -> A,
+    u: (i: J) -> ZIncl(C, g(i), f), U: ModuleChart[A, M](C, V, f),
+    T: (i: J) -> ModuleChart[A, M](C, V, g(i)), y: (i: J) -> fst(T(i))) -> Type {
+    ModuleGlue[fst(U), J, fn i => fst(T(i))](fn i => restrictModule[A, M](C, V, f, g(i), U, T(i), u(i)), y)
+}
+
+pub opaque chartPowerMatching[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, J: Type, g: J -> A,
+    u: (i: J) -> ZIncl(C, g(i), f), U: ModuleChart[A, M](C, V, f),
+    T: (i: J) -> ModuleChart[A, M](C, V, g(i)),
+    H: (i: J) -> (j: J) -> ModuleChart[A, M](C, V, times(fst(C), g(i), g(j))),
+    y: (i: J) -> fst(T(i)), e: ChartMatching[A, M](C, V, J, g, T, H, y)) -> {
+    let L = chartOverBase[A, M](C, V, f, U)
+    let W = fn (i: J) => chartOverBase[A, M](C, V, g(i), T(i))
+    let r = fn (i: J) => chartMap[A, M, M](C, V, V, f, g(i), U, T(i), u(i), idLinear[A, M](C, V))
+    PowerMatching[A, fst(U), J, fn i => fst(T(i))](C, L, W, r, g, y)
+} {
+    fn i => fn k => fn x => fn h => fn j => {
+        let b = times(fst(C), g(i), g(j))
+        let a = ringPower(C, g(i), k)
+        let P = H(i, j)
+        let Z = fst(P)
+        let l = zLeft(C, g(i), g(j))
+        let r = zRight(C, g(i), g(j))
+        let w: ZIncl(C, b, f) = fn z => fn p => u(i, z, l(z, p))
+        let p = restrictModuleCompose[A, M](C, V, f, g(i), b, U, T(i), P, u(i), l, w, x)
+        let q = restrictModuleCompose[A, M](C, V, f, g(j), b, U, T(j), P, u(j), r, w, x)
+        let d = idLinear[A, M](C, V)
+        agreeOnOverlap[A, fst(U), fst(T(i)), fst(T(j)), Z](C, chartOverBase[A, M](C, V, g(i), T(i)),
+            chartOverBase[A, M](C, V, g(j), T(j)), chartOverBase[A, M](C, V, b, P), g(i), a,
+            restrictModule[A, M](C, V, f, g(i), U, T(i), u(i)), restrictModule[A, M](C, V, f, g(j), U, T(j), u(j)),
+            chartMap[A, M, M](C, V, V, g(i), b, T(i), P, l, d), chartMap[A, M, M](C, V, V, g(j), b, T(j), P, r, d),
+            overlapReflects[A, M](C, V, g(i), g(j), T(j), P), x, y(i), y(j), concat(q, p(i0), sym(p)), e(i, j), h)
+    }
+}
+
+// The sheaf condition on the principal basis, for arbitrary small
+// families, arbitrary modules, and mixed presentations on intersections.
+pub opaque chartDescent[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, J: Type, g: J -> A,
+    u: (i: J) -> ZIncl(C, g(i), f), h: BasicCover(C, f, J, g), U: ModuleChart[A, M](C, V, f),
+    T: (i: J) -> ModuleChart[A, M](C, V, g(i)),
+    H: (i: J) -> (j: J) -> ModuleChart[A, M](C, V, times(fst(C), g(i), g(j))),
+    y: (i: J) -> fst(T(i)), e: ChartMatching[A, M](C, V, J, g, T, H, y))
+    -> IsContr(ChartGlue[A, M](C, V, f, J, g, u, U, T, y)) {
+    let L = chartOverBase[A, M](C, V, f, U)
+    let W = fn (i: J) => chartOverBase[A, M](C, V, g(i), T(i))
+    let r = fn (i: J) => chartMap[A, M, M](C, V, V, f, g(i), U, T(i), u(i), idLinear[A, M](C, V))
+    moduleDescent[A, fst(U), J, fn i => fst(T(i))](C, L, W, r, f, g, h, chartInverts[A, M](C, V, f, U),
+        fn i => chartInvertsOn[A, M](C, V, f, g(i), T(i), u(i)),
+        fn i => restrictClears[A, M](C, V, f, g(i), U, T(i), u(i)),
+        fn i => restrictReflects[A, M](C, V, f, g(i), U, T(i), u(i)), y,
+        chartPowerMatching[A, M](C, V, f, J, g, u, U, T, H, y, e))
+}

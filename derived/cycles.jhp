@@ -5,7 +5,7 @@ import "../algebra/operation.jhp" { Commutative }
 import "../algebra/ring.jhp" { additive }
 import "../algebra/subgroup.jhp" { difference }
 import "../data/nat.jhp" { Nat, predNat, suc, zero }
-import "../foundations/quotient.jhp" { classOf, classOnto, quotExt, quotRec, relate }
+import "../foundations/quotient.jhp" { Respects, classOf, classOnto, quotExt, quotRec, relate }
 import "../foundations/sets.jhp" { IsSet, subtypePath }
 import "../foundations/surjection.jhp" { FiberOf, byPairs }
 import "../foundations/truncation.jhp" { inc, truncRec }
@@ -72,14 +72,27 @@ pub opaque piRelate[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: PiCycle[X](
         inc(FiberOf(M(suc(n)), M(n), d, a), (z, mooreExt[X](S, n, d(z), a, e))))
 }
 
+pub opaque simplicialPiSet[X: Nat -> Type](S: SimplicialRing(X), n: Nat) -> IsSet(SimplicialPi[X](S, n)) {
+    groupSet[SimplicialPi[X](S, n)](simplicialPiGroup[X](S, n))
+}
+
+// In a set the relation proof is unique. Keeping it separate leaves
+// computation on classes transparent, including for nested localizations.
+opaque piRespects[X: Nat -> Type, A: Type](S: SimplicialRing(X), n: Nat, s: IsSet(A), f: PiCycle[X](S, n) -> A,
+    h: (x: PiCycle[X](S, n)) -> (y: PiCycle[X](S, n)) -> (z: MooreChains[X](S, suc(n))) ->
+        BoundsDifference[X](S, n, x, y, z) -> Path(A, f(x), f(y))) ->
+    Respects(PiCycle[X](S, n), A, PiRelation[X](S, n), f) {
+    let M = MooreChains[X](S)
+    let G = fst(mooreGroup[X](S, n))
+    fn x => fn y =>
+        truncRec[FiberOf(M(suc(n)), M(n), mooreD[X](S, n), difference[M(n)](G, fst(x), fst(y))), Path(A, f(x), f(y))](
+            fn p => h(x, y, fst(p), path i => fst(snd(p)(i))), s(f(x), f(y)))
+}
+
 pub def piRec[X: Nat -> Type, A: Type](S: SimplicialRing(X), n: Nat, s: IsSet(A), f: PiCycle[X](S, n) -> A,
     h: (x: PiCycle[X](S, n)) -> (y: PiCycle[X](S, n)) -> (z: MooreChains[X](S, suc(n))) ->
         BoundsDifference[X](S, n, x, y, z) -> Path(A, f(x), f(y))) -> SimplicialPi[X](S, n) -> A {
-    let M = MooreChains[X](S)
-    let G = fst(mooreGroup[X](S, n))
-    quotRec[PiCycle[X](S, n), A](PiRelation[X](S, n), s, f, fn x => fn y =>
-        truncRec[FiberOf(M(suc(n)), M(n), mooreD[X](S, n), difference[M(n)](G, fst(x), fst(y))), Path(A, f(x), f(y))](
-            fn p => h(x, y, fst(p), path i => fst(snd(p)(i))), s(f(x), f(y))))
+    quotRec[PiCycle[X](S, n), A](PiRelation[X](S, n), s, f, piRespects[X, A](S, n, s, f, h))
 }
 
 pub opaque piExt[X: Nat -> Type, A: Type](S: SimplicialRing(X), n: Nat, s: IsSet(A),

@@ -1,0 +1,47 @@
+import "../algebra/modulecomparison.jhp" { invertsActionOver }
+import "../constructive/basis.jhp" { ZIncl }
+import "../constructive/basissheaf.jhp" { BasisSheaf }
+import "../constructive/localizedsheaf.jhp" { LinearRestrictions, localizedSheaf }
+import "../constructive/saturation.jhp" { zDenIntro }
+import "../data/nat.jhp" { Nat, zero }
+import "pi.jhp" { SimplicialPi }
+import "pibasis.jhp" { BasicRestrictions, BasicTriangles, piOnBasis, piOnRestriction }
+import "pilinear.jhp" { mapPiLinear }
+import "pimap.jhp" { mapPi }
+import "pimodulebase.jhp" { piModule }
+import "piopen.jhp" { OpenPiFractions, piOpenClears, piOpenReflects, piOverBase }
+import "pitriangle.jhp" { piTriangle }
+import "pizero.jhp" { piZeroRing }
+import "pizeromap.jhp" { mapPiZero }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing }
+
+pub def IsPiBasisSheaf[X: Nat -> Type](S: SimplicialRing(X), Y: SimplicialPi[X](S, zero) -> Nat -> Type,
+    T: (f: SimplicialPi[X](S, zero)) -> SimplicialRing(Y(f)), r: BasicRestrictions[X](S, Y, T), n: Nat) -> Type1 {
+    BasisSheaf(piZeroRing[X](S), piOnBasis[X](S, Y, T, n), piOnRestriction[X](S, Y, T, r, n))
+}
+
+// This is descent for the given homotopy groups, with the maps induced
+// by the given simplicial restrictions, on every small basic cover.
+pub opaque piBasisSheaf[X: Nat -> Type](S: SimplicialRing(X), Y: SimplicialPi[X](S, zero) -> Nat -> Type,
+    T: (f: SimplicialPi[X](S, zero)) -> SimplicialRing(Y(f)),
+    h: (f: SimplicialPi[X](S, zero)) -> SimplicialHom[X, Y(f)](S, T(f)),
+    d: (f: SimplicialPi[X](S, zero)) -> OpenPiFractions[X, Y(f)](S, T(f), h(f), f),
+    r: BasicRestrictions[X](S, Y, T), e: BasicTriangles[X](S, Y, T, h, r), n: Nat) ->
+    IsPiBasisSheaf[X](S, Y, T, r, n) {
+    let A = SimplicialPi[X](S, zero)
+    let C = piZeroRing[X](S)
+    let M = SimplicialPi[X](S, n)
+    let F = piOnBasis[X](S, Y, T, n)
+    let W = fn (f: A) => piOverBase[X, Y(f)](S, T(f), h(f), n)
+    let p = fn (f: A) => fn (g: A) => fn (j: ZIncl(C, g, f)) =>
+        piTriangle[X, Y(f), Y(g)](S, T(f), T(g), h(f), h(g), r(f, g, j), e(f, g, j), n)
+    let l: LinearRestrictions(C, F, W) = fn f => fn g => fn j =>
+        (mapPi[Y(f), Y(g)](T(f), T(g), r(f, g, j), n), snd(p(f, g, j)))
+    localizedSheaf[A, M](C, piModule[X](S, n), F, W, fn f => mapPiLinear[X, Y(f)](S, T(f), h(f), n),
+        l, fn f => fn g => fn j => fst(p(f, g, j)),
+        fn f => fn g => fn j => invertsActionOver[A, SimplicialPi[Y(g)](T(g), zero), F(g)](C,
+            piZeroRing[Y(g)](T(g)), mapPiZero[X, Y(g)](S, T(g), h(g)), f,
+            fst(d(g))((f, zDenIntro(C, g, f, j))), piModule[Y(g)](T(g), n)),
+        fn f => piOpenClears[X, Y(f)](S, T(f), h(f), f, d(f), n),
+        fn f => piOpenReflects[X, Y(f)](S, T(f), h(f), f, d(f), n))
+}

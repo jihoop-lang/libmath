@@ -1,0 +1,59 @@
+import "../algebra/group.jhp" { groupSet, mul }
+import "../algebra/monoid.jhp" { makeMonoid }
+import "../algebra/ring.jhp" { CommRing, distribLeft, makeCommRing, oneTimes, ringOne, times, timesAssoc, timesOne }
+import "../algebra/ringhom.jhp" { RingHom, RingLaws, ringSet }
+import "../foundations/cubical.jhp" { concat }
+import "additive.jhp" { zSectionGroup }
+import "basis.jhp" { ZIncl }
+import "basissheaf.jhp" { BasisRestriction }
+import "opens.jhp" { BelowOpen, ZOpen }
+import "sections.jhp" { ZSection, zSectionExt, zSectionRestrict }
+
+pub def ZRingMaps[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f))) -> Type {
+    (f: A) -> (g: A) -> (j: ZIncl(C, g, f)) -> RingLaws[F(f), F(g)](D(f), D(g), r(f, g, j))
+}
+
+pub def zSectionOne[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), U: ZOpen(C)) -> ZSection(C, F, r, U) {
+    (fn f => fn p => ringOne(fst(D(f))), fn f => fn g => fn p => fn q => fn j => snd(snd(h(f, g, j))))
+}
+
+pub def zSectionMul[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), U: ZOpen(C),
+    x: ZSection(C, F, r, U), y: ZSection(C, F, r, U)) -> ZSection(C, F, r, U) {
+    (fn f => fn p => times(fst(D(f)), fst(x)(f, p), fst(y)(f, p)), fn f => fn g => fn p => fn q => fn j =>
+        concat(fst(snd(h(f, g, j)))(fst(x)(f, p), fst(y)(f, p)), times(fst(D(g)), fst(x)(g, q), fst(y)(g, q)),
+            path i => times(fst(D(g)), snd(x)(f, g, p, q, j, i), snd(y)(f, g, p, q, j, i))))
+}
+
+// A compatible family of rings has pointwise operations. Evaluation
+// on any basic subopen therefore preserves all three ring laws by refl.
+pub def zSectionRing[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), U: ZOpen(C)) -> CommRing(ZSection(C, F, r, U)) {
+    let S = ZSection(C, F, r, U)
+    let e = zSectionExt(C, F, r, fn f => ringSet(D(f)), U)
+    let t = zSectionOne(C, F, r, D, h, U)
+    let m = zSectionMul(C, F, r, D, h, U)
+    let B = zSectionGroup(C, F, r, fn f => fst(fst(D(f))), fn f => fn g => fn j => fst(h(f, g, j)), U)
+    let a = mul(fst(B))
+    let M = makeMonoid[S](m, groupSet(fst(B)), fn x => fn y => fn z => e(m(m(x, y), z), m(x, m(y, z)),
+        fn f => fn p => timesAssoc(fst(D(f)), fst(x)(f, p), fst(y)(f, p), fst(z)(f, p))), t,
+        fn x => e(m(t, x), x, fn f => fn p => oneTimes(fst(D(f)), fst(x)(f, p))),
+        fn x => e(m(x, t), x, fn f => fn p => timesOne(fst(D(f)), fst(x)(f, p))))
+    makeCommRing[S](B, M, fn x => fn y => e(m(x, y), m(y, x), fn f => fn p => snd(D(f))(fst(x)(f, p), fst(y)(f, p))),
+        fn x => fn y => fn z => e(m(x, a(y, z)), a(m(x, y), m(x, z)), fn f => fn p =>
+            distribLeft(fst(D(f)), fst(x)(f, p), fst(y)(f, p), fst(z)(f, p))))
+}
+
+pub def zEvaluate[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), U: ZOpen(C), f: A, p: fst(U)(f)) ->
+    RingHom(ZSection(C, F, r, U), F(f), zSectionRing(C, F, r, D, h, U), D(f)) {
+    (fn x => fst(x)(f, p), (fn x => fn y => refl, (fn x => fn y => refl, refl)))
+}
+
+pub def zRingRestrict[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), U: ZOpen(C), V: ZOpen(C), j: BelowOpen(C, V, U)) ->
+    RingHom(ZSection(C, F, r, U), ZSection(C, F, r, V), zSectionRing(C, F, r, D, h, U), zSectionRing(C, F, r, D, h, V)) {
+    (zSectionRestrict(C, F, r, U, V, j), (fn x => fn y => refl, (fn x => fn y => refl, refl)))
+}

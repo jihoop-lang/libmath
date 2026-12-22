@@ -1,0 +1,118 @@
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../derived/identities.jhp" { endSlot, keepSlot }
+import "../derived/interval.jhp" { Cut, highCut, insideCut, lowCut, shiftCut }
+import "../derived/simplex.jhp" { cutLe, slotLe }
+import "../foundations/cubical.jhp" { concat }
+import "tower.jhp" { TowerIndex, nextLevel, outerLevel }
+
+// Within a simplex of degree n the n+2 cuts enumerate the levels
+// of a string of n+1 polynomial algebras.
+pub def cutLevel(n: Nat, c: Cut(Slot(n))) -> TowerIndex(suc(n)) {
+    match c {
+        lowCut => outerLevel(suc(n))
+        highCut => endSlot(suc(n))
+        insideCut(j) => nextLevel(n, keepSlot(n, j))
+    }
+}
+
+def noninitialCut(n: Nat) -> TowerIndex(n) -> Cut(Slot(n)) {
+    match n {
+        zero => fn i => highCut(Slot(zero))
+        suc(k) with (prev) => fn i => match i {
+            firstSlot => insideCut(Slot(suc(k)), firstSlot(Slot(k)))
+            laterSlot(j) => shiftCut(k, prev(j))
+        }
+    }
+}
+
+pub def levelCut(n: Nat, i: TowerIndex(suc(n))) -> Cut(Slot(n)) {
+    match i {
+        firstSlot => lowCut(Slot(n))
+        laterSlot(k) => noninitialCut(n, k)
+    }
+}
+
+pub opaque shiftLevel(n: Nat, c: Cut(Slot(n))) -> Path(TowerIndex(suc(suc(n))),
+    cutLevel(suc(n), shiftCut(n, c)), nextLevel(suc(n), cutLevel(n, c))) {
+    match c { lowCut => refl, highCut => refl, insideCut(j) => refl }
+}
+
+pub opaque levelShift(n: Nat, i: TowerIndex(suc(n))) -> Path(Cut(Slot(suc(n))),
+    levelCut(suc(n), nextLevel(suc(n), i)), shiftCut(n, levelCut(n, i))) {
+    match i { firstSlot => refl, laterSlot(j) => refl }
+}
+
+pub opaque cutOfLevel(n: Nat) -> (i: TowerIndex(suc(n))) ->
+    Path(TowerIndex(suc(n)), cutLevel(n, levelCut(n, i)), i) {
+    match n {
+        zero => fn i => match i {
+            firstSlot => refl
+            laterSlot(j) => match j { firstSlot => refl, laterSlot(k) => match k {} }
+        }
+        suc(k) with (ih) => fn i => match i {
+            firstSlot => refl
+            laterSlot(j) => {
+                let p = shiftLevel(k, levelCut(k, j))
+                concat(path t => cutLevel(suc(k), levelShift(k, j, t)), nextLevel(suc(k), j),
+                    concat(p, nextLevel(suc(k), j), path t => nextLevel(suc(k), ih(j, t))))
+            }
+        }
+    }
+}
+
+pub opaque levelOfCut(n: Nat) -> (c: Cut(Slot(n))) -> Path(Cut(Slot(n)), levelCut(n, cutLevel(n, c)), c) {
+    match n {
+        zero => fn c => match c { lowCut => refl, highCut => refl, insideCut(i) => match i {} }
+        suc(k) with (ih) => fn c => match c {
+            lowCut => refl
+            highCut => path t => shiftCut(k, ih(highCut(Slot(k)), t))
+            insideCut(j) => match j {
+                firstSlot => refl
+                laterSlot(i) => path t => shiftCut(k, ih(insideCut(Slot(k), i), t))
+            }
+        }
+    }
+}
+
+pub opaque belowEnd(n: Nat) -> (i: TowerIndex(n)) -> Path(Bool, slotLe(suc(n), i, endSlot(n)), true) {
+    match n {
+        zero => fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }
+        suc(m) with (ih) => fn i => match i { firstSlot => refl, laterSlot(j) => ih(j) }
+    }
+}
+
+pub opaque endNotBelowKeep(n: Nat) -> (i: Slot(n)) -> Path(Bool, slotLe(suc(n), endSlot(n), keepSlot(n, i)), false) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i { firstSlot => refl, laterSlot(j) => ih(j) }
+    }
+}
+
+pub opaque keepOrder(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) ->
+    Path(Bool, slotLe(suc(n), keepSlot(n, i), keepSlot(n, j)), slotLe(n, i, j)) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => refl
+            laterSlot(k) => fn j => match j { firstSlot => refl, laterSlot(l) => ih(k, l) }
+        }
+    }
+}
+
+pub opaque cutLevelOrder(n: Nat, c: Cut(Slot(n)), d: Cut(Slot(n))) ->
+    Path(Bool, slotLe(suc(suc(n)), cutLevel(n, c), cutLevel(n, d)), cutLe(n, c, d)) {
+    match c {
+        lowCut => refl
+        highCut => match d {
+            lowCut => refl
+            highCut => belowEnd(n, endSlot(n))
+            insideCut(j) => endNotBelowKeep(n, j)
+        }
+        insideCut(i) => match d {
+            lowCut => refl
+            highCut => belowEnd(n, keepSlot(n, i))
+            insideCut(j) => keepOrder(n, i, j)
+        }
+    }
+}

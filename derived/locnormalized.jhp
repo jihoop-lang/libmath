@@ -1,0 +1,43 @@
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhp" { star }
+import "locfaces.jhp" { KilledFace, clearFaces }
+import "locpower.jhp" { DegreeFractions, powerTimes }
+import "moore.jhp" { InMoore }
+import "closedat.jhp" { allFaces, closedAtSuccessor }
+import "simplex.jhp" { faceOp }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing }
+
+pub import "closedat.jhp" { ClosedAt }
+
+pub opaque clearNormalized[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), d: DegreeFractions[X, Y](S, T, h, a), n: Nat)
+    -> (x: X(n)) -> InMoore[Y](T, n, fst(fst(h)(n))(x)) ->
+        Trunc(Sigma(k: Nat, InMoore[X](S, n, powerTimes[X](S, a, n, k, x)))) {
+    match n {
+        zero => fn x => fn p => inc(Sigma(k: Nat, InMoore[X](S, zero, powerTimes[X](S, a, zero, k, x))), (zero, star))
+        suc(l) => fn x => clearFaces[X, Y](S, T, h, a, d, l, x, suc(l), faceOp(l))
+    }
+}
+
+pub opaque clearClosed[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), d: DegreeFractions[X, Y](S, T, h, a), n: Nat)
+    -> (x: X(n)) -> ClosedAt[Y](T, n, fst(fst(h)(n))(x)) ->
+        Trunc(Sigma(k: Nat, ClosedAt[X](S, n, powerTimes[X](S, a, n, k, x)))) {
+    match n {
+        zero => fn x => fn p => inc(Sigma(k: Nat, ClosedAt[X](S, zero, powerTimes[X](S, a, zero, k, x))),
+            (zero, (star, refl)))
+        suc(l) => fn x => fn p => {
+            let m = suc(l)
+            let s = fn (k: Nat) => powerTimes[X](S, a, m, k, x)
+            let E = Sigma(k: Nat, (i: Slot(suc(m))) -> KilledFace[X](S, l, s(k), allFaces(l, i)))
+            let P = Sigma(k: Nat, ClosedAt[X](S, m, s(k)))
+            truncRec[E, Trunc(P)](fn w => inc(P, (fst(w), closedAtSuccessor[X](S, l, s(fst(w)), snd(w)))),
+                truncIsProp(P), clearFaces[X, Y](S, T, h, a, d, l, x, suc(m), allFaces(l), fn i => match i {
+                    firstSlot => path j => fst(snd(p)(j))
+                    laterSlot(t) => fst(p)(t)
+                }))
+        }
+    }
+}

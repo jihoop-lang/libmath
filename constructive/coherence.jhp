@@ -1,0 +1,59 @@
+import "../algebra/ring.jhp" { CommRing, ringOne, ringZero, times }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/truncation.jhp" { truncRec }
+import "basis.jhp" { zBasic, zJoin, zTop, zZero }
+import "compact.jhp" { zCompact }
+import "finiteopens.jhp" { IsZCompact, ZPresentation, zCompactJoin, zCompactPresentation, zCompactProp, zPresented }
+import "frame.jhp" { zDistribute, zProduct }
+import "maps.jhp" { zPull, zPullBasic, zPullJoin }
+import "opens.jhp" { ZOpen, zBottom, zExt, zMeet }
+
+pub opaque zCompactInduction.{u}[A: Type](C: CommRing(A), P: ZOpen(C) -> Type.{u},
+    prop: (U: ZOpen(C)) -> IsProp(P(U)), basic: (f: A) -> P(zBasic(C, f)),
+    join: (n: Nat) -> (F: Slot(n) -> ZOpen(C)) -> ((i: Slot(n)) -> P(F(i))) -> P(zJoin(C, Slot(n), F)),
+    U: ZOpen(C), h: IsZCompact(C, U)) -> P(U) {
+    truncRec.{u}[ZPresentation(C, U), P(U)](fn p => {
+        let f = fst(snd(p))
+        transport(path i => P(zPresented(C, U, p, i)), join(fst(p), fn i => zBasic(C, f(i)), fn i => basic(f(i))))
+    }, prop(U), zCompactPresentation(C, U, h))
+}
+
+pub def zCompactBottom[A: Type](C: CommRing(A)) -> IsZCompact(C, zBottom(C)) {
+    transport(path i => IsZCompact(C, zZero(C, i)), zCompact(C, ringZero(fst(C))))
+}
+
+pub def zCompactTop[A: Type](C: CommRing(A)) -> IsZCompact(C, zTop(C)) {
+    zCompact(C, ringOne(fst(C)))
+}
+
+pub opaque zMeetComm[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)) ->
+    Path(ZOpen(C), zMeet(C, U, V), zMeet(C, V, U)) {
+    zExt(C, zMeet(C, U, V), zMeet(C, V, U), fn x => fn p => (snd(p), fst(p)), fn x => fn p => (snd(p), fst(p)))
+}
+
+opaque compactMeetByBasis[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C),
+    h: IsZCompact(C, U), k: (a: A) -> IsZCompact(C, zMeet(C, zBasic(C, a), V))) ->
+    IsZCompact(C, zMeet(C, U, V)) {
+    zCompactInduction.{1}(C, fn T => IsZCompact(C, zMeet(C, T, V)), fn T => zCompactProp(C, zMeet(C, T, V)), k,
+        fn n => fn F => fn s => transport(path i => IsZCompact(C, zDistribute(C, Slot(n), F, V, ~i)),
+            zCompactJoin(C, n, fn i => zMeet(C, F(i), V), s)), U, h)
+}
+
+pub opaque zCompactMeet[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C),
+    h: IsZCompact(C, U), k: IsZCompact(C, V)) -> IsZCompact(C, zMeet(C, U, V)) {
+    compactMeetByBasis(C, U, V, h, fn a =>
+        transport(path i => IsZCompact(C, zMeetComm(C, V, zBasic(C, a), i)), compactMeetByBasis(C, V, zBasic(C, a), k,
+            fn b => transport(path i => IsZCompact(C, zProduct(C, b, a, i)), zCompact(C, times(fst(C), b, a))))))
+}
+
+pub opaque zPullCompact[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    U: ZOpen(C), c: IsZCompact(C, U)) -> IsZCompact(D, zPull[A, B](C, D, h, U)) {
+    let L = zPull[A, B](C, D, h)
+    zCompactInduction.{1}(C, fn T => IsZCompact(D, L(T)), fn T => zCompactProp(D, L(T)),
+        fn a => transport(path i => IsZCompact(D, zPullBasic[A, B](C, D, h, a, ~i)), zCompact(D, fst(h)(a))),
+        fn n => fn F => fn s => transport(path i => IsZCompact(D, zPullJoin[A, B](C, D, h, Slot(n), F, ~i)),
+            zCompactJoin(D, n, fn i => L(F(i)), s)), U, c)
+}

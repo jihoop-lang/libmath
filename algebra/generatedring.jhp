@@ -1,0 +1,94 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "bilinear.jhp" { BilinearMap, bilinearLeft, bilinearRight }
+import "group.jhp" { groupSet }
+import "linear.jhp" { composeLinear, idLinear }
+import "module.jhp" { LinearMap, Module, oneScalar, scalar, scalarAssoc }
+import "monoid.jhp" { makeMonoid }
+import "operation.jhp" { Associative, Commutative }
+import "ring.jhp" { CommRing, makeCommRing, oneTimes, ringOne, times, timesAssoc }
+import "ringhom.jhp" { RingHom }
+
+// Test linear identities on a family of module generators. In a scalar
+// extension 1 ⊗ a generates over the new coefficient ring.
+pub def LinearGenerators[B: Type, A: Type, X: Type](D: CommRing(B), W: Module(B, X, D), i: A -> X) -> Type1 {
+    (Y: Type) -> (V: Module(B, Y, D)) -> (f: LinearMap[B, X, Y](D, W, V)) -> (g: LinearMap[B, X, Y](D, W, V)) ->
+        ((a: A) -> Path(Y, fst(fst(f))(i(a)), fst(fst(g))(i(a)))) ->
+        (x: X) -> Path(Y, fst(fst(f))(x), fst(fst(g))(x))
+}
+
+pub def ProductOnGenerators[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, p: BilinearMap[B, X, X, X](D, W, W, W)) -> Type {
+    (a: A) -> (b: A) -> Path(X, fst(p)(i(a), i(b)), i(times(fst(C), a, b)))
+}
+
+pub opaque generatorAssociativity[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)) -> Associative(X, fst(p)) {
+    let m = fst(p)
+    let a = times(fst(C))
+    let l = bilinearLeft[B, X, X, X](D, W, W, W, p)
+    let r = bilinearRight[B, X, X, X](D, W, W, W, p)
+    let c = composeLinear[B, X, X, X](D, W, W, W)
+    let u = e(X, W)
+    fn x => fn y => fn z => u(c(r(y), r(z)), r(m(y, z)), fn b =>
+        u(c(l(i(b)), r(z)), c(r(z), l(i(b))), fn d =>
+            u(l(m(i(b), i(d))), c(l(i(d)), l(i(b))), fn f => {
+                let left = concat(path j => m(q(b, d, j), i(f)), i(a(a(b, d), f)), q(a(b, d), f))
+                let right = concat(path j => m(i(b), q(d, f, j)), i(a(b, a(d, f))), q(b, a(d, f)))
+                path j => hcomp(X, i(timesAssoc(fst(C), b, d, f, j)), k => {
+                    j = i0 => left(~k)
+                    j = i1 => right(~k)
+                })
+            }, z), y), x)
+}
+
+pub opaque generatorCommutativity[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)) -> Commutative(X, fst(p)) {
+    let l = bilinearLeft[B, X, X, X](D, W, W, W, p)
+    let r = bilinearRight[B, X, X, X](D, W, W, W, p)
+    let u = e(X, W)
+    fn x => fn y => u(r(y), l(y), fn a => u(l(i(a)), r(i(a)), fn b =>
+        path j => hcomp(X, i(snd(C)(a, b, j)), k => {
+            j = i0 => q(a, b, ~k)
+            j = i1 => q(b, a, ~k)
+        }), y), x)
+}
+
+pub opaque generatorIdentity[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)) -> (x: X) -> Path(X, fst(p)(i(ringOne(fst(C))), x), x) {
+    let a = ringOne(fst(C))
+    let h = bilinearLeft[B, X, X, X](D, W, W, W, p, i(a))
+    e(X, W, h, idLinear[B, X](D, W), fn b => concat(q(a, b), i(b), path j => i(oneTimes(fst(C), b, j))))
+}
+
+pub def generatedRing[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)) -> CommRing(X) {
+    let c = generatorCommutativity[A, B, X](C, D, W, i, e, p, q)
+    let a = i(ringOne(fst(C)))
+    let l = generatorIdentity[A, B, X](C, D, W, i, e, p, q)
+    let h = generatorAssociativity[A, B, X](C, D, W, i, e, p, q)
+    let M = makeMonoid[X](fst(p), groupSet(fst(fst(W))), h, a, l, fn x => concat(c(x, a), x, l(x)))
+    makeCommRing[X](fst(W), M, c, fn x => fst(fst(snd(p))(x)))
+}
+
+// The scalar action coincides with multiplication by the image of b.
+pub opaque scalarProductLaw[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p), b: B, x: X) ->
+    Path(X, fst(p)(scalar[B, X](D, W, b, i(ringOne(fst(C)))), x), scalar[B, X](D, W, b, x)) {
+    let t = snd(snd(snd(p))(x))(b, i(ringOne(fst(C))))
+    concat(t, scalar[B, X](D, W, b, x), path j =>
+        scalar[B, X](D, W, b, generatorIdentity[A, B, X](C, D, W, i, e, p, q, x, j)))
+}
+
+pub def generatedScalars[A: Type, B: Type, X: Type](C: CommRing(A), D: CommRing(B), W: Module(B, X, D),
+    i: A -> X, e: LinearGenerators[B, A, X](D, W, i), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)) -> RingHom(B, X, D, generatedRing[A, B, X](C, D, W, i, e, p, q)) {
+    let a = i(ringOne(fst(C)))
+    let j = fn (b: B) => scalar[B, X](D, W, b, a);
+    (j, (fst(snd(snd(snd(W))))(a), (fn b => fn c => concat(scalarAssoc[B, X](D, W, b, c, a), fst(p)(j(b), j(c)),
+        sym(scalarProductLaw[A, B, X](C, D, W, i, e, p, q, b, j(c)))), oneScalar[B, X](D, W, a))))
+}

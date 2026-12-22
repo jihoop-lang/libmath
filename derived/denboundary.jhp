@@ -1,0 +1,106 @@
+import "../algebra/fraction.jhp" { denMul }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/locden.jhp" { LocalizedEqual }
+import "../algebra/ring.jhp" { additive, leftScale, times, timesAssoc }
+import "../algebra/ringhom.jhp" { addHom, mapMul }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "cycles.jhp" { BoundsDifference, PiCycle }
+import "simplicialden.jhp" { DegreeDen, DegreeDenFractions, SimplicialDen, actDen }
+import "denlift.jhp" { LiftAfterDen, liftMooreDen }
+import "facesection.jhp" { finalRepeat }
+import "identities.jhp" { endSlot }
+import "moore.jhp" { InMoore, MooreChains, lastMap }
+import "piaction.jhp" { scaleChain, scaleCycle }
+import "pimap.jhp" { mapCycle }
+import "simplex.jhp" { degeneracyOp, finalOp }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing, act, simplicialNatural }
+
+pub def DenBoundary[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S), n: Nat,
+    x: PiCycle[X](S, n), y: PiCycle[X](S, n)) -> Type {
+    let s = scaleCycle[X](S, n)
+    Sigma(t: DegreeDen[X](S, D, n), Sigma(z: MooreChains[X](S, suc(n)),
+        BoundsDifference[X](S, n, s(fst(t), x), s(fst(t), y), z)))
+}
+
+// The last face of the lifted fraction is a fraction with denominator
+// d_last t. Unlike a constant power this can vary with the face.
+opaque denLastEquation[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), n: Nat, t: X(suc(n)), w: X(suc(n)), z: Y(suc(n)), a: X(n),
+    p: Path(Y(suc(n)), times(fst(fst(T)(suc(n))), fst(fst(h)(suc(n)))(t), z), fst(fst(h)(suc(n)))(w)),
+    e: Path(Y(n), fst(lastMap[Y](T, n))(z), fst(fst(h)(n))(a))) -> {
+    let g = fst(fst(h)(n))
+    let r = fst(lastMap[X](S, n))
+    Path(Y(n), g(r(w)), g(times(fst(fst(S)(n)), r(t), a)))
+} {
+    let C = fst(S)(n)
+    let E = fst(T)(n)
+    let r = fst(lastMap[X](S, n))
+    let s = lastMap[Y](T, n)
+    let b = fst(fst(h)(suc(n)))(t)
+    let g = fst(h)(n)
+    let q = simplicialNatural[X, Y](S, T, h, suc(n), n, finalOp(n))
+    let l = concat(q(w), fst(s)(p(i0)), path i => fst(s)(p(~i)))
+    let u = concat(l, times(fst(E), fst(s)(b), fst(s)(z)), mapMul[Y(suc(n)), Y(n)](fst(T)(suc(n)), E, s, b, z))
+    path i => hcomp(Y(n), times(fst(E), q(t, ~i), e(i)), j => {
+        i = i0 => u(~j)
+        i = i1 => mapMul[X(n), Y(n)](C, E, g, r(t), a, ~j)
+    })
+}
+
+// Transport the extra multiplier of the last-face equation back to
+// the chain via its last degeneracy. All earlier faces remain zero.
+opaque finishDenBoundary[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S), n: Nat,
+    x: PiCycle[X](S, n), y: PiCycle[X](S, n), t: DegreeDen[X](S, D, n), w: MooreChains[X](S, suc(n)),
+    u: DegreeDen[X](S, D, n), p: {
+        let R = fst(fst(S)(n))
+        let m = times(R)
+        let a = difference[X(n)](additive(R), fst(fst(x)), fst(fst(y)))
+        Path(X(n), m(fst(u), fst(lastMap[X](S, n))(fst(w))), m(fst(u), m(fst(t), a)))
+    }) -> DenBoundary[X](S, D, n, x, y) {
+    let C = fst(S)(n)
+    let G = additive(fst(C))
+    let a = fst(fst(x))
+    let b = fst(fst(y))
+    let r = lastMap[X](S, n)
+    let v = denMul(C, fst(D)(n), u, t)
+    let k = fst(act[X](S, n, suc(n), degeneracyOp(n, endSlot(n))))(fst(u))
+    let z = scaleChain[X](S, suc(n), k, w)
+    let l = concat(mapMul[X(suc(n)), X(n)](fst(S)(suc(n)), C, r, k, fst(w)), p(i0),
+        path i => times(fst(C), finalRepeat[X](S, n, fst(u), i), fst(r)(fst(w))))
+    let q = concat(p, times(fst(C), fst(v), difference(G, a, b)),
+        sym(timesAssoc(fst(C), fst(u), fst(t), difference(G, a, b))));
+    (v, (z, path i => hcomp(X(n), q(i), j => {
+        i = i0 => l(~j)
+        i = i1 => mapDifference[X(n), X(n)](G, G, leftScale(fst(C), fst(v)), a, b, j)
+    })))
+}
+
+pub opaque clearDenBoundary[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), D: SimplicialDen[X](S), d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat, x: PiCycle[X](S, n), y: PiCycle[X](S, n), z: MooreChains[Y](T, suc(n)),
+    e: BoundsDifference[Y](T, n, mapCycle[X, Y](S, T, h, n, x), mapCycle[X, Y](S, T, h, n, y), z))
+    -> Trunc(DenBoundary[X](S, D, n, x, y)) {
+    let C = fst(S)(n)
+    let E = fst(T)(n)
+    let g = fst(h)(n)
+    let a = fst(fst(x))
+    let b = fst(fst(y))
+    let m = difference[X(n)](additive(fst(C)), a, b)
+    let eq = concat(e, fst(g)(m), sym(mapDifference[X(n), Y(n)](additive(fst(C)), additive(fst(E)),
+        addHom[X(n), Y(n)](C, E, g), a, b)))
+    let P = DenBoundary[X](S, D, n, x, y)
+    let L = LiftAfterDen[X, Y](S, T, h, D, suc(n), InMoore[X](S, suc(n)), fst(z))
+    truncRec[L, Trunc(P)](fn v => {
+        let t = actDen[X](S, D, suc(n), n, finalOp(n), fst(v))
+        let w = fst(snd(v))
+        let l = fst(lastMap[X](S, n))(w)
+        let r = times(fst(C), fst(t), m)
+        let q = denLastEquation[X, Y](S, T, h, n, fst(fst(v)), w, fst(z), m, snd(snd(snd(v))), eq)
+        truncRec[LocalizedEqual(C, fst(D)(n), l, r), Trunc(P)](fn u =>
+            inc(P, finishDenBoundary[X](S, D, n, x, y, t, (w, fst(snd(snd(v)))), fst(u), snd(u))),
+            truncIsProp(P), snd(d(n))(l, r, q))
+    }, truncIsProp(P), liftMooreDen[X, Y](S, T, h, D, d, suc(n), z))
+}

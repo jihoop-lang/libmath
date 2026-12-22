@@ -1,0 +1,65 @@
+import "../algebra/away.jhp" { Away, awayExt, awayHom, awayRing, awayUnit, localizationAway }
+import "../algebra/awayunit.jhp" { radicalFromUnit, unitFromRadical }
+import "../algebra/localring.jhp" { IsUnit, unitProp }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "basis.jhp" { zBasic, zBasicLeast, zGenerator }
+import "opens.jhp" { belowProp }
+
+pub import "basis.jhp" { ZIncl }
+
+pub import "frame.jhp" { zLeft, zRight }
+
+pub opaque zUnitCriterion[A: Type](C: CommRing(A), f: A, g: A)
+    -> Equiv(ZIncl(C, g, f), IsUnit(awayRing(C, g), fst(awayHom(C, g))(f))) {
+    let U = IsUnit(awayRing(C, g), fst(awayHom(C, g))(f))
+    let a = fn (j: ZIncl(C, g, f)) => unitFromRadical[A, Away(C, g)](C, awayRing(C, g), awayHom(C, g),
+        f, g, awayUnit(C, g), j(g, zGenerator(C, g)))
+    let b = fn (u: U) => zBasicLeast(C, g, zBasic(C, f), radicalFromUnit(C, f, g, u))
+    equiv[ZIncl(C, g, f), U](a, b, fn j => belowProp(C, zBasic(C, g), zBasic(C, f), b(a(j)), j),
+        fn u => unitProp(awayRing(C, g), fst(awayHom(C, g))(f), a(b(u)), u))
+}
+
+def restrictLift[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f))
+    -> Sigma(k: RingHom(Away(C, f), Away(C, g), awayRing(C, f), awayRing(C, g)),
+        (a: A) -> Path(Away(C, g), fst(k)(fst(awayHom(C, f))(a)), fst(awayHom(C, g))(a))) {
+    snd(snd(localizationAway(C, f)))(Away(C, g), awayRing(C, g), awayHom(C, g), fst(zUnitCriterion(C, f, g))(j))
+}
+
+pub def zRestrict[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f))
+    -> RingHom(Away(C, f), Away(C, g), awayRing(C, f), awayRing(C, g)) {
+    fst(restrictLift(C, f, g, j))
+}
+
+pub def zRestrictBase[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f), a: A)
+    -> Path(Away(C, g), fst(zRestrict(C, f, g, j))(fst(awayHom(C, f))(a)), fst(awayHom(C, g))(a)) {
+    snd(restrictLift(C, f, g, j))(a)
+}
+
+pub opaque zRestrictId[A: Type](C: CommRing(A), f: A, j: ZIncl(C, f, f)) -> {
+    let D = awayRing(C, f)
+    Path(RingHom(Away(C, f), Away(C, f), D, D), zRestrict(C, f, f, j), idRingHom(D))
+} {
+    let D = awayRing(C, f)
+    awayExt[A, Away(C, f), Away(C, f)](C, D, D, awayHom(C, f), f, localizationAway(C, f),
+        zRestrict(C, f, f, j), idRingHom(D), zRestrictBase(C, f, f, j))
+}
+
+pub opaque zRestrictCompose[A: Type](C: CommRing(A), f: A, g: A, d: A,
+    j: ZIncl(C, g, f), k: ZIncl(C, d, g), w: ZIncl(C, d, f)) -> {
+    let F = awayRing(C, f)
+    let D = awayRing(C, d)
+    Path(RingHom(Away(C, f), Away(C, d), F, D),
+        composeRingHom[Away(C, f), Away(C, g), Away(C, d)](F, awayRing(C, g), D,
+            zRestrict(C, f, g, j), zRestrict(C, g, d, k)), zRestrict(C, f, d, w))
+} {
+    let F = awayRing(C, f)
+    let D = awayRing(C, d)
+    let v = zRestrict(C, g, d, k)
+    let r = composeRingHom[Away(C, f), Away(C, g), Away(C, d)](F, awayRing(C, g), D, zRestrict(C, f, g, j), v)
+    let s = zRestrict(C, f, d, w)
+    awayExt[A, Away(C, f), Away(C, d)](C, F, D, awayHom(C, f), f, localizationAway(C, f), r, s, fn a =>
+        concat(path i => fst(v)(zRestrictBase(C, f, g, j, a, i)), fst(s)(fst(awayHom(C, f))(a)),
+            concat(zRestrictBase(C, g, d, k, a), fst(s)(fst(awayHom(C, f))(a)), sym(zRestrictBase(C, f, d, w, a)))))
+}

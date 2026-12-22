@@ -1,0 +1,87 @@
+import "../algebra/group.jhp" { groupSet, invMul, mul, mulUnit }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/ring.jhp" { additive }
+import "../algebra/ringhom.jhp" { addHom }
+import "../algebra/subgroup.jhp" { difference, mulDifference }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "based.jhp" { BasedFunction, basedCycle }
+import "cycles.jhp" { BoundsDifference, PiCycle, piClass, piRec, piRelate }
+import "identities.jhp" { endSlot }
+import "moore.jhp" { MooreChains }
+import "pi.jhp" { SimplicialPi, simplicialPiGroup }
+import "sethomotopy.jhp" { SimplicialFunction }
+import "simplex.jhp" { SimplexOp, degeneracyOp, faceOp, finalOp }
+import "simplicial.jhp" { SimplicialRing, act }
+
+pub import "facesection.jhp" { finalRepeat, finalRepeatCuts }
+
+// For a simplex t and a normalized chain z, f(t+z)-f(t) has zero early
+// faces even when f is not additive. Compute all its faces uniformly.
+pub def translateChain[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T), n: Nat, t: X(n), z: X(n)) -> Y(n) {
+    difference(additive(fst(fst(T)(n))), fst(f)(n, t), fst(f)(n, mul(additive(fst(fst(S)(n))), t, z)))
+}
+
+pub opaque translateFace[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T), n: Nat, d: SimplexOp(suc(n), n), t: X(suc(n)), z: X(suc(n))) ->
+    Path(Y(n), fst(act[Y](T, suc(n), n, d))(translateChain[X, Y](S, T, f, suc(n), t, z)),
+        translateChain[X, Y](S, T, f, n, fst(act[X](S, suc(n), n, d))(t), fst(act[X](S, suc(n), n, d))(z))) {
+    let k = suc(n)
+    let h = addHom[X(k), X(n)](fst(S)(k), fst(S)(n), act[X](S, k, n, d))
+    let l = addHom[Y(k), Y(n)](fst(T)(k), fst(T)(n), act[Y](T, k, n, d))
+    let H = additive(fst(fst(T)(n)))
+    let a = mul(additive(fst(fst(S)(k))), t, z)
+    let r = snd(f)(k, n, d)
+    let p = mapDifference[Y(k), Y(n)](additive(fst(fst(T)(k))), H, l, fst(f)(k, t), fst(f)(k, a))
+    path i => hcomp(Y(n), difference(H, r(t, i), r(a, i)), j => {
+        i = i0 => p(~j)
+        i = i1 => difference(H, r(t, i1), fst(f)(n, snd(h)(t, z, j)))
+    })
+}
+
+pub def translatedMoore[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T), n: Nat, t: X(suc(n)), z: MooreChains[X](S, suc(n))) -> MooreChains[Y](T, suc(n)) {
+    let G = additive(fst(fst(S)(n)))
+    let H = additive(fst(fst(T)(n)));
+    (translateChain[X, Y](S, T, f, suc(n), t, fst(z)), fn i => {
+        let d = faceOp(n, i)
+        let a = fst(act[X](S, suc(n), n, d))(t)
+        let u = fst(f)(n, a)
+        let p = translateFace[X, Y](S, T, f, n, d, t, fst(z))
+        let b = concat(path j => mul(G, a, snd(z)(i, j)), a, mulUnit(G, a))
+        path j => hcomp(Y(n), difference(H, u, fst(f)(n, b(j))), k => {
+            j = i0 => p(~k)
+            j = i1 => invMul(H, u, k)
+        })
+    })
+}
+
+pub opaque basedRelate[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat, x: PiCycle[X](S, n), y: PiCycle[X](S, n),
+    z: MooreChains[X](S, suc(n)), e: BoundsDifference[X](S, n, x, y, z)) ->
+    Path(SimplicialPi[Y](T, n), piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, x)),
+        piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, y))) {
+    let G = additive(fst(fst(S)(n)))
+    let H = additive(fst(fst(T)(n)))
+    let a = fst(fst(x))
+    let b = fst(fst(y))
+    let t = fst(act[X](S, n, suc(n), degeneracyOp(n, endSlot(n))))(a)
+    let p = translateFace[X, Y](S, T, fst(f), n, finalOp(n), t, fst(z))
+    let q = finalRepeat[X](S, n, a)
+    let h = fst(fst(f))(n)
+    let w = translatedMoore[X, Y](S, T, fst(f), n, t, z)
+    let c = basedCycle[X, Y](S, T, f, n)
+    piRelate[Y](T, n, c(x), c(y), w,
+        path i => hcomp(Y(n), translateChain[X, Y](S, T, fst(f), n, q(i), e(i)), j => {
+            i = i0 => p(~j)
+            i = i1 => difference(H, h(a), h(mulDifference(G, a, b, j)))
+        }))
+}
+
+pub def basedPi[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat) -> SimplicialPi[X](S, n) -> SimplicialPi[Y](T, n) {
+    let Q = SimplicialPi[Y](T, n)
+    piRec[X, Q](S, n, groupSet[Q](simplicialPiGroup[Y](T, n)),
+        fn x => piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, x)), basedRelate[X, Y](S, T, f, n))
+}

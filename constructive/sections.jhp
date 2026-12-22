@@ -1,0 +1,118 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { IsSet, arrowSet, piSet, subtypePath, subtypeSet }
+import "basis.jhp" { ZIncl, zBasic, zBasicLeast, zGenerator }
+import "basissheaf.jhp" { BasisComposition, BasisIdentity, BasisRestriction, BasisSheaf }
+import "opens.jhp" { BelowOpen, ZOpen }
+import "site.jhp" { ZPresheaf }
+
+// A section records one compatible value on every basic open inside U.
+// Membership proofs are small and proposition-valued.
+pub def ZValues[A: Type](C: CommRing(A), F: A -> Type, U: ZOpen(C)) -> Type {
+    (f: A) -> fst(U)(f) -> F(f)
+}
+
+pub def ZCompatible[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    U: ZOpen(C), x: ZValues(C, F, U)) -> Type {
+    (f: A) -> (g: A) -> (p: fst(U)(f)) -> (q: fst(U)(g)) -> (j: ZIncl(C, g, f)) -> Path(F(g), r(f, g, j, x(f, p)), x(g, q))
+}
+
+pub def ZSection[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), U: ZOpen(C)) -> Type {
+    Sigma(x: ZValues(C, F, U), ZCompatible(C, F, r, U, x))
+}
+
+pub opaque zCompatibleProp[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (f: A) -> IsSet(F(f)), U: ZOpen(C), x: ZValues(C, F, U)) -> IsProp(ZCompatible(C, F, r, U, x)) {
+    fn u => fn v => path i => fn f => fn g => fn p => fn q => fn j =>
+        s(g, r(f, g, j, x(f, p)), x(g, q), u(f, g, p, q, j), v(f, g, p, q, j), i)
+}
+
+pub opaque zSectionSet[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (f: A) -> IsSet(F(f)), U: ZOpen(C)) -> IsSet(ZSection(C, F, r, U)) {
+    subtypeSet[ZValues(C, F, U)](ZCompatible(C, F, r, U), zCompatibleProp(C, F, r, s, U),
+        piSet[A](fn f => fst(U)(f) -> F(f), fn f => arrowSet[fst(U)(f), F(f)](s(f))))
+}
+
+pub opaque zSectionExt[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (f: A) -> IsSet(F(f)), U: ZOpen(C), x: ZSection(C, F, r, U), y: ZSection(C, F, r, U),
+    p: (f: A) -> (u: fst(U)(f)) -> Path(F(f), fst(x)(f, u), fst(y)(f, u))) -> Path(ZSection(C, F, r, U), x, y) {
+    subtypePath[ZValues(C, F, U)](ZCompatible(C, F, r, U), zCompatibleProp(C, F, r, s, U), x, y,
+        path i => fn f => fn u => p(f, u, i))
+}
+
+pub def zSectionRestrict[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    U: ZOpen(C), V: ZOpen(C), h: BelowOpen(C, V, U), x: ZSection(C, F, r, U)) -> ZSection(C, F, r, V) {
+    (fn f => fn p => fst(x)(f, h(f, p)), fn f => fn g => fn p => fn q => snd(x)(f, g, h(f, p), h(g, q)))
+}
+
+pub def extendBasis[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), s: (f: A) -> IsSet(F(f)))
+    -> ZPresheaf(C) {
+    let h = zSectionRestrict(C, F, r)
+    let e = zSectionExt(C, F, r, s);
+    (ZSection(C, F, r), (zSectionSet(C, F, r, s), (fn V => fn U => h(U, V),
+        (fn U => fn x => e(U, h(U, U, fn a => fn p => p, x), x, fn a => fn p => refl),
+        fn W => fn V => fn U => fn j => fn k => fn x =>
+            e(W, h(U, W, fn a => fn p => k(a, j(a, p)), x), h(V, W, j, h(U, V, k, x)), fn a => fn p => refl)))))
+}
+
+pub def sectionAtBasic[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), f: A,
+    x: ZSection(C, F, r, zBasic(C, f))) -> F(f) {
+    fst(x)(f, zGenerator(C, f))
+}
+
+pub def sectionByRestriction[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    d: BasisComposition(C, F, r), f: A, x: F(f)) -> ZSection(C, F, r, zBasic(C, f)) {
+    let j = fn (g: A) => zBasicLeast(C, g, zBasic(C, f));
+    (fn g => fn p => r(f, g, j(g, p), x), fn g => fn b => fn p => fn q => fn i =>
+        d(f, g, b, j(g, p), i, j(b, q), x))
+}
+
+pub def basicEvaluationEquiv[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (g: A) -> IsSet(F(g)), u: BasisIdentity(C, F, r), d: BasisComposition(C, F, r), f: A) -> Equiv(ZSection(C, F, r, zBasic(C, f)), F(f)) {
+    let U = zBasic(C, f)
+    let a = sectionAtBasic(C, F, r, f)
+    let b = sectionByRestriction(C, F, r, d, f)
+    let p = zGenerator(C, f)
+    equiv[ZSection(C, F, r, U), F(f)](a, b,
+        fn x => zSectionExt(C, F, r, s, U, b(a(x)), x, fn g => fn q => snd(x)(f, g, p, q, zBasicLeast(C, g, U, q))),
+        u(f, zBasicLeast(C, f, U, p)))
+}
+
+pub def sectionFromBasic[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r), f: A, x: F(f)) -> ZSection(C, F, r, zBasic(C, f)) {
+    sectionByRestriction(C, F, r, fst(snd(snd(S))), f, x)
+}
+
+pub def basicSectionEquiv[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r), f: A) -> Equiv(ZSection(C, F, r, zBasic(C, f)), F(f)) {
+    basicEvaluationEquiv(C, F, r, fst(S), fst(snd(S)), fst(snd(snd(S))), f)
+}
+
+pub def basicSectionNatural[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    f: A, g: A, j: ZIncl(C, g, f), x: ZSection(C, F, r, zBasic(C, f))) ->
+    Path(F(g), r(f, g, j, sectionAtBasic(C, F, r, f, x)), sectionAtBasic(C, F, r, g,
+        zSectionRestrict(C, F, r, zBasic(C, f), zBasic(C, g), j, x))) {
+    snd(x)(f, g, zGenerator(C, f), j(g, zGenerator(C, g)), j)
+}
+
+// A family parametrized by B presents all sections on a basic open
+// as soon as evaluation at its generator gives a bijection.
+pub def sectionsByEvaluation[A: Type, B: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (f: A) -> IsSet(F(f)), f: A, h: B -> ZSection(C, F, r, zBasic(C, f)), k: F(f) -> B,
+    l: (x: B) -> Path(B, k(sectionAtBasic(C, F, r, f, h(x))), x),
+    b: (y: F(f)) -> Path(F(f), sectionAtBasic(C, F, r, f, h(k(y))), y))
+    -> Equiv(B, ZSection(C, F, r, zBasic(C, f))) {
+    let D = zBasic(C, f)
+    let a = sectionAtBasic(C, F, r, f)
+    let t = fn (x: ZSection(C, F, r, D)) => k(a(x))
+    let p = zGenerator(C, f)
+    equiv[B, ZSection(C, F, r, D)](h, t, l,
+        fn x => zSectionExt(C, F, r, s, D, h(t(x)), x, fn g => fn q => {
+            let j = zBasicLeast(C, g, D, q)
+            path i => hcomp(F(g), r(f, g, j, b(a(x), i)), u => {
+                i = i0 => snd(h(t(x)))(f, g, p, q, j, u)
+                i = i1 => snd(x)(f, g, p, q, j, u)
+            })
+        }))
+}

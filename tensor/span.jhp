@@ -1,0 +1,74 @@
+import "../algebra/pushout.jhp" { RingTensorProducts, TensorSolution }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom }
+import "../category/ringcategory.jhp" { RingObject }
+import "../foundations/cubical.jhp" { concat, sym }
+
+// Allow all three rings to vary. In a simplicial span even the
+// coefficient ring may change with the degree.
+pub def RingArrow(A: RingObject, B: RingObject) -> Type {
+    RingHom(fst(A), fst(B), snd(A), snd(B))
+}
+
+pub def thenRing(A: RingObject, B: RingObject, C: RingObject, f: RingArrow(A, B), g: RingArrow(B, C)) ->
+    RingArrow(A, C) {
+    composeRingHom[fst(A), fst(B), fst(C)](snd(A), snd(B), snd(C), f, g)
+}
+
+pub def RingSpan : Type1 {
+    Sigma(R: RingObject, Sigma(A: RingObject, Sigma(B: RingObject, Sigma(h: RingArrow(R, A), RingArrow(R, B)))))
+}
+
+pub def ringSpan[R: Type, A: Type, B: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D)) -> RingSpan {
+    ((R, K), ((A, C), ((B, D), (h, k))))
+}
+
+pub def spanA(S: RingSpan) -> RingObject { fst(snd(S)) }
+pub def spanB(S: RingSpan) -> RingObject { fst(snd(snd(S))) }
+pub def legA(S: RingSpan) -> RingArrow(fst(S), spanA(S)) { fst(snd(snd(snd(S)))) }
+pub def legB(S: RingSpan) -> RingArrow(fst(S), spanB(S)) { snd(snd(snd(snd(S)))) }
+
+pub def SpanTensor(S: RingSpan) -> Type1 {
+    TensorSolution[fst(fst(S)), fst(spanA(S)), fst(spanB(S))](snd(fst(S)), snd(spanA(S)), snd(spanB(S)), legA(S), legB(S))
+}
+
+pub def solveSpan(S: RingSpan, t: RingTensorProducts[fst(fst(S))](snd(fst(S)))) -> SpanTensor(S) {
+    t(fst(spanA(S)), fst(spanB(S)), snd(spanA(S)), snd(spanB(S)), legA(S), legB(S))
+}
+
+pub def tensorObject(S: RingSpan, P: SpanTensor(S)) -> RingObject { (fst(P), fst(snd(P))) }
+
+pub def tensorInl(S: RingSpan, P: SpanTensor(S)) -> RingArrow(spanA(S), tensorObject(S, P)) { fst(snd(snd(P))) }
+pub def tensorInr(S: RingSpan, P: SpanTensor(S)) -> RingArrow(spanB(S), tensorObject(S, P)) { fst(snd(snd(snd(P)))) }
+
+pub def OverSpan(S: RingSpan, Y: RingObject, u: RingArrow(spanA(S), Y), v: RingArrow(spanB(S), Y)) -> Type {
+    (r: fst(fst(S))) -> Path(fst(Y), fst(u)(fst(legA(S))(r)), fst(v)(fst(legB(S))(r)))
+}
+
+pub def tensorCommutes(S: RingSpan, P: SpanTensor(S)) ->
+    OverSpan(S, tensorObject(S, P), tensorInl(S, P), tensorInr(S, P)) {
+    fst(snd(snd(snd(snd(P)))))
+}
+
+pub def tensorDescend(S: RingSpan, P: SpanTensor(S), Y: RingObject, u: RingArrow(spanA(S), Y),
+    v: RingArrow(spanB(S), Y), w: OverSpan(S, Y, u, v)) ->
+    Sigma(f: RingArrow(tensorObject(S, P), Y),
+        Sigma(a: (x: fst(spanA(S))) -> Path(fst(Y), fst(f)(fst(tensorInl(S, P))(x)), fst(u)(x)),
+            (x: fst(spanB(S))) -> Path(fst(Y), fst(f)(fst(tensorInr(S, P))(x)), fst(v)(x)))) {
+    let d = snd(snd(snd(snd(snd(P)))))(fst(Y), snd(Y), u, v, w);
+    (fst(d), (fst(snd(d)), fst(snd(snd(d)))))
+}
+
+pub opaque tensorUnique(S: RingSpan, P: SpanTensor(S), Y: RingObject, f: RingArrow(tensorObject(S, P), Y),
+    g: RingArrow(tensorObject(S, P), Y),
+    a: (x: fst(spanA(S))) -> Path(fst(Y), fst(f)(fst(tensorInl(S, P))(x)), fst(g)(fst(tensorInl(S, P))(x))),
+    b: (x: fst(spanB(S))) -> Path(fst(Y), fst(f)(fst(tensorInr(S, P))(x)), fst(g)(fst(tensorInr(S, P))(x)))) ->
+    Path(RingArrow(tensorObject(S, P), Y), f, g) {
+    let X = tensorObject(S, P)
+    let u = thenRing(spanA(S), X, Y, tensorInl(S, P), g)
+    let v = thenRing(spanB(S), X, Y, tensorInr(S, P), g)
+    let d = snd(snd(snd(snd(snd(P)))))(fst(Y), snd(Y), u, v, fn r => path i => fst(g)(tensorCommutes(S, P, r, i)))
+    let l = snd(snd(snd(d)))
+    concat(l(f, a, b), g, sym(l(g, fn x => refl, fn x => refl)))
+}

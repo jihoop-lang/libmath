@@ -1,0 +1,74 @@
+import "../algebra/ring.jhp" { ringZero }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhp" { concat, sym }
+import "cycles.jhp" { PiCycle }
+import "faceofrepeat.jhp" {
+    RepeatRule, adjacentFace, boundaryCut, boundaryFirst, boundaryLast, repeatFaceRule
+}
+import "interval.jhp" { Cut, highCut, insideCut, lowCut }
+import "moore.jhp" { MooreChains, mooreD }
+import "omission.jhp" { omitCuts, omitOp }
+import "prismface.jhp" { cycleThroughZero }
+import "prismrows.jhp" { RowPattern, rowBoundary, rowChain }
+import "sethomotopy.jhp" { HomotopyFunctions, HomotopyNatural }
+import "simplex.jhp" { SimplexOp, degeneracyOp, simplexCompose, simplexExt, simplexId }
+import "simplicial.jhp" { SimplicialRing, act, actCompose, actId }
+
+// A based homotopy starting at zero. Its maps need not be linear.
+pub def NullPrism[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y)) -> Type {
+    Sigma(nat: HomotopyNatural[X, Y](S, T, H),
+        Sigma(pt: (n: Nat) -> (u: Cut(Slot(n))) -> Path(Y(n), H(n, u, ringZero(fst(fst(S)(n)))), ringZero(fst(fst(T)(n)))),
+            (n: Nat) -> (x: X(n)) -> Path(Y(n), H(n, lowCut(Slot(n)), x), ringZero(fst(fst(T)(n))))))
+}
+
+pub def nullTerm[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), H: HomotopyFunctions(X, Y),
+    n: Nat, x: PiCycle[X](S, n), i: Slot(suc(n))) -> Y(suc(n)) {
+    H(suc(n), insideCut(Slot(suc(n)), i), fst(act[X](S, n, suc(n), degeneracyOp(n, i)))(fst(fst(x))))
+}
+
+pub opaque nullRepeat[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), p: NullPrism[X, Y](S, T, H), n: Nat, x: PiCycle[X](S, n),
+    b: Bool, f: SimplexOp(n, n), u: Cut(Slot(n)), v: Cut(Slot(n))) -> RepeatRule(n, b, fst(f), u, v) ->
+    Path(Y(n), H(n, u, fst(act[X](S, n, n, f))(fst(fst(x)))),
+        if b { H(n, v, fst(fst(x))) } else { ringZero(fst(fst(T)(n))) }) {
+    let a = fst(fst(x))
+    if b { fn r => {
+        let e = simplexExt(n, n, f, simplexId(n), fn i => path t => fst(r)(t, i))
+        let q = concat(path t => fst(act[X](S, n, n, e(t)))(a), a, actId[X](S, n, a))
+        path t => H(n, snd(r)(t), q(t))
+    } } else { fn r => concat(path t => H(n, u, cycleThroughZero[X](S, n, x, f, r, t)),
+        ringZero(fst(fst(T)(n))), fst(snd(p))(n, u)) }
+}
+
+pub opaque nullRows[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), p: NullPrism[X, Y](S, T, H), n: Nat, x: PiCycle[X](S, n)) ->
+    RowPattern[Y](T, n, nullTerm[X, Y](S, H, n, x), fn j => H(n, boundaryCut(n, j), fst(fst(x)))) {
+    let a = fst(fst(x));
+    (fn j => match j {
+        firstSlot => sym(concat(path i => H(n, boundaryFirst(n, i), a), ringZero(fst(fst(T)(n))), snd(snd(p))(n, a)))
+        laterSlot(_) => refl
+    }, fn i => fn j => {
+        let d = omitOp(n, j)
+        let s = degeneracyOp(n, i)
+        let u = insideCut(Slot(suc(n)), i)
+        let v = omitCuts(n, j, i)
+        let q = nullRepeat[X, Y](S, T, H, p, n, x, adjacentFace(n, i, j), simplexCompose(n, suc(n), n, s, d),
+            v, boundaryCut(n, j), repeatFaceRule(n, i, j))
+        path t => hcomp(Y(n), H(n, v, actCompose[X](S, n, suc(n), n, s, d, a, t)), k => {
+            t = i0 => fst(p)(suc(n), n, d, u, fst(act[X](S, n, suc(n), s))(a), ~k)
+            t = i1 => q(k)
+        })
+    })
+}
+
+pub def fillNullPrism[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y), p: NullPrism[X, Y](S, T, H), n: Nat, x: PiCycle[X](S, n)) ->
+    Sigma(y: MooreChains[Y](T, suc(n)), Path(Y(n), fst(mooreD[Y](T, n, y)), H(n, highCut(Slot(n)), fst(fst(x))))) {
+    let terms = nullTerm[X, Y](S, H, n, x)
+    let v = fn (j: Slot(suc(suc(n)))) => H(n, boundaryCut(n, j), fst(fst(x)))
+    let r = nullRows[X, Y](S, T, H, p, n, x);
+    (rowChain[Y](T, n, terms, v, r), concat(rowBoundary[Y](T, n, terms, v, r), H(n, highCut(Slot(n)), fst(fst(x))),
+        path t => H(n, boundaryLast(n, t), fst(fst(x)))))
+}

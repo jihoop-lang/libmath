@@ -91,6 +91,179 @@ theorem invert[A: Type](C: CommRing(A), f: A)
 됩니다. [killedOnLeft](../../tests/scheme.jhp)와
 [일반적인 국소화 관계](https://stacks.math.columbia.edu/tag/00CM)를 참고하세요.
 
+### 가군의 국소화
+
+임의의 $A$-가군 $M$에 대해 [ModuleAway](../../algebra/modulelocalization.jhp)는
+텐서곱 $A[1/f]\otimes_A M$입니다. 선형 사상 `awayLinear`를 $i$라고 쓰겠습니다.
+[moduleaway.jhp](../../algebra/moduleaway.jhp)의 다음 정리들은 $f$가
+영인수여도 성립합니다.
+
+* `awayModuleClears`는 각 $y$에 대해 $f^n y=i(x)$인 $n,x$가 존재함을 증명합니다.
+* `awayModuleReflects`와 `awayModuleRelate`는 $i(x)=i(x')$와 어떤 $n$에
+  대해 $f^n x=f^n x'$라는 명제가 동치임을 보입니다.
+
+등식에서 거듭제곱을 얻기 위해 제곱 영 확장 $A\oplus M$을 $(f,0)$에서
+국소화하고 $x$를 $(0,x)$의 상으로 보낸 뒤 환의 분수에 대한 등식 판정법을
+사용합니다. 다른 $A[1/f]$-가군과 $M$에서 오는 선형 사상이 있을 때에도
+이 두 조건을 확인하면 선형 동형 `moduleAwayIso`를 얻습니다. 정방향 사상은
+순수 텐서에서 계산으로 값이 정해집니다. `jbuild test imports/moduleaway`로
+확인하세요.
+
+[곱셈에 닫힌 분모 집합](../../algebra/moduleden.jhp) $S$에 대해서도 같은
+판정법을 쓸 수 있습니다. $h:A\to B$가 $S$의 원소를 가역원으로 보내고,
+$B$의 모든 원소가 $h(t)$가 가역원인 분수 $h(a)/h(t)$로 표현된다고 합시다.
+$B$-가군 $N$과 $A$-선형 사상 $i:M\to N$에 대해 두 가지를 확인합니다.
+
+* `ClearsDen`은 각 $y\in N$에 대해 $sy=i(x)$인 $s\in S$와 $x\in M$이 존재한다는 조건입니다.
+* `ReflectsDen`은 $i(x)=i(x')$이면 $sx=sx'$인 $s\in S$가 존재한다는 조건입니다.
+
+두 조건 모두 명제적 절단으로 존재만 요구합니다.
+[denScalarExtension](../../algebra/denscalars.jhp)은 이 조건들로 $i$가
+$N$을 $B\otimes_A M$으로 나타냄을 증명합니다. 다른 $B$-가군 $P$로 가는
+선형 사상 $l:M\to P$를 연장할 때 $y$에서의 값 $z$는 모든 표현
+$sy=i(x)$에 대해 $sz=l(x)$라는 조건으로 [유일하게 정해집니다](../../algebra/denvalue.jhp).
+[기본 열린집합의 가군](../../constructive/basicchart.jhp)은 이 정리를 거듭제곱에
+적용합니다. `jbuild test imports/denmodule`로 $0\in S$인 경우까지 확인할 수 있습니다.
+
+### 가군 표현 사이의 제한 사상
+
+$D(f)$에서 [가군의 표현](../../constructive/chart.jhp)은 $A[1/f]$-가군과
+앞의 두 조건을 만족하는 $M$에서 오는 사상으로 이루어집니다.
+[tensorChart](../../constructive/module.jhp)는 모든 $M$에 쓸 수 있습니다.
+정칙 가군에는 환의 분수도 쓸 수 있습니다. $D(g)\subseteq D(f)$와
+선형 사상 $M\to N$이 주어지면 [chartMap](../../constructive/presheaf.jhp)은
+생성원에서 이 사상과 일치하는 유일한 $A$-선형 사상을 두 표현 사이에
+만듭니다. 중간에 다른 표현을 사용하더라도 항등과 합성을 보존합니다.
+
+[chartMapScalar](../../constructive/semilinear.jhp)는 이 사상이 스칼라의 제한
+$A[1/f]\to A[1/g]$과 호환됨을 증명합니다. 환의 분수에 항등 사상을 적용해
+얻은 제한 사상은 `zRestrict`와 일치합니다. `chartComparisonNatural`은
+텐서곱 표현과의 동형이 제한 사상과 가환함을 보입니다.
+`jbuild test imports/chartmodule`로 확인하세요.
+
+### 기저에서의 층 조건
+
+[BasisSheaf](../../constructive/basissheaf.jhp)는 각 단면 타입이 집합이고,
+제한 사상이 항등과 합성을 보존하며, 일치하는 단면족을 붙이는 방법의
+타입이 축약 가능하다는 조건입니다. 임의의 작은 타입을 지표로 사용합니다.
+$D(g_i)$가 $D(f)$를 덮는다는 조건은 각 포함과 부등식
+$D(f)\leq\bigvee_i D(g_i)$로 표현합니다. 일치 여부는 $D(g_i g_j)$에서
+확인합니다.
+
+* [localizedSheaf](../../constructive/localizedsheaf.jhp)는 국소화한 가군 사이의
+  선형 제한 사상에 직접 적용됩니다. 생성원에서의 호환성으로 항등과 합성
+  법칙이 모두 따라옵니다.
+* [zStructureSheaf](../../constructive/structure.jhp)는 환 $A[1/f]$와 환 사상
+  `zRestrict`를 씁니다.
+* [tensorSheaf](../../constructive/associated.jhp)는 임의의 가군 $M$에 대해
+  $A[1/f]\otimes_A M$을 씁니다.
+* [chartDescent](../../constructive/sheaf.jhp)는 덮개의 각 원소와 교집합마다
+  독립적인 표현을 허용합니다.
+
+유일성을 보일 때는 두 단면을 같게 만드는 스칼라들의 아이디얼을 씁니다.
+존재성을 보일 때는 $(a y_i)_i$의 공통 원상이 존재하도록 하는
+[스칼라 $a$의 아이디얼](../../algebra/extensionideal.jhp)을 씁니다.
+유한 부분덮개에서 분모를 없애고 [교집합에서 얻은 지수들의 공통 상계](../../constructive/compatible.jhp)를
+구하면 각 $g_i$가 이 아이디얼의 근기에 속합니다. 덮개 부등식을 적용해
+$f$의 거듭제곱을 곱한 뒤 공통 원상을 얻고, 그 거듭제곱의 작용을 역으로
+돌립니다. [지수가 0인 일치 조건](../../constructive/moduleglue.jhp)을 쓰면
+부분덮개 밖의 단면도 복원됩니다. 유일성 덕분에 유한 부분덮개의 존재만
+알면 충분합니다. 점, 소 아이디얼, 대표를 고르는 선택 원리가 필요 없습니다.
+
+합이 1인 두 생성원의 덮개와 쌍대수의 $D(\epsilon)$ 위 빈 덮개는
+`jbuild test imports/chartsheaf`로 확인하세요.
+
+전체 아핀 공간의 덮개에 [globalChartDescent](../../constructive/recovery.jhp)를
+적용하면 원래 가군 $M$의 원소를 유일하게 복원합니다.
+[unitChart](../../constructive/global.jhp)는 $D(1)$에서 $M$의 항등 사상을 씁니다.
+환의 분수에 적용한 `zGlobalDescent`는 원래의 $A\to A[1/g_i]$로 보냈을 때
+각각 주어진 분수가 되는 $x\in A$를 얻습니다. `jbuild test imports/globalcover`로
+확인하세요.
+
+### 기저에서 모든 열린집합으로 확장하기
+
+열린집합 $U$ 위의 [단면](../../constructive/sections.jhp)은 $D(f)\le U$인
+모든 기본 열린집합에 값을 주고, 이 값이 제한 사상과 호환된다는 증명을
+담습니다. [ZCover](../../constructive/site.jhp)는 $U$에 포함되며 그 합집합이
+$U$를 덮는 임의의 작은 열린집합족을 허용합니다. 두 열린집합의 교집합에서
+값이 일치하는지 확인합니다. 단면의 타입과 각 포함 관계는 모두 작습니다.
+
+[extendBasisSheaf](../../constructive/extend.jhp)는 이 단면들이 유일하게
+붙는다는 정리입니다. $D(f)$에서의 값을 구하려면 덮개의 각 원소 $V_i$에
+대해 $D(f)\wedge V_i$에 포함되는 **모든** 기본 열린집합을 씁니다.
+분배법칙에 의해 이들이 $D(f)$를 덮으므로 세분을 따로 고를 필요가 없습니다.
+$D(f)$ 위에서 $f$에 해당하는 값을 읽으면 원래 기저의 단면을 얻으며,
+이 대응은 제한과 가환합니다. 반대 방향으로는
+[restrictBasisSheaf와 zReconstruct](../../constructive/comparison.jhp)를
+써서 임의의 층을 $U$에 대해 자연스럽게 복원합니다. 빈 덮개를 적용하면
+공집합 위의 단면 타입이 축약 가능하다는 결론을 얻습니다.
+
+* [zFunctionSheaf](../../constructive/opensheaf.jhp)는 $D(f)$에 $A[1/f]$를
+  대응시킵니다. [zGlobalFunctions](../../constructive/coordinates.jhp)로
+  전역 단면을 $A$와 동일시합니다.
+* [zModuleSheaf](../../constructive/openmodule.jhp)는 임의의 가군 차트족에
+  적용할 수 있습니다. `tensorChart`를 쓰면 $M$에 딸린 층을 얻습니다.
+  [zGlobalModule](../../constructive/globalsections.jhp)은 $x\in M$을
+  각 $f$에서 차트 사상으로 보낸 값을 갖는 전역 단면으로 보냅니다.
+
+두 층의 붙이기와 전역 단면을 기본 열린집합에서 읽는 계산은
+`jbuild test imports/opensheaf`로 확인하세요.
+
+### 정칙함수환과 준연접성
+
+[환으로 가는 반변 함자](../../constructive/ringfunctor.jhp)는 각 열린집합에
+작은 가환환을 대응시킵니다. 포함된 기본 열린집합에서 값을 읽는 사상은
+환 준동형입니다. $D(f)$에서 $f$에 해당하는 값을 읽는 `zBasicRing`은
+$A[1/f]$로 가는 환 동형입니다. 반대 방향으로
+[zGlobalRing](../../constructive/functionring.jhp)은 $a\in A$를 각 기본
+열린집합에서 분수 $a/1$인 단면으로 보냅니다.
+
+[zModuleOverFunctions](../../constructive/linearsections.jhp)는
+$\widetilde M(U)$에 $\mathcal O(U)$-가군 구조를 부여합니다.
+[제한 사상](../../constructive/sectionmodule.jhp)은 공역의 스칼라를 제한하면
+선형입니다. **모든** $D(g)\le D(f)$에 대해
+[chartBaseChangeIso](../../constructive/quasicoherent.jhp)는 다음 동형을 줍니다.
+
+$$
+A[1/g]\otimes_{A[1/f]}M_f\;\cong\;M_g,
+\qquad 1\otimes x\longmapsto x|_{D(g)}.
+$$
+
+증명에서는 두 번의 스칼라 확장 중 첫 번째를 보편 성질로
+[소거](../../algebra/scalartower.jhp)합니다.
+[zModuleBaseChange](../../constructive/localbase.jhp)는 실제 단면환 사이의
+사상 $\mathcal O(D(f))\to\mathcal O(D(g))$을 따라 호환되는 단면족을
+제한할 때도 같은 보편 성질이 성립함을 보입니다. 스칼라와 단면 양쪽에서
+값을 읽는 사상이 제한과 가환한다는 사실을 씁니다. 이 스칼라 확장 정리는
+서로 포함된 **기본** 열린집합에 적용되며, 앞의 층 조건은 임의의
+열린집합에 적용됩니다.
+
+생성원에서의 계산과 단면에서의 보편 성질은
+`jbuild test imports/quasicoherent`로 확인하세요.
+
+### 환 사상을 따라 함수 당겨 오기
+
+환 사상 $h:A\to B$와 $A$의 열린집합 $U$에 대해 $V$를 그 역상
+`zPull(C, D, h, U)`라 합시다. 환 사상
+[zPullFunctions](../../constructive/pullfunctions.jhp)는 $U$ 위의 단면을
+$V$ 위의 단면으로 보냅니다. $D(f)\le U$이면 $D(h(f))$에서의 값은
+$h$를 연장한 환 사상 [zBaseMap](../../constructive/basechange.jhp),
+즉 $A[1/f]\to B[1/h(f)]$로 계산합니다.
+
+왜 이 값들만 알면 될까요? $B$의 기저에 주어진 임의의 층에 대해
+[zImageEquiv](../../constructive/images.jhp)는 $V$ 위의 단면과 이들
+$D(h(f))$에서 서로 호환되는 값들의 모음이 동치임을 증명합니다.
+$D(h(f))$와 $D(h(g))$에 모두 포함된 기본 열린집합에서는 $D(h(fg))$를
+거쳐 두 값을 비교합니다. 그 기본 열린집합의 생성원이 $h$의 상에
+들어갈 필요는 없습니다.
+
+[zPullFunctionsNatural](../../constructive/pullnaturality.jhp)은 함수 당김과
+제한이 가환함을 증명합니다. 항등과 합성 법칙에서는 유도된 포함 관계를 써서
+같은 열린집합 위에서 단면을 비교합니다. [좌표](../../constructive/pullcoordinates.jhp)
+$a$를 당겨 오면 $V$ 위의 좌표 $h(a)$를 얻습니다.
+`jbuild test imports/zariskipull`로 이 법칙들과 이원수환의 모든 열린집합에서
+$ε\mapsto 0$이 되는 예제를 확인할 수 있습니다.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와
@@ -135,7 +308,7 @@ theorem byComplement[A: Type](C: CommRing(A))
 아닌 모든 원소가 가역원이므로 임의의 두 점이 일치합니다. 국소적인 합 법칙을 보이고
 점을 구성하는 데는 0인지 판정할 수 있으면 충분합니다.
 
-## 기저 열린집합에서 층까지
+## 자리스키 위상과 구조층
 
 [Space](../../geometry/space.jhp)에는 `Type1`에 속하는 점들의 집합, 가장
 큰 원소와 이항 교집합이 있는 작은 기저, 작은 소속 명제가 있습니다. 열린집합은 그
@@ -445,3 +618,11 @@ Spec(𝔽₂[ε]/(ε²))을 따라 당겨 오면 0이 됩니다. `infinitesimalR
 검사합니다. 일반적인 스킴의 구성과 국소 정칙성에 대한 논증은 jihoop에서
 검사합니다. 독립 계산은 [`jbuild test agda`](tests.md#독립적인-수학-검증)로
 실행하세요.
+
+[CheckZariski.agda](../../tests/CheckZariski.agda)는 $D(f)$의 콤팩트성을
+다른 방법으로 증명합니다. 덧셈, 스칼라 곱, 제곱근에 대한 닫힘을 나타내는 유한
+트리로 근기 아이디얼을 생성합니다. 잎에는 덮개의 어느 원소를 사용했는지가
+기록됩니다. 명제적 절단에서 유한 부분 덮개의 존재만을 이끌어 내므로 유도
+트리를 고를 필요가 없습니다. 곱 법칙과 작은 합집합에 대한 분배법칙도 확인합니다.
+불 함수환에서는 두 좌표의 멱등원이 서로소인 덮개를 이루며 어느 하나만으로는
+전체를 덮지 못함을 증명합니다.

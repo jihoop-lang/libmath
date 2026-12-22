@@ -1,0 +1,76 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../derived/identities.jhp" { endSlot }
+import "../derived/simplex.jhp" { SimplexOp }
+import "../derived/simplicial.jhp" { SimplicialHom, constantFamily, constantRing }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/sets.jhp" { boolSet }
+import "action.jhp" { freeLevels, polynomialAction, polynomialLevel }
+import "algebra.jhp" { AlgMap, RAlgebra, algRing }
+import "diagonal.jhp" { FreeDiagonal, FreeStages, freeDiagonal, freeSimplicialRing }
+import "diagram.jhp" { AlgFamily, SimplicialAlgMap, SimplicialAlgebra, constantAlgebra, forgetAlgMap, forgetAlgebra }
+import "evaluation.jhp" { climbToTop, towerEval, towerEvalNatural, towerUnit }
+import "operators.jhp" { levelsOrdered, onLevels }
+import "tower.jhp" { climb, outerLevel, towerBase }
+import "towermap.jhp" { TowerValues }
+import "composition.jhp" { onTowerValues }
+
+pub def polynomialAugment[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat)
+    -> AlgMap(K, polynomialLevel(K, A, n), A) {
+    towerEval(K, A, suc(n))
+}
+
+pub def augmentNaturalAt[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m), x: fst(polynomialLevel(K, A, n)))
+    -> Path(fst(B), fst(fst(polynomialAugment(K, B, m)))(fst(fst(polynomialAction(K, A, B, a, n, m, f)))(x)),
+        fst(fst(a))(fst(fst(polynomialAugment(K, A, n)))(x))) {
+    towerEvalNatural(K, A, B, a, suc(n), suc(m), onLevels(n, m, fst(f)), levelsOrdered(n, m, f),
+        freeLevels(K, A, B, a, n, m, f), outerLevel(suc(n)), x)
+}
+
+pub def diagonalAugment[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F))
+    -> SimplicialAlgMap(K, FreeDiagonal(K, F), F, freeDiagonal(K, F, S), S) {
+    (fn n => polynomialAugment(K, F(n), n),
+        fn n => fn m => fn f => augmentNaturalAt(K, F(n), F(m), fst(S)(n, m, f), n, m, f))
+}
+
+pub def resolutionAugment[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F))
+    -> SimplicialHom[AlgFamily(K, FreeDiagonal(K, F)), AlgFamily(K, F)](
+        forgetAlgebra(K, FreeDiagonal(K, F), freeDiagonal(K, F, S)), forgetAlgebra(K, F, S)) {
+    forgetAlgMap(K, FreeDiagonal(K, F), F, freeDiagonal(K, F, S), S, diagonalAugment(K, F, S))
+}
+
+pub def freeAugmentation[R: Type](K: CommRing(R), A: RAlgebra(K))
+    -> SimplicialHom[FreeStages(K, A), constantFamily(fst(A))](freeSimplicialRing(K, A), constantRing(algRing(K, A))) {
+    resolutionAugment(K, fn n => A, constantAlgebra(K, A))
+}
+
+// Move an arbitrary level to the top. The proof works before restricting
+// to the image of the section, which will also give the homotopy law.
+pub opaque actionOnClimb[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m), z: TowerValues(K, A, suc(n))) -> {
+    let h = freeLevels(K, A, B, a, n, m, f)
+    let k = onTowerValues(K, A, B, suc(n), suc(m), onLevels(n, m, fst(f)), fst(h))
+    Path(fst(polynomialLevel(K, B, m)), fst(fst(polynomialAction(K, A, B, a, n, m, f)))(climbToTop(K, A, suc(n), z)),
+        climbToTop(K, B, suc(m), k(z)))
+} {
+    let h = freeLevels(K, A, B, a, n, m, f)
+    let i = outerLevel(suc(n))
+    let j = outerLevel(suc(m))
+    let k = onLevels(n, m, fst(f), fst(z))
+    let p = fst(snd(h))(i, fst(z), refl, snd(z))
+    let q = boolSet(true, true, levelsOrdered(n, m, f, i, fst(z), refl), refl)
+    let b = fst(fst(fst(h)(fst(z))))(snd(z))
+    concat[fst(polynomialLevel(K, B, m)), p(i0), p(i1)](p, climb(K, B, suc(m), j, k, refl, b),
+        path t => climb(K, B, suc(m), j, k, q(t), b))
+}
+
+pub opaque actionOnUnit[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m), x: fst(A))
+    -> Path(fst(polynomialLevel(K, B, m)), fst(fst(polynomialAction(K, A, B, a, n, m, f)))(towerUnit(K, A, suc(n), x)),
+        towerUnit(K, B, suc(m), fst(fst(a))(x))) {
+    let h = freeLevels(K, A, B, a, n, m, f)
+    let p = actionOnClimb(K, A, B, a, n, m, f, (endSlot(suc(n)), fst(fst(towerBase(K, A, suc(n))))(x)))
+    concat[fst(polynomialLevel(K, B, m)), p(i0), p(i1)](p, towerUnit(K, B, suc(m), fst(fst(a))(x)),
+        path t => climbToTop(K, B, suc(m), snd(snd(h))(x, t)))
+}

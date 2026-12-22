@@ -1,0 +1,65 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhp" { Away, IsAway, WrittenFraction, awayExt, awayHom, awayRing, localizationAway }
+import "localring.jhp" { IsUnit }
+import "ring.jhp" { CommRing, times }
+import "ringequiv.jhp" { RingEquiv }
+import "ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+
+// If A → B inverts f universally, A → E inverts g universally and
+// the second map factors through the first, then B → E is localization
+// at the image of g. There is no need to pick a fraction for g or f.
+pub opaque cancelAway[A: Type, B: Type, E: Type](C: CommRing(A), D: CommRing(B), R: CommRing(E),
+    h: RingHom(A, B, C, D), k: RingHom(A, E, C, R), r: RingHom(B, E, D, R), f: A, g: A,
+    H: IsAway[A, B](C, D, h, f), K: IsAway[A, E](C, R, k, g),
+    p: (a: A) -> Path(E, fst(r)(fst(h)(a)), fst(k)(a))) -> IsAway[B, E](D, R, r, fst(h)(g)) {
+    let X = WrittenFraction[A, E](C, R, k)
+    let Y = WrittenFraction[B, E](D, R, r)
+    let u = fn (a: A) => fn (v: IsUnit(R, fst(k)(a))) => transport(path i => IsUnit(R, p(a, ~i)), v);
+    (u(g, fst(K)), (fn y => truncRec[X(y), Trunc(Y(y))](fn w => {
+        let a = fst(w)
+        let b = fst(snd(w))
+        let t = path i => hcomp(E, snd(snd(snd(w)))(i), j => {
+            i = i0 => times(fst(R), p(b, ~j), y)
+            i = i1 => p(a, ~j)
+        })
+        inc(Y(y), (fst(h)(a), (fst(h)(b), (u(b, fst(snd(snd(w)))), t))))
+    }, truncIsProp(Y(y)), fst(snd(K))(y)),
+    fn T => fn V => fn l => fn v => {
+        let s = snd(snd(K))(T, V, composeRingHom[A, B, T](C, D, V, h, l), v)
+        let q = composeRingHom[B, E, T](D, R, V, r, fst(s))
+        let e = awayExt[A, B, T](C, D, V, h, f, H, q, l, fn a => concat(
+            path i => fst(fst(s))(p(a, i)), fst(l)(fst(h)(a)), snd(s)(a)));
+        (fst(s), fn b => path i => fst(e(i))(b))
+    }))
+}
+
+// The comparison of two presentations over the same ring is a
+// homomorphism whose inverse also commutes with the base maps.
+pub opaque awayBiInv[A: Type, B: Type, E: Type](C: CommRing(A), D: CommRing(B), R: CommRing(E),
+    h: RingHom(A, B, C, D), k: RingHom(A, E, C, R), r: RingHom(B, E, D, R), f: A,
+    H: IsAway[A, B](C, D, h, f), K: IsAway[A, E](C, R, k, f),
+    p: (a: A) -> Path(E, fst(r)(fst(h)(a)), fst(k)(a))) -> BiInv(B, E, fst(r)) {
+    let s = snd(snd(K))(B, D, h, fst(H))
+    let l = fst(s)
+    let a = awayExt[A, B, B](C, D, D, h, f, H, composeRingHom[B, E, B](D, R, D, r, l), idRingHom(D),
+        fn x => concat(path i => fst(l)(p(x, i)), fst(h)(x), snd(s)(x)))
+    let b = awayExt[A, E, E](C, R, R, k, f, K, composeRingHom[E, B, E](R, D, R, l, r), idRingHom(R),
+        fn x => concat(path i => fst(r)(snd(s)(x, i)), fst(k)(x), p(x)));
+    ((fst(l), fn y => path i => fst(a(i))(y)), (fst(l), fn z => path i => fst(b(i))(z)))
+}
+
+pub def awayComparisonIso[A: Type, B: Type](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), f: A, H: IsAway[A, B](C, D, h, f)) ->
+    RingEquiv(Away(C, f), B, awayRing(C, f), D) {
+    let L = localizationAway(C, f)
+    let s = snd(snd(L))(B, D, h, fst(H));
+    (fst(s), awayBiInv[A, Away(C, f), B](C, awayRing(C, f), D, awayHom(C, f), h, fst(s), f, L, H, snd(s)))
+}
+
+pub def awayComparisonBase[A: Type, B: Type](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), f: A, H: IsAway[A, B](C, D, h, f), x: A) ->
+    Path(B, fst(fst(awayComparisonIso[A, B](C, D, h, f, H)))(fst(awayHom(C, f))(x)), fst(h)(x)) {
+    snd(snd(snd(localizationAway(C, f)))(B, D, h, fst(H)))(x)
+}

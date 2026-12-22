@@ -1,0 +1,43 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "algebra.jhp" { AlgMap, RAlgebra, algCompose, algId }
+import "tower.jhp" { LevelOrder, TowerIndex, tower }
+import "towermap.jhp" { TowerArrows, TowerMorphism, TowerValues }
+
+pub def identityTower[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat)
+    -> TowerMorphism(K, A, A, algId(K, A), n, n, fn i => i, fn i => fn j => fn p => p) {
+    (fn i => algId(K, tower(K, A, n, i)), (fn i => fn j => fn p => fn x => refl, fn x => refl))
+}
+
+pub def composeOrder(n: Nat, m: Nat, k: Nat, f: TowerIndex(n) -> TowerIndex(m), g: TowerIndex(m) -> TowerIndex(k),
+    o: LevelOrder(n, m, f), p: LevelOrder(m, k, g)) -> LevelOrder(n, k, fn i => g(f(i))) {
+    fn i => fn j => fn e => p(f(i), f(j), o(i, j, e))
+}
+
+pub def onTowerValues[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), n: Nat, m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m), l: TowerArrows(K, A, B, n, m, f), u: TowerValues(K, A, n)) -> TowerValues(K, B, m) {
+    (f(fst(u)), fst(fst(l(fst(u))))(snd(u)))
+}
+
+pub def composeTower[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K),
+    a: AlgMap(K, A, B), b: AlgMap(K, B, C), n: Nat, m: Nat, k: Nat,
+    f: TowerIndex(n) -> TowerIndex(m), g: TowerIndex(m) -> TowerIndex(k),
+    o: LevelOrder(n, m, f), p: LevelOrder(m, k, g),
+    l: TowerMorphism(K, A, B, a, n, m, f, o), r: TowerMorphism(K, B, C, b, m, k, g, p))
+    -> TowerMorphism(K, A, C, algCompose(K, A, B, C, a, b), n, k, fn i => g(f(i)), composeOrder(n, m, k, f, g, o, p)) {
+    let W = fn (i: TowerIndex(n)) => tower(K, C, k, g(f(i)))
+    let t = fn (i: TowerIndex(n)) => algCompose(K, tower(K, A, n, i), tower(K, B, m, f(i)), W(i),
+        fst(l)(i), fst(r)(f(i)))
+    let u = onTowerValues(K, B, C, m, k, g, fst(r));
+    (t, (fn i => fn j => fn q => fn x => {
+        let y = fst(snd(l))(i, j, q, x)
+        let v = fst(fst(fst(r)(f(i))))
+        let z = fst(snd(r))(f(i), f(j), o(i, j, q), fst(fst(fst(l)(j)))(x))
+        concat[fst(W(i)), v(y(i0)), v(y(i1))](path s => v(y(s)), z(i1), z)
+    }, fn x => {
+        let y = snd(snd(l))(x)
+        let z = snd(snd(r))(fst(fst(a))(x))
+        concat[TowerValues(K, C, k), u(y(i0)), u(y(i1))](path s => u(y(s)), z(i1), z)
+    }))
+}

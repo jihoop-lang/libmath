@@ -1,0 +1,74 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "algebramodule.jhp" { algebraModule }
+import "bilinear.jhp" { BilinearMap }
+import "generatedmap.jhp" { generatedFactor, generatedFactorScalars, generatedLinear }
+import "generatedring.jhp" { LinearGenerators, ProductOnGenerators, generatedRing, generatedScalars }
+import "module.jhp" { LinearMap, Module, restrictScalars }
+import "pushout.jhp" { RingPushout, RingTensorOn }
+import "ring.jhp" { CommRing, ringOne, times, timesOne }
+import "ringhom.jhp" { RingHom, addHom, mapMul, ringHomExt }
+import "scalars.jhp" { IsScalarExtension, extendLinear, extendLinearBeta }
+
+pub def linearOverSquare[R: Type, A: Type, B: Type, Y: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D), F: CommRing(Y), u: RingHom(A, Y, C, F),
+    v: RingHom(B, Y, D, F), s: (r: R) -> Path(Y, fst(u)(fst(h)(r)), fst(v)(fst(k)(r)))) ->
+    LinearMap[R, A, Y](K, algebraModule[R, A](K, C, h), restrictScalars[R, B, Y](K, D, k, algebraModule[B, Y](D, F, v))) {
+    (addHom[A, Y](C, F, u), fn r => fn a =>
+        concat(mapMul[A, Y](C, F, u, fst(h)(r), a), times(fst(F), fst(v)(fst(k)(r)), fst(u)(a)),
+            path t => times(fst(F), s(r, t), fst(u)(a))))
+}
+
+pub def generatedVariables[R: Type, A: Type, B: Type, X: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D), W: Module(B, X, D),
+    j: LinearMap[R, A, X](K, algebraModule[R, A](K, C, h), restrictScalars[R, B, X](K, D, k, W)),
+    e: LinearGenerators[B, A, X](D, W, fst(fst(j))), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, fst(fst(j)), p)) ->
+    RingHom(A, X, C, generatedRing[A, B, X](C, D, W, fst(fst(j)), e, p, q)) {
+    (fst(fst(j)), (snd(fst(j)), (fn a => fn b => sym(q(a, b)), refl)))
+}
+
+// Any module scalar extension with a bilinear product extending that
+// of the original algebra already solves the pushout problem for rings.
+pub opaque generatedPushout[R: Type, A: Type, B: Type, X: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D), W: Module(B, X, D),
+    j: LinearMap[R, A, X](K, algebraModule[R, A](K, C, h), restrictScalars[R, B, X](K, D, k, W)),
+    e: LinearGenerators[B, A, X](D, W, fst(fst(j))), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, fst(fst(j)), p),
+    z: IsScalarExtension[R, B, A, X](K, D, k, algebraModule[R, A](K, C, h), W, j)) -> {
+    let i = fst(fst(j))
+    RingPushout[R, A, B, X](K, C, D, generatedRing[A, B, X](C, D, W, i, e, p, q), h, k,
+        generatedVariables[R, A, B, X](K, C, D, h, k, W, j, e, p, q), generatedScalars[A, B, X](C, D, W, i, e, p, q))
+} {
+    let i = fst(fst(j))
+    let E = generatedRing[A, B, X](C, D, W, i, e, p, q)
+    let U = algebraModule[R, A](K, C, h)
+    let square = fn (r: R) => {
+        let a = snd(j)(r, ringOne(fst(C)))
+        concat(path t => i(timesOne(fst(C), fst(h)(r), ~t)), a(i1), a)
+    };
+    (square, fn Y => fn F => fn u => fn v => fn s => {
+        let V = algebraModule[B, Y](D, F, v)
+        let l = linearOverSquare[R, A, B, Y](K, C, D, h, k, F, u, v, s)
+        let f = extendLinear[R, B, A, X, Y](K, D, k, U, W, j, z, V, l)
+        let a = extendLinearBeta[R, B, A, X, Y](K, D, k, U, W, j, z, V, l)
+        let t = generatedFactor[A, B, X, Y](C, D, W, i, e, p, q, F, u, v, f, a)
+        let b = generatedFactorScalars[A, B, X, Y](C, D, W, i, e, p, q, F, u, v, f, a);
+        (t, (a, (b, fn g => fn gu => fn gv => {
+            let w = generatedLinear[A, B, X, Y](C, D, W, i, e, p, q, F, v, g, gv)
+            ringHomExt[X, Y](E, F, g, t, e(Y, V, w, f, fn c => concat(gu(c), fst(fst(f))(i(c)), sym(a(c)))))
+        })))
+    })
+}
+
+pub def generatedTensor[R: Type, A: Type, B: Type, X: Type](K: CommRing(R), C: CommRing(A), D: CommRing(B),
+    h: RingHom(R, A, K, C), k: RingHom(R, B, K, D), W: Module(B, X, D),
+    j: LinearMap[R, A, X](K, algebraModule[R, A](K, C, h), restrictScalars[R, B, X](K, D, k, W)),
+    e: LinearGenerators[B, A, X](D, W, fst(fst(j))), p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, fst(fst(j)), p),
+    z: IsScalarExtension[R, B, A, X](K, D, k, algebraModule[R, A](K, C, h), W, j)) ->
+    RingTensorOn[R, A, B, X](K, C, D, h, k) {
+    let i = fst(fst(j));
+    (generatedRing[A, B, X](C, D, W, i, e, p, q),
+        (generatedVariables[R, A, B, X](K, C, D, h, k, W, j, e, p, q),
+        (generatedScalars[A, B, X](C, D, W, i, e, p, q), generatedPushout[R, A, B, X](K, C, D, h, k, W, j, e, p, q, z))))
+}

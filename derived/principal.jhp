@@ -12,6 +12,7 @@ import "localization.jhp" { SimplicialDen, localFamily, simplicialLocalization }
 import "loccomponents.jhp" { CoversDen, localizedComponents }
 import "locuniversal.jhp" { InvertsDiagram }
 import "maps.jhp" { degenerateOp, extendScalars, vertexInDegree, vertexInDegreeZero }
+import "simplex.jhp" { SimplexOp }
 import "simplicial.jhp" {
     AffinePresentation, SimplicialHom, SimplicialRing, act, constantFamily, constantRing,
     simplicialNatural
@@ -49,14 +50,22 @@ pub opaque coversPowers[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: Rin
     }
 }
 
+// Keeping the denominator proof opaque avoids normalizing the entire
+// constant diagram when a client computes homotopy groups.
+opaque principalMaps[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, m: Nat, r: SimplexOp(n, m)) -> {
+    let v = fn (k: Nat) => fst(vertexInDegree[X](S, k))(a)
+    MapsDen[X(n), X(m)](fst(S)(n), powers(fst(S)(n), v(n)), fst(S)(m), powers(fst(S)(m), v(m)), act[X](S, n, m, r))
+} {
+    let C = fst(S)(zero)
+    let v = fn (k: Nat) => fst(vertexInDegree[X](S, k))(a)
+    let f = extendScalars[X(zero), X](C, S, idRingHom(C))
+    mapsPowers[X(n), X(m)](fst(S)(n), fst(S)(m), act[X](S, n, m, r), v(n), v(m),
+        sym(simplicialNatural[constantFamily(X(zero)), X](constantRing(C), S, f, n, m, r, a)))
+}
+
 // Lift a vertex to the constant simplex in every degree and invert it.
 pub def principalDen[X: Nat -> Type](S: SimplicialRing(X), a: X(zero)) -> SimplicialDen[X](S) {
-    let C = fst(S)(zero)
-    let v = fn (n: Nat) => fst(vertexInDegree[X](S, n))(a)
-    let f = extendScalars[X(zero), X](C, S, idRingHom(C));
-    (fn n => powers(fst(S)(n), v(n)), fn n => fn m => fn r =>
-        mapsPowers[X(n), X(m)](fst(S)(n), fst(S)(m), act[X](S, n, m, r), v(n), v(m),
-            sym(simplicialNatural[constantFamily(X(zero)), X](constantRing(C), S, f, n, m, r, a))))
+    (fn n => powers(fst(S)(n), fst(vertexInDegree[X](S, n))(a)), principalMaps[X](S, a))
 }
 
 pub def principalAffine[X: Nat -> Type](S: SimplicialRing(X), a: X(zero)) -> AffinePresentation {

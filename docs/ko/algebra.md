@@ -324,6 +324,26 @@ theorem double(x: Bool) -> Path(Bool, plus(fieldRing(F2), x, x), false) {
 곱셈은 AND입니다. `oneOverOne`에서 `true` 대신 `false`를 전달하면 `trueNonzero`가
 다른 명제를 증명하므로 실패합니다.
 
+## 가환대수의 텐서곱
+
+환 준동형 $R\to A$와 $R\to B$에 대해 [AlgebraTensor](../../algebra/tensorring.jhp)는
+$A$의 바탕 $R$-모듈을 $B$로 스칼라 확장한 것입니다.
+[선형 사상들의 모듈](../../algebra/hommodule.jhp)을 사용해
+[곱셈을 양쪽 변수에서 확장](../../algebra/extendbilinear.jhp)합니다.
+생성원에서는 $(1\otimes a)(1\otimes a')=1\otimes(aa')$가 직접 계산됩니다.
+쌍선형성에 따라 모듈 전체의 곱셈이 결정됩니다.
+
+환과 두 구조 사상은 `tensorRing`, `tensorLeft`, `tensorRight`로 얻습니다.
+`tensorPushout`의 [보편 성질](../../algebra/generatedpushout.jhp)은 임의의
+다른 가환 사각형으로 가는 사상과 두 삼각형의 가환성, 사상의 유일성을 줍니다.
+보편 성질만 사용하는 증명에는 `ringTensors`가 고정된 밑환 위의
+[모든 텐서곱](../../algebra/pushout.jhp)을 제공합니다. 선택 공리는 필요하지 않습니다.
+
+[예제](../../tests/tensorring.jhp)에서는
+$\operatorname{Spec}(\mathbf F_2\times\mathbf F_2)$의 서로 다른 두 점의
+섬유곱이 영환을 좌표환으로 가짐을 확인합니다.
+`jbuild test imports/tensorring`으로 검사하세요.
+
 ## 루프에서 비트로
 
 [parity.jhp](../../algebra/parity.jhp)는 정수에서 𝔽₂의 덧셈군으로 가는

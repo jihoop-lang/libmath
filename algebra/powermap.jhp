@@ -1,0 +1,64 @@
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv, biInjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "modulecomparison.jhp" { InvertsAction, moduleComparison }
+import "modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects }
+import "powers.jhp" { mapRingPower, ringPower }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+
+// In a square over k : A → B, an equivalence on the original modules
+// induces one after inverting f and k(f). No inverse of k is required.
+pub opaque powerComparisonOver[A: Type, B: Type, M: Type, N: Type, P: Type, Q: Type](
+    C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D), f: A,
+    V: Module(A, M, C), W: Module(B, N, D), L: Module(A, P, C), R: Module(B, Q, D),
+    i: LinearMap[A, M, P](C, V, L), j: N -> Q,
+    v: LinearMap[A, M, N](C, V, restrictScalars[A, B, N](C, D, k, W)),
+    l: LinearMap[A, P, Q](C, L, restrictScalars[A, B, Q](C, D, k, R)),
+    u: BiInv(M, N, fst(fst(v))),
+    p: (x: M) -> Path(Q, fst(fst(l))(fst(fst(i))(x)), j(fst(fst(v))(x))),
+    d: InvertsAction[A, P](C, L, f), e: InvertsAction[B, Q](D, R, fst(k)(f)),
+    c: PowerClears[A, M, P](C, L, f, fst(fst(i))), b: PowerClears[B, N, Q](D, R, fst(k)(f), j),
+    r: PowerReflects[B, N, Q](D, W, fst(k)(f), j)) -> BiInv(P, Q, fst(fst(l))) {
+    let T = restrictScalars[A, B, Q](C, D, k, R)
+    let g = fst(fst(v))
+    let h = fn (x: M) => fst(fst(l))(fst(fst(i))(x))
+    let s = scalar[B, Q](D, R)
+    let t = scalar[B, N](D, W)
+    let a = fst(k)(f)
+    let m = mapRingPower[A, B](C, D, k, f)
+    let inv: InvertsAction[A, Q](C, T, f) = fn n => transport(path z => BiInv(Q, Q, s(m(n, ~z))), e(n))
+    let F = ModuleFraction[A, M, Q](C, T, f, h)
+    let clears: PowerClears[A, M, Q](C, T, f, h) = fn y =>
+        truncRec[ModuleFraction[B, N, Q](D, R, a, j, y), Trunc(F(y))](fn w => {
+            let n = fst(w)
+            let z = fst(snd(w))
+            let x = fst(snd(u))(z)
+            let q = concat(p(x), j(z), path o => j(snd(snd(u))(z, o)))
+            inc(F(y), (n, (x, path o => hcomp(Q, snd(snd(w))(o), t0 => {
+                o = i0 => s(m(n, ~t0), y)
+                o = i1 => q(~t0)
+            }))))
+        }, truncIsProp(F(y)), b(y))
+    let eq = fn (n: Nat) => fn (x: M) => concat(snd(v)(ringPower(C, f, n), x),
+        t(ringPower(D, a, n), g(x)), path o => t(m(n, o), g(x)))
+    let reflects: PowerReflects[A, M, Q](C, V, f, h) = fn x => fn y => fn w => {
+        let z = path o => hcomp(Q, w(o), t0 => {
+            o = i0 => p(x, t0)
+            o = i1 => p(y, t0)
+        })
+        let E = ModuleEqual[A, M](C, V, f, x, y)
+        truncRec[ModuleEqual[B, N](D, W, a, g(x), g(y)), Trunc(E)](fn q => {
+            let n = fst(q)
+            let h0 = scalar[A, M](C, V, ringPower(C, f, n))
+            inc(E, (n, biInjective[M, N](g, u, h0(x), h0(y),
+                path o => hcomp(N, snd(q)(o), t0 => {
+                    o = i0 => eq(n, x, ~t0)
+                    o = i1 => eq(n, y, ~t0)
+                }))))
+        }, truncIsProp(E), r(g(x), g(y), z))
+    }
+    moduleComparison[A, M, P, Q](C, V, L, T, f, i, l, d, inv, c, clears, reflects)
+}

@@ -8,7 +8,9 @@ import CheckHit
 import CheckFamilies
 import CheckAlgebra
 import CheckGeometry
+import CheckZariski
 import CheckDerived
+import CheckLocalization
 import CheckDifferential
 import CheckYoneda
 import CheckMonad

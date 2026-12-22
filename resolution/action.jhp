@@ -1,0 +1,58 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../derived/simplex.jhp" { SimplexOp, simplexCompose, simplexId }
+import "algebra.jhp" { AlgMap, RAlgebra, algCompose, algId }
+import "composition.jhp" { identityTower }
+import "composeat.jhp" { towerCompositeAt }
+import "lift.jhp" { liftTower }
+import "operators.jhp" { levelsBase, levelsCompose, levelsId, levelsOrdered, onLevels }
+import "tower.jhp" { iterateFree, outerLevel }
+import "towermap.jhp" { TowerMorphism, sameLevel }
+import "unique.jhp" { compareTowers }
+
+// The cotriple in degree n has n+1 applications of the free algebra.
+pub def polynomialLevel[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> RAlgebra(K) {
+    iterateFree(K, A, suc(n))
+}
+
+pub def freeLevels[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m))
+    -> TowerMorphism(K, A, B, h, suc(n), suc(m), onLevels(n, m, fst(f)), levelsOrdered(n, m, f)) {
+    liftTower(K, A, B, h, suc(n), suc(m), onLevels(n, m, fst(f)), levelsOrdered(n, m, f), levelsBase(n, m, fst(f)))
+}
+
+// Act on the resolution direction and the coefficient algebra at once.
+pub def polynomialAction[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m)) -> AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, B, m)) {
+    fst(freeLevels(K, A, B, h, n, m, f))(outerLevel(suc(n)))
+}
+
+pub opaque polynomialActionId[R: Type](K: CommRing(R), A: RAlgebra(K), h: AlgMap(K, A, A),
+    e: Path(AlgMap(K, A, A), h, algId(K, A)), n: Nat, x: fst(polynomialLevel(K, A, n)))
+    -> Path(fst(polynomialLevel(K, A, n)), fst(fst(polynomialAction(K, A, A, h, n, n, simplexId(n))))(x), x) {
+    let f = simplexId(n)
+    let l = freeLevels(K, A, A, h, n, n, f)
+    let p = compareTowers(K, A, A, h, algId(K, A), suc(n), suc(n), onLevels(n, n, fst(f)), fn i => i,
+        levelsOrdered(n, n, f), fn i => fn j => fn q => q, l, identityTower(K, A, suc(n)), e, levelsId(n),
+        outerLevel(suc(n)), x)
+    sameLevel(K, A, suc(n), outerLevel(suc(n)), fst(fst(fst(l)(outerLevel(suc(n)))))(x), x, p)
+}
+
+pub opaque polynomialActionCompose[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K),
+    a: AlgMap(K, A, B), b: AlgMap(K, B, C), c: AlgMap(K, A, C), e: Path(AlgMap(K, A, C), algCompose(K, A, B, C, a, b), c),
+    n: Nat, m: Nat, k: Nat, f: SimplexOp(n, m), g: SimplexOp(m, k), x: fst(polynomialLevel(K, A, n))) ->
+    Path(fst(polynomialLevel(K, C, k)), fst(fst(polynomialAction(K, B, C, b, m, k, g)))(
+        fst(fst(polynomialAction(K, A, B, a, n, m, f)))(x)),
+        fst(fst(polynomialAction(K, A, C, c, n, k, simplexCompose(n, m, k, f, g))))(x)) {
+    let u = onLevels(n, m, fst(f))
+    let v = onLevels(m, k, fst(g))
+    let p = levelsOrdered(n, m, f)
+    let q = levelsOrdered(m, k, g)
+    let z = simplexCompose(n, m, k, f, g)
+    let s = outerLevel(suc(n))
+    let w = towerCompositeAt(K, A, B, C, a, b, c, suc(n), suc(m), suc(k), u, v, onLevels(n, k, fst(z)),
+        p, q, levelsOrdered(n, k, z), freeLevels(K, A, B, a, n, m, f), freeLevels(K, B, C, b, m, k, g),
+        freeLevels(K, A, C, c, n, k, z), e, levelsCompose(n, m, k, fst(f), fst(g)), s, x)
+    sameLevel(K, C, suc(k), outerLevel(suc(k)), fst(fst(polynomialAction(K, B, C, b, m, k, g)))(
+        fst(fst(polynomialAction(K, A, B, a, n, m, f)))(x)), fst(fst(polynomialAction(K, A, C, c, n, k, z)))(x), w)
+}

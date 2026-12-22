@@ -1,0 +1,109 @@
+import "../algebra/distributive.jhp" { BoundedDistributive, joinBounds, latticeJoin, latticeLe, latticeProp, latticeSet, latticeTop, latticeTrans, latticeMeet }
+import "../algebra/latticemap.jhp" { LatticeHom, latticeMonotone }
+import "../algebra/ring.jhp" { CommRing, plus, ringOne, ringZero, times }
+import "../data/nat.jhp" { suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/contractible.jhp" { contrProp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "lattice.jhp" { ZLattice }
+import "latticeops.jhp" { zD, zLattice }
+import "support.jhp" { SupportLaws, zDSupport }
+import "supportlift.jhp" { zLiftD }
+import "universal.jhp" { ZExtension, zLatticeUniversal, zLiftHom }
+
+pub opaque supportLawsProp.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L) ->
+    IsProp(SupportLaws.{u}[A, L](C, D, d)) {
+    let R = fst(C)
+    let s = latticeSet(D)
+    let p = latticeProp(D)
+    fn a => fn b => path i =>
+        (fn t => p(d(ringZero(R)), t, fst(a)(t), fst(b)(t), i),
+        (s(d(ringOne(R)), latticeTop(D), fst(snd(a)), fst(snd(b)), i),
+        (fn x => fn y => s(d(times(R, x, y)), latticeMeet(D, d(x), d(y)), fst(snd(snd(a)))(x, y), fst(snd(snd(b)))(x, y), i),
+         fn x => fn y => fn t => fn u => fn v => p(d(plus(R, x, y)), t,
+            snd(snd(snd(a)))(x, y, t, u, v), snd(snd(snd(b)))(x, y, t, u, v), i))))
+}
+
+pub def ZSupport.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L)) -> Type.{u} {
+    Sigma(d: A -> L, SupportLaws.{u}[A, L](C, D, d))
+}
+
+// Test the bottom and sum laws against the empty and two-element
+// joins. Their common upper bounds in L need not lie in the image.
+pub opaque supportOfHom.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    h: LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D)) ->
+    SupportLaws.{u}[A, L](C, D, fn x => fst(h)(zD(C, x))) {
+    let F = zLattice(C)
+    let r = latticeLe(D)
+    let f = fst(h)
+    let d = zD(C)
+    let s = zDSupport(C)
+    let e = latticeMonotone.{0, u}[ZLattice(C), L](F, D, h)
+    let j = snd(snd(snd(h)))
+    let u: Slot(zero) -> ZLattice(C) = fn i => match i {}
+    let v = fn (i: Slot(zero)) => f(u(i))
+    let z = d(ringZero(fst(C)))
+    let q = latticeJoin(F, zero, u)
+    let b = transport(path i => r(f(z), j(zero, u, i)), e(z, q, fst(s)(q)));
+    (fn t => latticeTrans(D, f(z), latticeJoin(D, zero, v), t, b, snd(joinBounds(D, zero, v))(t, fn i => match i {})),
+    (fst(snd(h)), (fn x => fn y => concat(path i => f(fst(snd(snd(s)))(x, y, i)),
+        latticeMeet(D, f(d(x)), f(d(y))), fst(snd(snd(h)))(d(x), d(y))),
+     fn x => fn y => fn t => fn l => fn k => {
+        let n = suc(suc(zero))
+        let g: Slot(n) -> ZLattice(C) = fn i => match i { firstSlot => d(x), laterSlot(w) => d(y) }
+        let a = d(plus(fst(C), x, y))
+        let m = latticeJoin(F, n, g)
+        let w = fst(joinBounds(F, n, g))
+        let p = snd(snd(snd(s)))(x, y, m, w(firstSlot(Slot(suc(zero)))),
+            w(laterSlot(Slot(suc(zero)), firstSlot(Slot(zero)))))
+        let G = fn (i: Slot(n)) => f(g(i))
+        latticeTrans(D, f(a), latticeJoin(D, n, G), t, transport(path i => r(f(a), j(n, g, i)), e(a, m, p)),
+            snd(joinBounds(D, n, G))(t, fn i => match i { firstSlot => l, laterSlot(w) => k }))
+    })))
+}
+
+pub def supportRestriction.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    f: LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D)) -> ZSupport.{u}[A, L](C, D) {
+    (fn x => fst(f)(zD(C, x)), supportOfHom.{u}[A, L](C, D, f))
+}
+
+pub def supportExtension.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    s: ZSupport.{u}[A, L](C, D)) -> LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D) {
+    zLiftHom.{u}[A, L](C, D, fst(s), snd(s))
+}
+
+opaque restrictionThenExtension.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    f: LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D)) ->
+    Path(LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D),
+        supportExtension.{u}[A, L](C, D, supportRestriction.{u}[A, L](C, D, f)), f) {
+    let s = supportRestriction.{u}[A, L](C, D, f)
+    let w = zLatticeUniversal.{u}[A, L](C, D, fst(s), snd(s))
+    let p = contrProp.{u}[ZExtension.{u}[A, L](C, D, fst(s))](w,
+        (supportExtension.{u}[A, L](C, D, s), zLiftD.{u}[A, L](C, D, fst(s), snd(s))), (f, fn x => refl))
+    path i => fst(p(i))
+}
+
+opaque extensionThenRestriction.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    s: ZSupport.{u}[A, L](C, D)) -> Path(ZSupport.{u}[A, L](C, D),
+        supportRestriction.{u}[A, L](C, D, supportExtension.{u}[A, L](C, D, s)), s) {
+    let p = supportRestriction.{u}[A, L](C, D, supportExtension.{u}[A, L](C, D, s))
+    subtypePath.{u, u}[A -> L](SupportLaws.{u}[A, L](C, D), supportLawsProp.{u}[A, L](C, D), p, s,
+        path i => fn x => zLiftD.{u}[A, L](C, D, fst(s), snd(s), x, i))
+}
+
+// The inverse is supportExtension. Seal the round trips together so
+// instantiating the classification does not normalize the quotient lift.
+opaque supportInverse.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L)) ->
+    BiInv(LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D), ZSupport.{u}[A, L](C, D),
+        supportRestriction.{u}[A, L](C, D)) {
+    let b = supportExtension.{u}[A, L](C, D);
+    ((b, restrictionThenExtension.{u}[A, L](C, D)), (b, extensionThenRestriction.{u}[A, L](C, D)))
+}
+
+pub def zClassify.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L)) ->
+    Equiv(LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D), ZSupport.{u}[A, L](C, D)) {
+    (supportRestriction.{u}[A, L](C, D), supportInverse.{u}[A, L](C, D))
+}

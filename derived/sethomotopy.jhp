@@ -1,0 +1,52 @@
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "interval.jhp" { Cut, highCut, lowCut, onCuts }
+import "simplex.jhp" { SimplexOp }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing, act, simplicialNatural }
+
+// Maps and homotopies of the underlying simplicial sets. A section
+// of an algebra augmentation often preserves neither addition nor zero.
+pub def DegreeFunctions(X: Nat -> Type, Y: Nat -> Type) -> Type {
+    (n: Nat) -> X(n) -> Y(n)
+}
+
+pub def FunctionNatural[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: DegreeFunctions(X, Y)) -> Type {
+    (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (x: X(n)) ->
+        Path(Y(m), fst(act[Y](T, n, m, r))(f(n, x)), f(m, fst(act[X](S, n, m, r))(x)))
+}
+
+pub def SimplicialFunction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y)) -> Type {
+    Sigma(f: DegreeFunctions(X, Y), FunctionNatural[X, Y](S, T, f))
+}
+
+pub def underlyingFunction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T)) -> SimplicialFunction[X, Y](S, T) {
+    (fn n => fst(fst(h)(n)), fn n => fn m => fn r => fn x => path i => simplicialNatural[X, Y](S, T, h, n, m, r, x, ~i))
+}
+
+pub def HomotopyFunctions(X: Nat -> Type, Y: Nat -> Type) -> Type {
+    (n: Nat) -> Cut(Slot(n)) -> X(n) -> Y(n)
+}
+
+pub def HomotopyNatural[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    H: HomotopyFunctions(X, Y)) -> Type {
+    (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (u: Cut(Slot(n))) -> (x: X(n)) ->
+        Path(Y(m), fst(act[Y](T, n, m, r))(H(n, u, x)),
+            H(m, onCuts(n, m, fst(r), u), fst(act[X](S, n, m, r))(x)))
+}
+
+// The interval is Δ[1]. A simplex of it is exactly a cut.
+pub def SetHomotopy[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: DegreeFunctions(X, Y), g: DegreeFunctions(X, Y)) -> Type {
+    Sigma(H: HomotopyFunctions(X, Y), Sigma(a: HomotopyNatural[X, Y](S, T, H),
+        Sigma(l: (n: Nat) -> (x: X(n)) -> Path(Y(n), H(n, lowCut(Slot(n)), x), f(n, x)),
+            (n: Nat) -> (x: X(n)) -> Path(Y(n), H(n, highCut(Slot(n)), x), g(n, x)))))
+}
+
+pub def SimplicialRetraction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T)) -> Type {
+    Sigma(s: SimplicialFunction[Y, X](T, S),
+        Sigma(p: (n: Nat) -> (y: Y(n)) -> Path(Y(n), fst(fst(h)(n))(fst(s)(n, y)), y),
+            SetHomotopy[X, X](S, S, fn n => fn x => x, fn n => fn x => fst(s)(n, fst(fst(h)(n))(x)))))
+}

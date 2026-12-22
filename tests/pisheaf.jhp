@@ -1,0 +1,60 @@
+import "@libmath/algebra/modulelocalization.jhp" { ModuleAway }
+import "@libmath/constructive/associated.jhp" { tensorRestriction, tensorSheaf }
+import "@libmath/constructive/basissheaf.jhp" { BasisRestriction, BasisSheaf }
+import "@libmath/data/nat.jhp" { Nat, zero }
+import "@libmath/derived/pi.jhp" { SimplicialPi, vertexClass }
+import "@libmath/derived/pimodulebase.jhp" { piModule }
+import "@libmath/derived/pizero.jhp" { piZeroRing }
+import "@libmath/derived/simplicial.jhp" { SimplicialHom, SimplicialRing }
+import "@libmath/algebra/localring.jhp" { IsUnit }
+import "@libmath/algebra/ring.jhp" { ringOne, times }
+import "@libmath/constructive/basiccover.jhp" { BasicCover }
+import "@libmath/constructive/module.jhp" { tensorChart }
+import "@libmath/constructive/recovery.jhp" { globalChartDescent }
+import "@libmath/constructive/sheaf.jhp" { ChartMatching }
+import "@libmath/derived/locchart.jhp" { piChart }
+import "@libmath/derived/locpower.jhp" { DegreeFractions }
+import "@libmath/derived/pimap.jhp" { mapPi }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+
+// No section of S_0 → π₀(S) is used in this construction.
+def PiSections[X: Nat -> Type](S: SimplicialRing(X), n: Nat, f: SimplicialPi[X](S, zero)) -> Type {
+    ModuleAway[SimplicialPi[X](S, zero), SimplicialPi[X](S, n)](piZeroRing[X](S), piModule[X](S, n), f)
+}
+
+def piRestriction[X: Nat -> Type](S: SimplicialRing(X), n: Nat)
+    -> BasisRestriction(piZeroRing[X](S), PiSections[X](S, n)) {
+    tensorRestriction[SimplicialPi[X](S, zero), SimplicialPi[X](S, n)](piZeroRing[X](S), piModule[X](S, n))
+}
+
+def piSheaf[X: Nat -> Type](S: SimplicialRing(X), n: Nat)
+    -> BasisSheaf(piZeroRing[X](S), PiSections[X](S, n), piRestriction[X](S, n)) {
+    tensorSheaf[SimplicialPi[X](S, zero), SimplicialPi[X](S, n)](piZeroRing[X](S), piModule[X](S, n))
+}
+
+// The entries of y are genuine localized homotopy classes. Check
+// overlaps in the tensor charts at [a_i][a_j]. The unique global
+// class restricts via the original simplicial maps.
+opaque recoverPi[X: Nat -> Type, J: Type, Y: J -> Nat -> Type](S: SimplicialRing(X),
+    T: (i: J) -> SimplicialRing(Y(i)), f: (i: J) -> SimplicialHom[X, Y(i)](S, T(i)), a: J -> X(zero),
+    u: (i: J) -> IsUnit(fst(T(i))(zero), fst(fst(f(i))(zero))(a(i))),
+    d: (i: J) -> DegreeFractions[X, Y(i)](S, T(i), f(i), a(i)),
+    h: BasicCover(piZeroRing[X](S), ringOne(fst(piZeroRing[X](S))), J, fn i => vertexClass[X](S, a(i))),
+    n: Nat, y: (i: J) -> SimplicialPi[Y(i)](T(i), n), e: {
+        let A = SimplicialPi[X](S, zero)
+        let M = SimplicialPi[X](S, n)
+        let C = piZeroRing[X](S)
+        let V = piModule[X](S, n)
+        let g = fn (i: J) => vertexClass[X](S, a(i))
+        ChartMatching[A, M](C, V, J, g, fn i => piChart[X, Y(i)](S, T(i), f(i), a(i), u(i), d(i), n),
+            fn i => fn j => tensorChart[A, M](C, V, times(fst(C), g(i), g(j))), y)
+    }) -> IsContr(Sigma(x: SimplicialPi[X](S, n), (i: J) -> Path(SimplicialPi[Y(i)](T(i), n),
+        fst(mapPi[X, Y(i)](S, T(i), f(i), n))(x), y(i)))) {
+    let A = SimplicialPi[X](S, zero)
+    let M = SimplicialPi[X](S, n)
+    let C = piZeroRing[X](S)
+    let V = piModule[X](S, n)
+    let g = fn (i: J) => vertexClass[X](S, a(i))
+    globalChartDescent[A, M](C, V, J, g, h, fn i => piChart[X, Y(i)](S, T(i), f(i), a(i), u(i), d(i), n),
+        fn i => fn j => tensorChart[A, M](C, V, times(fst(C), g(i), g(j))), y, e)
+}

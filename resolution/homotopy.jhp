@@ -1,0 +1,49 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot }
+import "../derived/interval.jhp" { Cut, onCuts }
+import "../derived/sethomotopy.jhp" { SimplicialRetraction }
+import "../derived/simplex.jhp" { SimplexOp }
+import "../foundations/cubical.jhp" { concat }
+import "action.jhp" { freeLevels, polynomialAction, polynomialLevel }
+import "algebra.jhp" { AlgMap, RAlgebra }
+import "augmentation.jhp" { actionOnClimb, actionOnUnit, resolutionAugment }
+import "contraction.jhp" { atPinch, contractionEnd, contractionStart, pinchSquare, towerContraction }
+import "diagonal.jhp" { FreeDiagonal, freeDiagonal }
+import "diagram.jhp" { AlgFamily, SimplicialAlgebra, forgetAlgebra }
+import "evaluation.jhp" { climbToTop, towerEvalUnit, towerUnit }
+import "levels.jhp" { cutLevel, levelOfCut }
+import "operators.jhp" { levelsBase, levelsOrdered, onLevels }
+import "tower.jhp" { outerLevel }
+
+pub def polynomialContraction[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, u: Cut(Slot(n)))
+    -> fst(polynomialLevel(K, A, n)) -> fst(polynomialLevel(K, A, n)) {
+    towerContraction(K, A, suc(n), cutLevel(n, u))
+}
+
+pub opaque contractionNatural[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: SimplexOp(n, m), u: Cut(Slot(n)), x: fst(polynomialLevel(K, A, n))) -> {
+    let h = fst(fst(polynomialAction(K, A, B, a, n, m, f)))
+    Path(fst(polynomialLevel(K, B, m)), h(polynomialContraction(K, A, n, u, x)),
+        polynomialContraction(K, B, m, onCuts(n, m, fst(f), u), h(x)))
+} {
+    let i = cutLevel(n, u)
+    let h = fst(fst(polynomialAction(K, A, B, a, n, m, f)))
+    let Y = fst(polynomialLevel(K, B, m))
+    let p = actionOnClimb(K, A, B, a, n, m, f, atPinch(K, A, suc(n), i, x))
+    let q = pinchSquare(K, A, B, a, suc(n), suc(m), onLevels(n, m, fst(f)), levelsOrdered(n, m, f), levelsBase(n, m, fst(f)),
+        freeLevels(K, A, B, a, n, m, f), i, outerLevel(suc(n)), x)
+    let v = path t => polynomialContraction(K, B, m, onCuts(n, m, fst(f), levelOfCut(n, u, t)), h(x))
+    concat[Y, p(i0), p(i1)](p, v(i1), concat[Y, p(i1), v(i0)](path t => climbToTop(K, B, suc(m), q(t)), v(i1), v))
+}
+
+pub def polynomialRetraction[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F))
+    -> SimplicialRetraction[AlgFamily(K, FreeDiagonal(K, F)), AlgFamily(K, F)](
+        forgetAlgebra(K, FreeDiagonal(K, F), freeDiagonal(K, F, S)), forgetAlgebra(K, F, S), resolutionAugment(K, F, S)) {
+    ((fn n => towerUnit(K, F(n), suc(n)), fn n => fn m => fn f =>
+        actionOnUnit(K, F(n), F(m), fst(S)(n, m, f), n, m, f)),
+     (fn n => towerEvalUnit(K, F(n), suc(n)),
+        (fn n => polynomialContraction(K, F(n), n),
+            (fn n => fn m => fn f => contractionNatural(K, F(n), F(m), fst(S)(n, m, f), n, m, f),
+                (fn n => contractionStart(K, F(n), suc(n)), fn n => contractionEnd(K, F(n), suc(n)))))))
+}

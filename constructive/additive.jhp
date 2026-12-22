@@ -1,0 +1,61 @@
+import "../algebra/abelianlaws.jhp" { AbelianLaws, abelianFromLaws }
+import "../algebra/group.jhp" { AbelianGroup, groupSet, invMul, inverse, mul, mulAssoc, unit, unitMul }
+import "../algebra/grouphom.jhp" { Preserves, homInverse, homUnit }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat }
+import "basis.jhp" { ZIncl }
+import "basissheaf.jhp" { BasisRestriction }
+import "opens.jhp" { ZOpen }
+import "sections.jhp" { ZSection, zSectionExt, zSectionSet }
+
+// The same construction supplies the additive groups of functions
+// and of sections of any module with additive transition maps.
+pub def ZAdditive[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f))) -> Type {
+    (f: A) -> (g: A) -> (j: ZIncl(C, g, f)) -> Preserves(F(f), F(g), fst(G(f)), fst(G(g)), r(f, g, j))
+}
+
+pub def zSectionZero[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f)), h: ZAdditive(C, F, r, G), U: ZOpen(C)) -> ZSection(C, F, r, U) {
+    (fn f => fn p => unit(fst(G(f))), fn f => fn g => fn p => fn q => fn j =>
+        homUnit[F(f), F(g)](fst(G(f)), fst(G(g)), (r(f, g, j), h(f, g, j))))
+}
+
+pub def zSectionNeg[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f)), h: ZAdditive(C, F, r, G), U: ZOpen(C), x: ZSection(C, F, r, U)) ->
+    ZSection(C, F, r, U) {
+    (fn f => fn p => inverse(fst(G(f)), fst(x)(f, p)), fn f => fn g => fn p => fn q => fn j =>
+        concat(homInverse[F(f), F(g)](fst(G(f)), fst(G(g)), (r(f, g, j), h(f, g, j)), fst(x)(f, p)),
+            inverse(fst(G(g)), fst(x)(g, q)), path i => inverse(fst(G(g)), snd(x)(f, g, p, q, j, i))))
+}
+
+pub def zSectionAdd[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f)), h: ZAdditive(C, F, r, G), U: ZOpen(C),
+    x: ZSection(C, F, r, U), y: ZSection(C, F, r, U)) -> ZSection(C, F, r, U) {
+    (fn f => fn p => mul(fst(G(f)), fst(x)(f, p), fst(y)(f, p)), fn f => fn g => fn p => fn q => fn j =>
+        concat(h(f, g, j, fst(x)(f, p), fst(y)(f, p)), mul(fst(G(g)), fst(x)(g, q), fst(y)(g, q)),
+            path i => mul(fst(G(g)), snd(x)(f, g, p, q, j, i), snd(y)(f, g, p, q, j, i))))
+}
+
+opaque zAbelianLaws[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f)), h: ZAdditive(C, F, r, G), U: ZOpen(C)) ->
+    AbelianLaws(ZSection(C, F, r, U), zSectionZero(C, F, r, G, h, U), zSectionNeg(C, F, r, G, h, U),
+        zSectionAdd(C, F, r, G, h, U)) {
+    let s = fn (f: A) => groupSet(fst(G(f)))
+    let e = zSectionExt(C, F, r, s, U)
+    let z = zSectionZero(C, F, r, G, h, U)
+    let n = zSectionNeg(C, F, r, G, h, U)
+    let a = zSectionAdd(C, F, r, G, h, U);
+    (zSectionSet(C, F, r, s, U),
+    (fn x => fn y => fn w => e(a(a(x, y), w), a(x, a(y, w)), fn f => fn p =>
+        mulAssoc(fst(G(f)), fst(x)(f, p), fst(y)(f, p), fst(w)(f, p))),
+    (fn x => fn y => e(a(x, y), a(y, x), fn f => fn p => snd(G(f))(fst(x)(f, p), fst(y)(f, p))),
+    (fn x => e(a(z, x), x, fn f => fn p => unitMul(fst(G(f)), fst(x)(f, p))),
+     fn x => e(a(n(x), x), z, fn f => fn p => invMul(fst(G(f)), fst(x)(f, p)))))))
+}
+
+pub def zSectionGroup[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    G: (f: A) -> AbelianGroup(F(f)), h: ZAdditive(C, F, r, G), U: ZOpen(C)) -> AbelianGroup(ZSection(C, F, r, U)) {
+    abelianFromLaws[ZSection(C, F, r, U)](zSectionZero(C, F, r, G, h, U), zSectionNeg(C, F, r, G, h, U),
+        zSectionAdd(C, F, r, G, h, U), zAbelianLaws(C, F, r, G, h, U))
+}

@@ -1,0 +1,62 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, zero }
+import "../derived/identities.jhp" { endSlot }
+import "../foundations/cubical.jhp" { concat }
+import "algebra.jhp" { AlgMap, RAlgebra, algCompose, algExt, algId }
+import "composeat.jhp" { towerCompositeAt }
+import "lift.jhp" { liftTower }
+import "tower.jhp" { LevelOrder, TowerIndex, climb, iterateFree, outerLevel, tower, towerBase }
+import "towermap.jhp" { TowerMorphism, TowerValues }
+
+// Collapse the entire string to its original R-algebra.
+pub def collapseLevels(n: Nat) -> TowerIndex(n) -> TowerIndex(zero) { fn i => outerLevel(zero) }
+pub def collapseOrder(n: Nat) -> LevelOrder(n, zero, collapseLevels(n)) { fn i => fn j => fn p => refl }
+
+pub def collapseTower[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B), n: Nat)
+    -> TowerMorphism(K, A, B, a, n, zero, collapseLevels(n), collapseOrder(n)) {
+    liftTower(K, A, B, a, n, zero, collapseLevels(n), collapseOrder(n), refl)
+}
+
+pub def towerEval[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> AlgMap(K, iterateFree(K, A, n), A) {
+    fst(collapseTower(K, A, A, algId(K, A), n))(outerLevel(n))
+}
+
+pub def climbToTop[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, z: TowerValues(K, A, n))
+    -> fst(iterateFree(K, A, n)) {
+    climb(K, A, n, outerLevel(n), fst(z), refl, snd(z))
+}
+
+pub def towerUnit[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(A)) -> fst(iterateFree(K, A, n)) {
+    climbToTop(K, A, n, (endSlot(n), fst(fst(towerBase(K, A, n)))(x)))
+}
+
+pub opaque towerEvalUnit[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(A))
+    -> Path(fst(A), fst(fst(towerEval(K, A, n)))(towerUnit(K, A, n, x)), x) {
+    let l = collapseTower(K, A, A, algId(K, A), n)
+    let p = fst(snd(l))(outerLevel(n), endSlot(n), refl, fst(fst(towerBase(K, A, n)))(x))
+    concat[fst(A), p(i0), p(i1)](p, x, path t => snd(snd(snd(l))(x, t)))
+}
+
+pub def changeBottom[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B))
+    -> TowerMorphism(K, A, B, a, zero, zero, collapseLevels(zero), collapseOrder(zero)) {
+    (fn i => a, (fn i => fn j => fn p => fn x => refl, fn x => refl))
+}
+
+// Evaluation of a composite can be computed after either stage.
+pub opaque towerEvalNatural[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m), o: LevelOrder(n, m, f),
+    h: TowerMorphism(K, A, B, a, n, m, f, o), i: TowerIndex(n), x: fst(tower(K, A, n, i)))
+    -> Path(fst(B), fst(fst(fst(collapseTower(K, B, B, algId(K, B), m))(f(i))))(fst(fst(fst(h)(i)))(x)),
+        fst(fst(a))(fst(fst(fst(collapseTower(K, A, A, algId(K, A), n))(i)))(x))) {
+    let u = algId(K, A)
+    let v = algId(K, B)
+    let e = collapseTower(K, A, B, a, n)
+    let p = towerCompositeAt(K, A, B, B, a, v, a, n, m, zero, f, collapseLevels(m), collapseLevels(n), o,
+        collapseOrder(m), collapseOrder(n), h, collapseTower(K, B, B, v, m), e,
+        algExt(K, A, B, algCompose(K, A, B, B, a, v), a, fn x => refl), fn j => refl, i, x)
+    let q = towerCompositeAt(K, A, A, B, u, a, a, n, zero, zero, collapseLevels(n), collapseLevels(zero),
+        collapseLevels(n), collapseOrder(n), collapseOrder(zero), collapseOrder(n),
+        collapseTower(K, A, A, u, n), changeBottom(K, A, B, a), e,
+        algExt(K, A, B, algCompose(K, A, A, B, u, a), a, fn x => refl), fn j => refl, i, x)
+    concat[fst(B), snd(p(i0)), snd(p(i1))](path t => snd(p(t)), snd(q(i0)), path t => snd(q(~t)))
+}

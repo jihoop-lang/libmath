@@ -54,6 +54,13 @@ proof, the general component ring and the classical affine construction.
 | [classicaliso.jhp](../derived/classicaliso.jhp) | Identify the classical truncation with a given affine scheme |
 | [affine.jhp](../derived/affine.jhp) | Apply the classical truncation functor to scheme morphisms |
 | [principal.jhp](../derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
+| [locpi.jhp](../derived/locpi.jhp) | Compare every homotopy module with localization at a vertex |
+| [basiclocal.jhp](../derived/basiclocal.jhp) | Localize at a component without choosing a vertex |
+| [basicpull.jhp](../derived/basicpull.jhp) | Pull simplicial sections along a map and restrict to a basic subopen |
+| [weakopen.jhp](../derived/weakopen.jhp) | Preserve weak equivalences on inverse images |
+| [vertexbasic.jhp](../derived/vertexbasic.jhp) | Compare a vertex localization with the component construction |
+| [pisections.jhp](../derived/pisections.jhp) | Glue homotopy classes on arbitrary Zariski opens |
+| [piopenchange.jhp](../derived/piopenchange.jhp) | Prove quasi-coherence using the actual maps on homotopy |
 | [spec.jhp](../derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
 | [shiftaction.jhp](../derived/shiftaction.jhp) | Compute the π₀ action on π₁ of A ⊕ M[1] |
 | [shiftlinear.jhp](../derived/shiftlinear.jhp) | Identify π₁ with the original module M |
@@ -359,7 +366,253 @@ is outside the scope of this record. The library works with strict
 presentations. It does not construct the category localized at weak
 equivalences or prove general descent for derived schemes.
 
+### Multiplying a cycle by a simplex
+
+For any $b\in S_n$, let $\tau_n(b)$ be the class of its low vertex.
+The [component map](../derived/simplexclass.jhp) commutes with every
+simplicial operator. For a Moore cycle $x$, the product $bx$ is a cycle
+and [simplexAction](../derived/simplexaction.jhp) proves
+$[bx]=\tau_n(b)\cdot[x]$. In particular a denominator can vary across
+the simplex.
+
+The proof [takes the minimum](../derived/clamp.jhp) of each cut of a
+simplex operator and a parameter $u$. As $u$ runs from
+the least to the greatest cut, this joins the constant low vertex to
+the original simplex. Multiplication by the corresponding degeneracies
+of $x$ gives a [normalized prism](../derived/scalarboundary.jhp) whose
+last face is $bx$ minus the constant vertex times $x$.
+
+In $A\oplus M[1]$ any edge with scalar component $a$ acts on $\pi_1=M$
+by $x\mapsto ax$. For $a=1$ the [unit edge test](../tests/simplexaction.jhp)
+leaves the module coordinate arbitrary. Run `jbuild test imports/simplexaction`.
+
+### Localizing every homotopy module
+
+In a simplicial commutative ring $S$, choose any vertex $a$.
+Inverting the constant simplices of $a$ degreewise gives $T$. For every
+$n$, including zero, [piLocalization](../derived/locpi.jhp) gives the
+following isomorphism of $\pi_0(S)[1/[a]]$-modules.
+
+$$
+\pi_0(S)[1/[a]]\otimes_{\pi_0(S)}\pi_n(S)\;\cong\;\pi_n(T).
+$$
+
+The second projection of `piLocalizationWithLaw` proves that the image
+of $1\otimes x$ is the class induced by localization. The isomorphism
+also works for another simplicial map with the same degreewise fraction
+properties and an invertible image of $a$ in degree zero. For the
+standard construction, [locprincipal.jhp](../derived/locprincipal.jhp)
+supplies both proofs.
+
+To lift a cycle, first clear its denominator. Each face of the numerator
+vanishes after multiplying by a power. [A finite bound](../data/slotbound.jhp)
+gives one exponent for all the faces, without choosing representatives
+of every class. Conversely, if two classes agree locally, lift a
+bounding chain and clear the equation on its last face. The resulting
+power equalizes the original classes. Apply the
+[module criterion](geometry.md#localizing-a-module) to finish.
+
+Run `jihoop check --offline derived/locpi.jhp` for the general theorem
+and `jbuild test imports/locpi` for the [specialization](../tests/locpi.jhp).
+The latter uses a combined budget of 32 million with the default
+per-declaration limit.
+
+### Varying the denominators
+
+Let $D_n\subseteq S_n$ be multiplicative sets stable under every simplex
+operator. Put $T_n=S_n[D_n^{-1}]$ and let $i$ be the canonical map.
+Write the image of $D_0$ in $A=\pi_0(S)$ as $U$. One may also supply
+[a presentation of this image](../derived/componentden.jhp).
+For any $n$, [localizedPiFractions](../derived/localizedpi.jhp) proves
+
+* each $u\in U$ maps to a unit in $\pi_0(T)$,
+* each $y\in\pi_n(T)$ satisfies $i(u)y=i(x)$ for some $u\in U$ and $x\in\pi_n(S)$,
+* if $i(x)=i(x')$ then $ux=ux'$ for some $u\in U$.
+
+Existence here is propositionally truncated. Each face of a numerator
+can require a different denominator. The
+[degeneracy sections](../derived/facesection.jhp) lift them to a common
+degree. Their product [clears the faces](../derived/denfaces.jhp).
+For a bounding chain the [last face](../derived/denboundary.jhp) of the
+denominator enters the boundary equation. Multiplication by one more
+degeneracy clears that equation while preserving normalization.
+
+Run `jbuild test imports/piden` for [the general image and the simplicial
+stalk](../tests/piden.jhp) at any given prime filter of the component ring.
+
+The three tests form a `PiDenFractions` witness. With this witness,
+[piDenRingEquiv](../derived/pidenring.jhp) and
+[piDenComparison](../derived/pideniso.jhp) give the isomorphisms
+
+$$
+A[U^{-1}]\cong\pi_0(T),\qquad
+A[U^{-1}]\otimes_A\pi_n(S)\cong\pi_n(T).
+$$
+
+The module on the right uses the first isomorphism for its scalar action.
+`piDenRingAt` computes the image of $a/1$. The second projection of
+`piDenComparison` sends $1\otimes x$ to $\pi_n(i)(x)$.
+[piDenBaseChange](../derived/pidenextension.jhp) states the universal
+property over $\pi_0(T)$ itself. Taking $U$ to be the prime filter of
+a point $p$ gives the homotopy of [the simplicial stalk](../derived/stalkpi.jhp)
+there.
+
+Run `jbuild test imports/pideniso imports/pistalkiso` for the
+[comparison](../tests/pideniso.jhp) and its [stalk instance](../tests/pistalkiso.jhp).
+
+### A simplicial ring on every basic open
+
+Write $A=\pi_0(S)$. A component $f\in A$ specifies a basic open without
+a choice of vertex. In degree $m$, [openDen](../derived/openden.jhp)
+uses the multiplicative set
+$$
+  U_{f,m}=\{b\in S_m\mid D(f)\subseteq D(\tau_m b)\}.
+$$
+Here $\tau_m$ sends a simplex to its component. This is the
+[preimage](../derived/preimageden.jhp) of the
+[saturation of the powers of $f$](../constructive/saturation.jhp).
+Membership of $b$ gives a truncated witness that some $f^k$ is a
+multiple of $\tau_m b$. It requires neither a chosen exponent nor a prime ideal.
+
+[basicSimplicial](../derived/basiclocal.jhp) localizes at these sets.
+Each simplex operator acts on a fraction by acting on its two entries.
+For $D(g)\subseteq D(f)$ we have $U_{f,m}\subseteq U_{g,m}$, so
+[basicRestrict](../derived/basicrestriction.jhp) is a strict simplicial
+ring map. It [commutes with the maps from $S$](../derived/basictriangle.jhp)
+and satisfies [identity and composition](../derived/basiclaws.jhp).
+The inclusion need only hold in $A$. The construction does not assume
+that an arbitrary lift of a component unit is a unit in $S_0$.
+
+[basicPiFractions](../derived/basicfractions.jhp) proves inversion,
+clearing and equality detection on homotopy groups. The
+[checked example](../tests/basicsections.jhp) changes the equation of
+an open in both directions and computes an operator on a fraction by
+reflexivity. Run `jbuild test imports/basicsections`.
+
+### Restricting homotopy modules
+
+For every $f\in\pi_0(S)$, sections on $D(f)$ can be described using the
+[tensor presentation](geometry.md#restriction-between-presentations)
+of $\pi_n(S)$. This defines restriction maps without
+choosing representatives of all components. Given a vertex $a$
+and a degreewise localization $S\to T$ as above,
+[piChart](../derived/locchart.jhp) takes the sections on $D([a])$ to be $\pi_n(T)$ itself.
+Its comparison with the tensor presentation is natural under restriction.
+
+In the **vertex ring** $S_0$, suppose $D(b)\subseteq D(a)$. Then
+[vertexRestrict](../derived/locrestrict.jhp) constructs a strict
+simplicial map $S[1/a]\to S[1/b]$ and proves the identity and composition
+laws. The inclusion [passes to components](../derived/vertexopen.jhp).
+For an inclusion known only in $\pi_0(S)$, a unit in the component ring
+need not lift to a strict unit. The module restriction still exists.
+
+[piArrowUnique](../derived/piarrow.jhp) uses only the images of the
+original classes and the $\pi_0(S)$-action. Together with `piTriangle`
+it identifies the module restriction with the map on homotopy groups
+induced by *any* strict map over $S$ between these localizations.
+[The joint check](../tests/pichart.jhp) also instantiates both canonical
+localizations and their strict restriction. Run `jbuild test imports/pichart`
+with the registered combined budget of 48 million.
+
+The [sheaf condition on the basis](geometry.md#the-sheaf-condition-on-the-basis)
+now applies for every $n$ with $M=\pi_n(S)$. The [checked client](../tests/pisheaf.jhp)
+uses `tensorSheaf` at `piModule` to construct this quasi-coherent sheaf.
+Together with `piChart` this describes the values at all specified
+principal localizations. Run `jbuild test imports/pisheaf`. Descent for
+the entire simplicial ring requires further homotopy coherence.
+
+Suppose localizations $S\to T_i$ are given and the $D([a_i])$ form
+a cover. From matching $y_i\in\pi_n(T_i)$, `recoverPi` in the same client
+recovers a unique $x\in\pi_n(S)$. Its conclusion uses the original
+maps on homotopy groups. The overlap comparisons take place in
+the tensor charts at $[a_i][a_j]$.
+
+### The homotopy sheaves on the Zariski frame
+
+Let $T_f$ denote `basicSimplicial(S,f)` and set $B_f=\pi_0(T_f)$. The map
+$A\to B_f$ exhibits $B_f$ as $A[1/f]$. The
+[ring comparison](../derived/piopenring.jhp) sends $a/1$ to the
+image of $a$. For every $D(g)\subseteq D(f)$ its
+[naturality](../derived/piopennatural.jhp) identifies $\pi_0$ of the
+simplicial restriction with the usual restriction of functions.
+
+For each $n$, assign to $D(f)$ the module $\pi_n(T_f)$. Each simplicial
+restriction $r$ induces the map $\pi_n(r)$. The
+[basis sheaf theorem](../derived/piopensheaf.jhp) gives unique gluing
+for every small basic cover. On an arbitrary open $U$,
+[piSections](../derived/pisections.jhp) takes compatible values on
+all $D(f)\subseteq U$. The result is a sheaf by `piOpenSheaf`.
+Evaluation on $D(f)$ recovers $\pi_n(T_f)$ by `piBasicSections`.
+
+Quasi-coherence can be checked with these very maps. For every
+$D(g)\subseteq D(f)$, [piOpenBaseChange](../derived/piopenchange.jhp)
+and [piExtensionIso](../derived/pibaseiso.jhp) give
+$$
+ B_g\otimes_{B_f}\pi_n(T_f)\;\cong\;\pi_n(T_g),
+ \qquad 1\otimes x\longmapsto\pi_n(r)(x).
+$$
+Indeed both maps from $S$ induce scalar extensions.
+[Cancelling the first extension](../derived/pirestriction.jhp) in
+the commutative triangle proves the assertion. Under the ring
+comparisons, [piChartRestriction](../derived/pichartrestriction.jhp)
+identifies these maps with the restrictions of the
+[associated module](geometry.md#restriction-between-presentations)
+of $\pi_n(S)$. This is a sheaf statement for each homotopy module.
+It leaves homotopy coherent descent of the whole simplicial ring open.
+
+Check the [canonical sheaf](../tests/pibasis.jhp), the
+[tensor isomorphism](../tests/piquasicoherent.jhp) and the
+[equality of sections and scalar actions](../tests/piopennatural.jhp)
+with `jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`.
+
+### Pullback and weak equivalences
+
+Let $h:S\to T$ be a simplicial ring map. Take $f\in\pi_0(S)$ and
+$g\in\pi_0(T)$ with $D(g)\subseteq D(\pi_0(h)(f))$.
+[Basic pullback](../derived/basicpull.jhp) gives a simplicial ring map
+between the corresponding localizations. Its square with the two
+localization maps commutes. Over the identity it agrees with
+[restriction](../derived/pullidentity.jhp). For two successive maps,
+[overCompose](../derived/overlaws.jhp) constructs the required inclusion
+and [basicPullCompose](../derived/pullcomposition.jhp) proves equality
+of the composite with the direct pullback.
+
+Take the full inverse image, so $g=\pi_0(h)(f)$. If $\pi_n(h)$ is an
+equivalence then the localized map is an equivalence in degree $n$.
+The [proof](../derived/weakpower.jhp) compares fractions across the
+commuting square, allowing the scalar ring to change. Applied in every
+degree, this shows that [weak equivalences](../derived/weakopen.jhp)
+are preserved. For a smaller subopen the map may further localize
+the target, so the same conclusion need not hold.
+
+Check the [pullback laws](../tests/basicpull.jhp) and the
+[weak equivalence on the actual localizations](../tests/weakopen.jhp)
+with `jbuild test imports/basicpull imports/weakopen`.
+
+### Comparing the two localizations
+
+Choose a vertex $a\in S_0$ and put $f=[a]$. In degree zero the image of
+$a$ in the component construction is a unit since $D(f)\subseteq D([a])$.
+Thus the [universal property at a vertex](../derived/vertexlocal.jhp)
+gives a [comparison](../derived/vertexbasic.jhp) from the localization
+at powers of the constant simplices of $a$ to the one defined by
+$U_{f,m}$. The comparison commutes with the two maps from $S$.
+
+Each construction inverts $f$ on components and satisfies the same
+clearing and equality tests on every homotopy group. Applying
+[weakPowerTriangle](../derived/weaktriangle.jhp) proves that the comparison
+is a weak equivalence. This also covers $f=0$. For an inclusion already
+valid in $S_0$, the two restriction maps commute with the comparisons
+by [uniqueness out of a localization](../derived/localsquare.jhp).
+
+Check the [equivalence](../tests/weakvertex.jhp) and its
+[naturality](../tests/vertexnatural.jhp) with
+`jbuild test imports/weakvertex imports/vertexnatural`.
+
 ## Resolved tensor products
+
+For the functorial construction on arbitrary algebras see
+[simplicial polynomial algebras](resolution.md).
 
 For R → A and R → B, [ResolvedTensor](../derived/resolved.jhp)
 records a specified, degreewise finite free R-module resolution
@@ -696,3 +949,12 @@ vanishing in all degrees ≥ 2 and computes the two idempotent actions
 on the degree-one quotient. Run
 [`jbuild test agda`](tests.md#independent-mathematical-checks)
 for these calculations.
+
+[CheckLocalization.agda](../tests/CheckLocalization.agda) checks the
+normalized lifting argument from the two degreewise fraction tests
+and a splitting on denominators for each face. It first clears the
+finite family of zero faces, then treats the last boundary equation
+separately. For a product of two shifted modules over the two-element
+field it computes the degree-one quotient. Inverting $(1,0)$ retains
+the first class and kills the second. The check also proves that a
+lift for the second class cannot use denominator $1$.

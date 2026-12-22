@@ -50,6 +50,13 @@ jihoop run --offline examples/derived.jhp
 | [classicaliso.jhp](../../derived/classicaliso.jhp) | 고전적 절단을 주어진 아핀 스킴과 동일시하기 |
 | [affine.jhp](../../derived/affine.jhp) | 고전적 절단 함자로 스킴의 사상 얻기 |
 | [principal.jhp](../../derived/principal.jhp) | 꼭짓점을 가역으로 만들고 그 결과의 π₀ 계산하기 |
+| [locpi.jhp](../../derived/locpi.jhp) | 모든 호모토피 가군을 꼭짓점에서의 국소화와 비교하기 |
+| [basiclocal.jhp](../../derived/basiclocal.jhp) | 꼭짓점을 선택하지 않고 성분에 대해 국소화하기 |
+| [basicpull.jhp](../../derived/basicpull.jhp) | 단체환 사상을 따라 단면을 당겨 더 작은 기본 열린집합에 제한하기 |
+| [weakopen.jhp](../../derived/weakopen.jhp) | 역상에서 약한 동치 보존하기 |
+| [vertexbasic.jhp](../../derived/vertexbasic.jhp) | 꼭짓점에서의 국소화와 성분을 이용한 구성 비교하기 |
+| [pisections.jhp](../../derived/pisections.jhp) | 임의의 자리스키 열린집합에서 호모토피 류 붙이기 |
+| [piopenchange.jhp](../../derived/piopenchange.jhp) | 호모토피 군에 유도된 사상으로 준연접성 증명하기 |
 | [spec.jhp](../../derived/spec.jhp) | Spec(π₀) 위의 구조층 구성하기 |
 | [shiftaction.jhp](../../derived/shiftaction.jhp) | A ⊕ M[1]의 π₁ 위에 작용하는 π₀ 계산하기 |
 | [shiftlinear.jhp](../../derived/shiftlinear.jhp) | π₁을 원래 가군 M과 동일시하기 |
@@ -339,7 +346,248 @@ def sectionsOf(P: AffinePresentation, U: Open(schemeSpace(classicalAffine(P))))
 다룹니다. 약한 동치에 관해 국소화한 범주를 구성하거나 유도 스킴의 일반적인 내림을
 증명하지는 않습니다.
 
+### 단체를 순환에 곱하기
+
+$b\in S_n$의 낮은 꼭짓점이 나타내는 류를 $\tau_n(b)$라고 씁니다.
+[이 사상](../../derived/simplexclass.jhp)은 모든 단체 연산자와 호환됩니다.
+무어 순환 $x$에 대해 $bx$도 순환이고,
+[simplexAction](../../derived/simplexaction.jhp)은
+$[bx]=\tau_n(b)\cdot[x]$를 증명합니다. 따라서 단체 위에서 값이 변하는
+분모도 사용할 수 있습니다.
+
+증명에서는 단체 연산자의 각 절단과 매개변수 $u$의
+[최솟값](../../derived/clamp.jhp)을 취합니다. $u$가 최소 절단에서 최대
+절단까지 움직이면 낮은 꼭짓점에 고정된 상수 단체와 원래 단체가 이어집니다.
+여기에 $x$의 해당 퇴화 단체를 곱해
+[정규화된 프리즘](../../derived/scalarboundary.jhp)을 만듭니다. 마지막 면은
+$bx$에서 상수 단체와 $x$의 곱을 뺀 값입니다.
+
+$A\oplus M[1]$에서 스칼라 성분이 $a$인 변은 모두 $\pi_1=M$에
+$x\mapsto ax$로 작용합니다. 가군 성분을 임의로 두고 $a=1$인
+[예제](../../tests/simplexaction.jhp)는 `jbuild test imports/simplexaction`으로 확인합니다.
+
+### 모든 호모토피 가군의 국소화
+
+단체 가환환 $S$의 임의의 꼭짓점 $a$를 고르고 각 차수에서 $a$의 상수 단체를
+가역으로 만든 단체환을 $T$라고 합시다. 0을 포함한 모든 $n$에 대해
+[piLocalization](../../derived/locpi.jhp)은 다음 $\pi_0(S)[1/[a]]$-가군 동형을 줍니다.
+
+$$
+\pi_0(S)[1/[a]]\otimes_{\pi_0(S)}\pi_n(S)\;\cong\;\pi_n(T).
+$$
+
+`piLocalizationWithLaw`의 둘째 사영은 $1\otimes x$의 상이 국소화로 유도된
+류임을 증명합니다. 같은 차수별 분수 조건을 만족하고 0차에서 $a$를 가역원으로
+보내는 다른 단체 사상에도 적용됩니다. 표준 구성에 필요한 두 증명은
+[locprincipal.jhp](../../derived/locprincipal.jhp)가 제공합니다.
+
+순환을 들어 올릴 때 먼저 분모를 없앱니다. 분자의 각 면은 어떤 거듭제곱을
+곱하면 사라집니다. [유한 개의 조건을 모아서](../../data/slotbound.jhp)
+모든 면에 공통인 지수를 얻습니다. 각 동치류의 대표를 일괄적으로 선택할 필요가
+없습니다. 반대로 국소화한 두 류가 같으면 그 차이의 경계를 주는 사슬을 들어
+올리고 마지막 면에 대한 등식의 분모를 없앱니다. 이렇게 얻은 거듭제곱을 곱하면
+원래의 두 류가 같아집니다. [가군의 국소화 판정법](geometry.md#가군의-국소화)을
+적용하면 증명이 끝납니다.
+
+일반 정리는 `jihoop check --offline derived/locpi.jhp`로,
+[표준 구성에 적용한 예](../../tests/locpi.jhp)는 `jbuild test imports/locpi`로
+확인하세요. 후자는 전체 한도 3,200만과 기본 선언별 한도를 사용합니다.
+
+### 차수에 따라 달라지는 분모
+
+각 $D_n\subseteq S_n$이 곱셈에 대해 닫혀 있고 1을 포함하며 모든 단체
+연산자가 분모를 분모로 보낸다고 합시다. $T_n=S_n[D_n^{-1}]$로 놓고
+표준 사상을 $i$, $D_0$의 $A=\pi_0(S)$에서의 상을 $U$라고 씁니다.
+[같은 상의 다른 표현](../../derived/componentden.jhp)을 주어도 됩니다.
+[localizedPiFractions](../../derived/localizedpi.jhp)는 모든 $n$에 대해 다음을 증명합니다.
+
+* $u\in U$의 상은 $\pi_0(T)$에서 가역입니다.
+* 임의의 $y\in\pi_n(T)$에 대해 $i(u)y=i(x)$인 $u\in U$와 $x\in\pi_n(S)$가 존재합니다.
+* $i(x)=i(x')$이면 $ux=ux'$인 $u\in U$가 존재합니다.
+
+여기서 존재는 명제적 절단으로 표현합니다. 분자의 각 면에 서로 다른 분모가
+필요할 수 있습니다. [퇴화 사상](../../derived/facesection.jhp)으로 분모들을
+같은 차수로 올려 곱하면 [모든 면 조건](../../derived/denfaces.jhp)이
+한꺼번에 성립합니다. 경계를 주는 사슬의 경우에는 분모의
+[마지막 면](../../derived/denboundary.jhp)이 경계 등식에 들어갑니다.
+퇴화 단체를 한 번 더 곱해 정규화 조건을 보존하면서 그 등식의 분모를 없앱니다.
+
+[일반적인 상과 주어진 소 필터에서의 단체환 줄기](../../tests/piden.jhp)에
+적용한 예는 `jbuild test imports/piden`으로 확인합니다.
+
+세 가지 조건을 묶은 것이 `PiDenFractions`입니다. 이 증명을
+[piDenRingEquiv](../../derived/pidenring.jhp)와
+[piDenComparison](../../derived/pideniso.jhp)에 넘기면 다음 동형을 얻습니다.
+
+$$
+A[U^{-1}]\cong\pi_0(T),\qquad
+A[U^{-1}]\otimes_A\pi_n(S)\cong\pi_n(T).
+$$
+
+오른쪽 가군의 스칼라 작용은 첫 번째 환 동형을 따릅니다.
+`piDenRingAt`은 $a/1$의 상을 계산합니다. `piDenComparison`의 둘째
+사영은 $1\otimes x$가 $\pi_n(i)(x)$로 간다는 증명입니다.
+[piDenBaseChange](../../derived/pidenextension.jhp)는 $\pi_0(T)$ 위에서의
+스칼라 확장 보편 성질을 줍니다. 특히 $U$를 점 $p$의 소 필터로 놓으면
+같은 증명으로 [단체환 줄기](../../derived/stalkpi.jhp)의 호모토피를 구합니다.
+
+[일반 동형](../../tests/pideniso.jhp)과
+[줄기에 적용한 예](../../tests/pistalkiso.jhp)는
+`jbuild test imports/pideniso imports/pistalkiso`로 검사합니다.
+
+### 모든 기본 열린집합 위의 단체환
+
+$A=\pi_0(S)$라 합시다. 성분 $f\in A$만 주어져도 꼭짓점을 고르지 않고
+기본 열린집합을 지정할 수 있습니다. [openDen](../../derived/openden.jhp)은
+차수 $m$에서 다음 곱셈적 집합을 사용합니다.
+
+$$
+  U_{f,m}=\{b\in S_m\mid D(f)\subseteq D(\tau_m b)\}.
+$$
+
+여기서 $\tau_m$은 단체를 그 성분으로 보냅니다. 이 집합은
+[$f$의 거듭제곱들의 포화](../../constructive/saturation.jhp)의
+[역상](../../derived/preimageden.jhp)입니다. $b$가 이 집합에 속하면
+어떤 $f^k$가 $\tau_m b$의 배수라는 명제적 절단을 얻습니다.
+지수를 미리 고르거나 소 아이디얼을 가정할 필요가 없습니다.
+
+[basicSimplicial](../../derived/basiclocal.jhp)은 이 집합들에 대해
+국소화합니다. 단체 연산자는 분자와 분모에 각각 작용합니다.
+$D(g)\subseteq D(f)$이면 $U_{f,m}\subseteq U_{g,m}$이므로
+[basicRestrict](../../derived/basicrestriction.jhp)는 엄밀한 단체환 사상입니다.
+이 사상은 [$S$에서 오는 사상과 가환](../../derived/basictriangle.jhp)하며
+[항등 및 합성 법칙](../../derived/basiclaws.jhp)을 만족합니다. 포함 관계는
+$A$에서만 성립해도 됩니다. 성분환의 가역원을 $S_0$로 들어 올린
+임의의 원소가 가역원이라는 가정도 쓰지 않습니다.
+
+[basicPiFractions](../../derived/basicfractions.jhp)는 호모토피 군에서
+분모의 가역성, 분모 제거, 등식 판정을 증명합니다.
+[검사한 예제](../../tests/basicsections.jhp)는 같은 열린집합의 두 표현 사이를
+왕복하고, 단체 연산자가 분수에 작용한 결과를 반사성으로 확인합니다.
+`jbuild test imports/basicsections`로 실행할 수 있습니다.
+
+### 호모토피 가군의 제한 사상
+
+각 $f\in\pi_0(S)$에 대해 $D(f)$에서 $\pi_n(S)$의
+[텐서곱 표현](geometry.md#가군-표현-사이의-제한-사상)을 쓰면 모든 성분의
+대표를 고르지 않고도 제한 사상을 정의할 수 있습니다. 꼭짓점 $a$와 앞의 조건을
+만족하는 차수별 국소화 $S\to T$가 주어지면 [piChart](../../derived/locchart.jhp)는
+$D([a])$에서 $\pi_n(T)$ 자체를 사용합니다. 텐서곱 표현과의 동형은 제한 사상과
+가환합니다.
+
+**꼭짓점 환** $S_0$에서 $D(b)\subseteq D(a)$가 성립하면
+[vertexRestrict](../../derived/locrestrict.jhp)는 엄밀한 단체환 사상
+$S[1/a]\to S[1/b]$를 만들고 항등 및 합성 법칙을 증명합니다.
+이 포함은 [성분 환에서도 성립합니다](../../derived/vertexopen.jhp).
+포함이 $\pi_0(S)$에서만 주어지면 성분 환의 가역원을 엄밀한 가역원으로
+들어 올릴 수 있다는 보장은 없습니다. 이때도 가군의 제한 사상은 존재합니다.
+
+[piArrowUnique](../../derived/piarrow.jhp)는 원래 류의 상과 $\pi_0(S)$의
+작용만으로 두 사상이 같은지 판정합니다. `piTriangle`과 함께 적용하면
+$S$ 위에서 두 국소화를 잇는 임의의 엄밀한 사상이 호모토피 군에 유도하는
+사상은 가군의 제한 사상과 같습니다. [통합 검사](../../tests/pichart.jhp)는
+표준 국소화 두 개와 그 사이의 엄밀한 제한 사상도 대입합니다.
+`jbuild test imports/pichart`로 실행하며 등록된 전체 한도는 4,800만입니다.
+
+이제 모든 $n$에 대해 $M=\pi_n(S)$에
+[기저에서의 층 조건](geometry.md#기저에서의-층-조건)을 적용할 수 있습니다.
+[검사한 예제](../../tests/pisheaf.jhp)는 `piModule`에 `tensorSheaf`를
+적용하여 이 준연접층을 구성합니다. `piChart`와 함께 쓰면 주어진 모든
+기본 국소화에서의 값을 알 수 있습니다. `jbuild test imports/pisheaf`로
+확인하세요. 단체환 전체의 내림에는 고차 호모토피의 정합성이 더 필요합니다.
+
+국소화 $S\to T_i$가 주어진 $D([a_i])$들의 덮개에서는 같은 예제의
+`recoverPi`가 서로 일치하는 $y_i\in\pi_n(T_i)$로부터 유일한
+$x\in\pi_n(S)$를 복원합니다. 결론에는 원래 사상이 호모토피 군에 유도하는
+사상이 직접 등장합니다. 교집합에서는 $[a_i][a_j]$에서의 텐서곱 표현으로
+비교합니다.
+
+### 자리스키 프레임 위의 호모토피 층
+
+$T_f$를 `basicSimplicial(S,f)`로 두고 $B_f=\pi_0(T_f)$라 합시다.
+사상 $A\to B_f$는 $B_f$를 $A[1/f]$로 나타냅니다.
+[환의 비교 동형](../../derived/piopenring.jhp)은 $a/1$을 $a$의 상으로 보냅니다.
+$D(g)\subseteq D(f)$일 때 이 동형의 [자연성](../../derived/piopennatural.jhp)에
+의해 단체환의 제한 사상에 $\pi_0$을 적용한 결과가 통상적인 함수의
+제한 사상과 일치합니다.
+
+각 $n$에 대해 $D(f)$에 $\pi_n(T_f)$를 대응시키고 단체환의 제한 사상
+$r$이 유도한 $\pi_n(r)$을 사용합니다.
+[기저 위의 층 정리](../../derived/piopensheaf.jhp)는 임의의 작은 기본
+열린집합 덮개에서 일치하는 원소들을 유일하게 붙입니다. 임의의 열린집합
+$U$에서 [piSections](../../derived/pisections.jhp)는 $D(f)\subseteq U$인
+모든 기본 열린집합 위의 호환되는 값들을 모읍니다. `piOpenSheaf`는
+이것이 층임을 증명하고, `piBasicSections`는 $D(f)$에서 평가하면
+$\pi_n(T_f)$를 복원한다는 동치를 줍니다.
+
+준연접성도 이 사상들로 직접 확인할 수 있습니다. $D(g)\subseteq D(f)$일 때
+[piOpenBaseChange](../../derived/piopenchange.jhp)와
+[piExtensionIso](../../derived/pibaseiso.jhp)는 다음 동형을 줍니다.
+
+$$
+ B_g\otimes_{B_f}\pi_n(T_f)\;\cong\;\pi_n(T_g),
+ \qquad 1\otimes x\longmapsto\pi_n(r)(x).
+$$
+
+$S$에서 출발하는 두 사상이 모두 스칼라 확장을 유도하므로 가환 삼각형에서
+[첫 번째 확장을 소거](../../derived/pirestriction.jhp)하면 됩니다.
+환의 비교 동형을 통해 계수환을 바꾸면
+[piChartRestriction](../../derived/pichartrestriction.jhp)에 의해 이 사상들은
+$\pi_n(S)$에 [대응하는 가군 층](geometry.md#가군-표현-사이의-제한-사상)의 제한 사상과 일치합니다. 여기서 증명한 층 조건은
+각 호모토피 가군에 대한 것입니다. 단체환 전체의 호모토피 정합적인 내림은
+별개의 문제입니다.
+
+[표준 층](../../tests/pibasis.jhp), [텐서곱 동형](../../tests/piquasicoherent.jhp),
+[단면과 스칼라 작용의 일치](../../tests/piopennatural.jhp)를
+`jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`로
+확인할 수 있습니다.
+
+### 당김과 약한 동치
+
+단체환 사상 $h:S\to T$와 두 원소 $f\in\pi_0(S)$, $g\in\pi_0(T)$가
+$D(g)\subseteq D(\pi_0(h)(f))$를 만족한다고 합시다.
+[기본 열린집합의 당김](../../derived/basicpull.jhp)은 두 국소화 사이의
+단체환 사상을 줍니다. 이 사상과 양쪽의 국소화 사상이 이루는 사각형은
+가환합니다. 항등 사상을 따라 당기면 기존의
+[제한 사상](../../derived/pullidentity.jhp)과 일치합니다. 두 사상을 연달아
+적용할 때는 [overCompose](../../derived/overlaws.jhp)가 필요한 포함 관계를
+만들고, [basicPullCompose](../../derived/pullcomposition.jhp)가 두 번 당긴 결과와
+합성 사상을 따라 한 번에 당긴 결과가 같음을 증명합니다.
+
+역상 전체를 택해 $g=\pi_0(h)(f)$라 둡시다. $\pi_n(h)$가 동치이면
+국소화한 사상도 $n$차에서 동치입니다. [증명](../../derived/weakpower.jhp)에서는
+계수환이 달라지는 경우까지 포함해 가환 사각형 양쪽의 분수를 비교합니다.
+모든 차수에 적용하면 [약한 동치](../../derived/weakopen.jhp)가 보존됩니다.
+더 작은 열린집합을 택하면 공역에 국소화가 한 번 더 일어날 수 있으므로
+일반적으로 이 결론을 내릴 수 없습니다.
+
+[당김의 법칙](../../tests/basicpull.jhp)과
+[실제 국소화 사이의 약한 동치](../../tests/weakopen.jhp)를
+`jbuild test imports/basicpull imports/weakopen`으로 확인할 수 있습니다.
+
+### 두 국소화의 비교
+
+꼭짓점 $a\in S_0$를 택하고 $f=[a]$라 둡시다. 성분을 이용해 국소화하면
+0차에서 $a$의 상은 가역원입니다. $D(f)\subseteq D([a])$이기 때문입니다.
+따라서 [꼭짓점에서의 보편 성질](../../derived/vertexlocal.jhp)로
+$a$의 상수 단체들의 거듭제곱에 대한 국소화에서 $U_{f,m}$에 대한 국소화로
+가는 [비교 사상](../../derived/vertexbasic.jhp)을 얻습니다. 이 사상은
+$S$에서 출발하는 두 사상과 가환합니다.
+
+두 구성 모두 성분환에서 $f$를 가역으로 만들고, 모든 호모토피군에서
+분모 제거와 등식 판정에 대한 같은 조건을 만족합니다.
+[weakPowerTriangle](../../derived/weaktriangle.jhp)을 적용하면 비교 사상이
+약한 동치임을 알 수 있습니다. $f=0$인 경우도 포함됩니다. 포함 관계가
+이미 $S_0$에서 성립하면
+[국소화에서 나가는 사상의 유일성](../../derived/localsquare.jhp)에 의해
+두 제한 사상이 비교 사상과 가환합니다.
+
+[동치](../../tests/weakvertex.jhp)와 그 [자연성](../../tests/vertexnatural.jhp)을
+`jbuild test imports/weakvertex imports/vertexnatural`로 확인할 수 있습니다.
+
 ## 분해를 이용한 텐서곱
+
+임의의 대수에서 시작하는 함자적 구성은 [단체 다항식 대수](resolution.md)를 보세요.
 
 R → A와 R → B에 대해 [ResolvedTensor](../../derived/resolved.jhp)는 단체
 R-대수 구조를 가지며 각 차수에서 유한 자유 R-가군인 지정된 분해 P → A와 P ← R →
@@ -652,3 +900,11 @@ A입니다. 𝔽₂에서 꼭짓점 위의 사상은 `pointPiZero`에 의해 호
 생략한 좌표를 써서 모든 차수 ≥ 2에서 사라짐을 증명하고 1차 몫에서 두 멱등원의
 작용을 계산합니다. 이 계산들은
 [`jbuild test agda`](tests.md#독립적인-수학-검증)로 실행합니다.
+
+[CheckLocalization.agda](../../tests/CheckLocalization.agda)는 차수별 분수
+판정법 두 가지와 각 면에 대한 분모의 올림을 사용해 정규화한 사슬을 들어
+올리는 논증을 검사합니다. 먼저 0이 되어야 하는 유한한 수의 면들을 처리하고
+마지막 경계 등식을 따로 다룹니다. 원소 두 개인 체 위의 이동한 가군 두 개를
+곱한 예제에서는 1차 몫을 계산합니다. $(1,0)$을 가역화하면 첫째 성분의 류는
+남고 둘째 성분의 류는 사라집니다. 둘째 성분의 경계를 들어 올릴 때 분모
+$1$로는 충분하지 않다는 것도 증명합니다.

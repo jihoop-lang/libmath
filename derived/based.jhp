@@ -1,0 +1,81 @@
+import "../algebra/group.jhp" { invMul, unit }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/ring.jhp" { additive, ringZero }
+import "../algebra/ringhom.jhp" { addHom, mapZero }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/nat.jhp" { Nat, predNat, suc, zero }
+import "../foundations/unit.jhp" { star }
+import "cycles.jhp" { PiCycle }
+import "moore.jhp" { InMoore, MooreChains, mooreD, mooreExt, mooreGroup }
+import "pi.jhp" { mooreOut }
+import "sethomotopy.jhp" { SimplicialFunction }
+import "simplex.jhp" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhp" { SimplicialRing, act }
+
+// Pointed maps of the underlying simplicial sets need not be additive.
+pub def BasedFunction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y)) -> Type {
+    Sigma(f: SimplicialFunction[X, Y](S, T),
+        (n: Nat) -> Path(Y(n), fst(f)(n, ringZero(fst(fst(S)(n)))), ringZero(fst(fst(T)(n)))))
+}
+
+pub def pointFunction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T)) -> BasedFunction[X, Y](S, T) {
+    let z = fn (n: Nat) => ringZero(fst(fst(S)(n)))
+    let g = fn (n: Nat) => additive(fst(fst(T)(n)))
+    let h = fst(f);
+    ((fn n => fn x => difference[Y(n)](g(n), h(n, z(n)), h(n, x)),
+        fn n => fn m => fn r => fn x => {
+            let d = snd(f)(n, m, r)
+            let a = path i => hcomp(Y(m), h(m, mapZero[X(n), X(m)](fst(S)(n), fst(S)(m), act[X](S, n, m, r), i)), j => {
+                i = i0 => d(z(n), ~j)
+                i = i1 => h(m, z(m))
+            })
+            let b = addHom[Y(n), Y(m)](fst(T)(n), fst(T)(m), act[Y](T, n, m, r))
+            path i => hcomp(Y(m), difference[Y(m)](g(m), a(i), d(x, i)), j => {
+                i = i0 => mapDifference[Y(n), Y(m)](g(n), g(m), b, h(n, z(n)), h(n, x), ~j)
+                i = i1 => difference[Y(m)](g(m), a(i1), d(x, i1))
+            })
+        }), fn n => invMul[Y(n)](g(n), h(n, z(n))))
+}
+
+pub opaque basedFace[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat, r: SimplexOp(suc(n), n), x: X(suc(n)),
+    p: Path(X(n), fst(act[X](S, suc(n), n, r))(x), ringZero(fst(fst(S)(n)))))
+    -> Path(Y(n), fst(act[Y](T, suc(n), n, r))(fst(fst(f))(suc(n), x)), ringZero(fst(fst(T)(n)))) {
+    path i => hcomp(Y(n), fst(fst(f))(n, p(i)), j => {
+        i = i0 => snd(fst(f))(suc(n), n, r, x, ~j)
+        i = i1 => snd(f)(n, j)
+    })
+}
+
+pub opaque basedNormalized[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat) ->
+    (x: MooreChains[X](S, n)) -> InMoore[Y](T, n, fst(fst(f))(n, fst(x))) {
+    match n {
+        zero => fn x => star
+        suc(k) => fn x => fn i => basedFace[X, Y](S, T, f, k, faceOp(k, i), fst(x), snd(x)(i))
+    }
+}
+
+pub def basedMoore[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat, x: MooreChains[X](S, n)) -> MooreChains[Y](T, n) {
+    (fst(fst(f))(n, fst(x)), basedNormalized[X, Y](S, T, f, n, x))
+}
+
+pub opaque basedClosed[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat) ->
+    (x: PiCycle[X](S, n)) -> Path(MooreChains[Y](T, predNat(n)),
+        mooreOut[Y](T, n, basedMoore[X, Y](S, T, f, n, fst(x))),
+        unit[MooreChains[Y](T, predNat(n))](fst(mooreGroup[Y](T, predNat(n))))) {
+    match n {
+        zero => fn x => refl
+        suc(k) => fn x => mooreExt[Y](T, k, mooreD[Y](T, k, basedMoore[X, Y](S, T, f, suc(k), fst(x))),
+            unit[MooreChains[Y](T, k)](fst(mooreGroup[Y](T, k))),
+            basedFace[X, Y](S, T, f, k, finalOp(k), fst(fst(x)), path i => fst(snd(x)(i))))
+    }
+}
+
+pub def basedCycle[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T), n: Nat, x: PiCycle[X](S, n)) -> PiCycle[Y](T, n) {
+    (basedMoore[X, Y](S, T, f, n, fst(x)), basedClosed[X, Y](S, T, f, n, x))
+}

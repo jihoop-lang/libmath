@@ -1,0 +1,72 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../derived/simplex.jhp" { SimplexOp, simplexCompose, simplexId }
+import "../derived/simplicial.jhp" {
+    SimplicialHom, SimplicialRing, act, actCompose, actId, constantFamily, constantRing, makeSimplicialHom,
+    makeSimplicialRing, simplicialNatural
+}
+import "algebra.jhp" { AlgMap, RAlgebra, algBase, algId, algRing }
+
+// Simplicial commutative R-algebras. The ring and the map from
+// constants can be read off without transporting any carriers.
+pub def AlgAction[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K)) -> Type {
+    (n: Nat) -> (m: Nat) -> SimplexOp(n, m) -> AlgMap(K, F(n), F(m))
+}
+
+pub def AlgActionLaws[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), d: AlgAction(K, F)) -> Type {
+    Sigma(id: (n: Nat) -> (x: fst(F(n))) -> Path(fst(F(n)), fst(fst(d(n, n, simplexId(n))))(x), x),
+        (n: Nat) -> (m: Nat) -> (k: Nat) -> (r: SimplexOp(n, m)) -> (s: SimplexOp(m, k)) -> (x: fst(F(n))) ->
+            Path(fst(F(k)), fst(fst(d(m, k, s)))(fst(fst(d(n, m, r)))(x)),
+                fst(fst(d(n, k, simplexCompose(n, m, k, r, s))))(x)))
+}
+
+pub def SimplicialAlgebra[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K)) -> Type {
+    Sigma(d: AlgAction(K, F), AlgActionLaws(K, F, d))
+}
+
+pub def AlgFamily[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), n: Nat) -> Type { fst(F(n)) }
+
+pub def forgetAlgebra[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F))
+    -> SimplicialRing(AlgFamily(K, F)) {
+    makeSimplicialRing[AlgFamily(K, F)](fn n => algRing(K, F(n)), fn n => fn m => fn r => fst(fst(S)(n, m, r)),
+        fst(snd(S)), snd(snd(S)))
+}
+
+pub def baseDiagram[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F))
+    -> SimplicialHom[constantFamily(R), AlgFamily(K, F)](constantRing(K), forgetAlgebra(K, F, S)) {
+    makeSimplicialHom[constantFamily(R), AlgFamily(K, F)](constantRing(K), forgetAlgebra(K, F, S),
+        fn n => algBase(K, F(n)), fn n => fn m => fn r => fn x => path t => snd(fst(S)(n, m, r))(x, ~t))
+}
+
+pub def overConstants[R: Type, X: Nat -> Type](K: CommRing(R), S: SimplicialRing(X),
+    h: SimplicialHom[constantFamily(R), X](constantRing(K), S), n: Nat) -> RAlgebra(K) {
+    (X(n), (fst(S)(n), fst(h)(n)))
+}
+
+pub def asSimplicialAlgebra[R: Type, X: Nat -> Type](K: CommRing(R), S: SimplicialRing(X),
+    h: SimplicialHom[constantFamily(R), X](constantRing(K), S))
+    -> SimplicialAlgebra(K, overConstants[R, X](K, S, h)) {
+    (fn n => fn m => fn r => (act[X](S, n, m, r),
+        fn x => path t => simplicialNatural[constantFamily(R), X](constantRing(K), S, h, n, m, r, x, ~t)),
+        (actId[X](S), actCompose[X](S)))
+}
+
+pub def constantAlgebra[R: Type](K: CommRing(R), A: RAlgebra(K)) -> SimplicialAlgebra(K, fn n => A) {
+    (fn n => fn m => fn r => algId(K, A),
+        (fn n => fn x => refl, fn n => fn m => fn k => fn r => fn s => fn x => refl))
+}
+
+pub def SimplicialAlgMap[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), G: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), T: SimplicialAlgebra(K, G)) -> Type {
+    Sigma(h: (n: Nat) -> AlgMap(K, F(n), G(n)),
+        (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (x: fst(F(n))) ->
+            Path(fst(G(m)), fst(fst(h(m)))(fst(fst(fst(S)(n, m, r)))(x)),
+                fst(fst(fst(T)(n, m, r)))(fst(fst(h(n)))(x))))
+}
+
+pub def forgetAlgMap[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), G: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), T: SimplicialAlgebra(K, G), h: SimplicialAlgMap(K, F, G, S, T))
+    -> SimplicialHom[AlgFamily(K, F), AlgFamily(K, G)](forgetAlgebra(K, F, S), forgetAlgebra(K, G, T)) {
+    makeSimplicialHom[AlgFamily(K, F), AlgFamily(K, G)](forgetAlgebra(K, F, S), forgetAlgebra(K, G, T),
+        fn n => fst(fst(h)(n)), snd(h))
+}

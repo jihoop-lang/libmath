@@ -1,0 +1,101 @@
+import "../algebra/latticemap.jhp" { LatticeHom, LatticeMapLaws }
+import "../algebra/ring.jhp" { CommRing, ringOne }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat }
+import "basis.jhp" { zJoin }
+import "coherence.jhp" { zPullCompact }
+import "lattice.jhp" { ZLattice, zEncode, zRealize, zRealizeCompact, zRealizeInjective }
+import "latticeops.jhp" { zD, zInf, zLattice, zOpenLattice, zRealizeD, zRealizeInf, zRealizeSup, zSup }
+import "maps.jhp" { zPull, zPullBasic, zPullCompose, zPullId, zPullJoin, zPullMeet, zPullTop }
+import "opens.jhp" { ZOpen, zMeet }
+
+pub def zRealizeHom[A: Type](C: CommRing(A)) -> LatticeHom.{0, 1}[ZLattice(C), ZOpen(C)](zLattice(C), zOpenLattice(C)) {
+    (zRealize(C), (zRealizeD(C, ringOne(fst(C))), (zRealizeInf(C), zRealizeSup(C))))
+}
+
+pub def zCompactPull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: ZLattice(C)) ->
+    ZLattice(D) {
+    let U = zRealize(C, a)
+    fst(zEncode(D, zPull[A, B](C, D, h, U), zPullCompact[A, B](C, D, h, U, zRealizeCompact(C, a))))
+}
+
+pub def zRealizePull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: ZLattice(C)) ->
+    Path(ZOpen(D), zRealize(D, zCompactPull[A, B](C, D, h, a)), zPull[A, B](C, D, h, zRealize(C, a))) {
+    let U = zRealize(C, a)
+    snd(zEncode(D, zPull[A, B](C, D, h, U), zPullCompact[A, B](C, D, h, U, zRealizeCompact(C, a))))
+}
+
+pub opaque zCompactPullD[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), x: A) ->
+    Path(ZLattice(D), zCompactPull[A, B](C, D, h, zD(C, x)), zD(D, fst(h)(x))) {
+    let a = zD(C, x)
+    let b = zD(D, fst(h)(x))
+    let p = zRealizePull[A, B](C, D, h, a)
+    let r = zPull[A, B](C, D, h)
+    zRealizeInjective(D, zCompactPull[A, B](C, D, h, a), b, concat(p, zRealize(D, b), path i =>
+        hcomp(ZOpen(D), zPullBasic[A, B](C, D, h, x, i), k => {
+            i = i0 => r(zRealizeD(C, x, ~k))
+            i = i1 => zRealizeD(D, fst(h)(x), ~k)
+        })))
+}
+
+pub opaque zCompactPullLaws[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)) ->
+    LatticeMapLaws.{0, 0}[ZLattice(C), ZLattice(D)](zLattice(C), zLattice(D), zCompactPull[A, B](C, D, h)) {
+    let s = zCompactPull[A, B](C, D, h)
+    let F = zRealize(C)
+    let G = zRealize(D)
+    let r = zPull[A, B](C, D, h)
+    let p = zRealizePull[A, B](C, D, h)
+    let t = zD(C, ringOne(fst(C)))
+    let u = zD(D, ringOne(fst(D)))
+    let l = fn (a: ZLattice(C)) => fn (b: ZLattice(D)) => fn (q: Path(ZOpen(D), r(F(a)), G(b))) =>
+        zRealizeInjective(D, s(a), b, concat(p(a), G(b), q))
+    let m = fn (x: ZLattice(C)) => fn (y: ZLattice(C)) => {
+        let a = zInf(C, x, y)
+        let b = zInf(D, s(x), s(y))
+        let q = path i => hcomp(ZOpen(D), zPullMeet[A, B](C, D, h, F(x), F(y), i), k => {
+            i = i0 => r(zRealizeInf(C, x, y, ~k))
+            i = i1 => zMeet(D, p(x, ~k), p(y, ~k))
+        })
+        l(a, b, concat(q, G(b), path i => zRealizeInf(D, s(x), s(y), ~i)))
+    };
+    (l(t, u, path i => hcomp(ZOpen(D), zPullTop[A, B](C, D, h, i), k => {
+        i = i0 => r(zRealizeD(C, ringOne(fst(C)), ~k))
+        i = i1 => zRealizeD(D, ringOne(fst(D)), ~k)
+    })), (m, fn n => fn f => {
+        let g = fn (j: Slot(n)) => s(f(j))
+        let a = zSup(C, n, f)
+        let b = zSup(D, n, g)
+        let q = path i => hcomp(ZOpen(D), zPullJoin[A, B](C, D, h, Slot(n), fn j => F(f(j)), i), k => {
+            i = i0 => r(zRealizeSup(C, n, f, ~k))
+            i = i1 => zJoin(D, Slot(n), fn j => p(f(j), ~k))
+        })
+        l(a, b, concat(q, G(b), path i => zRealizeSup(D, n, g, ~i)))
+    }))
+}
+
+pub def zLatticePull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)) ->
+    LatticeHom.{0, 0}[ZLattice(C), ZLattice(D)](zLattice(C), zLattice(D)) {
+    (zCompactPull[A, B](C, D, h), zCompactPullLaws[A, B](C, D, h))
+}
+
+pub opaque zCompactPullId[A: Type](C: CommRing(A), a: ZLattice(C)) ->
+    Path(ZLattice(C), zCompactPull[A, A](C, C, idRingHom(C), a), a) {
+    zRealizeInjective(C, zCompactPull[A, A](C, C, idRingHom(C), a), a, concat(zRealizePull[A, A](C, C, idRingHom(C), a),
+        zRealize(C, a), zPullId(C, zRealize(C, a))))
+}
+
+pub opaque zCompactPullCompose[A: Type, B: Type, E: Type](C: CommRing(A), D: CommRing(B), R: CommRing(E),
+    h: RingHom(A, B, C, D), k: RingHom(B, E, D, R), a: ZLattice(C)) ->
+    Path(ZLattice(R), zCompactPull[B, E](D, R, k, zCompactPull[A, B](C, D, h, a)),
+        zCompactPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), a)) {
+    let b = zCompactPull[A, B](C, D, h, a)
+    let t = composeRingHom[A, B, E](C, D, R, h, k)
+    let c = zCompactPull[A, E](C, R, t, a)
+    let p = zRealizePull[B, E](D, R, k, b)
+    zRealizeInjective(R, zCompactPull[B, E](D, R, k, b), c, concat(p, zRealize(R, c), path i =>
+        hcomp(ZOpen(R), zPullCompose[A, B, E](C, D, R, h, k, zRealize(C, a), i), j => {
+            i = i0 => zPull[B, E](D, R, k, zRealizePull[A, B](C, D, h, a, ~j))
+            i = i1 => zRealizePull[A, E](C, R, t, a, ~j)
+        })))
+}

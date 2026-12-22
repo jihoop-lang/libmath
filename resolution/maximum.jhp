@@ -1,0 +1,118 @@
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../derived/identities.jhp" { endSlot }
+import "../derived/simplex.jhp" { slotLe, slotLeRefl }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/decidable.jhp" { boolApart }
+import "levels.jhp" { belowEnd }
+import "tower.jhp" { LevelOrder, PreservesBaseLevel, TowerIndex }
+
+pub def slotMax(n: Nat) -> Slot(n) -> Slot(n) -> Slot(n) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => j
+            laterSlot(a) => fn j => match j {
+                firstSlot => laterSlot(Slot(m), a)
+                laterSlot(b) => laterSlot(Slot(m), ih(a, b))
+            }
+        }
+    }
+}
+
+pub opaque slotMaxRight(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) -> Path(Bool, slotLe(n, i, j), true) ->
+    Path(Slot(n), slotMax(n, i, j), j) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => fn p => refl
+            laterSlot(a) => fn j => match j {
+                firstSlot => fn p => match boolApart(false, p) {}
+                laterSlot(b) => fn p => path t => laterSlot(Slot(m), ih(a, b, p, t))
+            }
+        }
+    }
+}
+
+pub opaque slotMaxLeft(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) -> Path(Bool, slotLe(n, j, i), true) ->
+    Path(Slot(n), slotMax(n, i, j), i) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => match j { firstSlot => fn p => refl, laterSlot(b) => fn p => match boolApart(false, p) {} }
+            laterSlot(a) => fn j => match j {
+                firstSlot => fn p => refl
+                laterSlot(b) => fn p => path t => laterSlot(Slot(m), ih(a, b, p, t))
+            }
+        }
+    }
+}
+
+pub opaque slotOrderCases(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) -> (P: Type) ->
+    (Path(Bool, slotLe(n, i, j), true) -> P) -> (Path(Bool, slotLe(n, j, i), true) -> P) -> P {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => fn P => fn l => fn r => l(refl)
+            laterSlot(a) => fn j => match j {
+                firstSlot => fn P => fn l => fn r => r(refl)
+                laterSlot(b) => ih(a, b)
+            }
+        }
+    }
+}
+
+pub opaque belowSlotMax(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) ->
+    Path(Bool, slotLe(n, i, slotMax(n, i, j)), true) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => refl
+            laterSlot(a) => fn j => match j {
+                firstSlot => slotLeRefl(m, a)
+                laterSlot(b) => ih(a, b)
+            }
+        }
+    }
+}
+
+pub opaque slotMaxMonotone(n: Nat) -> (i: Slot(n)) -> (j: Slot(n)) -> (k: Slot(n)) ->
+    Path(Bool, slotLe(n, j, k), true) -> Path(Bool, slotLe(n, slotMax(n, i, j), slotMax(n, i, k)), true) {
+    match n {
+        zero => fn i => match i {}
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => fn k => fn p => p
+            laterSlot(a) => fn j => match j {
+                firstSlot => fn k => match k {
+                    firstSlot => fn p => slotLeRefl(m, a)
+                    laterSlot(c) => fn p => belowSlotMax(m, a, c)
+                }
+                laterSlot(b) => fn k => match k {
+                    firstSlot => fn p => match boolApart(false, p) {}
+                    laterSlot(c) => ih(a, b, c)
+                }
+            }
+        }
+    }
+}
+
+pub def pinchLevels(n: Nat, i: TowerIndex(n)) -> TowerIndex(n) -> TowerIndex(n) { slotMax(suc(n), i) }
+
+pub def pinchOrder(n: Nat, i: TowerIndex(n)) -> LevelOrder(n, n, pinchLevels(n, i)) { slotMaxMonotone(suc(n), i) }
+
+pub def pinchBase(n: Nat, i: TowerIndex(n)) -> PreservesBaseLevel(n, n, pinchLevels(n, i)) {
+    slotMaxRight(suc(n), i, endSlot(n), belowEnd(n, i))
+}
+
+// Every monotone substitution takes the maximum of two levels
+// to the maximum of their images.
+pub opaque pinchNatural(n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m), o: LevelOrder(n, m, f),
+    i: TowerIndex(n), j: TowerIndex(n))
+    -> Path(TowerIndex(m), f(pinchLevels(n, i, j)), pinchLevels(m, f(i), f(j))) {
+    let b = pinchLevels(m, f(i), f(j))
+    slotOrderCases(suc(n), i, j, Path(TowerIndex(m), f(pinchLevels(n, i, j)), b),
+        fn p => concat(path t => f(slotMaxRight(suc(n), i, j, p, t)), b,
+            sym(slotMaxRight(suc(m), f(i), f(j), o(i, j, p)))),
+        fn p => concat(path t => f(slotMaxLeft(suc(n), i, j, p, t)), b,
+            sym(slotMaxLeft(suc(m), f(i), f(j), o(j, i, p)))))
+}

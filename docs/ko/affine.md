@@ -9,6 +9,94 @@ $A$에 0이 아닌 멱영원이 있어도 이 방법은 유효합니다. 일반�
 어떤 소필터가 존재하는지에 관한 가정을 명시하고 복원합니다. 아래 코드
 블록을 하나씩 저장해 `jihoop check --offline demo.jhp`로 검사하세요.
 
+## 점을 쓰지 않는 자리스키 열린집합
+
+[ZOpen](../../constructive/opens.jhp)은 근기 아이디얼로 열린집합을
+표현합니다. `fst(U)(a)`는 $D(a)\le U$라는 뜻입니다. 열린집합의 타입은
+`Type1`에 속하지만 포함 관계는 작은 명제입니다. 공집합에 해당하는
+아이디얼은 멱영원 전체입니다. [zProduct](../../constructive/frame.jhp)는
+$D(ab)$가 $D(a)$와 $D(b)$의 교집합임을 증명합니다. 아이디얼 몫으로
+교집합 연산의 오른쪽 수반을 만들어 임의의 작은 합집합에 대한 분배법칙을 얻습니다.
+
+작은 족 $g:J\to A$에 대해 [zCover](../../constructive/basis.jhp)는
+$D(a)\le\bigvee_j D(g_j)$와 어떤 $n$에 대해 $a^n$이 $g$로 생성한
+아이디얼에 속한다는 명제가 동치임을 보입니다. $a=1$이면
+`zUnitCover`로 $1$ 자체의 소속 여부만 확인하면 됩니다. 두 정리 모두
+점이나 분리 원리를 사용하지 않습니다.
+
+[zCompact](../../constructive/compact.jhp)는 임의의 열린집합으로 이루어진
+덮개에도 적용됩니다. 유한 목록 두 개를 이어 붙일 수 있으므로 유한 부분족으로
+덮이는 원소들은 근기 아이디얼을 이룹니다. 유한 부분덮개의 존재는 명제적
+절단으로 주어지므로 특정 목록을 선택하지 않습니다.
+`jbuild test imports/zariskiframe`으로 이원수 위의 $D(ε)=\bot$ 등
+예제를 확인하세요.
+
+환 준동형 $h:A\to B$에 따른 역상은 $D(a)$를 $D(h(a))$로 보냅니다.
+[zPull](../../constructive/maps.jhp)은 전체 열린집합과 두 열린집합의
+교집합, 작은 합집합을 보존하고 항등 사상과 합성에 맞게 작동합니다.
+[zUnitCriterion](../../constructive/restriction.jhp)은 $D(g)\le D(f)$와
+$A[1/g]$에서 $f$가 가역이라는 조건을 동일시합니다. 이로부터 얻은
+제한 사상 $A[1/f]\to A[1/g]$은 바탕환의 원소를 보존하며 두 전층
+법칙을 만족합니다. [zPointCover](../../constructive/points.jhp)는
+덮개를 소필터의 덮개로 보내고 `zRestrictAtPoints`는 분수의 제한을
+기존 구조층의 제한과 비교합니다. 역방향인 `zReflectCover`는
+`RadicalDetection(C)`를 명시적으로 받습니다.
+
+### 준콤팩트 열린집합의 작은 격자
+
+[zCompactCriterion](../../constructive/finiteopens.jhp)은 열린집합이
+준콤팩트일 필요충분조건이 유한 개 기본 열린집합의 합집합으로 표현되는
+것임을 보입니다. 덮개의 지표는 임의의 작은 타입입니다. 유한 표현의
+존재는 명제적 절단으로 충분합니다.
+
+[ZLattice](../../constructive/lattice.jhp)는 작은 집합입니다. 환 원소들의
+목록은 각각에 대응하는 $D(f)$들의 합집합을 나타냅니다. 두 합집합이
+서로를 덮으면 두 목록을 동일시합니다. 목록을 몰라도 그 동치류는 유일하므로
+`zLatticeEquiv`는 선택 원리 없이 이 집합을 준콤팩트 열린집합의 부분타입과
+동일시합니다. [유한 합집합과 교집합, 분배법칙](../../constructive/latticeops.jhp)으로
+유계 분배격자를 이룹니다. 빈 목록은 최소 원소를 나타냅니다.
+[zLatticePull](../../constructive/latticepull.jhp)은 역상과 일치하며
+생성원 `zD(C, f)`를 $h(f)$에 해당하는 생성원으로 보냅니다.
+
+순서 관계가 작은 유계 분배격자 $L$에 대해
+[지지 함수](../../constructive/support.jhp) $d:A\to L$은 다음을 만족합니다.
+
+$$
+d(0)=\bot,\quad d(1)=\top,\quad
+d(fg)=d(f)\wedge d(g),\quad d(f+g)\le d(f)\vee d(g).
+$$
+
+각 술어 $d(f)\le t$는 근기 아이디얼입니다. 따라서 목록에 적힌 값들의
+상한은 그 동치류로 결정됩니다.
+[zLatticeUniversal](../../constructive/universal.jhp)은 $d$를 확장하는 격자
+준동형이 유일하게 존재함을 증명합니다. [zClassify](../../constructive/classify.jhp)는
+양방향 동치를 줍니다. 작은 명제들을 함의로 정렬한 격자를 $L$로 택하면
+[격자의 점](../../constructive/latticepoints.jhp)이 기존 소필터와 일치합니다.
+점으로 모든 덮개를 판정할 수 있는지는 별개의 문제입니다.
+
+`jbuild test imports/zariskilattice`로 이 대응과 모든 지지 함수가 $ε$을
+최소 원소로 보낸다는 예제를 확인하세요.
+
+### 기본 열린집합 안에서 계산하기
+
+$A[1/f]$의 열린집합들은 [$D(f)$에 포함된 열린집합들](../../constructive/principal.jhp)과
+동치입니다. 국소화 사상 $h$에 대해 열린집합 $V$는 $D(f)\wedge h^{-1}(V)$에
+대응합니다. 여기서 $h^{-1}$은 근기 아이디얼의 역상입니다. 반대 방향의 사상은
+`zPull`입니다. 이 동치는 `IsAway`를 만족하는 모든 표현에서 성립합니다.
+[포함 관계를 양방향으로 보존](../../constructive/inside.jhp)하며 교집합과 작은 합집합을
+보존하고 $D(h(a))$를 $D(fa)$로 보냅니다.
+
+두 사상이 서로 역임을 보일 때 [zTesting](../../constructive/detection.jhp)을 씁니다.
+$a$가 가역원이 되고 $U$의 원소가 모두 0이 되는 작은 환으로 가는 사상을
+생각합니다. $a\in U$일 필요충분조건은 이런 환에서 항상 $1=0$이 되는 것입니다.
+역방향은 $(A/U)[1/a]$ 하나로 증명할 수 있어 점에 관한 가정이 필요 없습니다.
+
+$D(g)\le D(f)$이면 [zRestrictAway](../../constructive/nested.jhp)는 제한 사상 자체가
+$g/1$에서의 국소화임을 증명합니다. 임의의 $f,g$에 대해 `zOverlapRing`은
+$A[1/f][1/(g/1)]\cong A[1/(fg)]$를 주며, $A[1/f]$에서 온 모든 분수에서
+그 사상은 제한 사상과 일치합니다. `jbuild test imports/zariskiprincipal`로
+$D(0)$과 $D(1)$을 포함한 예제를 검사할 수 있습니다.
+
 ## 거듭제곱이 아이디얼에 들어가는 조건
 
 점 $p$는 분모로 쓸 수 있는 원소들을 소필터로 기록합니다.

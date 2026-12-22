@@ -1,0 +1,71 @@
+import "../algebra/away.jhp" { Away, awayHom, awayRing, awayUnit }
+import "../algebra/awayfraction.jhp" { PowerEqual, awayPowerEqual }
+import "../algebra/localring.jhp" { IsUnit }
+import "../algebra/nilquotient.jhp" { residueNilpotent }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/quotring.jhp" { QuotRing, quotientRing, residueHom, residueKernel }
+import "../algebra/radical.jhp" { Nilpotent, radicalIncludes, radicalProp, radicalWitness }
+import "../algebra/reducedring.jhp" { noNilpotentUnit }
+import "../algebra/ring.jhp" { CommRing, ringOne, ringZero, timesOne, timesZero }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, mapOne, mapZero, ringSet }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../foundations/truncation.jhp" { truncRec }
+import "opens.jhp" { ZOpen, zIdeal, zProp }
+
+pub opaque zAwayTrivial[A: Type](C: CommRing(A), x: A,
+    e: Path(Away(C, x), ringOne(fst(awayRing(C, x))), ringZero(fst(awayRing(C, x))))) -> Nilpotent(C, x) {
+    let R = fst(C)
+    let D = awayRing(C, x)
+    let h = awayHom(C, x)
+    let z = ringZero(R)
+    let o = ringOne(R)
+    let p = path i => hcomp(Away(C, x), e(i), j => {
+        i = i0 => mapOne(C, D, h, ~j)
+        i = i1 => mapZero(C, D, h, ~j)
+    })
+    truncRec[PowerEqual(C, x, o, z), Nilpotent(C, x)](fn w => {
+        let b = ringPower(C, x, fst(w))
+        radicalWitness(C, fn y => Path(A, y, z), x, fst(w), path i => hcomp(A, snd(w)(i), j => {
+            i = i0 => timesOne(R, b, j)
+            i = i1 => timesZero(R, b, j)
+        }))
+    }, radicalProp(C, fn y => Path(A, y, z), x), awayPowerEqual(C, x, o, z, p))
+}
+
+// Testing against all small rings avoids any separation hypothesis.
+// In a test ring x is invertible and every element of U vanishes.
+pub def ZTest[A: Type](C: CommRing(A), U: ZOpen(C), x: A) -> Type1 {
+    (B: Type) -> (D: CommRing(B)) -> (h: RingHom(A, B, C, D)) -> IsUnit(D, fst(h)(x)) ->
+        ((a: A) -> fst(U)(a) -> Path(B, fst(h)(a), ringZero(fst(D)))) ->
+        Path(B, ringOne(fst(D)), ringZero(fst(D)))
+}
+
+pub opaque zTestProp[A: Type](C: CommRing(A), U: ZOpen(C), x: A) -> (p: ZTest(C, U, x)) -> (q: ZTest(C, U, x)) ->
+    Path(ZTest(C, U, x), p, q) {
+    fn p => fn q => path i => fn B => fn D => fn h => fn u => fn k =>
+        ringSet(D, ringOne(fst(D)), ringZero(fst(D)), p(B, D, h, u, k), q(B, D, h, u, k), i)
+}
+
+pub opaque zDetect[A: Type](C: CommRing(A), U: ZOpen(C), x: A, p: ZTest(C, U, x)) -> fst(U)(x) {
+    let I = zIdeal(C, U)
+    let B = QuotRing(C, fst(U))
+    let D = quotientRing(C, fst(U), I)
+    let r = residueHom(C, fst(U), I)
+    let y = fst(r)(x)
+    let E = Away(D, y)
+    let K = awayRing(D, y)
+    let k = awayHom(D, y)
+    let h = composeRingHom[A, B, E](C, D, K, r, k)
+    let q = p(E, K, h, awayUnit(D, y), fn a => fn t => concat(
+        path i => fst(k)(fst(fst(snd(residueKernel(C, fst(U), I, a))))(t, i)), ringZero(fst(K)), mapZero(D, K, k)))
+    snd(snd(U))(x, fst(fst(snd(residueNilpotent(C, fst(U), I, x))))(zAwayTrivial(D, y, q)))
+}
+
+pub def zTesting[A: Type](C: CommRing(A), U: ZOpen(C), x: A) -> Equiv(fst(U)(x), ZTest(C, U, x)) {
+    let a: fst(U)(x) -> ZTest(C, U, x) = fn p => fn B => fn D => fn h => fn u => fn k =>
+        noNilpotentUnit(D, fst(h)(x), u,
+            radicalIncludes(D, fn y => Path(B, y, ringZero(fst(D))), fst(h)(x), k(x, p)))
+    let b = zDetect(C, U, x)
+    equiv.{0, 1}[fst(U)(x), ZTest(C, U, x)](a, b, fn p => zProp(C, U, x, b(a(p)), p),
+        fn q => zTestProp(C, U, x, a(b(q)), q))
+}

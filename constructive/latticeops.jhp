@@ -1,0 +1,117 @@
+import "../algebra/distributive.jhp" { BoundedDistributive, DistributiveLaws, IsJoin, IsMeet }
+import "../algebra/ring.jhp" { CommRing, ringOne }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/quotient.jhp" { quotProp }
+import "basis.jhp" { zBasic, zGreatest, zIntoJoin, zJoin, zJoinLeast, zTop }
+import "coherence.jhp" { zCompactMeet }
+import "compact.jhp" { zCompact }
+import "finiteopens.jhp" { zCompactJoin }
+import "frame.jhp" { zDistribute }
+import "lattice.jhp" {
+    ZGenerators, ZLattice, ZSameOpen, zEncode, zFromList, zLatticeExt, zLatticeSet, zRealize, zRealizeCompact, zRealizeInjective
+}
+import "opens.jhp" { BelowOpen, ZOpen, belowProp, zExt, zMeet, zRefl, zSet, zTrans }
+
+pub def zOpenLattice[A: Type](C: CommRing(A)) -> BoundedDistributive(ZOpen(C)) {
+    (BelowOpen(C), (zTop(C), (zMeet(C), (fn n => zJoin(C, Slot(n)),
+        ((zSet(C), (belowProp(C), (zRefl(C), (zTrans(C), zExt(C))))),
+        (zGreatest(C), (fn U => fn V => (fn x => fn p => fst(p), (fn x => fn p => snd(p),
+            fn W => fn h => fn k => fn x => fn p => (h(x, p), k(x, p)))),
+        (fn n => fn F => (zIntoJoin(C, Slot(n), F), zJoinLeast(C, Slot(n), F)),
+         fn n => zDistribute(C, Slot(n))))))))))
+}
+
+pub def zLe[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C)) -> Type {
+    BelowOpen(C, zRealize(C, a), zRealize(C, b))
+}
+
+pub def zD[A: Type](C: CommRing(A), f: A) -> ZLattice(C) {
+    fst(zEncode(C, zBasic(C, f), zCompact(C, f)))
+}
+
+pub def zRealizeD[A: Type](C: CommRing(A), f: A) -> Path(ZOpen(C), zRealize(C, zD(C, f)), zBasic(C, f)) {
+    snd(zEncode(C, zBasic(C, f), zCompact(C, f)))
+}
+
+pub def zInf[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C)) -> ZLattice(C) {
+    let F = zRealize(C)
+    fst(zEncode(C, zMeet(C, F(a), F(b)), zCompactMeet(C, F(a), F(b), zRealizeCompact(C, a), zRealizeCompact(C, b))))
+}
+
+pub def zRealizeInf[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C)) ->
+    Path(ZOpen(C), zRealize(C, zInf(C, a, b)), zMeet(C, zRealize(C, a), zRealize(C, b))) {
+    let F = zRealize(C)
+    snd(zEncode(C, zMeet(C, F(a), F(b)), zCompactMeet(C, F(a), F(b), zRealizeCompact(C, a), zRealizeCompact(C, b))))
+}
+
+pub def zSup[A: Type](C: CommRing(A), n: Nat, f: Slot(n) -> ZLattice(C)) -> ZLattice(C) {
+    let F = fn (i: Slot(n)) => zRealize(C, f(i))
+    fst(zEncode(C, zJoin(C, Slot(n), F), zCompactJoin(C, n, F, fn i => zRealizeCompact(C, f(i)))))
+}
+
+pub def zRealizeSup[A: Type](C: CommRing(A), n: Nat, f: Slot(n) -> ZLattice(C)) ->
+    Path(ZOpen(C), zRealize(C, zSup(C, n, f)), zJoin(C, Slot(n), fn i => zRealize(C, f(i)))) {
+    let F = fn (i: Slot(n)) => zRealize(C, f(i))
+    snd(zEncode(C, zJoin(C, Slot(n), F), zCompactJoin(C, n, F, fn i => zRealizeCompact(C, f(i)))))
+}
+
+pub opaque zInfBounds[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C)) ->
+    IsMeet(zLe(C), a, b, zInf(C, a, b)) {
+    let p = zRealizeInf(C, a, b);
+    (fn x => fn h => fst(transport(path i => fst(p(i))(x), h)),
+    (fn x => fn h => snd(transport(path i => fst(p(i))(x), h)),
+        fn c => fn h => fn k => fn x => fn u => transport(path i => fst(p(~i))(x), (h(x, u), k(x, u)))))
+}
+
+pub opaque zSupBounds[A: Type](C: CommRing(A), n: Nat, f: Slot(n) -> ZLattice(C)) ->
+    IsJoin(zLe(C), n, f, zSup(C, n, f)) {
+    let F = fn (i: Slot(n)) => zRealize(C, f(i))
+    let p = zRealizeSup(C, n, f);
+    (fn j => fn x => fn u => transport(path i => fst(p(~i))(x), zIntoJoin(C, Slot(n), F, j, x, u)),
+     fn b => fn h => fn x => fn u => zJoinLeast(C, Slot(n), F, zRealize(C, b), h, x, transport(path i => fst(p(i))(x), u)))
+}
+
+pub opaque zLatticeLaws[A: Type](C: CommRing(A)) ->
+    DistributiveLaws(zLe(C), zD(C, ringOne(fst(C))), zInf(C), zSup(C)) {
+    let F = zRealize(C)
+    let d = fn (n: Nat) => fn (f: Slot(n) -> ZLattice(C)) => fn (a: ZLattice(C)) => {
+        let G = fn (j: Slot(n)) => F(f(j))
+        let g = fn (j: Slot(n)) => zInf(C, f(j), a)
+        let p = zRealizeInf(C, zSup(C, n, f), a)
+        let q = zRealizeSup(C, n, g)
+        let r = path i => hcomp(ZOpen(C), zDistribute(C, Slot(n), G, F(a), i), t => {
+            i = i0 => zMeet(C, zRealizeSup(C, n, f, ~t), F(a))
+            i = i1 => zJoin(C, Slot(n), fn j => zRealizeInf(C, f(j), a, ~t))
+        })
+        zRealizeInjective(C, zInf(C, zSup(C, n, f), a), zSup(C, n, g), path i => hcomp(ZOpen(C), r(i), t => {
+            i = i0 => p(~t)
+            i = i1 => q(~t)
+        }))
+    };
+    ((zLatticeSet(C), (fn a => fn b => belowProp(C, F(a), F(b)), (fn a => zRefl(C, F(a)),
+        (fn a => fn b => fn c => zTrans(C, F(a), F(b), F(c)), zLatticeExt(C))))),
+    (fn a => fn x => fn p => transport(path i => fst(zRealizeD(C, ringOne(fst(C)), ~i))(x),
+        zGreatest(C, F(a), x, p)), (zInfBounds(C), (zSupBounds(C), d))))
+}
+
+pub def zLattice[A: Type](C: CommRing(A)) -> BoundedDistributive(ZLattice(C)) {
+    (zLe(C), (zD(C, ringOne(fst(C))), (zInf(C), (zSup(C), zLatticeLaws(C)))))
+}
+
+pub opaque zListSup[A: Type](C: CommRing(A), a: ZGenerators(A)) ->
+    Path(ZLattice(C), zSup(C, fst(a), fn i => zD(C, snd(a)(i))), zFromList(C, a)) {
+    let f = fn (i: Slot(fst(a))) => zD(C, snd(a)(i))
+    zRealizeInjective(C, zSup(C, fst(a), f), zFromList(C, a), concat(zRealizeSup(C, fst(a), f),
+        zRealize(C, zFromList(C, a)), path t => zJoin(C, Slot(fst(a)), fn i => zRealizeD(C, snd(a)(i), t))))
+}
+
+pub opaque zLatticeInduction.{u}[A: Type](C: CommRing(A), P: ZLattice(C) -> Type.{u},
+    prop: (a: ZLattice(C)) -> IsProp(P(a)), gen: (f: A) -> P(zD(C, f)),
+    join: (n: Nat) -> (f: Slot(n) -> ZLattice(C)) -> ((i: Slot(n)) -> P(f(i))) -> P(zSup(C, n, f)),
+    a: ZLattice(C)) -> P(a) {
+    quotProp.{u}[ZGenerators(A)](ZSameOpen(C), P, prop, fn b => transport(path t => P(zListSup(C, b, t)),
+        join(fst(b), fn i => zD(C, snd(b)(i)), fn i => gen(snd(b)(i)))), a)
+}

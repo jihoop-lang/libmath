@@ -1,0 +1,80 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { Trunc, truncRec }
+import "away.jhp" { WrittenFraction }
+import "denlinear.jhp" { denLinearExt, liftDenLinear }
+import "fraction.jhp" { Denominators }
+import "group.jhp" { groupSet }
+import "linear.jhp" { linearExt, restrictLinear }
+import "loclift.jhp" { Inverts }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar, scalarAssoc }
+import "moduleden.jhp" { ClearsDen, InvertsDen, ReflectsDen }
+import "modulepower.jhp" { unitScalarInv }
+import "powerext.jhp" { PreservesScalars }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+import "scalars.jhp" { IsScalarExtension, precomposeExtension }
+
+// A-linear maps between B-modules are B-linear whenever each b has
+// a presentation a/s with s invertible in B.
+pub opaque fractionScalars[A: Type, B: Type, N: Type, P: Type](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), q: (b: B) -> Trunc(WrittenFraction[A, B](C, D, h, b)),
+    W: Module(B, N, D), T: Module(B, P, D), k: N -> P,
+    l: PreservesScalars[A, N, P](C, restrictScalars[A, B, N](C, D, h, W), restrictScalars[A, B, P](C, D, h, T), k)) ->
+    PreservesScalars[B, N, P](D, W, T, k) {
+    let m = scalar[B, N](D, W)
+    let n = scalar[B, P](D, T)
+    fn b => fn y => {
+        let x = k(m(b, y))
+        let z = n(b, k(y))
+        truncRec[WrittenFraction[A, B](C, D, h, b), Path(P, x, z)](fn w => {
+            let a = fst(w)
+            let s = fst(snd(w))
+            let u = fst(snd(snd(w)))
+            let e = snd(snd(snd(w)))
+            let v = fst(h)(s)
+            let p = path i => hcomp(P, l(a, y, i), j => {
+                i = i0 => k(m(e(~j), y))
+                i = i1 => n(e(~j), k(y))
+            })
+            let r = path i => hcomp(P, p(i), j => {
+                i = i0 => k(scalarAssoc[B, N](D, W, v, b, y, j))
+                i = i1 => scalarAssoc[B, P](D, T, v, b, k(y), j)
+            })
+            biInjective[P, P](n(v), unitScalarInv[B, P](D, T, v, u), x, z,
+                concat(sym(l(s, m(b, y))), n(v, z), r))
+        }, groupSet(fst(fst(T)), x, z), q(b))
+    }
+}
+
+pub def invertsDenOver[A: Type, B: Type, P: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), u: Inverts[A, B](C, S, D, h), T: Module(B, P, D)) ->
+    InvertsDen[A, P](C, S, restrictScalars[A, B, P](C, D, h, T)) {
+    fn t => unitScalarInv[B, P](D, T, fst(h)(fst(t)), u(t))
+}
+
+// The target ring can be any presentation by fractions. The two
+// module tests already imply the universal property of B ⊗_A M.
+pub opaque denScalarExtension[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    D: CommRing(B), h: RingHom(A, B, C, D), u: Inverts[A, B](C, S, D, h),
+    q: (b: B) -> Trunc(WrittenFraction[A, B](C, D, h, b)), V: Module(A, M, C), W: Module(B, N, D),
+    i: LinearMap[A, M, N](C, V, restrictScalars[A, B, N](C, D, h, W)),
+    c: ClearsDen[A, M, N](C, S, restrictScalars[A, B, N](C, D, h, W), fst(fst(i))),
+    r: ReflectsDen[A, M, N](C, S, V, fst(fst(i)))) -> IsScalarExtension[A, B, M, N](C, D, h, V, W, i) {
+    let L = restrictScalars[A, B, N](C, D, h, W)
+    fn P => fn T => {
+        let R = restrictScalars[A, B, P](C, D, h, T)
+        let d = invertsDenOver[A, B, P](C, S, D, h, u, T)
+        let pre = precomposeExtension[A, B, M, N, P](C, D, h, V, W, i, T)
+        let X = LinearMap[A, M, P](C, V, R)
+        let extend = fn (g: X) => liftDenLinear[A, M, N, P](C, S, V, L, R, i, g, c, r, d)
+        let back: X -> LinearMap[B, N, P](D, W, T) = fn g => {
+            let v = fst(extend(g));
+            (fst(v), fractionScalars[A, B, N, P](C, D, h, q, W, T, fst(fst(v)), snd(v)))
+        };
+        ((back, fn k => linearExt[B, N, P](D, W, T, back(pre(k)), k,
+            denLinearExt[A, M, N, P](C, S, L, R, fst(fst(i)), c, d, fst(extend(pre(k))),
+                restrictLinear[A, B, N, P](C, D, h, W, T, k), snd(extend(pre(k)))))),
+        (back, fn g => linearExt[A, M, P](C, V, R, pre(back(g)), g, snd(extend(g)))))
+    }
+}

@@ -1,0 +1,113 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+import "../foundations/cubical.jhp" { concat }
+import "basis.jhp" { ZIncl }
+import "basissheaf.jhp" { BasisRestriction, BasisSheaf }
+import "images.jhp" { ImageSections, zFromImages, zImageExt }
+import "maps.jhp" { zBasicImage, zPull, zPullIn }
+import "opens.jhp" { BelowOpen, ZOpen, zProp }
+import "sections.jhp" { ZSection, zSectionRestrict }
+
+// The computation rule on D(h(f)) characterizes the map on every open.
+pub def SectionPull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    F: A -> Type, r: BasisRestriction(C, F), G: B -> Type, s: BasisRestriction(D, G),
+    m: (a: A) -> F(a) -> G(fst(h)(a)), U: ZOpen(C)) -> Type {
+    let X = ZSection(C, F, r, U)
+    let Y = ZSection(D, G, s, zPull[A, B](C, D, h, U))
+    Sigma(k: X -> Y, (x: X) -> (a: A) -> (p: fst(U)(a)) -> Path(G(fst(h)(a)),
+        fst(k(x))(fst(h)(a), zPullIn[A, B](C, D, h, U, a, p)), m(a, fst(x)(a, p))))
+}
+
+pub opaque zSectionPull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    F: A -> Type, r: BasisRestriction(C, F), G: B -> Type, s: BasisRestriction(D, G), S: BasisSheaf(D, G, s),
+    m: (a: A) -> F(a) -> G(fst(h)(a)),
+    n: (a: A) -> (b: A) -> (j: ZIncl(C, b, a)) -> (k: ZIncl(D, fst(h)(b), fst(h)(a))) -> (x: F(a)) ->
+        Path(G(fst(h)(b)), s(fst(h)(a), fst(h)(b), k, m(a, x)), m(b, r(a, b, j, x))),
+    U: ZOpen(C)) -> SectionPull[A, B](C, D, h, F, r, G, s, m, U) {
+    let X = ZSection(C, F, r, U)
+    let t: X -> ImageSections[A, B](C, D, h, G, s, U) = fn x => (fn a => fn p => m(a, fst(x)(a, p)),
+        fn a => fn b => fn p => fn q => fn j => concat(n(a, b, j, zBasicImage[A, B](C, D, h, a, b, j), fst(x)(a, p)),
+            m(b, fst(x)(b, q)), path i => m(b, snd(x)(a, b, p, q, j, i))))
+    let e = fn (x: X) => zFromImages[A, B](C, D, h, G, s, S, U, t(x));
+    (fn x => fst(e(x)), fn x => snd(e(x)))
+}
+
+pub opaque zSectionPullNatural[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    F: A -> Type, r: BasisRestriction(C, F), G: B -> Type, s: BasisRestriction(D, G), S: BasisSheaf(D, G, s),
+    m: (a: A) -> F(a) -> G(fst(h)(a)), U: ZOpen(C), V: ZOpen(C), j: BelowOpen(C, V, U),
+    k: BelowOpen(D, zPull[A, B](C, D, h, V), zPull[A, B](C, D, h, U)),
+    l: SectionPull[A, B](C, D, h, F, r, G, s, m, U), t: SectionPull[A, B](C, D, h, F, r, G, s, m, V),
+    x: ZSection(C, F, r, U)) -> {
+    let P = zPull[A, B](C, D, h)
+    Path(ZSection(D, G, s, P(V)), zSectionRestrict(D, G, s, P(U), P(V), k, fst(l)(x)),
+        fst(t)(zSectionRestrict(C, F, r, U, V, j, x)))
+} {
+    let P = zPull[A, B](C, D, h)
+    let y = zSectionRestrict(C, F, r, U, V, j, x)
+    let z = zSectionRestrict(D, G, s, P(U), P(V), k, fst(l)(x))
+    zImageExt[A, B](C, D, h, G, s, S, V, z, fst(t)(y), fn a => fn p => {
+        let b = fst(h)(a)
+        let w = zProp(D, P(U), b, zPullIn[A, B](C, D, h, U, a, j(a, p)), k(b, zPullIn[A, B](C, D, h, V, a, p)))
+        path i => hcomp(G(b), snd(l)(x, a, j(a, p), i), v => {
+            i = i0 => fst(fst(l)(x))(b, w(v))
+            i = i1 => snd(t)(y, a, p, ~v)
+        })
+    })
+}
+
+pub opaque zSectionPullId[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r),
+    m: (a: A) -> F(a) -> F(a), e: (a: A) -> (x: F(a)) -> Path(F(a), m(a, x), x),
+    U: ZOpen(C), j: BelowOpen(C, zPull[A, A](C, C, idRingHom(C), U), U),
+    l: SectionPull[A, A](C, C, idRingHom(C), F, r, F, r, m, U), x: ZSection(C, F, r, U)) -> {
+    let P = zPull[A, A](C, C, idRingHom(C), U)
+    Path(ZSection(C, F, r, P), fst(l)(x), zSectionRestrict(C, F, r, U, P, j, x))
+} {
+    let h = idRingHom(C)
+    let P = zPull[A, A](C, C, h, U)
+    zImageExt[A, A](C, C, h, F, r, S, U, fst(l)(x), zSectionRestrict(C, F, r, U, P, j, x), fn a => fn p => {
+        let q = j(a, zPullIn[A, A](C, C, h, U, a, p))
+        path i => hcomp(F(a), e(a, fst(x)(a, p), i), v => {
+            i = i0 => snd(l)(x, a, p, ~v)
+            i = i1 => fst(x)(a, zProp(C, U, a, p, q, v))
+        })
+    })
+}
+
+pub opaque zSectionPullCompose[A: Type, B: Type, E: Type](C: CommRing(A), D: CommRing(B), R: CommRing(E),
+    h: RingHom(A, B, C, D), k: RingHom(B, E, D, R),
+    F: A -> Type, r: BasisRestriction(C, F), G: B -> Type, s: BasisRestriction(D, G),
+    H: E -> Type, t: BasisRestriction(R, H), S: BasisSheaf(R, H, t),
+    m: (a: A) -> F(a) -> G(fst(h)(a)), n: (b: B) -> G(b) -> H(fst(k)(b)), l: (a: A) -> F(a) -> H(fst(k)(fst(h)(a))),
+    e: (a: A) -> (x: F(a)) -> Path(H(fst(k)(fst(h)(a))), n(fst(h)(a), m(a, x)), l(a, x)),
+    U: ZOpen(C), j: BelowOpen(R, zPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), U),
+        zPull[B, E](D, R, k, zPull[A, B](C, D, h, U))),
+    a: SectionPull[A, B](C, D, h, F, r, G, s, m, U),
+    b: SectionPull[B, E](D, R, k, G, s, H, t, n, zPull[A, B](C, D, h, U)),
+    c: SectionPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), F, r, H, t, l, U),
+    x: ZSection(C, F, r, U)) -> {
+    let V = zPull[B, E](D, R, k, zPull[A, B](C, D, h, U))
+    let W = zPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), U)
+    Path(ZSection(R, H, t, W), zSectionRestrict(R, H, t, V, W, j, fst(b)(fst(a)(x))), fst(c)(x))
+} {
+    let g = composeRingHom[A, B, E](C, D, R, h, k)
+    let P = zPull[A, B](C, D, h, U)
+    let V = zPull[B, E](D, R, k, P)
+    let W = zPull[A, E](C, R, g, U)
+    let y = fst(a)(x)
+    let z = fst(b)(y)
+    zImageExt[A, E](C, R, g, H, t, S, U, zSectionRestrict(R, H, t, V, W, j, z), fst(c)(x), fn f => fn p => {
+        let d = fst(h)(f)
+        let v = fst(k)(d)
+        let q = zPullIn[A, B](C, D, h, U, f, p)
+        let i = j(v, zPullIn[A, E](C, R, g, U, f, p))
+        let w = zProp(R, V, v, zPullIn[B, E](D, R, k, P, d, q), i)
+        let first = path u => hcomp(H(v), snd(b)(y, d, q, u), o => {
+            u = i0 => fst(z)(v, w(o))
+            u = i1 => n(d, snd(a)(x, f, p, o))
+        })
+        path u => hcomp(H(v), e(f, fst(x)(f, p), u), o => {
+            u = i0 => first(~o)
+            u = i1 => snd(c)(x, f, p, ~o)
+        })
+    })
+}

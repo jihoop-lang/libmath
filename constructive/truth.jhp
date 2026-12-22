@@ -1,0 +1,47 @@
+import "../algebra/distributive.jhp" { BoundedDistributive }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/effective.jhp" { Props, propExt, propsSet }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhp" { One, onePath, star }
+import "../geometry/spectrum.jhp" { pairProp }
+
+pub def truthTop : Props {
+    (One, fn x => fn y => concat(sym(onePath(x)), y, onePath(y)))
+}
+
+pub def truthMeet(P: Props, Q: Props) -> Props {
+    (Prod(fst(P), fst(Q)), pairProp[fst(P), fst(Q)](snd(P), snd(Q)))
+}
+
+pub def truthJoin(J: Type, F: J -> Props) -> Props {
+    let W = Sigma(j: J, fst(F(j)));
+    (Trunc(W), truncIsProp(W))
+}
+
+pub opaque truthDistribute(J: Type, F: J -> Props, Q: Props) ->
+    Path(Props, truthMeet(truthJoin(J, F), Q), truthJoin(J, fn j => truthMeet(F(j), Q))) {
+    let X = truthMeet(truthJoin(J, F), Q)
+    let Y = truthJoin(J, fn j => truthMeet(F(j), Q))
+    let A = Sigma(j: J, fst(F(j)))
+    let B = Sigma(j: J, Prod(fst(F(j)), fst(Q)))
+    propExt(X, Y, fn u => truncRec[A, fst(Y)](fn v => inc(B, (fst(v), (snd(v), snd(u)))), snd(Y), fst(u)),
+        truncRec[B, fst(X)](fn v => (inc(A, (fst(v), fst(snd(v)))), snd(snd(v))), snd(X)))
+}
+
+// Truth values are small propositions. Their order is implication.
+// Joins use truncated existence, including for undecidable propositions.
+pub def truthLattice : BoundedDistributive(Props) {
+    let j = fn (n: Nat) => truthJoin(Slot(n));
+    (fn P => fn Q => fst(P) -> fst(Q), (truthTop, (truthMeet, (j,
+        ((propsSet, (fn P => fn Q => fn f => fn g => path i => fn p => snd(Q)(f(p), g(p), i),
+         (fn P => fn p => p, (fn P => fn Q => fn R => fn f => fn g => fn p => g(f(p)), propExt)))),
+        (fn P => fn p => star,
+        (fn P => fn Q => (fn u => fst(u), (fn u => snd(u), fn R => fn f => fn g => fn u => (f(u), g(u)))),
+        (fn n => fn F => {
+            let W = Sigma(i: Slot(n), fst(F(i)));
+            (fn i => fn u => inc(W, (i, u)), fn P => fn f => truncRec[W, fst(P)](fn w => f(fst(w), snd(w)), snd(P)))
+        }, fn n => truthDistribute(Slot(n))))))))))
+}

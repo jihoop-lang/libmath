@@ -1,0 +1,44 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "fraction.jhp" { Den, Denominators, Expansion, Fraction, Localization, denOne, fraction, fractionEffective, fractionOnto, localize }
+import "localization.jhp" { clearDen, localizationRing }
+import "ring.jhp" { CommRing, times, timesOne }
+
+pub def LocalizedFraction[A: Type](C: CommRing(A), S: Denominators(C), y: Localization(C, S)) -> Type {
+    let h = localize(C, S)
+    Sigma(t: Den(C, S), Sigma(a: A, Path(Localization(C, S), times(fst(localizationRing(C, S)), h(fst(t)), y), h(a))))
+}
+
+pub opaque localizationClears[A: Type](C: CommRing(A), S: Denominators(C), y: Localization(C, S)) ->
+    Trunc(LocalizedFraction(C, S, y)) {
+    let F = LocalizedFraction(C, S)
+    bySurjection(fraction(C, S), fractionOnto(C, S), fn z => Trunc(F(z)), fn z => truncIsProp(F(z)),
+        fn p => inc(F(fraction(C, S, p)), (snd(p), (fst(p), clearDen(C, S, p)))), y)
+}
+
+pub def LocalizedEqual[A: Type](C: CommRing(A), S: Denominators(C), x: A, y: A) -> Type {
+    let m = times(fst(C))
+    Sigma(t: Den(C, S), Path(A, m(fst(t), x), m(fst(t), y)))
+}
+
+// The denominators in a common expansion of x/1 and y/1 agree.
+// Only their equality in A is needed, even if 0 is allowed in S.
+pub opaque localizationReflects[A: Type](C: CommRing(A), S: Denominators(C), x: A, y: A,
+    p: Path(Localization(C, S), localize(C, S, x), localize(C, S, y))) -> Trunc(LocalizedEqual(C, S, x, y)) {
+    let R = fst(C)
+    let m = times(R)
+    let base: A -> Fraction(C, S) = fn a => (a, denOne(C, S))
+    let E = Expansion(C, S, base(x), base(y))
+    let Q = LocalizedEqual(C, S, x, y)
+    truncRec[E, Trunc(Q)](fn w => {
+        let u = fst(w)
+        let v = fst(snd(w))
+        let q = snd(snd(w))
+        let d = path i => hcomp(A, fst(snd(q(i))), j => {
+            i = i0 => timesOne(R, fst(u), j)
+            i = i1 => timesOne(R, fst(v), j)
+        })
+        inc(Q, (u, concat(path i => fst(q(i)), m(fst(u), y), path i => m(d(~i), y))))
+    }, truncIsProp(Q), fractionEffective(C, S, base(x), base(y), p))
+}

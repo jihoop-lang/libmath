@@ -1,0 +1,72 @@
+import "../algebra/group.jhp" { groupSet }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/modulecomparison.jhp" { InvertsAction }
+import "../algebra/modulepower.jhp" { PowerClears, PowerReflects }
+import "../algebra/powerext.jhp" { powerMapExt }
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../foundations/cubical.jhp" { concat, sym }
+import "basis.jhp" { ZIncl, zBasic }
+import "basissheaf.jhp" { BasisComposition, BasisRestriction, BasisSheaf }
+import "frame.jhp" { zLeft, zRight }
+import "moduleglue.jhp" { moduleDescent }
+import "opens.jhp" { zRefl }
+import "restrictpower.jhp" { agreeOnOverlap, dropOverlapFactor, triangleClears, triangleReflects }
+
+pub def LinearRestrictions[A: Type](C: CommRing(A), F: A -> Type, W: (a: A) -> Module(A, F(a), C)) -> Type {
+    (f: A) -> (g: A) -> ZIncl(C, g, f) -> LinearMap[A, F(f), F(g)](C, W(f), W(g))
+}
+
+pub def linearRestrictions[A: Type](C: CommRing(A), F: A -> Type, W: (a: A) -> Module(A, F(a), C),
+    r: LinearRestrictions(C, F, W)) -> BasisRestriction(C, F) {
+    fn f => fn g => fn j => fst(fst(r(f, g, j)))
+}
+
+// A family of localizations with specified linear restriction maps is
+// already a sheaf. Agreement on the images of M forces both functor laws.
+pub opaque localizedSheaf[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C),
+    F: A -> Type, W: (a: A) -> Module(A, F(a), C), i: (a: A) -> LinearMap[A, M, F(a)](C, V, W(a)),
+    r: LinearRestrictions(C, F, W),
+    e: (f: A) -> (g: A) -> (j: ZIncl(C, g, f)) -> (x: M) ->
+        Path(F(g), fst(fst(r(f, g, j)))(fst(fst(i(f)))(x)), fst(fst(i(g)))(x)),
+    d: (f: A) -> (g: A) -> ZIncl(C, g, f) -> InvertsAction[A, F(g)](C, W(g), f),
+    c: (f: A) -> PowerClears[A, M, F(f)](C, W(f), f, fst(fst(i(f)))),
+    b: (f: A) -> PowerReflects[A, M, F(f)](C, V, f, fst(fst(i(f))))) ->
+    BasisSheaf(C, F, linearRestrictions(C, F, W, r)) {
+    let t = linearRestrictions(C, F, W, r)
+    let u = fn (f: A) => d(f, f, zRefl(C, zBasic(C, f)))
+    let a = fn (f: A) => fst(fst(i(f)))
+    let p: BasisComposition(C, F, t) = fn f => fn g => fn h => fn j => fn k => fn w =>
+        powerMapExt[A, M, F(f), F(h)](C, W(f), W(h), f, a(f), c(f), d(f, h, w),
+            fn y => t(g, h, k, t(f, g, j, y)), t(f, h, w),
+            fn l => fn y => concat(path o => t(g, h, k, snd(r(f, g, j))(l, y, o)),
+                snd(r(g, h, k))(l, t(f, g, j, y), i1), snd(r(g, h, k))(l, t(f, g, j, y))),
+            snd(r(f, h, w)), fn x => path o => hcomp(F(h), e(g, h, k, x, o), v => {
+                o = i0 => t(g, h, k, e(f, g, j, x, ~v))
+                o = i1 => e(f, h, w, x, ~v)
+            }))
+    let reflect = fn (f: A) => fn (g: A) => fn (j: ZIncl(C, g, f)) =>
+        triangleReflects[A, M, F(f), F(g)](C, V, W(f), W(g), f, g, i(f), a(g), r(f, g, j),
+            e(f, g, j), u(f), c(f), b(g));
+    (fn f => groupSet(fst(fst(W(f)))),
+    (fn f => fn j => powerMapExt[A, M, F(f), F(f)](C, W(f), W(f), f, a(f), c(f), u(f), t(f, f, j),
+        fn y => y, snd(r(f, f, j)), fn l => fn y => refl, e(f, f, j)),
+    (p, fn f => fn J => fn g => fn v => fn h => fn y => fn m =>
+        moduleDescent[A, F(f), J, fn j => F(g(j))](C, W(f), fn j => W(g(j)), fn j => r(f, g(j), v(j)),
+            f, g, h, u(f), fn j => d(f, g(j), v(j)), fn j => triangleClears[A, M, F(f), F(g(j))](
+                C, W(g(j)), g(j), a(f), a(g(j)), t(f, g(j), v(j)), e(f, g(j), v(j)), c(g(j))),
+            fn j => reflect(f, g(j), v(j)), y, fn j => fn k => fn x => fn q => fn l => {
+                let s = g(j)
+                let z = g(l)
+                let w = times(fst(C), s, z)
+                let left = zLeft(C, s, z)
+                let right = zRight(C, s, z)
+                let o: ZIncl(C, w, f) = fn a => fn b => v(j, a, left(a, b))
+                let pathL = p(f, s, w, v(j), left, o, x)
+                let pathR = p(f, z, w, v(l), right, o, x)
+                agreeOnOverlap[A, F(f), F(s), F(z), F(w)](C, W(s), W(z), W(w), s, ringPower(C, s, k),
+                    t(f, s, v(j)), t(f, z, v(l)), r(s, w, left), r(z, w, right),
+                    dropOverlapFactor[A, F(z), F(w)](C, W(z), s, z, t(z, w, right), u(z), reflect(z, w, right)),
+                    x, y(j), y(l), concat(pathR, pathL(i0), sym(pathL)), m(j, l), q)
+            }))))
+}

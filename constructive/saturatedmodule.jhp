@@ -1,0 +1,55 @@
+import "../algebra/away.jhp" { ringPower }
+import "../algebra/module.jhp" { LinearMap, Module, scalar, scalarAssoc }
+import "../algebra/moduleden.jhp" { ClearsDen, DenEqual, DenFraction, ReflectsDen }
+import "../algebra/modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "saturation.jhp" { PowerMultiple, zPowerMultiple, zSaturated }
+
+opaque factorScale[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, a: A, t: PowerMultiple(C, f, a), x: M) ->
+    Path(M, scalar[A, M](C, V, ringPower(C, f, fst(t)), x),
+        scalar[A, M](C, V, fst(snd(t)), scalar[A, M](C, V, a, x))) {
+    let s = scalar[A, M](C, V)
+    let b = fst(snd(t))
+    concat(path i => s(snd(snd(t))(~i), x), s(b, s(a, x)), scalarAssoc[A, M](C, V, b, a, x))
+}
+
+pub opaque saturatedClears[A: Type, M: Type, N: Type](C: CommRing(A), f: A, V: Module(A, M, C), W: Module(A, N, C),
+    i: LinearMap[A, M, N](C, V, W), c: ClearsDen[A, M, N](C, zSaturated(C, f), W, fst(fst(i)))) ->
+    PowerClears[A, M, N](C, W, f, fst(fst(i))) {
+    let k = fst(fst(i))
+    let F = DenFraction[A, M, N](C, zSaturated(C, f), W, k)
+    fn y => {
+        let P = ModuleFraction[A, M, N](C, W, f, k, y)
+        let e = truncIsProp(P)
+        truncRec[F(y), Trunc(P)](fn w => {
+            let a = fst(fst(w))
+            let x = fst(snd(w))
+            truncRec[PowerMultiple(C, f, a), Trunc(P)](fn t => {
+                let b = fst(snd(t))
+                inc(P, (fst(t), (scalar[A, M](C, V, b, x),
+                    path j => hcomp(N, scalar[A, N](C, W, b, snd(snd(w))(j)), l => {
+                        j = i0 => factorScale[A, N](C, W, f, a, t, y, ~l)
+                        j = i1 => snd(i)(b, x, ~l)
+                    }))))
+            }, e, zPowerMultiple(C, f, fst(w)))
+        }, e, c(y))
+    }
+}
+
+pub opaque saturatedReflects[A: Type, M: Type, N: Type](C: CommRing(A), f: A, V: Module(A, M, C), i: M -> N,
+    r: ReflectsDen[A, M, N](C, zSaturated(C, f), V, i)) -> PowerReflects[A, M, N](C, V, f, i) {
+    fn x => fn y => fn p => {
+        let P = ModuleEqual[A, M](C, V, f, x, y)
+        let e = truncIsProp(P)
+        truncRec[DenEqual[A, M](C, zSaturated(C, f), V, x, y), Trunc(P)](fn w => {
+            let a = fst(fst(w))
+            truncRec[PowerMultiple(C, f, a), Trunc(P)](fn t =>
+                inc(P, (fst(t), path j => hcomp(M, scalar[A, M](C, V, fst(snd(t)), snd(w)(j)), l => {
+                    j = i0 => factorScale[A, M](C, V, f, a, t, x, ~l)
+                    j = i1 => factorScale[A, M](C, V, f, a, t, y, ~l)
+                }))), e, zPowerMultiple(C, f, fst(w)))
+        }, e, r(x, y, p))
+    }
+}

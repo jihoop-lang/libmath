@@ -1,0 +1,68 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../derived/interval.jhp" { onSameCuts }
+import "../derived/simplex.jhp" { SimplexOp, simplexCompose, simplexExt, simplexId }
+import "action.jhp" { polynomialAction, polynomialActionCompose, polynomialActionId, polynomialLevel }
+import "algebra.jhp" { AlgMap, RAlgebra, algCompose, algExt, algId }
+import "diagonal.jhp" { FreeDiagonal, freeDiagonal }
+import "diagram.jhp" { SimplicialAlgMap, SimplicialAlgebra }
+
+pub def polynomialMap[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B), n: Nat)
+    -> AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, B, n)) {
+    polynomialAction(K, A, B, h, n, n, simplexId(n))
+}
+
+// A commuting square in R-algebras gives a square after simultaneous
+// change of degree and algebra.
+pub opaque polynomialSquare[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K), D: RAlgebra(K),
+    h: AlgMap(K, A, B), k: AlgMap(K, C, D), p: AlgMap(K, A, C), q: AlgMap(K, B, D),
+    e: (x: fst(A)) -> Path(fst(D), fst(fst(q))(fst(fst(h))(x)), fst(fst(k))(fst(fst(p))(x))),
+    n: Nat, m: Nat, r: SimplexOp(n, m), x: fst(polynomialLevel(K, A, n)))
+    -> Path(fst(polynomialLevel(K, D, m)), fst(fst(polynomialMap(K, B, D, q, m)))(
+        fst(fst(polynomialAction(K, A, B, h, n, m, r)))(x)),
+        fst(fst(polynomialAction(K, C, D, k, n, m, r)))(fst(fst(polynomialMap(K, A, C, p, n)))(x))) {
+    let l = algCompose(K, A, B, D, h, q)
+    let t = algCompose(K, A, C, D, p, k)
+    let v = polynomialActionCompose(K, A, B, D, h, q, t, algExt(K, A, D, l, t, e), n, m, m, r, simplexId(m), x)
+    let w = polynomialActionCompose(K, A, C, D, p, k, t, refl, n, n, m, simplexId(n), r, x)
+    let s = simplexExt(n, m, simplexCompose(n, m, m, r, simplexId(m)), simplexCompose(n, n, m, simplexId(n), r),
+        fn i => onSameCuts(m, fst(r)(i)))
+    path j => hcomp(fst(polynomialLevel(K, D, m)), fst(fst(polynomialAction(K, A, D, t, n, m, s(j))))(x), i => {
+        j = i0 => v(~i)
+        j = i1 => w(~i)
+    })
+}
+
+pub def resolveMap[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), G: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), T: SimplicialAlgebra(K, G), h: SimplicialAlgMap(K, F, G, S, T))
+    -> SimplicialAlgMap(K, FreeDiagonal(K, F), FreeDiagonal(K, G), freeDiagonal(K, F, S), freeDiagonal(K, G, T)) {
+    (fn n => polynomialMap(K, F(n), G(n), fst(h)(n), n),
+        fn n => fn m => fn r => polynomialSquare(K, F(n), F(m), G(n), G(m),
+            fst(S)(n, m, r), fst(T)(n, m, r), fst(h)(n), fst(h)(m), snd(h)(n, m, r), n, m, r))
+}
+
+pub opaque polynomialMapId[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat)
+    -> Path(AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, A, n)), polynomialMap(K, A, A, algId(K, A), n),
+        algId(K, polynomialLevel(K, A, n))) {
+    let U = polynomialLevel(K, A, n)
+    algExt(K, U, U, polynomialMap(K, A, A, algId(K, A), n), algId(K, U),
+        polynomialActionId(K, A, algId(K, A), refl, n))
+}
+
+pub opaque polynomialMapCompose[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K),
+    a: AlgMap(K, A, B), b: AlgMap(K, B, C), n: Nat) -> {
+    let P = fn (D: RAlgebra(K)) => polynomialLevel(K, D, n)
+    Path(AlgMap(K, P(A), P(C)), algCompose(K, P(A), P(B), P(C), polynomialMap(K, A, B, a, n),
+        polynomialMap(K, B, C, b, n)), polynomialMap(K, A, C, algCompose(K, A, B, C, a, b), n))
+} {
+    let P = fn (D: RAlgebra(K)) => polynomialLevel(K, D, n)
+    let c = algCompose(K, A, B, C, a, b)
+    let i = simplexId(n)
+    let p = simplexExt(n, n, simplexCompose(n, n, n, i, i), i, fn j => refl)
+    let l = algCompose(K, P(A), P(B), P(C), polynomialMap(K, A, B, a, n), polynomialMap(K, B, C, b, n))
+    algExt(K, P(A), P(C), l, polynomialMap(K, A, C, c, n), fn x =>
+        path t => hcomp(fst(P(C)), polynomialActionCompose(K, A, B, C, a, b, c, refl, n, n, n, i, i, x, t), j => {
+            t = i0 => fst(fst(l))(x)
+            t = i1 => fst(fst(polynomialAction(K, A, C, c, n, n, p(j))))(x)
+        }))
+}

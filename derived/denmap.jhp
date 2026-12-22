@@ -1,0 +1,45 @@
+import "../algebra/fraction.jhp" { localize }
+import "../algebra/localization.jhp" { denUnit }
+import "../algebra/locmap.jhp" { MapsDen }
+import "../data/nat.jhp" { Nat }
+import "localization.jhp" { SimplicialDen, localFamily, localizeSimplicialHom, simplicialLocalization }
+import "locuniversal.jhp" { InvertsDiagram, liftSimplicial, liftSimplicialBeta }
+import "maps.jhp" { composeSimplicial }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing }
+
+pub def MapsDiagram[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S),
+    T: SimplicialRing(Y), E: SimplicialDen[Y](T), h: SimplicialHom[X, Y](S, T)) -> Type {
+    (n: Nat) -> MapsDen[X(n), Y(n)](fst(S)(n), fst(D)(n), fst(T)(n), fst(E)(n), fst(h)(n))
+}
+
+pub def LocalArrow[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S),
+    T: SimplicialRing(Y), E: SimplicialDen[Y](T)) -> Type {
+    SimplicialHom[localFamily[X](S, D), localFamily[Y](T, E)](
+        simplicialLocalization[X](S, D), simplicialLocalization[Y](T, E))
+}
+
+pub def LocalArrowLaw[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S),
+    T: SimplicialRing(Y), E: SimplicialDen[Y](T), h: SimplicialHom[X, Y](S, T),
+    k: LocalArrow[X, Y](S, D, T, E)) -> Type {
+    (n: Nat) -> (x: X(n)) -> Path(localFamily[Y](T, E, n),
+        fst(fst(k)(n))(localize(fst(S)(n), fst(D)(n), x)), localize(fst(T)(n), fst(E)(n), fst(fst(h)(n))(x)))
+}
+
+// A single construction handles inclusions, base maps, and composites
+// involving both. The law on generators determines the entire map.
+pub opaque localArrowWithLaw[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S),
+    T: SimplicialRing(Y), E: SimplicialDen[Y](T), h: SimplicialHom[X, Y](S, T), v: MapsDiagram[X, Y](S, D, T, E, h))
+    -> Sigma(k: LocalArrow[X, Y](S, D, T, E), LocalArrowLaw[X, Y](S, D, T, E, h, k)) {
+    let Z = localFamily[Y](T, E)
+    let R = simplicialLocalization[Y](T, E)
+    let g = composeSimplicial[X, Y, Z](S, T, R, h, localizeSimplicialHom[Y](T, E))
+    let u: InvertsDiagram[X, Z](S, D, R, g) = fn n => fn t =>
+        denUnit(fst(T)(n), fst(E)(n), (fst(fst(h)(n))(fst(t)), v(n, t)));
+    (liftSimplicial[X, Z](S, D, R, g, u), liftSimplicialBeta[X, Z](S, D, R, g, u))
+}
+
+pub def localArrow[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S),
+    T: SimplicialRing(Y), E: SimplicialDen[Y](T), h: SimplicialHom[X, Y](S, T), v: MapsDiagram[X, Y](S, D, T, E, h))
+    -> LocalArrow[X, Y](S, D, T, E) {
+    fst(localArrowWithLaw[X, Y](S, D, T, E, h, v))
+}
