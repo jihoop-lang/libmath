@@ -139,10 +139,12 @@ import "@libmath/laurent/core.jhp" { Laurent, laurentRing }
 import "@libmath/sheaves/line.jhp" { LineBundle }
 import "@libmath/line/cover.jhp" { CoversPair }
 
-def fromLaurentUnit[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T), V: Open(T), W: Open(T),
-    h: ProjectiveChartRings(K, T, O, V, W), c: CoversPair(T, V, W), a: Laurent(K), u: IsUnit(laurentRing(K), a)) ->
+def fromLaurentUnit[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T)) ->
+    (V: Open(T)) -> (W: Open(T)) ->
+    (h: ProjectiveChartRings(K, T, O, V, W)) -> (c: CoversPair(T, V, W)) ->
+    (a: Laurent(K)) -> (u: IsUnit(laurentRing(K), a)) ->
     LineBundle(T, O) {
-    projectiveTwistBundle(K, T, O, V, W, h, c, a, u)
+    projectiveTwistBundle(K, T, O)
 }
 ```
 
@@ -184,10 +186,11 @@ import "@libmath/twist/block.jhp" { CoefficientBlock }
 import "@libmath/twist/weight.jhp" { upperWeight }
 import "@libmath/line/projective.jhp" { TwistGlobals }
 
-theorem coefficients[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T), V: Open(T), W: Open(T),
-    h: ProjectiveChartRings(K, T, O, V, W), n: Nat) ->
+theorem coefficients[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T)) ->
+    (V: Open(T)) -> (W: Open(T)) ->
+    (h: ProjectiveChartRings(K, T, O, V, W)) -> (n: Nat) ->
     Equiv(TwistGlobals(K, T, O, V, W, h, upperWeight(K, suc(n))), CoefficientBlock(R, suc(n))) {
-    nonnegativeGlobals(K, T, O, V, W, h, n)
+    nonnegativeGlobals(K, T, O)
 }
 ```
 
@@ -205,10 +208,11 @@ import "@libmath/geometry/space.jhp" { Open, Space }
 import "@libmath/twist/weight.jhp" { lowerWeight }
 import "@libmath/line/projective.jhp" { TwistGlobals }
 
-theorem zeroOnly[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T), V: Open(T), W: Open(T),
-    h: ProjectiveChartRings(K, T, O, V, W), m: Nat) ->
+theorem zeroOnly[R: Type](K: CommRing(R), T: Space, O: RingSheaf(T)) ->
+    (V: Open(T)) -> (W: Open(T)) ->
+    (h: ProjectiveChartRings(K, T, O, V, W)) -> (m: Nat) ->
     Equiv(TwistGlobals(K, T, O, V, W, h, lowerWeight(K, m)), One) {
-    negativeGlobals(K, T, O, V, W, h, m)
+    negativeGlobals(K, T, O)
 }
 ```
 
