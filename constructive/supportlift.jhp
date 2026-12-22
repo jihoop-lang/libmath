@@ -1,0 +1,101 @@
+import "../algebra/distributive.jhp" {
+    BoundedDistributive, joinBounds, latticeExt, latticeJoin, latticeLe, latticeProp, latticeRefl, latticeSet, latticeTrans
+}
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/quotient.jhp" { quotProp, quotRec }
+import "basis.jhp" { zBasic, zBasicLeast, zGenerator, zIntoJoin, zJoinLeast }
+import "lattice.jhp" { ZGenerators, ZLattice, ZSameOpen, zGeneratedOpen, zRealize }
+import "latticeops.jhp" { zD, zRealizeD, zRealizeSup, zSup }
+import "opens.jhp" { BelowOpen, belowProp }
+import "support.jhp" { SupportLaws, supportOpen }
+
+def valueList.{u}[A: Type, L: Type.{u}](D: BoundedDistributive(L), d: A -> L, a: ZGenerators(A)) -> L {
+    latticeJoin(D, fst(a), fn i => d(snd(a)(i)))
+}
+
+opaque listBelow.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), a: ZGenerators(A), y: L, p: latticeLe(D, valueList.{u}[A, L](D, d, a), y)) ->
+    BelowOpen(C, zGeneratedOpen(C, a), supportOpen.{u}[A, L](C, D, d, h, y)) {
+    let n = fst(a)
+    let f = snd(a)
+    let U = supportOpen.{u}[A, L](C, D, d, h, y)
+    let r = fst(joinBounds(D, n, fn i => d(f(i))))
+    zJoinLeast(C, Slot(n), fn i => zBasic(C, f(i)), U, fn i => zBasicLeast(C, f(i), U,
+        latticeTrans(D, d(f(i)), valueList.{u}[A, L](D, d, a), y, r(i), p)))
+}
+
+opaque listLeast.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), a: ZGenerators(A), y: L,
+    p: BelowOpen(C, zGeneratedOpen(C, a), supportOpen.{u}[A, L](C, D, d, h, y))) ->
+    latticeLe(D, valueList.{u}[A, L](D, d, a), y) {
+    let n = fst(a)
+    let f = snd(a)
+    snd(joinBounds(D, n, fn i => d(f(i))))(y, fn i =>
+        p(f(i), zIntoJoin(C, Slot(n), fn j => zBasic(C, f(j)), i, f(i), zGenerator(C, f(i)))))
+}
+
+pub def zLift.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d)) -> ZLattice(C) -> L {
+    let G = ZGenerators(A)
+    let r = valueList.{u}[A, L](D, d)
+    let m = fn (a: G) => fn (b: G) => fn (j: BelowOpen(C, zGeneratedOpen(C, a), zGeneratedOpen(C, b))) =>
+        listLeast.{u}[A, L](C, D, d, h, a, r(b), fn x => fn p =>
+            listBelow.{u}[A, L](C, D, d, h, b, r(b), latticeRefl(D, r(b)), x, j(x, p)))
+    quotRec.{u}[G, L](ZSameOpen(C), latticeSet(D), r,
+        fn a => fn b => fn w => latticeExt(D, r(a), r(b), m(a, b, fst(w)), m(b, a, snd(w))))
+}
+
+pub opaque zLiftBelow.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), a: ZLattice(C), y: L, p: latticeLe(D, zLift.{u}[A, L](C, D, d, h, a), y)) ->
+    BelowOpen(C, zRealize(C, a), supportOpen.{u}[A, L](C, D, d, h, y)) {
+    let U = supportOpen.{u}[A, L](C, D, d, h, y)
+    let r = zLift.{u}[A, L](C, D, d, h)
+    quotProp[ZGenerators(A)](ZSameOpen(C), fn b => latticeLe(D, r(b), y) -> BelowOpen(C, zRealize(C, b), U),
+        fn b => fn s => fn t => path i => fn q => belowProp(C, zRealize(C, b), U, s(q), t(q), i),
+        fn b => listBelow.{u}[A, L](C, D, d, h, b, y), a, p)
+}
+
+pub opaque zLiftLeast.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), a: ZLattice(C), y: L,
+    p: BelowOpen(C, zRealize(C, a), supportOpen.{u}[A, L](C, D, d, h, y))) ->
+    latticeLe(D, zLift.{u}[A, L](C, D, d, h, a), y) {
+    let U = supportOpen.{u}[A, L](C, D, d, h, y)
+    let r = zLift.{u}[A, L](C, D, d, h)
+    quotProp[ZGenerators(A)](ZSameOpen(C), fn b => BelowOpen(C, zRealize(C, b), U) -> latticeLe(D, r(b), y),
+        fn b => fn s => fn t => path i => fn q => latticeProp(D, r(b), y, s(q), t(q), i),
+        fn b => listLeast.{u}[A, L](C, D, d, h, b, y), a, p)
+}
+
+pub opaque zLiftD.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), x: A) -> Path(L, zLift.{u}[A, L](C, D, d, h, zD(C, x)), d(x)) {
+    let a = zD(C, x)
+    let y = zLift.{u}[A, L](C, D, d, h, a)
+    let U = supportOpen.{u}[A, L](C, D, d, h, d(x))
+    let p = zRealizeD(C, x)
+    latticeExt(D, y, d(x),
+        zLiftLeast.{u}[A, L](C, D, d, h, a, d(x), fn b => fn t =>
+            zBasicLeast(C, x, U, latticeRefl(D, d(x)), b, transport(path i => fst(p(i))(b), t))),
+        zLiftBelow.{u}[A, L](C, D, d, h, a, y, latticeRefl(D, y), x,
+            transport(path i => fst(p(~i))(x), zGenerator(C, x))))
+}
+
+pub opaque zLiftSup.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), n: Nat, f: Slot(n) -> ZLattice(C)) ->
+    Path(L, zLift.{u}[A, L](C, D, d, h, zSup(C, n, f)), latticeJoin(D, n, fn i => zLift.{u}[A, L](C, D, d, h, f(i)))) {
+    let r = zLift.{u}[A, L](C, D, d, h)
+    let a = zSup(C, n, f)
+    let g = fn (i: Slot(n)) => r(f(i))
+    let F = fn (i: Slot(n)) => zRealize(C, f(i))
+    let p = zRealizeSup(C, n, f)
+    let y = latticeJoin(D, n, g)
+    let t = joinBounds(D, n, g)
+    let s = zJoinLeast(C, Slot(n), F, supportOpen.{u}[A, L](C, D, d, h, y),
+        fn i => zLiftBelow.{u}[A, L](C, D, d, h, f(i), y, fst(t)(i)))
+    latticeExt(D, r(a), y, zLiftLeast.{u}[A, L](C, D, d, h, a, y,
+        fn x => fn u => s(x, transport(path i => fst(p(i))(x), u))),
+        snd(t)(r(a), fn j => zLiftLeast.{u}[A, L](C, D, d, h, f(j), r(a), fn x => fn u =>
+            zLiftBelow.{u}[A, L](C, D, d, h, a, r(a), latticeRefl(D, r(a)), x,
+                transport(path i => fst(p(~i))(x), zIntoJoin(C, Slot(n), F, j, x, u))))))
+}

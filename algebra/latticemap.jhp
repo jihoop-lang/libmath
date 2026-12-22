@@ -1,0 +1,69 @@
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/proposition.jhp" { IsProp }
+import "distributive.jhp" {
+    BoundedDistributive, latticeExt, latticeJoin, latticeLe, latticeMeet, latticeRefl, latticeSet, latticeTop, meetBounds, meetDistributes, meetSymmetry
+}
+
+pub def PreservesJoins.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M),
+    f: L -> M) -> Type.{max(u, v)} {
+    (n: Nat) -> (g: Slot(n) -> L) -> Path(M, f(latticeJoin(C, n, g)), latticeJoin(D, n, fn i => f(g(i))))
+}
+
+pub def LatticeMapLaws.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M),
+    f: L -> M) -> Type.{max(u, v)} {
+    Sigma(top: Path(M, f(latticeTop(C)), latticeTop(D)),
+    Sigma(meet: (x: L) -> (y: L) -> Path(M, f(latticeMeet(C, x, y)), latticeMeet(D, f(x), f(y))),
+        PreservesJoins.{u, v}[L, M](C, D, f)))
+}
+
+pub def LatticeHom.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M)) ->
+    Type.{max(u, v)} {
+    Sigma(f: L -> M, LatticeMapLaws.{u, v}[L, M](C, D, f))
+}
+
+pub opaque latticeMapProp.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M),
+    f: L -> M) -> IsProp(LatticeMapLaws.{u, v}[L, M](C, D, f)) {
+    let s = latticeSet(D)
+    fn a => fn b => path i => (s(f(latticeTop(C)), latticeTop(D), fst(a), fst(b), i),
+        (fn x => fn y => s(f(latticeMeet(C, x, y)), latticeMeet(D, f(x), f(y)), fst(snd(a))(x, y), fst(snd(b))(x, y), i),
+         fn n => fn g => s(f(latticeJoin(C, n, g)), latticeJoin(D, n, fn j => f(g(j))),
+            snd(snd(a))(n, g), snd(snd(b))(n, g), i)))
+}
+
+// To prove preservation of meets for a join map, it suffices to
+// check a join-generating family in each argument.
+pub opaque meetOfJoin.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M), f: L -> M,
+    h: PreservesJoins.{u, v}[L, M](C, D, f), n: Nat, g: Slot(n) -> L, y: L,
+    p: (i: Slot(n)) -> Path(M, f(latticeMeet(C, g(i), y)), latticeMeet(D, f(g(i)), f(y)))) ->
+    Path(M, f(latticeMeet(C, latticeJoin(C, n, g), y)), latticeMeet(D, f(latticeJoin(C, n, g)), f(y))) {
+    let a = fn (i: Slot(n)) => latticeMeet(C, g(i), y)
+    let b = fn (i: Slot(n)) => f(g(i))
+    let r = concat(h(n, a), latticeJoin(D, n, fn i => latticeMeet(D, b(i), f(y))),
+        path t => latticeJoin(D, n, fn i => p(i, t)))
+    let q = concat(r, latticeMeet(D, latticeJoin(D, n, b), f(y)), sym(meetDistributes(D, n, b, f(y))))
+    path t => hcomp(M, q(t), k => {
+        t = i0 => f(meetDistributes(C, n, g, y, ~k))
+        t = i1 => latticeMeet(D, h(n, g, ~k), f(y))
+    })
+}
+
+pub opaque meetSwapped.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M),
+    f: L -> M, x: L, y: L, p: Path(M, f(latticeMeet(C, y, x)), latticeMeet(D, f(y), f(x)))) ->
+    Path(M, f(latticeMeet(C, x, y)), latticeMeet(D, f(x), f(y))) {
+    path t => hcomp(M, p(t), k => {
+        t = i0 => f(meetSymmetry(C, y, x, k))
+        t = i1 => meetSymmetry(D, f(y), f(x), k)
+    })
+}
+
+pub opaque latticeMonotone.{u, v}[L: Type.{u}, M: Type.{v}](C: BoundedDistributive(L), D: BoundedDistributive(M),
+    h: LatticeHom.{u, v}[L, M](C, D), x: L, y: L, p: latticeLe(C, x, y)) ->
+    latticeLe(D, fst(h)(x), fst(h)(y)) {
+    let f = fst(h)
+    let b = meetBounds(C, x, y)
+    let q = latticeExt(C, latticeMeet(C, x, y), x, fst(b), snd(snd(b))(x, latticeRefl(C, x), p))
+    let t = concat(path i => f(q(~i)), latticeMeet(D, f(x), f(y)), fst(snd(snd(h)))(x, y))
+    transport(path i => latticeLe(D, t(~i), f(y)), fst(snd(meetBounds(D, f(x), f(y)))))
+}

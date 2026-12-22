@@ -1,0 +1,67 @@
+import "../algebra/latticemap.jhp" { LatticeHom }
+import "../algebra/ring.jhp" { CommRing, ringOne, times }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/disjunction.jhp" { Or, orLeft, orProp, orRec, orRight }
+import "../foundations/effective.jhp" { Props, propExt }
+import "../foundations/empty.jhp" { Empty, absurd, emptyProp }
+import "../foundations/equivalence.jhp" { BiInv, composeBiInv }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/unit.jhp" { star }
+import "../geometry/spectrum.jhp" { Spec, basicFactors, basicOne, basicProduct, basicProp, basicSum, basicZero, specExt }
+import "classify.jhp" { ZSupport, supportLawsProp, supportRestriction, zClassify }
+import "lattice.jhp" { ZLattice }
+import "latticeops.jhp" { zLattice }
+import "support.jhp" { SupportLaws }
+import "truth.jhp" { truthLattice, truthMeet, truthTop }
+
+pub def ZLatticePoint[A: Type](C: CommRing(A)) -> Type1 {
+    LatticeHom.{0, 1}[ZLattice(C), Props](zLattice(C), truthLattice)
+}
+
+pub def filterSupport[A: Type](C: CommRing(A), p: Spec(C)) -> ZSupport.{1}[A, Props](C, truthLattice) {
+    let d: A -> Props = fn x => (fst(p)(x), basicProp(C, x, p));
+    (d, (fn Q => fn u => absurd(fst(Q), basicZero(C, p, u)),
+    (propExt(d(ringOne(fst(C))), truthTop, fn u => star, fn v => basicOne(C, p)),
+    (fn x => fn y => propExt(d(times(fst(C), x, y)), truthMeet(d(x), d(y)),
+        basicFactors(C, p, x, y), fn w => basicProduct(C, p, x, y, fst(w), snd(w))),
+     fn x => fn y => fn Q => fn a => fn b => fn u =>
+        orRec[fst(p)(x), fst(p)(y), fst(Q)](snd(Q), a, b, basicSum(C, p, x, y, u))))))
+}
+
+pub def supportFilter[A: Type](C: CommRing(A), d: ZSupport.{1}[A, Props](C, truthLattice)) -> Spec(C) {
+    let S = fn (x: A) => fst(fst(d)(x))
+    let h = snd(d)
+    let m = fst(snd(snd(h)));
+    (S, ((fn x => snd(fst(d)(x)), (transport(path i => fst(fst(snd(h))(~i)), star),
+        fn x => fn y => fn u => fn v => transport(path i => fst(m(x, y, ~i)), (u, v)))),
+        (fst(h)((Empty, emptyProp)), (fn x => fn y => fn u => transport(path i => fst(m(x, y, i)), u),
+         fn x => fn y => snd(snd(snd(h)))(x, y, (Or(S(x), S(y)), orProp(S(x), S(y))),
+            fn t => orLeft[S(x), S(y)](t), fn u => orRight[S(x), S(y)](u))))))
+}
+
+pub def truthSupports[A: Type](C: CommRing(A)) -> Equiv(ZSupport.{1}[A, Props](C, truthLattice), Spec(C)) {
+    let X = ZSupport.{1}[A, Props](C, truthLattice)
+    let a = supportFilter(C)
+    let b = filterSupport(C)
+    equiv.{1, 1}[X, Spec(C)](a, b, fn d => subtypePath.{1, 1}[A -> Props](
+        SupportLaws.{1}[A, Props](C, truthLattice), supportLawsProp.{1}[A, Props](C, truthLattice),
+        b(a(d)), d, path i => fn x => propExt(fst(b(a(d)))(x), fst(d)(x), fn u => u, fn u => u, i)),
+        fn p => specExt(C, a(b(p)), p, fn x => fn u => u, fn x => fn u => u))
+}
+
+pub def zPointFilter[A: Type](C: CommRing(A), p: ZLatticePoint(C)) -> Spec(C) {
+    supportFilter(C, supportRestriction.{1}[A, Props](C, truthLattice, p))
+}
+
+opaque zPointInverse[A: Type](C: CommRing(A)) -> BiInv(ZLatticePoint(C), Spec(C), zPointFilter(C)) {
+    let a = zClassify.{1}[A, Props](C, truthLattice)
+    let b = truthSupports(C)
+    composeBiInv.{1, 1, 1}[ZLatticePoint(C), ZSupport.{1}[A, Props](C, truthLattice), Spec(C)](
+        fst(a), fst(b), snd(a), snd(b))
+}
+
+// No assumption that points separate opens is needed to classify
+// points. The filter at f is evaluation at the generator D(f).
+pub def zLatticePoints[A: Type](C: CommRing(A)) -> Equiv(ZLatticePoint(C), Spec(C)) {
+    (zPointFilter(C), zPointInverse(C))
+}

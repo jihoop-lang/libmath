@@ -1,0 +1,95 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/quotient.jhp" { Quotient, classOf, quotProp, quotRec, quotientSet, relate }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/surjection.jhp" { fiberProp }
+import "../foundations/truncation.jhp" { truncRec }
+import "basis.jhp" { zBasic, zJoin }
+import "compact.jhp" { zCompact }
+import "finiteopens.jhp" { IsZCompact, ZPresentation, zCompactJoin, zCompactPresentation, zCompactProp, zPresented }
+import "opens.jhp" { BelowOpen, ZOpen, zExt, zSet }
+
+// Quotient finite lists by the two covering inequalities. This relation
+// is small, even though equality in the ambient frame is large.
+pub def ZGenerators(A: Type) -> Type { Sigma(n: Nat, Slot(n) -> A) }
+
+pub def zGeneratedOpen[A: Type](C: CommRing(A), a: ZGenerators(A)) -> ZOpen(C) {
+    zJoin(C, Slot(fst(a)), fn i => zBasic(C, snd(a)(i)))
+}
+
+pub def ZSameOpen[A: Type](C: CommRing(A), a: ZGenerators(A), b: ZGenerators(A)) -> Type {
+    let F = zGeneratedOpen(C)
+    Prod(BelowOpen(C, F(a), F(b)), BelowOpen(C, F(b), F(a)))
+}
+
+pub def ZLattice[A: Type](C: CommRing(A)) -> Type {
+    Quotient(ZGenerators(A), ZSameOpen(C))
+}
+
+pub def zLatticeSet[A: Type](C: CommRing(A)) -> IsSet(ZLattice(C)) {
+    quotientSet(ZGenerators(A), ZSameOpen(C))
+}
+
+pub def zFromList[A: Type](C: CommRing(A), a: ZGenerators(A)) -> ZLattice(C) {
+    classOf(ZGenerators(A), ZSameOpen(C), a)
+}
+
+pub def zRealize[A: Type](C: CommRing(A)) -> ZLattice(C) -> ZOpen(C) {
+    let F = zGeneratedOpen(C)
+    quotRec.{1}[ZGenerators(A), ZOpen(C)](ZSameOpen(C), zSet(C), F,
+        fn a => fn b => fn e => zExt(C, F(a), F(b), fst(e), snd(e)))
+}
+
+pub opaque zRealizeCompact[A: Type](C: CommRing(A), a: ZLattice(C)) -> IsZCompact(C, zRealize(C, a)) {
+    quotProp.{1}[ZGenerators(A)](ZSameOpen(C), fn b => IsZCompact(C, zRealize(C, b)),
+        fn b => zCompactProp(C, zRealize(C, b)), fn b =>
+            zCompactJoin(C, fst(b), fn i => zBasic(C, snd(b)(i)), fn i => zCompact(C, snd(b)(i))), a)
+}
+
+pub opaque zLatticeExt[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C),
+    h: BelowOpen(C, zRealize(C, a), zRealize(C, b)), k: BelowOpen(C, zRealize(C, b), zRealize(C, a))) ->
+    Path(ZLattice(C), a, b) {
+    let F = zRealize(C)
+    let P = fn (x: ZLattice(C)) => fn (y: ZLattice(C)) =>
+        BelowOpen(C, F(x), F(y)) -> BelowOpen(C, F(y), F(x)) -> Path(ZLattice(C), x, y)
+    let s: (x: ZLattice(C)) -> (y: ZLattice(C)) -> IsProp(P(x, y)) = fn x => fn y => fn f => fn g =>
+        path t => fn u => fn v => zLatticeSet(C, x, y, f(u, v), g(u, v), t)
+    let G = ZGenerators(A)
+    let r = ZSameOpen(C)
+    quotProp[G](r, fn x => P(x, b), fn x => s(x, b), fn x => quotProp[G](r, P(zFromList(C, x)), s(zFromList(C, x)),
+        fn y => fn u => fn v => relate(G, r, x, y, (u, v)), b), a, h, k)
+}
+
+pub opaque zRealizeInjective[A: Type](C: CommRing(A), a: ZLattice(C), b: ZLattice(C),
+    p: Path(ZOpen(C), zRealize(C, a), zRealize(C, b))) -> Path(ZLattice(C), a, b) {
+    zLatticeExt(C, a, b, fn x => fn h => transport(path i => fst(p(i))(x), h),
+        fn x => fn h => transport(path i => fst(p(~i))(x), h))
+}
+
+pub def ZCode[A: Type](C: CommRing(A), U: ZOpen(C)) -> Type1 {
+    Sigma(a: ZLattice(C), Path(ZOpen(C), zRealize(C, a), U))
+}
+
+pub opaque zCodeProp[A: Type](C: CommRing(A), U: ZOpen(C)) -> IsProp(ZCode(C, U)) {
+    fiberProp.{0, 1}[ZLattice(C), ZOpen(C)](zRealize(C), zSet(C), zRealizeInjective(C), U)
+}
+
+// The class and its interpretation are unique. This permits the
+// elimination of mere finite presentability without choosing a list.
+pub opaque zEncode[A: Type](C: CommRing(A), U: ZOpen(C), c: IsZCompact(C, U)) -> ZCode(C, U) {
+    truncRec.{1}[ZPresentation(C, U), ZCode(C, U)](
+        fn p => (zFromList(C, (fst(p), fst(snd(p)))), zPresented(C, U, p)), zCodeProp(C, U), zCompactPresentation(C, U, c))
+}
+
+pub def zLatticeEquiv[A: Type](C: CommRing(A)) -> Equiv(ZLattice(C), Sigma(U: ZOpen(C), IsZCompact(C, U))) {
+    let K = Sigma(U: ZOpen(C), IsZCompact(C, U))
+    let f: ZLattice(C) -> K = fn a => (zRealize(C, a), zRealizeCompact(C, a))
+    let g = fn (x: K) => zEncode(C, fst(x), snd(x))
+    equiv.{0, 1}[ZLattice(C), K](f, fn x => fst(g(x)),
+        fn a => path i => fst(zCodeProp(C, zRealize(C, a), g(f(a)), (a, refl), i)),
+        fn x => subtypePath.{1, 1}[ZOpen(C)](IsZCompact(C), zCompactProp(C), f(fst(g(x))), x, snd(g(x))))
+}

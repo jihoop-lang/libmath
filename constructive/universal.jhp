@@ -1,0 +1,80 @@
+import "../algebra/distributive.jhp" { BoundedDistributive, latticeJoin, latticeMeet, latticeSet, latticeTop }
+import "../algebra/latticemap.jhp" {
+    LatticeHom, LatticeMapLaws, PreservesJoins, latticeMapProp, meetOfJoin, meetSwapped
+}
+import "../algebra/ring.jhp" { CommRing, ringOne, times }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "lattice.jhp" { ZLattice }
+import "latticeops.jhp" { zD, zInf, zLattice, zLatticeInduction }
+import "support.jhp" { SupportLaws, zDSupport }
+import "supportlift.jhp" { zLift, zLiftD, zLiftSup }
+
+// Two join maps agreeing on principal opens agree everywhere.
+pub opaque zJoinMapExt.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L),
+    f: ZLattice(C) -> L, g: ZLattice(C) -> L,
+    p: PreservesJoins.{0, u}[ZLattice(C), L](zLattice(C), D, f),
+    q: PreservesJoins.{0, u}[ZLattice(C), L](zLattice(C), D, g),
+    a: (x: A) -> Path(L, f(zD(C, x)), g(zD(C, x)))) -> (t: ZLattice(C)) -> Path(L, f(t), g(t)) {
+    zLatticeInduction.{u}(C, fn t => Path(L, f(t), g(t)), fn t => latticeSet(D, f(t), g(t)), a,
+        fn n => fn r => fn h => path i => hcomp(L, latticeJoin(D, n, fn j => h(j, i)), k => {
+            i = i0 => p(n, r, ~k)
+            i = i1 => q(n, r, ~k)
+        }))
+}
+
+pub opaque zLiftInf.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d), a: ZLattice(C), b: ZLattice(C)) -> {
+    let f = zLift.{u}[A, L](C, D, d, h)
+    Path(L, f(zInf(C, a, b)), latticeMeet(D, f(a), f(b)))
+} {
+    let X = ZLattice(C)
+    let f = zLift.{u}[A, L](C, D, d, h)
+    let g = zD(C)
+    let m = latticeMeet(D)
+    let e = zLiftD.{u}[A, L](C, D, d, h)
+    let P = fn (u: X) => fn (v: X) => Path(L, f(zInf(C, u, v)), m(f(u), f(v)))
+    let gen: (x: A) -> (y: A) -> P(g(x), g(y)) = fn x => fn y => {
+        let z = times(fst(C), x, y)
+        let r = concat(e(z), m(d(x), d(y)), fst(snd(snd(h)))(x, y))
+        path i => hcomp(L, r(i), k => {
+            i = i0 => f(fst(snd(snd(zDSupport(C))))(x, y, k))
+            i = i1 => m(e(x, ~k), e(y, ~k))
+        })
+    }
+    let step = fn (v: X) => fn (p: (x: A) -> P(g(x), v)) => zLatticeInduction.{u}(C, fn u => P(u, v),
+        fn u => latticeSet(D, f(zInf(C, u, v)), m(f(u), f(v))), p,
+        fn n => fn s => meetOfJoin.{0, u}[X, L](zLattice(C), D, f, zLiftSup.{u}[A, L](C, D, d, h), n, s, v))
+    step(b, fn x => meetSwapped.{0, u}[X, L](zLattice(C), D, f, g(x), b, step(g(x), fn y => gen(y, x), b)), a)
+}
+
+pub def zLiftHom.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d)) -> LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D) {
+    let e = zLiftD.{u}[A, L](C, D, d, h, ringOne(fst(C)));
+    (zLift.{u}[A, L](C, D, d, h), (concat(e, latticeTop(D), fst(snd(h))),
+        (zLiftInf.{u}[A, L](C, D, d, h), zLiftSup.{u}[A, L](C, D, d, h))))
+}
+
+pub def ZExtension.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L) -> Type.{u} {
+    Sigma(f: LatticeHom.{0, u}[ZLattice(C), L](zLattice(C), D), (x: A) -> Path(L, fst(f)(zD(C, x)), d(x)))
+}
+
+pub opaque zLatticeUniversal.{u}[A: Type, L: Type.{u}](C: CommRing(A), D: BoundedDistributive(L), d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d)) -> IsContr(ZExtension.{u}[A, L](C, D, d)) {
+    let X = ZLattice(C)
+    let Y = LatticeHom.{0, u}[X, L](zLattice(C), D)
+    let P = fn (f: Y) => (x: A) -> Path(L, fst(f)(zD(C, x)), d(x))
+    let s: (f: Y) -> IsProp(P(f)) = fn f => fn a => fn b => path i => fn x =>
+        latticeSet(D, fst(f)(zD(C, x)), d(x), a(x), b(x), i)
+    let r = zLiftHom.{u}[A, L](C, D, d, h)
+    let t: ZExtension.{u}[A, L](C, D, d) = (r, zLiftD.{u}[A, L](C, D, d, h));
+    (t, fn w => {
+        let f = fst(w)
+        let p = zJoinMapExt.{u}[A, L](C, D, fst(r), fst(f), snd(snd(snd(r))), snd(snd(snd(f))),
+            fn x => concat(snd(t)(x), fst(f)(zD(C, x)), path i => snd(w)(x, ~i)))
+        subtypePath.{u, u}[Y](P, s, t, w, subtypePath.{u, u}[X -> L](LatticeMapLaws.{0, u}[X, L](zLattice(C), D),
+            latticeMapProp.{0, u}[X, L](zLattice(C), D), r, f, path i => fn a => p(a, i)))
+    })
+}

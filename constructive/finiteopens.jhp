@@ -1,0 +1,108 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, plusNat, suc, zero }
+import "../data/slotjoin.jhp" { joinSlots }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "basis.jhp" { zBasic, zBasicLeast, zGenerator, zIntoJoin, zJoin, zJoinLeast }
+import "compact.jhp" { Subcover, zCompact, zEnlarge, zSubjoin }
+import "opens.jhp" { BelowOpen, ZOpen, zExt, zTrans }
+
+// Compactness quantifies over all small covers. Finite presentation
+// only uses small types for the generators and the two inclusions.
+pub def IsZCompact[A: Type](C: CommRing(A), U: ZOpen(C)) -> Type1 {
+    (J: Type) -> (V: J -> ZOpen(C)) -> BelowOpen(C, U, zJoin(C, J, V)) -> Trunc(Subcover(C, U, J, V))
+}
+
+pub opaque zCompactProp[A: Type](C: CommRing(A), U: ZOpen(C)) -> IsProp(IsZCompact(C, U)) {
+    fn p => fn q => path i => fn J => fn V => fn h => truncIsProp(Subcover(C, U, J, V), p(J, V, h), q(J, V, h), i)
+}
+
+pub def ZPresentation[A: Type](C: CommRing(A), U: ZOpen(C)) -> Type {
+    Sigma(n: Nat, Sigma(a: Slot(n) -> A, Sigma(d: (i: Slot(n)) -> fst(U)(a(i)),
+        BelowOpen(C, U, zJoin(C, Slot(n), fn i => zBasic(C, a(i)))))))
+}
+
+pub opaque zPresented[A: Type](C: CommRing(A), U: ZOpen(C), p: ZPresentation(C, U)) ->
+    Path(ZOpen(C), zJoin(C, Slot(fst(p)), fn i => zBasic(C, fst(snd(p))(i))), U) {
+    let n = fst(p)
+    let a = fst(snd(p))
+    let F = fn (i: Slot(n)) => zBasic(C, a(i))
+    zExt(C, zJoin(C, Slot(n), F), U,
+        zJoinLeast(C, Slot(n), F, U, fn i => zBasicLeast(C, a(i), U, fst(snd(snd(p)))(i))), snd(snd(snd(p))))
+}
+
+pub opaque zCompactPresentation[A: Type](C: CommRing(A), U: ZOpen(C), h: IsZCompact(C, U)) ->
+    Trunc(ZPresentation(C, U)) {
+    let J = Sigma(x: A, fst(U)(x))
+    let F = fn (w: J) => zBasic(C, fst(w))
+    let t = h(J, F, fn x => fn p => zIntoJoin(C, J, F, (x, p), x, zGenerator(C, x)))
+    let B = ZPresentation(C, U)
+    truncRec[Subcover(C, U, J, F), Trunc(B)](fn w => {
+        let u = fst(snd(w))
+        inc(B, (fst(w), (fn i => fst(u(i)), (fn i => snd(u(i)), snd(snd(w))))))
+    }, truncIsProp(B), t)
+}
+
+// Merge two finite subcovers, retaining the inclusions into their
+// common enlargement. Repeated indices are harmless.
+opaque mergeCovers[A: Type](C: CommRing(A), J: Type, V: J -> ZOpen(C), n: Nat, F: Slot(suc(n)) -> ZOpen(C),
+    a: Subcover(C, F(firstSlot(Slot(n))), J, V),
+    b: Subcover(C, zJoin(C, Slot(n), fn i => F(laterSlot(Slot(n), i))), J, V)) ->
+    Subcover(C, zJoin(C, Slot(suc(n)), F), J, V) {
+    let m = fst(a)
+    let k = fst(b)
+    let u = fst(snd(a))
+    let v = fst(snd(b))
+    let t = joinSlots[J](m, k, v, u)
+    let w = fst(t)
+    let s = plusNat(m, k)
+    let H = zSubjoin(C, J, V)
+    let G = fn (i: Slot(n)) => F(laterSlot(Slot(n), i))
+    let l = zEnlarge(C, J, V, m, u, s, w, fst(snd(t)))
+    let r = zEnlarge(C, J, V, k, v, s, w, snd(snd(t)));
+    (s, (w, zJoinLeast(C, Slot(suc(n)), F, H(s, w), fn i => match i {
+        firstSlot => zTrans(C, F(firstSlot(Slot(n))), H(m, u), H(s, w), snd(snd(a)), l)
+        laterSlot(j) => fn x => fn p => r(x, snd(snd(b))(x, zIntoJoin(C, Slot(n), G, j, x, p)))
+    })))
+}
+
+pub def zCompactJoin[A: Type](C: CommRing(A), n: Nat) -> (F: Slot(n) -> ZOpen(C)) ->
+    ((i: Slot(n)) -> IsZCompact(C, F(i))) -> IsZCompact(C, zJoin(C, Slot(n), F)) {
+    match n {
+        zero => fn F => fn c => fn J => fn V => fn h => {
+            let u: Slot(zero) -> J = fn i => match i {}
+            inc(Subcover(C, zJoin(C, Slot(zero), F), J, V),
+                (zero, (u, zJoinLeast(C, Slot(zero), F, zSubjoin(C, J, V, zero, u), fn i => match i {}))))
+        }
+        suc(k) with (ih) => fn F => fn c => fn J => fn V => fn h => {
+            let i = firstSlot(Slot(k))
+            let G = fn (j: Slot(k)) => F(laterSlot(Slot(k), j))
+            let U = zJoin(C, Slot(suc(k)), F)
+            let T = zJoin(C, Slot(k), G)
+            let B = Subcover(C, U, J, V)
+            let p = truncIsProp(B)
+            let d = fn (j: Slot(suc(k))) => zTrans(C, F(j), U, zJoin(C, J, V), zIntoJoin(C, Slot(suc(k)), F, j), h)
+            let b = ih(G, fn j => c(laterSlot(Slot(k), j)), J, V,
+                zJoinLeast(C, Slot(k), G, zJoin(C, J, V), fn j => d(laterSlot(Slot(k), j))))
+            truncRec[Subcover(C, F(i), J, V), Trunc(B)](fn x =>
+                truncRec[Subcover(C, T, J, V), Trunc(B)](fn y => inc(B, mergeCovers(C, J, V, k, F, x, y)), p, b),
+                p, c(i, J, V, d(i)))
+        }
+    }
+}
+
+pub def zCompactCriterion[A: Type](C: CommRing(A), U: ZOpen(C)) ->
+    Equiv(IsZCompact(C, U), Trunc(ZPresentation(C, U))) {
+    let B = ZPresentation(C, U)
+    let a = zCompactPresentation(C, U)
+    let b = truncRec.{1}[B, IsZCompact(C, U)](fn p => {
+        let n = fst(p)
+        let f = fst(snd(p))
+        transport(path i => IsZCompact(C, zPresented(C, U, p, i)),
+            zCompactJoin(C, n, fn i => zBasic(C, f(i)), fn i => zCompact(C, f(i))))
+    }, zCompactProp(C, U))
+    equiv.{1, 0}[IsZCompact(C, U), Trunc(B)](a, b, fn p => zCompactProp(C, U, b(a(p)), p),
+        fn t => truncIsProp(B, a(b(t)), t))
+}

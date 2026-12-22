@@ -42,6 +42,41 @@ $A[1/g]$에서 $f$가 가역이라는 조건을 동일시합니다. 이로부터
 기존 구조층의 제한과 비교합니다. 역방향인 `zReflectCover`는
 `RadicalDetection(C)`를 명시적으로 받습니다.
 
+### 준콤팩트 열린집합의 작은 격자
+
+[zCompactCriterion](../../constructive/finiteopens.jhp)은 열린집합이
+준콤팩트일 필요충분조건이 유한 개 기본 열린집합의 합집합으로 표현되는
+것임을 보입니다. 덮개의 지표는 임의의 작은 타입입니다. 유한 표현의
+존재는 명제적 절단으로 충분합니다.
+
+[ZLattice](../../constructive/lattice.jhp)는 작은 집합입니다. 환 원소들의
+목록은 각각에 대응하는 $D(f)$들의 합집합을 나타냅니다. 두 합집합이
+서로를 덮으면 두 목록을 동일시합니다. 목록을 몰라도 그 동치류는 유일하므로
+`zLatticeEquiv`는 선택 원리 없이 이 집합을 준콤팩트 열린집합의 부분타입과
+동일시합니다. [유한 합집합과 교집합, 분배법칙](../../constructive/latticeops.jhp)으로
+유계 분배격자를 이룹니다. 빈 목록은 최소 원소를 나타냅니다.
+[zLatticePull](../../constructive/latticepull.jhp)은 역상과 일치하며
+생성원 `zD(C, f)`를 $h(f)$에 해당하는 생성원으로 보냅니다.
+
+순서 관계가 작은 유계 분배격자 $L$에 대해
+[지지 함수](../../constructive/support.jhp) $d:A\to L$은 다음을 만족합니다.
+
+$$
+d(0)=\bot,\quad d(1)=\top,\quad
+d(fg)=d(f)\wedge d(g),\quad d(f+g)\le d(f)\vee d(g).
+$$
+
+각 술어 $d(f)\le t$는 근기 아이디얼입니다. 따라서 목록에 적힌 값들의
+상한은 그 동치류로 결정됩니다.
+[zLatticeUniversal](../../constructive/universal.jhp)은 $d$를 확장하는 격자
+준동형이 유일하게 존재함을 증명합니다. [zClassify](../../constructive/classify.jhp)는
+양방향 동치를 줍니다. 작은 명제들을 함의로 정렬한 격자를 $L$로 택하면
+[격자의 점](../../constructive/latticepoints.jhp)이 기존 소필터와 일치합니다.
+점으로 모든 덮개를 판정할 수 있는지는 별개의 문제입니다.
+
+`jbuild test imports/zariskilattice`로 이 대응과 모든 지지 함수가 $ε$을
+최소 원소로 보낸다는 예제를 확인하세요.
+
 ## 거듭제곱이 아이디얼에 들어가는 조건
 
 점 $p$는 분모로 쓸 수 있는 원소들을 소필터로 기록합니다.

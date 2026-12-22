@@ -44,6 +44,43 @@ of prime filters, and `zRestrictAtPoints` compares the restriction of
 fractions with the structure sheaf. The reverse cover comparison
 `zReflectCover` takes `RadicalDetection(C)` as an explicit argument.
 
+### The small lattice of compact opens
+
+[zCompactCriterion](../constructive/finiteopens.jhp) says that an open is
+quasi-compact exactly when it can be written as a finite join of basic
+opens. A cover may have any small index type. Finite presentations
+need only exist up to propositional truncation.
+
+[ZLattice](../constructive/lattice.jhp) is a small set. A list of ring
+elements represents the union of the corresponding $D(f)$. Two lists
+are identified when each union covers the other. The class is unique
+even when the list is unknown, so `zLatticeEquiv` identifies this set
+with the subtype of quasi-compact opens without a choice principle.
+[Finite joins, meets and distributivity](../constructive/latticeops.jhp)
+make it a bounded distributive lattice. The empty list represents the
+bottom. [zLatticePull](../constructive/latticepull.jhp) agrees with inverse
+image and sends the generator `zD(C, f)` to the generator for $h(f)$.
+
+Given a bounded distributive lattice $L$ with small order, a
+[support](../constructive/support.jhp) $d:A\to L$ satisfies
+
+$$
+d(0)=\bot,\quad d(1)=\top,\quad
+d(fg)=d(f)\wedge d(g),\quad d(f+g)\le d(f)\vee d(g).
+$$
+
+Each predicate $d(f)\le t$ is a radical ideal. Hence the join of
+the values on a list depends only on its class.
+[zLatticeUniversal](../constructive/universal.jhp) proves that exactly
+one lattice homomorphism extends $d$. [zClassify](../constructive/classify.jhp)
+gives the equivalence in both directions. Taking small propositions
+ordered by implication as $L$ identifies [lattice points](../constructive/latticepoints.jhp)
+with the existing prime filters. This classification leaves open the
+separate question of whether points detect every cover.
+
+Run `jbuild test imports/zariskilattice` to check the comparison,
+including the fact that every support sends $ε$ to the bottom.
+
 ## Detecting a power
 
 Recall that a point $p$ records possible denominators. Thus $p\in D(f)$
