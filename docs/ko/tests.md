@@ -109,6 +109,8 @@ jbuild test agda
 기본군과 곱, 2차원 구면, 두 생성자 위의 자유군, 푸시아웃으로 만든 8자 공간과 그
 보편 덮개 및 아벨화, 원소가 두 개인 체,
 [두 점의 스펙트럼과 줄기](geometry.md#독립-검증),
+[점에 의존하지 않는 콤팩트성](../../tests/CheckZariski.agda),
+[정규화한 사슬의 국소화와 1차 예제](../../tests/CheckLocalization.agda),
 [켈러 미분의 보편 성질](../../tests/CheckDifferential.agda),
 [정규화한 바 구성과 이동한 가군](derived.md#검사와-계산), 요네다 보조정리와
 충실충만성, 클라이슬리 합성, Writer 모나드, [기수 동등성, 가산 집합의 전단사와

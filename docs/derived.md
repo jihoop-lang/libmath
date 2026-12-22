@@ -372,21 +372,21 @@ and [simplexAction](../derived/simplexaction.jhp) proves
 $[bx]=\tau_n(b)\cdot[x]$. In particular a denominator can vary across
 the simplex.
 
-The proof [clamps each cut](../derived/clamp.jhp) of a simplex operator
-at a parameter $u$ by taking its minimum with $u$. As $u$ runs from
+The proof [takes the minimum](../derived/clamp.jhp) of each cut of a
+simplex operator and a parameter $u$. As $u$ runs from
 the least to the greatest cut, this joins the constant low vertex to
 the original simplex. Multiplication by the corresponding degeneracies
 of $x$ gives a [normalized prism](../derived/scalarboundary.jhp) whose
 last face is $bx$ minus the constant vertex times $x$.
 
-In $A\oplus M[1]$ any edge with scalar component $a$ acts by $x\mapsto ax$
-on $\pi_1=M$. Run [the unit edge test](../tests/simplexaction.jhp) with
-`jbuild test imports/simplexaction`. The module coordinate is arbitrary.
+In $A\oplus M[1]$ any edge with scalar component $a$ acts on $\pi_1=M$
+by $x\mapsto ax$. For $a=1$ the [unit edge test](../tests/simplexaction.jhp)
+leaves the module coordinate arbitrary. Run `jbuild test imports/simplexaction`.
 
 ### Localizing every homotopy module
 
-Let $a$ be any vertex of a simplicial commutative ring $S$, and $T$
-its degreewise localization at the constant simplices of $a$. For every
+In a simplicial commutative ring $S$, choose any vertex $a$.
+Inverting the constant simplices of $a$ degreewise gives $T$. For every
 $n$, including zero, [piLocalization](../derived/locpi.jhp) gives the
 following isomorphism of $\pi_0(S)[1/[a]]$-modules.
 
@@ -417,17 +417,16 @@ per-declaration limit.
 ### Varying the denominators
 
 Let $D_n\subseteq S_n$ be multiplicative sets stable under every simplex
-operator. Put $T_n=S_n[D_n^{-1}]$, let $i$ be the canonical map and take
-$U$ to be the image of $D_0$ in $A=\pi_0(S)$. One may also supply
+operator. Put $T_n=S_n[D_n^{-1}]$ and let $i$ be the canonical map.
+Write the image of $D_0$ in $A=\pi_0(S)$ as $U$. One may also supply
 [a presentation of this image](../derived/componentden.jhp).
 For any $n$, [localizedPiFractions](../derived/localizedpi.jhp) proves
 
 * each $u\in U$ maps to a unit in $\pi_0(T)$,
-* for any $y\in\pi_n(T)$ there merely exist $u\in U$ and $x\in\pi_n(S)$
-  with $i(u)y=i(x)$,
-* if $i(x)=i(x')$ then there merely exists $u\in U$ with $ux=ux'$.
+* each $y\in\pi_n(T)$ satisfies $i(u)y=i(x)$ for some $u\in U$ and $x\in\pi_n(S)$,
+* if $i(x)=i(x')$ then $ux=ux'$ for some $u\in U$.
 
-Here “merely” means propositional truncation. Each face of a numerator
+Existence here is propositionally truncated. Each face of a numerator
 can require a different denominator. The
 [degeneracy sections](../derived/facesection.jhp) lift them to a common
 degree. Their product [clears the faces](../derived/denfaces.jhp).
@@ -436,7 +435,7 @@ denominator enters the boundary equation. Multiplication by one more
 degeneracy clears that equation while preserving normalization.
 
 Run `jbuild test imports/piden` for [the general image and the simplicial
-stalk](../tests/piden.jhp) at any given prime filter of $A$.
+stalk](../tests/piden.jhp) at any given prime filter of the component ring.
 
 The three tests form a `PiDenFractions` witness. With this witness,
 [piDenRingEquiv](../derived/pidenring.jhp) and
@@ -451,9 +450,9 @@ The module on the right uses the first isomorphism for its scalar action.
 `piDenRingAt` computes the image of $a/1$. The second projection of
 `piDenComparison` sends $1\otimes x$ to $\pi_n(i)(x)$.
 [piDenBaseChange](../derived/pidenextension.jhp) states the universal
-property over $\pi_0(T)$ itself. In particular, the same proof gives the
-homotopy of [the simplicial stalk](../derived/stalkpi.jhp) at $p$ by
-taking $U$ to be its prime filter.
+property over $\pi_0(T)$ itself. Taking $U$ to be the prime filter of
+a point $p$ gives the homotopy of [the simplicial stalk](../derived/stalkpi.jhp)
+there.
 
 Run `jbuild test imports/pideniso imports/pistalkiso` for the
 [comparison](../tests/pideniso.jhp) and its [stalk instance](../tests/pistalkiso.jhp).
@@ -469,8 +468,8 @@ $$
 Here $\tau_m$ sends a simplex to its component. This is the
 [preimage](../derived/preimageden.jhp) of the
 [saturation of the powers of $f$](../constructive/saturation.jhp).
-Membership gives a truncated witness that $\tau_m b$ divides some
-$f^k$. It requires neither a chosen exponent nor a prime ideal.
+Membership of $b$ gives a truncated witness that some $f^k$ is a
+multiple of $\tau_m b$. It requires neither a chosen exponent nor a prime ideal.
 
 [basicSimplicial](../derived/basiclocal.jhp) localizes at these sets.
 Each simplex operator acts on a fraction by acting on its two entries.
@@ -489,14 +488,15 @@ reflexivity. Run `jbuild test imports/basicsections`.
 
 ### Restricting homotopy modules
 
-For every $f\in\pi_0(S)$ one may use the [tensor presentation](geometry.md#restriction-between-presentations)
-of $\pi_n(S)$ on $D(f)$. This defines restriction maps without
+For every $f\in\pi_0(S)$, sections on $D(f)$ can be described using the
+[tensor presentation](geometry.md#restriction-between-presentations)
+of $\pi_n(S)$. This defines restriction maps without
 choosing representatives of all components. Given a vertex $a$
 and a degreewise localization $S\to T$ as above,
-[piChart](../derived/locchart.jhp) uses $\pi_n(T)$ itself on $D([a])$.
+[piChart](../derived/locchart.jhp) takes the sections on $D([a])$ to be $\pi_n(T)$ itself.
 Its comparison with the tensor presentation is natural under restriction.
 
-When $D(b)\subseteq D(a)$ holds in the **vertex ring** $S_0$,
+In the **vertex ring** $S_0$, suppose $D(b)\subseteq D(a)$. Then
 [vertexRestrict](../derived/locrestrict.jhp) constructs a strict
 simplicial map $S[1/a]\to S[1/b]$ and proves the identity and composition
 laws. The inclusion [passes to components](../derived/vertexopen.jhp).
@@ -512,29 +512,29 @@ localizations and their strict restriction. Run `jbuild test imports/pichart`
 with the registered combined budget of 48 million.
 
 The [sheaf condition on the basis](geometry.md#the-sheaf-condition-on-the-basis)
-now applies to $M=\pi_n(S)$ for every $n$. The [checked client](../tests/pisheaf.jhp)
+now applies for every $n$ with $M=\pi_n(S)$. The [checked client](../tests/pisheaf.jhp)
 uses `tensorSheaf` at `piModule` to construct this quasi-coherent sheaf.
 Together with `piChart` this describes the values at all specified
 principal localizations. Run `jbuild test imports/pisheaf`. Descent for
 the entire simplicial ring requires further homotopy coherence.
 
-For a cover by $D([a_i])$ with specified localizations $S\to T_i$,
-`recoverPi` in the same client recovers a unique $x\in\pi_n(S)$
-from matching $y_i\in\pi_n(T_i)$. Its conclusion uses the original
+Suppose localizations $S\to T_i$ are given and the $D([a_i])$ form
+a cover. From matching $y_i\in\pi_n(T_i)$, `recoverPi` in the same client
+recovers a unique $x\in\pi_n(S)$. Its conclusion uses the original
 maps on homotopy groups. The overlap comparisons take place in
 the tensor charts at $[a_i][a_j]$.
 
 ### The homotopy sheaves on the Zariski frame
 
-Put $T_f=$ `basicSimplicial(S,f)` and $B_f=\pi_0(T_f)$. The map
+Let $T_f$ denote `basicSimplicial(S,f)` and set $B_f=\pi_0(T_f)$. The map
 $A\to B_f$ exhibits $B_f$ as $A[1/f]$. The
 [ring comparison](../derived/piopenring.jhp) sends $a/1$ to the
 image of $a$. For every $D(g)\subseteq D(f)$ its
 [naturality](../derived/piopennatural.jhp) identifies $\pi_0$ of the
 simplicial restriction with the usual restriction of functions.
 
-For each $n$, use $\pi_n(T_f)$ on $D(f)$, with the maps $\pi_n(r)$
-induced by the simplicial restrictions $r$. The
+For each $n$, assign to $D(f)$ the module $\pi_n(T_f)$. Each simplicial
+restriction $r$ induces the map $\pi_n(r)$. The
 [basis sheaf theorem](../derived/piopensheaf.jhp) gives unique gluing
 for every small basic cover. On an arbitrary open $U$,
 [piSections](../derived/pisections.jhp) takes compatible values on
@@ -902,3 +902,12 @@ vanishing in all degrees ≥ 2 and computes the two idempotent actions
 on the degree-one quotient. Run
 [`jbuild test agda`](tests.md#independent-mathematical-checks)
 for these calculations.
+
+[CheckLocalization.agda](../tests/CheckLocalization.agda) checks the
+normalized lifting argument from the two degreewise fraction tests
+and a splitting on denominators for each face. It first clears the
+finite family of zero faces, then treats the last boundary equation
+separately. For a product of two shifted modules over the two-element
+field it computes the degree-one quotient. Inverting $(1,0)$ retains
+the first class and kills the second. The check also proves that a
+lift for the second class cannot use denominator $1$.

@@ -102,12 +102,12 @@ is the tensor product $A[1/f]\otimes_A M$. Write $i$ for the linear map
 `awayLinear`. The following results in [moduleaway.jhp](../algebra/moduleaway.jhp)
 hold without any regularity condition on $f$.
 
-* `awayModuleClears` proves that each $y$ admits $f^n y=i(x)$.
+* `awayModuleClears` proves that each $y$ satisfies $f^n y=i(x)$ for some $n,x$.
 * `awayModuleReflects` and `awayModuleRelate` identify $i(x)=i(x')$
   with mere existence of $n$ such that $f^n x=f^n x'$.
 
-To prove reflection, send $x$ to $(0,x)$ in the localization of the
-square-zero extension $A\oplus M$ at $(f,0)$ and use the equality
+To prove reflection, localize the square-zero extension $A\oplus M$
+at $(f,0)$. Send $x$ to the image of $(0,x)$ and use the equality
 criterion for ring fractions. For another $A[1/f]$-module with a
 linear map from $M$, these same two tests suffice to obtain the
 linear isomorphism `moduleAwayIso`. Its forward map evaluates pure
@@ -115,19 +115,21 @@ tensors by computation. Run `jbuild test imports/moduleaway`.
 
 The same argument works for a [multiplicative set](../algebra/moduleden.jhp)
 $S$ of denominators. Let $h:A\to B$ invert $S$, and suppose every element
-of $B$ can be written as $h(a)/h(t)$ with $h(t)$ a unit. For a $B$-module
+of $B$ has an invertible denominator $h(t)$ giving a representation
+$h(a)/h(t)$. For a $B$-module
 $N$ and an $A$-linear map $i:M\to N$, check two conditions.
 
-* `ClearsDen` asks for $s\in S$ and $x\in M$ with $sy=i(x)$ for each $y\in N$.
-* `ReflectsDen` asks for $s\in S$ with $sx=sx'$ whenever $i(x)=i(x')$.
+* For every $y\in N$, `ClearsDen` requires $sy=i(x)$ for some $s\in S$ and $x\in M$.
+* If $i(x)=i(x')$, `ReflectsDen` requires $sx=sx'$ for some $s\in S$.
 
 Both witnesses are propositionally truncated.
 [denScalarExtension](../algebra/denscalars.jhp) proves that $i$ then
-exhibits $N$ as $B\otimes_A M$. Given a linear map $l:M\to P$ to another
-$B$-module, the value $z$ at $y$ is [uniquely determined](../algebra/denvalue.jhp)
-by $sz=l(x)$ for every representation $sy=i(x)$. The
+exhibits $N$ as $B\otimes_A M$. Given another $B$-module $P$ and a
+linear map $l:M\to P$, the extension at $y$ is the
+[unique value](../algebra/denvalue.jhp) $z$ such that each representation
+$sy=i(x)$ gives $sz=l(x)$. The
 [chart construction](../constructive/basicchart.jhp) uses this directly
-with powers. Run `jbuild test imports/denmodule` for arbitrary $S$,
+with powers. Run `jbuild test imports/denmodule` for arbitrary denominators,
 including the case $0\in S$.
 
 ### Restriction between presentations
@@ -152,8 +154,8 @@ The tensor isomorphisms commute with restriction by
 
 [BasisSheaf](../constructive/basissheaf.jhp) asks for sets, functorial
 restrictions and a contractible type of gluings for every matching
-family. The index type is any small type. The cover of $D(f)$ by
-$D(g_i)$ consists of inclusions and the inequality
+family. The index type is any small type. For $D(g_i)$ to cover $D(f)$
+we require the inclusions and the inequality
 $D(f)\leq\bigvee_i D(g_i)$. Agreement is tested on $D(g_i g_j)$.
 
 * [localizedSheaf](../constructive/localizedsheaf.jhp) applies directly to
@@ -161,14 +163,14 @@ $D(f)\leq\bigvee_i D(g_i)$. Agreement is tested on $D(g_i g_j)$.
   generators forces both functor laws.
 * [zStructureSheaf](../constructive/structure.jhp) uses ordinary
   $A[1/f]$ with the ring maps `zRestrict`.
-* [tensorSheaf](../constructive/associated.jhp) uses
-  $A[1/f]\otimes_A M$ for any module $M$.
+* For any module $M$, [tensorSheaf](../constructive/associated.jhp)
+  uses $A[1/f]\otimes_A M$.
 * [chartDescent](../constructive/sheaf.jhp) even allows independent
   presentations of every member and every overlap.
 
 For uniqueness form the ideal of scalars equalizing two sections.
-For existence use the [ideal of scalars](../algebra/extensionideal.jhp)
-$a$ for which $(a y_i)_i$ has a common lift. On a finite subcover,
+For existence ask when $(a y_i)_i$ has a common lift. The scalars $a$
+with this property [form an ideal](../algebra/extensionideal.jhp). On a finite subcover,
 clearing denominators and [bounding the overlap exponents](../constructive/compatible.jhp)
 put each $g_i$ in the radical of this ideal. The covering inequality
 then gives a lift after multiplying by a power of $f$, which acts
@@ -182,9 +184,9 @@ and the empty cover of $D(\epsilon)$ in the dual numbers.
 
 For a cover of the entire affine, [globalChartDescent](../constructive/recovery.jhp)
 recovers the unique element of $M$ itself. [unitChart](../constructive/global.jhp)
-uses the identity on $M$ at $D(1)$. Applying the result to ordinary
-fractions gives `zGlobalDescent`, with $x\in A$ mapping to each
-specified fraction under the original $A\to A[1/g_i]$.
+uses the section on $D(1)$ to recover an element of $M$ by the identity.
+For ordinary fractions, `zGlobalDescent` uses the original maps
+$A\to A[1/g_i]$ to recover the unique $x\in A$ with the specified images.
 Run `jbuild test imports/globalcover`.
 
 ### Extending from the basis to every open
@@ -196,17 +198,17 @@ below $U$ whose join covers $U$. The overlap condition uses the meet
 of two opens. The section type and every inclusion remain small.
 
 [extendBasisSheaf](../constructive/extend.jhp) glues such families
-uniquely. To find the value on $D(f)$, use **all** basic opens inside
-$D(f)\wedge V_i$ for all members $V_i$ of the cover. Distributivity
-proves that they cover $D(f)$. This avoids choosing a refinement.
-Evaluation at $f$ gives the original section type on $D(f)$ and
+uniquely. To find the value on $D(f)$, take each member $V_i$ of the
+cover and use **all** basic opens inside $D(f)\wedge V_i$.
+Distributivity proves that they cover $D(f)$. This avoids choosing a refinement.
+On $D(f)$ evaluation at $f$ recovers the original section type and
 commutes with restriction. In the other direction,
 [restrictBasisSheaf and zReconstruct](../constructive/comparison.jhp)
 recover any sheaf on the frame, naturally in $U$. The empty family
 gives a contractible section type on the bottom open.
 
-* [zFunctionSheaf](../constructive/opensheaf.jhp) has sections
-  $A[1/f]$ on $D(f)$. [zGlobalFunctions](../constructive/coordinates.jhp)
+* [zFunctionSheaf](../constructive/opensheaf.jhp) assigns to
+  $D(f)$ the ring $A[1/f]$. [zGlobalFunctions](../constructive/coordinates.jhp)
   identifies the global sections with $A$.
 * [zModuleSheaf](../constructive/openmodule.jhp) accepts any family of
   module charts. With `tensorChart` it gives the associated sheaf of $M$.
@@ -220,8 +222,8 @@ computation of both global maps on basic opens.
 
 The [ring functor](../constructive/ringfunctor.jhp) is contravariant
 on opens. Its values are small commutative rings. Evaluation on a
-basic subopen is a ring homomorphism. At $D(f)$ it gives the ring
-isomorphism `zBasicRing` with $A[1/f]$. In the other direction
+basic subopen is a ring homomorphism. On $D(f)$, evaluation at $f$
+gives the ring isomorphism `zBasicRing` with $A[1/f]$. In the other direction
 [zGlobalRing](../constructive/functionring.jhp) sends $a\in A$ to
 the compatible family of fractions $a/1$.
 
@@ -250,12 +252,12 @@ generators and the universal property on sections.
 
 ### Pulling functions along ring maps
 
-For $h:A\to B$ and an open $U$ of $A$, let $V$ be the inverse image
+For $h:A\to B$ and a Zariski open of $A$ denoted by $U$, let $V$ be its inverse image
 `zPull(C, D, h, U)`. The ring map
 [zPullFunctions](../constructive/pullfunctions.jhp) takes a section on
-$U$ to a section on $V$. At each $D(h(f))$ with $D(f)\le U$, its
-value is given by [zBaseMap](../constructive/basechange.jhp),
-the homomorphism $A[1/f]\to B[1/h(f)]$ extending $h$.
+$U$ to a section on $V$. When $D(f)\le U$, the value on $D(h(f))$
+is given by [zBaseMap](../constructive/basechange.jhp), which extends
+$h$ to $A[1/f]\to B[1/h(f)]$.
 
 Why are these values enough? For any sheaf given on the basis of $B$,
 [zImageEquiv](../constructive/images.jhp) identifies sections on $V$
@@ -266,8 +268,8 @@ This works even if the refinement has no generator in the image of $h$.
 [zPullFunctionsNatural](../constructive/pullnaturality.jhp) proves
 compatibility with restriction. The identity and composition laws
 compare sections on the same open using the induced inclusions.
-For a [coordinate](../constructive/pullcoordinates.jhp) $a$, the result
-is the coordinate $h(a)$ on $V$. Run `jbuild test imports/zariskipull`
+The [coordinate](../constructive/pullcoordinates.jhp) $a$ pulls back to
+the section on $V$ given by $h(a)$. Run `jbuild test imports/zariskipull`
 to check these laws and the example $ε\mapsto 0$ on every open of the
 dual numbers.
 
@@ -638,3 +640,12 @@ and the two-point gluing calculation. The general scheme construction
 and the local regularity argument are checked in jihoop. Run
 [`jbuild test agda`](tests.md#independent-mathematical-checks) for
 the independent calculations.
+
+[CheckZariski.agda](../tests/CheckZariski.agda) gives a second proof
+of compactness of $D(f)$. It generates radical ideals by finite trees
+of addition, multiplication by a scalar and extraction of a square
+root. The leaves record precisely which members of the cover are used.
+Eliminating the truncation into the mere existence of a finite subcover
+avoids choosing a derivation. The same check proves the product law
+and distribution over small joins. In the Boolean function ring the
+two coordinate masks give a disjoint cover and neither alone suffices.

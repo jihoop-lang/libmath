@@ -1,8 +1,8 @@
 # Simplicial polynomial algebras
 
-For an $R$-algebra $A$, write $P(A)=R[U(A)]$, with one variable
-$[x]$ for every element of the underlying set. The standard polynomial
-resolution uses $P^{n+1}(A)$ in degree $n$. A simplicial input $A_\bullet$
+For an $R$-algebra $A$, give each element $x$ of the underlying set
+a variable $[x]$ and write $P(A)=R[U(A)]$. In degree $n$ the standard
+polynomial resolution uses $P^{n+1}(A)$. A simplicial input $A_\bullet$
 gives the diagonal $P^{n+1}(A_n)$. No enumeration or decidable equality
 on the variables is required.
 
@@ -14,8 +14,8 @@ ring $R$, then `freeDiagonal`. The result retains the base map. Use
 
 ## How the operators work
 
-The [tower](../resolution/tower.jhp) lists the $n+2$ stages from
-$P^{n+1}(A)$ down to $A$. Moving up one step sends $x$ to $[x]$.
+The [tower](../resolution/tower.jhp) runs from $P^{n+1}(A)$
+down to $A$ in $n+2$ stages. Moving up one step sends $x$ to $[x]$.
 This is a function of sets. The free algebra property extends any
 assignment to the variables uniquely to an algebra homomorphism.
 
@@ -49,7 +49,7 @@ simultaneously for every simplex operator.
 The section need not preserve zero. For a map $s$ of simplicial sets,
 [pointFunction](../derived/based.jhp) sends $x$ to $s(x)-s(0)$.
 To see why a pointed function $f$ [respects classes](../derived/basedpi.jhp),
-suppose $d_{n+1}z=y-x$ for a normalized chain $z$. Put $t=s_n x$,
+suppose a normalized chain $z$ satisfies $d_{n+1}z=y-x$. Put $t=s_n x$,
 using the last degeneracy. The early faces of $f(t+z)-f(t)$ vanish
 and the final face is $f(y)-f(x)$. This also works in degree zero.
 The [prism argument](../derived/homotopypi.jhp) subtracts the value
@@ -67,7 +67,7 @@ Run `jbuild test imports/freeweak` for [both forms of input](../tests/freeweak.j
 ## Strict pushouts
 
 [tensorDiagram](../tensor/diagram.jhp) assembles a choice of ring
-pushout in each degree of a simplicial span. The base may also vary
+pushout in each degree of a simplicial span $A\leftarrow R\to B$. The base may vary
 with the degree. [diagramPushout](../tensor/universal.jhp) proves its
 universal property for strict simplicial maps. [tensorHom](../tensor/change.jhp)
 acts on maps of spans. These results concern strict pushouts. Invariance

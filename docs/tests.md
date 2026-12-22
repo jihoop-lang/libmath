@@ -118,6 +118,8 @@ families, group univalence, fundamental groups and products, the
 2-sphere, the free group on two generators, the figure eight as a
 pushout, its universal cover and abelianization, the two-element
 field, [the two-point spectrum and its stalks](geometry.md#independent-check),
+[point-free compactness](../tests/CheckZariski.agda),
+[normalized localization and its degree-one example](../tests/CheckLocalization.agda),
 [the universal property of Kähler differentials](../tests/CheckDifferential.agda),
 [the normalized bar and shifted module](derived.md#checking-and-computation),
 the Yoneda lemma and full faithfulness, Kleisli composition,

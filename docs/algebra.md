@@ -345,7 +345,7 @@ and multiplication is AND. Passing `false` in place of `true` in
 ## Tensor products of commutative algebras
 
 For ring maps $R\to A$ and $R\to B$, [AlgebraTensor](../algebra/tensorring.jhp)
-is the scalar extension of the underlying $R$-module of $A$ to $B$.
+is obtained from $A$ by extending scalars from $R$ to $B$.
 The [module of linear maps](../algebra/hommodule.jhp) lets us
 [extend multiplication in both variables](../algebra/extendbilinear.jhp).
 The equation $(1\otimes a)(1\otimes a')=1\otimes(aa')$ computes on

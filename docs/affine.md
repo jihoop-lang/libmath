@@ -33,11 +33,11 @@ subcover returns a propositional truncation. Consequently the proof
 does not select a preferred list. Run `jbuild test imports/zariskiframe`
 for examples, including $D(ε)=\bot$ over the dual numbers.
 
-A ring map $A\to B$ sends $D(a)$ to $D(h(a))$ by inverse image.
+A ring map $h:A\to B$ sends $D(a)$ to $D(h(a))$ by inverse image.
 [zPull](../constructive/maps.jhp) preserves the top, binary meets and
 small joins, and respects identities and composition. On the basis,
 [zUnitCriterion](../constructive/restriction.jhp) identifies $D(g)\le D(f)$
-with invertibility of $f$ in $A[1/g]$. The resulting restriction
+with the condition that $A[1/g]$ makes $f$ invertible. The resulting restriction
 $A[1/f]\to A[1/g]$ preserves base elements and satisfies both presheaf
 laws. [zPointCover](../constructive/points.jhp) sends a cover to a cover
 of prime filters, and `zRestrictAtPoints` compares the restriction of
@@ -90,9 +90,9 @@ is `zPull`. This equivalence works for any presentation satisfying
 `IsAway`. It [preserves and reflects order](../constructive/inside.jhp),
 preserves meets and small joins, and sends $D(h(a))$ to $D(fa)$.
 
-To prove the inverse law, [zTesting](../constructive/detection.jhp) tests
-$a\in U$ by maps to small rings where $a$ is invertible and $U$ vanishes.
-All these rings must satisfy $1=0$. For the converse it suffices to
+For the inverse law, [zTesting](../constructive/detection.jhp) uses maps
+to small rings where $a$ is invertible and $U$ vanishes. Then $a\in U$
+holds exactly when every such ring satisfies $1=0$. For the converse it suffices to
 test $(A/U)[1/a]$. This argument works even if no points are known.
 
 For $D(g)\le D(f)$, [zRestrictAway](../constructive/nested.jhp) proves
@@ -100,7 +100,7 @@ that the restriction map itself is localization at $g/1$.
 For arbitrary $f,g$, `zOverlapRing` gives
 $A[1/f][1/(g/1)]\cong A[1/(fg)]$. Its map agrees with restriction
 on every fraction from $A[1/f]$. Run `jbuild test imports/zariskiprincipal`
-to check these formulas, including the empty and unit charts.
+to check these formulas, including the empty chart $D(0)$ and the unit chart $D(1)$.
 
 ## Detecting a power
 
