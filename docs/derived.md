@@ -56,6 +56,9 @@ proof, the general component ring and the classical affine construction.
 | [principal.jhp](../derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
 | [locpi.jhp](../derived/locpi.jhp) | Compare every homotopy module with localization at a vertex |
 | [basiclocal.jhp](../derived/basiclocal.jhp) | Localize at a component without choosing a vertex |
+| [basicpull.jhp](../derived/basicpull.jhp) | Pull simplicial sections along a map and restrict to a basic subopen |
+| [weakopen.jhp](../derived/weakopen.jhp) | Preserve weak equivalences on inverse images |
+| [vertexbasic.jhp](../derived/vertexbasic.jhp) | Compare a vertex localization with the component construction |
 | [pisections.jhp](../derived/pisections.jhp) | Glue homotopy classes on arbitrary Zariski opens |
 | [piopenchange.jhp](../derived/piopenchange.jhp) | Prove quasi-coherence using the actual maps on homotopy |
 | [spec.jhp](../derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
@@ -585,6 +588,26 @@ the target, so the same conclusion need not hold.
 Check the [pullback laws](../tests/basicpull.jhp) and the
 [weak equivalence on the actual localizations](../tests/weakopen.jhp)
 with `jbuild test imports/basicpull imports/weakopen`.
+
+### Comparing the two localizations
+
+Choose a vertex $a\in S_0$ and put $f=[a]$. In degree zero the image of
+$a$ in the component construction is a unit since $D(f)\subseteq D([a])$.
+Thus the [universal property at a vertex](../derived/vertexlocal.jhp)
+gives a [comparison](../derived/vertexbasic.jhp) from the localization
+at powers of the constant simplices of $a$ to the one defined by
+$U_{f,m}$. The comparison commutes with the two maps from $S$.
+
+Each construction inverts $f$ on components and satisfies the same
+clearing and equality tests on every homotopy group. Applying
+[weakPowerTriangle](../derived/weaktriangle.jhp) proves that the comparison
+is a weak equivalence. This also covers $f=0$. For an inclusion already
+valid in $S_0$, the two restriction maps commute with the comparisons
+by [uniqueness out of a localization](../derived/localsquare.jhp).
+
+Check the [equivalence](../tests/weakvertex.jhp) and its
+[naturality](../tests/vertexnatural.jhp) with
+`jbuild test imports/weakvertex imports/vertexnatural`.
 
 ## Resolved tensor products
 

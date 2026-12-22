@@ -52,6 +52,9 @@ jihoop run --offline examples/derived.jhp
 | [principal.jhp](../../derived/principal.jhp) | 꼭짓점을 가역으로 만들고 그 결과의 π₀ 계산하기 |
 | [locpi.jhp](../../derived/locpi.jhp) | 모든 호모토피 가군을 꼭짓점에서의 국소화와 비교하기 |
 | [basiclocal.jhp](../../derived/basiclocal.jhp) | 꼭짓점을 선택하지 않고 성분에 대해 국소화하기 |
+| [basicpull.jhp](../../derived/basicpull.jhp) | 단체환 사상을 따라 단면을 당겨 더 작은 기본 열린집합에 제한하기 |
+| [weakopen.jhp](../../derived/weakopen.jhp) | 역상에서 약한 동치 보존하기 |
+| [vertexbasic.jhp](../../derived/vertexbasic.jhp) | 꼭짓점에서의 국소화와 성분을 이용한 구성 비교하기 |
 | [pisections.jhp](../../derived/pisections.jhp) | 임의의 자리스키 열린집합에서 호모토피 류 붙이기 |
 | [piopenchange.jhp](../../derived/piopenchange.jhp) | 호모토피 군에 유도된 사상으로 준연접성 증명하기 |
 | [spec.jhp](../../derived/spec.jhp) | Spec(π₀) 위의 구조층 구성하기 |
@@ -561,6 +564,26 @@ $D(g)\subseteq D(\pi_0(h)(f))$를 만족한다고 합시다.
 [당김의 법칙](../../tests/basicpull.jhp)과
 [실제 국소화 사이의 약한 동치](../../tests/weakopen.jhp)를
 `jbuild test imports/basicpull imports/weakopen`으로 확인할 수 있습니다.
+
+### 두 국소화의 비교
+
+꼭짓점 $a\in S_0$를 택하고 $f=[a]$라 둡시다. 성분을 이용해 국소화하면
+0차에서 $a$의 상은 가역원입니다. $D(f)\subseteq D([a])$이기 때문입니다.
+따라서 [꼭짓점에서의 보편 성질](../../derived/vertexlocal.jhp)로
+$a$의 상수 단체들의 거듭제곱에 대한 국소화에서 $U_{f,m}$에 대한 국소화로
+가는 [비교 사상](../../derived/vertexbasic.jhp)을 얻습니다. 이 사상은
+$S$에서 출발하는 두 사상과 가환합니다.
+
+두 구성 모두 성분환에서 $f$를 가역으로 만들고, 모든 호모토피군에서
+분모 제거와 등식 판정에 대한 같은 조건을 만족합니다.
+[weakPowerTriangle](../../derived/weaktriangle.jhp)을 적용하면 비교 사상이
+약한 동치임을 알 수 있습니다. $f=0$인 경우도 포함됩니다. 포함 관계가
+이미 $S_0$에서 성립하면
+[국소화에서 나가는 사상의 유일성](../../derived/localsquare.jhp)에 의해
+두 제한 사상이 비교 사상과 가환합니다.
+
+[동치](../../tests/weakvertex.jhp)와 그 [자연성](../../tests/vertexnatural.jhp)을
+`jbuild test imports/weakvertex imports/vertexnatural`로 확인할 수 있습니다.
 
 ## 분해를 이용한 텐서곱
 
