@@ -1,0 +1,125 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../derived/identities.jhp" { endSlot }
+import "../derived/simplex.jhp" { slotLe }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { absurd }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { boolSet }
+import "algebra.jhp" { AlgMap, RAlgebra, algId, bracket, freeOn }
+
+// n+1 cuts in an augmented string of length n. Position zero
+// carries P^n(A), and the last position carries A.
+pub def TowerIndex(n: Nat) -> Type { Slot(suc(n)) }
+pub def outerLevel(n: Nat) -> TowerIndex(n) { firstSlot(Slot(n)) }
+pub def nextLevel(n: Nat) -> TowerIndex(n) -> TowerIndex(suc(n)) { laterSlot(TowerIndex(n)) }
+
+pub def LevelLe(n: Nat, i: TowerIndex(n), j: TowerIndex(n)) -> Type { Path(Bool, slotLe(suc(n), i, j), true) }
+
+pub def tower[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> TowerIndex(n) -> RAlgebra(K) {
+    match n {
+        zero => fn i => A
+        suc(m) with (tail) => fn i => match i {
+            firstSlot => freeOn(K, tail(outerLevel(m)))
+            laterSlot(j) => tail(j)
+        }
+    }
+}
+
+pub def iterateFree[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> RAlgebra(K) {
+    tower(K, A, n, outerLevel(n))
+}
+
+pub def towerBase[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> AlgMap(K, A, tower(K, A, n, endSlot(n))) {
+    match n { zero => algId(K, A), suc(_) with (base) => base }
+}
+
+// The maps between levels are functions, generally not homomorphisms.
+// Every crossed cut wraps the previous value in one polynomial variable.
+pub def climb[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat)
+    -> (i: TowerIndex(n)) -> (j: TowerIndex(n)) -> LevelLe(n, i, j) -> fst(tower(K, A, n, j)) -> fst(tower(K, A, n, i)) {
+    match n {
+        zero => fn i => fn j => fn p => fn x => x
+        suc(m) with (step) => fn i => match i {
+            firstSlot => fn j => match j {
+                firstSlot => fn p => fn x => x
+                laterSlot(k) => fn p => fn x => bracket(K, iterateFree(K, A, m), step(outerLevel(m), k, refl, x))
+            }
+            laterSlot(l) => fn j => match j {
+                firstSlot => fn p => fn x => absurd(fst(tower(K, A, m, l)), boolApart(false, p))
+                laterSlot(k) => step(l, k)
+            }
+        }
+    }
+}
+
+pub opaque climbId[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> (i: TowerIndex(n)) ->
+    (p: LevelLe(n, i, i)) -> (x: fst(tower(K, A, n, i))) ->
+        Path(fst(tower(K, A, n, i)), climb(K, A, n, i, i, p, x), x) {
+    match n {
+        zero => fn i => fn p => fn x => refl
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn p => fn x => refl
+            laterSlot(l) => ih(l)
+        }
+    }
+}
+
+pub opaque climbCompose[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat)
+    -> (i: TowerIndex(n)) -> (j: TowerIndex(n)) -> (k: TowerIndex(n)) -> (p: LevelLe(n, i, j)) -> (q: LevelLe(n, j, k)) ->
+        (e: LevelLe(n, i, k)) -> (x: fst(tower(K, A, n, k))) ->
+        Path(fst(tower(K, A, n, i)), climb(K, A, n, i, j, p, climb(K, A, n, j, k, q, x)), climb(K, A, n, i, k, e, x)) {
+    match n {
+        zero => fn i => fn j => fn k => fn p => fn q => fn e => fn x => refl
+        suc(m) with (ih) => fn i => match i {
+            firstSlot => fn j => match j {
+                firstSlot => fn k => match k {
+                    firstSlot => fn p => fn q => fn e => fn x => refl
+                    laterSlot(c) => fn p => fn q => fn e => fn x => refl
+                }
+                laterSlot(b) => fn k => match k {
+                    firstSlot => fn p => fn q => fn e => fn x => match boolApart(false, q) {}
+                    laterSlot(c) => fn p => fn q => fn e => fn x =>
+                        path t => bracket(K, iterateFree(K, A, m), ih(outerLevel(m), b, c, refl, q, refl, x, t))
+                }
+            }
+            laterSlot(a) => fn j => match j {
+                firstSlot => fn k => fn p => fn q => fn e => fn x => match boolApart(false, p) {}
+                laterSlot(b) => fn k => match k {
+                    firstSlot => fn p => fn q => fn e => fn x => match boolApart(false, q) {}
+                    laterSlot(c) => ih(a, b, c)
+                }
+            }
+        }
+    }
+}
+
+pub def LevelOrder(n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m)) -> Type {
+    (i: TowerIndex(n)) -> (j: TowerIndex(n)) -> LevelLe(n, i, j) -> LevelLe(m, f(i), f(j))
+}
+
+pub def tailLevels(n: Nat, m: Nat, f: TowerIndex(suc(n)) -> TowerIndex(m)) -> TowerIndex(n) -> TowerIndex(m) {
+    fn i => f(nextLevel(n, i))
+}
+
+pub def tailOrder(n: Nat, m: Nat, f: TowerIndex(suc(n)) -> TowerIndex(m), o: LevelOrder(suc(n), m, f))
+    -> LevelOrder(n, m, tailLevels(n, m, f)) {
+    fn i => fn j => o(nextLevel(n, i), nextLevel(n, j))
+}
+
+pub def PreservesBaseLevel(n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m)) -> Type {
+    Path(TowerIndex(m), f(endSlot(n)), endSlot(m))
+}
+
+pub opaque climbNext[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(iterateFree(K, A, n)))
+    -> Path(fst(iterateFree(K, A, suc(n))),
+        climb(K, A, suc(n), outerLevel(suc(n)), nextLevel(n, outerLevel(n)), refl, x),
+        bracket(K, iterateFree(K, A, n), x)) {
+    path t => bracket(K, iterateFree(K, A, n), climbId(K, A, n, outerLevel(n), refl, x, t))
+}
+
+pub opaque levelOrderProp(n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m)) -> IsProp(LevelOrder(n, m, f)) {
+    fn p => fn q => path t => fn i => fn j => fn e =>
+        boolSet(slotLe(suc(m), f(i), f(j)), true, p(i, j, e), q(i, j, e), t)
+}

@@ -430,6 +430,9 @@ the tensor charts at $[a_i][a_j]$.
 
 ## Resolved tensor products
 
+For the functorial construction on arbitrary algebras see
+[simplicial polynomial algebras](resolution.md).
+
 For R → A and R → B, [ResolvedTensor](../derived/resolved.jhp)
 records a specified, degreewise finite free R-module resolution
 P → A with a simplicial R-algebra structure, together with the

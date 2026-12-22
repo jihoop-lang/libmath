@@ -1,0 +1,83 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { firstSlot, laterSlot }
+import "../foundations/cubical.jhp" { concat, toPathP }
+import "../foundations/proposition.jhp" { propLine }
+import "algebra.jhp" { AlgMap, RAlgebra, algExt, bracket, extendFreeExt }
+import "tower.jhp" {
+    LevelOrder, TowerIndex, climb, climbNext, iterateFree, levelOrderProp, nextLevel, outerLevel, tailLevels, tailOrder, tower
+}
+import "towermap.jhp" { TowerMorphism, TowerValues, sameLevel, towerTail }
+
+pub opaque towerOnVariable[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: TowerIndex(suc(n)) -> TowerIndex(m), o: LevelOrder(suc(n), m, f),
+    l: TowerMorphism(K, A, B, h, suc(n), m, f, o), x: fst(iterateFree(K, A, n))) -> {
+    let v = outerLevel(suc(n))
+    let w = nextLevel(n, outerLevel(n))
+    Path(fst(tower(K, B, m, f(v))), fst(fst(fst(l)(v)))(bracket(K, iterateFree(K, A, n), x)),
+        climb(K, B, m, f(v), f(w), o(v, w, refl), fst(fst(fst(l)(w)))(x)))
+} {
+    let v = outerLevel(suc(n))
+    let q = fst(snd(l))(v, nextLevel(n, outerLevel(n)), refl, x)
+    path i => hcomp(fst(tower(K, B, m, f(v))), q(i), t => {
+        i = i0 => fst(fst(fst(l)(v)))(climbNext(K, A, n, x, t))
+        i = i1 => q(i1)
+    })
+}
+
+// The map at the base and the map of cuts determine all levels.
+// No generators, sections or elements of A have to be enumerated.
+pub opaque towerUnique[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat) -> (f: TowerIndex(n) -> TowerIndex(m)) -> (o: LevelOrder(n, m, f)) ->
+        (l: TowerMorphism(K, A, B, h, n, m, f, o)) -> (r: TowerMorphism(K, A, B, h, n, m, f, o)) ->
+        (i: TowerIndex(n)) -> Path(AlgMap(K, tower(K, A, n, i), tower(K, B, m, f(i))), fst(l)(i), fst(r)(i)) {
+    match n {
+        zero => fn f => fn o => fn l => fn r => fn i => match i {
+            firstSlot => {
+                let v = outerLevel(zero)
+                let U = tower(K, B, m, f(v))
+                algExt(K, A, U, fst(l)(v), fst(r)(v), fn x => {
+                    let p = snd(snd(l))(x)
+                    let q = snd(snd(r))(x)
+                    sameLevel(K, B, m, f(v), fst(fst(fst(l)(v)))(x), fst(fst(fst(r)(v)))(x),
+                        concat[TowerValues(K, B, m), p(i0), p(i1)](p, q(i0), path a => q(~a)))
+                })
+            }
+            laterSlot(j) => match j {}
+        }
+        suc(k) with (ih) => fn f => fn o => fn l => fn r => {
+            let t = towerTail(K, A, B, h, k, m, f, o)
+            let e = ih(tailLevels(k, m, f), tailOrder(k, m, f, o), t(l), t(r))
+            let v = outerLevel(suc(k))
+            let w = nextLevel(k, outerLevel(k))
+            let b = climb(K, B, m, f(v), f(w), o(v, w, refl))
+            fn i => match i {
+                firstSlot => extendFreeExt(K, iterateFree(K, A, k), tower(K, B, m, f(v)), fst(l)(v), fst(r)(v),
+                    fn x => path j => hcomp(fst(tower(K, B, m, f(v))), b(fst(fst(e(outerLevel(k), j)))(x)), u => {
+                        j = i0 => towerOnVariable(K, A, B, h, k, m, f, o, l, x, ~u)
+                        j = i1 => towerOnVariable(K, A, B, h, k, m, f, o, r, x, ~u)
+                    }))
+                laterSlot(j) => e(j)
+            }
+        }
+    }
+}
+
+// Transport the data of a map, then use uniqueness at the new indices.
+// This also removes all dependence on the proofs of monotonicity.
+pub opaque compareTowers[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    b: AlgMap(K, A, B), n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m), g: TowerIndex(n) -> TowerIndex(m),
+    o: LevelOrder(n, m, f), p: LevelOrder(n, m, g), l: TowerMorphism(K, A, B, a, n, m, f, o),
+    r: TowerMorphism(K, A, B, b, n, m, g, p), ab: Path(AlgMap(K, A, B), a, b),
+    fg: (i: TowerIndex(n)) -> Path(TowerIndex(m), f(i), g(i)), i: TowerIndex(n), x: fst(tower(K, A, n, i)))
+    -> Path(TowerValues(K, B, m), (f(i), fst(fst(fst(l)(i)))(x)), (g(i), fst(fst(fst(r)(i)))(x))) {
+    let d: Path(TowerIndex(n) -> TowerIndex(m), f, g) = path t => fn j => fg(j, t)
+    let q = propLine(path t => LevelOrder(n, m, d(t)), o, p, levelOrderProp(n, m, g))
+    let P = path t => TowerMorphism(K, A, B, ab(t), n, m, d(t), q(t))
+    let u = transport(P, l)
+    let v = toPathP(P, l, u, refl)
+    let s: Path(TowerValues(K, B, m), (f(i), fst(fst(fst(l)(i)))(x)), (g(i), fst(fst(fst(u)(i)))(x))) =
+        path t => (d(t, i), fst(fst(fst(v(t))(i)))(x))
+    let w = towerUnique(K, A, B, b, n, m, g, p, u, r, i)
+    concat[TowerValues(K, B, m), s(i0), s(i1)](s, (g(i), fst(fst(fst(r)(i)))(x)), path t => (g(i), fst(fst(w(t)))(x)))
+}

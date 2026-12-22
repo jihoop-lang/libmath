@@ -1,0 +1,71 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { slotSet }
+import "../derived/identities.jhp" { endSlot }
+import "../foundations/cubical.jhp" { toPathP }
+import "algebra.jhp" { AlgMap, RAlgebra, algCompose }
+import "tower.jhp" {
+    LevelLe, LevelOrder, PreservesBaseLevel, TowerIndex, climb, nextLevel,
+    tailLevels, tailOrder, tower, towerBase
+}
+
+pub def TowerValues[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat) -> Type {
+    Sigma(i: TowerIndex(n), fst(tower(K, A, n, i)))
+}
+
+pub def TowerArrows[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), n: Nat, m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m)) -> Type {
+    (i: TowerIndex(n)) -> AlgMap(K, tower(K, A, n, i), tower(K, B, m, f(i)))
+}
+
+pub def PreservesClimb[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), n: Nat, m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m), o: LevelOrder(n, m, f), l: TowerArrows(K, A, B, n, m, f)) -> Type {
+    (i: TowerIndex(n)) -> (j: TowerIndex(n)) -> (p: LevelLe(n, i, j)) -> (x: fst(tower(K, A, n, j))) ->
+        Path(fst(tower(K, B, m, f(i))), fst(fst(l(i)))(climb(K, A, n, i, j, p, x)),
+            climb(K, B, m, f(i), f(j), o(i, j, p), fst(fst(l(j)))(x)))
+}
+
+// Record the endpoint in the total space. Composition then carries
+// the base equation along by ordinary congruence.
+pub def SendsBase[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B), n: Nat, m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m), l: TowerArrows(K, A, B, n, m, f)) -> Type {
+    (x: fst(A)) -> Path(TowerValues(K, B, m),
+        (f(endSlot(n)), fst(fst(l(endSlot(n))))(fst(fst(towerBase(K, A, n)))(x))),
+        (endSlot(m), fst(fst(towerBase(K, B, m)))(fst(fst(h))(x))))
+}
+
+pub def TowerMorphism[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: TowerIndex(n) -> TowerIndex(m), o: LevelOrder(n, m, f)) -> Type {
+    Sigma(l: TowerArrows(K, A, B, n, m, f), Sigma(p: PreservesClimb(K, A, B, n, m, f, o, l),
+        SendsBase(K, A, B, h, n, m, f, l)))
+}
+
+pub def towerTail[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    n: Nat, m: Nat, f: TowerIndex(suc(n)) -> TowerIndex(m), o: LevelOrder(suc(n), m, f),
+    l: TowerMorphism(K, A, B, h, suc(n), m, f, o))
+    -> TowerMorphism(K, A, B, h, n, m, tailLevels(n, m, f), tailOrder(n, m, f, o)) {
+    (fn i => fst(l)(nextLevel(n, i)), (fn i => fn j => fst(snd(l))(nextLevel(n, i), nextLevel(n, j)), snd(snd(l))))
+}
+
+// Injectivity into a sigma type over a set is enough at the final level.
+pub opaque sameLevel[R: Type](K: CommRing(R), B: RAlgebra(K), m: Nat, i: TowerIndex(m),
+    x: fst(tower(K, B, m, i)), y: fst(tower(K, B, m, i)), p: Path(TowerValues(K, B, m), (i, x), (i, y)))
+    -> Path(fst(tower(K, B, m, i)), x, y) {
+    let e = slotSet(suc(m), i, i, path j => fst(p(j)), refl)
+    transport(path t => PathP(path j => fst(tower(K, B, m, e(t, j))), x, y), path j => snd(p(j)))
+}
+
+pub def towerStart[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    m: Nat, i: TowerIndex(m), p: Path(TowerIndex(m), i, endSlot(m))) -> AlgMap(K, A, tower(K, B, m, i)) {
+    transport(path t => AlgMap(K, A, tower(K, B, m, p(~t))),
+        algCompose(K, A, B, tower(K, B, m, endSlot(m)), h, towerBase(K, B, m)))
+}
+
+pub opaque towerStartBase[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B),
+    m: Nat, i: TowerIndex(m), p: Path(TowerIndex(m), i, endSlot(m)), x: fst(A))
+    -> Path(TowerValues(K, B, m), (i, fst(fst(towerStart(K, A, B, h, m, i, p)))(x)),
+        (endSlot(m), fst(fst(towerBase(K, B, m)))(fst(fst(h))(x)))) {
+    let b = algCompose(K, A, B, tower(K, B, m, endSlot(m)), h, towerBase(K, B, m))
+    let q = toPathP(path t => AlgMap(K, A, tower(K, B, m, p(~t))), b, towerStart(K, A, B, h, m, i, p), refl)
+    path t => (p(t), fst(fst(q(~t)))(x))
+}

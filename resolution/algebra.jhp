@@ -1,0 +1,76 @@
+import "../algebra/polyinduction.jhp" { polyExt }
+import "../algebra/polynomial.jhp" { Polynomial, polyRing, polyScalar, polyVar }
+import "../algebra/polyuniversal.jhp" { AlgebraHom, algebraHomExt, polyMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, idRingHom, ringHomSet, ringSet }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/sets.jhp" { IsSet, subtypeSet }
+
+// Keep the coefficient map with the algebra throughout the iteration.
+pub def RAlgebra[R: Type](K: CommRing(R)) -> Type1 {
+    Sigma(A: Type, Sigma(C: CommRing(A), RingHom(R, A, K, C)))
+}
+
+pub def algRing[R: Type](K: CommRing(R), A: RAlgebra(K)) -> CommRing(fst(A)) { fst(snd(A)) }
+
+pub def algBase[R: Type](K: CommRing(R), A: RAlgebra(K)) -> RingHom(R, fst(A), K, algRing(K, A)) { snd(snd(A)) }
+
+pub def AlgMap[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K)) -> Type {
+    AlgebraHom[R, fst(A), fst(B)](K, algRing(K, A), algRing(K, B), algBase(K, A), algBase(K, B))
+}
+
+pub def algApply[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B))
+    -> fst(A) -> fst(B) { fst(fst(h)) }
+
+pub def algId[R: Type](K: CommRing(R), A: RAlgebra(K)) -> AlgMap(K, A, A) {
+    (idRingHom(algRing(K, A)), fn r => refl)
+}
+
+pub def algCompose[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K),
+    h: AlgMap(K, A, B), k: AlgMap(K, B, C)) -> AlgMap(K, A, C) {
+    (composeRingHom[fst(A), fst(B), fst(C)](algRing(K, A), algRing(K, B), algRing(K, C), fst(h), fst(k)),
+        fn r => concat(path i => fst(fst(k))(snd(h)(r, i)), fst(algBase(K, C))(r), snd(k)(r)))
+}
+
+pub def algExt[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B), k: AlgMap(K, A, B),
+    e: (x: fst(A)) -> Path(fst(B), fst(fst(h))(x), fst(fst(k))(x))) -> Path(AlgMap(K, A, B), h, k) {
+    algebraHomExt[R, fst(A), fst(B)](K, algRing(K, A), algRing(K, B), algBase(K, A), algBase(K, B), h, k, e)
+}
+
+pub opaque algMapSet[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K)) -> IsSet(AlgMap(K, A, B)) {
+    let H = RingHom(fst(A), fst(B), algRing(K, A), algRing(K, B))
+    let P = fn (h: H) => (r: R) -> Path(fst(B), fst(h)(fst(algBase(K, A))(r)), fst(algBase(K, B))(r))
+    subtypeSet[H](P, fn h => fn p => fn q => path t => fn r => ringSet(algRing(K, B),
+        fst(h)(fst(algBase(K, A))(r)), fst(algBase(K, B))(r), p(r), q(r), t),
+        ringHomSet[fst(A), fst(B)](algRing(K, A), algRing(K, B)))
+}
+
+pub def polyAlgebra[R: Type](K: CommRing(R), X: Type) -> RAlgebra(K) {
+    (Polynomial(R, K, X), (polyRing(K, X), polyScalar(K, X)))
+}
+
+pub def freeOn[R: Type](K: CommRing(R), A: RAlgebra(K)) -> RAlgebra(K) {
+    polyAlgebra(K, fst(A))
+}
+
+pub def bracket[R: Type](K: CommRing(R), A: RAlgebra(K)) -> fst(A) -> fst(freeOn(K, A)) {
+    polyVar(R, K, fst(A))
+}
+
+pub def extendFree[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), v: fst(A) -> fst(B))
+    -> AlgMap(K, freeOn(K, A), B) {
+    polyMap[R, fst(B)](K, fst(A), algRing(K, B), algBase(K, B), v)
+}
+
+pub opaque extendFreeExt[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K),
+    h: AlgMap(K, freeOn(K, A), B), k: AlgMap(K, freeOn(K, A), B),
+    e: (x: fst(A)) -> Path(fst(B), fst(fst(h))(bracket(K, A, x)), fst(fst(k))(bracket(K, A, x))))
+    -> Path(AlgMap(K, freeOn(K, A), B), h, k) {
+    let p = polyExt[R, fst(B)](K, fst(A), algRing(K, B), fst(h), fst(k),
+        fn r => concat(snd(h)(r), fst(fst(k))(fst(algBase(K, freeOn(K, A)))(r)), sym(snd(k)(r))), e)
+    algExt(K, freeOn(K, A), B, h, k, fn x => path i => fst(p(i))(x))
+}
+
+pub def evaluateFree[R: Type](K: CommRing(R), A: RAlgebra(K)) -> AlgMap(K, freeOn(K, A), A) {
+    extendFree(K, A, A, fn x => x)
+}

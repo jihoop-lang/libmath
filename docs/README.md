@@ -60,6 +60,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 - [Derived algebraic geometry](derived.md) constructs homotopy modules,
   simplicial structure sheaves and resolved tensor products. Examples
   include a square-zero extension and a derived self-intersection.
+- [Simplicial polynomial algebras](resolution.md) builds the functorial
+  polynomial construction for ordinary and simplicial inputs.
 
 ## Verification
 
