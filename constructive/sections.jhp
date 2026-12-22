@@ -3,7 +3,7 @@ import "../foundations/cubical.jhp" { equiv }
 import "../foundations/proposition.jhp" { IsProp }
 import "../foundations/sets.jhp" { IsSet, arrowSet, piSet, subtypePath, subtypeSet }
 import "basis.jhp" { ZIncl, zBasic, zBasicLeast, zGenerator }
-import "basissheaf.jhp" { BasisRestriction, BasisSheaf }
+import "basissheaf.jhp" { BasisComposition, BasisIdentity, BasisRestriction, BasisSheaf }
 import "opens.jhp" { BelowOpen, ZOpen }
 import "site.jhp" { ZPresheaf }
 
@@ -61,22 +61,32 @@ pub def sectionAtBasic[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestrictio
     fst(x)(f, zGenerator(C, f))
 }
 
-pub def sectionFromBasic[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
-    S: BasisSheaf(C, F, r), f: A, x: F(f)) -> ZSection(C, F, r, zBasic(C, f)) {
+pub def sectionByRestriction[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    d: BasisComposition(C, F, r), f: A, x: F(f)) -> ZSection(C, F, r, zBasic(C, f)) {
     let j = fn (g: A) => zBasicLeast(C, g, zBasic(C, f));
     (fn g => fn p => r(f, g, j(g, p), x), fn g => fn b => fn p => fn q => fn i =>
-        fst(snd(snd(S)))(f, g, b, j(g, p), i, j(b, q), x))
+        d(f, g, b, j(g, p), i, j(b, q), x))
+}
+
+pub def basicEvaluationEquiv[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    s: (g: A) -> IsSet(F(g)), u: BasisIdentity(C, F, r), d: BasisComposition(C, F, r), f: A) -> Equiv(ZSection(C, F, r, zBasic(C, f)), F(f)) {
+    let U = zBasic(C, f)
+    let a = sectionAtBasic(C, F, r, f)
+    let b = sectionByRestriction(C, F, r, d, f)
+    let p = zGenerator(C, f)
+    equiv[ZSection(C, F, r, U), F(f)](a, b,
+        fn x => zSectionExt(C, F, r, s, U, b(a(x)), x, fn g => fn q => snd(x)(f, g, p, q, zBasicLeast(C, g, U, q))),
+        u(f, zBasicLeast(C, f, U, p)))
+}
+
+pub def sectionFromBasic[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r), f: A, x: F(f)) -> ZSection(C, F, r, zBasic(C, f)) {
+    sectionByRestriction(C, F, r, fst(snd(snd(S))), f, x)
 }
 
 pub def basicSectionEquiv[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
     S: BasisSheaf(C, F, r), f: A) -> Equiv(ZSection(C, F, r, zBasic(C, f)), F(f)) {
-    let U = zBasic(C, f)
-    let a = sectionAtBasic(C, F, r, f)
-    let b = sectionFromBasic(C, F, r, S, f)
-    let p = zGenerator(C, f)
-    equiv[ZSection(C, F, r, U), F(f)](a, b,
-        fn x => zSectionExt(C, F, r, fst(S), U, b(a(x)), x, fn g => fn q => snd(x)(f, g, p, q, zBasicLeast(C, g, U, q))),
-        fst(snd(S))(f, zBasicLeast(C, f, U, p)))
+    basicEvaluationEquiv(C, F, r, fst(S), fst(snd(S)), fst(snd(snd(S))), f)
 }
 
 pub def basicSectionNatural[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),

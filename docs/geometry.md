@@ -196,6 +196,38 @@ gives a contractible section type on the bottom open.
 Run `jbuild test imports/opensheaf` for the two gluing results and the
 computation of both global maps on basic opens.
 
+### Rings of functions and quasi-coherence
+
+The [ring functor](../constructive/ringfunctor.jhp) is contravariant
+on opens. Its values are small commutative rings. Evaluation on a
+basic subopen is a ring homomorphism. At $D(f)$ it gives the ring
+isomorphism `zBasicRing` with $A[1/f]$. In the other direction
+[zGlobalRing](../constructive/functionring.jhp) sends $a\in A$ to
+the compatible family of fractions $a/1$.
+
+[zModuleOverFunctions](../constructive/linearsections.jhp) gives
+$\widetilde M(U)$ its $\mathcal O(U)$-module structure. The
+[restriction map](../constructive/sectionmodule.jhp) is linear after
+restricting the scalars of its target. For **any** $D(g)\le D(f)$,
+[chartBaseChangeIso](../constructive/quasicoherent.jhp) gives
+
+$$
+A[1/g]\otimes_{A[1/f]}M_f\;\cong\;M_g,
+\qquad 1\otimes x\longmapsto x|_{D(g)}.
+$$
+
+The proof [cancels](../algebra/scalartower.jhp) the first of two
+successive scalar extensions using their universal properties.
+[zModuleBaseChange](../constructive/localbase.jhp) proves the same
+property for restriction of compatible families over the actual rings
+$\mathcal O(D(f))\to\mathcal O(D(g))$. The comparison uses the
+commuting squares of evaluation on both scalars and sections. The
+base change assertion concerns nested **basic** opens. The sheaf
+condition above applies to arbitrary opens.
+
+Run `jbuild test imports/quasicoherent` to check the formula on
+generators and the universal property on sections.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of

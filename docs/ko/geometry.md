@@ -190,6 +190,38 @@ $D(f)$ 위에서 $f$에 해당하는 값을 읽으면 원래 기저의 단면을
 두 층의 붙이기와 전역 단면을 기본 열린집합에서 읽는 계산은
 `jbuild test imports/opensheaf`로 확인하세요.
 
+### 정칙함수환과 준연접성
+
+[환으로 가는 반변 함자](../../constructive/ringfunctor.jhp)는 각 열린집합에
+작은 가환환을 대응시킵니다. 포함된 기본 열린집합에서 값을 읽는 사상은
+환 준동형입니다. $D(f)$에서 $f$에 해당하는 값을 읽는 `zBasicRing`은
+$A[1/f]$로 가는 환 동형입니다. 반대 방향으로
+[zGlobalRing](../../constructive/functionring.jhp)은 $a\in A$를 각 기본
+열린집합에서 분수 $a/1$인 단면으로 보냅니다.
+
+[zModuleOverFunctions](../../constructive/linearsections.jhp)는
+$\widetilde M(U)$에 $\mathcal O(U)$-가군 구조를 부여합니다.
+[제한 사상](../../constructive/sectionmodule.jhp)은 공역의 스칼라를 제한하면
+선형입니다. **모든** $D(g)\le D(f)$에 대해
+[chartBaseChangeIso](../../constructive/quasicoherent.jhp)는 다음 동형을 줍니다.
+
+$$
+A[1/g]\otimes_{A[1/f]}M_f\;\cong\;M_g,
+\qquad 1\otimes x\longmapsto x|_{D(g)}.
+$$
+
+증명에서는 두 번의 스칼라 확장 중 첫 번째를 보편 성질로
+[소거](../../algebra/scalartower.jhp)합니다.
+[zModuleBaseChange](../../constructive/localbase.jhp)는 실제 단면환 사이의
+사상 $\mathcal O(D(f))\to\mathcal O(D(g))$을 따라 호환되는 단면족을
+제한할 때도 같은 보편 성질이 성립함을 보입니다. 스칼라와 단면 양쪽에서
+값을 읽는 사상이 제한과 가환한다는 사실을 씁니다. 이 스칼라 확장 정리는
+서로 포함된 **기본** 열린집합에 적용되며, 앞의 층 조건은 임의의
+열린집합에 적용됩니다.
+
+생성원에서의 계산과 단면에서의 보편 성질은
+`jbuild test imports/quasicoherent`로 확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와

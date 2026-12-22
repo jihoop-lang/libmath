@@ -1,0 +1,74 @@
+import "../algebra/group.jhp" { groupSet, mul }
+import "../algebra/module.jhp" { LinearMap, Module, oneScalar, restrictScalars, scalar, scalarAssoc }
+import "../algebra/ring.jhp" { CommRing, plus, ringOne, times }
+import "../foundations/cubical.jhp" { concat }
+import "additive.jhp" { ZAdditive, zSectionGroup }
+import "basis.jhp" { ZIncl }
+import "basissheaf.jhp" { BasisRestriction }
+import "opens.jhp" { BelowOpen, ZOpen }
+import "sectionring.jhp" { ZRingMaps, zEvaluate, zRingRestrict, zSectionRing }
+import "sections.jhp" { ZSection, zSectionExt, zSectionRestrict }
+
+// Both the scalars and the vectors change under restriction.
+pub def ZSemilinear[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), N: A -> Type, k: BasisRestriction(C, N),
+    W: (f: A) -> Module(F(f), N(f), D(f))) -> Type {
+    Sigma(add: ZAdditive(C, N, k, fn f => fst(W(f))),
+        (f: A) -> (g: A) -> (j: ZIncl(C, g, f)) -> (a: F(f)) -> (x: N(f)) ->
+        Path(N(g), k(f, g, j, scalar[F(f), N(f)](D(f), W(f), a, x)),
+            scalar[F(g), N(g)](D(g), W(g), r(f, g, j, a), k(f, g, j, x))))
+}
+
+pub def zSectionScale[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), N: A -> Type, k: BasisRestriction(C, N), W: (f: A) -> Module(F(f), N(f), D(f)),
+    t: ZSemilinear(C, F, r, D, N, k, W), U: ZOpen(C), a: ZSection(C, F, r, U),
+    x: ZSection(C, N, k, U)) -> ZSection(C, N, k, U) {
+    let s = fn (f: A) => scalar[F(f), N(f)](D(f), W(f));
+    (fn f => fn p => s(f, fst(a)(f, p), fst(x)(f, p)), fn f => fn g => fn p => fn q => fn j =>
+        concat(snd(t)(f, g, j, fst(a)(f, p), fst(x)(f, p)), s(g, fst(a)(g, q), fst(x)(g, q)),
+            path i => s(g, snd(a)(f, g, p, q, j, i), snd(x)(f, g, p, q, j, i))))
+}
+
+pub def zSectionModule[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), N: A -> Type, k: BasisRestriction(C, N),
+    W: (f: A) -> Module(F(f), N(f), D(f)), t: ZSemilinear(C, F, r, D, N, k, W), U: ZOpen(C)) ->
+    Module(ZSection(C, F, r, U), ZSection(C, N, k, U), zSectionRing(C, F, r, D, h, U)) {
+    let R = fst(zSectionRing(C, F, r, D, h, U))
+    let G = zSectionGroup(C, N, k, fn f => fst(W(f)), fst(t), U)
+    let a = mul(fst(G))
+    let s = zSectionScale(C, F, r, D, N, k, W, t, U)
+    let e = zSectionExt(C, N, k, fn f => groupSet(fst(fst(W(f)))), U);
+    (G, (s, (fn b => fn x => fn y => e(s(b, a(x, y)), a(s(b, x), s(b, y)), fn f => fn p =>
+        fst(snd(snd(W(f))))(fst(b)(f, p), fst(x)(f, p), fst(y)(f, p))),
+    (fn x => fn b => fn c => e(s(plus(R, b, c), x), a(s(b, x), s(c, x)), fn f => fn p =>
+        fst(snd(snd(snd(W(f)))))(fst(x)(f, p), fst(b)(f, p), fst(c)(f, p))),
+    (fn b => fn c => fn x => e(s(times(R, b, c), x), s(b, s(c, x)), fn f => fn p =>
+        scalarAssoc[F(f), N(f)](D(f), W(f), fst(b)(f, p), fst(c)(f, p), fst(x)(f, p))),
+     fn x => e(s(ringOne(R), x), x, fn f => fn p => oneScalar[F(f), N(f)](D(f), W(f), fst(x)(f, p))))))))
+}
+
+pub def zLinearRestrict[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), N: A -> Type, k: BasisRestriction(C, N),
+    W: (f: A) -> Module(F(f), N(f), D(f)), t: ZSemilinear(C, F, r, D, N, k, W),
+    U: ZOpen(C), V: ZOpen(C), j: BelowOpen(C, V, U)) -> {
+    let B = ZSection(C, F, r)
+    let E = ZSection(C, N, k)
+    let R = zSectionRing(C, F, r, D, h)
+    let L = zSectionModule(C, F, r, D, h, N, k, W, t)
+    LinearMap[B(U), E(U), E(V)](R(U), L(U), restrictScalars[B(U), B(V), E(V)](R(U), R(V),
+        zRingRestrict(C, F, r, D, h, U, V, j), L(V)))
+} {
+    ((zSectionRestrict(C, N, k, U, V, j), fn x => fn y => refl), fn a => fn x => refl)
+}
+
+pub def zLinearAt[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F),
+    D: (f: A) -> CommRing(F(f)), h: ZRingMaps(C, F, r, D), N: A -> Type, k: BasisRestriction(C, N),
+    W: (f: A) -> Module(F(f), N(f), D(f)), t: ZSemilinear(C, F, r, D, N, k, W),
+    U: ZOpen(C), f: A, p: fst(U)(f)) -> {
+    let B = ZSection(C, F, r, U)
+    let R = zSectionRing(C, F, r, D, h, U)
+    LinearMap[B, ZSection(C, N, k, U), N(f)](R, zSectionModule(C, F, r, D, h, N, k, W, t, U),
+        restrictScalars[B, F(f), N(f)](R, D(f), zEvaluate(C, F, r, D, h, U, f, p), W(f)))
+} {
+    ((fn x => fst(x)(f, p), fn x => fn y => refl), fn a => fn x => refl)
+}

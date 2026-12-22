@@ -1,0 +1,97 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv, inverseLeft }
+import "linear.jhp" { composeLinear, linearExt }
+import "linearequiv.jhp" { moduleIsoOfEquiv }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "moduleiso.jhp" { inverseLinear }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom, composeRingHom }
+import "ringiso.jhp" { inverseRingHom }
+import "scalars.jhp" { IsScalarExtension, precomposeExtension }
+import "scalartower.jhp" { composeScalarExtension }
+
+// If the scalar map is onto, linearity after restriction implies
+// linearity before restriction.
+pub opaque liftScalarLaw[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    e: BiInv(A, B, fst(h)), V: Module(B, M, D), W: Module(B, N, D),
+    i: LinearMap[A, M, N](C, restrictScalars[A, B, M](C, D, h, V), restrictScalars[A, B, N](C, D, h, W))) ->
+    (a: B) -> (x: M) -> Path(N, fst(fst(i))(scalar[B, M](D, V, a, x)), scalar[B, N](D, W, a, fst(fst(i))(x))) {
+    fn a => fn x => path t => hcomp(N, snd(i)(fst(snd(e))(a), x, t), u => {
+        t = i0 => fst(fst(i))(scalar[B, M](D, V, snd(snd(e))(a, u), x))
+        t = i1 => scalar[B, N](D, W, snd(snd(e))(a, u), fst(fst(i))(x))
+    })
+}
+
+pub opaque scalarExtensionOfEquivs[A: Type, B: Type, L: Type, M: Type](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), V: Module(A, L, C), W: Module(B, M, D),
+    i: LinearMap[A, L, M](C, V, restrictScalars[A, B, M](C, D, h, W)), e: BiInv(A, B, fst(h)),
+    t: BiInv(L, M, fst(fst(i)))) -> IsScalarExtension[A, B, L, M](C, D, h, V, W, i) {
+    let S = restrictScalars[A, B, M](C, D, h, W)
+    let u = moduleIsoOfEquiv[A, L, M](C, V, S, (fst(fst(i)), t), snd(fst(i)), snd(i))
+    let b = inverseLinear[A, L, M](C, V, S, u)
+    fn P => fn T => {
+        let F = restrictScalars[A, B, P](C, D, h, T)
+        let pre = precomposeExtension[A, B, L, M, P](C, D, h, V, W, i, T)
+        let lift: LinearMap[A, L, P](C, V, F) -> LinearMap[B, M, P](D, W, T) = fn g => {
+            let r = composeLinear[A, M, L, P](C, S, V, F, b, g);
+            (fst(r), liftScalarLaw[A, B, M, P](C, D, h, e, W, T, r))
+        };
+        ((lift, fn g => linearExt[B, M, P](D, W, T, lift(pre(g)), g, fn y => path d => fst(fst(g))(snd(snd(t))(y, d)))),
+        (lift, fn g => linearExt[A, L, P](C, V, F, pre(lift(g)), g,
+            fn x => path d => fst(fst(g))(inverseLeft[L, M](fst(fst(i)), t, x, d)))))
+    }
+}
+
+// Change the presentation of the target ring and module at once.
+// This direction is useful when evaluation is the given equivalence.
+pub opaque scalarExtensionByEvaluation[A: Type, B: Type, E: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A), D: CommRing(B), R: CommRing(E), h: RingHom(A, B, C, D), k: RingHom(B, E, D, R),
+    l: RingHom(A, E, C, R), p: (x: A) -> Path(E, fst(k)(fst(h)(x)), fst(l)(x)),
+    U: Module(A, L, C), V: Module(B, M, D), W: Module(E, N, R),
+    i: LinearMap[A, L, M](C, U, restrictScalars[A, B, M](C, D, h, V)),
+    j: LinearMap[B, M, N](D, V, restrictScalars[B, E, N](D, R, k, W)),
+    b: LinearMap[A, L, N](C, U, restrictScalars[A, E, N](C, R, l, W)),
+    q: (x: L) -> Path(N, fst(fst(j))(fst(fst(i))(x)), fst(fst(b))(x)),
+    e: BiInv(B, E, fst(k)), t: BiInv(M, N, fst(fst(j))),
+    v: IsScalarExtension[A, E, L, N](C, R, l, U, W, b)) -> IsScalarExtension[A, B, L, M](C, D, h, U, V, i) {
+    let S = restrictScalars[B, E, N](D, R, k, W)
+    let m = moduleIsoOfEquiv[B, M, N](D, V, S, (fst(fst(j)), t), snd(fst(j)), snd(j))
+    let r = inverseLinear[B, M, N](D, V, S, m)
+    let a = inverseRingHom[B, E](D, R, k, e)
+    let d: LinearMap[E, N, M](R, W, restrictScalars[E, B, M](R, D, a, V)) =
+        (fst(r), fn y => fn z => concat(
+            path u => fst(fst(r))(scalar[E, N](R, W, snd(snd(e))(y, ~u), z)),
+            scalar[B, M](D, V, fst(a)(y), fst(fst(r))(z)), snd(r)(fst(a)(y), z)))
+    let x = inverseLeft[B, E](fst(k), e)
+    let y = inverseLeft[M, N](fst(fst(j)), t)
+    let s = scalarExtensionOfEquivs[E, B, N, M](R, D, a, W, V, d, ((fst(k), snd(snd(e))), (fst(k), x)),
+        ((fst(fst(j)), snd(snd(t))), (fst(fst(j)), y)))
+    composeScalarExtension[A, E, B, L, N, M](C, R, D, l, a, h,
+        fn z => concat(path u => fst(a)(p(z, ~u)), fst(h)(z), x(fst(h)(z))), U, W, V, b, d, i,
+        fn z => concat(path u => fst(fst(d))(q(z, ~u)), fst(fst(i))(z), y(fst(fst(i))(z))), v, s)
+}
+
+// Scalar extension is invariant under a commuting square with
+// equivalences down both sides, on scalars and on modules.
+pub opaque scalarExtensionSquare[A: Type, B: Type, E: Type, K: Type, L: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A), D: CommRing(B), R: CommRing(E), S: CommRing(K),
+    h: RingHom(A, B, C, D), k: RingHom(E, K, R, S), a: RingHom(A, E, C, R), b: RingHom(B, K, D, S),
+    p: (x: A) -> Path(K, fst(k)(fst(a)(x)), fst(b)(fst(h)(x))),
+    U: Module(A, L, C), V: Module(B, M, D), W: Module(E, N, R), T: Module(K, P, S),
+    i: LinearMap[A, L, M](C, U, restrictScalars[A, B, M](C, D, h, V)),
+    j: LinearMap[E, N, P](R, W, restrictScalars[E, K, P](R, S, k, T)),
+    m: LinearMap[A, L, N](C, U, restrictScalars[A, E, N](C, R, a, W)),
+    n: LinearMap[B, M, P](D, V, restrictScalars[B, K, P](D, S, b, T)),
+    q: (x: L) -> Path(P, fst(fst(j))(fst(fst(m))(x)), fst(fst(n))(fst(fst(i))(x))),
+    e: BiInv(A, E, fst(a)), t: BiInv(B, K, fst(b)), d: BiInv(L, N, fst(fst(m))), z: BiInv(M, P, fst(fst(n))),
+    u: IsScalarExtension[E, K, N, P](R, S, k, W, T, j)) -> IsScalarExtension[A, B, L, M](C, D, h, U, V, i) {
+    let l = composeRingHom[A, B, K](C, D, S, h, b)
+    let H = restrictScalars[A, B, P](C, D, h, restrictScalars[B, K, P](D, S, b, T))
+    let r = composeLinear[A, L, M, P](C, U, restrictScalars[A, B, M](C, D, h, V), H, i,
+        (fst(n), fn x => snd(n)(fst(h)(x))))
+    let f: LinearMap[A, L, P](C, U, restrictScalars[A, K, P](C, S, l, T)) = (fst(r), snd(r))
+    let v = composeScalarExtension[A, E, K, L, N, P](C, R, S, a, k, l, p, U, W, T, m, j, f, q,
+        scalarExtensionOfEquivs[A, E, L, N](C, R, a, U, W, m, e, d), u)
+    scalarExtensionByEvaluation[A, B, K, L, M, P](C, D, S, h, b, l, fn x => refl, U, V, T, i, n, f,
+        fn x => refl, t, z, v)
+}
