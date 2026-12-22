@@ -1,0 +1,91 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { BiInv, biInjective }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp, truncRec }
+import "fraction.jhp" { Den, Denominators, denMul }
+import "group.jhp" { groupSet }
+import "module.jhp" { LinearMap, Module, multiplyLinear, scalar, scalarAssoc }
+import "ring.jhp" { CommRing }
+
+// The clearing and equality tests for an arbitrary multiplicative set.
+// No witness of either test is selected globally.
+pub def DenFraction[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    W: Module(A, N, C), i: M -> N, y: N) -> Type {
+    Sigma(t: Den(C, S), Sigma(x: M, Path(N, scalar[A, N](C, W, fst(t), y), i(x))))
+}
+
+pub def DenEqual[A: Type, M: Type](C: CommRing(A), S: Denominators(C), V: Module(A, M, C), x: M, y: M) -> Type {
+    let s = scalar[A, M](C, V)
+    Sigma(t: Den(C, S), Path(M, s(fst(t), x), s(fst(t), y)))
+}
+
+pub def ClearsDen[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    W: Module(A, N, C), i: M -> N) -> Type {
+    (y: N) -> Trunc(DenFraction[A, M, N](C, S, W, i, y))
+}
+
+pub def ReflectsDen[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), i: M -> N) -> Type {
+    (x: M) -> (y: M) -> Path(N, i(x), i(y)) -> Trunc(DenEqual[A, M](C, S, V, x, y))
+}
+
+pub def InvertsDen[A: Type, M: Type](C: CommRing(A), S: Denominators(C), V: Module(A, M, C)) -> Type {
+    (t: Den(C, S)) -> BiInv(M, M, scalar[A, M](C, V, fst(t)))
+}
+
+pub opaque cancelDenEqual[A: Type, M: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), T: Module(A, P, C), d: InvertsDen[A, P](C, S, T), l: LinearMap[A, M, P](C, V, T),
+    x: M, y: M, q: Trunc(DenEqual[A, M](C, S, V, x, y))) -> Path(P, fst(fst(l))(x), fst(fst(l))(y)) {
+    let h = fst(fst(l))
+    truncRec[DenEqual[A, M](C, S, V, x, y), Path(P, h(x), h(y))](fn w => {
+        let a = fst(fst(w))
+        biInjective[P, P](scalar[A, P](C, T, a), d(fst(w)), h(x), h(y), path i => hcomp(P, h(snd(w)(i)), j => {
+            i = i0 => snd(l)(a, x, j)
+            i = i1 => snd(l)(a, y, j)
+        }))
+    }, groupSet(fst(fst(T)), h(x), h(y)), q)
+}
+
+pub opaque expandDenFraction[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), i: LinearMap[A, M, N](C, V, W),
+    y: N, t: Den(C, S), x: M, p: Path(N, scalar[A, N](C, W, fst(t), y), fst(fst(i))(x)), u: Den(C, S)) ->
+    Path(N, scalar[A, N](C, W, fst(denMul(C, S, u, t)), y), fst(fst(i))(scalar[A, M](C, V, fst(u), x))) {
+    let a = fst(u)
+    path j => hcomp(N, scalar[A, N](C, W, a, p(j)), k => {
+        j = i0 => scalarAssoc[A, N](C, W, a, fst(t), y, ~k)
+        j = i1 => snd(i)(a, x, ~k)
+    })
+}
+
+// The cross products of two numerators agree after applying i.
+pub opaque denCross[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), i: LinearMap[A, M, N](C, V, W),
+    y: N, t: Den(C, S), x: M, p: Path(N, scalar[A, N](C, W, fst(t), y), fst(fst(i))(x)),
+    u: Den(C, S), z: M, q: Path(N, scalar[A, N](C, W, fst(u), y), fst(fst(i))(z))) -> {
+    let s = scalar[A, M](C, V)
+    Path(N, fst(fst(i))(s(fst(u), x)), fst(fst(i))(s(fst(t), z)))
+} {
+    let w = scalar[A, N](C, W)
+    let a = fst(t)
+    let b = fst(u)
+    let e = path j => hcomp(N, snd(multiplyLinear[A, N](C, W, b))(a, y, j), k => {
+        j = i0 => w(b, p(k))
+        j = i1 => w(a, q(k))
+    })
+    path j => hcomp(N, e(j), k => {
+        j = i0 => snd(i)(b, x, ~k)
+        j = i1 => snd(i)(a, z, ~k)
+    })
+}
+
+pub def denEqualityCriterion[A: Type, M: Type, N: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), i: LinearMap[A, M, N](C, V, W),
+    r: ReflectsDen[A, M, N](C, S, V, fst(fst(i))), d: InvertsDen[A, N](C, S, W), x: M, y: M) ->
+    Equiv(Path(N, fst(fst(i))(x), fst(fst(i))(y)), Trunc(DenEqual[A, M](C, S, V, x, y))) {
+    let a = fst(fst(i))(x)
+    let b = fst(fst(i))(y)
+    let P = Path(N, a, b)
+    let Q = DenEqual[A, M](C, S, V, x, y)
+    let k = cancelDenEqual[A, M, N](C, S, V, W, d, i, x, y)
+    equiv[P, Trunc(Q)](r(x, y), k, fn p => groupSet(fst(fst(W)), a, b, k(r(x, y, p)), p),
+        fn q => truncIsProp(Q, r(x, y, k(q)), q))
+}

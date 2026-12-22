@@ -1,0 +1,70 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/truncation.jhp" { truncRec }
+import "fraction.jhp" { Den, Denominators }
+import "group.jhp" { groupSet }
+import "module.jhp" { LinearMap, Module, multiplyLinear, scalar }
+import "moduleden.jhp" { ClearsDen, DenFraction, InvertsDen, ReflectsDen, cancelDenEqual, denCross }
+import "ring.jhp" { CommRing }
+
+// Saying that z is the value of y under the extension of l means that
+// every equation t y = i(x) with t in S gives t z = l(x).
+pub def DenValue[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    W: Module(A, N, C), T: Module(A, P, C), i: M -> N, l: M -> P, y: N, z: P) -> Type {
+    (t: Den(C, S)) -> (x: M) -> Path(N, scalar[A, N](C, W, fst(t), y), i(x)) ->
+        Path(P, scalar[A, P](C, T, fst(t), z), l(x))
+}
+
+pub opaque denValueUnique[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    W: Module(A, N, C), T: Module(A, P, C), i: M -> N, l: M -> P,
+    c: ClearsDen[A, M, N](C, S, W, i), d: InvertsDen[A, P](C, S, T), y: N) ->
+    IsProp(Sigma(z: P, DenValue[A, M, N, P](C, S, W, T, i, l, y, z))) {
+    let H = DenValue[A, M, N, P](C, S, W, T, i, l, y)
+    let a = scalar[A, P](C, T)
+    let e = groupSet(fst(fst(T)))
+    fn u => fn v => subtypePath[P](H, fn z => fn g => fn h => path j => fn t => fn x => fn p =>
+        e(a(fst(t), z), l(x), g(t, x, p), h(t, x, p), j), u, v,
+        truncRec[DenFraction[A, M, N](C, S, W, i, y), Path(P, fst(u), fst(v))](fn w => {
+            let t = fst(w)
+            let x = fst(snd(w))
+            let p = snd(snd(w))
+            biInjective[P, P](a(fst(t)), d(t), fst(u), fst(v), path j => hcomp(P, l(x), k => {
+                j = i0 => snd(u)(t, x, p, ~k)
+                j = i1 => snd(v)(t, x, p, ~k)
+            }))
+        }, e(fst(u), fst(v)), c(y)))
+}
+
+pub opaque denValue[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    i: LinearMap[A, M, N](C, V, W), l: LinearMap[A, M, P](C, V, T),
+    c: ClearsDen[A, M, N](C, S, W, fst(fst(i))), r: ReflectsDen[A, M, N](C, S, V, fst(fst(i))),
+    d: InvertsDen[A, P](C, S, T), y: N) ->
+    Sigma(z: P, DenValue[A, M, N, P](C, S, W, T, fst(fst(i)), fst(fst(l)), y, z)) {
+    let f = fst(fst(i))
+    let g = fst(fst(l))
+    let a = scalar[A, M](C, V)
+    let b = scalar[A, P](C, T)
+    let H = DenValue[A, M, N, P](C, S, W, T, f, g, y)
+    truncRec[DenFraction[A, M, N](C, S, W, f, y), Sigma(z: P, H(z))](fn w => {
+        let t = fst(w)
+        let x = fst(snd(w))
+        let p = snd(snd(w))
+        let k = fst(t)
+        let z = fst(snd(d(t)))(g(x))
+        let h = snd(snd(d(t)))(g(x));
+        (z, fn u => fn v => fn q => {
+            let m = fst(u)
+            let e = denCross[A, M, N](C, S, V, W, i, y, t, x, p, u, v, q)
+            let j = cancelDenEqual[A, M, P](C, S, V, T, d, l, a(m, x), a(k, v), r(a(m, x), a(k, v), e))
+            let s = path o => hcomp(P, j(o), n => {
+                o = i0 => snd(l)(m, x, n)
+                o = i1 => snd(l)(k, v, n)
+            })
+            let u0 = concat(snd(multiplyLinear[A, P](C, T, k))(m, z), b(m, g(x)), path o => b(m, h(o)))
+            biInjective[P, P](b(k), d(t), b(m, z), g(v), concat(u0, b(k, g(v)), s))
+        })
+    }, denValueUnique[A, M, N, P](C, S, W, T, f, g, c, d, y), c(y))
+}

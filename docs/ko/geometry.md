@@ -109,6 +109,22 @@ theorem invert[A: Type](C: CommRing(A), f: A)
 순수 텐서에서 계산으로 값이 정해집니다. `jbuild test imports/moduleaway`로
 확인하세요.
 
+[곱셈에 닫힌 분모 집합](../../algebra/moduleden.jhp) $S$에 대해서도 같은
+판정법을 쓸 수 있습니다. $h:A\to B$가 $S$의 원소를 가역원으로 보내고,
+$B$의 모든 원소가 $h(t)$가 가역원인 분수 $h(a)/h(t)$로 표현된다고 합시다.
+$B$-가군 $N$과 $A$-선형 사상 $i:M\to N$에 대해 두 가지를 확인합니다.
+
+* `ClearsDen`은 각 $y\in N$에 대해 $sy=i(x)$인 $s\in S$와 $x\in M$이 존재한다는 조건입니다.
+* `ReflectsDen`은 $i(x)=i(x')$이면 $sx=sx'$인 $s\in S$가 존재한다는 조건입니다.
+
+두 조건 모두 명제적 절단으로 존재만 요구합니다.
+[denScalarExtension](../../algebra/denscalars.jhp)은 이 조건들로 $i$가
+$N$을 $B\otimes_A M$으로 나타냄을 증명합니다. 다른 $B$-가군 $P$로 가는
+선형 사상 $l:M\to P$를 연장할 때 $y$에서의 값 $z$는 모든 표현
+$sy=i(x)$에 대해 $sz=l(x)$라는 조건으로 [유일하게 정해집니다](../../algebra/denvalue.jhp).
+[기본 열린집합의 가군](../../constructive/basicchart.jhp)은 이 정리를 거듭제곱에
+적용합니다. `jbuild test imports/denmodule`로 $0\in S$인 경우까지 확인할 수 있습니다.
+
 ### 가군 표현 사이의 제한 사상
 
 $D(f)$에서 [가군의 표현](../../constructive/chart.jhp)은 $A[1/f]$-가군과

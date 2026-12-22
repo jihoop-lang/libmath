@@ -1,0 +1,126 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { truncRec }
+import "denvalue.jhp" { DenValue, denValue }
+import "fraction.jhp" { Denominators, denMul, denOne }
+import "group.jhp" { groupSet, mul }
+import "grouphom.jhp" { Preserves }
+import "module.jhp" { LinearMap, Module, multiplyLinear, oneScalar, scalar, scalarHom }
+import "moduleden.jhp" { ClearsDen, DenFraction, InvertsDen, ReflectsDen, expandDenFraction }
+import "powerext.jhp" { PreservesScalars }
+import "ring.jhp" { CommRing }
+
+opaque denAddEquation[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    i: LinearMap[A, M, N](C, V, W), a: A, y: N, z: N, x: M, w: M,
+    p: Path(N, scalar[A, N](C, W, a, y), fst(fst(i))(x)),
+    q: Path(N, scalar[A, N](C, W, a, z), fst(fst(i))(w))) ->
+    Path(N, scalar[A, N](C, W, a, mul(fst(fst(W)), y, z)), fst(fst(i))(mul(fst(fst(V)), x, w))) {
+    path j => hcomp(N, mul(fst(fst(W)), p(j), q(j)), k => {
+        j = i0 => snd(scalarHom[A, N](C, W, a))(y, z, ~k)
+        j = i1 => snd(fst(i))(x, w, ~k)
+    })
+}
+
+opaque denScaleEquation[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    i: LinearMap[A, M, N](C, V, W), a: A, y: N, x: M, p: Path(N, scalar[A, N](C, W, a, y), fst(fst(i))(x)),
+    b: A) -> Path(N, scalar[A, N](C, W, a, scalar[A, N](C, W, b, y)), fst(fst(i))(scalar[A, M](C, V, b, x))) {
+    path j => hcomp(N, scalar[A, N](C, W, b, p(j)), k => {
+        j = i0 => snd(multiplyLinear[A, N](C, W, a))(b, y, ~k)
+        j = i1 => snd(i)(b, x, ~k)
+    })
+}
+
+pub opaque denMapAdd[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    i: LinearMap[A, M, N](C, V, W), l: LinearMap[A, M, P](C, V, T),
+    c: ClearsDen[A, M, N](C, S, W, fst(fst(i))), d: InvertsDen[A, P](C, S, T), k: N -> P,
+    e: (y: N) -> DenValue[A, M, N, P](C, S, W, T, fst(fst(i)), fst(fst(l)), y, k(y))) ->
+    Preserves(N, P, fst(fst(W)), fst(fst(T)), k) {
+    let F = DenFraction[A, M, N](C, S, W, fst(fst(i)))
+    let a = scalar[A, M](C, V)
+    let b = scalar[A, N](C, W)
+    let v = expandDenFraction[A, M, N](C, S, V, W, i)
+    fn y => fn z => {
+        let L = k(mul(fst(fst(W)), y, z))
+        let R = mul(fst(fst(T)), k(y), k(z))
+        let prop = groupSet(fst(fst(T)), L, R)
+        truncRec[F(y), Path(P, L, R)](fn p => truncRec[F(z), Path(P, L, R)](fn q => {
+            let t = fst(p)
+            let u = fst(q)
+            let h = denMul(C, S, t, u)
+            let g = fst(h)
+            let x = fst(snd(p))
+            let w = fst(snd(q))
+            let X = a(fst(u), x)
+            let Y = a(fst(t), w)
+            let m = concat(path j => b(snd(C)(fst(t), fst(u), j), y), fst(fst(i))(X), v(y, t, x, snd(snd(p)), u))
+            let n = v(z, u, w, snd(snd(q)), t)
+            let left = e(mul(fst(fst(W)), y, z), h, mul(fst(fst(V)), X, Y),
+                denAddEquation[A, M, N](C, V, W, i, g, y, z, X, Y, m, n))
+            let right = denAddEquation[A, M, P](C, V, T, l, g, k(y), k(z), X, Y, e(y, h, X, m), e(z, h, Y, n))
+            biInjective[P, P](scalar[A, P](C, T, g), d(h), L, R, concat(left, right(i0), sym(right)))
+        }, prop, c(z)), prop, c(y))
+    }
+}
+
+pub opaque denMapScale[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    i: LinearMap[A, M, N](C, V, W), l: LinearMap[A, M, P](C, V, T),
+    c: ClearsDen[A, M, N](C, S, W, fst(fst(i))), d: InvertsDen[A, P](C, S, T), k: N -> P,
+    e: (y: N) -> DenValue[A, M, N, P](C, S, W, T, fst(fst(i)), fst(fst(l)), y, k(y))) ->
+    PreservesScalars[A, N, P](C, W, T, k) {
+    let F = DenFraction[A, M, N](C, S, W, fst(fst(i)))
+    let a = scalar[A, N](C, W)
+    let b = scalar[A, P](C, T)
+    fn g => fn y => {
+        let L = k(a(g, y))
+        let R = b(g, k(y))
+        truncRec[F(y), Path(P, L, R)](fn p => {
+            let t = fst(p)
+            let x = fst(snd(p))
+            let q = snd(snd(p))
+            let h = fst(t)
+            let left = e(a(g, y), t, scalar[A, M](C, V, g, x), denScaleEquation[A, M, N](C, V, W, i, h, y, x, q, g))
+            let right = denScaleEquation[A, M, P](C, V, T, l, h, k(y), x, e(y, t, x, q), g)
+            biInjective[P, P](b(h), d(t), L, R, concat(left, right(i0), sym(right)))
+        }, groupSet(fst(fst(T)), L, R), c(y))
+    }
+}
+
+pub opaque liftDenLinear[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    i: LinearMap[A, M, N](C, V, W), l: LinearMap[A, M, P](C, V, T),
+    c: ClearsDen[A, M, N](C, S, W, fst(fst(i))), r: ReflectsDen[A, M, N](C, S, V, fst(fst(i))),
+    d: InvertsDen[A, P](C, S, T)) ->
+    Sigma(k: LinearMap[A, N, P](C, W, T), (x: M) -> Path(P, fst(fst(k))(fst(fst(i))(x)), fst(fst(l))(x))) {
+    let t = denValue[A, M, N, P](C, S, V, W, T, i, l, c, r, d)
+    let k = fn (y: N) => fst(t(y))
+    let e = fn (y: N) => snd(t(y));
+    (((k, denMapAdd[A, M, N, P](C, S, V, W, T, i, l, c, d, k, e)),
+        denMapScale[A, M, N, P](C, S, V, W, T, i, l, c, d, k, e)), fn x => {
+        let y = fst(fst(i))(x)
+        concat(sym(oneScalar[A, P](C, T, k(y))), fst(fst(l))(x), e(y, denOne(C, S), x, oneScalar[A, N](C, W, y)))
+    })
+}
+
+pub opaque denLinearExt[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), S: Denominators(C),
+    W: Module(A, N, C), T: Module(A, P, C), i: M -> N,
+    c: ClearsDen[A, M, N](C, S, W, i), d: InvertsDen[A, P](C, S, T),
+    l: LinearMap[A, N, P](C, W, T), r: LinearMap[A, N, P](C, W, T),
+    p: (x: M) -> Path(P, fst(fst(l))(i(x)), fst(fst(r))(i(x))), y: N) ->
+    Path(P, fst(fst(l))(y), fst(fst(r))(y)) {
+    let f = fst(fst(l))
+    let g = fst(fst(r))
+    truncRec[DenFraction[A, M, N](C, S, W, i, y), Path(P, f(y), g(y))](fn w => {
+        let a = fst(fst(w))
+        let v = snd(snd(w))
+        let e = path j => hcomp(P, p(fst(snd(w)), j), k => {
+            j = i0 => f(v(~k))
+            j = i1 => g(v(~k))
+        })
+        biInjective[P, P](scalar[A, P](C, T, a), d(fst(w)), f(y), g(y), path j => hcomp(P, e(j), k => {
+            j = i0 => snd(l)(a, y, k)
+            j = i1 => snd(r)(a, y, k)
+        }))
+    }, groupSet(fst(fst(T)), f(y), g(y)), c(y))
+}

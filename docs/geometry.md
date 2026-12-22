@@ -113,6 +113,23 @@ linear map from $M$, these same two tests suffice to obtain the
 linear isomorphism `moduleAwayIso`. Its forward map evaluates pure
 tensors by computation. Run `jbuild test imports/moduleaway`.
 
+The same argument works for a [multiplicative set](../algebra/moduleden.jhp)
+$S$ of denominators. Let $h:A\to B$ invert $S$, and suppose every element
+of $B$ can be written as $h(a)/h(t)$ with $h(t)$ a unit. For a $B$-module
+$N$ and an $A$-linear map $i:M\to N$, check two conditions.
+
+* `ClearsDen` asks for $s\in S$ and $x\in M$ with $sy=i(x)$ for each $y\in N$.
+* `ReflectsDen` asks for $s\in S$ with $sx=sx'$ whenever $i(x)=i(x')$.
+
+Both witnesses are propositionally truncated.
+[denScalarExtension](../algebra/denscalars.jhp) proves that $i$ then
+exhibits $N$ as $B\otimes_A M$. Given a linear map $l:M\to P$ to another
+$B$-module, the value $z$ at $y$ is [uniquely determined](../algebra/denvalue.jhp)
+by $sz=l(x)$ for every representation $sy=i(x)$. The
+[chart construction](../constructive/basicchart.jhp) uses this directly
+with powers. Run `jbuild test imports/denmodule` for arbitrary $S$,
+including the case $0\in S$.
+
 ### Restriction between presentations
 
 A [module chart](../constructive/chart.jhp) on $D(f)$ is an
