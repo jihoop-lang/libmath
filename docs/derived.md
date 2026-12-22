@@ -411,6 +411,30 @@ and `jbuild test imports/locpi` for the [specialization](../tests/locpi.jhp).
 The latter uses a combined budget of 32 million with the default
 per-declaration limit.
 
+### Varying the denominators
+
+Let $D_n\subseteq S_n$ be multiplicative sets stable under every simplex
+operator. Put $T_n=S_n[D_n^{-1}]$, let $i$ be the canonical map and take
+$U$ to be the image of $D_0$ in $A=\pi_0(S)$. One may also supply
+[a presentation of this image](../derived/componentden.jhp).
+For any $n$, [localizedPiFractions](../derived/localizedpi.jhp) proves
+
+* each $u\in U$ maps to a unit in $\pi_0(T)$,
+* for any $y\in\pi_n(T)$ there merely exist $u\in U$ and $x\in\pi_n(S)$
+  with $i(u)y=i(x)$,
+* if $i(x)=i(x')$ then there merely exists $u\in U$ with $ux=ux'$.
+
+Here “merely” means propositional truncation. Each face of a numerator
+can require a different denominator. The
+[degeneracy sections](../derived/facesection.jhp) lift them to a common
+degree. Their product [clears the faces](../derived/denfaces.jhp).
+For a bounding chain the [last face](../derived/denboundary.jhp) of the
+denominator enters the boundary equation. Multiplication by one more
+degeneracy clears that equation while preserving normalization.
+
+Run `jbuild test imports/piden` for [the general image and the simplicial
+stalk](../tests/piden.jhp) at any given prime filter of $A$.
+
 ### Restricting homotopy modules
 
 For every $f\in\pi_0(S)$ one may use the [tensor presentation](geometry.md#restriction-between-presentations)

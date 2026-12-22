@@ -1,0 +1,62 @@
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/empty.jhp" { Empty }
+import "faceofrepeat.jhp" { RepeatRule, adjacentFace, advanceSame, boundaryCut, repeatFaceRule }
+import "identities.jhp" { advanceComposite, endSlot, keepSlot }
+import "interval.jhp" { Cut, CutMap, advanceCuts, lastFace, repeatVertex, sameCuts, thenCuts }
+import "moore.jhp" { lastMap }
+import "omission.jhp" { omitCuts, omitFaceOp, omitOp }
+import "simplex.jhp" { degeneracyOp, faceOp, finalOp, simplexCompose, simplexExt, simplexId }
+import "simplicial.jhp" { SimplicialRing, act, actCompose, actId }
+
+opaque selfAdjacent(n: Nat) -> (i: Slot(suc(n))) -> Path(Bool, adjacentFace(n, i, keepSlot(suc(n), i)), true) {
+    match n {
+        zero => fn i => refl
+        suc(k) with (ih) => fn i => match i { firstSlot => refl, laterSlot(j) => ih(j) }
+    }
+}
+
+// Every face has a degeneracy section. These identities also apply
+// to denominators in a simplicial multiplicative set.
+pub opaque earlyRepeat[X: Nat -> Type](S: SimplicialRing(X), n: Nat, i: Slot(suc(n)), x: X(n)) ->
+    Path(X(n), fst(act[X](S, suc(n), n, faceOp(n, i)))(fst(act[X](S, n, suc(n), degeneracyOp(n, i)))(x)), x) {
+    let j = keepSlot(suc(n), i)
+    let s = degeneracyOp(n, i)
+    let d = faceOp(n, i)
+    let f = simplexCompose(n, suc(n), n, s)
+    let u = transport(path t => RepeatRule(n, selfAdjacent(n, i, t), fst(f(omitOp(n, j))),
+        omitCuts(n, j, i), boundaryCut(n, j)), repeatFaceRule(n, i, j))
+    let p = simplexExt(n, n, f(omitOp(n, j)), simplexId(n), fn k => path t => fst(u)(t, k))
+    let e = concat(path t => f(omitFaceOp(n, i, ~t)), simplexId(n), p)
+    path t => hcomp(X(n), fst(act[X](S, n, n, e(t)))(x), k => {
+        t = i0 => actCompose[X](S, n, suc(n), n, s, d, x, ~k)
+        t = i1 => actId[X](S, n, x, k)
+    })
+}
+
+pub opaque finalRepeatCuts(n: Nat) -> Path(CutMap(n, n),
+    thenCuts(n, suc(n), n, repeatVertex(n, endSlot(n)), lastFace(n)), sameCuts(n)) {
+    match n {
+        zero => {
+            let f = thenCuts(zero, suc(zero), zero, repeatVertex(zero, endSlot(zero)), lastFace(zero))
+            let e: (i: Empty) -> Path(Cut(Empty), f(i), sameCuts(zero, i)) = fn i => match i {}
+            path t => fn i => e(i, t)
+        }
+        suc(k) with (ih) => path t => hcomp(CutMap(suc(k), suc(k)), advanceCuts(k, k, ih(t)), j => {
+            t = i0 => advanceComposite(k, suc(k), k, repeatVertex(k, endSlot(k)), lastFace(k), ~j)
+            t = i1 => advanceSame(k, j)
+        })
+    }
+}
+
+pub opaque finalRepeat[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: X(n)) -> Path(X(n),
+    fst(lastMap[X](S, n))(fst(act[X](S, n, suc(n), degeneracyOp(n, endSlot(n))))(x)), x) {
+    let s = degeneracyOp(n, endSlot(n))
+    let d = finalOp(n)
+    let e = simplexExt(n, n, simplexCompose(n, suc(n), n, s, d), simplexId(n), fn i => path t => finalRepeatCuts(n, t, i))
+    path t => hcomp(X(n), fst(act[X](S, n, n, e(t)))(x), j => {
+        t = i0 => actCompose[X](S, n, suc(n), n, s, d, x, ~j)
+        t = i1 => actId[X](S, n, x, j)
+    })
+}

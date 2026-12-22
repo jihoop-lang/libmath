@@ -387,6 +387,28 @@ $$
 [표준 구성에 적용한 예](../../tests/locpi.jhp)는 `jbuild test imports/locpi`로
 확인하세요. 후자는 전체 한도 3,200만과 기본 선언별 한도를 사용합니다.
 
+### 차수에 따라 달라지는 분모
+
+각 $D_n\subseteq S_n$이 곱셈에 대해 닫혀 있고 1을 포함하며 모든 단체
+연산자가 분모를 분모로 보낸다고 합시다. $T_n=S_n[D_n^{-1}]$로 놓고
+표준 사상을 $i$, $D_0$의 $A=\pi_0(S)$에서의 상을 $U$라고 씁니다.
+[같은 상의 다른 표현](../../derived/componentden.jhp)을 주어도 됩니다.
+[localizedPiFractions](../../derived/localizedpi.jhp)는 모든 $n$에 대해 다음을 증명합니다.
+
+* $u\in U$의 상은 $\pi_0(T)$에서 가역입니다.
+* 임의의 $y\in\pi_n(T)$에 대해 $i(u)y=i(x)$인 $u\in U$와 $x\in\pi_n(S)$가 존재합니다.
+* $i(x)=i(x')$이면 $ux=ux'$인 $u\in U$가 존재합니다.
+
+여기서 존재는 명제적 절단으로 표현합니다. 분자의 각 면에 서로 다른 분모가
+필요할 수 있습니다. [퇴화 사상](../../derived/facesection.jhp)으로 분모들을
+같은 차수로 올려 곱하면 [모든 면 조건](../../derived/denfaces.jhp)이
+한꺼번에 성립합니다. 경계를 주는 사슬의 경우에는 분모의
+[마지막 면](../../derived/denboundary.jhp)이 경계 등식에 들어갑니다.
+퇴화 단체를 한 번 더 곱해 정규화 조건을 보존하면서 그 등식의 분모를 없앱니다.
+
+[일반적인 상과 주어진 소 필터에서의 단체환 줄기](../../tests/piden.jhp)에
+적용한 예는 `jbuild test imports/piden`으로 확인합니다.
+
 ### 호모토피 가군의 제한 사상
 
 각 $f\in\pi_0(S)$에 대해 $D(f)$에서 $\pi_n(S)$의

@@ -1,0 +1,69 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { FiberOf, Surjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "fraction.jhp" { Den, Denominators, denMul, denOne }
+import "locmap.jhp" { MapsDen }
+import "ring.jhp" { CommRing, times }
+import "ringhom.jhp" { RingHom, mapMul, mapOne }
+
+// Mere existence of a lift suffices. In particular this can be used
+// with quotient maps without choosing any representatives.
+pub def CoversDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D)) -> Type {
+    (t: Den(D, T)) -> Trunc(Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), fst(t))))
+}
+
+pub def preimageDen[A: Type, B: Type](C: CommRing(A), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D)) -> Denominators(C) {
+    let P = fst(T);
+    (fn x => P(fst(h)(x)), (fn x => fst(snd(T))(fst(h)(x)),
+        (transport(path i => P(mapOne[A, B](C, D, h, ~i)), fst(snd(snd(T)))),
+        fn x => fn y => fn p => fn q => transport(path i => P(mapMul[A, B](C, D, h, x, y, ~i)),
+            snd(snd(snd(T)))(fst(h)(x), fst(h)(y), p, q)))))
+}
+
+pub opaque coversPreimage[A: Type, B: Type](C: CommRing(A), D: CommRing(B), T: Denominators(D),
+    h: RingHom(A, B, C, D), onto: Surjective(A, B, fst(h))) ->
+    CoversDen[A, B](C, preimageDen[A, B](C, D, T, h), D, T, h) {
+    let S = preimageDen[A, B](C, D, T, h)
+    fn t => {
+        let P = Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), fst(t)))
+        truncRec[FiberOf(A, B, fst(h), fst(t)), Trunc(P)](fn w =>
+            inc(P, ((fst(w), transport(path i => fst(T)(snd(w)(~i)), snd(t))), snd(w))),
+            truncIsProp(P), onto(fst(t)))
+    }
+}
+
+pub def DenWitness[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), b: B) -> Type {
+    Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), b))
+}
+
+opaque imageDenProduct[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B),
+    h: RingHom(A, B, C, D), a: B, b: B, p: Trunc(DenWitness[A, B](C, S, D, h, a)),
+    q: Trunc(DenWitness[A, B](C, S, D, h, b))) -> Trunc(DenWitness[A, B](C, S, D, h, times(fst(D), a, b))) {
+    let E = DenWitness[A, B](C, S, D, h)
+    let m = times(fst(D))
+    let P = E(m(a, b))
+    truncRec[E(a), Trunc(P)](fn x => truncRec[E(b), Trunc(P)](fn y =>
+        inc(P, (denMul(C, S, fst(x), fst(y)), concat(mapMul[A, B](C, D, h, fst(fst(x)), fst(fst(y))),
+            m(a, b), path i => m(snd(x)(i), snd(y)(i))))), truncIsProp(P), q), truncIsProp(P), p)
+}
+
+pub def imageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)) ->
+    Denominators(D) {
+    let E = DenWitness[A, B](C, S, D, h)
+    let e = mapOne[A, B](C, D, h);
+    (fn b => Trunc(E(b)), (fn b => truncIsProp(E(b)),
+        (inc(E(e(i1)), (denOne(C, S), e)), imageDenProduct[A, B](C, S, D, h))))
+}
+
+pub def mapsImageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)) ->
+    MapsDen[A, B](C, S, D, imageDen[A, B](C, S, D, h), h) {
+    fn t => inc(DenWitness[A, B](C, S, D, h, fst(h)(fst(t))), (t, refl))
+}
+
+pub def coversImageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)) ->
+    CoversDen[A, B](C, S, D, imageDen[A, B](C, S, D, h), h) {
+    fn t => snd(t)
+}
