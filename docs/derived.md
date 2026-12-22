@@ -54,6 +54,7 @@ proof, the general component ring and the classical affine construction.
 | [classicaliso.jhp](../derived/classicaliso.jhp) | Identify the classical truncation with a given affine scheme |
 | [affine.jhp](../derived/affine.jhp) | Apply the classical truncation functor to scheme morphisms |
 | [principal.jhp](../derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
+| [locpi.jhp](../derived/locpi.jhp) | Compare every homotopy module with localization at a vertex |
 | [spec.jhp](../derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
 | [shiftaction.jhp](../derived/shiftaction.jhp) | Compute the π₀ action on π₁ of A ⊕ M[1] |
 | [shiftlinear.jhp](../derived/shiftlinear.jhp) | Identify π₁ with the original module M |
@@ -358,6 +359,39 @@ Higher quasi-coherence, as in the [definition of a derived scheme](https://www.m
 is outside the scope of this record. The library works with strict
 presentations. It does not construct the category localized at weak
 equivalences or prove general descent for derived schemes.
+
+### Localizing every homotopy module
+
+Let $a$ be any vertex of a simplicial commutative ring $S$, and $T$
+its degreewise localization at the constant simplices of $a$. For every
+$n$, including zero, [piLocalization](../derived/locpi.jhp) gives the
+following isomorphism of $\pi_0(S)[1/[a]]$-modules.
+
+$$
+\pi_0(S)[1/[a]]\otimes_{\pi_0(S)}\pi_n(S)\;\cong\;\pi_n(T).
+$$
+
+The second projection of `piLocalizationWithLaw` proves that the image
+of $1\otimes x$ is the class induced by localization. The isomorphism
+also works for another simplicial map with the same degreewise fraction
+properties and an invertible image of $a$ in degree zero. For the
+standard construction, [locprincipal.jhp](../derived/locprincipal.jhp)
+supplies both proofs.
+
+To lift a cycle, first clear its denominator. Each face of the numerator
+vanishes after multiplying by a power. [A finite bound](../data/slotbound.jhp)
+gives one exponent for all the faces, without choosing representatives
+of every class. Conversely, if two classes agree locally, lift a
+bounding chain and clear the equation on its last face. The resulting
+power equalizes the original classes. Apply the
+[module criterion](geometry.md#localizing-a-module) to finish.
+
+Run `jihoop check --offline derived/locpi.jhp` for the general theorem
+and `jbuild test imports/locpi` for the [specialization](../tests/locpi.jhp).
+The latter uses a combined budget of 32 million with the default
+per-declaration limit. This computation is on basic opens. Identifying
+the homotopy sheaves of a sheaf of simplicial rings also requires a
+comparison compatible with restrictions.
 
 ## Resolved tensor products
 

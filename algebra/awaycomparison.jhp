@@ -1,0 +1,42 @@
+import "../data/nat.jhp" { Nat }
+import "../foundations/truncation.jhp" { Trunc }
+import "../foundations/cubical.jhp" { concat }
+import "away.jhp" { Away, awayHom, awayRing, localizationAway, ringPower }
+import "localring.jhp" { IsUnit }
+import "module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "moduleiso.jhp" { ModuleIso }
+import "modulelocalization.jhp" { ModuleAway, moduleAway, moduleAwayIso }
+import "modulepower.jhp" { PowerClears, PowerReflects }
+import "ring.jhp" { CommRing }
+import "ringhom.jhp" { RingHom }
+
+// Regard a B-module as an A[1/f]-module via the unique lift of k.
+pub def overAway[A: Type, B: Type, N: Type](C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D),
+    f: A, u: IsUnit(D, fst(k)(f)), W: Module(B, N, D)) -> Module(Away(C, f), N, awayRing(C, f)) {
+    let l = snd(snd(localizationAway(C, f)))(B, D, k, u)
+    restrictScalars[Away(C, f), B, N](awayRing(C, f), D, fst(l), W)
+}
+
+// Comparing A[1/f] ⊗ M with N needs no identification of the
+// ambient ring B with A[1/f]. Only its action on N matters.
+pub def AwayComparison[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), D: CommRing(B),
+    k: RingHom(A, B, C, D), f: A, u: IsUnit(D, fst(k)(f)), V: Module(A, M, C), W: Module(B, N, D)) -> Type {
+    ModuleIso[Away(C, f), ModuleAway[A, M](C, V, f), N](awayRing(C, f), moduleAway[A, M](C, V, f),
+        overAway[A, B, N](C, D, k, f, u, W))
+}
+
+pub def awayComparison[A: Type, B: Type, M: Type, N: Type](C: CommRing(A), D: CommRing(B),
+    k: RingHom(A, B, C, D), f: A, u: IsUnit(D, fst(k)(f)), V: Module(A, M, C), W: Module(B, N, D),
+    i: LinearMap[A, M, N](C, V, restrictScalars[A, B, N](C, D, k, W)),
+    b: PowerClears[A, M, N](C, restrictScalars[A, B, N](C, D, k, W), f, fst(fst(i))),
+    r: PowerReflects[A, M, N](C, V, f, fst(fst(i))))
+    -> AwayComparison[A, B, M, N](C, D, k, f, u, V, W) {
+    let l = snd(snd(localizationAway(C, f)))(B, D, k, u)
+    let T = overAway[A, B, N](C, D, k, f, u, W)
+    let s = scalar[B, N](D, W)
+    let L = restrictScalars[A, Away(C, f), N](C, awayRing(C, f), awayHom(C, f), T)
+    let j: LinearMap[A, M, N](C, V, L) = (fst(i), fn a => fn x => concat(snd(i)(a, x),
+        scalar[A, N](C, L, a, fst(fst(i))(x)), path t => s(snd(l)(a, ~t), fst(fst(i))(x))))
+    moduleAwayIso[A, M, N](C, V, f, T, j, fn y => transport(path t =>
+        Trunc(Sigma(n: Nat, Sigma(x: M, Path(N, s(snd(l)(ringPower(C, f, n), ~t), y), fst(fst(i))(x))))), b(y)), r)
+}

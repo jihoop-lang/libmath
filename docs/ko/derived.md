@@ -50,6 +50,7 @@ jihoop run --offline examples/derived.jhp
 | [classicaliso.jhp](../../derived/classicaliso.jhp) | 고전적 절단을 주어진 아핀 스킴과 동일시하기 |
 | [affine.jhp](../../derived/affine.jhp) | 고전적 절단 함자로 스킴의 사상 얻기 |
 | [principal.jhp](../../derived/principal.jhp) | 꼭짓점을 가역으로 만들고 그 결과의 π₀ 계산하기 |
+| [locpi.jhp](../../derived/locpi.jhp) | 모든 호모토피 가군을 꼭짓점에서의 국소화와 비교하기 |
 | [spec.jhp](../../derived/spec.jhp) | Spec(π₀) 위의 구조층 구성하기 |
 | [shiftaction.jhp](../../derived/shiftaction.jhp) | A ⊕ M[1]의 π₁ 위에 작용하는 π₀ 계산하기 |
 | [shiftlinear.jhp](../../derived/shiftlinear.jhp) | π₁을 원래 가군 M과 동일시하기 |
@@ -338,6 +339,35 @@ def sectionsOf(P: AffinePresentation, U: Open(schemeSpace(classicalAffine(P))))
 나오는 고차 준연접 조건은 이 레코드의 범위 밖입니다. 라이브러리는 엄밀한 표현을
 다룹니다. 약한 동치에 관해 국소화한 범주를 구성하거나 유도 스킴의 일반적인 내림을
 증명하지는 않습니다.
+
+### 모든 호모토피 가군의 국소화
+
+단체 가환환 $S$의 임의의 꼭짓점 $a$를 고르고 각 차수에서 $a$의 상수 단체를
+가역으로 만든 단체환을 $T$라고 합시다. 0을 포함한 모든 $n$에 대해
+[piLocalization](../../derived/locpi.jhp)은 다음 $\pi_0(S)[1/[a]]$-가군 동형을 줍니다.
+
+$$
+\pi_0(S)[1/[a]]\otimes_{\pi_0(S)}\pi_n(S)\;\cong\;\pi_n(T).
+$$
+
+`piLocalizationWithLaw`의 둘째 사영은 $1\otimes x$의 상이 국소화로 유도된
+류임을 증명합니다. 같은 차수별 분수 조건을 만족하고 0차에서 $a$를 가역원으로
+보내는 다른 단체 사상에도 적용됩니다. 표준 구성에 필요한 두 증명은
+[locprincipal.jhp](../../derived/locprincipal.jhp)가 제공합니다.
+
+순환을 들어 올릴 때 먼저 분모를 없앱니다. 분자의 각 면은 어떤 거듭제곱을
+곱하면 사라집니다. [유한 개의 조건을 모아서](../../data/slotbound.jhp)
+모든 면에 공통인 지수를 얻습니다. 각 동치류의 대표를 일괄적으로 선택할 필요가
+없습니다. 반대로 국소화한 두 류가 같으면 그 차이의 경계를 주는 사슬을 들어
+올리고 마지막 면에 대한 등식의 분모를 없앱니다. 이렇게 얻은 거듭제곱을 곱하면
+원래의 두 류가 같아집니다. [가군의 국소화 판정법](geometry.md#가군의-국소화)을
+적용하면 증명이 끝납니다.
+
+일반 정리는 `jihoop check --offline derived/locpi.jhp`로,
+[표준 구성에 적용한 예](../../tests/locpi.jhp)는 `jbuild test imports/locpi`로
+확인하세요. 후자는 전체 한도 3,200만과 기본 선언별 한도를 사용합니다.
+이 계산은 기본 열린집합에 대한 결과입니다. 단체환의 층에서 호모토피층을
+동일시하려면 제한 사상과 양립하는 비교도 필요합니다.
 
 ## 분해를 이용한 텐서곱
 

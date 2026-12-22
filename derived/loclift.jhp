@@ -1,0 +1,80 @@
+import "../algebra/away.jhp" { powerAdd }
+import "../algebra/ring.jhp" { times, timesAssoc }
+import "../algebra/ringhom.jhp" { mapMul }
+import "../data/nat.jhp" { Nat, plusNat, zero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "cycles.jhp" { PiCycle }
+import "locnormalized.jhp" { ClosedAt, clearClosed, clearNormalized }
+import "locpower.jhp" { DegreeFractions, degreePower, powerTimes }
+import "maps.jhp" { vertexInDegree }
+import "moore.jhp" { InMoore, MooreChains }
+import "piaction.jhp" { scaleClosed, scaleNormalized }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing }
+
+pub def imageTimes[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), n: Nat, k: Nat) -> Y(n) -> Y(n) {
+    times(fst(fst(T)(n)), fst(fst(h)(n))(degreePower[X](S, a, n, k)))
+}
+
+pub def LiftAfterPower[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), n: Nat, P: X(n) -> Type, y: Y(n)) -> Type {
+    Sigma(k: Nat, Sigma(x: X(n), Sigma(p: P(x), Path(Y(n), imageTimes[X, Y](S, T, h, a, n, k, y), fst(fst(h)(n))(x)))))
+}
+
+opaque combinePowers[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), n: Nat, k: Nat, l: Nat, y: Y(n), x: X(n),
+    e: Path(Y(n), imageTimes[X, Y](S, T, h, a, n, l, y), fst(fst(h)(n))(x)))
+    -> Path(Y(n), imageTimes[X, Y](S, T, h, a, n, plusNat(k, l), y),
+        fst(fst(h)(n))(powerTimes[X](S, a, n, k, x))) {
+    let C = fst(S)(n)
+    let D = fst(T)(n)
+    let f = fst(h)(n)
+    let s = degreePower[X](S, a, n)
+    let m = times(fst(D))
+    let r = fst(f)(s(k))
+    let t = fst(f)(s(l))
+    let p = concat(path i => fst(f)(powerAdd(C, fst(vertexInDegree[X](S, n))(a), k, l, i)),
+        m(r, t), mapMul[X(n), Y(n)](C, D, f, s(k), s(l)))
+    let q = concat(path i => m(p(i), y), m(r, m(t, y)), timesAssoc(fst(D), r, t, y))
+    path i => hcomp(Y(n), m(r, e(i)), j => {
+        i = i0 => q(~j)
+        i = i1 => mapMul[X(n), Y(n)](C, D, f, s(k), x, ~j)
+    })
+}
+
+// First clear the denominator of y. Then multiply the numerator
+// by another power so that the equations hold already in X.
+opaque liftFraction[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat, P: X(n) -> Type, Q: Y(n) -> Type, y: Y(n),
+    scale: (b: Y(n)) -> Q(times(fst(fst(T)(n)), b, y)),
+    clear: (x: X(n)) -> Q(fst(fst(h)(n))(x)) -> Trunc(Sigma(k: Nat, P(powerTimes[X](S, a, n, k, x)))))
+    -> Trunc(LiftAfterPower[X, Y](S, T, h, a, n, P, y)) {
+    let F = Sigma(l: Nat, Sigma(x: X(n), Path(Y(n), imageTimes[X, Y](S, T, h, a, n, l, y), fst(fst(h)(n))(x))))
+    let L = LiftAfterPower[X, Y](S, T, h, a, n, P, y)
+    let p = truncIsProp(L)
+    truncRec[F, Trunc(L)](fn w => {
+        let l = fst(w)
+        let x = fst(snd(w))
+        let e = snd(snd(w))
+        let v = transport(path i => Q(e(i)), scale(fst(fst(h)(n))(degreePower[X](S, a, n, l))))
+        truncRec[Sigma(k: Nat, P(powerTimes[X](S, a, n, k, x))), Trunc(L)](fn u =>
+            inc(L, (plusNat(fst(u), l), (powerTimes[X](S, a, n, fst(u), x),
+                (snd(u), combinePowers[X, Y](S, T, h, a, n, fst(u), l, y, x, e))))), p, clear(x, v))
+    }, p, fst(d(n))(y))
+}
+
+pub opaque liftMoorePower[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), d: DegreeFractions[X, Y](S, T, h, a), n: Nat, y: MooreChains[Y](T, n))
+    -> Trunc(LiftAfterPower[X, Y](S, T, h, a, n, InMoore[X](S, n), fst(y))) {
+    liftFraction[X, Y](S, T, h, a, d, n, InMoore[X](S, n), InMoore[Y](T, n), fst(y),
+        fn b => scaleNormalized[Y](T, n, b, y), clearNormalized[X, Y](S, T, h, a, d, n))
+}
+
+pub opaque liftCyclePower[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T), a: X(zero), d: DegreeFractions[X, Y](S, T, h, a), n: Nat, y: PiCycle[Y](T, n))
+    -> Trunc(LiftAfterPower[X, Y](S, T, h, a, n, ClosedAt[X](S, n), fst(fst(y)))) {
+    liftFraction[X, Y](S, T, h, a, d, n, ClosedAt[X](S, n), ClosedAt[Y](T, n), fst(fst(y)),
+        fn b => (scaleNormalized[Y](T, n, b, fst(y)), scaleClosed[Y](T, n, b, y)), clearClosed[X, Y](S, T, h, a, d, n))
+}
