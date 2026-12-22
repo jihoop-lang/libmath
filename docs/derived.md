@@ -55,6 +55,9 @@ proof, the general component ring and the classical affine construction.
 | [affine.jhp](../derived/affine.jhp) | Apply the classical truncation functor to scheme morphisms |
 | [principal.jhp](../derived/principal.jhp) | Invert a vertex and compute the resulting π₀ |
 | [locpi.jhp](../derived/locpi.jhp) | Compare every homotopy module with localization at a vertex |
+| [basiclocal.jhp](../derived/basiclocal.jhp) | Localize at a component without choosing a vertex |
+| [pisections.jhp](../derived/pisections.jhp) | Glue homotopy classes on arbitrary Zariski opens |
+| [piopenchange.jhp](../derived/piopenchange.jhp) | Prove quasi-coherence using the actual maps on homotopy |
 | [spec.jhp](../derived/spec.jhp) | Construct the structure sheaf on Spec(π₀) |
 | [shiftaction.jhp](../derived/shiftaction.jhp) | Compute the π₀ action on π₁ of A ⊕ M[1] |
 | [shiftlinear.jhp](../derived/shiftlinear.jhp) | Identify π₁ with the original module M |
@@ -520,6 +523,44 @@ For a cover by $D([a_i])$ with specified localizations $S\to T_i$,
 from matching $y_i\in\pi_n(T_i)$. Its conclusion uses the original
 maps on homotopy groups. The overlap comparisons take place in
 the tensor charts at $[a_i][a_j]$.
+
+### The homotopy sheaves on the Zariski frame
+
+Put $T_f=$ `basicSimplicial(S,f)` and $B_f=\pi_0(T_f)$. The map
+$A\to B_f$ exhibits $B_f$ as $A[1/f]$. The
+[ring comparison](../derived/piopenring.jhp) sends $a/1$ to the
+image of $a$. For every $D(g)\subseteq D(f)$ its
+[naturality](../derived/piopennatural.jhp) identifies $\pi_0$ of the
+simplicial restriction with the usual restriction of functions.
+
+For each $n$, use $\pi_n(T_f)$ on $D(f)$, with the maps $\pi_n(r)$
+induced by the simplicial restrictions $r$. The
+[basis sheaf theorem](../derived/piopensheaf.jhp) gives unique gluing
+for every small basic cover. On an arbitrary open $U$,
+[piSections](../derived/pisections.jhp) takes compatible values on
+all $D(f)\subseteq U$. The result is a sheaf by `piOpenSheaf`.
+Evaluation on $D(f)$ recovers $\pi_n(T_f)$ by `piBasicSections`.
+
+Quasi-coherence can be checked with these very maps. For every
+$D(g)\subseteq D(f)$, [piOpenBaseChange](../derived/piopenchange.jhp)
+and [piExtensionIso](../derived/pibaseiso.jhp) give
+$$
+ B_g\otimes_{B_f}\pi_n(T_f)\;\cong\;\pi_n(T_g),
+ \qquad 1\otimes x\longmapsto\pi_n(r)(x).
+$$
+Indeed both maps from $S$ induce scalar extensions.
+[Cancelling the first extension](../derived/pirestriction.jhp) in
+the commutative triangle proves the assertion. Under the ring
+comparisons, [piChartRestriction](../derived/pichartrestriction.jhp)
+identifies these maps with the restrictions of the
+[associated module](geometry.md#restriction-between-presentations)
+of $\pi_n(S)$. This is a sheaf statement for each homotopy module.
+It leaves homotopy coherent descent of the whole simplicial ring open.
+
+Check the [canonical sheaf](../tests/pibasis.jhp), the
+[tensor isomorphism](../tests/piquasicoherent.jhp) and the
+[equality of sections and scalar actions](../tests/piopennatural.jhp)
+with `jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`.
 
 ## Resolved tensor products
 

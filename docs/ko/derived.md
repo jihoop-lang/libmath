@@ -51,6 +51,9 @@ jihoop run --offline examples/derived.jhp
 | [affine.jhp](../../derived/affine.jhp) | 고전적 절단 함자로 스킴의 사상 얻기 |
 | [principal.jhp](../../derived/principal.jhp) | 꼭짓점을 가역으로 만들고 그 결과의 π₀ 계산하기 |
 | [locpi.jhp](../../derived/locpi.jhp) | 모든 호모토피 가군을 꼭짓점에서의 국소화와 비교하기 |
+| [basiclocal.jhp](../../derived/basiclocal.jhp) | 꼭짓점을 선택하지 않고 성분에 대해 국소화하기 |
+| [pisections.jhp](../../derived/pisections.jhp) | 임의의 자리스키 열린집합에서 호모토피 류 붙이기 |
+| [piopenchange.jhp](../../derived/piopenchange.jhp) | 호모토피 군에 유도된 사상으로 준연접성 증명하기 |
 | [spec.jhp](../../derived/spec.jhp) | Spec(π₀) 위의 구조층 구성하기 |
 | [shiftaction.jhp](../../derived/shiftaction.jhp) | A ⊕ M[1]의 π₁ 위에 작용하는 π₀ 계산하기 |
 | [shiftlinear.jhp](../../derived/shiftlinear.jhp) | π₁을 원래 가군 M과 동일시하기 |
@@ -495,6 +498,46 @@ $S$ 위에서 두 국소화를 잇는 임의의 엄밀한 사상이 호모토피
 $x\in\pi_n(S)$를 복원합니다. 결론에는 원래 사상이 호모토피 군에 유도하는
 사상이 직접 등장합니다. 교집합에서는 $[a_i][a_j]$에서의 텐서곱 표현으로
 비교합니다.
+
+### 자리스키 프레임 위의 호모토피 층
+
+$T_f$를 `basicSimplicial(S,f)`로 두고 $B_f=\pi_0(T_f)$라 합시다.
+사상 $A\to B_f$는 $B_f$를 $A[1/f]$로 나타냅니다.
+[환의 비교 동형](../../derived/piopenring.jhp)은 $a/1$을 $a$의 상으로 보냅니다.
+$D(g)\subseteq D(f)$일 때 이 동형의 [자연성](../../derived/piopennatural.jhp)에
+의해 단체환의 제한 사상에 $\pi_0$을 적용한 결과가 통상적인 함수의
+제한 사상과 일치합니다.
+
+각 $n$에 대해 $D(f)$에 $\pi_n(T_f)$를 대응시키고 단체환의 제한 사상
+$r$이 유도한 $\pi_n(r)$을 사용합니다.
+[기저 위의 층 정리](../../derived/piopensheaf.jhp)는 임의의 작은 기본
+열린집합 덮개에서 일치하는 원소들을 유일하게 붙입니다. 임의의 열린집합
+$U$에서 [piSections](../../derived/pisections.jhp)는 $D(f)\subseteq U$인
+모든 기본 열린집합 위의 호환되는 값들을 모읍니다. `piOpenSheaf`는
+이것이 층임을 증명하고, `piBasicSections`는 $D(f)$에서 평가하면
+$\pi_n(T_f)$를 복원한다는 동치를 줍니다.
+
+준연접성도 이 사상들로 직접 확인할 수 있습니다. $D(g)\subseteq D(f)$일 때
+[piOpenBaseChange](../../derived/piopenchange.jhp)와
+[piExtensionIso](../../derived/pibaseiso.jhp)는 다음 동형을 줍니다.
+
+$$
+ B_g\otimes_{B_f}\pi_n(T_f)\;\cong\;\pi_n(T_g),
+ \qquad 1\otimes x\longmapsto\pi_n(r)(x).
+$$
+
+$S$에서 출발하는 두 사상이 모두 스칼라 확장을 유도하므로 가환 삼각형에서
+[첫 번째 확장을 소거](../../derived/pirestriction.jhp)하면 됩니다.
+환의 비교 동형을 통해 계수환을 바꾸면
+[piChartRestriction](../../derived/pichartrestriction.jhp)에 의해 이 사상들은
+$\pi_n(S)$에 [대응하는 가군 층](geometry.md#가군-표현-사이의-제한-사상)의 제한 사상과 일치합니다. 여기서 증명한 층 조건은
+각 호모토피 가군에 대한 것입니다. 단체환 전체의 호모토피 정합적인 내림은
+별개의 문제입니다.
+
+[표준 층](../../tests/pibasis.jhp), [텐서곱 동형](../../tests/piquasicoherent.jhp),
+[단면과 스칼라 작용의 일치](../../tests/piopennatural.jhp)를
+`jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`로
+확인할 수 있습니다.
 
 ## 분해를 이용한 텐서곱
 
