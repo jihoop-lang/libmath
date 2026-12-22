@@ -156,6 +156,9 @@ family. The index type is any small type. The cover of $D(f)$ by
 $D(g_i)$ consists of inclusions and the inequality
 $D(f)\leq\bigvee_i D(g_i)$. Agreement is tested on $D(g_i g_j)$.
 
+* [localizedSheaf](../constructive/localizedsheaf.jhp) applies directly to
+  linear restrictions between localized modules. Compatibility on
+  generators forces both functor laws.
 * [zStructureSheaf](../constructive/structure.jhp) uses ordinary
   $A[1/f]$ with the ring maps `zRestrict`.
 * [tensorSheaf](../constructive/associated.jhp) uses
@@ -244,6 +247,29 @@ condition above applies to arbitrary opens.
 
 Run `jbuild test imports/quasicoherent` to check the formula on
 generators and the universal property on sections.
+
+### Pulling functions along ring maps
+
+For $h:A\to B$ and an open $U$ of $A$, let $V$ be the inverse image
+`zPull(C, D, h, U)`. The ring map
+[zPullFunctions](../constructive/pullfunctions.jhp) takes a section on
+$U$ to a section on $V$. At each $D(h(f))$ with $D(f)\le U$, its
+value is given by [zBaseMap](../constructive/basechange.jhp),
+the homomorphism $A[1/f]\to B[1/h(f)]$ extending $h$.
+
+Why are these values enough? For any sheaf given on the basis of $B$,
+[zImageEquiv](../constructive/images.jhp) identifies sections on $V$
+with compatible values on just those $D(h(f))$. On a common refinement
+of $D(h(f))$ and $D(h(g))$, compare both values by way of $D(h(fg))$.
+This works even if the refinement has no generator in the image of $h$.
+
+[zPullFunctionsNatural](../constructive/pullnaturality.jhp) proves
+compatibility with restriction. The identity and composition laws
+compare sections on the same open using the induced inclusions.
+For a [coordinate](../constructive/pullcoordinates.jhp) $a$, the result
+is the coordinate $h(a)$ on $V$. Run `jbuild test imports/zariskipull`
+to check these laws and the example $ε\mapsto 0$ on every open of the
+dual numbers.
 
 ## Points and the role of excluded middle
 

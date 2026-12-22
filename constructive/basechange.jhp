@@ -1,0 +1,52 @@
+import "../algebra/away.jhp" { Away, awayExt, awayHom, awayRing, awayUnit, localizationAway }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom }
+import "../foundations/cubical.jhp" { concat, sym }
+import "restriction.jhp" { ZIncl, zRestrict, zRestrictBase }
+
+def zBaseLift[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), f: A) -> {
+    let b = fst(h)(f)
+    Sigma(r: RingHom(Away(C, f), Away(D, b), awayRing(C, f), awayRing(D, b)),
+        (a: A) -> Path(Away(D, b), fst(r)(fst(awayHom(C, f))(a)), fst(awayHom(D, b))(fst(h)(a))))
+} {
+    let b = fst(h)(f)
+    let k = composeRingHom[A, B, Away(D, b)](C, D, awayRing(D, b), h, awayHom(D, b))
+    snd(snd(localizationAway(C, f)))(Away(D, b), awayRing(D, b), k, awayUnit(D, b))
+}
+
+pub def zBaseMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), f: A) ->
+    RingHom(Away(C, f), Away(D, fst(h)(f)), awayRing(C, f), awayRing(D, fst(h)(f))) {
+    fst(zBaseLift[A, B](C, D, h, f))
+}
+
+pub def zBaseElement[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), f: A, a: A) -> {
+    let b = fst(h)(f)
+    Path(Away(D, b), fst(zBaseMap[A, B](C, D, h, f))(fst(awayHom(C, f))(a)), fst(awayHom(D, b))(fst(h)(a)))
+} {
+    snd(zBaseLift[A, B](C, D, h, f))(a)
+}
+
+// The square commutes for every witness of the target inclusion.
+pub opaque zBaseNatural[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    f: A, g: A, j: ZIncl(C, g, f), k: ZIncl(D, fst(h)(g), fst(h)(f)), x: Away(C, f)) -> {
+    let b = fst(h)(f)
+    let c = fst(h)(g)
+    Path(Away(D, c), fst(zRestrict(D, b, c, k))(fst(zBaseMap[A, B](C, D, h, f))(x)),
+        fst(zBaseMap[A, B](C, D, h, g))(fst(zRestrict(C, f, g, j))(x)))
+} {
+    let b = fst(h)(f)
+    let c = fst(h)(g)
+    let F = awayRing(C, f)
+    let R = awayRing(D, c)
+    let u = zRestrict(D, b, c, k)
+    let v = zBaseMap[A, B](C, D, h, g)
+    let l = composeRingHom[Away(C, f), Away(D, b), Away(D, c)](F, awayRing(D, b), R, zBaseMap[A, B](C, D, h, f), u)
+    let r = composeRingHom[Away(C, f), Away(C, g), Away(D, c)](F, awayRing(C, g), R, zRestrict(C, f, g, j), v)
+    let p = awayExt[A, Away(C, f), Away(D, c)](C, F, R, awayHom(C, f), f, localizationAway(C, f), l, r,
+        fn a => path i => hcomp(Away(D, c), concat(zRestrictBase(D, b, c, k, fst(h)(a)),
+            fst(v)(fst(awayHom(C, g))(a)), sym(zBaseElement[A, B](C, D, h, g, a)), i), t => {
+            i = i0 => fst(u)(zBaseElement[A, B](C, D, h, f, a, ~t))
+            i = i1 => fst(v)(zRestrictBase(C, f, g, j, a, ~t))
+        }))
+    path i => fst(p(i))(x)
+}

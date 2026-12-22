@@ -150,6 +150,9 @@ $D(g_i)$가 $D(f)$를 덮는다는 조건은 각 포함과 부등식
 $D(f)\leq\bigvee_i D(g_i)$로 표현합니다. 일치 여부는 $D(g_i g_j)$에서
 확인합니다.
 
+* [localizedSheaf](../../constructive/localizedsheaf.jhp)는 국소화한 가군 사이의
+  선형 제한 사상에 직접 적용됩니다. 생성원에서의 호환성으로 항등과 합성
+  법칙이 모두 따라옵니다.
 * [zStructureSheaf](../../constructive/structure.jhp)는 환 $A[1/f]$와 환 사상
   `zRestrict`를 씁니다.
 * [tensorSheaf](../../constructive/associated.jhp)는 임의의 가군 $M$에 대해
@@ -237,6 +240,29 @@ $$
 
 생성원에서의 계산과 단면에서의 보편 성질은
 `jbuild test imports/quasicoherent`로 확인하세요.
+
+### 환 사상을 따라 함수 당겨 오기
+
+환 사상 $h:A\to B$와 $A$의 열린집합 $U$에 대해 $V$를 그 역상
+`zPull(C, D, h, U)`라 합시다. 환 사상
+[zPullFunctions](../../constructive/pullfunctions.jhp)는 $U$ 위의 단면을
+$V$ 위의 단면으로 보냅니다. $D(f)\le U$이면 $D(h(f))$에서의 값은
+$h$를 연장한 환 사상 [zBaseMap](../../constructive/basechange.jhp),
+즉 $A[1/f]\to B[1/h(f)]$로 계산합니다.
+
+왜 이 값들만 알면 될까요? $B$의 기저에 주어진 임의의 층에 대해
+[zImageEquiv](../../constructive/images.jhp)는 $V$ 위의 단면과 이들
+$D(h(f))$에서 서로 호환되는 값들의 모음이 동치임을 증명합니다.
+$D(h(f))$와 $D(h(g))$에 모두 포함된 기본 열린집합에서는 $D(h(fg))$를
+거쳐 두 값을 비교합니다. 그 기본 열린집합의 생성원이 $h$의 상에
+들어갈 필요는 없습니다.
+
+[zPullFunctionsNatural](../../constructive/pullnaturality.jhp)은 함수 당김과
+제한이 가환함을 증명합니다. 항등과 합성 법칙에서는 유도된 포함 관계를 써서
+같은 열린집합 위에서 단면을 비교합니다. [좌표](../../constructive/pullcoordinates.jhp)
+$a$를 당겨 오면 $V$ 위의 좌표 $h(a)$를 얻습니다.
+`jbuild test imports/zariskipull`로 이 법칙들과 이원수환의 모든 열린집합에서
+$ε\mapsto 0$이 되는 예제를 확인할 수 있습니다.
 
 ## 점과 배중률의 역할
 

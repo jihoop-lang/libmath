@@ -1,0 +1,75 @@
+import "../algebra/module.jhp" { LinearMap, Module, scalar, scalarAssoc }
+import "../algebra/modulecomparison.jhp" { InvertsAction, fractionReflects }
+import "../algebra/modulepower.jhp" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects }
+import "../algebra/powers.jhp" { powerProduct, ringPower }
+import "../algebra/ring.jhp" { CommRing, times }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+
+// Transfer the fraction and equality tests along any commuting triangle.
+// Neither target needs a chosen tensor product or a ring of fractions.
+pub opaque triangleClears[A: Type, M: Type, N: Type, P: Type](C: CommRing(A), W: Module(A, P, C),
+    g: A, i: M -> N, j: M -> P, r: N -> P, e: (x: M) -> Path(P, r(i(x)), j(x)),
+    c: PowerClears[A, M, P](C, W, g, j)) -> PowerClears[A, N, P](C, W, g, r) {
+    let F = ModuleFraction[A, N, P](C, W, g, r)
+    fn y => truncRec[ModuleFraction[A, M, P](C, W, g, j, y), Trunc(F(y))](fn w => {
+        let x = fst(snd(w))
+        inc(F(y), (fst(w), (i(x), concat(snd(snd(w)), r(i(x)), sym(e(x))))))
+    }, truncIsProp(F(y)), c(y))
+}
+
+pub opaque triangleReflects[A: Type, M: Type, N: Type, P: Type](C: CommRing(A),
+    V: Module(A, M, C), L: Module(A, N, C), W: Module(A, P, C), f: A, g: A,
+    i: LinearMap[A, M, N](C, V, L), j: M -> P, r: LinearMap[A, N, P](C, L, W),
+    e: (x: M) -> Path(P, fst(fst(r))(fst(fst(i))(x)), j(x)),
+    u: InvertsAction[A, N](C, L, f), c: PowerClears[A, M, N](C, L, f, fst(fst(i))),
+    d: PowerReflects[A, M, P](C, V, g, j)) -> PowerReflects[A, N, P](C, L, g, fst(fst(r))) {
+    fractionReflects[A, M, N, P](C, V, L, W, f, g, i, r, u, c,
+        fn x => fn y => fn p => d(x, y, path t => hcomp(P, p(t), k => {
+            t = i0 => e(x, k)
+            t = i1 => e(y, k)
+        })))
+}
+
+// On D(g), multiplication by g^n is cancellable. Thus restriction
+// to D(fg) detects agreement after multiplying by a power of f alone.
+pub opaque dropModuleUnitFactor[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, g: A,
+    u: InvertsAction[A, M](C, V, g), x: M, y: M, q: ModuleEqual[A, M](C, V, times(fst(C), f, g), x, y))
+    -> ModuleEqual[A, M](C, V, f, x, y) {
+    let s = scalar[A, M](C, V)
+    let n = fst(q)
+    let a = ringPower(C, f, n)
+    let b = ringPower(C, g, n)
+    let p = concat(powerProduct(C, f, g, n), times(fst(C), b, a), snd(C)(a, b))
+    let h = fn (v: M) => concat(path i => s(p(i), v), s(b, s(a, v)), scalarAssoc[A, M](C, V, b, a, v));
+    (n, biInjective[M, M](s(b), u(n), s(a, x), s(a, y), path t => hcomp(M, snd(q)(t), i => {
+        t = i0 => h(x, i)
+        t = i1 => h(y, i)
+    })))
+}
+
+pub opaque dropOverlapFactor[A: Type, N: Type, P: Type](C: CommRing(A), W: Module(A, N, C),
+    f: A, g: A, r: N -> P, u: InvertsAction[A, N](C, W, g),
+    q: PowerReflects[A, N, P](C, W, times(fst(C), f, g), r)) -> PowerReflects[A, N, P](C, W, f, r) {
+    let E = ModuleEqual[A, N](C, W)
+    let b = times(fst(C), f, g)
+    fn x => fn y => fn h => truncRec[E(b, x, y), Trunc(E(f, x, y))](fn w =>
+        inc(E(f, x, y), dropModuleUnitFactor[A, N](C, W, f, g, u, x, y, w)), truncIsProp(E(f, x, y)), q(x, y, h))
+}
+
+// A common scaled lift on the left gives an equality up to a power
+// on the right, by restricting once more to the intersection.
+pub opaque agreeOnOverlap[A: Type, L: Type, M: Type, N: Type, P: Type](C: CommRing(A),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C), f: A, a: A,
+    i: L -> M, j: L -> N, l: LinearMap[A, M, P](C, V, T), r: LinearMap[A, N, P](C, W, T),
+    d: PowerReflects[A, N, P](C, W, f, fst(fst(r))), x: L, y: M, z: N,
+    p: Path(P, fst(fst(r))(j(x)), fst(fst(l))(i(x))),
+    e: Path(P, fst(fst(l))(y), fst(fst(r))(z)), h: Path(M, scalar[A, M](C, V, a, y), i(x))) ->
+    Trunc(ModuleEqual[A, N](C, W, f, j(x), scalar[A, N](C, W, a, z))) {
+    let q = path o => hcomp(P, scalar[A, P](C, T, a, e(o)), m => {
+        o = i0 => snd(l)(a, y, ~m)
+        o = i1 => snd(r)(a, z, ~m)
+    })
+    d(j(x), scalar[A, N](C, W, a, z), concat(p, q(i1), concat(path o => fst(fst(l))(h(~o)), q(i1), q)))
+}
