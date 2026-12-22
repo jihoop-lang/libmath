@@ -1,0 +1,91 @@
+import "../algebra/ideallaws.jhp" { colonIdeal }
+import "../algebra/localring.jhp" { mulShuffle }
+import "../algebra/powers.jhp" { powerProduct, ringPower }
+import "../algebra/radical.jhp" { IsRadical, radicalMonotone, radicalWitness }
+import "../algebra/ring.jhp" { CommRing, times, timesOne }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/truncation.jhp" { truncRec }
+import "basis.jhp" { zBasic, zBasicLeast, zGenerator, zIntoJoin, zJoin, zJoinLeast }
+import "opens.jhp" { BelowOpen, ZOpen, zExt, zIdeal, zMeet, zProp }
+
+// (U : a) is radical. The extra power keeps the argument valid for
+// exponent zero. (xa)^(n+1) = (x a^n)(x^n a).
+opaque colonRadical[A: Type](C: CommRing(A), U: ZOpen(C), a: A)
+    -> IsRadical(C, fn x => fst(U)(times(fst(C), x, a))) {
+    let m = times(fst(C))
+    let P = fst(U)
+    fn x => truncRec[Sigma(n: Nat, P(m(ringPower(C, x, n), a))), P(m(x, a))](fn w => {
+        let n = fst(w)
+        let b = ringPower(C, x, n)
+        let c = ringPower(C, a, n)
+        let eq = concat(powerProduct(C, x, a, suc(n)), m(m(x, c), m(b, a)),
+            concat(path i => m(m(x, b), snd(C)(a, c, i)), m(m(x, c), m(b, a)), mulShuffle(C, x, b, c, a)))
+        snd(snd(U))(m(x, a), radicalWitness(C, P, m(x, a), suc(n),
+            transport(path i => P(eq(~i)), snd(zIdeal(C, U))(m(x, c), m(b, a), snd(w)))))
+    }, zProp(C, U, m(x, a)))
+}
+
+pub def zColon[A: Type](C: CommRing(A), U: ZOpen(C), a: A) -> ZOpen(C) {
+    (fn x => fst(U)(times(fst(C), x, a)), (colonIdeal(C, fst(U), zIdeal(C, U), a), colonRadical(C, U, a)))
+}
+
+pub opaque zSquare[A: Type](C: CommRing(A), U: ZOpen(C), x: A, u: fst(U)(times(fst(C), x, x))) -> fst(U)(x) {
+    snd(snd(U))(x, radicalWitness(C, fst(U), x, suc(suc(zero)),
+        transport(path i => fst(U)(times(fst(C), x, timesOne(fst(C), x, ~i))), u)))
+}
+
+pub opaque zMultiple[A: Type](C: CommRing(A), U: ZOpen(C), a: A, b: A, h: fst(U)(a))
+    -> fst(U)(times(fst(C), a, b)) {
+    transport(path i => fst(U)(snd(C)(b, a, i)), snd(zIdeal(C, U))(b, a, h))
+}
+
+pub opaque zProduct[A: Type](C: CommRing(A), a: A, b: A)
+    -> Path(ZOpen(C), zBasic(C, times(fst(C), a, b)), zMeet(C, zBasic(C, a), zBasic(C, b))) {
+    let U = zBasic(C, a)
+    let V = zBasic(C, b)
+    let m = times(fst(C))
+    let W = zBasic(C, m(a, b))
+    let h = zBasicLeast(C, a, zColon(C, W, b), zGenerator(C, m(a, b)))
+    zExt(C, W, zMeet(C, U, V),
+        zBasicLeast(C, m(a, b), zMeet(C, U, V),
+            (zMultiple(C, U, a, b, zGenerator(C, a)), snd(zIdeal(C, V))(a, b, zGenerator(C, b)))),
+        fn x => fn t => zSquare(C, W, x, zBasicLeast(C, b, zColon(C, W, x),
+            transport(path i => fst(W)(snd(C)(x, b, i)), h(x, fst(t))), x, snd(t))))
+}
+
+// Meet with U has a right adjoint. No quantification over all opens
+// is needed to form the membership predicate.
+pub def zImplies[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)) -> ZOpen(C) {
+    let K = fn (a: A) => zColon(C, V, a)
+    let I = fn (a: A) => zIdeal(C, K(a))
+    let P = fn (x: A) => (a: A) -> fst(U)(a) -> fst(K(a))(x);
+    (P, (((fn x => fn p => fn q => path i => fn a => fn u => zProp(C, K(a), x, p(a, u), q(a, u), i),
+        (fn a => fn u => fst(snd(fst(I(a)))),
+        (fn x => fn y => fn p => fn q => fn a => fn u => fst(snd(snd(fst(I(a)))))(x, y, p(a, u), q(a, u)),
+         fn x => fn p => fn a => fn u => snd(snd(snd(fst(I(a)))))(x, p(a, u))))),
+       fn r => fn x => fn p => fn a => fn u => snd(I(a))(r, x, p(a, u))),
+       fn x => fn w => fn a => fn u => snd(snd(K(a)))(x, radicalMonotone(C, P, fst(K(a)),
+            fn y => fn p => p(a, u), x, w))))
+}
+
+pub def zCurry[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C), W: ZOpen(C),
+    h: BelowOpen(C, zMeet(C, U, V), W)) -> BelowOpen(C, U, zImplies(C, V, W)) {
+    fn x => fn p => fn a => fn u => h(times(fst(C), x, a), (zMultiple(C, U, x, a, p), snd(zIdeal(C, V))(x, a, u)))
+}
+
+pub def zUncurry[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C), W: ZOpen(C),
+    h: BelowOpen(C, U, zImplies(C, V, W))) -> BelowOpen(C, zMeet(C, U, V), W) {
+    fn x => fn p => zSquare(C, W, x, h(x, fst(p), x, snd(p)))
+}
+
+pub opaque zDistribute[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), U: ZOpen(C))
+    -> Path(ZOpen(C), zMeet(C, zJoin(C, J, F), U), zJoin(C, J, fn j => zMeet(C, F(j), U))) {
+    let G = fn (j: J) => zMeet(C, F(j), U)
+    let W = zJoin(C, J, G)
+    let V = zJoin(C, J, F)
+    zExt(C, zMeet(C, V, U), W,
+        zUncurry(C, V, U, W, zJoinLeast(C, J, F, zImplies(C, U, W),
+            fn j => zCurry(C, F(j), U, W, zIntoJoin(C, J, G, j)))),
+        zJoinLeast(C, J, G, zMeet(C, V, U), fn j => fn x => fn t => (zIntoJoin(C, J, F, j, x, fst(t)), snd(t))))
+}

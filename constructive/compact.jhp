@@ -1,0 +1,85 @@
+import "../algebra/powers.jhp" { ringPower }
+import "../algebra/radical.jhp" { radicalWitness }
+import "../algebra/ring.jhp" { CommRing, plus, ringNeg, ringZero, times }
+import "../data/nat.jhp" { Nat, plusNat, suc, zero }
+import "../data/slotjoin.jhp" { SlotContains, joinSlots }
+import "../data/slots.jhp" { Slot, firstSlot }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "basis.jhp" { zBasic, zBasicLeast, zGenerator, zIntoJoin, zJoin, zJoinLeast }
+import "opens.jhp" { BelowOpen, ZOpen, zIdeal }
+
+pub def zSubjoin[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), n: Nat, u: Slot(n) -> J) -> ZOpen(C) {
+    zJoin(C, Slot(n), fn i => F(u(i)))
+}
+
+opaque enlarge[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), n: Nat, u: Slot(n) -> J,
+    m: Nat, v: Slot(m) -> J, h: SlotContains[J](n, u, m, v))
+    -> BelowOpen(C, zSubjoin(C, J, F, n, u), zSubjoin(C, J, F, m, v)) {
+    zJoinLeast(C, Slot(n), fn i => F(u(i)), zSubjoin(C, J, F, m, v), fn i => fn x => fn p =>
+        zIntoJoin(C, Slot(m), fn j => F(v(j)), fst(h(i)), x, transport(path t => fst(F(snd(h(i))(~t)))(x), p)))
+}
+
+def Support[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), x: A) -> Type {
+    Sigma(n: Nat, Sigma(u: Slot(n) -> J, fst(zSubjoin(C, J, F, n, u))(x)))
+}
+
+opaque merge[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), x: A, y: A,
+    p: Support(C, J, F, x), q: Support(C, J, F, y)) -> Support(C, J, F, plus(fst(C), x, y)) {
+    let n = fst(p)
+    let m = fst(q)
+    let u = fst(snd(p))
+    let v = fst(snd(q))
+    let r = joinSlots[J](n, m, v, u)
+    let w = fst(r)
+    let k = plusNat(n, m)
+    let I = zIdeal(C, zSubjoin(C, J, F, k, w));
+    (k, (w, fst(snd(snd(fst(I))))(x, y,
+        enlarge(C, J, F, n, u, k, w, fst(snd(r)), x, snd(snd(p))),
+        enlarge(C, J, F, m, v, k, w, snd(snd(r)), y, snd(snd(q))))))
+}
+
+// The directed union of the finite subjoins is already a radical ideal.
+def finiteUnion[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C)) -> ZOpen(C) {
+    let R = fst(C)
+    let S = Support(C, J, F)
+    let P = fn (x: A) => Trunc(S(x))
+    let K = zSubjoin(C, J, F)
+    let nil: Slot(zero) -> J = fn i => match i {}
+    let z = inc(S(ringZero(R)), (zero, (nil, fst(snd(fst(zIdeal(C, K(zero, nil))))))))
+    let add = fn (x: A) => fn (y: A) => fn (u: P(x)) => fn (v: P(y)) => {
+        let a = plus(R, x, y)
+        let p = truncIsProp(S(a))
+        truncRec[S(x), P(a)](fn s => truncRec[S(y), P(a)](fn t => inc(S(a), merge(C, J, F, x, y, s, t)), p, v), p, u)
+    }
+    let neg = fn (x: A) => truncRec[S(x), P(ringNeg(R, x))](fn t => {
+        let I = zIdeal(C, K(fst(t), fst(snd(t))))
+        inc(S(ringNeg(R, x)), (fst(t), (fst(snd(t)), snd(snd(snd(fst(I))))(x, snd(snd(t))))))
+    }, truncIsProp(S(ringNeg(R, x))))
+    let scale = fn (r: A) => fn (x: A) => truncRec[S(x), P(times(R, r, x))](fn t => {
+        let I = zIdeal(C, K(fst(t), fst(snd(t))))
+        inc(S(times(R, r, x)), (fst(t), (fst(snd(t)), snd(I)(r, x, snd(snd(t))))))
+    }, truncIsProp(S(times(R, r, x))));
+    (P, (((fn x => truncIsProp(S(x)), (z, (add, neg))), scale),
+        fn x => truncRec[Sigma(n: Nat, P(ringPower(C, x, n))), P(x)](fn w =>
+            truncRec[S(ringPower(C, x, fst(w))), P(x)](fn t => {
+                let U = K(fst(t), fst(snd(t)))
+                inc(S(x), (fst(t), (fst(snd(t)), snd(snd(U))(x, radicalWitness(C, fst(U), x, fst(w), snd(snd(t)))))))
+            }, truncIsProp(S(x)), snd(w)), truncIsProp(S(x)))))
+}
+
+pub def Subcover[A: Type](C: CommRing(A), U: ZOpen(C), J: Type, F: J -> ZOpen(C)) -> Type {
+    Sigma(n: Nat, Sigma(u: Slot(n) -> J, BelowOpen(C, U, zSubjoin(C, J, F, n, u))))
+}
+
+pub opaque zCompact[A: Type](C: CommRing(A), a: A, J: Type, F: J -> ZOpen(C),
+    h: BelowOpen(C, zBasic(C, a), zJoin(C, J, F))) -> Trunc(Subcover(C, zBasic(C, a), J, F)) {
+    let n = suc(zero)
+    let S = Support(C, J, F)
+    let cover = zJoinLeast(C, J, F, finiteUnion(C, J, F), fn j => fn x => fn p =>
+        inc(S(x), (n, (fn i => j, zIntoJoin(C, Slot(n), fn i => F(j), firstSlot(Empty), x, p)))))
+    let B = Subcover(C, zBasic(C, a), J, F)
+    truncRec[S(a), Trunc(B)](fn w => inc(B, (fst(w), (fst(snd(w)),
+        zBasicLeast(C, a, zSubjoin(C, J, F, fst(w), fst(snd(w))), snd(snd(w)))))),
+        truncIsProp(B), cover(a, h(a, zGenerator(C, a))))
+}

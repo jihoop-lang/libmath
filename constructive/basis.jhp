@@ -1,0 +1,120 @@
+import "../algebra/generatedideal.jhp" { GeneratedIdeal, generatedBy, generatedIdeal }
+import "../algebra/ideallaws.jhp" { principalLeast }
+import "../algebra/powers.jhp" { onePower, ringPower }
+import "../algebra/principalideal.jhp" { Multiples, principalGenerator, principalIdeal }
+import "../algebra/radical.jhp" { Radical, radicalIncludes }
+import "../algebra/ring.jhp" { CommRing, plus, ringOne, ringZero, timesOne }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/truncation.jhp" { truncRec }
+import "opens.jhp" {
+    BelowOpen, ZOpen, belowProp, zBottom, zExt, zIdeal, zLeast, zProp, zRadical, zRadicalLeast
+}
+
+pub def zBasic[A: Type](C: CommRing(A), a: A) -> ZOpen(C) {
+    zRadical(C, Multiples(C, a), principalIdeal(C, a))
+}
+
+pub def zGenerator[A: Type](C: CommRing(A), a: A) -> fst(zBasic(C, a))(a) {
+    radicalIncludes(C, Multiples(C, a), a, principalGenerator(C, a))
+}
+
+pub opaque zBasicLeast[A: Type](C: CommRing(A), a: A, U: ZOpen(C), h: fst(U)(a))
+    -> BelowOpen(C, zBasic(C, a), U) {
+    zRadicalLeast(C, Multiples(C, a), principalIdeal(C, a), U,
+        principalLeast(C, a, fst(U), zIdeal(C, U), h))
+}
+
+pub def zBasicBelow[A: Type](C: CommRing(A), a: A, U: ZOpen(C))
+    -> Equiv(BelowOpen(C, zBasic(C, a), U), fst(U)(a)) {
+    let L = BelowOpen(C, zBasic(C, a), U)
+    let f = fn (h: L) => h(a, zGenerator(C, a))
+    let g = zBasicLeast(C, a, U)
+    equiv[L, fst(U)(a)](f, g, fn h => belowProp(C, zBasic(C, a), U, g(f(h)), h),
+        fn t => zProp(C, U, a, f(g(t)), t))
+}
+
+pub opaque zZero[A: Type](C: CommRing(A)) -> Path(ZOpen(C), zBasic(C, ringZero(fst(C))), zBottom(C)) {
+    let z = ringZero(fst(C))
+    zExt(C, zBasic(C, z), zBottom(C),
+        zBasicLeast(C, z, zBottom(C), fst(snd(fst(zIdeal(C, zBottom(C)))))), zLeast(C, zBasic(C, z)))
+}
+
+pub def zTop[A: Type](C: CommRing(A)) -> ZOpen(C) { zBasic(C, ringOne(fst(C))) }
+
+pub opaque zGreatest[A: Type](C: CommRing(A), U: ZOpen(C)) -> BelowOpen(C, U, zTop(C)) {
+    let e = ringOne(fst(C))
+    fn x => fn u => transport(path i => fst(zTop(C))(timesOne(fst(C), x, i)),
+        snd(zIdeal(C, zTop(C)))(x, e, zGenerator(C, e)))
+}
+
+// A small family of basic opens, with no choice of representatives.
+pub def zFamily[A: Type](C: CommRing(A), J: Type, f: J -> A) -> ZOpen(C) {
+    zRadical(C, GeneratedIdeal(C, J, f), generatedIdeal(C, J, f))
+}
+
+pub def zMember[A: Type](C: CommRing(A), J: Type, f: J -> A, j: J) -> fst(zFamily(C, J, f))(f(j)) {
+    radicalIncludes(C, GeneratedIdeal(C, J, f), f(j), fst(generatedBy(C, J, f))(j))
+}
+
+pub opaque zFamilyLeast[A: Type](C: CommRing(A), J: Type, f: J -> A, U: ZOpen(C),
+    h: (j: J) -> fst(U)(f(j))) -> BelowOpen(C, zFamily(C, J, f), U) {
+    zRadicalLeast(C, GeneratedIdeal(C, J, f), generatedIdeal(C, J, f), U,
+        snd(generatedBy(C, J, f))(fst(U), zIdeal(C, U), h))
+}
+
+// D(a) <= join_j D(f_j) iff some power of a is a finite linear
+// combination of the f_j. Both existential quantifiers are truncated.
+pub def zCover[A: Type](C: CommRing(A), a: A, J: Type, f: J -> A)
+    -> Equiv(BelowOpen(C, zBasic(C, a), zFamily(C, J, f)), Radical(C, GeneratedIdeal(C, J, f), a)) {
+    zBasicBelow(C, a, zFamily(C, J, f))
+}
+
+pub opaque zUnitCover[A: Type](C: CommRing(A), J: Type, f: J -> A)
+    -> Equiv(BelowOpen(C, zTop(C), zFamily(C, J, f)), GeneratedIdeal(C, J, f, ringOne(fst(C)))) {
+    let e = ringOne(fst(C))
+    let P = GeneratedIdeal(C, J, f)
+    let U = zFamily(C, J, f)
+    let L = BelowOpen(C, zTop(C), U)
+    let p = fst(fst(generatedIdeal(C, J, f)))(e)
+    let get = fn (h: L) => truncRec[Sigma(n: Nat, P(ringPower(C, e, n))), P(e)](fn t =>
+        transport(path i => P(onePower(C, fst(t), i)), snd(t)), p, h(e, zGenerator(C, e)))
+    let put = fn (t: P(e)) => zBasicLeast(C, e, U, radicalIncludes(C, P, e, t))
+    equiv[L, P(e)](get, put, fn h => belowProp(C, zTop(C), U, put(get(h)), h), fn t => p(get(put(t)), t))
+}
+
+pub def zJoin[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C)) -> ZOpen(C) {
+    zFamily(C, Sigma(j: J, Sigma(x: A, fst(F(j))(x))), fn t => fst(snd(t)))
+}
+
+pub def zIntoJoin[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), j: J)
+    -> BelowOpen(C, F(j), zJoin(C, J, F)) {
+    fn x => fn p => zMember(C, Sigma(k: J, Sigma(y: A, fst(F(k))(y))), fn t => fst(snd(t)), (j, (x, p)))
+}
+
+pub opaque zJoinLeast[A: Type](C: CommRing(A), J: Type, F: J -> ZOpen(C), U: ZOpen(C),
+    h: (j: J) -> BelowOpen(C, F(j), U)) -> BelowOpen(C, zJoin(C, J, F), U) {
+    zFamilyLeast(C, Sigma(j: J, Sigma(x: A, fst(F(j))(x))), fn t => fst(snd(t)), U,
+        fn t => h(fst(t), fst(snd(t)), snd(snd(t))))
+}
+
+pub opaque zJoinBasis[A: Type](C: CommRing(A), J: Type, f: J -> A)
+    -> Path(ZOpen(C), zJoin(C, J, fn j => zBasic(C, f(j))), zFamily(C, J, f)) {
+    let F = fn (j: J) => zBasic(C, f(j))
+    zExt(C, zJoin(C, J, F), zFamily(C, J, f),
+        zJoinLeast(C, J, F, zFamily(C, J, f), fn j => zBasicLeast(C, f(j), zFamily(C, J, f), zMember(C, J, f, j))),
+        zFamilyLeast(C, J, f, zJoin(C, J, F), fn j => zIntoJoin(C, J, F, j, f(j), zGenerator(C, f(j)))))
+}
+
+pub opaque zBasis[A: Type](C: CommRing(A), U: ZOpen(C))
+    -> Path(ZOpen(C), zFamily(C, Sigma(x: A, fst(U)(x)), fn t => fst(t)), U) {
+    let J = Sigma(x: A, fst(U)(x))
+    let f = fn (t: J) => fst(t)
+    zExt(C, zFamily(C, J, f), U, zFamilyLeast(C, J, f, U, fn t => snd(t)),
+        fn x => fn u => zMember(C, J, f, (x, u)))
+}
+
+pub opaque zSum[A: Type](C: CommRing(A), a: A, b: A, U: ZOpen(C), u: fst(U)(a), v: fst(U)(b))
+    -> BelowOpen(C, zBasic(C, plus(fst(C), a, b)), U) {
+    zBasicLeast(C, plus(fst(C), a, b), U, fst(snd(snd(fst(zIdeal(C, U)))))(a, b, u, v))
+}
