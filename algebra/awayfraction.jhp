@@ -1,0 +1,60 @@
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhp" { Away, PowerWitness, awayHom, awayRing, powers, ringPower }
+import "fraction.jhp" { Expansion, Fraction, denOne, fraction, fractionEffective, fractionOnto }
+import "localization.jhp" { clearDen }
+import "ring.jhp" { CommRing, times, timesOne }
+
+// Work with the actual exponent while proving propositions about
+// fractions. This also works in the zero ring and for nilpotent f.
+pub def PowerFraction[A: Type](C: CommRing(A), f: A, y: Away(C, f)) -> Type {
+    let h = fst(awayHom(C, f))
+    Sigma(n: Nat, Sigma(x: A, Path(Away(C, f), times(fst(awayRing(C, f)), h(ringPower(C, f, n)), y), h(x))))
+}
+
+pub opaque awayPowerFraction[A: Type](C: CommRing(A), f: A, y: Away(C, f)) -> Trunc(PowerFraction(C, f, y)) {
+    let S = powers(C, f)
+    let h = fst(awayHom(C, f))
+    let P = PowerFraction(C, f)
+    bySurjection(fraction(C, S), fractionOnto(C, S), fn z => Trunc(P(z)), fn z => truncIsProp(P(z)), fn x => {
+        let z = fraction(C, S, x)
+        truncRec[PowerWitness(C, f, fst(snd(x))), Trunc(P(z))](fn w => inc(P(z), (fst(w), (fst(x),
+            concat(path i => times(fst(awayRing(C, f)), h(snd(w)(i)), z), h(fst(x)), clearDen(C, S, x))))),
+            truncIsProp(P(z)), snd(snd(x)))
+    }, y)
+}
+
+pub def PowerEqual[A: Type](C: CommRing(A), f: A, x: A, y: A) -> Type {
+    let m = times(fst(C))
+    Sigma(n: Nat, Path(A, m(ringPower(C, f, n), x), m(ringPower(C, f, n), y)))
+}
+
+// For equal fractions x/1 and y/1, a common expansion has the same
+// multiplier on both sides. No cancellation in A is needed.
+pub opaque awayPowerEqual[A: Type](C: CommRing(A), t: A, x: A, y: A,
+    p: Path(Away(C, t), fst(awayHom(C, t))(x), fst(awayHom(C, t))(y))) -> Trunc(PowerEqual(C, t, x, y)) {
+    let R = fst(C)
+    let m = times(R)
+    let S = powers(C, t)
+    let base: A -> Fraction(C, S) = fn x => (x, denOne(C, S))
+    let E = Expansion(C, S, base(x), base(y))
+    let P = PowerEqual(C, t, x, y)
+    let s = truncIsProp(P)
+    truncRec[E, Trunc(P)](fn w => {
+        let u = fst(w)
+        let v = fst(snd(w))
+        let q = snd(snd(w))
+        let d = path i => hcomp(A, fst(snd(q(i))), j => {
+            i = i0 => timesOne(R, fst(u), j)
+            i = i1 => timesOne(R, fst(v), j)
+        })
+        let e = concat(path i => fst(q(i)), m(fst(u), y), path i => m(d(~i), y))
+        truncRec[PowerWitness(C, t, fst(u)), Trunc(P)](fn a => inc(P, (fst(a),
+            path i => hcomp(A, e(i), j => {
+                i = i0 => m(snd(a)(~j), x)
+                i = i1 => m(snd(a)(~j), y)
+            }))), s, snd(u))
+    }, s, fractionEffective(C, S, base(x), base(y), p))
+}

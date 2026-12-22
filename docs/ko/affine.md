@@ -31,6 +31,17 @@ $D(a)\le\bigvee_j D(g_j)$와 어떤 $n$에 대해 $a^n$이 $g$로 생성한
 `jbuild test imports/zariskiframe`으로 이원수 위의 $D(ε)=\bot$ 등
 예제를 확인하세요.
 
+환 준동형 $h:A\to B$에 따른 역상은 $D(a)$를 $D(h(a))$로 보냅니다.
+[zPull](../../constructive/maps.jhp)은 전체 열린집합과 두 열린집합의
+교집합, 작은 합집합을 보존하고 항등 사상과 합성에 맞게 작동합니다.
+[zUnitCriterion](../../constructive/restriction.jhp)은 $D(g)\le D(f)$와
+$A[1/g]$에서 $f$가 가역이라는 조건을 동일시합니다. 이로부터 얻은
+제한 사상 $A[1/f]\to A[1/g]$은 바탕환의 원소를 보존하며 두 전층
+법칙을 만족합니다. [zPointCover](../../constructive/points.jhp)는
+덮개를 소필터의 덮개로 보내고 `zRestrictAtPoints`는 분수의 제한을
+기존 구조층의 제한과 비교합니다. 역방향인 `zReflectCover`는
+`RadicalDetection(C)`를 명시적으로 받습니다.
+
 ## 거듭제곱이 아이디얼에 들어가는 조건
 
 점 $p$는 분모로 쓸 수 있는 원소들을 소필터로 기록합니다.

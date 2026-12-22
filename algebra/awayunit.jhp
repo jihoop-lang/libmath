@@ -1,0 +1,61 @@
+import "../data/nat.jhp" { Nat, plusNat }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { inc, truncRec }
+import "away.jhp" { Away, awayHom, awayRing, mapPowerUnit, powerAdd, ringPower }
+import "awayfraction.jhp" { PowerEqual, PowerFraction, awayPowerEqual, awayPowerFraction }
+import "localring.jhp" { IsUnit, mulSwap, unitFactor, unitProp }
+import "principalideal.jhp" { Multiples }
+import "radical.jhp" { Radical, radicalProp, radicalWitness }
+import "ring.jhp" { CommRing, times, timesOne }
+import "ringhom.jhp" { RingHom, mapMul }
+
+// An invertible multiple of f makes f invertible, even when the
+// factorization and exponent are both merely known to exist.
+pub opaque unitFromRadical[A: Type, B: Type](C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D),
+    f: A, g: A, v: IsUnit(D, fst(k)(g)), r: Radical(C, Multiples(C, f), g)) -> IsUnit(D, fst(k)(f)) {
+    let U = IsUnit(D, fst(k)(f))
+    let prop = unitProp(D, fst(k)(f))
+    truncRec[Sigma(n: Nat, Multiples(C, f, ringPower(C, g, n))), U](fn w => {
+        let p = ringPower(C, g, fst(w))
+        let b = mapPowerUnit[A, B](C, D, k, g, v, fst(w))
+        truncRec[FiberOf(A, A, times(fst(C), f), p), U](fn t => {
+            let a = fst(t)
+            let u = transport(path i => IsUnit(D, fst(k)(snd(t)(~i))), b)
+            unitFactor(D, fst(k)(f), fst(k)(a), transport(path i => IsUnit(D, mapMul[A, B](C, D, k, f, a, i)), u))
+        }, prop, snd(w))
+    }, prop, r)
+}
+
+// Clear the inverse and then clear equality. The second exponent
+// accounts for possible g-torsion in the source.
+pub opaque radicalFromUnit[A: Type](C: CommRing(A), f: A, g: A, u: IsUnit(awayRing(C, g), fst(awayHom(C, g))(f)))
+    -> Radical(C, Multiples(C, f), g) {
+    let B = Away(C, g)
+    let D = awayRing(C, g)
+    let k = awayHom(C, g)
+    let h = fst(k)
+    let m = times(fst(C))
+    let d = times(fst(D))
+    let R = Radical(C, Multiples(C, f), g)
+    let p = radicalProp(C, Multiples(C, f), g)
+    let b = fst(u)
+    truncRec[PowerFraction(C, g, b), R](fn w => {
+        let n = fst(w)
+        let t = ringPower(C, g, n)
+        let a = fst(snd(w))
+        let e = path i => hcomp(B, mulSwap(D, h(f), h(t), b, i), j => {
+            i = i0 => d(h(f), snd(snd(w))(j))
+            i = i1 => d(h(t), snd(u)(j))
+        })
+        let q = concat(mapMul[A, B](C, D, k, f, a), h(t),
+            concat(e, h(t), timesOne(fst(D), h(t))))
+        truncRec[PowerEqual(C, g, m(f, a), t), R](fn z => {
+            let s = ringPower(C, g, fst(z))
+            let l = plusNat(fst(z), n)
+            let y = ringPower(C, g, l)
+            radicalWitness(C, Multiples(C, f), g, l, inc(FiberOf(A, A, m(f), y),
+                (m(s, a), concat(mulSwap(C, f, s, a), y, concat(snd(z), y, sym(powerAdd(C, g, fst(z), n)))))))
+        }, p, awayPowerEqual(C, g, m(f, a), t, q))
+    }, p, awayPowerFraction(C, g, b))
+}

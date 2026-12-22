@@ -33,6 +33,17 @@ subcover returns a propositional truncation. Consequently the proof
 does not select a preferred list. Run `jbuild test imports/zariskiframe`
 for examples, including $D(ε)=\bot$ over the dual numbers.
 
+A ring map $A\to B$ sends $D(a)$ to $D(h(a))$ by inverse image.
+[zPull](../constructive/maps.jhp) preserves the top, binary meets and
+small joins, and respects identities and composition. On the basis,
+[zUnitCriterion](../constructive/restriction.jhp) identifies $D(g)\le D(f)$
+with invertibility of $f$ in $A[1/g]$. The resulting restriction
+$A[1/f]\to A[1/g]$ preserves base elements and satisfies both presheaf
+laws. [zPointCover](../constructive/points.jhp) sends a cover to a cover
+of prime filters, and `zRestrictAtPoints` compares the restriction of
+fractions with the structure sheaf. The reverse cover comparison
+`zReflectCover` takes `RadicalDetection(C)` as an explicit argument.
+
 ## Detecting a power
 
 Recall that a point $p$ records possible denominators. Thus $p\in D(f)$
