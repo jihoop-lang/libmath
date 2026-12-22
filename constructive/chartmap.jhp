@@ -1,0 +1,82 @@
+import "../algebra/away.jhp" { Away, awayHom, awayRing, ringPower }
+import "../algebra/extension.jhp" { baseGen, extensionLift }
+import "../algebra/linear.jhp" { composeLinear, linearExt }
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/moduleiso.jhp" { inverseLinear }
+import "../algebra/modulelocalization.jhp" { ModuleAway, moduleAway }
+import "../algebra/modulepower.jhp" { ModuleFraction }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/truncation.jhp" { truncRec }
+import "module.jhp" {
+    ModuleChart, chartClears, chartComparison, chartImage, chartInvertsOn, chartOverBase, chartScale, chartSet
+}
+import "restriction.jhp" { ZIncl, zRestrict, zRestrictBase }
+
+// A map between arbitrary presentations, linear over the base ring.
+pub def ChartArrow[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    f: A, g: A, U: ModuleChart[A, M](C, V, f), T: ModuleChart[A, N](C, W, g)) -> Type {
+    LinearMap[A, fst(U), fst(T)](C, chartOverBase[A, M](C, V, f, U), chartOverBase[A, N](C, W, g, T))
+}
+
+// The extension from M into a module on D(g) only needs f to act
+// invertibly there. First evaluate tensors, then change presentation.
+pub opaque chartLift[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    f: A, g: A, U: ModuleChart[A, M](C, V, f), T: ModuleChart[A, N](C, W, g), j: ZIncl(C, g, f),
+    b: LinearMap[A, M, fst(T)](C, V, chartOverBase[A, N](C, W, g, T)))
+    -> Sigma(k: ChartArrow[A, M, N](C, V, W, f, g, U, T),
+        Sigma(e: (x: M) -> Path(fst(T), fst(fst(k))(chartImage[A, M](C, V, f, U, x)), fst(fst(b))(x)),
+            (a: Away(C, f)) -> (x: fst(U)) -> Path(fst(T),
+                fst(fst(k))(scalar[Away(C, f), fst(U)](awayRing(C, f), fst(snd(U)), a, x)),
+                scalar[Away(C, g), fst(T)](awayRing(C, g), fst(snd(T)), fst(zRestrict(C, f, g, j))(a), fst(fst(k))(x))))) {
+    let F = Away(C, f)
+    let G = Away(C, g)
+    let D = awayRing(C, f)
+    let B = awayRing(C, g)
+    let R = zRestrict(C, f, g, j)
+    let H = restrictScalars[F, G, fst(T)](D, B, R, fst(snd(T)))
+    let s = scalar[G, fst(T)](B, fst(snd(T)))
+    let p = fn (a: A) => fn (y: fst(T)) => path i => s(zRestrictBase(C, f, g, j, a, i), y)
+    let l: LinearMap[A, M, fst(T)](C, V, restrictScalars[A, F, fst(T)](C, D, awayHom(C, f), H)) =
+        (fst(b), fn a => fn x => concat(snd(b)(a, x), p(a, fst(fst(b))(x), i0), sym(p(a, fst(fst(b))(x)))))
+    let P = ModuleAway[A, M](C, V, f)
+    let E = moduleAway[A, M](C, V, f)
+    let e = chartComparison[A, M](C, V, f, U)
+    let back = inverseLinear[F, P, fst(U)](D, E, fst(snd(U)), e)
+    let t = extensionLift[A, F, M, fst(T)](C, D, awayHom(C, f), V, H, l)
+    let k = composeLinear[F, fst(U), P, fst(T)](D, fst(snd(U)), E, H, back, t)
+    let iota = baseGen(A, F, M, C, D, awayHom(C, f), V);
+    ((fst(k), fn a => fn x => concat(snd(k)(fst(awayHom(C, f))(a), x), p(a, fst(fst(k))(x), i1),
+        p(a, fst(fst(k))(x)))), (fn x => path i => fst(fst(t))(fst(snd(snd(fst(e))))(iota(x), i)), snd(k)))
+}
+
+// Uniqueness is independent of how an arrow was constructed. Clear
+// one denominator, compare on M and cancel the power in the target.
+pub opaque chartArrowExt[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    f: A, g: A, U: ModuleChart[A, M](C, V, f), T: ModuleChart[A, N](C, W, g), j: ZIncl(C, g, f),
+    l: ChartArrow[A, M, N](C, V, W, f, g, U, T), r: ChartArrow[A, M, N](C, V, W, f, g, U, T),
+    h: (x: M) -> Path(fst(T), fst(fst(l))(chartImage[A, M](C, V, f, U, x)),
+        fst(fst(r))(chartImage[A, M](C, V, f, U, x)))) -> Path(ChartArrow[A, M, N](C, V, W, f, g, U, T), l, r) {
+    let X = fst(U)
+    let Y = fst(T)
+    let a = fst(fst(l))
+    let b = fst(fst(r))
+    let L = chartOverBase[A, M](C, V, f, U)
+    let F = ModuleFraction[A, M, X](C, L, f, chartImage[A, M](C, V, f, U))
+    linearExt[A, X, Y](C, L, chartOverBase[A, N](C, W, g, T), l, r, fn y =>
+        truncRec[F(y), Path(Y, a(y), b(y))](fn w => {
+            let n = fst(w)
+            let d = ringPower(C, f, n)
+            let q = snd(snd(w))
+            let e = path i => hcomp(Y, h(fst(snd(w)), i), t => {
+                i = i0 => a(q(~t))
+                i = i1 => b(q(~t))
+            })
+            biInjective[Y, Y](chartScale[A, N](C, W, g, T, d), chartInvertsOn[A, N](C, W, f, g, T, j, n), a(y), b(y),
+                path i => hcomp(Y, e(i), t => {
+                    i = i0 => snd(l)(d, y, t)
+                    i = i1 => snd(r)(d, y, t)
+                }))
+        }, chartSet[A, N](C, W, g, T, a(y), b(y)), chartClears[A, M](C, V, f, U, y)))
+}

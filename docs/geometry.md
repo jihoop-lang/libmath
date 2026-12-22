@@ -113,6 +113,24 @@ linear map from $M$, these same two tests suffice to obtain the
 linear isomorphism `moduleAwayIso`. Its forward map evaluates pure
 tensors by computation. Run `jbuild test imports/moduleaway`.
 
+### Restriction between presentations
+
+A [module chart](../constructive/chart.jhp) on $D(f)$ is an
+$A[1/f]$-module equipped with a map from $M$ satisfying both tests.
+[tensorChart](../constructive/module.jhp) works for all $M$.
+For the regular module one can also use ordinary fractions.
+Given $D(g)\subseteq D(f)$ and a linear map $M\to N$,
+[chartMap](../constructive/presheaf.jhp) gives the unique $A$-linear
+map between charts extending this map on generators. It preserves
+identity and composition, even if an intermediate chart uses a
+different presentation.
+
+[chartMapScalar](../constructive/semilinear.jhp) proves compatibility
+with the restriction of scalars $A[1/f]\to A[1/g]$. On ordinary
+fractions the map induced by the identity agrees with `zRestrict`.
+The tensor isomorphisms commute with restriction by
+`chartComparisonNatural`. Run `jbuild test imports/chartmodule`.
+
 ## Points and the role of excluded middle
 
 A [point](../geometry/spectrum.jhp) `p : Spec(C)` consists of

@@ -109,6 +109,22 @@ theorem invert[A: Type](C: CommRing(A), f: A)
 순수 텐서에서 계산으로 값이 정해집니다. `jbuild test imports/moduleaway`로
 확인하세요.
 
+### 가군 표현 사이의 제한 사상
+
+$D(f)$에서 [가군의 표현](../../constructive/chart.jhp)은 $A[1/f]$-가군과
+앞의 두 조건을 만족하는 $M$에서 오는 사상으로 이루어집니다.
+[tensorChart](../../constructive/module.jhp)는 모든 $M$에 쓸 수 있습니다.
+정칙 가군에는 환의 분수도 쓸 수 있습니다. $D(g)\subseteq D(f)$와
+선형 사상 $M\to N$이 주어지면 [chartMap](../../constructive/presheaf.jhp)은
+생성원에서 이 사상과 일치하는 유일한 $A$-선형 사상을 두 표현 사이에
+만듭니다. 중간에 다른 표현을 사용하더라도 항등과 합성을 보존합니다.
+
+[chartMapScalar](../../constructive/semilinear.jhp)는 이 사상이 스칼라의 제한
+$A[1/f]\to A[1/g]$과 호환됨을 증명합니다. 환의 분수에 항등 사상을 적용해
+얻은 제한 사상은 `zRestrict`와 일치합니다. `chartComparisonNatural`은
+텐서곱 표현과의 동형이 제한 사상과 가환함을 보입니다.
+`jbuild test imports/chartmodule`로 확인하세요.
+
 ## 점과 배중률의 역할
 
 [점](../../geometry/spectrum.jhp) `p : Spec(C)`는 술어 `S = fst(p)`와
