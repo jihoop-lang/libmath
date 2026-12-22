@@ -389,9 +389,31 @@ power equalizes the original classes. Apply the
 Run `jihoop check --offline derived/locpi.jhp` for the general theorem
 and `jbuild test imports/locpi` for the [specialization](../tests/locpi.jhp).
 The latter uses a combined budget of 32 million with the default
-per-declaration limit. This computation is on basic opens. Identifying
-the homotopy sheaves of a sheaf of simplicial rings also requires a
-comparison compatible with restrictions.
+per-declaration limit.
+
+### Restricting homotopy modules
+
+For every $f\in\pi_0(S)$ one may use the [tensor presentation](geometry.md#restriction-between-presentations)
+of $\pi_n(S)$ on $D(f)$. This defines restriction maps without
+choosing representatives of all components. Given a vertex $a$
+and a degreewise localization $S\to T$ as above,
+[piChart](../derived/locchart.jhp) uses $\pi_n(T)$ itself on $D([a])$.
+Its comparison with the tensor presentation is natural under restriction.
+
+When $D(b)\subseteq D(a)$ holds in the **vertex ring** $S_0$,
+[vertexRestrict](../derived/locrestrict.jhp) constructs a strict
+simplicial map $S[1/a]\to S[1/b]$ and proves the identity and composition
+laws. The inclusion [passes to components](../derived/vertexopen.jhp).
+For an inclusion known only in $\pi_0(S)$, a unit in the component ring
+need not lift to a strict unit. The module restriction still exists.
+
+[piArrowUnique](../derived/piarrow.jhp) uses only the images of the
+original classes and the $\pi_0(S)$-action. Together with `piTriangle`
+it identifies the module restriction with the map on homotopy groups
+induced by *any* strict map over $S$ between these localizations.
+[The joint check](../tests/pichart.jhp) also instantiates both canonical
+localizations and their strict restriction. Run `jbuild test imports/pichart`
+with the registered combined budget of 48 million.
 
 ## Resolved tensor products
 

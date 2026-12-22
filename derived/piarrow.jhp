@@ -1,0 +1,68 @@
+import "../algebra/localring.jhp" { IsUnit }
+import "../algebra/module.jhp" { restrictScalars }
+import "../algebra/modulecomparison.jhp" { invertsActionOver }
+import "../algebra/powerext.jhp" { powerMapExt }
+import "../data/nat.jhp" { Nat, zero }
+import "../foundations/cubical.jhp" { concat, sym }
+import "loccycles.jhp" { piClears }
+import "locpower.jhp" { DegreeFractions }
+import "maps.jhp" { composeSimplicial }
+import "pi.jhp" { SimplicialPi, vertexClass }
+import "piaction.jhp" { piAction }
+import "pilinear.jhp" { mapPiAction }
+import "pimap.jhp" { mapPi, mapPiCompose }
+import "pimodule.jhp" { piModule }
+import "pizero.jhp" { piZeroRing }
+import "pizeromap.jhp" { mapPiZero }
+import "simplicial.jhp" { SimplicialHom, SimplicialRing }
+
+// A restriction over S commutes with π_n(S) and the action of π₀(S).
+pub def IsPiArrow[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), n: Nat, l: SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n))
+    -> Type {
+    let Q = SimplicialPi[Z](U, n)
+    Sigma(e: (x: SimplicialPi[X](S, n)) -> Path(Q, l(fst(mapPi[X, Y](S, T, f, n))(x)), fst(mapPi[X, Z](S, U, g, n))(x)),
+        (a: SimplicialPi[X](S, zero)) -> (y: SimplicialPi[Y](T, n)) ->
+            Path(Q, l(piAction[Y](T, n, fst(mapPiZero[X, Y](S, T, f))(a), y)),
+                piAction[Z](U, n, fst(mapPiZero[X, Z](S, U, g))(a), l(y))))
+}
+
+pub opaque piTriangle[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), k: SimplicialHom[Y, Z](T, U),
+    e: Path(SimplicialHom[X, Z](S, U), composeSimplicial[X, Y, Z](S, T, U, f, k), g), n: Nat)
+    -> IsPiArrow[X, Y, Z](S, T, U, f, g, n, fst(mapPi[Y, Z](T, U, k, n))) {
+    let p = fn (m: Nat) => fn (x: SimplicialPi[X](S, m)) =>
+        concat(path i => mapPiCompose[X, Y, Z](S, T, U, f, k, m, ~i, x), fst(mapPi[X, Z](S, U, g, m))(x),
+            path i => fst(mapPi[X, Z](S, U, e(i), m))(x))
+    let h = fst(mapPi[Y, Z](T, U, k, n))
+    let s = piAction[Z](U, n);
+    (p(n), fn a => fn y => concat(mapPiAction[Y, Z](T, U, k, n, fst(mapPiZero[X, Y](S, T, f))(a), y),
+        s(p(zero, a, i1), h(y)), path i => s(p(zero, a, i), h(y))))
+}
+
+pub opaque piArrowUnique[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero),
+    d: DegreeFractions[X, Y](S, T, f, a), v: IsUnit(piZeroRing[Z](U), fst(mapPiZero[X, Z](S, U, g))(vertexClass[X](S, a))),
+    n: Nat, l: SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n), r: SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n),
+    h: IsPiArrow[X, Y, Z](S, T, U, f, g, n, l), j: IsPiArrow[X, Y, Z](S, T, U, f, g, n, r))
+    -> Path(SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n), l, r) {
+    let A = SimplicialPi[X](S, zero)
+    let B = SimplicialPi[Y](T, zero)
+    let D = SimplicialPi[Z](U, zero)
+    let M = SimplicialPi[X](S, n)
+    let N = SimplicialPi[Y](T, n)
+    let P = SimplicialPi[Z](U, n)
+    let C = piZeroRing[X](S)
+    let b = vertexClass[X](S, a)
+    let k = mapPiZero[X, Z](S, U, g)
+    let W = restrictScalars[A, B, N](C, piZeroRing[Y](T), mapPiZero[X, Y](S, T, f), piModule[Y](T, n))
+    let L = restrictScalars[A, D, P](C, piZeroRing[Z](U), k, piModule[Z](U, n))
+    let inv = invertsActionOver[A, D, P](C, piZeroRing[Z](U), k, b, v, piModule[Z](U, n))
+    let i = fst(mapPi[X, Y](S, T, f, n))
+    let eq = powerMapExt[A, M, N, P](C, W, L, b, i, piClears[X, Y](S, T, f, a, d, n), inv, l, r, snd(h), snd(j),
+        fn x => concat(fst(h)(x), r(i(x)), sym(fst(j)(x))))
+    path t => fn y => eq(y, t)
+}

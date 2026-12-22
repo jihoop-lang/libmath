@@ -1,0 +1,124 @@
+import "@libmath/algebra/awayunit.jhp" { unitFromRadical }
+import "@libmath/algebra/localring.jhp" { IsUnit }
+import "@libmath/constructive/basis.jhp" { ZIncl, zGenerator }
+import "@libmath/constructive/presheaf.jhp" { restrictModule, restrictModuleBase, restrictModuleScale }
+import "@libmath/data/nat.jhp" { Nat, zero }
+import "@libmath/derived/locchart.jhp" { piChart, piChartScale }
+import "@libmath/derived/locpower.jhp" { DegreeFractions }
+import "@libmath/derived/locprincipal.jhp" { principalFractions, principalVertexUnit }
+import "@libmath/derived/locrestrict.jhp" {
+    PrincipalFamily, principalHom, principalRing, vertexRestrict, vertexRestrictWithLaw
+}
+import "@libmath/derived/maps.jhp" { composeSimplicial }
+import "@libmath/derived/pi.jhp" { SimplicialPi, vertexClass }
+import "@libmath/derived/piarrow.jhp" { IsPiArrow, piArrowUnique, piTriangle }
+import "@libmath/derived/pimap.jhp" { mapPi }
+import "@libmath/derived/pimodule.jhp" { piModule }
+import "@libmath/derived/pizero.jhp" { piZeroRing }
+import "@libmath/derived/pizeromap.jhp" { mapPiZero, piImageUnit }
+import "@libmath/derived/simplicial.jhp" { SimplicialHom, SimplicialRing }
+import "@libmath/derived/vertexopen.jhp" { vertexIncl }
+
+def chartRestriction[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero), b: X(zero),
+    u: IsUnit(fst(T)(zero), fst(fst(f)(zero))(a)), v: IsUnit(fst(U)(zero), fst(fst(g)(zero))(b)),
+    d: DegreeFractions[X, Y](S, T, f, a), e: DegreeFractions[X, Z](S, U, g, b),
+    j: ZIncl(piZeroRing[X](S), vertexClass[X](S, b), vertexClass[X](S, a)), n: Nat)
+    -> SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n) {
+    restrictModule[SimplicialPi[X](S, zero), SimplicialPi[X](S, n)](piZeroRing[X](S), piModule[X](S, n),
+        vertexClass[X](S, a), vertexClass[X](S, b), piChart[X, Y](S, T, f, a, u, d, n),
+        piChart[X, Z](S, U, g, b, v, e, n), j)
+}
+
+opaque chartRestrictionLaw[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero), b: X(zero),
+    u: IsUnit(fst(T)(zero), fst(fst(f)(zero))(a)), v: IsUnit(fst(U)(zero), fst(fst(g)(zero))(b)),
+    d: DegreeFractions[X, Y](S, T, f, a), e: DegreeFractions[X, Z](S, U, g, b),
+    j: ZIncl(piZeroRing[X](S), vertexClass[X](S, b), vertexClass[X](S, a)), n: Nat)
+    -> IsPiArrow[X, Y, Z](S, T, U, f, g, n, chartRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n)) {
+    let A = SimplicialPi[X](S, zero)
+    let M = SimplicialPi[X](S, n)
+    let C = piZeroRing[X](S)
+    let V = piModule[X](S, n)
+    let s = vertexClass[X](S)
+    let F = piChart[X, Y](S, T, f, a, u, d, n)
+    let G = piChart[X, Z](S, U, g, b, v, e, n)
+    let l = chartRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n);
+    (restrictModuleBase[A, M](C, V, s(a), s(b), F, G, j), fn c => fn y => path i => hcomp(SimplicialPi[Z](U, n),
+        restrictModuleScale[A, M](C, V, s(a), s(b), F, G, j, c, y, i), t => {
+            i = i0 => l(piChartScale[X, Y](S, T, f, a, u, d, n, c, y, t))
+            i = i1 => piChartScale[X, Z](S, U, g, b, v, e, n, c, l(y), t)
+        }))
+}
+
+// Keep the proof of the universal property sealed when substituting
+// two concrete localizations. Only the map and its two laws are needed.
+opaque certifiedRestriction[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero), b: X(zero),
+    u: IsUnit(fst(T)(zero), fst(fst(f)(zero))(a)), v: IsUnit(fst(U)(zero), fst(fst(g)(zero))(b)),
+    d: DegreeFractions[X, Y](S, T, f, a), e: DegreeFractions[X, Z](S, U, g, b),
+    j: ZIncl(piZeroRing[X](S), vertexClass[X](S, b), vertexClass[X](S, a)), n: Nat)
+    -> Sigma(r: SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n), IsPiArrow[X, Y, Z](S, T, U, f, g, n, r)) {
+    (chartRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n),
+        chartRestrictionLaw[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n))
+}
+
+opaque compareRestriction[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero), b: X(zero),
+    u: IsUnit(fst(T)(zero), fst(fst(f)(zero))(a)), v: IsUnit(fst(U)(zero), fst(fst(g)(zero))(b)),
+    d: DegreeFractions[X, Y](S, T, f, a), e: DegreeFractions[X, Z](S, U, g, b),
+    j: ZIncl(piZeroRing[X](S), vertexClass[X](S, b), vertexClass[X](S, a)), n: Nat,
+    k: SimplicialHom[Y, Z](T, U), p: Path(SimplicialHom[X, Z](S, U), composeSimplicial[X, Y, Z](S, T, U, f, k), g))
+    -> Path(SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n),
+        fst(certifiedRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n)), fst(mapPi[Y, Z](T, U, k, n))) {
+    let C = piZeroRing[X](S)
+    let s = vertexClass[X](S)
+    let w = unitFromRadical[SimplicialPi[X](S, zero), SimplicialPi[Z](U, zero)](C, piZeroRing[Z](U),
+        mapPiZero[X, Z](S, U, g), s(a), s(b), piImageUnit[X, Z](S, U, g, b, v), j(s(b), zGenerator(C, s(b))))
+    let l = certifiedRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n)
+    piArrowUnique[X, Y, Z](S, T, U, f, g, a, d, w, n, fst(l), fst(mapPi[Y, Z](T, U, k, n)), snd(l),
+        piTriangle[X, Y, Z](S, T, U, f, g, k, p, n))
+}
+
+// Specialize the entire square, including the strict simplicial lift.
+opaque principalSquare[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), b: X(zero),
+    j: ZIncl(fst(S)(zero), b, a), n: Nat) -> {
+    let Y = PrincipalFamily[X](S, a)
+    let Z = PrincipalFamily[X](S, b)
+    let T = principalRing[X](S, a)
+    let U = principalRing[X](S, b)
+    let r = fst(certifiedRestriction[X, Y, Z](S, T, U, principalHom[X](S, a), principalHom[X](S, b), a, b,
+        principalVertexUnit[X](S, a), principalVertexUnit[X](S, b), principalFractions[X](S, a), principalFractions[X](S, b),
+        vertexIncl[X](S, a, b, j), n))
+    Path(SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n), r, fst(mapPi[Y, Z](T, U, vertexRestrict[X](S, a, b, j), n)))
+} {
+    let Y = PrincipalFamily[X](S, a)
+    let Z = PrincipalFamily[X](S, b)
+    compareRestriction[X, Y, Z](S, principalRing[X](S, a), principalRing[X](S, b),
+        principalHom[X](S, a), principalHom[X](S, b), a, b, principalVertexUnit[X](S, a), principalVertexUnit[X](S, b),
+        principalFractions[X](S, a), principalFractions[X](S, b), vertexIncl[X](S, a, b, j), n,
+        vertexRestrict[X](S, a, b, j), snd(vertexRestrictWithLaw[X](S, a, b, j)))
+}
+
+// Compare the explicit module restriction in arbitrary charts.
+opaque restrictionOnCharts[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    S: SimplicialRing(X), T: SimplicialRing(Y), U: SimplicialRing(Z),
+    f: SimplicialHom[X, Y](S, T), g: SimplicialHom[X, Z](S, U), a: X(zero), b: X(zero),
+    u: IsUnit(fst(T)(zero), fst(fst(f)(zero))(a)), v: IsUnit(fst(U)(zero), fst(fst(g)(zero))(b)),
+    d: DegreeFractions[X, Y](S, T, f, a), e: DegreeFractions[X, Z](S, U, g, b),
+    j: ZIncl(piZeroRing[X](S), vertexClass[X](S, b), vertexClass[X](S, a)), n: Nat,
+    k: SimplicialHom[Y, Z](T, U), p: Path(SimplicialHom[X, Z](S, U), composeSimplicial[X, Y, Z](S, T, U, f, k), g))
+    -> Path(SimplicialPi[Y](T, n) -> SimplicialPi[Z](U, n),
+        chartRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n), fst(mapPi[Y, Z](T, U, k, n))) {
+    let C = piZeroRing[X](S)
+    let s = vertexClass[X](S)
+    let w = unitFromRadical[SimplicialPi[X](S, zero), SimplicialPi[Z](U, zero)](C, piZeroRing[Z](U),
+        mapPiZero[X, Z](S, U, g), s(a), s(b), piImageUnit[X, Z](S, U, g, b, v), j(s(b), zGenerator(C, s(b))))
+    piArrowUnique[X, Y, Z](S, T, U, f, g, a, d, w, n, chartRestriction[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n),
+        fst(mapPi[Y, Z](T, U, k, n)), chartRestrictionLaw[X, Y, Z](S, T, U, f, g, a, b, u, v, d, e, j, n),
+        piTriangle[X, Y, Z](S, T, U, f, g, k, p, n))
+}
