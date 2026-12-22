@@ -215,7 +215,7 @@ For a [field](../geometry/fieldspec.jhp) any two points
 coincide, since every nonzero element is a unit. A test for zero
 suffices for the local sum law and thus for constructing a point.
 
-## From basic opens to a sheaf
+## The Zariski topology and its structure sheaf
 
 [Space](../geometry/space.jhp) has a set of points in `Type1`,
 a small basis with a top element and binary intersections, and small

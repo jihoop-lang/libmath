@@ -11,9 +11,9 @@ nilpotents. For a general ring we use an explicit hypothesis about
 the supply of prime filters. Each code block can be checked separately
 with `jihoop check --offline demo.jhp`.
 
-## The point-free Zariski frame
+## The frame of radical ideals
 
-[ZOpen](../constructive/opens.jhp) represents an open by a radical ideal.
+[ZOpen](../constructive/opens.jhp) represents a Zariski open by a radical ideal.
 Read `fst(U)(a)` as $D(a)\le U$. The type of opens lives in `Type1`,
 but inclusion is a small proposition. The empty open consists of the
 nilpotents. [zProduct](../constructive/frame.jhp) identifies $D(ab)$

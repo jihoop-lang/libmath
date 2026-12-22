@@ -177,7 +177,7 @@ theorem embedding[O: Type](C: Category(O))
 ```
 
 More generally, `yoneda(C, a, P)` takes a presheaf with values in the
-same universe as the hom-sets. See the [example for sections](geometry.md#from-basic-opens-to-a-sheaf)
+same universe as the hom-sets. See the [example for sections](geometry.md#the-zariski-topology-and-its-structure-sheaf)
 where all three levels are one.
 
 For example, take the [group category](../category/groupcategory.jhp) on the
