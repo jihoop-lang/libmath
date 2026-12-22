@@ -28,6 +28,24 @@ import "@libmath/data/nat.jhp" { zero }
 theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 ```
 
+## 보조정리 두 개로 1 더하기
+
+플레이그라운드와 `jbuild`는 Jihoop 0.13.0을 사용합니다.
+[자연수 모듈](../../data/nat.jhp)의 보조정리 두 개를
+[`simp` 전술](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/#등식-증명)에
+넘겨 보세요. `plusSucRight`가 `suc`를 덧셈 바깥으로 옮기고,
+`plusZeroRight`가 `suc` 안의 `plusNat(n, zero)`를 `n`으로 바꿉니다.
+
+```jihoop check
+import "@libmath/data/nat.jhp" { Nat, zero, suc, plusNat, plusSucRight, plusZeroRight }
+
+theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
+    simp only [plusSucRight, plusZeroRight]
+}
+```
+
+`only` 뒤의 목록에서 `plusZeroRight`를 지우고 다시 검사해 남은 목표를 확인하세요.
+
 ## 모듈 찾기
 
 첫 증명은 [불 값의 부정](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/)부터 시작하세요. 군에 익숙하면

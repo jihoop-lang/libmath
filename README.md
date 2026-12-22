@@ -50,9 +50,11 @@ JIHOOP_DOCS=docs jihoop doc math
 JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
-On Linux with [jbuild](https://github.com/jihoop-lang/jbuild), `jbuild build` checks the root module. Set `JIHOOP` to select a compiler.
-By default, Git and the bundled seed of the pinned jihoop
-revision supply one. [The test guide](docs/tests.md) explains the suites.
+On Linux with [jbuild](https://github.com/jihoop-lang/jbuild), `jbuild build`
+checks the root module. By default, jbuild uses the bundled seed from
+[Jihoop 0.13.0](site/builder/jihoop.lock), the same revision used by the
+proof playground. Set `JIHOOP` to select a compiler.
+[The test guide](docs/tests.md) explains the suites.
 
 Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
 Read the setup and expectations with `jbuild test --show programs/winding`.

@@ -29,6 +29,25 @@ import "@libmath/data/nat.jhp" { zero }
 theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 ```
 
+## Add one with two lemmas
+
+The playground and `jbuild` use Jihoop 0.13.0. Try its
+[`simp` tactic](https://jihoop-lang.github.io/jihoop/docs/tactics/#equations)
+with two lemmas from [the natural numbers module](../data/nat.jhp).
+`plusSucRight` moves the successor outside the sum. Then `plusZeroRight`
+reduces `plusNat(n, zero)` to `n` under the successor.
+
+```jihoop check
+import "@libmath/data/nat.jhp" { Nat, zero, suc, plusNat, plusSucRight, plusZeroRight }
+
+theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
+    simp only [plusSucRight, plusZeroRight]
+}
+```
+
+Remove `plusZeroRight` from the list after `only` and check again to see
+the remaining goal.
+
 ## Find a module
 
 For a first proof, start with [Boolean negation](https://jihoop-lang.github.io/jihoop/docs/tactics/). If you
