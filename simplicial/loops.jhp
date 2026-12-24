@@ -1,0 +1,147 @@
+import "../algebra/cokernel.jhp" { ZeroComposite }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/group.jhp" { unit }
+import "../algebra/groupkernel.jhp" { intoKernel }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/splitkernel.jhp" { ignoreSummand, sectionRemainder, splitKernelLaws }
+import "../algebra/submodule.jhp" { intoSubmodule, kernelSubmodule, submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { firstSlot, laterSlot }
+import "../derived/maps.jhp" { degenerateOp }
+import "../derived/simplex.jhp" { finalOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+import "homology.jhp" { ChainCycles, chainCycleExt, chainCyclesModule }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" {
+    NormalTerms, ZeroFaces, normalBoundary, normalExt, normalModule, normalizeModule, zeroFacesSubmodule
+}
+import "vertices.jhp" { initialFaceOp, moduleEdgeRetract }
+
+// A loop is an edge with both ends zero, exactly a normalized 1-cycle.
+pub def ModuleLoops[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)) -> Type {
+    ChainCycles[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), suc(zero))
+}
+
+pub def loopModule[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X))
+    -> Module(A, ModuleLoops[A, X](C, S), C) {
+    chainCyclesModule[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), suc(zero))
+}
+
+pub def moduleLoop[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), e: X(suc(zero)),
+    p: Path(X(zero), moduleAct[A, X](C, S, suc(zero), zero, initialFaceOp, e), unit(fst(fst(fst(S)(zero))))),
+    q: Path(X(zero), moduleAct[A, X](C, S, suc(zero), zero, finalOp(zero), e), unit(fst(fst(fst(S)(zero))))))
+    -> ModuleLoops[A, X](C, S) {
+    ((e, fn i => match i { firstSlot => p, laterSlot(j) => match j {} }), q)
+}
+
+pub opaque loopExt[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    x: ModuleLoops[A, X](C, S), y: ModuleLoops[A, X](C, S), e: Path(X(suc(zero)), fst(fst(x)), fst(fst(y))))
+    -> Path(ModuleLoops[A, X](C, S), x, y) {
+    chainCycleExt[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), zero, x, y,
+        normalExt[A, X](C, S, zero, fst(x), fst(y), e))
+}
+
+pub def loopInclusion[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X))
+    -> LinearMap[A, ModuleLoops[A, X](C, S), X(suc(zero))](C, loopModule[A, X](C, S), fst(S)(suc(zero))) {
+    let n = suc(zero)
+    let N = NormalTerms[A, X](C, S, n)
+    let U = normalModule[A, X](C, S, n)
+    let V = fst(S)
+    let f = normalBoundary[A, X](C, S, zero)
+    let i = submoduleInclusion[A, N](C, U, fn x => Path(X(zero), fst(fst(f))(x), unit(fst(fst(V(zero))))),
+        kernelSubmodule[A, N, X(zero)](C, U, V(zero), f))
+    composeLinear[A, ModuleLoops[A, X](C, S), N, X(n)](C, loopModule[A, X](C, S), U, V(n), i,
+        submoduleInclusion[A, X(n)](C, V(n), ZeroFaces[A, X](C, S, zero), zeroFacesSubmodule[A, X](C, S, zero)))
+}
+
+// Choose an edge with d₀ = 0 and d₁ = x, linearly in x.
+pub def EdgeSection[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)) -> Type {
+    let n = suc(zero)
+    let V = fst(S)
+    let d = moduleAct[A, X](C, S, n, zero)
+    Sigma(l: LinearMap[A, X(zero), X(n)](C, V(zero), V(n)),
+        Sigma(left: (x: X(zero)) -> Path(X(zero), d(initialFaceOp, fst(fst(l))(x)), unit(fst(fst(V(zero))))),
+            (x: X(zero)) -> Path(X(zero), d(finalOp(zero), fst(fst(l))(x)), x)))
+}
+
+pub def KillsDegeneracy[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W)) -> Type {
+    let n = suc(zero)
+    ZeroComposite[A, X(zero), X(n), M](C, fst(S)(zero), fst(S)(n), W, fst(snd(S))(zero, n, degenerateOp(n)), f)
+}
+
+pub def KillsSection[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    l: EdgeSection[A, X](C, S), W: Module(A, M, C),
+    f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W)) -> Type {
+    ZeroComposite[A, X(zero), X(suc(zero)), M](C, fst(S)(zero), fst(S)(suc(zero)), W, fst(l), f)
+}
+
+// First subtract s₀d₀e, then subtract l of the remaining endpoint.
+// Maps killing both corrections can be evaluated on arbitrary edges.
+pub opaque projectLoops[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    l: EdgeSection[A, X](C, S)) -> {
+    let n = suc(zero)
+    let J = ModuleLoops[A, X](C, S)
+    let U = loopModule[A, X](C, S)
+    let V = fst(S)(n)
+    Sigma(r: LinearMap[A, X(n), J](C, V, U),
+        Sigma(fix: (x: J) -> Path(J, fst(fst(r))(fst(fst(x))), x),
+        Sigma(s: KillsDegeneracy[A, X, J](C, S, U, r),
+        Sigma(t: KillsSection[A, X, J](C, S, l, U, r),
+            (M: Type) -> (W: Module(A, M, C)) -> (f: LinearMap[A, X(n), M](C, V, W)) ->
+            KillsDegeneracy[A, X, M](C, S, W, f) -> KillsSection[A, X, M](C, S, l, W, f) ->
+            (e: X(n)) -> Path(M, fst(fst(f))(fst(fst(fst(fst(r))(e)))), fst(fst(f))(e))))))
+} {
+    let n = suc(zero)
+    let V = fst(S)(n)
+    let W = fst(S)(zero)
+    let G = fst(fst(V))
+    let H = fst(fst(W))
+    let d = fst(snd(S))(n, zero)
+    let f = d(initialFaceOp)
+    let g = d(finalOp(zero))
+    let s = fst(snd(S))(zero, n, degenerateOp(n))
+    let rem = sectionRemainder[A, X(n), X(zero)](C, V, W)
+    let a = rem(f, s)
+    let b = rem(g, fst(l))
+    let u = fst(fst(a))
+    let v = fst(fst(b))
+    let laws = splitKernelLaws[A, X(n), X(zero)](C, V, W)
+    let p = laws(f, s, moduleEdgeRetract[A, X](C, S, initialFaceOp))
+    let q = laws(g, fst(l), snd(snd(l)))
+    let left = fn (x: X(n)) => {
+        let y = fst(fst(g))(u(x))
+        intoKernel[X(n), X(zero)](G, H, fst(f), fst(fst(fst(l)))(y), u(x),
+            concat(fst(snd(l))(y), fst(fst(f))(u(x)), sym(fst(p)(x))))
+    }
+    let N = NormalTerms[A, X](C, S, n)
+    let B = normalModule[A, X](C, S, n)
+    let r = intoSubmodule[A, X(n), X(n)](C, V, V, ZeroFaces[A, X](C, S, zero), zeroFacesSubmodule[A, X](C, S, zero),
+        composeLinear[A, X(n), X(n), X(n)](C, V, V, V, a, b), fn x => fn i => match i {
+            firstSlot => left(x)
+            laterSlot(j) => match j {}
+        })
+    let D = normalBoundary[A, X](C, S, zero)
+    let h = intoSubmodule[A, X(n), N](C, V, B, fn x => Path(X(zero), fst(fst(D))(x), unit(H)),
+        kernelSubmodule[A, N, X(zero)](C, B, W, D), r, fn x => fst(q)(u(x)))
+    let m = fst(fst(h))
+    let z = unit(fst(fst(loopModule[A, X](C, S))))
+    let ext = loopExt[A, X](C, S);
+    (h, (fn x => {
+        let e = fst(fst(x))
+        ext(m(e), x, concat(path i => v(fst(snd(p))(e, snd(fst(x))(firstSlot(Empty)), i)), e, fst(snd(q))(e, snd(x))))
+    }, (fn x => ext(m(fst(fst(s))(x)), z, concat(path i => v(snd(snd(p))(x, i)), unit(G),
+        fst(snd(q))(unit(G), homUnit[X(n), X(zero)](G, H, fst(g))))),
+    (fn x => {
+        let e = fst(fst(fst(l)))(x)
+        ext(m(e), z, concat(path i => v(fst(snd(p))(e, fst(snd(l))(x), i)), unit(G), snd(snd(q))(x)))
+    }, fn M => fn T => fn k => fn ks => fn kl => fn e => {
+        let skip = ignoreSummand[X(n), M](G, fst(fst(T)), fst(k))
+        let x = fst(fst(f))(e)
+        let y = fst(fst(g))(u(e))
+        concat(skip(fst(fst(fst(l)))(y), u(e), kl(y)), fst(fst(k))(e), skip(fst(fst(s))(x), e, ks(x)))
+    }))))
+}
