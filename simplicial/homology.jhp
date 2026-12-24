@@ -1,7 +1,8 @@
+import "../algebra/cokernel.jhp" { IsCokernel }
 import "../algebra/group.jhp" { groupSet, unit }
 import "../algebra/image.jhp" { InImage }
-import "../algebra/module.jhp" { LinearMap, Module }
-import "../algebra/quotmodule.jhp" { moduleClassOnto }
+import "../algebra/module.jhp" { LinearLaws, LinearMap, Module }
+import "../algebra/quotmodule.jhp" { moduleClass, moduleClassOnto }
 import "../algebra/rightexact.jhp" {
     Cokernel, cokernelMap, cokernelModule, cokernelRightExact, cokernelUniversal
 }
@@ -52,27 +53,55 @@ pub def ChainHomology[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C,
         chainCyclesModule[A, X](C, D, n), chainToCycles[A, X](C, D, n))
 }
 
+pub def chainCycleClass[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
+    -> ChainCycles[A, X](C, D, n) -> ChainHomology[A, X](C, D, n) {
+    let Z = ChainCycles[A, X](C, D, n)
+    moduleClass[A, Z](C, chainCyclesModule[A, X](C, D, n),
+        InImage[X(suc(n)), Z](fst(fst(chainToCycles[A, X](C, D, n)))))
+}
+
+// Clients need the projection on cycles and its universal property.
+// Share the module laws without unfolding the quotient in every use.
+opaque chainStructure[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat) -> {
+    let Z = ChainCycles[A, X](C, D, n)
+    let H = ChainHomology[A, X](C, D, n)
+    let V = chainCyclesModule[A, X](C, D, n)
+    let q = chainCycleClass[A, X](C, D, n)
+    Sigma(W: Module(A, H, C), Sigma(p: LinearLaws[A, Z, H](C, V, W, q),
+        IsCokernel[A, X(suc(n)), Z, H](C, fst(D)(suc(n)), V, W, chainToCycles[A, X](C, D, n),
+            ((q, fst(p)), snd(p)))))
+} {
+    let Z = ChainCycles[A, X](C, D, n)
+    let U = fst(D)(suc(n))
+    let V = chainCyclesModule[A, X](C, D, n)
+    let f = chainToCycles[A, X](C, D, n)
+    let q = cokernelMap[A, X(suc(n)), Z](C, U, V, f);
+    (cokernelModule[A, X(suc(n)), Z](C, U, V, f),
+        ((snd(fst(q)), snd(q)), cokernelUniversal[A, X(suc(n)), Z](C, U, V, f)))
+}
+
 pub def chainHomologyModule[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
     -> Module(A, ChainHomology[A, X](C, D, n), C) {
-    cokernelModule[A, X(suc(n)), ChainCycles[A, X](C, D, n)](C, fst(D)(suc(n)),
-        chainCyclesModule[A, X](C, D, n), chainToCycles[A, X](C, D, n))
+    fst(chainStructure[A, X](C, D, n))
 }
 
 pub def chainProjection[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
     -> LinearMap[A, ChainCycles[A, X](C, D, n), ChainHomology[A, X](C, D, n)](
         C, chainCyclesModule[A, X](C, D, n), chainHomologyModule[A, X](C, D, n)) {
-    cokernelMap[A, X(suc(n)), ChainCycles[A, X](C, D, n)](C, fst(D)(suc(n)),
-        chainCyclesModule[A, X](C, D, n), chainToCycles[A, X](C, D, n))
+    let p = fst(snd(chainStructure[A, X](C, D, n)));
+    ((chainCycleClass[A, X](C, D, n), fst(p)), snd(p))
 }
 
-pub def chainClass[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
-    -> ChainCycles[A, X](C, D, n) -> ChainHomology[A, X](C, D, n) {
-    fst(fst(chainProjection[A, X](C, D, n)))
+pub opaque chainCokernel[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
+    -> IsCokernel[A, X(suc(n)), ChainCycles[A, X](C, D, n), ChainHomology[A, X](C, D, n)](
+        C, fst(D)(suc(n)), chainCyclesModule[A, X](C, D, n), chainHomologyModule[A, X](C, D, n),
+        chainToCycles[A, X](C, D, n), chainProjection[A, X](C, D, n)) {
+    snd(snd(chainStructure[A, X](C, D, n)))
 }
 
 pub opaque chainClassKernel[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat,
     z: ChainCycles[A, X](C, D, n)) -> Equiv(
-        Path(ChainHomology[A, X](C, D, n), chainClass[A, X](C, D, n, z),
+        Path(ChainHomology[A, X](C, D, n), chainCycleClass[A, X](C, D, n, z),
             unit(fst(fst(chainHomologyModule[A, X](C, D, n))))),
         InImage[X(suc(n)), ChainCycles[A, X](C, D, n)](fst(fst(chainToCycles[A, X](C, D, n))), z)) {
     let Z = ChainCycles[A, X](C, D, n)
@@ -81,7 +110,7 @@ pub opaque chainClassKernel[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleCh
     let f = chainToCycles[A, X](C, D, n)
     snd(cokernelRightExact[A, X(suc(n)), Z, ChainHomology[A, X](C, D, n)](
         C, U, V, chainHomologyModule[A, X](C, D, n), f, chainProjection[A, X](C, D, n),
-        cokernelUniversal[A, X(suc(n)), Z](C, U, V, f)))(z)
+        chainCokernel[A, X](C, D, n)))(z)
 }
 
 pub opaque chainCycleExt[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat,
@@ -93,7 +122,7 @@ pub opaque chainCycleExt[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain
 }
 
 pub opaque chainClassOnto[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat)
-    -> Surjective(ChainCycles[A, X](C, D, n), ChainHomology[A, X](C, D, n), chainClass[A, X](C, D, n)) {
+    -> Surjective(ChainCycles[A, X](C, D, n), ChainHomology[A, X](C, D, n), chainCycleClass[A, X](C, D, n)) {
     let Z = ChainCycles[A, X](C, D, n)
     moduleClassOnto[A, Z](C, chainCyclesModule[A, X](C, D, n),
         InImage[X(suc(n)), Z](fst(fst(chainToCycles[A, X](C, D, n)))))
@@ -106,6 +135,6 @@ pub opaque chainExact[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C,
     let H = ChainHomology[A, X](C, D, n)
     let G = fst(fst(chainHomologyModule[A, X](C, D, n)))
     let z = unit(G);
-    (z, bySurjection[Z, H](chainClass[A, X](C, D, n), chainClassOnto[A, X](C, D, n),
+    (z, bySurjection[Z, H](chainCycleClass[A, X](C, D, n), chainClassOnto[A, X](C, D, n),
         fn x => Path(H, z, x), groupSet(G, z), fn x => sym(fst(fst(snd(chainClassKernel[A, X](C, D, n, x))))(fill(x)))))
 }
