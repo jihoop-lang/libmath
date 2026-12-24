@@ -1,0 +1,68 @@
+import "@libmath/algebra/dual.jhp" { dualResidue, dualRing }
+import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/module.jhp" { LinearMap, Module }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/algebra/ringhom.jhp" { idRingHom }
+import "@libmath/cotangent/basis.jhp" { formBasis, formsAtFree, liftFormBasis }
+import "@libmath/cotangent/complex.jhp" {
+    CotangentH, CotangentLevels, CotangentTerms, cotangentComplex, cotangentDiagram, cotangentGenerator,
+    cotangentHModule, standardAugmentation
+}
+import "@libmath/cotangent/simplicial.jhp" { formActionD }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/derived/simplex.jhp" { SimplexOp }
+import "@libmath/resolution/action.jhp" { polynomialLevel }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algRing }
+import "@libmath/resolution/augmentation.jhp" { polynomialAugment }
+import "@libmath/resolution/diagonal.jhp" { FreeStages, freeAlgebraDiagram }
+import "@libmath/resolution/tower.jhp" { iterateFree }
+import "@libmath/simplicial/chain.jhp" { ModuleChain, chainD }
+import "@libmath/simplicial/module.jhp" { moduleAct }
+
+module CotangentChecks[R: Type](K: CommRing(R), A: RAlgebra(K)) {
+    def C : CommRing(fst(A)) { algRing(K, A) }
+    def X : Nat -> Type { CotangentLevels(K, A) }
+    def N : Nat -> Type { CotangentTerms(K, A) }
+    def L : ModuleChain(C, N) { cotangentComplex(K, A) }
+    def d : (n: Nat) -> N(suc(n)) -> N(n) { chainD[fst(A), N](C, L) }
+
+    theorem vertices : Path(Type, N(zero), X(zero)) { refl }
+
+    // This is the basis before normalization, with one variable
+    // for each element in the preceding stage.
+    def free[M: Type](n: Nat, V: Module(fst(A), M, C)) ->
+        Equiv(LinearMap[fst(A), X(n), M](C, fst(cotangentDiagram(K, A))(n), V), fst(iterateFree(K, A, n)) -> M) {
+        formsAtFree[R, M](K, A, fst(iterateFree(K, A, n)), polynomialAugment(K, A, n), V)
+    }
+
+    theorem assign[M: Type](n: Nat, V: Module(fst(A), M, C), b: fst(iterateFree(K, A, n)) -> M,
+        x: fst(iterateFree(K, A, n))) -> {
+        let I = fst(iterateFree(K, A, n))
+        let u = polynomialAugment(K, A, n)
+        let t = liftFormBasis[R, M](K, A, I, u, V, b)
+        Path(M, fst(fst(t))(formBasis(K, A, I, u, x)), b(x))
+    } { refl }
+
+    theorem onSymbols(n: Nat, m: Nat, r: SimplexOp(n, m), x: FreeStages(K, A, n)) -> {
+        let f = fst(freeAlgebraDiagram(K, A))(n, m, r)
+        let g = moduleAct[fst(A), X](C, cotangentDiagram(K, A))
+        Path(X(m), g(n, m, r, cotangentGenerator(K, A, n, x)),
+            cotangentGenerator(K, A, m, fst(fst(f))(x)))
+    } {
+        formActionD(K, A, polynomialLevel(K, A), freeAlgebraDiagram(K, A), standardAugmentation(K, A), n, m, r, x)
+    }
+
+    theorem squared(n: Nat, z: N(suc(suc(n)))) ->
+        Path(N(n), d(n, d(suc(n), z)), unit(fst(fst(fst(L)(n))))) { snd(snd(L))(n, z) }
+}
+
+def B : RAlgebra(f2CommRing) { (Bool, (f2CommRing, idRingHom(f2CommRing))) }
+def groups(n: Nat) -> Module(Bool, CotangentH(f2CommRing, B, n), f2CommRing) {
+    cotangentHModule(f2CommRing, B, n)
+}
+
+def atOrigin : RAlgebra(dualRing) { (Bool, (f2CommRing, dualResidue)) }
+def residueGroups(n: Nat) -> Module(Bool, CotangentH(dualRing, atOrigin, n), f2CommRing) {
+    cotangentHModule(dualRing, atOrigin, n)
+}
