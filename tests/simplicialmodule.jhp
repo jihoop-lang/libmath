@@ -1,0 +1,52 @@
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/module.jhp" { Module }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/algebra/subgroup.jhp" { difference }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/data/slots.jhp" { Slot, firstSlot }
+import "@libmath/derived/simplex.jhp" { finalOp }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/foundations/cubical.jhp" { sym }
+import "@libmath/foundations/surjection.jhp" { sectionOnto }
+import "@libmath/simplicial/chain.jhp" { ModuleChain, chainD }
+import "@libmath/simplicial/homology.jhp" { ChainHomology, chainCycleExt, chainExact, chainToCycles }
+import "@libmath/simplicial/module.jhp" { SimplicialModule, constantModule, moduleAct }
+import "@libmath/simplicial/normalized.jhp" { NormalTerms, normalExt, normalizeModule }
+import "@libmath/simplicial/vertices.jhp" { firstEnd, normalEdge, normalEdgeBoundary }
+
+module CheckBoundary[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)) {
+    def N : Nat -> Type { NormalTerms[A, X](C, S) }
+    def D : ModuleChain(C, N) { normalizeModule[A, X](C, S) }
+    def d : (n: Nat) -> N(suc(n)) -> N(n) { chainD[A, N](C, D) }
+
+    theorem vertex : Path(Type, N(zero), X(zero)) { refl }
+
+    theorem edge(e: X(suc(zero))) -> {
+        let f = moduleAct[A, X](C, S, suc(zero), zero)
+        Path(X(zero), d(zero, normalEdge[A, X](C, S, e)),
+            difference(fst(fst(fst(S)(zero))), f(firstEnd, e), f(finalOp(zero), e)))
+    } { normalEdgeBoundary[A, X](C, S, e) }
+
+    theorem last(n: Nat, x: N(suc(suc(n)))) -> Path(X(suc(n)), fst(d(suc(n), x)),
+        moduleAct[A, X](C, S, suc(suc(n)), suc(n), finalOp(suc(n)), fst(x))) { refl }
+
+    theorem twice(n: Nat, x: N(suc(suc(n)))) ->
+        Path(N(n), d(n, d(suc(n), x)), unit(fst(fst(fst(D)(n))))) { snd(snd(D))(n, x) }
+}
+
+// Every positive normalized chain of a constant module is already zero.
+// Fill the resulting cycles by zero, including the boundary into degree one.
+theorem constantPositive[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), n: Nat) -> {
+    let S = constantModule[A, M](C, V)
+    IsContr(ChainHomology[A, NormalTerms[A, fn k => M](C, S)](C, normalizeModule[A, fn k => M](C, S), suc(n)))
+} {
+    let X = fn (k: Nat) => M
+    let S = constantModule[A, M](C, V)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    let m = suc(n)
+    let z = unit(fst(fst(fst(D)(suc(m)))))
+    let b = fst(fst(chainToCycles[A, N](C, D, m)))
+    chainExact[A, N](C, D, m, sectionOnto(b, fn x => z, fn x => chainCycleExt[A, N](C, D, n, b(z), x,
+        normalExt[A, X](C, S, n, fst(b(z)), fst(x), sym(snd(fst(x))(firstSlot(Slot(n))))))))
+}
