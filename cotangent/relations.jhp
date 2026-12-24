@@ -1,0 +1,73 @@
+import "../algebra/group.jhp" { mul, unit }
+import "../algebra/linearrelations.jhp" { LinearRelations }
+import "../algebra/module.jhp" { Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, idRingHom }
+import "../resolution/algebra.jhp" {
+    AlgMap, RAlgebra, algBase, algRing, bracket, evaluateFree, extendFree, freeOn
+}
+import "forms.jhp" { FormsAt, dAt, formsAtModule }
+
+// P = R[A], Q = R[P]. The two algebra maps a,b : Q → P
+// send [x] respectively to x and [εx], with ε : P → A.
+pub def edgeAlgebra[R: Type](K: CommRing(R), A: RAlgebra(K)) -> RAlgebra(K) {
+    freeOn(K, freeOn(K, A))
+}
+
+pub def evaluateEdge[R: Type](K: CommRing(R), A: RAlgebra(K))
+    -> AlgMap(K, edgeAlgebra(K, A), freeOn(K, A)) {
+    evaluateFree(K, freeOn(K, A))
+}
+
+pub def rebracketEdge[R: Type](K: CommRing(R), A: RAlgebra(K))
+    -> AlgMap(K, edgeAlgebra(K, A), freeOn(K, A)) {
+    let P = freeOn(K, A)
+    extendFree(K, P, P, fn x => bracket(K, A, fst(fst(evaluateFree(K, A)))(x)))
+}
+
+// The augmentation is not required to compute definitionally.
+pub def EdgeAugmentation[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A)) -> Type {
+    (x: fst(freeOn(K, A))) ->
+        Path(fst(A), fst(fst(u))(bracket(K, freeOn(K, A), x)), fst(fst(evaluateFree(K, A)))(x))
+}
+
+pub def EdgeForms[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A)) -> Type {
+    FormsAt(K, A, edgeAlgebra(K, A), u)
+}
+
+pub def edgeFormsModule[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A))
+    -> Module(fst(A), EdgeForms(K, A, u), algRing(K, A)) {
+    formsAtModule(K, A, edgeAlgebra(K, A), u)
+}
+
+pub def edgeSymbol[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    x: fst(freeOn(K, A))) -> EdgeForms(K, A, u) {
+    dAt(K, A, edgeAlgebra(K, A), u, bracket(K, freeOn(K, A), x))
+}
+
+// For a linear map f put D(w) = f(dw) and λ(x) = D([x]).
+// The triangle on [w] gives λ(aw) = λ(bw) + D(w). Normalize by
+// setting λ(h(y)) = 0 for the chosen section h : A → R.
+pub def CotangentRelations[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    h: RingHom(fst(A), R, algRing(K, A), K)) -> LinearRelations[fst(A), EdgeForms(K, A, u)](
+        algRing(K, A), edgeFormsModule(K, A, u)) {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let a = fst(fst(evaluateEdge(K, A)))
+    let b = fst(fst(rebracketEdge(K, A)))
+    fn M => fn W => fn f => {
+        let G = fst(fst(W))
+        let d = fn (w: fst(Q)) => fst(fst(f))(dAt(K, A, Q, u, w))
+        let g = fn (x: fst(P)) => d(bracket(K, P, x))
+        Sigma(law: (w: fst(Q)) -> Path(M, g(a(w)), mul(G, g(b(w)), d(w))),
+            (y: fst(A)) -> Path(M, g(fst(algBase(K, P))(fst(h)(y))), unit(G)))
+    }
+}
+
+// Evaluate P at [y] ↦ h(y). In particular scalars are fixed.
+pub def groundAlgebra[R: Type](K: CommRing(R)) -> RAlgebra(K) { (R, (K, idRingHom(K))) }
+
+pub def liftVertex[R: Type](K: CommRing(R), A: RAlgebra(K), h: RingHom(fst(A), R, algRing(K, A), K))
+    -> AlgMap(K, freeOn(K, A), groundAlgebra(K)) {
+    extendFree(K, A, groundAlgebra(K), fst(h))
+}
