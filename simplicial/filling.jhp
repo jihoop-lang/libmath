@@ -1,0 +1,87 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/submodule.jhp" { intoSubmodule }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot }
+import "../derived/omission.jhp" { omitOp }
+import "../derived/simplex.jhp" { faceOp, finalOp }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { sectionOnto }
+import "homology.jhp" {
+    ChainCycles, ChainHomology, chainCycleExt, chainCyclesModule, chainExact, chainToCycles
+}
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" {
+    NormalTerms, ZeroFaces, normalExt, normalModule, normalizeModule, zeroFacesSubmodule
+}
+import "positive.jhp" { cycleFace, cycleInclusion }
+
+// Only the face identities of an extra last degeneracy are needed.
+// There is no hypothesis on the augmentation or on degree-zero homology.
+pub def LastSection[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)) -> Type {
+    let V = fst(S)
+    let a = moduleAct[A, X](C, S)
+    Sigma(t: (n: Nat) -> LinearMap[A, X(n), X(suc(n))](C, V(n), V(suc(n))),
+        Sigma(last: (n: Nat) -> (x: X(n)) -> Path(X(n), a(suc(n), n, finalOp(n), fst(fst(t(n)))(x)), x),
+            (n: Nat) -> (i: Slot(suc(suc(n)))) -> (x: X(suc(n))) -> Path(X(suc(n)),
+                a(suc(suc(n)), suc(n), faceOp(suc(n), i), fst(fst(t(suc(n))))(x)),
+                fst(fst(t(n)))(a(suc(n), n, omitOp(n, i), x)))))
+}
+
+// This produces a linear splitting of the boundary onto cycles, with
+// a specified filler for each cycle, before truncating the image.
+pub def fillPositive[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    t: LastSection[A, X](C, S), n: Nat) -> {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    LinearMap[A, ChainCycles[A, N](C, D, k), N(suc(k))](
+        C, chainCyclesModule[A, N](C, D, k), normalModule[A, X](C, S, suc(k)))
+} {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    let V = fst(S)
+    let Z = ChainCycles[A, N](C, D, k)
+    let W = chainCyclesModule[A, N](C, D, k)
+    let f = composeLinear[A, Z, X(k), X(suc(k))](C, W, V(k), V(suc(k)),
+        cycleInclusion[A, X](C, S, n), fst(t)(k))
+    let p = homUnit[X(n), X(k)](fst(fst(V(n))), fst(fst(V(k))), fst(fst(t)(n)))
+    let y = unit(fst(fst(V(k))))
+    intoSubmodule[A, Z, X(suc(k))](C, W, V(suc(k)), ZeroFaces[A, X](C, S, k), zeroFacesSubmodule[A, X](C, S, k),
+        f, fn z => fn i => concat(snd(snd(t))(n, i, fst(fst(z))), y,
+            concat(path j => fst(fst(fst(t)(n)))(cycleFace[A, X](C, S, n, z, i, j)), y, p)))
+}
+
+pub opaque fillPositiveBoundary[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    t: LastSection[A, X](C, S), n: Nat) -> {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    let Z = ChainCycles[A, N](C, D, k)
+    let f = fst(fst(fillPositive[A, X](C, S, t, n)))
+    let b = fst(fst(chainToCycles[A, N](C, D, k)));
+    (z: Z) -> Path(Z, b(f(z)), z)
+} {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    let f = fst(fst(fillPositive[A, X](C, S, t, n)))
+    let b = fst(fst(chainToCycles[A, N](C, D, k)))
+    fn z => chainCycleExt[A, N](C, D, n, b(f(z)), z,
+        normalExt[A, X](C, S, n, fst(b(f(z))), fst(z), fst(snd(t))(k, fst(fst(z)))))
+}
+
+pub opaque exactPositive[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    t: LastSection[A, X](C, S), n: Nat)
+    -> IsContr(ChainHomology[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), suc(n))) {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    chainExact[A, N](C, D, k, sectionOnto(fst(fst(chainToCycles[A, N](C, D, k))),
+        fst(fst(fillPositive[A, X](C, S, t, n))), fillPositiveBoundary[A, X](C, S, t, n)))
+}

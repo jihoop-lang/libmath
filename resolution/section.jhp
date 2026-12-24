@@ -1,0 +1,92 @@
+import "../algebra/polynomial.jhp" { polyVar }
+import "../algebra/polyuniversal.jhp" { polyMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { finalOp, simplexExt }
+import "../foundations/cubical.jhp" { concat }
+import "action.jhp" { polynomialLevel }
+import "algebra.jhp" {
+    AlgMap, RAlgebra, algBase, algCompose, algId, algRing, bracket, extendFree, extendFreeExt, freeOn,
+    polyAlgebra, polyAlgebraExt
+}
+import "augmentation.jhp" { polynomialAugment }
+import "brackets.jhp" { advanceBracket, advanceOp, augmentBracket, finalBracket }
+import "diagonal.jhp" { freeAlgebraDiagram }
+import "tower.jhp" { iterateFree }
+
+// An algebra section of R[A] → A. The set-theoretic section y ↦ [y]
+// alone would not be enough to act on Kähler differentials.
+pub def FreeSection[R: Type](K: CommRing(R), A: RAlgebra(K)) -> Type {
+    Sigma(s: AlgMap(K, A, freeOn(K, A)), (x: fst(A)) ->
+        Path(fst(A), fst(fst(polynomialAugment(K, A, zero)))(fst(fst(s))(x)), x))
+}
+
+// Every algebra retract of a polynomial algebra admits such a section.
+// It suffices to lift the specified variables.
+pub opaque retractFreeSection[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type,
+    i: AlgMap(K, A, polyAlgebra(K, X)), p: AlgMap(K, polyAlgebra(K, X), A),
+    retraction: (a: fst(A)) -> Path(fst(A), fst(fst(p))(fst(fst(i))(a)), a)) -> FreeSection(K, A) {
+    let P = freeOn(K, A)
+    let F = polyAlgebra(K, X)
+    let v = fn (x: X) => fst(fst(p))(polyVar(R, K, X, x))
+    let f = polyMap[R, fst(P)](K, X, algRing(K, P), algBase(K, P), fn x => bracket(K, A, v(x)))
+    let e = polyAlgebraExt(K, X, A, algCompose(K, F, P, A, f, polynomialAugment(K, A, zero)), p,
+        fn x => augmentBracket(K, A, v(x)));
+    (algCompose(K, A, F, P, i, f), fn a => concat(path t => fst(fst(e(t)))(fst(fst(i))(a)), a, retraction(a)))
+}
+
+pub def polynomialSection[R: Type](K: CommRing(R), X: Type) -> FreeSection(K, polyAlgebra(K, X)) {
+    let P = polyAlgebra(K, X)
+    retractFreeSection(K, P, X, algId(K, P), algId(K, P), fn x => refl)
+}
+
+// Apply the free algebra functor n times to the section. In simplicial
+// degree n, the extra last degeneracy uses n+1 applications.
+pub def iterateSection[R: Type](K: CommRing(R), A: RAlgebra(K), s: FreeSection(K, A), n: Nat)
+    -> AlgMap(K, iterateFree(K, A, n), iterateFree(K, A, suc(n))) {
+    match n {
+        zero => fst(s)
+        suc(k) with (prev) => {
+            let B = iterateFree(K, A, suc(k))
+            extendFree(K, iterateFree(K, A, k), freeOn(K, B), fn x => bracket(K, B, fst(fst(prev))(x)))
+        }
+    }
+}
+
+pub def extraLast[R: Type](K: CommRing(R), A: RAlgebra(K), s: FreeSection(K, A), n: Nat)
+    -> AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, A, suc(n))) {
+    iterateSection(K, A, s, suc(n))
+}
+
+// d_{n+1} s_extra = id, first by εs = id and then under a bracket.
+pub opaque extraLastRetract[R: Type](K: CommRing(R), A: RAlgebra(K), s: FreeSection(K, A), n: Nat) -> {
+    let P = polynomialLevel(K, A)
+    let d = fst(freeAlgebraDiagram(K, A))(suc(n), n, finalOp(n));
+    (x: fst(P(n))) -> Path(fst(P(n)), fst(fst(d))(fst(fst(extraLast(K, A, s, n)))(x)), x)
+} {
+    let P = polynomialLevel(K, A)
+    let m = extraLast(K, A, s)
+    let f = fst(freeAlgebraDiagram(K, A))
+    let g = fn (k: Nat) => algCompose(K, P(k), P(suc(k)), P(k), m(k), f(suc(k), k, finalOp(k)))
+    match n {
+        zero => {
+            let e = extendFreeExt(K, A, P(zero), g(zero), algId(K, P(zero)), fn x =>
+                concat(finalBracket(K, A, fst(fst(fst(s)))(x)), bracket(K, A, x),
+                    path t => bracket(K, A, snd(s)(x, t))))
+            fn x => path t => fst(fst(e(t)))(x)
+        }
+        suc(k) with (ih) => {
+            let a = suc(k)
+            let op = advanceOp(a, k, finalOp(k))
+            let p = simplexExt(suc(a), a, finalOp(a), op, fn j => refl)
+            let e = extendFreeExt(K, P(k), P(a), g(a), algId(K, P(a)), fn x => {
+                let y = fst(fst(m(k)))(x)
+                path i => hcomp(fst(P(a)), advanceBracket(K, A, A, algId(K, A), a, k, finalOp(k), y, i), j => {
+                    i = i0 => fst(fst(f(suc(a), a, p(~j))))(bracket(K, P(a), y))
+                    i = i1 => bracket(K, P(k), ih(x, j))
+                })
+            })
+            fn x => path t => fst(fst(e(t)))(x)
+        }
+    }
+}
