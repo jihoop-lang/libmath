@@ -80,6 +80,9 @@ with its [derived self-intersection](derived.md#a-derived-self-intersection).
 | [Chart coordinates](../charts/) | `@libmath/charts.jhp` | [Global sections and matching polynomials](bundles.md) |
 | [Twists](../twist/) | `@libmath/twist.jhp` | [Twist cohomology and duality](twists.md) |
 | [Derived algebraic geometry](../derived/) | `@libmath/derived/core.jhp` | [Derived affines, homotopy and examples](derived.md) |
+| [Polynomial resolutions](../resolution/) | `@libmath/resolution/diagonal.jhp` | [Simplicial polynomial algebras](resolution.md) |
+| [Simplicial modules](../simplicial/) | `@libmath/simplicial/normalized.jhp` | [Normalized chains and homology](cotangent.md) |
+| [Cotangent complexes](../cotangent/) | `@libmath/cotangent/complex.jhp` | [Differentials and relations](cotangent.md) |
 | [Topology](../topology/) | `@libmath/topology/winding.jhp` | [The circle and torus](hit.md), [the figure eight](eight.md) |
 | [Category theory](../category/) | `@libmath/category/yoneda.jhp` | [Presheaves](yoneda.md), [monads](monad.md) |
 

@@ -62,6 +62,9 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   include a square-zero extension and a derived self-intersection.
 - [Simplicial polynomial algebras](resolution.md) builds the functorial
   polynomial construction for ordinary and simplicial inputs.
+- [The cotangent complex](cotangent.md) recovers Kähler differentials,
+  computes first homology for split quotients and fills positive cycles
+  for polynomial algebras.
 
 ## Verification
 

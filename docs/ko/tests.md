@@ -36,6 +36,12 @@ jbuild test
 국소 기저, 좌표 복원과 모든 꼬임의 공식을 함께 불러옵니다. 이 검사에는
 `--cubical-total 64000000`과 같은 30초 시간 제한을 적용합니다.
 
+[여접 복합체](cotangent.md)에서는 정규화 사슬, 0차 호몰로지와 다항식 대수를
+각각 검사합니다. [분할 전사의 비교 정리](../../tests/cotangentone.jhp)와
+[이원수 계산](../../tests/cotangentdual.jhp)에는 각각
+`--cubical-total 32000000`을 사용합니다. 두 검사는
+`jbuild test imports/cotangentone imports/cotangentdual`로 실행하세요.
+
 ## 생성한 증명과 교차 컴파일
 
 jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.16.1

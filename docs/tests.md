@@ -39,6 +39,12 @@ the glued scheme, local frames, coordinate recovery and the formulas
 for all twists. Its combined limit is `--cubical-total 64000000` with
 the same 30-second timeout.
 
+The [cotangent complex](cotangent.md) has separate checks for normalized
+chains, degree zero and polynomial algebras. The [split quotient
+comparison](../tests/cotangentone.jhp) and [dual-number
+calculation](../tests/cotangentdual.jhp) each use `--cubical-total 32000000`.
+Run `jbuild test imports/cotangentone imports/cotangentdual` to check them.
+
 ## Generated proofs and cross-compilation
 
 Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the

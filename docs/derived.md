@@ -36,6 +36,11 @@ raises the form degree. The Moore differential used here lowers the
 chain degree. The two calculations answer different questions about
 the same ring.
 
+For a ring map $R\to A$, differentiating the standard polynomial
+resolution gives the [cotangent complex](cotangent.md). For the
+projection of the dual numbers onto $A$, its first homology is $A$
+and its zeroth homology vanishes.
+
 ## Choose an import
 
 Use the prefix `@libmath/derived/` for the files in this table.
