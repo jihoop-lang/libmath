@@ -38,9 +38,22 @@ jbuild test
 
 ## 생성한 증명과 교차 컴파일
 
+jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.16.1
+컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
+컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
+Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
+
+`jbuild test programs/winding programs/cubical rejected/algebra`는
+네이티브 예제를 실행하고 잘못된 증명이 거부되는지 확인합니다. 리눅스 x86-64와
+AArch64에서는 ELF, Apple Silicon에서는 Mach-O, Windows x64에서는 PE32+
+실행 파일을 검사합니다.
+
+`jbuild test targets/cross`는 감김수 예제를 위 네 대상과 WASI Preview 1용으로
+컴파일합니다. 생성한 파일은 실행하지 않고 형식을 확인합니다.
+
 `jbuild test script`는 [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)로
 테스트를 생성합니다. `JIHOOP_SCRIPT`에 실행 파일 경로를 지정할 수 있습니다.
-`jbuild test cross`는 Node.js와 QEMU를 사용해 x86-64, AArch64, WASI에서
+리눅스에서 `jbuild test cross`는 Node.js와 QEMU를 사용해 x86-64, AArch64, WASI에서
 예제를 실행하고 각 환경의 컴파일러로 주요 증명을 검사합니다.
 
 [전술 테스트](../../testing/tactics.jhps)는 불 값의 이항 연산 16개 모두에 대해 진리표로

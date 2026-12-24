@@ -11,6 +11,7 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
+0.1.1 소스 릴리스를 사용하려면 위 명령에서 `branch main`을 `tag v0.1.1`로 바꾸세요.
 `jihoop.jihoop`과 `jihoop.lock`을 함께 커밋하면 같은 버전으로 검사할 수 있습니다.
 가져온 뒤에는 `jihoop check --offline odd.jhp`로 오프라인 검사가 가능합니다.
 브라우저에서는 라이브러리가 이미 준비되어 있습니다.
@@ -30,7 +31,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## 보조정리 두 개로 1 더하기
 
-플레이그라운드와 `jbuild`는 Jihoop 0.13.0을 사용합니다.
+플레이그라운드는 Jihoop 0.13.0을 사용합니다.
 [자연수 모듈](../../data/nat.jhp)의 보조정리 두 개를
 [`simp` 전술](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/#등식-증명)에
 넘겨 보세요. `plusSucRight`가 `suc`를 덧셈 바깥으로 옮기고,

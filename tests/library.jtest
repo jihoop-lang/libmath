@@ -23,16 +23,19 @@ group package "Install the library and use both manuals offline" {
                 ensure_parent("{source}/{file}")
                 write_text("{source}/{file}", read_text(file))
             }
-            git("init", "-q", "-b", "main")
+            git("init", "-q", "-b", "main", "--separate-git-dir", work + "/origin.git")
             git("add", ".")
             git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false", "commit", "-qm", "Test libmath")
             let revision = git("rev-parse", "HEAD")
             checked([compiler, "init", "client"], work)
-            checked([compiler, "add", "libmath", "git", "file://" + source.replace("%", "%25").replace(" ", "%20").replace("#", "%23"), "branch", "main"], project)
+            checked([compiler, "add", "libmath", "git", "../libmath", "branch", "main"], project)
             checked([compiler, "fetch"], project)
             assert(revision in read_text(project + "/jihoop.lock"))
-            checked(["mv", source, work + "/unavailable"], work)
-            let snippet = read_text("README.md").split("```jihoop\n")[1].split("```")[0]
+            // Git wrote a pointer file in this worktree. Disconnect the origin.
+            unlink(source + "/.git")
+            assert(run(["git", "ls-remote", source]).status != 0)
+            let readme = read_text("README.md").replace("\r\n", "\n")
+            let snippet = readme.split("```jihoop\n")[1].split("```")[0]
             write_text(project + "/proof.jhp", snippet)
             write_text(project + "/dotted.jhp", "import libmath.data.nat\ndef z : nat.Nat {{ nat.zero }}\n")
             write_text(project + "/root.jhp", "import libmath\ndef z : Bool {{ true }}\n")
@@ -47,7 +50,7 @@ group package "Install the library and use both manuals offline" {
             import "@std/re.jhps" as re
             for docs in ["docs", "docs/ko"] {
                 let config = {"PATH": "", "JIHOOP_DOCS": docs}
-                let index = read_text("{docs}/README.md")
+                let index = read_text("{docs}/README.md").replace("\r\n", "\n")
                 assert(checked([compiler, "doc"], ".", config).split("\n")[0] == index.split("\n")[0][2:])
                 let names = re.findall(`^- \[.*?\]\((\w+)\.md\)`, index, re.M)
                 assert(set(names + ["README"]) == set([path.stem(p) for p in path.glob("*.md", docs)]))
@@ -82,7 +85,8 @@ group library "Public imports, ordering and documentation examples" {
             for page in sorted(path.glob("docs/*.md")) {
 
                 fn snippets(path) {
-                    return re.findall("^```jihoop (check|run)\\n(.*?)^```$", read_text(path), re.S | re.M)
+                    let text = read_text(path).replace("\r\n", "\n")
+                    return re.findall("^```jihoop (check|run)\\n(.*?)^```$", text, re.S | re.M)
                 }
                 var blocks = snippets(page)
                 assert(blocks == snippets("docs/ko/" + path.basename(page)), page)
@@ -93,6 +97,7 @@ group library "Public imports, ordering and documentation examples" {
                     total += 1
                 }
             }
+            assert(total > 0, "no bilingual examples found")
             println(total, "bilingual examples passed")
             """
     }

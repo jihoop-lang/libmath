@@ -41,9 +41,22 @@ the same 30-second timeout.
 
 ## Generated proofs and cross-compilation
 
+Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the
+absolute path of the native Jihoop 0.16.1 compiler to override the playground's
+Linux toolchain. If the compiler is on `PATH`, use
+`export JIHOOP="$(command -v jihoop)"` on Linux or macOS and
+`$env:JIHOOP = (Get-Command jihoop.exe).Source` in Windows PowerShell.
+
+`jbuild test programs/winding programs/cubical rejected/algebra` runs native
+examples and checks a rejected proof. The executable checks cover ELF on
+Linux x86-64 and AArch64, Mach-O on Apple Silicon and PE32+ on Windows x64.
+
+`jbuild test targets/cross` compiles the winding example for those four
+targets and WASI Preview 1. It inspects the outputs without running them.
+
 `jbuild test script` uses [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)
 to generate tests. Set `JIHOOP_SCRIPT` to select the executable.
-`jbuild test cross` uses Node.js and QEMU to run examples on x86-64,
+On Linux, `jbuild test cross` uses Node.js and QEMU to run examples on x86-64,
 AArch64 and WASI and check key proofs with each compiler host.
 
 [Tactic tests](../testing/tactics.jhps) check associativity and commutativity

@@ -1,4 +1,4 @@
-# libmath
+# libmath 0.1.1
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -21,6 +21,7 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
+For the 0.1.1 source release, replace `branch main` with `tag v0.1.1`.
 Commit `jihoop.jihoop` and `jihoop.lock` with your project. Existing
 `@libmath/` and `import libmath` paths keep working. Save the following as
 `odd.jhp` beside the project manifest.
@@ -34,8 +35,8 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 ```
 
 Run `jihoop check --offline odd.jhp`. Change `true` to `false` and check
-again to see which endpoints differ. Use `jihoop update libmath` to advance
-the pinned dependency.
+again to see which endpoints differ. If you track `main`, use
+`jihoop update libmath` to advance the pinned dependency.
 
 ## Explore this checkout
 
@@ -50,10 +51,12 @@ JIHOOP_DOCS=docs jihoop doc math
 JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
-On Linux with [jbuild](https://github.com/jihoop-lang/jbuild), `jbuild build`
-checks the root module. By default, jbuild uses the bundled seed from
+[jbuild 0.2.0](https://github.com/jihoop-lang/jbuild) checks the root module
+with `jbuild build`. The default Linux toolchain uses the bundled seed from
 [Jihoop 0.13.0](site/builder/jihoop.lock), the same revision used by the
-proof playground. Set `JIHOOP` to select a compiler.
+proof playground. On macOS with Apple Silicon or Windows x64, set `JIHOOP`
+to the absolute path of the native Jihoop 0.16.1 compiler. Use the same setting
+on Linux to check all five targets with `jbuild test targets/cross`.
 [The test guide](docs/tests.md) explains the suites.
 
 Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
@@ -63,7 +66,8 @@ Run `jbuild test programs/winding` for just that case or `jbuild test programs` 
 | Command | Coverage | Additional tools |
 | --- | --- | --- |
 | `jbuild test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Jihoop Script |
-| `jbuild test cross` | Native and WASI clients and compiler hosts | Jihoop Script, Node, QEMU |
+| `jbuild test targets/cross` | Compile a winding-number client and inspect the output for all five targets | Current Jihoop and Jihoop Script |
+| `jbuild test cross` | Run Linux and WASI clients and compiler hosts on Linux | Jihoop Script, Node, QEMU |
 | `jbuild test script` | Proof generators and independent finite calculations | [Jihoop Script](https://github.com/jihoop-lang/jihoop-script) |
 | `jbuild test agda` | Independent Cubical Agda translations | Agda |
 | `jbuild test site` | [Website](site/README.md), reference and playground | Jihoop Script, Node, Git |

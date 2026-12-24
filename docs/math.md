@@ -11,6 +11,7 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
+To use the 0.1.1 source release, replace `branch main` with `tag v0.1.1`.
 Commit both `jihoop.jihoop` and `jihoop.lock` to pin the revision.
 Once fetched, `jihoop check --offline odd.jhp` needs no network.
 The browser examples already have access to the library.
@@ -31,7 +32,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## Add one with two lemmas
 
-The playground and `jbuild` use Jihoop 0.13.0. Try its
+The playground uses Jihoop 0.13.0. Try its
 [`simp` tactic](https://jihoop-lang.github.io/jihoop/docs/tactics/#equations)
 with two lemmas from [the natural numbers module](../data/nat.jhp).
 `plusSucRight` moves the successor outside the sum. Then `plusZeroRight`
