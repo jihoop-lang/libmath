@@ -1,0 +1,101 @@
+import "../algebra/cokernel.jhp" { IsCokernel }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, finalOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "../resolution/diagram.jhp" { SimplicialAlgebra }
+import "../simplicial/normalized.jhp" { NormalTerms, normalBoundary, normalModule }
+import "../simplicial/vertices.jhp" { EqualizesModuleFaces, equalizeFaces, initialFaceOp, killEdges }
+import "descent.jhp" { AlgForms, algD, algFormsModule, augmentForms, factorThroughForms }
+import "forms.jhp" { dAt, formsAtExt }
+import "simplicial.jhp" { Augmentation, FormLevels, formActionD, simplicialFormsAt }
+
+// Each vertex is joined to the chosen lift of its augmentation by
+// an edge. No section of rings (or of modules) is required.
+pub def SectionEdges[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero))) -> Type {
+    let face = fn (r: SimplexOp(suc(zero), zero)) => fst(fst(fst(S)(suc(zero), zero, r)))
+    let h = fst(fst(fst(u)(zero)));
+    (x: fst(F(zero))) -> Sigma(e: fst(F(suc(zero))), Sigma(left: Path(fst(F(zero)), face(initialFaceOp, e), x),
+        Path(fst(F(zero)), face(finalOp(zero), e), s(h(x)))))
+}
+
+// The two maps out of A ⊗ Ω¹(F₁/R) agree on generators by naturality
+// of the augmentation, hence on the entire module.
+pub opaque augmentEqualizes[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S)) -> {
+    let X = FormLevels(K, A, F, fst(u))
+    EqualizesModuleFaces[fst(A), X, AlgForms(K, A)](algRing(K, A), simplicialFormsAt(K, A, F, S, u),
+        algFormsModule(K, A), augmentForms(K, A, F(zero), fst(u)(zero)))
+} {
+    let C = algRing(K, A)
+    let n = suc(zero)
+    let X = FormLevels(K, A, F, fst(u))
+    let L = simplicialFormsAt(K, A, F, S, u)
+    let V = fst(L)
+    let Y = AlgForms(K, A)
+    let W = algFormsModule(K, A)
+    let h = augmentForms(K, A, F(zero), fst(u)(zero))
+    let f = fn (r: SimplexOp(n, zero)) => composeLinear[fst(A), X(n), X(zero), Y](
+        C, V(n), V(zero), W, fst(snd(L))(n, zero, r), h)
+    let law = fn (r: SimplexOp(n, zero)) => fn (x: fst(F(n))) =>
+        concat(path i => fst(fst(h))(formActionD(K, A, F, S, u, n, zero, r, x, i)),
+            algD(K, A, fst(fst(fst(u)(n)))(x)), path i => algD(K, A, snd(u)(n, zero, r, x, i)))
+    let p = formsAtExt[R, Y](K, A, F(n), fst(u)(n), W, f(initialFaceOp), f(finalOp(zero)), fn x => {
+        let q = law(finalOp(zero), x)
+        concat(law(initialFaceOp, x), q(i0), sym(q))
+    })
+    fn z => path i => fst(fst(p(i)))(z)
+}
+
+// Conversely, any linear map killing the normalized boundaries takes
+// 1 ⊗ dx and 1 ⊗ d(s(u(x))) to the same value.
+opaque agreeOnSection[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s), T: Module(fst(A), M, algRing(K, A))) -> {
+    let C = algRing(K, A)
+    let X = FormLevels(K, A, F, fst(u))
+    let L = simplicialFormsAt(K, A, F, S, u)
+    let dx = dAt(K, A, F(zero), fst(u)(zero))
+    let h = fst(fst(fst(u)(zero)));
+    (f: LinearMap[fst(A), X(zero), M](C, fst(L)(zero), T)) -> EqualizesModuleFaces[fst(A), X, M](C, L, T, f) ->
+        (x: fst(F(zero))) -> Path(M, fst(fst(f))(dx(x)), fst(fst(f))(dx(s(h(x)))))
+} {
+    let n = suc(zero)
+    let dx = dAt(K, A, F(zero), fst(u)(zero))
+    let pull = formActionD(K, A, F, S, u, n, zero)
+    fn f => fn eq => fn x => {
+        let e = edges(x)
+        let a = fst(e)
+        let b = dAt(K, A, F(n), fst(u)(n), a)
+        let h = fst(fst(f))
+        let l = concat(pull(initialFaceOp, a), dx(x), path i => dx(fst(snd(e))(i)))
+        let r = concat(pull(finalOp(zero), a), dx(s(fst(fst(fst(u)(zero)))(x))), path i => dx(snd(snd(e))(i)))
+        path i => hcomp(M, eq(b, i), j => { i = i0 => h(l(j)), i = i1 => h(r(j)) })
+    }
+}
+
+pub opaque formsCokernel[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    split: (y: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(y)), y),
+    edges: SectionEdges(K, A, F, S, u, s)) -> {
+    let C = algRing(K, A)
+    let X = FormLevels(K, A, F, fst(u))
+    let L = simplicialFormsAt(K, A, F, S, u)
+    let n = suc(zero)
+    IsCokernel[fst(A), NormalTerms[fst(A), X](C, L, n), X(zero), AlgForms(K, A)](C,
+        normalModule[fst(A), X](C, L, n), fst(L)(zero), algFormsModule(K, A),
+        normalBoundary[fst(A), X](C, L, zero), augmentForms(K, A, F(zero), fst(u)(zero)))
+} {
+    let C = algRing(K, A)
+    let X = FormLevels(K, A, F, fst(u))
+    let L = simplicialFormsAt(K, A, F, S, u)
+    let h = fst(u)(zero)
+    let zeroOn = killEdges[fst(A), X, AlgForms(K, A)](C, L, algFormsModule(K, A),
+        augmentForms(K, A, F(zero), h), augmentEqualizes(K, A, F, S, u));
+    (zeroOn, fn M => fn T => fn f => fn kills => factorThroughForms[R, M](K, A, F(zero), h, s, split, T, f,
+        agreeOnSection[R, M](K, A, F, S, u, s, edges, T, f, equalizeFaces[fst(A), X, M](C, L, T, f, kills))))
+}
