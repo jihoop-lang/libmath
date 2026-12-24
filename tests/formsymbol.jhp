@@ -1,0 +1,49 @@
+import "@libmath/algebra/dualextension.jhp" { Dual, dualExtension, dualProjection, dualScalar, dualVariable }
+import "@libmath/algebra/f2.jhp" { f2CommRing, trueNonzero }
+import "@libmath/algebra/group.jhp" { AbelianGroup }
+import "@libmath/algebra/grouphom.jhp" { composeHom }
+import "@libmath/algebra/linear.jhp" { RespectsScalars }
+import "@libmath/algebra/module.jhp" { regularModule, restrictScalars }
+import "@libmath/algebra/ring.jhp" { CommRing, additive, ringOne, ringZero }
+import "@libmath/algebra/ringhom.jhp" { RingHom, addHom }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/derham/forms.jhp" { Forms, formsModule, wedgeD }
+import "@libmath/derham/readsymbol.jhp" { FormFunctional }
+import "@libmath/derham/symboliso.jhp" { FormSymbols, formSymbolUniversal }
+import "@libmath/differential/dualorigin.jhp" { dualAtOrigin }
+import "@libmath/differential/kahler.jhp" { differential, kahlerLift }
+import "@libmath/foundations/empty.jhp" { Empty }
+
+theorem recover[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat, t: FormFunctional[R, A, N](K, C, h, G, suc(p))) -> {
+    let e = formSymbolUniversal[R, A, N](K, C, h, G, p)
+    Path(FormFunctional[R, A, N](K, C, h, G, suc(p)), fst(fst(snd(e)))(fst(e)(t)), t)
+} { snd(fst(snd(formSymbolUniversal[R, A, N](K, C, h, G, p))))(t) }
+
+// For A = F₂[ε], take the derivative at zero and include the value
+// back as a constant in A. This functional is additive but fails
+// A-linearity on the scalar ε and vector dε.
+def A : Type { Dual(Bool) }
+def K : CommRing(Bool) { f2CommRing }
+def C : CommRing(A) { dualExtension(K) }
+def h : RingHom(Bool, A, K, C) { dualScalar(K) }
+def eps : A { dualVariable(K) }
+def L : Type { Forms[Bool, A](K, C, h, suc(zero)) }
+def G : AbelianGroup(A) { fst(fst(C)) }
+def origin : FormFunctional[Bool, A, A](K, C, h, G, suc(zero)) {
+    let V = restrictScalars[A, Bool, Bool](C, K, dualProjection(K), regularModule(K))
+    let g = kahlerLift[Bool, A, Bool](K, C, h, V, dualAtOrigin(K))
+    composeHom[L, Bool, A](fst(fst(formsModule[Bool, A](K, C, h, suc(zero)))), additive(fst(K)), fst(G),
+        fst(g), addHom[Bool, A](K, C, h))
+}
+
+def symbol : FormSymbols[Bool, A, A](K, C, h, G, zero) {
+    fst(formSymbolUniversal[Bool, A, A](K, C, h, G, zero))(origin)
+}
+
+theorem generator : Path(A, fst(fst(symbol)(eps))(ringOne(fst(C))), ringOne(fst(C))) { refl }
+theorem scaled : Path(A, fst(origin)(wedgeD[Bool, A](K, C, h, zero, eps, eps)), ringZero(fst(C))) { refl }
+theorem nonlinear : RespectsScalars[A, L, A](C, formsModule[Bool, A](K, C, h, suc(zero)), regularModule(C), origin)
+    -> Empty {
+    fn p => trueNonzero(path i => snd(p(eps, differential(Bool, A, C, fst(h), eps), ~i)))
+}

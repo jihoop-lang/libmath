@@ -1,0 +1,46 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "abelianlaws.jhp" { abelianFromLaws }
+import "additivemaps.jhp" { negateHom, sumHom }
+import "group.jhp" { AbelianGroup, Group, invMul, mulAssoc, unit, unitMul }
+import "grouphom.jhp" { GroupHom, composeHom, groupHomSet, homExt }
+import "module.jhp" { Module, oneScalar, scalar, scalarAssoc, scalarHom }
+import "ring.jhp" { CommRing, plus, ringOne, times }
+
+pub def groupHomAbelian[M: Type, N: Type](G: Group(M), H: AbelianGroup(N))
+    -> AbelianGroup(GroupHom(M, N, G, fst(H))) {
+    let T = GroupHom(M, N, G, fst(H))
+    let U = fst(H)
+    let z: T = (fn x => unit(U), fn x => fn y => sym(unitMul(U, unit(U))))
+    let neg = negateHom[M, N](G, H)
+    let a = sumHom[M, N](G, H)
+    let e = homExt[M, N](G, U)
+    abelianFromLaws[T](z, neg, a, (groupHomSet[M, N](G, U),
+        (fn f => fn g => fn h => e(a(a(f, g), h), a(f, a(g, h)),
+            fn x => mulAssoc(U, fst(f)(x), fst(g)(x), fst(h)(x))),
+        (fn f => fn g => e(a(f, g), a(g, f), fn x => snd(H)(fst(f)(x), fst(g)(x))),
+        (fn f => e(a(z, f), f, fn x => unitMul(U, fst(f)(x))),
+         fn f => e(a(neg(f), f), z, fn x => invMul(U, fst(f)(x))))))))
+}
+
+// Given an A-module M and just an abelian group N, Hom_ℤ(M,N) is
+// an A-module by (a·f)(x) = f(ax). Commutativity reverses the two
+// scalars in the associativity check.
+pub def additiveDual[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), H: AbelianGroup(N))
+    -> Module(A, GroupHom(M, N, fst(fst(V)), fst(H)), C) {
+    let G = fst(fst(V))
+    let U = fst(H)
+    let T = GroupHom(M, N, G, U)
+    let e = homExt[M, N](G, U)
+    let a = sumHom[M, N](G, H)
+    let m = scalar[A, M](C, V)
+    let s = fn (b: A) => fn (f: T) => composeHom[M, M, N](G, G, U, scalarHom[A, M](C, V, b), f);
+    (groupHomAbelian[M, N](G, H), (s,
+        (fn b => fn f => fn g => e(s(b, a(f, g)), a(s(b, f), s(b, g)), fn x => refl),
+        (fn f => fn b => fn c => e(s(plus(fst(C), b, c), f), a(s(b, f), s(c, f)),
+            fn x => concat(path i => fst(f)(fst(snd(snd(snd(V))))(x, b, c, i)),
+                fst(a(s(b, f), s(c, f)))(x), snd(f)(m(b, x), m(c, x)))),
+        (fn b => fn c => fn f => e(s(times(fst(C), b, c), f), s(b, s(c, f)),
+            fn x => path i => fst(f)(concat(path j => m(snd(C)(b, c, j), x), m(c, m(b, x)),
+                scalarAssoc[A, M](C, V, c, b, x), i))),
+         fn f => e(s(ringOne(fst(C)), f), f, fn x => path i => fst(f)(oneScalar[A, M](C, V, x, i))))))))
+}

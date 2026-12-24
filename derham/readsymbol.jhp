@@ -1,0 +1,59 @@
+import "../algebra/group.jhp" { AbelianGroup, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homUnit }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/unit.jhp" { star }
+import "alternating.jhp" { wedgeDRepeat }
+import "forms.jhp" { Forms, formsModule, wedgeD, wedgeDLinear }
+import "symbol.jhp" { wedgeDerivation }
+import "symbols.jhp" { AlternatingSymbol, FormSymbol, SymbolLaws }
+
+pub def FormFunctional[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> Type {
+    GroupHom(Forms[R, A](K, C, h, p), N, fst(fst(formsModule[R, A](K, C, h, p))), fst(G))
+}
+
+pub def readFormSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat, t: FormFunctional[R, A, N](K, C, h, G, suc(p)))
+    -> FormSymbol[R, A, N](K, C, h, G, p) {
+    let X = Forms[R, A](K, C, h)
+    let V = formsModule[R, A](K, C, h)
+    fn a => composeHom[X(p), X(suc(p)), N](fst(fst(V(p))), fst(fst(V(suc(p)))), fst(G),
+        fst(wedgeDLinear[R, A](K, C, h, p, a)), t)
+}
+
+pub opaque readSymbolLaws[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat, t: FormFunctional[R, A, N](K, C, h, G, suc(p))) ->
+    SymbolLaws[R, A, Forms[R, A](K, C, h, p), N](C, fst(h), formsModule[R, A](K, C, h, p),
+        G, readFormSymbol[R, A, N](K, C, h, G, p, t)) {
+    let Y = Forms[R, A](K, C, h, suc(p))
+    let H = fst(fst(formsModule[R, A](K, C, h, suc(p))))
+    let s = fst(snd(formsModule[R, A](K, C, h, p)))
+    let w = wedgeD[R, A](K, C, h, p)
+    let l = wedgeDLinear[R, A](K, C, h, p)
+    let d = wedgeDerivation[R, A](K, C, h, p)
+    let g = fst(t);
+    (fn a => fn b => fn x => concat(path i => g(snd(fst(d(x)))(a, b, i)),
+        mul(fst(G), g(w(a, x)), g(w(b, x))), snd(t)(w(a, x), w(b, x))),
+     (fn a => fn b => fn x => path i => hcomp(N, g(mul[Y](H, snd(l(b))(a, x, ~i), snd(l(a))(b, x, ~i))), j => {
+        i = i0 => g(fst(snd(d(x)))(a, b, ~j))
+        i = i1 => snd(t)(w(b, s(a, x)), w(a, s(b, x)), j)
+     }), fn r => fn x =>
+        concat(path i => g(snd(snd(d(x)))(r, i)), unit(fst(G)), homUnit[Y, N](H, fst(G), t))))
+}
+
+pub opaque readSymbolAlternates[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> (t: FormFunctional[R, A, N](K, C, h, G, suc(p))) ->
+    AlternatingSymbol[R, A, N](K, C, h, G, p, readFormSymbol[R, A, N](K, C, h, G, p, t)) {
+    match p {
+        zero => fn t => star
+        suc(n) => fn t => {
+            let k = suc(suc(n))
+            let H = fst(fst(formsModule[R, A](K, C, h, k)))
+            let z = homUnit[Forms[R, A](K, C, h, k), N](H, fst(G), t)
+            fn a => fn x => concat(path i => fst(t)(wedgeDRepeat[R, A](K, C, h, n, a, x, i)), unit(fst(G)), z)
+        }
+    }
+}

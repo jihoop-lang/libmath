@@ -1,0 +1,74 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, homExt }
+import "../algebra/module.jhp" { Module, scalar }
+import "../algebra/ring.jhp" { CommRing, plus, times }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/contractible.jhp" { contrProp, oneContr }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/unit.jhp" { One }
+import "forms.jhp" { Forms, formsModule, wedgeD }
+import "generators.jhp" { formsHomExt }
+import "readsymbol.jhp" { FormFunctional, readFormSymbol, readSymbolAlternates, readSymbolLaws }
+import "symbols.jhp" { AlternatingSymbol, FormSymbol, SymbolLaws, extendFormSymbol }
+
+opaque lawsProp[R: Type, A: Type, M: Type, N: Type](C: CommRing(A), j: R -> A, V: Module(A, M, C),
+    G: AbelianGroup(N), f: A -> GroupHom(M, N, fst(fst(V)), fst(G))) -> IsProp(SymbolLaws[R, A, M, N](C, j, V, G, f)) {
+    let s = scalar[A, M](C, V)
+    let t = fn (a: A) => fst(f(a))
+    let m = mul(fst(G))
+    let e = groupSet(fst(G))
+    fn u => fn v => path i =>
+        (fn a => fn b => fn x => e(t(plus(fst(C), a, b), x), m(t(a, x), t(b, x)),
+            fst(u)(a, b, x), fst(v)(a, b, x), i),
+        (fn a => fn b => fn x => e(t(times(fst(C), a, b), x), m(t(b, s(a, x)), t(a, s(b, x))),
+            fst(snd(u))(a, b, x), fst(snd(v))(a, b, x), i),
+         fn r => fn x => e(t(j(r), x), unit(fst(G)), snd(snd(u))(r, x), snd(snd(v))(r, x), i)))
+}
+
+opaque altProp[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> (f: FormSymbol[R, A, N](K, C, h, G, p)) ->
+        IsProp(AlternatingSymbol[R, A, N](K, C, h, G, p, f)) {
+    match p {
+        zero => fn f => contrProp[One](oneContr)
+        suc(n) => fn f => fn u => fn v => path i => fn a => fn x =>
+            groupSet(fst(G), fst(f(a))(wedgeD[R, A](K, C, h, n, a, x)), unit(fst(G)), u(a, x), v(a, x), i)
+    }
+}
+
+def ValidSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat, f: FormSymbol[R, A, N](K, C, h, G, p)) -> Type {
+    Sigma(l: SymbolLaws[R, A, Forms[R, A](K, C, h, p), N](C, fst(h), formsModule[R, A](K, C, h, p), G, f),
+        AlternatingSymbol[R, A, N](K, C, h, G, p, f))
+}
+
+pub def FormSymbols[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> Type {
+    Sigma(f: FormSymbol[R, A, N](K, C, h, G, p), ValidSymbol[R, A, N](K, C, h, G, p, f))
+}
+
+// Universal property in abelian groups, including Ω¹. Both inverse
+// laws hold for the full records with their relation witnesses.
+pub def formSymbolUniversal[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> Equiv(FormFunctional[R, A, N](K, C, h, G, suc(p)),
+        FormSymbols[R, A, N](K, C, h, G, p)) {
+    let X = Forms[R, A](K, C, h)
+    let V = formsModule[R, A](K, C, h)
+    let T = FormFunctional[R, A, N](K, C, h, G, suc(p))
+    let S = FormSymbols[R, A, N](K, C, h, G, p)
+    let read: T -> S = fn t => (readFormSymbol[R, A, N](K, C, h, G, p, t),
+        (readSymbolLaws[R, A, N](K, C, h, G, p, t), readSymbolAlternates[R, A, N](K, C, h, G, p, t)))
+    let ext = fn (s: S) => extendFormSymbol[R, A, N](K, C, h, G, p, fst(s), fst(snd(s)), snd(snd(s)))
+    let lift = fn (s: S) => fst(ext(s))
+    let prop = lawsProp[R, A, X(p), N](C, fst(h), V(p), G)
+    let alt = altProp[R, A, N](K, C, h, G, p)
+    equiv[T, S](read, lift,
+        fn t => homExt[X(suc(p)), N](fst(fst(V(suc(p)))), fst(G), lift(read(t)), t,
+            formsHomExt[R, A, N](K, C, h, G, p, lift(read(t)), t, snd(ext(read(t))))),
+        fn s => subtypePath[FormSymbol[R, A, N](K, C, h, G, p)](ValidSymbol[R, A, N](K, C, h, G, p),
+            fn f => fn u => fn v => path i => (prop(f, fst(u), fst(v), i), alt(f, snd(u), snd(v), i)),
+            read(lift(s)), s, path i => fn a =>
+                homExt[X(p), N](fst(fst(V(p))), fst(G), fst(read(lift(s)))(a), fst(s)(a), snd(ext(s))(a), i)))
+}
