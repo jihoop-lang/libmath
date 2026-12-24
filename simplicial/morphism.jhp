@@ -1,0 +1,88 @@
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/group.jhp" { unit }
+import "../algebra/linear.jhp" { composeLinear, idLinear }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/submodule.jhp" { intoSubmodule, submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, faceOp, finalOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "chain.jhp" { ModuleChain }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" {
+    NormalTerms, ZeroFaces, normalExt, normalModule, normalizeModule, zeroFacesSubmodule
+}
+
+pub def ChainMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A),
+    D: ModuleChain(C, X), E: ModuleChain(C, Y)) -> Type {
+    let d = fst(snd(D))
+    let e = fst(snd(E))
+    Sigma(f: (n: Nat) -> LinearMap[A, X(n), Y(n)](C, fst(D)(n), fst(E)(n)),
+        (n: Nat) -> (x: X(suc(n))) -> Path(Y(n),
+            fst(fst(f(n)))(fst(fst(d(n)))(x)), fst(fst(e(n)))(fst(fst(f(suc(n))))(x))))
+}
+
+pub def idChain[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X)) -> ChainMap[A, X, X](C, D, D) {
+    (fn n => idLinear[A, X(n)](C, fst(D)(n)), fn n => fn x => refl)
+}
+
+pub def composeChain[A: Type, X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](C: CommRing(A),
+    D: ModuleChain(C, X), E: ModuleChain(C, Y), F: ModuleChain(C, Z),
+    f: ChainMap[A, X, Y](C, D, E), g: ChainMap[A, Y, Z](C, E, F)) -> ChainMap[A, X, Z](C, D, F) {
+    (fn n => composeLinear[A, X(n), Y(n), Z(n)](C, fst(D)(n), fst(E)(n), fst(F)(n), fst(f)(n), fst(g)(n)),
+        fn n => fn x => {
+            let p = snd(g)(n, fst(fst(fst(f)(suc(n))))(x))
+            concat(path i => fst(fst(fst(g)(n)))(snd(f)(n, x, i)), p(i1), p)
+        })
+}
+
+pub def SimplicialModuleMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, X), T: SimplicialModule(C, Y)) -> Type {
+    let a = moduleAct[A, X](C, S)
+    let b = moduleAct[A, Y](C, T)
+    Sigma(f: (n: Nat) -> LinearMap[A, X(n), Y(n)](C, fst(S)(n), fst(T)(n)),
+        (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (x: X(n)) ->
+            Path(Y(m), fst(fst(f(m)))(a(n, m, r, x)), b(n, m, r, fst(fst(f(n)))(x))))
+}
+
+pub def normalMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    T: SimplicialModule(C, Y), f: SimplicialModuleMap[A, X, Y](C, S, T), n: Nat)
+    -> LinearMap[A, NormalTerms[A, X](C, S, n), NormalTerms[A, Y](C, T, n)](
+        C, normalModule[A, X](C, S, n), normalModule[A, Y](C, T, n)) {
+    let V = fst(S)
+    let W = fst(T)
+    let h = fst(f)
+    match n {
+        zero => h(zero)
+        suc(k) => {
+            let m = suc(k)
+            let N = NormalTerms[A, X](C, S, m)
+            let U = normalModule[A, X](C, S, m)
+            let i = submoduleInclusion[A, X(m)](C, V(m), ZeroFaces[A, X](C, S, k), zeroFacesSubmodule[A, X](C, S, k))
+            let g = composeLinear[A, N, X(m), Y(m)](C, U, V(m), W(m), i, h(m))
+            let z = unit(fst(fst(W(k))))
+            let p = homUnit[X(k), Y(k)](fst(fst(V(k))), fst(fst(W(k))), fst(h(k)))
+            intoSubmodule[A, N, Y(m)](C, U, W(m), ZeroFaces[A, Y](C, T, k),
+                zeroFacesSubmodule[A, Y](C, T, k), g, fn x => fn j =>
+                    concat(sym(snd(f)(m, k, faceOp(k, j), fst(x))), z,
+                        concat(path t => fst(fst(h(k)))(snd(x)(j, t)), z, p)))
+        }
+    }
+}
+
+pub def normalizeMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    T: SimplicialModule(C, Y), f: SimplicialModuleMap[A, X, Y](C, S, T))
+    -> ChainMap[A, NormalTerms[A, X](C, S), NormalTerms[A, Y](C, T)](
+        C, normalizeModule[A, X](C, S), normalizeModule[A, Y](C, T)) {
+    let h = normalMap[A, X, Y](C, S, T, f)
+    let d = fst(snd(normalizeModule[A, X](C, S)))
+    let e = fst(snd(normalizeModule[A, Y](C, T)));
+    (h, fn n => match n {
+        zero => fn x => snd(f)(suc(zero), zero, finalOp(zero), fst(x))
+        suc(k) => fn x => {
+            let m = suc(k)
+            normalExt[A, Y](C, T, k, fst(fst(h(m)))(fst(fst(d(m)))(x)), fst(fst(e(m)))(fst(fst(h(suc(m))))(x)),
+                snd(f)(suc(m), m, finalOp(m), fst(x)))
+        }
+    })
+}

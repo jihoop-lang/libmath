@@ -1,0 +1,102 @@
+import "../algebra/group.jhp" { groupSet, unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "chain.jhp" { ModuleChain }
+import "homology.jhp" {
+    ChainCycles, ChainHomology, chainClassOnto, chainCycleClass, chainCycleExt, chainCyclesModule,
+    chainHomologyModule, chainProjection
+}
+import "induced.jhp" { homologyMap, homologyMapClass, mapChainCycles }
+import "morphism.jhp" { ChainMap, composeChain, idChain }
+
+pub opaque homologyMapId[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat) -> {
+    let H = ChainHomology[A, X](C, D, n)
+    let f = idChain[A, X](C, D);
+    (x: H) -> Path(H, fst(fst(homologyMap[A, X, X](C, D, D, f, n)))(x), x)
+} {
+    let f = idChain[A, X](C, D)
+    let m = fn (k: Nat) => fst(fst(mapChainCycles[A, X, X](C, D, D, f, k)))
+    let Z = ChainCycles[A, X](C, D)
+    let id: (k: Nat) -> (x: Z(k)) -> Path(Z(k), m(k, x), x) = fn k => match k {
+        zero => fn x => refl
+        suc(r) => fn x => chainCycleExt[A, X](C, D, r, m(suc(r), x), x, refl)
+    }
+    let H = ChainHomology[A, X](C, D, n)
+    let G = fst(fst(chainHomologyModule[A, X](C, D, n)))
+    let p = chainCycleClass[A, X](C, D, n)
+    let a = fst(fst(homologyMap[A, X, X](C, D, D, f, n)))
+    bySurjection[Z(n), H](p, chainClassOnto[A, X](C, D, n),
+        fn x => Path(H, a(x), x), fn x => groupSet(G, a(x), x),
+        fn z => concat(homologyMapClass[A, X, X](C, D, D, f, n, z), p(z), path i => p(id(n, z, i))))
+}
+
+pub opaque homologyMapCompose[A: Type, X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](C: CommRing(A),
+    D: ModuleChain(C, X), E: ModuleChain(C, Y), F: ModuleChain(C, Z),
+    f: ChainMap[A, X, Y](C, D, E), g: ChainMap[A, Y, Z](C, E, F), n: Nat) -> {
+    let a = fst(fst(homologyMap[A, X, Y](C, D, E, f, n)))
+    let b = fst(fst(homologyMap[A, Y, Z](C, E, F, g, n)))
+    let h = composeChain[A, X, Y, Z](C, D, E, F, f, g)
+    let c = fst(fst(homologyMap[A, X, Z](C, D, F, h, n)));
+    (x: ChainHomology[A, X](C, D, n)) -> Path(ChainHomology[A, Z](C, F, n), b(a(x)), c(x))
+} {
+    let h = composeChain[A, X, Y, Z](C, D, E, F, f, g)
+    let U = ChainCycles[A, X](C, D)
+    let V = ChainCycles[A, Z](C, F)
+    let u = fn (k: Nat) => fst(fst(mapChainCycles[A, X, Y](C, D, E, f, k)))
+    let v = fn (k: Nat) => fst(fst(mapChainCycles[A, Y, Z](C, E, F, g, k)))
+    let w = fn (k: Nat) => fst(fst(mapChainCycles[A, X, Z](C, D, F, h, k)))
+    let composeAt: (k: Nat) -> (z: U(k)) -> Path(V(k), v(k, u(k, z)), w(k, z)) = fn k => match k {
+        zero => fn z => refl
+        suc(r) => fn z => chainCycleExt[A, Z](C, F, r, v(suc(r), u(suc(r), z)), w(suc(r), z), refl)
+    }
+    let H = ChainHomology[A, X](C, D, n)
+    let J = ChainHomology[A, Z](C, F, n)
+    let G = fst(fst(chainHomologyModule[A, Z](C, F, n)))
+    let p = chainCycleClass[A, X](C, D, n)
+    let q = chainCycleClass[A, Z](C, F, n)
+    let a = fst(fst(homologyMap[A, X, Y](C, D, E, f, n)))
+    let b = fst(fst(homologyMap[A, Y, Z](C, E, F, g, n)))
+    let c = fst(fst(homologyMap[A, X, Z](C, D, F, h, n)))
+    bySurjection[U(n), H](p, chainClassOnto[A, X](C, D, n),
+        fn x => Path(J, b(a(x)), c(x)), fn x => groupSet(G, b(a(x)), c(x)),
+        fn z => path i => hcomp(J, q(composeAt(n, z, i)), j => {
+            i = i0 => concat(path t => b(homologyMapClass[A, X, Y](C, D, E, f, n, z, t)),
+                q(v(n, u(n, z))), homologyMapClass[A, Y, Z](C, E, F, g, n, u(n, z)))(~j)
+            i = i1 => homologyMapClass[A, X, Z](C, D, F, h, n, z, ~j)
+        }))
+}
+
+// A map vanishing in degree n induces zero on H_n. No vanishing is
+// needed in other degrees.
+pub opaque homologyMapZero[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A),
+    D: ModuleChain(C, X), E: ModuleChain(C, Y), f: ChainMap[A, X, Y](C, D, E), n: Nat,
+    e: (x: X(n)) -> Path(Y(n), fst(fst(fst(f)(n)))(x), unit(fst(fst(fst(E)(n)))))) -> {
+    let a = fst(fst(homologyMap[A, X, Y](C, D, E, f, n)));
+    (x: ChainHomology[A, X](C, D, n)) ->
+        Path(ChainHomology[A, Y](C, E, n), a(x), unit(fst(fst(chainHomologyModule[A, Y](C, E, n)))))
+} {
+    let U = ChainCycles[A, X](C, D)
+    let V = ChainCycles[A, Y](C, E)
+    let v = fn (k: Nat) => fst(fst(mapChainCycles[A, X, Y](C, D, E, f, k)))
+    let W = fn (k: Nat) => fst(fst(chainCyclesModule[A, Y](C, E, k)))
+    let vanish: (k: Nat) -> ((x: X(k)) -> Path(Y(k), fst(fst(fst(f)(k)))(x), unit(fst(fst(fst(E)(k)))))) ->
+        (z: U(k)) -> Path(V(k), v(k, z), unit(W(k))) = fn k => match k {
+        zero => fn p => p
+        suc(r) => fn p => fn z => chainCycleExt[A, Y](C, E, r, v(suc(r), z), unit(W(suc(r))), p(fst(z)))
+    }
+    let H = ChainHomology[A, X](C, D, n)
+    let J = ChainHomology[A, Y](C, E, n)
+    let G = fst(fst(chainHomologyModule[A, Y](C, E, n)))
+    let p = chainCycleClass[A, X](C, D, n)
+    let q = chainProjection[A, Y](C, E, n)
+    let a = fst(fst(homologyMap[A, X, Y](C, D, E, f, n)))
+    bySurjection[U(n), H](p, chainClassOnto[A, X](C, D, n),
+        fn x => Path(J, a(x), unit(G)), fn x => groupSet(G, a(x), unit(G)),
+        fn z => path i => hcomp(J, fst(fst(q))(vanish(n, e, z, i)), j => {
+            i = i0 => homologyMapClass[A, X, Y](C, D, E, f, n, z, ~j)
+            i = i1 => homUnit[V(n), J](W(n), G, fst(q), j)
+        }))
+}

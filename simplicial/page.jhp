@@ -1,0 +1,103 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochain.jhp" { Cochain, cochainD }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "functor.jhp" { homologyMapCompose, homologyMapZero }
+import "homology.jhp" { ChainCycles, ChainHomology, chainCycleClass, chainHomologyModule }
+import "induced.jhp" { homologyMap, homologyMapClass, mapChainCycles }
+import "module.jhp" { SimplicialModule }
+import "morphism.jhp" { SimplicialModuleMap, composeChain, normalizeMap }
+import "normalized.jhp" { NormalTerms, normalExt, normalModule, normalizeModule }
+
+// The first index is cohomological, the second simplicial. The two
+// differentials commute before a choice of totalization signs.
+pub def SimplicialCochain[A: Type](C: CommRing(A), X: Nat -> Nat -> Type) -> Type {
+    Sigma(S: (p: Nat) -> SimplicialModule(C, X(p)),
+    Sigma(d: (p: Nat) -> SimplicialModuleMap[A, X(p), X(suc(p))](C, S(p), S(suc(p))),
+        (p: Nat) -> (n: Nat) -> (x: X(p, n)) -> Path(X(suc(suc(p)), n),
+            fst(fst(fst(d(suc(p)))(n)))(fst(fst(fst(d(p))(n)))(x)), unit(fst(fst(fst(S(suc(suc(p))))(n)))))))
+}
+
+pub def simplicialHomology[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), q: Nat) -> Type {
+    ChainHomology[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), q)
+}
+
+pub def columnMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, X), T: SimplicialModule(C, Y), f: SimplicialModuleMap[A, X, Y](C, S, T), q: Nat) -> {
+    let M = NormalTerms[A, X](C, S)
+    let N = NormalTerms[A, Y](C, T)
+    LinearMap[A, simplicialHomology[A, X](C, S, q), simplicialHomology[A, Y](C, T, q)](C,
+        chainHomologyModule[A, M](C, normalizeModule[A, X](C, S), q),
+        chainHomologyModule[A, N](C, normalizeModule[A, Y](C, T), q))
+} {
+    homologyMap[A, NormalTerms[A, X](C, S), NormalTerms[A, Y](C, T)](
+        C, normalizeModule[A, X](C, S), normalizeModule[A, Y](C, T), normalizeMap[A, X, Y](C, S, T, f), q)
+}
+
+opaque columnZero[A: Type, X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, X), T: SimplicialModule(C, Y), U: SimplicialModule(C, Z),
+    f: SimplicialModuleMap[A, X, Y](C, S, T), g: SimplicialModuleMap[A, Y, Z](C, T, U),
+    e: (n: Nat) -> (x: X(n)) ->
+        Path(Z(n), fst(fst(fst(g)(n)))(fst(fst(fst(f)(n)))(x)), unit(fst(fst(fst(U)(n))))), q: Nat) -> {
+    let a = fst(fst(columnMap[A, X, Y](C, S, T, f, q)))
+    let b = fst(fst(columnMap[A, Y, Z](C, T, U, g, q)))
+    let H = chainHomologyModule[A, NormalTerms[A, Z](C, U)](C, normalizeModule[A, Z](C, U), q);
+    (x: simplicialHomology[A, X](C, S, q)) -> Path(simplicialHomology[A, Z](C, U, q), b(a(x)), unit(fst(fst(H))))
+} {
+    let M = NormalTerms[A, X](C, S)
+    let N = NormalTerms[A, Y](C, T)
+    let P = NormalTerms[A, Z](C, U)
+    let D = normalizeModule[A, X](C, S)
+    let E = normalizeModule[A, Y](C, T)
+    let F = normalizeModule[A, Z](C, U)
+    let u = normalizeMap[A, X, Y](C, S, T, f)
+    let v = normalizeMap[A, Y, Z](C, T, U, g)
+    let w = composeChain[A, M, N, P](C, D, E, F, u, v)
+    let z = fn (k: Nat) => unit(fst(fst(normalModule[A, Z](C, U, k))))
+    let h: (k: Nat) -> (x: M(k)) -> Path(P(k), fst(fst(fst(w)(k)))(x), z(k)) = fn k => match k {
+        zero => e(zero)
+        suc(n) => fn x => normalExt[A, Z](C, U, n, fst(fst(fst(w)(suc(n))))(x), z(suc(n)), e(suc(n), fst(x)))
+    }
+    let t = unit(fst(fst(chainHomologyModule[A, P](C, F, q))))
+    fn x => concat(homologyMapCompose[A, M, N, P](C, D, E, F, u, v, q, x), t,
+        homologyMapZero[A, M, P](C, D, F, w, q, h(q), x))
+}
+
+pub def pageTerms[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat, p: Nat) -> Type {
+    simplicialHomology[A, X(p)](C, fst(B)(p), q)
+}
+
+// First take homology in the simplicial direction. The horizontal
+// maps descend to each row of this page, including the bottom row.
+pub def simplicialPage[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat)
+    -> Cochain(pageTerms[A, X](C, B, q)) {
+    let S = fst(B)
+    let d = fst(snd(B));
+    (fn p => fst(chainHomologyModule[A, NormalTerms[A, X(p)](C, S(p))](C, normalizeModule[A, X(p)](C, S(p)), q)),
+        (fn p => fst(columnMap[A, X(p), X(suc(p))](C, S(p), S(suc(p)), d(p), q)),
+            fn p => columnZero[A, X(p), X(suc(p)), X(suc(suc(p)))](
+                C, S(p), S(suc(p)), S(suc(suc(p))), d(p), d(suc(p)), snd(snd(B))(p), q)))
+}
+
+pub opaque pageDifferentialClass[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
+    B: SimplicialCochain(C, X), q: Nat, p: Nat) -> {
+    let k = suc(p)
+    let S = fst(B)
+    let M = NormalTerms[A, X(p)](C, S(p))
+    let N = NormalTerms[A, X(k)](C, S(k))
+    let D = normalizeModule[A, X(p)](C, S(p))
+    let E = normalizeModule[A, X(k)](C, S(k))
+    let f = normalizeMap[A, X(p), X(k)](C, S(p), S(k), fst(snd(B))(p))
+    let d = cochainD[pageTerms[A, X](C, B, q)](simplicialPage[A, X](C, B, q), p);
+    (z: ChainCycles[A, M](C, D, q)) ->
+        Path(pageTerms[A, X](C, B, q, k), d(chainCycleClass[A, M](C, D, q, z)),
+            chainCycleClass[A, N](C, E, q, fst(fst(mapChainCycles[A, M, N](C, D, E, f, q)))(z)))
+} {
+    let k = suc(p)
+    let S = fst(B)
+    homologyMapClass[A, NormalTerms[A, X(p)](C, S(p)), NormalTerms[A, X(k)](C, S(k))](
+        C, normalizeModule[A, X(p)](C, S(p)), normalizeModule[A, X(k)](C, S(k)),
+        normalizeMap[A, X(p), X(k)](C, S(p), S(k), fst(snd(B))(p)), q)
+}
