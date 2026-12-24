@@ -1,0 +1,48 @@
+import "../algebra/factorsurjection.jhp" { factorSurjection }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, finalOp, initialFaceOp }
+import "../foundations/surjection.jhp" { sectionOnto }
+import "../resolution/algebra.jhp" { RAlgebra }
+import "../resolution/diagram.jhp" { Augmentation, SimplicialAlgebra }
+import "../resolution/edges.jhp" { SectionEdges }
+import "../simplicial/coequalizer.jhp" { EqualizesModuleFaces, IsVertexQuotient }
+import "columns.jhp" { HodgeLevels, simplicialForms }
+import "descent.jhp" { descendForms }
+import "functor.jhp" { pullFormCompose }
+import "pull.jhp" { AlgebraForms, algebraFormsModule, pullAlgebraForms, pullForm }
+import "surjection.jhp" { pullFormOnto }
+
+pub opaque formsEqualize[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), p: Nat)
+    -> EqualizesModuleFaces[R, HodgeLevels(K, F, p), AlgebraForms(K, A, p)](K, simplicialForms(K, F, S, p),
+        algebraFormsModule(K, A, p), pullAlgebraForms(K, F(zero), A, fst(u)(zero), p)) {
+    let n = suc(zero)
+    let h = fst(u)
+    let m = pullForm(K, F(n), A, h(n), p)
+    let w = fn (r: SimplexOp(n, zero)) => pullFormCompose(K, F(n), F(zero), A, fst(S)(n, zero, r),
+        h(zero), h(n), snd(u)(n, zero, r), p)
+    fn x => path i => hcomp(AlgebraForms(K, A, p), m(x), j => {
+        i = i0 => w(initialFaceOp, x, ~j)
+        i = i1 => w(finalOp(zero), x, ~j)
+    })
+}
+
+// Ωᵖ(F₁/R) ⇉ Ωᵖ(F₀/R) → Ωᵖ(A/R) is a coequalizer of R-modules.
+// Neither the chosen vertex lifts nor the edges have to be additive.
+pub opaque formVertexQuotient[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    split: (a: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a),
+    edges: SectionEdges(K, A, F, S, u, s), p: Nat)
+    -> IsVertexQuotient[R, HodgeLevels(K, F, p), AlgebraForms(K, A, p)](K, simplicialForms(K, F, S, p),
+        algebraFormsModule(K, A, p), pullAlgebraForms(K, F(zero), A, fst(u)(zero), p)) {
+    let P = F(zero)
+    let h = fst(u)(zero)
+    let q = pullAlgebraForms(K, P, A, h, p)
+    let onto = pullFormOnto(K, P, A, h, sectionOnto(fst(fst(h)), s, split), p);
+    (formsEqualize(K, A, F, S, u, p), fn N => fn W => fn t => fn e => {
+        let b = descendForms[R, N](K, A, F, S, u, s, split, edges, fst(W), p, fst(t), e)
+        factorSurjection[R, AlgebraForms(K, P, p), AlgebraForms(K, A, p), N](K,
+            algebraFormsModule(K, P, p), algebraFormsModule(K, A, p), W, q, onto, t, fst(b), snd(b))
+    })
+}

@@ -1,0 +1,93 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet, unit }
+import "../algebra/grouphom.jhp" { composeHom }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derham/forms.jhp" { formsModule }
+import "../derham/generators.jhp" { formsHomExt }
+import "../derham/readsymbol.jhp" { FormFunctional, readFormSymbol, readSymbolAlternates, readSymbolLaws }
+import "../derham/symboldescent.jhp" { descendSymbolLaws }
+import "../derham/symbols.jhp" { AlternatingSymbol, extendFormSymbol }
+import "../foundations/surjection.jhp" { Surjective, bySurjection }
+import "../foundations/unit.jhp" { star }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing }
+import "pull.jhp" {
+    AlgebraForms, algebraFormsModule, algebraWedgeD, pullAlgebraForms, pullForm, pullFormScale, pullFormWedge
+}
+import "surjection.jhp" { pullFormOnto }
+
+pub def OnForms[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), G: AbelianGroup(N)) -> Nat -> Type {
+    FormFunctional[R, fst(A), N](K, algRing(K, A), algBase(K, A), G)
+}
+
+pub def FormFactor[R: Type, N: Type](K: CommRing(R), P: RAlgebra(K), A: RAlgebra(K), u: AlgMap(K, P, A),
+    G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, P, G, p)) -> Type {
+    Sigma(w: OnForms[R, N](K, A, G, p),
+        (x: AlgebraForms(K, P, p)) -> Path(N, fst(w)(pullForm(K, P, A, u, p, x)), fst(t)(x)))
+}
+
+// For each a in A we have a functional on lower forms. On the image
+// of a lifted pair it must return t(db ∧ y).
+pub def SymbolFactor[R: Type, N: Type](K: CommRing(R), P: RAlgebra(K), A: RAlgebra(K), u: AlgMap(K, P, A),
+    G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, P, G, suc(p))) -> Type {
+    Sigma(g: fst(A) -> OnForms[R, N](K, A, G, p),
+        (b: fst(P)) -> (y: AlgebraForms(K, P, p)) ->
+            Path(N, fst(g(fst(fst(u))(b)))(pullForm(K, P, A, u, p, y)), fst(t)(algebraWedgeD(K, P, p, b, y))))
+}
+
+// Lift the repeated entry just once. This retains the alternating
+// relation in characteristic two.
+opaque descendRepeat[R: Type, N: Type](K: CommRing(R), P: RAlgebra(K), A: RAlgebra(K), u: AlgMap(K, P, A),
+    onto: Surjective(fst(P), fst(A), fst(fst(u))), G: AbelianGroup(N), p: Nat) ->
+    (t: OnForms[R, N](K, P, G, suc(p))) -> (g: SymbolFactor[R, N](K, P, A, u, G, p, t)) ->
+        AlternatingSymbol[R, fst(A), N](K, algRing(K, A), algBase(K, A), G, p, fst(g)) {
+    let f = fst(fst(u))
+    let q = pullForm(K, P, A, u)
+    let H = fst(G)
+    let z = unit(H)
+    match p {
+        zero => fn t => fn g => star
+        suc(n) => fn t => fn g => {
+            let X = AlgebraForms(K, P, n)
+            let Y = AlgebraForms(K, A, n)
+            let v = pullFormOnto(K, P, A, u, onto, n)
+            let w = algebraWedgeD(K, A, n)
+            let r = fn (a: fst(A)) => fst(fst(g)(a))
+            let k = fn (a: fst(A)) => fn (y: Y) => r(a, w(a, y))
+            let alt = readSymbolAlternates[R, fst(P), N](K, algRing(K, P), algBase(K, P), G, suc(n), t)
+            fn a => fn y => bySurjection[fst(P), fst(A)](f, onto,
+                fn b => Path(N, k(b, y), z), fn b => groupSet(H, k(b, y), z),
+                fn b => bySurjection[X, Y](q(n), v,
+                    fn l => Path(N, k(f(b), l), z), fn l => groupSet(H, k(f(b), l), z),
+                    fn x => path i => hcomp(N, snd(g)(b, algebraWedgeD(K, P, n, b, x), i), j => {
+                        i = i0 => r(f(b), pullFormWedge(K, P, A, u, n, b, x, j))
+                        i = i1 => alt(b, x, j)
+                    }), y), a)
+        }
+    }
+}
+
+// Reduce descent in degree p+1 to descent on the products db ∧ y.
+pub opaque factorOnSymbols[R: Type, N: Type](K: CommRing(R), P: RAlgebra(K), A: RAlgebra(K), u: AlgMap(K, P, A),
+    onto: Surjective(fst(P), fst(A), fst(fst(u))), G: AbelianGroup(N), p: Nat,
+    t: OnForms[R, N](K, P, G, suc(p)), g: SymbolFactor[R, N](K, P, A, u, G, p, t))
+    -> FormFactor[R, N](K, P, A, u, G, suc(p), t) {
+    let B = algRing(K, P)
+    let C = algRing(K, A)
+    let j = algBase(K, P)
+    let h = algBase(K, A)
+    let X = AlgebraForms(K, P)
+    let Y = AlgebraForms(K, A)
+    let l = descendSymbolLaws[R, fst(P), fst(A), X(p), Y(p), N](B, C, fst(j), fst(h), fst(u), snd(u), onto,
+        formsModule[R, fst(P)](K, B, j, p), formsModule[R, fst(A)](K, C, h, p),
+        pullForm(K, P, A, u, p), pullFormOnto(K, P, A, u, onto, p), pullFormScale(K, P, A, u, p), G,
+        readFormSymbol[R, fst(P), N](K, B, j, G, p, t), fst(g), snd(g), readSymbolLaws[R, fst(P), N](K, B, j, G, p, t))
+    let w = extendFormSymbol[R, fst(A), N](K, C, h, G, p, fst(g), l, descendRepeat[R, N](K, P, A, u, onto, G, p, t, g))
+    let k = suc(p)
+    let a = composeHom[X(k), Y(k), N](fst(fst(algebraFormsModule(K, P, k))), fst(fst(algebraFormsModule(K, A, k))),
+        fst(G), fst(pullAlgebraForms(K, P, A, u, k)), fst(w));
+    (fst(w), formsHomExt[R, fst(P), N](K, B, j, G, p, a, t, fn b => fn x =>
+        path i => hcomp(N, snd(w)(fst(fst(u))(b), pullForm(K, P, A, u, p, x), i), r => {
+            i = i0 => fst(fst(w))(pullFormWedge(K, P, A, u, p, b, x, ~r))
+            i = i1 => snd(g)(b, x, r)
+        })))
+}

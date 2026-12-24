@@ -1,0 +1,55 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom }
+import "../algebra/module.jhp" { Module, scalar }
+import "../algebra/ring.jhp" { CommRing, plus, times }
+import "../algebra/ringhom.jhp" { RingHom, mapAdd, mapMul }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { Surjective, byPairs, bySurjection }
+import "symbols.jhp" { SymbolLaws }
+
+opaque onLifts[A: Type, B: Type, X: Type, Y: Type, N: Type](u: A -> B, v: X -> Y,
+    r: Surjective(A, B, u), s: Surjective(X, Y, v), G: AbelianGroup(N),
+    l: B -> B -> Y -> N, t: B -> B -> Y -> N,
+    e: (a: A) -> (b: A) -> (x: X) -> Path(N, l(u(a), u(b), v(x)), t(u(a), u(b), v(x))))
+    -> (a: B) -> (b: B) -> (y: Y) -> Path(N, l(a, b, y), t(a, b, y)) {
+    let p = fn (a: B) => fn (b: B) => fn (y: Y) => Path(N, l(a, b, y), t(a, b, y))
+    let h = fn (a: B) => fn (b: B) => fn (y: Y) => groupSet(fst(G), l(a, b, y), t(a, b, y))
+    fn a => fn b => fn y => byPairs[A, B](u, r, fn c => fn d => p(c, d, y), fn c => fn d => h(c, d, y),
+        fn c => fn d => bySurjection[X, Y](v, s, p(u(c), u(d)), h(u(c), u(d)), e(c, d), y), a, b)
+}
+
+// A semilinear surjection in the second variable and a surjection of
+// coefficient algebras reflect the three symbol equations. This step
+// uses no choice of lifts and no presentation of either module.
+pub opaque descendSymbolLaws[R: Type, A: Type, B: Type, X: Type, Y: Type, N: Type](
+    C: CommRing(A), D: CommRing(B), j: R -> A, k: R -> B, h: RingHom(A, B, C, D),
+    over: (r: R) -> Path(B, fst(h)(j(r)), k(r)), r: Surjective(A, B, fst(h)),
+    V: Module(A, X, C), W: Module(B, Y, D), v: X -> Y, s: Surjective(X, Y, v),
+    scale: (a: A) -> (x: X) -> Path(Y, v(scalar[A, X](C, V, a, x)), scalar[B, Y](D, W, fst(h)(a), v(x))),
+    G: AbelianGroup(N), f: A -> GroupHom(X, N, fst(fst(V)), fst(G)), g: B -> GroupHom(Y, N, fst(fst(W)), fst(G)),
+    e: (a: A) -> (x: X) -> Path(N, fst(g(fst(h)(a)))(v(x)), fst(f(a))(x)), l: SymbolLaws[R, A, X, N](C, j, V, G, f))
+    -> SymbolLaws[R, B, Y, N](D, k, W, G, g) {
+    let m = mul(fst(G))
+    let z = unit(fst(G))
+    let u = fst(h)
+    let t = fn (b: B) => fst(g(b))
+    let w = scalar[B, Y](D, W)
+    let on = onLifts[A, B, X, Y, N](u, v, r, s, G)
+    let lift = fn (a: A) => fn (b: B) => fn (x: X) => fn (p: Path(B, u(a), b)) =>
+        concat(path i => t(p(~i), v(x)), fst(f(a))(x), e(a, x))
+    let scaled = fn (a: A) => fn (b: A) => fn (x: X) =>
+        concat(path i => t(u(b), scale(a, x, ~i)), fst(f(b))(scalar[A, X](C, V, a, x)),
+            e(b, scalar[A, X](C, V, a, x)));
+    (on(fn a => fn b => t(plus(fst(D), a, b)), fn a => fn b => fn y => m(t(a, y), t(b, y)),
+        fn a => fn b => fn x => path i => hcomp(N, fst(l)(a, b, x, i), d => {
+            i = i0 => lift(plus(fst(C), a, b), plus(fst(D), u(a), u(b)), x, mapAdd[A, B](C, D, h, a, b), ~d)
+            i = i1 => m(e(a, x, ~d), e(b, x, ~d))
+        })),
+     (on(fn a => fn b => t(times(fst(D), a, b)), fn a => fn b => fn y => m(t(b, w(a, y)), t(a, w(b, y))),
+        fn a => fn b => fn x => path i => hcomp(N, fst(snd(l))(a, b, x, i), d => {
+            i = i0 => lift(times(fst(C), a, b), times(fst(D), u(a), u(b)), x, mapMul[A, B](C, D, h, a, b), ~d)
+            i = i1 => m(scaled(a, b, x, ~d), scaled(b, a, x, ~d))
+        })),
+      fn b => bySurjection[X, Y](v, s, fn y => Path(N, t(k(b), y), z), fn y => groupSet(fst(G), t(k(b), y), z),
+        fn x => concat(lift(j(b), k(b), x, over(b)), z, snd(snd(l))(b, x)))))
+}

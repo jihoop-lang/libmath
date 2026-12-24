@@ -1,0 +1,61 @@
+import "../algebra/group.jhp" { AbelianGroup }
+import "../algebra/ring.jhp" { CommRing, plus }
+import "../algebra/ringhom.jhp" { mapAdd }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { sectionOnto }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "../resolution/diagram.jhp" { Augmentation, SimplicialAlgebra }
+import "../resolution/edges.jhp" { SectionEdges }
+import "edges.jhp" { FormDescent, descendProducts }
+import "pull.jhp" { pullFormZero }
+import "symbols.jhp" { factorOnSymbols }
+
+// In weight zero, descend an additive map along a set section by
+// evaluating on a chosen lift. An edge supplies independence of the
+// lift, which in turn proves additivity.
+opaque descendFunctions[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    split: (a: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a),
+    edges: SectionEdges(K, A, F, S, u, s), G: AbelianGroup(N)) -> FormDescent[R, N](K, A, F, S, u, G, zero) {
+    let P = F(zero)
+    let Q = F(suc(zero))
+    let B = algRing(K, P)
+    let C = algRing(K, A)
+    let h = fst(u)(zero)
+    let g = fst(fst(h))
+    fn t => fn e => {
+        let w = fn (b: fst(A)) => fst(t)(s(b))
+        let same = fn (x: fst(P)) => {
+            let b = edges(x)
+            let q = fst(b)
+            let z = fn (r: SimplexOp(suc(zero), zero)) => pullFormZero(K, Q, P, fst(S)(suc(zero), zero, r), q)
+            path i => hcomp(N, e(q, ~i), j => {
+                i = i0 => fst(t)(concat(z(finalOp(zero)), s(g(x)), snd(snd(b)), j))
+                i = i1 => fst(t)(concat(z(initialFaceOp), x, fst(snd(b)), j))
+            })
+        }
+        let sum = fn (x: fst(A)) => fn (y: fst(A)) =>
+            concat(mapAdd[fst(P), fst(A)](B, C, fst(h), s(x), s(y)), plus(fst(C), x, y),
+                path i => plus(fst(C), split(x, i), split(y, i)));
+        ((w, fn x => fn y => path i => hcomp(N, same(plus(fst(B), s(x), s(y)), i), j => {
+            i = i0 => w(sum(x, y, j))
+            i = i1 => snd(t)(s(x), s(y), j)
+        })), fn x => concat(path i => w(pullFormZero(K, P, A, h, x, i)), fst(t)(x), same(x)))
+    }
+}
+
+pub opaque descendForms[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    split: (a: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a),
+    edges: SectionEdges(K, A, F, S, u, s), G: AbelianGroup(N), p: Nat) -> FormDescent[R, N](K, A, F, S, u, G, p) {
+    let h = fst(u)(zero)
+    let onto = sectionOnto(fst(fst(h)), s, split)
+    match p {
+        zero => descendFunctions[R, N](K, A, F, S, u, s, split, edges, G)
+        suc(n) with (ih) => fn t => fn e =>
+            factorOnSymbols[R, N](K, F(zero), A, h, onto, G, n, t,
+                descendProducts[R, N](K, A, F, S, u, s, edges, G, n, ih, t, e))
+    }
+}
