@@ -1,0 +1,132 @@
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, composeRingHom, ringHomExt }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derham/forms.jhp" { Forms, formsModule, wedgeD }
+import "../derham/pullback.jhp" { pullFormsLinear, pullWedgeD }
+import "../foundations/cubical.jhp" { toPathP }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing }
+
+pub def AlgebraForms[R: Type](K: CommRing(R), A: RAlgebra(K)) -> Nat -> Type {
+    Forms[R, fst(A)](K, algRing(K, A), algBase(K, A))
+}
+
+pub def algebraFormsModule[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat)
+    -> Module(R, AlgebraForms(K, A, p), K) {
+    restrictScalars[R, fst(A), AlgebraForms(K, A, p)](K, algRing(K, A), algBase(K, A),
+        formsModule[R, fst(A)](K, algRing(K, A), algBase(K, A), p))
+}
+
+pub def algebraWedgeD[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat, a: fst(A))
+    -> AlgebraForms(K, A, p) -> AlgebraForms(K, A, suc(p)) {
+    wedgeD[R, fst(A)](K, algRing(K, A), algBase(K, A), p, a)
+}
+
+// Keep semilinearity over the source and both generator rules in
+// a single family over the target structure map.
+def FormPull[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K),
+    f: RingHom(fst(A), fst(B), algRing(K, A), algRing(K, B))) -> Type {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    let X = AlgebraForms(K, A)
+    let Y = AlgebraForms(K, B)
+    let V = formsModule[R, fst(A)](K, C, algBase(K, A))
+    let W = formsModule[R, fst(B)](K, D, algBase(K, B))
+    Sigma(g: (p: Nat) -> LinearMap[fst(A), X(p), Y(p)](C, V(p),
+        restrictScalars[fst(A), fst(B), Y(p)](C, D, f, W(p))),
+    Sigma(base: (x: fst(A)) -> Path(fst(B), fst(fst(g(zero)))(x), fst(f)(x)),
+        (p: Nat) -> (a: fst(A)) -> (x: X(p)) ->
+        Path(Y(suc(p)), fst(fst(g(suc(p))))(algebraWedgeD(K, A, p, a, x)),
+            algebraWedgeD(K, B, p, fst(f)(a), fst(fst(g(p)))(x)))))
+}
+
+// The ordinary pullback lands over the composite. A map of algebras
+// supplies the path to the chosen coefficient map in B.
+pub def pullBasePath[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B)) -> {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    Path(RingHom(R, fst(B), K, D), composeRingHom[R, fst(A), fst(B)](K, C, D, algBase(K, A), fst(f)), algBase(K, B))
+} {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    let b = composeRingHom[R, fst(A), fst(B)](K, C, D, algBase(K, A), fst(f))
+    ringHomExt[R, fst(B)](K, D, b, algBase(K, B), snd(f))
+}
+
+// Retain the dependent path. A further law of ordinary pullback
+// (such as naturality of d) can then travel along the same path.
+opaque algebraPullData[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B)) -> {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    let h = algBase(K, A)
+    let e = pullBasePath(K, A, B, f)
+    Sigma(g: FormPull(K, A, B, fst(f)),
+        PathP(path i => FormPull(K, A, (fst(B), (D, e(i))), fst(f)),
+            (pullFormsLinear[R, fst(A), fst(B)](K, C, D, h, fst(f)),
+                (fn x => refl, pullWedgeD[R, fst(A), fst(B)](K, C, D, h, fst(f)))), g))
+} {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    let h = algBase(K, A)
+    let e = pullBasePath(K, A, B, f)
+    let p = path i => FormPull(K, A, (fst(B), (D, e(i))), fst(f))
+    let g: FormPull(K, A, (fst(B), (D, e(i0))), fst(f)) =
+        (pullFormsLinear[R, fst(A), fst(B)](K, C, D, h, fst(f)),
+            (fn x => refl, pullWedgeD[R, fst(A), fst(B)](K, C, D, h, fst(f))))
+    let t = transport(p, g);
+    (t, toPathP(p, g, t, refl))
+}
+
+def algebraPull[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B))
+    -> FormPull(K, A, B, fst(f)) {
+    fst(algebraPullData(K, A, B, f))
+}
+
+pub def pullAlgebraForms[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat)
+    -> LinearMap[R, AlgebraForms(K, A, p), AlgebraForms(K, B, p)](
+        K, algebraFormsModule(K, A, p), algebraFormsModule(K, B, p)) {
+    let g = fst(algebraPull(K, A, B, f))(p)
+    let W = formsModule[R, fst(B)](K, algRing(K, B), algBase(K, B), p)
+    let s = scalar[fst(B), AlgebraForms(K, B, p)](algRing(K, B), W);
+    (fst(g), fn r => fn x => path i => hcomp(AlgebraForms(K, B, p), s(snd(f)(r, i), fst(fst(g))(x)), j => {
+        i = i0 => snd(g)(fst(algBase(K, A))(r), x, ~j)
+        i = i1 => s(fst(algBase(K, B))(r), fst(fst(g))(x))
+    }))
+}
+
+pub def pullForm[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat)
+    -> AlgebraForms(K, A, p) -> AlgebraForms(K, B, p) {
+    fst(fst(pullAlgebraForms(K, A, B, f, p)))
+}
+
+pub opaque pullFormScale[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat) -> {
+    let V = formsModule[R, fst(A)](K, algRing(K, A), algBase(K, A), p)
+    let W = formsModule[R, fst(B)](K, algRing(K, B), algBase(K, B), p)
+    let u = pullForm(K, A, B, f, p);
+    (a: fst(A)) -> (x: AlgebraForms(K, A, p)) -> Path(AlgebraForms(K, B, p),
+        u(scalar[fst(A), AlgebraForms(K, A, p)](algRing(K, A), V, a, x)),
+        scalar[fst(B), AlgebraForms(K, B, p)](algRing(K, B), W, fst(fst(f))(a), u(x)))
+} { snd(fst(algebraPull(K, A, B, f))(p)) }
+
+pub opaque pullFormZero[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B))
+    -> (x: fst(A)) -> Path(fst(B), pullForm(K, A, B, f, zero, x), fst(fst(f))(x)) {
+    fst(snd(algebraPull(K, A, B, f)))
+}
+
+pub opaque pullFormWedge[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat)
+    -> (a: fst(A)) -> (x: AlgebraForms(K, A, p)) -> Path(AlgebraForms(K, B, suc(p)),
+        pullForm(K, A, B, f, suc(p), algebraWedgeD(K, A, p, a, x)),
+        algebraWedgeD(K, B, p, fst(fst(f))(a), pullForm(K, A, B, f, p, x))) {
+    snd(snd(algebraPull(K, A, B, f)))(p)
+}
+
+pub opaque pullFormPath[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B),
+    p: Nat, x: AlgebraForms(K, A, p)) -> {
+    let C = algRing(K, A)
+    let D = algRing(K, B)
+    PathP(path i => Forms[R, fst(B)](K, D, pullBasePath(K, A, B, f, i), p),
+        fst(fst(pullFormsLinear[R, fst(A), fst(B)](K, C, D, algBase(K, A), fst(f), p)))(x),
+        pullForm(K, A, B, f, p, x))
+} {
+    path i => fst(fst(fst(snd(algebraPullData(K, A, B, f))(i))(p)))(x)
+}
