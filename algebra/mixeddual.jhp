@@ -1,0 +1,56 @@
+import "../foundations/product.jhp" { Prod }
+import "../foundations/surjection.jhp" { Surjective, sectionOnto }
+import "dualextension.jhp" { Dual, dualExtension }
+import "module.jhp" { Module, regularModule }
+import "moduleproduct.jhp" { prodModule }
+import "ring.jhp" { CommRing, plus, ringZero, times }
+import "ringhom.jhp" { RingHom }
+import "trivialextension.jhp" { splitExtension, splitProjection }
+
+// The first infinitesimal neighborhood of the origin in the plane.
+// Coordinates (a,(b,c)) mean a + bx + cy with (x,y)² = 0.
+pub def FirstOrderPlane(A: Type) -> Type { Prod(A, Prod(A, A)) }
+
+pub def planeDirections[A: Type](C: CommRing(A)) -> Module(A, Prod(A, A), C) {
+    prodModule[A, A, A](C, regularModule(C), regularModule(C))
+}
+
+pub def firstOrderPlane[A: Type](C: CommRing(A)) -> CommRing(FirstOrderPlane(A)) {
+    splitExtension[A, Prod(A, A)](C, planeDirections(C))
+}
+
+pub def planeOrigin[A: Type](C: CommRing(A)) -> RingHom(FirstOrderPlane(A), A, firstOrderPlane(C), C) {
+    splitProjection[A, Prod(A, A)](C, planeDirections(C))
+}
+
+// In A[x,y]/(x²,y²) the coefficient of xy is independent of the
+// other three coordinates. The quotient kills exactly this term.
+pub def forgetMixed[A: Type](x: Dual(Dual(A))) -> FirstOrderPlane(A) {
+    (fst(fst(x)), (snd(fst(x)), fst(snd(x))))
+}
+
+pub def withMixed[A: Type](u: FirstOrderPlane(A), d: A) -> Dual(Dual(A)) {
+    ((fst(u), fst(snd(u))), (snd(snd(u)), d))
+}
+
+pub def mixedQuotient[A: Type](C: CommRing(A))
+    -> RingHom(Dual(Dual(A)), FirstOrderPlane(A), dualExtension(dualExtension(C)), firstOrderPlane(C)) {
+    let R = fst(C)
+    let m = times(R)
+    let p = plus(R);
+    (fn x => forgetMixed[A](x), (fn x => fn y => refl, (fn x => fn y => {
+        let a = fst(fst(x))
+        let b = fst(fst(y))
+        path i => (m(a, b), (p(m(a, snd(fst(y))), snd(C)(snd(fst(x)), b, i)),
+            p(m(a, fst(snd(y))), snd(C)(fst(snd(x)), b, i))))
+    }, refl)))
+}
+
+pub def liftPlane[A: Type](C: CommRing(A), u: FirstOrderPlane(A)) -> Dual(Dual(A)) {
+    withMixed[A](u, ringZero(fst(C)))
+}
+
+pub theorem mixedOnto[A: Type](C: CommRing(A))
+    -> Surjective(Dual(Dual(A)), FirstOrderPlane(A), fst(mixedQuotient(C))) {
+    sectionOnto[Dual(Dual(A)), FirstOrderPlane(A)](fst(mixedQuotient(C)), liftPlane(C), fn u => refl)
+}

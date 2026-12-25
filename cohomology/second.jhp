@@ -1,0 +1,81 @@
+import "../algebra/group.jhp" { Group, unit }
+import "../algebra/grouphom.jhp" { GroupHom, homUnit }
+import "../data/nat.jhp" { Nat, predNat, suc, zero }
+import "complex.jhp" { Cochain, Cohomology, cohomologyGroup, zeroHom }
+
+// H(q,p) denotes E₁ in bidegree (p,-q). The square is recorded
+// before any decision about truncating or totalizing this page.
+pub def PageCohomology[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), q: Nat, p: Nat) -> Type {
+    Cohomology[H(q)](E(q), p)
+}
+
+pub def pageCohomologyGroup[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), q: Nat, p: Nat)
+    -> Group(PageCohomology[H](E, q, p)) {
+    cohomologyGroup[H(q)](E(q), p)
+}
+
+pub def SecondDifferential[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q))) -> Type {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E);
+    (q: Nat) -> (p: Nat) -> GroupHom(T(q, p), T(suc(q), suc(suc(p))), G(q, p), G(suc(q), suc(suc(p))))
+}
+
+// Index the two maps by their common term. On the bottom row or
+// in the first two columns the incoming image consists of zero.
+pub def secondIn[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), d: SecondDifferential[H](E),
+    q: Nat, p: Nat) -> {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E)
+    let r = predNat(q)
+    let l = predNat(predNat(p))
+    GroupHom(T(r, l), T(q, p), G(r, l), G(q, p))
+} {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E)
+    match q {
+        zero => zeroHom[T(zero, predNat(predNat(p))), T(zero, p)](G(zero, predNat(predNat(p))), G(zero, p))
+        suc(r) => match p {
+            zero => zeroHom[T(r, zero), T(suc(r), zero)](G(r, zero), G(suc(r), zero))
+            suc(k) => match k {
+                zero => zeroHom[T(r, zero), T(suc(r), suc(zero))](G(r, zero), G(suc(r), suc(zero)))
+                suc(l) => d(r, l)
+            }
+        }
+    }
+}
+
+pub def SecondSquare[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), d: SecondDifferential[H](E)) -> Type {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E);
+    (q: Nat) -> (p: Nat) -> (x: T(predNat(q), predNat(predNat(p)))) ->
+        Path(T(suc(q), suc(suc(p))), fst(d(q, p))(fst(secondIn[H](E, d, q, p))(x)), unit(G(suc(q), suc(suc(p)))))
+}
+
+pub def SecondComplex[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q))) -> Type {
+    Sigma(d: SecondDifferential[H](E), SecondSquare[H](E, d))
+}
+
+// It suffices to prove the identity on genuine pairs of consecutive
+// arrows. Along either axis the remaining cases are preservation of zero.
+pub opaque secondSquareFrom[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), d: SecondDifferential[H](E),
+    s: (q: Nat) -> (p: Nat) -> (x: PageCohomology[H](E, q, p)) -> {
+        let r = suc(suc(q))
+        let m = suc(suc(p))
+        let n = suc(suc(m))
+        Path(PageCohomology[H](E, r, n), fst(d(suc(q), m))(fst(d(q, p))(x)), unit(pageCohomologyGroup[H](E, r, n)))
+    }) -> SecondSquare[H](E, d) {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E)
+    let e = fn (q: Nat) => fn (p: Nat) => homUnit[T(q, p), T(suc(q), suc(suc(p)))](
+        G(q, p), G(suc(q), suc(suc(p))), d(q, p))
+    fn q => match q {
+        zero => fn p => fn x => e(zero, p)
+        suc(r) => fn p => match p {
+            zero => fn x => e(suc(r), zero)
+            suc(k) => match k {
+                zero => fn x => e(suc(r), suc(zero))
+                suc(l) => s(r, l)
+            }
+        }
+    }
+}

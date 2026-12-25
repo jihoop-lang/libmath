@@ -1,0 +1,46 @@
+import "../foundations/cubical.jhp" { concat }
+import "group.jhp" { Group, invMul, inverseUnit, mul, unit, unitMul }
+import "grouphom.jhp" { GroupHom, homUnit }
+import "groupkernel.jhp" { intoKernel, mapDifference }
+import "linear.jhp" { composeLinear, idLinear }
+import "linearsum.jhp" { negateLinear, sumLinear }
+import "module.jhp" { LinearMap, Module }
+import "ring.jhp" { CommRing }
+import "subgroup.jhp" { difference }
+
+pub opaque differenceFromZero[M: Type](G: Group(M), x: M, y: M, p: Path(M, x, unit(G)))
+    -> Path(M, difference(G, x, y), y) {
+    concat(path i => difference(G, p(i), y), y, concat(path i => mul(G, inverseUnit(G, i), y), y, unitMul(G, y)))
+}
+
+pub opaque ignoreSummand[M: Type, N: Type](G: Group(M), H: Group(N), f: GroupHom(M, N, G, H),
+    x: M, y: M, p: Path(N, fst(f)(x), unit(H))) -> Path(N, fst(f)(difference(G, x, y)), fst(f)(y)) {
+    concat(mapDifference[M, N](G, H, f, x, y), fst(f)(y), differenceFromZero(H, fst(f)(x), fst(f)(y), p))
+}
+
+// When f admits a section s, 1 - sf projects onto ker f. Keep the
+// ambient codomain so several projections can be applied in order.
+pub def sectionRemainder[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W), s: LinearMap[A, N, M](C, W, V)) -> LinearMap[A, M, M](C, V, V) {
+    let sf = composeLinear[A, M, N, M](C, V, W, V, f, s)
+    sumLinear[A, M, M](C, V, V, negateLinear[A, M, M](C, V, V, sf), idLinear[A, M](C, V))
+}
+
+pub opaque splitKernelLaws[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W), s: LinearMap[A, N, M](C, W, V),
+    section: (y: N) -> Path(N, fst(fst(f))(fst(fst(s))(y)), y)) -> {
+    let r = fst(fst(sectionRemainder[A, M, N](C, V, W, f, s)))
+    let z = unit(fst(fst(W)))
+    Sigma(lands: (x: M) -> Path(N, fst(fst(f))(r(x)), z),
+        Sigma(fixes: (x: M) -> Path(N, fst(fst(f))(x), z) -> Path(M, r(x), x),
+            (y: N) -> Path(M, r(fst(fst(s))(y)), unit(fst(fst(V))))))
+} {
+    let G = fst(fst(V))
+    let H = fst(fst(W))
+    let a = fst(fst(f))
+    let b = fst(fst(s));
+    (fn x => intoKernel[M, N](G, H, fst(f), b(a(x)), x, section(a(x))),
+    (fn x => fn p => differenceFromZero(G, b(a(x)), x,
+        concat(path i => b(p(i)), unit(G), homUnit[N, M](H, G, fst(s)))),
+     fn y => concat(path i => difference(G, b(section(y, i)), b(y)), unit(G), invMul(G, b(y)))))
+}

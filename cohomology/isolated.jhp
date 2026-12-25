@@ -1,0 +1,43 @@
+import "../algebra/group.jhp" { groupSet, unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/moduleiso.jhp" { ModuleIso, moduleIsoByClasses }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, predNat, suc }
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { Surjective, bySurjection }
+import "complex.jhp" { Cochain, Cohomology, cochainD, cochainGroup, cochainIn, cohomologyClass }
+import "module.jhp" { CochainModule, cochainModule, cohomologyModule }
+import "zerodifferential.jhp" { localZeroIso }
+
+// A family covering the term may be used to check closedness.
+// Surjectivity is propositionally truncated.
+pub opaque closedOnCover[X: Nat -> Type, I: Type](C: Cochain(X), n: Nat,
+    u: I -> X(n), onto: Surjective(I, X(n), u), closed: (i: I) ->
+        Path(X(suc(n)), cochainD[X](C, n, u(i)), unit(cochainGroup[X](C, suc(n)))))
+    -> (x: X(n)) -> Path(X(suc(n)), cochainD[X](C, n, x), unit(cochainGroup[X](C, suc(n)))) {
+    let d = cochainD[X](C, n)
+    let G = cochainGroup[X](C, suc(n))
+    bySurjection[I, X(n)](u, onto, fn x => Path(X(suc(n)), d(x), unit(G)),
+        fn x => groupSet(G, d(x), unit(G)), closed)
+}
+
+pub opaque fromContractibleTerm[X: Nat -> Type](C: Cochain(X), n: Nat, c: IsContr(X(n)))
+    -> (x: X(n)) -> Path(X(suc(n)), cochainD[X](C, n, x), unit(cochainGroup[X](C, suc(n)))) {
+    let G = cochainGroup[X](C, n)
+    let H = cochainGroup[X](C, suc(n))
+    let f = fst(snd(C))(n)
+    fn x => concat(path i => fst(f)(contrProp[X(n)](c, x, unit(G), i)), unit(H), homUnit[X(n), X(suc(n))](G, H, f))
+}
+
+// The isomorphism with the term also respects the original scalar
+// action. Its value on any cocycle class is definitionally the input.
+pub def localZeroModuleIso[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C),
+    n: Nat, left: (x: X(predNat(n))) -> Path(X(n), fst(cochainIn[X](C, n))(x), unit(cochainGroup[X](C, n))),
+    right: (x: X(n)) -> Path(X(suc(n)), cochainD[X](C, n, x), unit(cochainGroup[X](C, suc(n)))))
+    -> ModuleIso[R, Cohomology[X](C, n), X(n)](K, cohomologyModule[R, X](K, C, V, n),
+        cochainModule[R, X](K, C, V, n)) {
+    moduleIsoByClasses[R, Cohomology[X](C, n), X(n)](K, cohomologyModule[R, X](K, C, V, n),
+        cochainModule[R, X](K, C, V, n), localZeroIso[X](C, n, left, right),
+        fn x => cohomologyClass[X](C, n, (x, right(x))), fn x => refl, fn a => fn x => refl)
+}

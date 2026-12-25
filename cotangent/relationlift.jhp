@@ -1,0 +1,77 @@
+import "../algebra/group.jhp" { invMul }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/ring.jhp" { CommRing, additive, ringZero }
+import "../algebra/ringhom.jhp" { addHom, mapZero }
+import "../algebra/splitkernel.jhp" { differenceFromZero }
+import "../algebra/subgroup.jhp" { difference }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algRing, bracket, evaluateFree, freeOn }
+import "polynomialideal.jhp" { RelationIdeal }
+import "relations.jhp" { EdgeAugmentation, edgeAlgebra, evaluateEdge, rebracketEdge }
+
+// [y] - [x] has faces y - x and 0 when εx = εy.
+pub def relationSpan[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(freeOn(K, A)), y: fst(freeOn(K, A)))
+    -> fst(edgeAlgebra(K, A)) {
+    let j = bracket(K, freeOn(K, A))
+    difference(additive(fst(algRing(K, edgeAlgebra(K, A)))), j(x), j(y))
+}
+
+pub opaque relationSpanFaces[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(freeOn(K, A)), y: fst(freeOn(K, A)),
+    e: Path(fst(A), fst(fst(evaluateFree(K, A)))(x), fst(fst(evaluateFree(K, A)))(y))) -> {
+    let P = freeOn(K, A)
+    let B = fst(algRing(K, P))
+    let z = relationSpan(K, A, x, y)
+    Sigma(a: Path(fst(P), fst(fst(evaluateEdge(K, A)))(z), difference(additive(B), x, y)),
+        Path(fst(P), fst(fst(rebracketEdge(K, A)))(z), ringZero(B)))
+} {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let B = algRing(K, P)
+    let D = algRing(K, Q)
+    let G = additive(fst(B))
+    let j = bracket(K, P)
+    let k = bracket(K, A)
+    let d = fn (f: AlgMap(K, Q, P)) => mapDifference[fst(Q), fst(P)](additive(fst(D)), G,
+        addHom[fst(Q), fst(P)](D, B, fst(f)), j(x), j(y))
+    let a = fst(fst(evaluateFree(K, A)))(x);
+    (d(evaluateEdge(K, A)), concat(d(rebracketEdge(K, A)), ringZero(fst(B)),
+        concat(path i => difference(G, k(a), k(e(~i))), ringZero(fst(B)), invMul(G, k(a)))))
+}
+
+// A relation r ∈ J has an explicit lift with faces r and 0.
+pub def relationLift[R: Type](K: CommRing(R), A: RAlgebra(K), r: RelationIdeal(K, A)) -> fst(edgeAlgebra(K, A)) {
+    relationSpan(K, A, ringZero(fst(algRing(K, freeOn(K, A)))), fst(r))
+}
+
+pub opaque relationLiftFaces[R: Type](K: CommRing(R), A: RAlgebra(K), r: RelationIdeal(K, A)) -> {
+    let P = freeOn(K, A)
+    let w = relationLift(K, A, r)
+    Sigma(a: Path(fst(P), fst(fst(evaluateEdge(K, A)))(w), fst(r)),
+        Path(fst(P), fst(fst(rebracketEdge(K, A)))(w), ringZero(fst(algRing(K, P)))))
+} {
+    let P = freeOn(K, A)
+    let B = algRing(K, P)
+    let z = ringZero(fst(B))
+    let p = fst(evaluateFree(K, A))
+    let e = concat(mapZero[fst(P), fst(A)](B, algRing(K, A), p), fst(p)(fst(r)), sym(snd(r)))
+    let t = relationSpanFaces(K, A, z, fst(r), e);
+    (concat(fst(t), fst(r), differenceFromZero(additive(fst(B)), z, fst(r), refl)), snd(t))
+}
+
+pub opaque relationLiftZero[R: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), r: RelationIdeal(K, A))
+    -> Path(fst(A), fst(fst(u))(relationLift(K, A, r)), ringZero(fst(algRing(K, A)))) {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let C = algRing(K, A)
+    let B = algRing(K, P)
+    let D = algRing(K, Q)
+    let j = bracket(K, P)
+    let z = ringZero(fst(B))
+    let k = ringZero(fst(C))
+    let G = additive(fst(C))
+    let a = concat(aug(z), k, mapZero[fst(P), fst(A)](B, C, fst(evaluateFree(K, A))))
+    let b = concat(aug(fst(r)), k, snd(r))
+    let e = mapDifference[fst(Q), fst(A)](additive(fst(D)), G, addHom[fst(Q), fst(A)](D, C, fst(u)), j(z), j(fst(r)))
+    concat(e, k, concat(path i => difference(G, a(i), b(i)), k, invMul(G, k)))
+}

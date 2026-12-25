@@ -1,0 +1,69 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing, ringZero }
+import "../algebra/ringhom.jhp" { RingHom, mapZero }
+import "../algebra/splitkernel.jhp" { ignoreSummand }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../differential/point.jhp" { PointIdeal }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { RAlgebra, algBase, algRing, freeOn }
+import "../resolution/augmentation.jhp" { polynomialAugment }
+import "../simplicial/loops.jhp" { ModuleLoops, OnLoops, moduleLoopClass }
+import "../simplicial/parallel.jhp" { parallelLoop }
+import "complex.jhp" { CotangentH, CotangentLevels, cotangentDiagram, cotangentHModule }
+import "faces.jhp" { constantEnds }
+import "relations.jhp" { CotangentRelations, EdgeForms, edgeFormsModule, edgeSymbol }
+
+def one : Nat { suc(zero) }
+
+pub def scalarEdge[R: Type](K: CommRing(R), A: RAlgebra(K), r: R) -> CotangentLevels(K, A, suc(zero)) {
+    edgeSymbol(K, A, polynomialAugment(K, A, one), fst(algBase(K, freeOn(K, A)))(r))
+}
+
+// For r in ker(p), d[r] - d[0] is a loop. Here [0] is a polynomial
+// variable too. No section of p is needed to form this cycle.
+pub def conormalCycle[R: Type](K: CommRing(R), A: RAlgebra(K),
+    r: PointIdeal[fst(A), R](algRing(K, A), K, algBase(K, A)))
+    -> ModuleLoops[fst(A), CotangentLevels(K, A)](algRing(K, A), cotangentDiagram(K, A)) {
+    let C = algRing(K, A)
+    let X = CotangentLevels(K, A)
+    let S = cotangentDiagram(K, A)
+    let z = ringZero(fst(K))
+    let y = ringZero(fst(C))
+    let a = scalarEdge(K, A, z)
+    let b = scalarEdge(K, A, fst(r))
+    let p = constantEnds(K, A, z, y, mapZero[R, fst(A)](K, C, algBase(K, A)))
+    let q = constantEnds(K, A, fst(r), y, snd(r))
+    parallelLoop[fst(A), X](C, S, a, b, fst(p)(i1), snd(p)(i1), p, q)
+}
+
+pub def conormalSymbol[R: Type](K: CommRing(R), A: RAlgebra(K),
+    r: PointIdeal[fst(A), R](algRing(K, A), K, algBase(K, A))) -> CotangentH(K, A, suc(zero)) {
+    moduleLoopClass[fst(A), CotangentLevels(K, A)](algRing(K, A), cotangentDiagram(K, A), conormalCycle(K, A, r))
+}
+
+// The presentation sets d[h(0)] = d[0] to zero, so d[r] and
+// d[r] - d[0] give the same element of H₁.
+pub opaque conormalSymbolBeta[R: Type](K: CommRing(R), A: RAlgebra(K), h: RingHom(fst(A), R, algRing(K, A), K)) -> {
+    let C = algRing(K, A)
+    let u = polynomialAugment(K, A, one)
+    let H = CotangentH(K, A, one)
+    let U = cotangentHModule(K, A, one);
+    (q: LinearMap[fst(A), EdgeForms(K, A, u), H](C, edgeFormsModule(K, A, u), U)) ->
+        OnLoops[fst(A), CotangentLevels(K, A)](C, cotangentDiagram(K, A), q) ->
+        CotangentRelations(K, A, u, h, H, U, q) -> (r: PointIdeal[fst(A), R](C, K, algBase(K, A))) ->
+            Path(H, conormalSymbol(K, A, r), fst(fst(q))(scalarEdge(K, A, fst(r))))
+} {
+    let C = algRing(K, A)
+    let X = CotangentLevels(K, A)
+    let G = fst(fst(fst(cotangentDiagram(K, A))(one)))
+    let H = CotangentH(K, A, one)
+    let L = fst(fst(cotangentHModule(K, A, one)))
+    let e = scalarEdge(K, A)
+    fn q => fn beta => fn law => fn r => {
+        let p = concat(path i => fst(fst(q))(e(mapZero[fst(A), R](C, K, h, ~i))), unit(L),
+            snd(law)(ringZero(fst(C))))
+        concat(sym(beta(conormalCycle(K, A, r))), fst(fst(q))(e(fst(r))),
+            ignoreSummand[X(one), H](G, L, fst(q), e(ringZero(fst(K))), e(fst(r)), p))
+    }
+}

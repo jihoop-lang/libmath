@@ -1,0 +1,56 @@
+import "../algebra/linear.jhp" { idLinear, zeroLinear }
+import "../algebra/module.jhp" { restrictScalars }
+import "../algebra/overtriangle.jhp" { composeSemilinear, overTriangle }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom, idRingHom }
+import "../cotangent/ordinary.jhp" { AlgForms, algFormsModule }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, degenerateOp, finalOp, initialFaceOp }
+import "../differential/point.jhp" { IsAugmentation }
+import "../differential/polybasis.jhp" { polyKahlerBasis }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../resolution/action.jhp" { polynomialLevel }
+import "../resolution/algebra.jhp" { RAlgebra, algBase, algRing, freeOn }
+import "../resolution/diagonal.jhp" { freeAlgebraDiagram }
+import "../resolution/diagram.jhp" { AlgFamily }
+import "../simplicial/module.jhp" { moduleEdgeRetract }
+import "../simplicial/scalars.jhp" { simplicialScalars }
+import "edgesection.jhp" { FormEdgeSection }
+import "oneform.jhp" { pullOneForm }
+import "scalaredge.jhp" { scalarFormEnds, scalarOneForm }
+
+def one : Nat { suc(zero) }
+
+// Extend d[a] ↦ d[c(h(a))] linearly over P₀ via s₀ : P₀ → P₁.
+// Both faces retract s₀, so their composites with this lift are
+// P₀-linear and can be checked just on the d[a].
+pub opaque polynomialFormSection[R: Type](K: CommRing(R), A: RAlgebra(K),
+    h: RingHom(fst(A), R, algRing(K, A), K), split: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)))
+    -> FormEdgeSection(K, polynomialLevel(K, A), freeAlgebraDiagram(K, A)) {
+    let F = polynomialLevel(K, A)
+    let S = freeAlgebraDiagram(K, A)
+    let P = freeOn(K, A)
+    let Q = freeOn(K, P)
+    let C = algRing(K, P)
+    let D = algRing(K, Q)
+    let X = AlgForms(K, P)
+    let Y = AlgForms(K, Q)
+    let U = algFormsModule(K, P)
+    let V = algFormsModule(K, Q)
+    let s = fst(S)(zero, one, degenerateOp(one))
+    let d = fst(S)(one, zero)
+    let W = restrictScalars[fst(P), fst(Q), Y](C, D, fst(s), V)
+    let t = polyKahlerBasis[R, Y](K, fst(A), W)
+    let l = fst(fst(snd(t)))(fn a => scalarOneForm(K, A, fst(h)(a)))
+    let r = moduleEdgeRetract[R, AlgFamily(K, F)](K, simplicialScalars(K, F, S))
+    let f = fn (i: SimplexOp(one, zero)) =>
+        composeSemilinear[fst(P), fst(Q), fst(P), X, Y, X](C, D, C, fst(s), fst(d(i)), idRingHom(C),
+            r(i), U, V, U, l, pullOneForm(K, Q, P, d(i)))
+    let v = polyKahlerBasis[R, X](K, fst(A), U)
+    let ext = biInjective(fst(v), snd(v))
+    let ends = fn (a: fst(A)) => scalarFormEnds(K, A, fst(h)(a), a, split(a))
+    let left = ext(f(initialFaceOp), zeroLinear[fst(P), X, X](C, U, U), path i => fn a => fst(ends(a))(i))
+    let right = ext(f(finalOp(zero)), idLinear[fst(P), X](C, U), path i => fn a => snd(ends(a))(i))
+    let g = overTriangle[R, fst(P), fst(Q), X, Y](K, C, D, algBase(K, P), fst(s), algBase(K, Q), snd(s), U, V, l);
+    ((g, (fn x => path i => fst(fst(left(i)))(x), fn x => path i => fst(fst(right(i)))(x))), snd(l))
+}

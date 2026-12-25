@@ -1,0 +1,69 @@
+import "../algebra/grouphom.jhp" { composeHom, idHom }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derham/generators.jhp" { formsHomExt }
+import "../foundations/cubical.jhp" { concat }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing }
+import "pull.jhp" {
+    AlgebraForms, algebraFormsModule, algebraWedgeD, pullAlgebraForms, pullForm, pullFormWedge, pullFormZero
+}
+
+// State both laws pointwise in the algebra maps. This is the form
+// supplied by a simplicial algebra and by a splitting of its faces.
+pub opaque pullFormId[R: Type](K: CommRing(R), A: RAlgebra(K), f: AlgMap(K, A, A),
+    e: (a: fst(A)) -> Path(fst(A), fst(fst(f))(a), a), p: Nat)
+    -> (x: AlgebraForms(K, A, p)) -> Path(AlgebraForms(K, A, p), pullForm(K, A, A, f, p, x), x) {
+    let X = AlgebraForms(K, A)
+    match p {
+        zero => fn x => concat(pullFormZero(K, A, A, f, x), x, e(x))
+        suc(n) with (ih) => {
+            let k = suc(n)
+            let G = fst(algebraFormsModule(K, A, k))
+            formsHomExt[R, fst(A), X(k)](K, algRing(K, A), algBase(K, A), G, n,
+                fst(pullAlgebraForms(K, A, A, f, k)), idHom[X(k)](fst(G)), fn a => fn x =>
+                    path i => hcomp(X(k), algebraWedgeD(K, A, n, e(a, i), ih(x, i)), j => {
+                        i = i0 => pullFormWedge(K, A, A, f, n, a, x, ~j)
+                        i = i1 => algebraWedgeD(K, A, n, a, x)
+                    }))
+        }
+    }
+}
+
+pub opaque pullFormCompose[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), C: RAlgebra(K),
+    f: AlgMap(K, A, B), g: AlgMap(K, B, C), h: AlgMap(K, A, C),
+    e: (a: fst(A)) -> Path(fst(C), fst(fst(g))(fst(fst(f))(a)), fst(fst(h))(a)), p: Nat)
+    -> (x: AlgebraForms(K, A, p)) -> Path(AlgebraForms(K, C, p),
+        pullForm(K, B, C, g, p, pullForm(K, A, B, f, p, x)), pullForm(K, A, C, h, p, x)) {
+    let X = AlgebraForms(K, A)
+    let Y = AlgebraForms(K, B)
+    let Z = AlgebraForms(K, C)
+    let v = pullForm(K, B, C, g)
+    match p {
+        zero => fn a => path i => hcomp(fst(C), e(a, i), j => {
+            i = i0 => concat(path t => v(zero, pullFormZero(K, A, B, f, a, t)),
+                fst(fst(g))(fst(fst(f))(a)), pullFormZero(K, B, C, g, fst(fst(f))(a)))(~j)
+            i = i1 => pullFormZero(K, A, C, h, a, ~j)
+        })
+        suc(n) with (ih) => {
+            let k = suc(n)
+            let G = fst(algebraFormsModule(K, C, k))
+            let u = composeHom[X(k), Y(k), Z(k)](fst(fst(algebraFormsModule(K, A, k))),
+                fst(fst(algebraFormsModule(K, B, k))), fst(G), fst(pullAlgebraForms(K, A, B, f, k)),
+                fst(pullAlgebraForms(K, B, C, g, k)))
+            formsHomExt[R, fst(A), Z(k)](K, algRing(K, A), algBase(K, A), G, n, u,
+                fst(pullAlgebraForms(K, A, C, h, k)), fn a => fn x => {
+                    let b = fst(fst(f))(a)
+                    let y = pullForm(K, A, B, f, n, x)
+                    let t = pullForm(K, A, B, f, k, algebraWedgeD(K, A, n, a, x))
+                    let z = algebraWedgeD(K, B, n, b, y)
+                    path i => hcomp(Z(k), algebraWedgeD(K, C, n, e(a, i), ih(x, i)), j => {
+                        i = i0 => concat[Z(k), v(k, t), v(k, z)](
+                            path l => v(k, pullFormWedge(K, A, B, f, n, a, x, l)),
+                            algebraWedgeD(K, C, n, fst(fst(g))(b), v(n, y)),
+                            pullFormWedge(K, B, C, g, n, b, y))(~j)
+                        i = i1 => pullFormWedge(K, A, C, h, n, a, x, ~j)
+                    })
+                })
+        }
+    }
+}

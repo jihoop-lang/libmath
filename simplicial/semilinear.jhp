@@ -1,0 +1,80 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { restrictScalars }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../algebra/semilinear.jhp" { LinearOver, intoSubmoduleOver }
+import "../algebra/submodule.jhp" { submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, faceOp, finalOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "chain.jhp" { ModuleChain }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" {
+    NormalTerms, ZeroFaces, normalExt, normalModule, normalizeModule, zeroFacesSubmodule
+}
+
+pub def SimplicialModuleMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K), S: SimplicialModule(C, X), T: SimplicialModule(K, Y)) -> Type {
+    let a = moduleAct[A, X](C, S)
+    let b = moduleAct[B, Y](K, T)
+    Sigma(f: (n: Nat) -> LinearOver[A, B, X(n), Y(n)](C, K, p, fst(S)(n), fst(T)(n)),
+        (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (x: X(n)) ->
+            Path(Y(m), fst(fst(f(m)))(a(n, m, r, x)), b(n, m, r, fst(fst(f(n)))(x))))
+}
+
+pub def ChainMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    D: ModuleChain(C, X), E: ModuleChain(K, Y)) -> Type {
+    let d = fst(snd(D))
+    let e = fst(snd(E))
+    Sigma(f: (n: Nat) -> LinearOver[A, B, X(n), Y(n)](C, K, p, fst(D)(n), fst(E)(n)),
+        (n: Nat) -> (x: X(suc(n))) -> Path(Y(n),
+            fst(fst(f(n)))(fst(fst(d(n)))(x)), fst(fst(e(n)))(fst(fst(f(suc(n))))(x))))
+}
+
+pub def normalMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K), S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y), f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T), n: Nat)
+    -> LinearOver[A, B, NormalTerms[A, X](C, S, n), NormalTerms[B, Y](K, T, n)](
+        C, K, p, normalModule[A, X](C, S, n), normalModule[B, Y](K, T, n)) {
+    let V = fst(S)
+    let W = fst(T)
+    let h = fst(f)
+    match n {
+        zero => h(zero)
+        suc(k) => {
+            let m = suc(k)
+            let N = NormalTerms[A, X](C, S, m)
+            let U = normalModule[A, X](C, S, m)
+            let i = submoduleInclusion[A, X(m)](C, V(m), ZeroFaces[A, X](C, S, k), zeroFacesSubmodule[A, X](C, S, k))
+            let g = composeLinear[A, N, X(m), Y(m)](C, U, V(m),
+                restrictScalars[A, B, Y(m)](C, K, p, W(m)), i, h(m))
+            let z = unit(fst(fst(W(k))))
+            let u = homUnit[X(k), Y(k)](fst(fst(V(k))), fst(fst(W(k))), fst(h(k)))
+            intoSubmoduleOver[A, B, N, Y(m)](C, K, p, U, W(m), ZeroFaces[B, Y](K, T, k),
+                zeroFacesSubmodule[B, Y](K, T, k), g, fn x => fn j =>
+                    concat(sym(snd(f)(m, k, faceOp(k, j), fst(x))), z,
+                        concat(path t => fst(fst(h(k)))(snd(x)(j, t)), z, u)))
+        }
+    }
+}
+
+pub def normalizeMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K), S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y), f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T))
+    -> ChainMapOver[A, B, NormalTerms[A, X](C, S), NormalTerms[B, Y](K, T)](
+        C, K, p, normalizeModule[A, X](C, S), normalizeModule[B, Y](K, T)) {
+    let h = normalMapOver[A, B, X, Y](C, K, p, S, T, f)
+    let d = fst(snd(normalizeModule[A, X](C, S)))
+    let e = fst(snd(normalizeModule[B, Y](K, T)));
+    (h, fn n => match n {
+        zero => fn x => snd(f)(suc(zero), zero, finalOp(zero), fst(x))
+        suc(k) => fn x => {
+            let m = suc(k)
+            normalExt[B, Y](K, T, k, fst(fst(h(m)))(fst(fst(d(m)))(x)), fst(fst(e(m)))(fst(fst(h(suc(m))))(x)),
+                snd(f)(suc(m), m, finalOp(m), fst(x)))
+        }
+    })
+}

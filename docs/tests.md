@@ -39,6 +39,30 @@ the glued scheme, local frames, coordinate recovery and the formulas
 for all twists. Its combined limit is `--cubical-total 64000000` with
 the same 30-second timeout.
 
+The [cotangent complex](cotangent.md) has separate checks for normalized
+chains, degree zero and polynomial algebras. The [split quotient
+comparison](../tests/cotangentone.jhp) and [dual-number
+calculation](../tests/cotangentdual.jhp) each use `--cubical-total 32000000`.
+Run `jbuild test imports/cotangentone imports/cotangentdual` to check them.
+
+The [derived Hodge calculations](hodge.md) combine the polynomial
+resolution with differential forms. The [affine line](../tests/hodgeline.jhp)
+distinguishes exact and nonexact forms, and the [split quotient](../tests/hodgesecond.jhp)
+detects a nonzero conormal class over $\mathbf F_2$. The third page uses
+three successive homology quotients. The larger cases have individual
+limits in [the plan](../tests/imports.jtest).
+
+| Case | Work per declaration | Total work | Timeout |
+| --- | ---: | ---: | ---: |
+| `imports/hodgeline` | 16,000,000 | 150,000,000 | 90 s |
+| `imports/hodgesecond` | 40,000,000 | 280,000,000 | 120 s |
+| `imports/hodgetransgression` | 235,000,000 | 510,000,000 | 240 s |
+| `imports/hodgecollapse` | 180,000,000 | 380,000,000 | 180 s |
+
+The individual library modules retain the default limits. To compare
+a nonzero second differential with the calculation for split quotients,
+run `jbuild test imports/second imports/hodgetransgression`.
+
 ## Generated proofs and cross-compilation
 
 Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the

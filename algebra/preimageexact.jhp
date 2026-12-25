@@ -1,0 +1,62 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { inc, truncIsProp, truncRec }
+import "group.jhp" { groupSet, unit }
+import "image.jhp" { InImage }
+import "linear.jhp" { composeLinear }
+import "module.jhp" { LinearMap, Module }
+import "quotmodule.jhp" { Submodule }
+import "rightexact.jhp" { RightExact }
+import "ring.jhp" { CommRing }
+import "subgroup.jhp" { Subtype }
+import "submodule.jhp" { intoSubmodule, submoduleInclusion, submoduleOn }
+
+pub def submoduleMap[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C),
+    P: M -> Type, S: Submodule[A, M](C, V, P), Q: N -> Type, T: Submodule[A, N](C, W, Q),
+    g: LinearMap[A, M, N](C, V, W), to: (x: M) -> P(x) -> Q(fst(fst(g))(x)))
+    -> LinearMap[A, Subtype(M, P), Subtype(N, Q)](C, submoduleOn[A, M](C, V, P, S), submoduleOn[A, N](C, W, Q, T)) {
+    let D = Subtype(M, P)
+    let B = submoduleOn[A, M](C, V, P, S)
+    intoSubmodule[A, D, N](C, B, W, Q, T, composeLinear[A, D, M, N](C, B, V, W,
+        submoduleInclusion[A, M](C, V, P, S), g), fn x => to(fst(x), snd(x)))
+}
+
+// Given L → M → N → 0 and a submodule Q of N, restrict to Q and
+// its preimage P. Representatives are needed only under truncation.
+pub opaque preimageRightExact[A: Type, L: Type, M: Type, N: Type](C: CommRing(A),
+    U: Module(A, L, C), V: Module(A, M, C), W: Module(A, N, C),
+    P: M -> Type, S: Submodule[A, M](C, V, P), Q: N -> Type, T: Submodule[A, N](C, W, Q),
+    f: LinearMap[A, L, Subtype(M, P)](C, U, submoduleOn[A, M](C, V, P, S)), g: LinearMap[A, M, N](C, V, W),
+    to: (x: M) -> P(x) -> Q(fst(fst(g))(x)), back: (x: M) -> Q(fst(fst(g))(x)) -> P(x),
+    exact: RightExact[A, L, M, N](C, U, V, W, composeLinear[A, L, Subtype(M, P), M](C, U,
+        submoduleOn[A, M](C, V, P, S), V, f, submoduleInclusion[A, M](C, V, P, S)), g))
+    -> RightExact[A, L, Subtype(M, P), Subtype(N, Q)](C, U, submoduleOn[A, M](C, V, P, S),
+        submoduleOn[A, N](C, W, Q, T), f, submoduleMap[A, M, N](C, V, W, P, S, Q, T, g, to)) {
+    let D = Subtype(M, P)
+    let E = Subtype(N, Q)
+    let G = fst(fst(submoduleOn[A, N](C, W, Q, T)))
+    let z = unit(G)
+    let u = fst(fst(f))
+    let a = fn (l: L) => fst(u(l))
+    let b = fst(fst(g))
+    let v = fst(fst(submoduleMap[A, M, N](C, V, W, P, S, Q, T, g, to)))
+    let ext = subtypePath[N](Q, fst(fst(T)));
+    (fn y => truncRec[FiberOf(M, N, b, fst(y)), InImage[D, E](v, y)](fn w => {
+        let x: D = (fst(w), back(fst(w), transport(path i => Q(snd(w)(~i)), snd(y))))
+        inc(FiberOf(D, E, v, y), (x, ext(v(x), y, snd(w))))
+    }, truncIsProp(FiberOf(D, E, v, y)), fst(exact)(fst(y))),
+    fn x => {
+        let k = snd(exact)(fst(x))
+        let F = FiberOf(L, D, u, x)
+        let K = Path(E, v(x), z)
+        let H = InImage[L, D](u, x)
+        let get = fn (p: K) => truncRec[FiberOf(L, M, a, fst(x)), H](
+            fn w => inc(F, (fst(w), subtypePath[M](P, fst(fst(S)), u(fst(w)), x, snd(w)))),
+            truncIsProp(F), fst(k)(path i => fst(p(i))))
+        let put = truncRec[F, K](fn w => ext(v(x), z,
+            fst(fst(snd(k)))(inc(FiberOf(L, M, a, fst(x)), (fst(w), path i => fst(snd(w)(i)))))),
+            groupSet(G, v(x), z))
+        equiv[K, H](get, put, fn p => groupSet(G, v(x), z, put(get(p)), p), fn h => truncIsProp(F, get(put(h)), h))
+    })
+}

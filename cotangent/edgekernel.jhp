@@ -1,0 +1,78 @@
+import "../algebra/group.jhp" { mul }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/linearkernel.jhp" { LinearKernel, linearKernelModule }
+import "../algebra/linearrelations.jhp" { PresentedBy }
+import "../algebra/linearsum.jhp" { sumLinear }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/moduleiso.jhp" { ModuleIso }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { finalOp, initialFaceOp }
+import "../resolution/algebra.jhp" { RAlgebra, algRing, bracket, evaluateFree, freeOn }
+import "../resolution/augmentation.jhp" { polynomialAugment }
+import "../simplicial/edgecokernel.jhp" { TriangleRelations }
+import "../simplicial/firstkernel.jhp" { firstKernel }
+import "../simplicial/generatorfaces.jhp" { triangleFromGenerators, triangleOnGenerators }
+import "../simplicial/loops.jhp" { ModuleLoops, moduleLoopClass }
+import "basis.jhp" { formBasis, formBasisExt }
+import "complex.jhp" { CotangentH, CotangentLevels, cotangentDiagram, cotangentGenerator, cotangentHModule }
+import "faces.jhp" { formBracketEnds, standardTriangle }
+import "relations.jhp" { CotangentTriangles, edgeAlgebra, edgeSymbol, evaluateEdge, rebracketEdge }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+// It suffices to present the triangles on the polynomial basis and
+// to check d q(d[x]) = dx − d[εx] there. The conclusion is about the
+// homology of the full simplicial cotangent complex.
+pub opaque cotangentEdgeKernel[R: Type, J: Type](K: CommRing(R), A: RAlgebra(K),
+    T: Module(fst(A), J, algRing(K, A)), q: LinearMap[fst(A), CotangentLevels(K, A, one), J](
+        algRing(K, A), fst(cotangentDiagram(K, A))(one), T),
+    d: LinearMap[fst(A), J, CotangentLevels(K, A, zero)](algRing(K, A), T, fst(cotangentDiagram(K, A))(zero)),
+    p: PresentedBy[fst(A), CotangentLevels(K, A, one), J](algRing(K, A), fst(cotangentDiagram(K, A))(one), T,
+        CotangentTriangles(K, A, polynomialAugment(K, A, one)), q),
+    diff: (x: fst(freeOn(K, A))) -> {
+        let v = cotangentGenerator(K, A, zero)
+        let w = edgeSymbol(K, A, polynomialAugment(K, A, one), x)
+        let G = fst(fst(fst(cotangentDiagram(K, A))(zero)))
+        Path(CotangentLevels(K, A, zero), mul(G, v(bracket(K, A, fst(fst(evaluateFree(K, A)))(x))),
+            fst(fst(d))(fst(fst(q))(w))), v(x))
+    }) -> {
+    let C = algRing(K, A)
+    let X = CotangentLevels(K, A)
+    let S = cotangentDiagram(K, A)
+    let V = fst(S)(zero)
+    let L = LinearKernel[fst(A), J, X(zero)](C, T, V, d)
+    Sigma(e: ModuleIso[fst(A), CotangentH(K, A, one), L](C, cotangentHModule(K, A, one),
+        linearKernelModule[fst(A), J, X(zero)](C, T, V, d)),
+        (z: ModuleLoops[fst(A), X](C, S)) ->
+            Path(J, fst(fst(fst(fst(e)))(moduleLoopClass[fst(A), X](C, S, z))), fst(fst(q))(fst(fst(z)))))
+} {
+    let C = algRing(K, A)
+    let X = CotangentLevels(K, A)
+    let S = cotangentDiagram(K, A)
+    let V = fst(S)(zero)
+    let U = fst(S)(one)
+    let u = polynomialAugment(K, A)
+    let Q = edgeAlgebra(K, A)
+    let g = edgeSymbol(K, A, u(one))
+    let w = formBasis(K, A, fst(Q), u(two))
+    let a = cotangentGenerator(K, A, one)
+    let b = fn (x: fst(Q)) => g(fst(fst(evaluateEdge(K, A)))(x))
+    let c = fn (x: fst(Q)) => g(fst(fst(rebracketEdge(K, A)))(x))
+    let h = standardTriangle(K, A)
+    let pres: PresentedBy[fst(A), X(one), J](C, U, T, TriangleRelations[fst(A), X](C, S), q) =
+        (triangleFromGenerators[fst(A), X, fst(Q), J](C, S, w, fn M => fn W => fn f => fn l => fn e => fn x =>
+            path k => fst(fst(formBasisExt[R, M](K, A, fst(Q), u(two), W, f, l, e, k)))(x), a, b, c, h, T, q, fst(p)),
+         fn M => fn W => fn f => fn law => snd(p)(M, W, f,
+            triangleOnGenerators[fst(A), X, fst(Q), M](C, S, w, a, b, c, h, W, f, law)))
+    let r = fst(snd(S))(one, zero)
+    let t = composeLinear[fst(A), X(one), J, X(zero)](C, U, T, V, q, d)
+    let v = sumLinear[fst(A), X(one), X(zero)](C, U, V, r(finalOp(zero)), t)
+    let e = formBasisExt[R, X(zero)](K, A, fst(freeOn(K, A)), u(one), V, v, r(initialFaceOp),
+        fn x => path i => hcomp(X(zero), diff(x, i), j => {
+            i = i0 => mul(fst(fst(V)), snd(formBracketEnds(K, A, x))(~j), fst(fst(t))(g(x)))
+            i = i1 => fst(formBracketEnds(K, A, x))(~j)
+        }))
+    firstKernel[fst(A), X, J](C, S, T, q, d, pres, fn x => path i => fst(fst(e(i)))(x))
+}

@@ -1,0 +1,101 @@
+import "../algebra/group.jhp" { AbelianGroup }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derham/readsymbol.jhp" { readFormSymbol }
+import "../derived/edge.jhp" { constantEdge, edgeRetract }
+import "../derived/simplex.jhp" { SimplexOp, degenerateOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { RAlgebra, algBase, algRing }
+import "../resolution/diagram.jhp" { AlgFamily, Augmentation, SimplicialAlgebra, forgetAlgebra }
+import "../resolution/edges.jhp" { SectionEdges }
+import "../simplicial/module.jhp" { moduleAct, moduleEdgeRetract }
+import "columns.jhp" { HodgeLevels, simplicialForms }
+import "pull.jhp" { AlgebraForms, algebraWedgeD, pullForm, pullFormWedge }
+import "symbols.jhp" { FormFactor, OnForms, SymbolFactor }
+
+def one : Nat { suc(zero) }
+
+pub def EqualFormEdges[R: Type, N: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, F(zero), G, p)) -> Type {
+    let d = fn (r: SimplexOp(one, zero)) => pullForm(K, F(one), F(zero), fst(S)(one, zero, r), p);
+    (x: AlgebraForms(K, F(one), p)) -> Path(N, fst(t)(d(initialFaceOp, x)), fst(t)(d(finalOp(zero), x)))
+}
+
+// Apply the two face equations to a single edge db ∧ y. The two
+// entries are independent and can be varied one at a time.
+opaque symbolEdges[R: Type, N: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, F(zero), G, suc(p)), e: EqualFormEdges[R, N](K, F, S, G, suc(p), t),
+    b: fst(F(one)), y: AlgebraForms(K, F(one), p)) -> {
+    let P = F(zero)
+    let a = fst(S)(one, zero)
+    let w = algebraWedgeD(K, P, p)
+    let z = fn (r: SimplexOp(one, zero)) =>
+        fst(t)(w(fst(fst(a(r)))(b), pullForm(K, F(one), P, a(r), p, y)))
+    Path(N, z(initialFaceOp), z(finalOp(zero)))
+} {
+    let a = fst(S)(one, zero)
+    let x = algebraWedgeD(K, F(one), p, b, y)
+    let h = fn (r: SimplexOp(one, zero)) => pullFormWedge(K, F(one), F(zero), a(r), p, b, y)
+    path i => hcomp(N, e(x, i), j => {
+        i = i0 => fst(t)(h(initialFaceOp, j))
+        i = i1 => fst(t)(h(finalOp(zero), j))
+    })
+}
+
+// Hold b fixed with a degenerate edge. Then y ↦ t(db ∧ y)
+// coequalizes the faces in degree p.
+opaque lowerEqualizes[R: Type, N: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, F(zero), G, suc(p)), e: EqualFormEdges[R, N](K, F, S, G, suc(p), t),
+    b: fst(F(zero))) -> EqualFormEdges[R, N](K, F, S, G, p,
+        readFormSymbol[R, fst(F(zero)), N](K, algRing(K, F(zero)), algBase(K, F(zero)), G, p, t, b)) {
+    let P = F(zero)
+    let T = forgetAlgebra(K, F, S)
+    let c = constantEdge[AlgFamily(K, F)](T, b)
+    let w = algebraWedgeD(K, P, p)
+    let v = fn (r: SimplexOp(one, zero)) => pullForm(K, F(one), P, fst(S)(one, zero, r), p)
+    let h = fn (r: SimplexOp(one, zero)) => edgeRetract[AlgFamily(K, F)](T, r, b)
+    fn y => path i => hcomp(N, symbolEdges[R, N](K, F, S, G, p, t, e, c, y, i), j => {
+        i = i0 => fst(t)(w(h(initialFaceOp, j), v(initialFaceOp, y)))
+        i = i1 => fst(t)(w(h(finalOp(zero), j), v(finalOp(zero), y)))
+    })
+}
+
+// Conversely hold y fixed by degeneracy, and move b to the chosen
+// lift of its image in A. The section s is only a function of sets.
+opaque changeEntry[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s), G: AbelianGroup(N), p: Nat, t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t), b: fst(F(zero)), y: AlgebraForms(K, F(zero), p)) -> {
+    let w = algebraWedgeD(K, F(zero), p)
+    Path(N, fst(t)(w(b, y)), fst(t)(w(s(fst(fst(fst(u)(zero)))(b)), y)))
+} {
+    let X = HodgeLevels(K, F, p)
+    let T = simplicialForms(K, F, S, p)
+    let c = moduleAct[R, X](K, T, zero, one, degenerateOp(one), y)
+    let h = fn (r: SimplexOp(one, zero)) => moduleEdgeRetract[R, X](K, T, r, y)
+    let w = algebraWedgeD(K, F(zero), p)
+    let a = edges(b)
+    path i => hcomp(N, symbolEdges[R, N](K, F, S, G, p, t, e, fst(a), c, i), j => {
+        i = i0 => fst(t)(w(fst(snd(a))(j), h(initialFaceOp, j)))
+        i = i1 => fst(t)(w(snd(snd(a))(j), h(finalOp(zero), j)))
+    })
+}
+
+pub def FormDescent[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), G: AbelianGroup(N), p: Nat) -> Type {
+    (t: OnForms[R, N](K, F(zero), G, p)) -> EqualFormEdges[R, N](K, F, S, G, p, t) ->
+        FormFactor[R, N](K, F(zero), A, fst(u)(zero), G, p, t)
+}
+
+pub opaque descendProducts[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s), G: AbelianGroup(N), p: Nat,
+    ih: FormDescent[R, N](K, A, F, S, u, G, p), t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t)) -> SymbolFactor[R, N](K, F(zero), A, fst(u)(zero), G, p, t) {
+    let P = F(zero)
+    let z = readFormSymbol[R, fst(P), N](K, algRing(K, P), algBase(K, P), G, p, t)
+    let g = fn (a: fst(A)) => ih(z(s(a)), lowerEqualizes[R, N](K, F, S, G, p, t, e, s(a)))
+    let h = fst(fst(fst(u)(zero)));
+    (fn a => fst(g(a)), fn b => fn x => concat(snd(g(h(b)))(x), fst(z(b))(x),
+        sym(changeEntry[R, N](K, A, F, S, u, s, edges, G, p, t, e, b, x))))
+}

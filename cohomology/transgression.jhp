@@ -1,0 +1,85 @@
+import "../algebra/descendhom.jhp" { descendGroupHom }
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { GroupHom, homUnit }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/cubical.jhp" { concat, sym }
+import "complex.jhp" {
+    Cochain, Cocycle, Cohomology, classProjection, cochainD, cochainGroup, cocycleExt, cocycleGroup, cohomologyClass,
+    cohomologyGroup
+}
+import "morphism.jhp" { CochainMap }
+pub import "zigzag.jhp" { CochainCokernel, CochainKernel, Zigzag }
+import "zigzag.jhp" { zigzagGroup }
+import "zigzagend.jhp" { zigzagEnd, zigzagTarget }
+import "zigzagstart.jhp" { zigzagOnto, zigzagSource, zigzagStart }
+import "zigzagzero.jhp" { zigzagZero }
+
+// The degree-two connecting map of 0 → W → Y → X → Q → 0.
+// Descend from all pairs (x,y) with dx = b y, using exactness at
+// the source and the zero-class criterion at the target.
+pub opaque transgression[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    F: Cochain(W), D: Cochain(Y), C: Cochain(X), E: Cochain(Q),
+    j: CochainMap[W, Y](F, D), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    k: CochainKernel[W, Y, X](F, D, C, j, b), c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat) -> {
+    let m = suc(suc(n))
+    let a = fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n))
+    let v = fst(zigzagTarget[W, Y, X](F, D, C, j, b, k, n))
+    Sigma(h: GroupHom(Cohomology[Q](E, n), Cohomology[W](F, m), cohomologyGroup[Q](E, n), cohomologyGroup[W](F, m)),
+        (t: Zigzag[Y, X](D, C, b, n)) -> Path(Cohomology[W](F, m), fst(h)(a(t)), v(t)))
+} {
+    let m = suc(suc(n))
+    descendGroupHom[Zigzag[Y, X](D, C, b, n), Cohomology[Q](E, n), Cohomology[W](F, m)](
+        zigzagGroup[Y, X](D, C, b, n), cohomologyGroup[Q](E, n), cohomologyGroup[W](F, m),
+        zigzagSource[Y, X, Q](D, C, E, b, p, c, n), zigzagOnto[Y, X, Q](D, C, E, b, p, c, n),
+        zigzagTarget[W, Y, X](F, D, C, j, b, k, n), zigzagZero[W, Y, X, Q](F, D, C, E, j, b, p, k, c, n))
+}
+
+// Compute with any lifts. If p x = u, dx = b y and j w = dy,
+// the image of [u] is [w], independently of all witnesses.
+pub opaque transgressClass[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    F: Cochain(W), D: Cochain(Y), C: Cochain(X), E: Cochain(Q),
+    j: CochainMap[W, Y](F, D), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    k: CochainKernel[W, Y, X](F, D, C, j, b), c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat,
+    u: Cocycle[Q](E, n), w: Cocycle[W](F, suc(suc(n))), x: X(n), y: Y(suc(n)),
+    a: Path(Q(n), fst(fst(p)(n))(x), fst(u)), t: Path(X(suc(n)), cochainD[X](C, n, x), fst(fst(b)(suc(n)))(y)),
+    v: Path(Y(suc(suc(n))), fst(fst(j)(suc(suc(n))))(fst(w)), cochainD[Y](D, suc(n), y))) ->
+    Path(Cohomology[W](F, suc(suc(n))),
+        fst(fst(transgression[W, Y, X, Q](F, D, C, E, j, b, p, k, c, n)))(cohomologyClass[Q](E, n, u)),
+        cohomologyClass[W](F, suc(suc(n)), w)) {
+    let m = suc(suc(n))
+    let z: Zigzag[Y, X](D, C, b, n) = ((x, y), t)
+    let h = transgression[W, Y, X, Q](F, D, C, E, j, b, p, k, c, n)
+    let s = fst(zigzagStart[Y, X, Q](D, C, E, b, p, c, n))(z)
+    let d = zigzagEnd[W, Y, X](F, D, C, j, b, k, n)
+    let l = fst(fst(d))(z)
+    let e = fst(k(m))(fst(l), fst(w), concat(snd(d)(z), fst(fst(j)(m))(fst(w)), sym(v)))
+    path i => hcomp(Cohomology[W](F, m), snd(h)(z, i), r => {
+        i = i0 => fst(fst(h))(cohomologyClass[Q](E, n, cocycleExt[Q](E, n, s, u, a, r)))
+        i = i1 => cohomologyClass[W](F, m, cocycleExt[W](F, m, l, w, e, r))
+    })
+}
+
+// A closed lift gives a zigzag with y = 0. This is the vanishing
+// used for the square of the second differential.
+pub opaque transgressClosed[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    F: Cochain(W), D: Cochain(Y), C: Cochain(X), E: Cochain(Q),
+    j: CochainMap[W, Y](F, D), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    k: CochainKernel[W, Y, X](F, D, C, j, b), c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat,
+    u: Cocycle[Q](E, n), x: Cocycle[X](C, n), a: Path(Q(n), fst(fst(p)(n))(fst(x)), fst(u))) -> {
+    let m = suc(suc(n))
+    let h = fst(fst(transgression[W, Y, X, Q](F, D, C, E, j, b, p, k, c, n)))
+    Path(Cohomology[W](F, m), h(cohomologyClass[Q](E, n, u)), unit(cohomologyGroup[W](F, m)))
+} {
+    let r = suc(n)
+    let m = suc(r)
+    let G = cochainGroup[W](F, m)
+    let H = cochainGroup[Y](D)
+    let L = cocycleGroup[W](F, m)
+    let M = cohomologyGroup[W](F, m)
+    let y = unit(H(r))
+    let t = concat(snd(x), fst(fst(b)(r))(y), sym(homUnit[Y(r), X(r)](H(r), cochainGroup[X](C, r), fst(b)(r))))
+    let v = concat(homUnit[W(m), Y(m)](G, H(m), fst(j)(m)), cochainD[Y](D, r, y),
+        sym(homUnit[Y(r), Y(m)](H(r), H(m), fst(snd(D))(r))))
+    concat(transgressClass[W, Y, X, Q](F, D, C, E, j, b, p, k, c, n, u, unit(L), fst(x), y, a, t, v),
+        unit(M), homUnit[Cocycle[W](F, m), Cohomology[W](F, m)](L, M, classProjection[W](F, m)))
+}

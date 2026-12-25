@@ -1,0 +1,98 @@
+import "../algebra/group.jhp" { groupSet, mul }
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, finalOp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/surjection.jhp" { Surjective, bySurjection }
+import "columnmap.jhp" { mapColumnCycles }
+import "first.jhp" { FirstHomology, OnLoops, firstHomologyModule, liftLoops, moduleLoopClass }
+import "homology.jhp" { chainClassOnto }
+import "looplift.jhp" { SectionKernel, loopMapOnto }
+import "loops.jhp" { EdgeSection, ModuleLoops }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" { NormalTerms, normalizeModule }
+import "semilinear.jhp" { SimplicialModuleMapOver }
+import "triangles.jhp" { TriangleLaw, triangleFirst, triangleMiddle }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+// A triangle equation on X passes to Y if every triangle lifts.
+// No choice of a lift or compatibility between lifts is needed.
+pub opaque descendTriangles[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type, M: Type](
+    C: CommRing(A), K: CommRing(B), p: RingHom(A, B, C, K), h: RingHom(B, A, K, C),
+    S: SimplicialModule(C, X), T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    onto: Surjective(X(two), Y(two), fst(fst(fst(f)(two)))), U: Module(A, M, C),
+    q: LinearMap[A, X(one), M](C, fst(S)(one), U),
+    k: LinearMap[B, Y(one), M](K, fst(T)(one), restrictScalars[B, A, M](K, C, h, U)),
+    e: (x: X(one)) -> Path(M, fst(fst(k))(fst(fst(fst(f)(one)))(x)), fst(fst(q))(x)),
+    law: TriangleLaw[A, X, M](C, S, U, q))
+    -> TriangleLaw[B, Y, M](K, T, restrictScalars[B, A, M](K, C, h, U), k) {
+    let G = fst(fst(U))
+    let g = fst(fst(k))
+    let u = moduleAct[A, X](C, S, two, one)
+    let v = moduleAct[B, Y](K, T, two, one)
+    let a = fn (y: Y(two)) => g(v(triangleMiddle, y))
+    let b = fn (y: Y(two)) => mul(G, g(v(finalOp(one), y)), g(v(triangleFirst, y)))
+    bySurjection(fst(fst(fst(f)(two))), onto, fn y => Path(M, a(y), b(y)), fn y => groupSet(G, a(y), b(y)),
+        fn x => {
+            let t = fn (r: SimplexOp(two, one)) =>
+                concat(path i => g(snd(f)(two, one, r, x, ~i)), fst(fst(q))(u(r, x)), e(u(r, x)))
+            path i => hcomp(M, law(x, i), j => {
+                i = i0 => t(triangleMiddle, ~j)
+                i = i1 => mul(G, t(finalOp(one), ~j), t(triangleFirst, ~j))
+            })
+        })
+}
+
+// The source class map is represented on all edges by q. If it
+// factors through f₁, the descended cocycle gives a left inverse.
+// Lifting loops makes this also a right inverse.
+pub opaque firstChangeInvertible[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A), K: CommRing(B), p: RingHom(A, B, C, K), h: RingHom(B, A, K, C),
+    S: SimplicialModule(C, X), T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    l: EdgeSection[A, X](C, S), kernel: SectionKernel[A, B, X, Y](C, K, p, S, T, f, l),
+    edges: Surjective(X(one), Y(one), fst(fst(fst(f)(one)))),
+    triangles: Surjective(X(two), Y(two), fst(fst(fst(f)(two))))) -> {
+    let H = FirstHomology[A, X](C, S)
+    let J = FirstHomology[B, Y](K, T)
+    let U = firstHomologyModule[A, X](C, S)
+    let V = restrictScalars[B, A, H](K, C, h, U)
+    let m = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one)));
+    (q: LinearMap[A, X(one), H](C, fst(S)(one), U)) -> OnLoops[A, X](C, S, q) ->
+        TriangleLaw[A, X, H](C, S, U, q) -> (k: LinearMap[B, Y(one), H](K, fst(T)(one), V)) ->
+        ((x: X(one)) -> Path(H, fst(fst(k))(fst(fst(fst(f)(one)))(x)), fst(fst(q))(x))) ->
+        (a: H -> J) -> ((z: ModuleLoops[A, X](C, S)) ->
+            Path(J, a(moduleLoopClass[A, X](C, S, z)), moduleLoopClass[B, Y](K, T, m(z)))) -> BiInv(H, J, a)
+} {
+    let H = FirstHomology[A, X](C, S)
+    let J = FirstHomology[B, Y](K, T)
+    let U = firstHomologyModule[A, X](C, S)
+    let V = restrictScalars[B, A, H](K, C, h, U)
+    let G = fst(fst(U))
+    let L = fst(fst(firstHomologyModule[B, Y](K, T)))
+    let m = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one)))
+    let s = moduleLoopClass[A, X](C, S)
+    let t = moduleLoopClass[B, Y](K, T)
+    let sx = chainClassOnto[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), one)
+    let sy = chainClassOnto[B, NormalTerms[B, Y](K, T)](K, normalizeModule[B, Y](K, T), one)
+    let sm = loopMapOnto[A, B, X, Y](C, K, p, S, T, f, l, kernel, edges)
+    fn q => fn beta => fn law => fn k => fn e => fn a => fn b => {
+        let r = liftLoops[B, Y, H](K, T, V, k,
+            descendTriangles[A, B, X, Y, H](C, K, p, h, S, T, f, triangles, U, q, k, e, law))
+        let g = fst(fst(fst(r)))
+        let get = fn (z: ModuleLoops[A, X](C, S)) =>
+            concat(snd(r)(m(z)), s(z), concat(e(fst(fst(z))), s(z), beta(z)))
+        let left = bySurjection(s, sx, fn x => Path(H, g(a(x)), x), fn x => groupSet(G, g(a(x)), x),
+            fn z => concat(path i => g(b(z, i)), s(z), get(z)))
+        let right = bySurjection(t, sy, fn y => Path(J, a(g(y)), y), fn y => groupSet(L, a(g(y)), y),
+            bySurjection(m, sm, fn w => Path(J, a(g(t(w))), t(w)), fn w => groupSet(L, a(g(t(w))), t(w)),
+                fn z => concat(path i => a(get(z, i)), t(m(z)), b(z))));
+        ((g, left), (g, right))
+    }
+}

@@ -1,0 +1,91 @@
+import "../algebra/group.jhp" { groupSet }
+import "../algebra/kernelideal.jhp" { kernelElementExt }
+import "../algebra/moduleiso.jhp" { ModuleIso }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "presentation.jhp" {
+    AlgebraPresentation, PresentationMap, presentationClass, presentationCompose, presentationId, presentationProjection
+}
+import "presentationfunctor.jhp" { mapClosedRelation, presentationKernelMap }
+import "presentationhomotopy.jhp" { presentationKernelUnique }
+import "presentationkernel.jhp" {
+    ClosedRelation, PresentationKernel, closedClass, closedClassOnto, presentationKernelExt, presentationKernelModule
+}
+
+pub def pushClosed[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q))
+    -> PresentationKernel(K, A, P) -> PresentationKernel(K, A, Q) {
+    fst(fst(fst(presentationKernelMap(K, A, P, Q, f))))
+}
+
+opaque sameRelation[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    r: ClosedRelation(K, A, P), s: ClosedRelation(K, A, P), e: Path(fst(fst(P)), fst(fst(r)), fst(fst(s))))
+    -> Path(PresentationKernel(K, A, P), closedClass(K, A, P, r), closedClass(K, A, P, s)) {
+    let h = kernelElementExt[fst(fst(P)), fst(A)](algRing(K, fst(P)), algRing(K, A),
+        fst(presentationProjection(K, A, P)), fst(r), fst(s), e)
+    presentationKernelExt(K, A, P, closedClass(K, A, P, r), closedClass(K, A, P, s),
+        path i => presentationClass(K, A, P, h(i)))
+}
+
+pub opaque pushClosedId[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    x: PresentationKernel(K, A, P)) -> Path(PresentationKernel(K, A, P),
+        pushClosed(K, A, P, P, presentationId(K, A, P), x), x) {
+    let H = PresentationKernel(K, A, P)
+    let G = fst(fst(presentationKernelModule(K, A, P)))
+    let f = presentationId(K, A, P)
+    let k = pushClosed(K, A, P, P, f)
+    let q = closedClass(K, A, P)
+    bySurjection[ClosedRelation(K, A, P), H](q, closedClassOnto(K, A, P),
+        fn y => Path(H, k(y), y), fn y => groupSet(G, k(y), y),
+        fn r => concat(snd(presentationKernelMap(K, A, P, P, f))(r), q(r),
+            sameRelation(K, A, P, mapClosedRelation(K, A, P, P, f, r), r, refl)), x)
+}
+
+pub opaque pushClosedCompose[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), T: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q),
+    g: PresentationMap(K, A, Q, T), x: PresentationKernel(K, A, P)) ->
+    Path(PresentationKernel(K, A, T), pushClosed(K, A, Q, T, g, pushClosed(K, A, P, Q, f, x)),
+        pushClosed(K, A, P, T, presentationCompose(K, A, P, Q, T, f, g), x)) {
+    let H = PresentationKernel(K, A, P)
+    let L = PresentationKernel(K, A, T)
+    let G = fst(fst(presentationKernelModule(K, A, T)))
+    let h = presentationCompose(K, A, P, Q, T, f, g)
+    let b = pushClosed(K, A, Q, T, g)
+    let u = fn (y: H) => b(pushClosed(K, A, P, Q, f, y))
+    let v = pushClosed(K, A, P, T, h)
+    bySurjection[ClosedRelation(K, A, P), H](closedClass(K, A, P), closedClassOnto(K, A, P),
+        fn y => Path(L, u(y), v(y)), fn y => groupSet(G, u(y), v(y)), fn r => {
+            let s = mapClosedRelation(K, A, P, Q, f, r)
+            let t = mapClosedRelation(K, A, Q, T, g, s)
+            let w = mapClosedRelation(K, A, P, T, h, r)
+            let p = concat(path i => b(snd(presentationKernelMap(K, A, P, Q, f))(r, i)),
+                closedClass(K, A, T, t), snd(presentationKernelMap(K, A, Q, T, g))(s))
+            path i => hcomp(L, sameRelation(K, A, T, t, w, refl, i), j => {
+                i = i0 => p(~j)
+                i = i1 => snd(presentationKernelMap(K, A, P, T, h))(r, ~j)
+            })
+        }, x)
+}
+
+opaque roundTrip[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), g: PresentationMap(K, A, Q, P),
+    x: PresentationKernel(K, A, P)) -> Path(PresentationKernel(K, A, P),
+        pushClosed(K, A, Q, P, g, pushClosed(K, A, P, Q, f, x)), x) {
+    let h = presentationCompose(K, A, P, Q, P, f, g)
+    let e = presentationId(K, A, P)
+    concat(pushClosedCompose(K, A, P, Q, P, f, g, x), x,
+        concat(presentationKernelUnique(K, A, P, P, h, e, x), x, pushClosedId(K, A, P, x)))
+}
+
+// The two algebra maps do not have to be inverses. Their composites
+// induce the same maps on closed classes as the identities.
+pub def presentationKernelIso[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), g: PresentationMap(K, A, Q, P))
+    -> ModuleIso[fst(A), PresentationKernel(K, A, P), PresentationKernel(K, A, Q)](algRing(K, A),
+        presentationKernelModule(K, A, P), presentationKernelModule(K, A, Q)) {
+    let u = fst(presentationKernelMap(K, A, P, Q, f))
+    let v = fst(presentationKernelMap(K, A, Q, P, g));
+    ((fst(u), (fst(v), (roundTrip(K, A, P, Q, f, g), roundTrip(K, A, Q, P, g, f)))), snd(u))
+}

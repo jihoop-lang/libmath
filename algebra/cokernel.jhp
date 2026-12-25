@@ -41,17 +41,31 @@ pub def IsCokernel[A: Type, L: Type, M: Type, N: Type](C: CommRing(A), U: Module
             ZeroComposite[A, L, M, P](C, U, V, T, f, t) -> IsContr(LinearFactor[A, M, N, P](C, V, W, T, g, t)))
 }
 
-opaque cokernelRoundTrip[A: Type, L: Type, M: Type, N: Type, P: Type](C: CommRing(A), U: Module(A, L, C),
-    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C), f: LinearMap[A, L, M](C, U, V),
-    g: LinearMap[A, M, N](C, V, W), t: LinearMap[A, M, P](C, V, T), u: IsCokernel[A, L, M, N](C, U, V, W, f, g),
+opaque factorRoundTrip[A: Type, M: Type, N: Type, P: Type](C: CommRing(A),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    g: LinearMap[A, M, N](C, V, W), t: LinearMap[A, M, P](C, V, T),
+    u: IsContr(LinearFactor[A, M, N, N](C, V, W, W, g, g)),
     a: LinearFactor[A, M, N, P](C, V, W, T, g, t), b: LinearFactor[A, M, P, N](C, V, T, W, t, g), y: N)
     -> Path(N, fst(fst(fst(b)))(fst(fst(fst(a)))(y)), y) {
     let X = LinearFactor[A, M, N, N](C, V, W, W, g, g)
     let h = composeLinear[A, N, P, N](C, W, T, W, fst(a), fst(b))
-    let p = contrProp[X](snd(u)(N, W, g, fst(u)),
+    let p = contrProp[X](u,
         (h, fn x => concat(path i => fst(fst(fst(b)))(snd(a)(x, i)), fst(fst(g))(x), snd(b)(x))),
         (idLinear[A, N](C, W), fn x => refl))
     path i => fst(fst(fst(p(i))))(y)
+}
+
+// Two quotient maps which factor through each other, with unique
+// self-factorizations, identify their targets on every generator.
+pub def linearFactorsIso[A: Type, M: Type, N: Type, P: Type](C: CommRing(A),
+    V: Module(A, M, C), W: Module(A, N, C), T: Module(A, P, C),
+    g: LinearMap[A, M, N](C, V, W), t: LinearMap[A, M, P](C, V, T),
+    u: IsContr(LinearFactor[A, M, N, N](C, V, W, W, g, g)),
+    v: IsContr(LinearFactor[A, M, P, P](C, V, T, T, t, t)),
+    a: LinearFactor[A, M, N, P](C, V, W, T, g, t), b: LinearFactor[A, M, P, N](C, V, T, W, t, g))
+    -> ModuleIso[A, N, P](C, W, T) {
+    ((fst(fst(a)), (fst(fst(b)), (factorRoundTrip[A, M, N, P](C, V, W, T, g, t, u, a, b),
+        factorRoundTrip[A, M, P, N](C, V, T, W, t, g, v, b, a)))), snd(fst(a)))
 }
 
 // Cokernels are canonically isomorphic as A-modules.
@@ -60,8 +74,6 @@ pub def cokernelIso[A: Type, L: Type, M: Type, N: Type, P: Type](C: CommRing(A),
     g: LinearMap[A, M, N](C, V, W), t: LinearMap[A, M, P](C, V, T),
     u: IsCokernel[A, L, M, N](C, U, V, W, f, g), v: IsCokernel[A, L, M, P](C, U, V, T, f, t))
     -> ModuleIso[A, N, P](C, W, T) {
-    let a = fst(snd(u)(P, T, t, fst(v)))
-    let b = fst(snd(v)(N, W, g, fst(u)));
-    ((fst(fst(a)), (fst(fst(b)), (cokernelRoundTrip[A, L, M, N, P](C, U, V, W, T, f, g, t, u, a, b),
-        cokernelRoundTrip[A, L, M, P, N](C, U, V, T, W, f, t, g, v, b, a)))), snd(fst(a)))
+    linearFactorsIso[A, M, N, P](C, V, W, T, g, t, snd(u)(N, W, g, fst(u)), snd(v)(P, T, t, fst(v)),
+        fst(snd(u)(P, T, t, fst(v))), fst(snd(v)(N, W, g, fst(u))))
 }

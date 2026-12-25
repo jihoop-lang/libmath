@@ -1,0 +1,33 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat }
+import "../derived/simplex.jhp" { simplexCompose, simplexId }
+import "../resolution/algebra.jhp" { RAlgebra }
+import "../resolution/diagram.jhp" { SimplicialAlgebra }
+import "../simplicial/module.jhp" { ModuleAction, ModuleActionLaws, SimplicialModule }
+import "functor.jhp" { pullFormCompose, pullFormId }
+import "pull.jhp" { AlgebraForms, algebraFormsModule, pullAlgebraForms }
+
+// Use Ωᵖ(Fₙ/R) with its R-action. The exterior differential is R-linear
+// and commutes with all faces and degeneracies before normalization.
+pub def HodgeLevels[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), p: Nat, n: Nat) -> Type {
+    AlgebraForms(K, F(n), p)
+}
+
+def formPullbackAction[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F), p: Nat)
+    -> ModuleAction[R, HodgeLevels(K, F, p)](K, fn n => algebraFormsModule(K, F(n), p)) {
+    fn n => fn m => fn r => pullAlgebraForms(K, F(n), F(m), fst(S)(n, m, r), p)
+}
+
+opaque formPullbackLaws[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F), p: Nat)
+    -> ModuleActionLaws[R, HodgeLevels(K, F, p)](K, fn n => algebraFormsModule(K, F(n), p),
+        formPullbackAction(K, F, S, p)) {
+    let a = fst(S);
+    (fn n => pullFormId(K, F(n), a(n, n, simplexId(n)), fst(snd(S))(n), p),
+        fn n => fn m => fn k => fn r => fn s => pullFormCompose(K, F(n), F(m), F(k),
+            a(n, m, r), a(m, k, s), a(n, k, simplexCompose(n, m, k, r, s)), snd(snd(S))(n, m, k, r, s), p))
+}
+
+pub def simplicialForms[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F), p: Nat)
+    -> SimplicialModule(K, HodgeLevels(K, F, p)) {
+    (fn n => algebraFormsModule(K, F(n), p), (formPullbackAction(K, F, S, p), formPullbackLaws(K, F, S, p)))
+}

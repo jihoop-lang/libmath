@@ -1,0 +1,52 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochain.jhp" { Cochain }
+import "../data/nat.jhp" { Nat, suc }
+pub import "bicomplex.jhp" { SimplicialCochain }
+pub import "classes.jhp" { simplicialHomology }
+import "classes.jhp" { simplicialHomologyModule }
+import "homology.jhp" { ChainCycles, chainCycleClass }
+import "induced.jhp" { mapChainCycles }
+import "morphism.jhp" { normalizeMap }
+import "normalized.jhp" { NormalTerms, normalizeModule }
+import "normalrows.jhp" { normalizeCochain, normalizedColumns }
+import "verticalpage.jhp" { verticalStructure }
+
+pub def pageTerms[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat, p: Nat) -> Type {
+    simplicialHomology[A, X(p)](C, fst(B)(p), q)
+}
+
+// Keep the horizontal maps with their square and their values on
+// representatives. Later cohomology calculations need not unfold the
+// proof that the horizontal maps descend through normalization.
+pub opaque pageStructure[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
+    B: SimplicialCochain(C, X), q: Nat) -> {
+    let S = fst(B)
+    let H = pageTerms[A, X](C, B, q)
+    let V = fn (p: Nat) => simplicialHomologyModule[A, X(p)](C, S(p), q)
+    Sigma(d: (p: Nat) -> LinearMap[A, H(p), H(suc(p))](C, V(p), V(suc(p))),
+    Sigma(square: (p: Nat) -> (x: H(p)) ->
+        Path(H(suc(suc(p))), fst(fst(d(suc(p))))(fst(fst(d(p)))(x)), unit(fst(fst(V(suc(suc(p))))))),
+        (p: Nat) -> {
+            let k = suc(p)
+            let M = NormalTerms[A, X(p)](C, S(p))
+            let N = NormalTerms[A, X(k)](C, S(k))
+            let D = normalizeModule[A, X(p)](C, S(p))
+            let E = normalizeModule[A, X(k)](C, S(k))
+            let f = normalizeMap[A, X(p), X(k)](C, S(p), S(k), fst(snd(B))(p));
+            (z: ChainCycles[A, M](C, D, q)) -> Path(H(k),
+                fst(fst(d(p)))(chainCycleClass[A, M](C, D, q, z)),
+                chainCycleClass[A, N](C, E, q, fst(fst(mapChainCycles[A, M, N](C, D, E, f, q)))(z)))
+        }))
+} {
+    verticalStructure[A, normalizedColumns[A, X](C, B)](C, normalizeCochain[A, X](C, B), q)
+}
+
+// First take homology in the simplicial direction. The horizontal
+// maps descend to each row of this page, including the bottom row.
+pub def simplicialPage[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat)
+    -> Cochain(pageTerms[A, X](C, B, q)) {
+    let t = pageStructure[A, X](C, B, q);
+    (fn p => fst(simplicialHomologyModule[A, X(p)](C, fst(B)(p), q)), (fn p => fst(fst(t)(p)), fst(snd(t))))
+}

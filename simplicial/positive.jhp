@@ -1,0 +1,55 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/submodule.jhp" { kernelSubmodule, submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot }
+import "../derived/omission.jhp" { omitFaceOp, omitFinalOp, omitOp, slotLast }
+import "../derived/simplex.jhp" { SimplexOp, finalOp }
+import "../foundations/cubical.jhp" { concat }
+import "homology.jhp" { ChainCycles, chainCyclesModule }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" { NormalTerms, ZeroFaces, normalBoundary, normalModule, normalizeModule, zeroFacesSubmodule }
+
+// The final face of a positive cycle is zero as an element of Xₙ,
+// including when the boundary lands in the unmodified vertex module.
+pub opaque cycleLast[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat) -> {
+    let N = NormalTerms[A, X](C, S);
+    (z: ChainCycles[A, N](C, normalizeModule[A, X](C, S), suc(n))) ->
+        Path(X(n), moduleAct[A, X](C, S, suc(n), n, finalOp(n), fst(fst(z))), unit(fst(fst(fst(S)(n)))))
+} {
+    match n {
+        zero => fn z => snd(z)
+        suc(k) => fn z => path i => fst(snd(z)(i))
+    }
+}
+
+pub opaque cycleFace[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat,
+    z: ChainCycles[A, NormalTerms[A, X](C, S)](C, normalizeModule[A, X](C, S), suc(n)),
+    i: Slot(suc(suc(n))))
+    -> Path(X(n), moduleAct[A, X](C, S, suc(n), n, omitOp(n, i), fst(fst(z))), unit(fst(fst(fst(S)(n))))) {
+    let d = fn (r: SimplexOp(suc(n), n)) => moduleAct[A, X](C, S, suc(n), n, r, fst(fst(z)))
+    let y = unit(fst(fst(fst(S)(n))))
+    slotLast(suc(n), fn j => Path(X(n), d(omitOp(n, j)), y),
+        fn j => concat(path k => d(omitFaceOp(n, j, k)), y, snd(fst(z))(j)),
+        concat(path k => d(omitFinalOp(n, k)), y, cycleLast[A, X](C, S, n, z)), i)
+}
+
+pub def cycleInclusion[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat) -> {
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    LinearMap[A, ChainCycles[A, N](C, D, suc(n)), X(suc(n))](
+        C, chainCyclesModule[A, N](C, D, suc(n)), fst(S)(suc(n)))
+} {
+    let k = suc(n)
+    let N = NormalTerms[A, X](C, S)
+    let D = normalizeModule[A, X](C, S)
+    let U = normalModule[A, X](C, S)
+    let Z = ChainCycles[A, N](C, D, k)
+    let d = normalBoundary[A, X](C, S, n)
+    let i = submoduleInclusion[A, N(k)](C, U(k), fn x => Path(N(n), fst(fst(d))(x), unit(fst(fst(U(n))))),
+        kernelSubmodule[A, N(k), N(n)](C, U(k), U(n), d))
+    composeLinear[A, Z, N(k), X(k)](C, chainCyclesModule[A, N](C, D, k), U(k), fst(S)(k), i,
+        submoduleInclusion[A, X(k)](C, fst(S)(k), ZeroFaces[A, X](C, S, n), zeroFacesSubmodule[A, X](C, S, n)))
+}

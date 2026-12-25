@@ -1,0 +1,45 @@
+import "../algebra/group.jhp" { Group, unit }
+import "../algebra/image.jhp" { InImage }
+import "../algebra/pullbackgroup.jhp" { MatchingPairs, pullbackGroup }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/surjection.jhp" { FiberOf, Injective, Surjective }
+import "cochain.jhp" { Cochain, cochainD, cochainGroup }
+import "morphism.jhp" { CochainMap }
+
+// A four-term exact sequence W → Y → X → Q of cochain complexes
+// will give a map Hⁿ(Q) → Hⁿ⁺²(W). Keep the two ends independent.
+pub def CochainKernel[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type](
+    F: Cochain(W), D: Cochain(Y), C: Cochain(X), j: CochainMap[W, Y](F, D), b: CochainMap[Y, X](D, C)) -> Type {
+    (n: Nat) -> {
+        let i = fst(fst(j)(n))
+        let f = fst(fst(b)(n))
+        let z = unit(cochainGroup[X](C, n))
+        Sigma(inj: Injective(W(n), Y(n), i),
+        Sigma(kill: (w: W(n)) -> Path(X(n), f(i(w)), z),
+            (y: Y(n)) -> Path(X(n), f(y), z) -> FiberOf(W(n), Y(n), i, y)))
+    }
+}
+
+// Surjectivity and membership in the image are both truncated.
+pub def CochainCokernel[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y), C: Cochain(X), E: Cochain(Q), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E)) -> Type {
+    (n: Nat) -> {
+        let f = fst(fst(b)(n))
+        let g = fst(fst(p)(n))
+        Sigma(onto: Surjective(X(n), Q(n), g),
+            (x: X(n)) -> Equiv(Path(Q(n), g(x), unit(cochainGroup[Q](E, n))), InImage[Y(n), X(n)](f, x)))
+    }
+}
+
+// A pair (x,y) with dx = b y. The product group makes addition
+// compute one coordinate at a time without a choice of lift.
+pub def Zigzag[Y: Nat -> Type, X: Nat -> Type](D: Cochain(Y), C: Cochain(X), b: CochainMap[Y, X](D, C), n: Nat)
+    -> Type {
+    MatchingPairs[X(n), Y(suc(n)), X(suc(n))](cochainD[X](C, n), fst(fst(b)(suc(n))))
+}
+
+pub def zigzagGroup[Y: Nat -> Type, X: Nat -> Type](D: Cochain(Y), C: Cochain(X), b: CochainMap[Y, X](D, C), n: Nat)
+    -> Group(Zigzag[Y, X](D, C, b, n)) {
+    pullbackGroup[X(n), Y(suc(n)), X(suc(n))](cochainGroup[X](C, n), cochainGroup[Y](D, suc(n)),
+        cochainGroup[X](C, suc(n)), fst(snd(C))(n), fst(b)(suc(n)))
+}

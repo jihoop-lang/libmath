@@ -1,0 +1,66 @@
+import "@libmath/algebra/moduleiso.jhp" { ModuleIso, composeModuleIso }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cotangent/complex.jhp" { CotangentH, CotangentLevels, cotangentDiagram, cotangentHModule }
+import "@libmath/cotangent/kernelcoefficients.jhp" { kernelAtProjection }
+import "@libmath/cotangent/polynomialcomparison.jhp" { polynomialKernelIso }
+import "@libmath/cotangent/polynomialconormal.jhp" { PolynomialConormal }
+import "@libmath/cotangent/presentationkernel.jhp" { PresentationKernel, presentationKernelModule }
+import "@libmath/cotangent/relationboundary.jhp" {
+    RelationKernel, relationDifferential, relationDifferentialBeta, relationKernelModule
+}
+import "@libmath/cotangent/standardpresentation.jhp" { polynomialPresentation, standardPresentation }
+import "@libmath/cotangent/triangleprojection.jhp" { triangleProjection }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/foundations/cubical.jhp" { concat }
+import "@libmath/resolution/algebra.jhp" { AlgMap, RAlgebra, algRing, polyAlgebra }
+import "@libmath/resolution/augmentation.jhp" { polynomialAugment }
+import "@libmath/resolution/polynomialedges.jhp" { polynomialVertexMap }
+import "@libmath/simplicial/loops.jhp" { ModuleLoops, moduleLoopClass }
+import "cotangentkernel.jhp" { cotangentKernelComparison }
+
+def one : Nat { suc(zero) }
+
+// Replace the tower augmentation by the evaluation map on R[A].
+// The change leaves the coordinate in J/J² unchanged.
+pub opaque standardKernelComparison[R: Type](K: CommRing(R), A: RAlgebra(K)) -> {
+    let C = algRing(K, A)
+    let P = standardPresentation(K, A)
+    let X = CotangentLevels(K, A)
+    let S = cotangentDiagram(K, A)
+    let q = triangleProjection(K, A, polynomialAugment(K, A, one))
+    Sigma(e: ModuleIso[fst(A), CotangentH(K, A, one), PresentationKernel(K, A, P)](C,
+        cotangentHModule(K, A, one), presentationKernelModule(K, A, P)),
+        (z: ModuleLoops[fst(A), X](C, S)) -> Path(PolynomialConormal(K, A),
+            fst(fst(fst(fst(e)))(moduleLoopClass[fst(A), X](C, S, z))), fst(fst(q))(fst(fst(z)))))
+} {
+    let C = algRing(K, A)
+    let P = standardPresentation(K, A)
+    let H = CotangentH(K, A, one)
+    let X = CotangentLevels(K, A)
+    let a = cotangentKernelComparison(K, A)
+    let b = kernelAtProjection(K, A, P, polynomialAugment(K, A, zero),
+        fn x => path i => fst(fst(polynomialVertexMap(K, A, i)))(x), relationDifferential(K, A),
+        relationDifferentialBeta(K, A))
+    let e = composeModuleIso[fst(A), H, RelationKernel(K, A), PresentationKernel(K, A, P)](C,
+        cotangentHModule(K, A, one), relationKernelModule(K, A), presentationKernelModule(K, A, P), fst(a), fst(b));
+    (e, fn z => {
+        let x = moduleLoopClass[fst(A), X](C, cotangentDiagram(K, A), z)
+        let p = snd(a)(z)
+        concat(snd(b)(fst(fst(fst(fst(a))))(x)), p(i1), p)
+    })
+}
+
+// Compute H₁ of the standard cotangent complex using any polynomial
+// presentation with lifts of elements. No freeness of the ideal is assumed.
+pub def polynomialHOne[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type, p: AlgMap(K, polyAlgebra(K, X), A),
+    h: fst(A) -> fst(polyAlgebra(K, X)), e: (a: fst(A)) -> Path(fst(A), fst(fst(p))(h(a)), a)) -> {
+    let Q = polynomialPresentation(K, A, X, p, h, e)
+    ModuleIso[fst(A), CotangentH(K, A, one), PresentationKernel(K, A, Q)](algRing(K, A),
+        cotangentHModule(K, A, one), presentationKernelModule(K, A, Q))
+} {
+    let P = standardPresentation(K, A)
+    let Q = polynomialPresentation(K, A, X, p, h, e)
+    composeModuleIso[fst(A), CotangentH(K, A, one), PresentationKernel(K, A, P), PresentationKernel(K, A, Q)](
+        algRing(K, A), cotangentHModule(K, A, one), presentationKernelModule(K, A, P),
+        presentationKernelModule(K, A, Q), fst(standardKernelComparison(K, A)), polynomialKernelIso(K, A, X, p, h, e))
+}

@@ -1,0 +1,80 @@
+import "../algebra/group.jhp" { mul, mulUnit, unit, unitMul }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, degenerateOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "loops.jhp" { EdgeSection, KillsSection }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "pairing.jhp" { PairingNatural, pairingTriangles }
+import "triangles.jhp" { TriangleLaw }
+
+def one : Nat { suc(zero) }
+
+// A section l of the last face is compatible with vertex scalars
+// when l(b x) = (s₀ b) l(x).
+pub def SectionScalars[A: Type, P: Nat -> Type, X: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, P), T: SimplicialModule(C, X), w: (n: Nat) -> P(n) -> X(n) -> X(n),
+    l: EdgeSection[A, X](C, T)) -> Type {
+    let s = moduleAct[A, P](C, S, zero, one, degenerateOp(one))
+    let f = fst(fst(fst(l)));
+    (a: P(zero)) -> (x: X(zero)) -> Path(X(one), f(w(zero, a, x)), w(one, s(a), f(x)))
+}
+
+// A triangle cocycle killing the section cannot see which endpoint
+// of a coefficient is used. Apply both mixed triangles to l(v) first:
+// q(a l(v)) = 0 forces q(a s₀(v)) = 0 for every a and v.
+pub opaque edgeBalance[A: Type, P: Nat -> Type, X: Nat -> Type, M: Type](C: CommRing(A),
+    S: SimplicialModule(C, P), T: SimplicialModule(C, X), w: (n: Nat) -> P(n) -> X(n) -> X(n),
+    e: PairingNatural[A, P, X](C, S, T, w),
+    pointed: (a: P(one)) -> Path(X(one), w(one, a, unit(fst(fst(fst(T)(one))))), unit(fst(fst(fst(T)(one))))),
+    l: EdgeSection[A, X](C, T), linear: SectionScalars[A, P, X](C, S, T, w, l),
+    V: Module(A, M, C), q: LinearMap[A, X(one), M](C, fst(T)(one), V),
+    law: TriangleLaw[A, X, M](C, T, V, q), kill: KillsSection[A, X, M](C, T, l, V, q),
+    a: P(one), x: X(one)) -> {
+    let d = moduleAct[A, P](C, S)
+    let h = fn (c: P(one)) => fst(fst(q))(w(one, c, x))
+    let k = fn (r: SimplexOp(one, zero)) => h(d(zero, one, degenerateOp(one), d(one, zero, r, a)))
+    Sigma(left: Path(M, h(a), k(initialFaceOp)), Path(M, h(a), k(finalOp(zero))))
+} {
+    let G = fst(fst(V))
+    let m = mul(G)
+    let z = unit(G)
+    let u = fst(fst(q))
+    let h = fn (b: P(one)) => fn (y: X(one)) => u(w(one, b, y))
+    let d = moduleAct[A, P](C, S, one, zero)
+    let s = moduleAct[A, P](C, S, zero, one, degenerateOp(one))
+    let v = moduleAct[A, X](C, T, one, zero)
+    let t = moduleAct[A, X](C, T, zero, one, degenerateOp(one))
+    let i = initialFaceOp
+    let j = finalOp(zero)
+    let f = fst(fst(fst(l)))
+    let r = pairingTriangles[A, P, X, M](C, S, T, w, e, V, q, law, a)
+    let L = fst(fst(fst(T)(one)))
+    let H = fst(fst(fst(T)(zero)))
+    let t0 = homUnit[X(zero), X(one)](H, L, fst(fst(snd(T))(zero, one, degenerateOp(one))))
+    let a0 = concat(path b => u(pointed(a, b)), z, homUnit[X(one), M](L, G, fst(q)))
+    let deg = fn (y: X(zero)) => {
+        let b = fn (c: P(zero)) => concat(path k => u(linear(c, y, ~k)), z, kill(w(zero, c, y)))
+        let p = concat(path k => h(a, t(fst(snd(l))(y, k))), z, concat(path k => h(a, t0(k)), z, a0))
+        let zeroEdge = path k => hcomp(M, m(b(d(j, a), k), p(k)), r1 => {
+            k = i0 => fst(r(f(y)))(~r1)
+            k = i1 => unitMul(G, z, r1)
+        })
+        let w1 = h(a, t(y))
+        path k => hcomp(M, m(h(a, t(snd(snd(l))(y, ~k))), b(d(i, a), ~k)), r1 => {
+            k = i0 => mulUnit(G, w1, r1)
+            k = i1 => concat(sym(snd(r(f(y)))), z, zeroEdge, r1)
+        })
+    }
+    let p = h(s(d(i, a)), x)
+    let b = h(s(d(j, a)), x);
+    (path k => hcomp(M, m(deg(v(j, x), k), p), r1 => {
+        k = i0 => snd(r(x))(~r1)
+        k = i1 => unitMul(G, p, r1)
+    }), path k => hcomp(M, m(b, deg(v(i, x), k)), r1 => {
+        k = i0 => fst(r(x))(~r1)
+        k = i1 => mulUnit(G, b, r1)
+    }))
+}

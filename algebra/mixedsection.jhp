@@ -1,0 +1,53 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/product.jhp" { Prod }
+import "dualextension.jhp" { Dual, dualExtension }
+import "field.jhp" { Nonzero }
+import "group.jhp" { mulUnit, unitMul }
+import "mixeddual.jhp" { FirstOrderPlane, firstOrderPlane, mixedQuotient, planeDirections, withMixed }
+import "ring.jhp" { CommRing, additive, oneTimes, plus, ringOne, ringZero, times, timesZero, zeroTimes }
+import "ringhom.jhp" { RingHom, mapMul, mapZero }
+import "trivialextension.jhp" { splitSquareZero }
+
+// Arbitrary lifts of x and y always have product with xy-coordinate 1.
+pub opaque mixedProductOne[A: Type](C: CommRing(A), u: A, v: A) -> {
+    let z = ringZero(fst(C))
+    let e = ringOne(fst(C))
+    let x = withMixed[A]((z, (e, z)), u)
+    let y = withMixed[A]((z, (z, e)), v)
+    Path(A, snd(snd(times(fst(dualExtension(dualExtension(C))), x, y))), e)
+} {
+    let R = fst(C)
+    let z = ringZero(R)
+    let e = ringOne(R)
+    let p = plus(R)
+    let G = additive(R)
+    let a = concat(path i => p(zeroTimes(R, v, i), oneTimes(R, e, i)), e, unitMul(G, e))
+    let b = concat(path i => p(zeroTimes(R, z, i), timesZero(R, u, i)), z, unitMul(G, z))
+    concat(path i => p(a(i), b(i)), e, mulUnit(G, e))
+}
+
+// Multiplicative lifts would instead have product zero, since xy
+// vanishes in the first-order plane. The set section cannot be
+// replaced by any ring section over a nonzero coefficient ring.
+pub opaque noMixedSection[A: Type](C: CommRing(A), nz: Nonzero(fst(C), ringOne(fst(C))),
+    h: RingHom(FirstOrderPlane(A), Dual(Dual(A)), firstOrderPlane(C), dualExtension(dualExtension(C))),
+    s: (a: FirstOrderPlane(A)) -> Path(FirstOrderPlane(A), fst(mixedQuotient(C))(fst(h)(a)), a)) -> Empty {
+    let P = FirstOrderPlane(A)
+    let B = Dual(Dual(A))
+    let D = firstOrderPlane(C)
+    let K = dualExtension(dualExtension(C))
+    let z = ringZero(fst(C))
+    let e = ringOne(fst(C))
+    let x: P = (z, (e, z))
+    let y: P = (z, (z, e))
+    let d = fn (a: B) => snd(snd(a))
+    let a = d(fst(h)(x))
+    let b = d(fst(h)(y))
+    let t = path i => d(times(fst(K), withMixed[A](s(x, i), a), withMixed[A](s(y, i), b)))
+    let w = splitSquareZero[A, Prod(A, A)](C, planeDirections(C), snd(x), snd(y))
+    let q = concat(path i => fst(h)(w(i)), ringZero(fst(K)), mapZero[P, B](D, K, h))
+    let r = concat(sym(mapMul[P, B](D, K, h, x, y)), ringZero(fst(K)), q)
+    let v = concat(t, e, mixedProductOne(C, a, b))
+    nz(concat(sym(v), z, path i => d(r(i))))
+}

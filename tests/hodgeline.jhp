@@ -1,0 +1,166 @@
+import "@libmath/algebra/f2.jhp" { f2CommRing, trueNonzero }
+import "@libmath/algebra/field.jhp" { Nonzero }
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/grouphom.jhp" { homUnit }
+import "@libmath/algebra/hom.jhp" { GroupIso }
+import "@libmath/algebra/polyline.jhp" { Univariate, polyT, polyValue }
+import "@libmath/algebra/polynomial.jhp" { polyRing }
+import "@libmath/algebra/ring.jhp" { CommRing, additive, ringOne, ringZero }
+import "@libmath/cohomology/boundary.jhp" { exactClassZero }
+import "@libmath/cohomology/cochainiso.jhp" { composeCochainIso }
+import "@libmath/cohomology/complex.jhp" { cochainD, cochainGroup, cohomologyClass, cohomologyGroup }
+import "@libmath/cohomology/twoterm.jhp" { TwoTerm }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/derham/complex.jhp" { deRham }
+import "@libmath/derham/linecoordinates.jhp" {
+    AffineLineCoordinates, lineDifferentialAt, lineOneClosed, lineOneCoordinates
+}
+import "@libmath/derham/polylineclasses.jhp" { ClosedPolynomials, closedPolynomialGroup }
+import "@libmath/derham/polylinecomplex.jhp" { polyComparison, polyComparisonForm }
+import "@libmath/derham/polylinemodel.jhp" { polyDeRham }
+import "@libmath/differential/dualforms.jhp" { TwoIsZero }
+import "@libmath/differential/formal.jhp" { differentiate }
+import "@libmath/foundations/cubical.jhp" { concat }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/unit.jhp" { One }
+import "@libmath/hodge/pull.jhp" { AlgebraForms }
+import "@libmath/hodge/term.jhp" { DerivedHodgeTerm }
+import "@libmath/hodge/vertices.jhp" { augmentBracketForm, augmentFunction, bracketForm, hodgeFunction, hodgeOneForm }
+import "@libmath/resolution/action.jhp" { polynomialLevel }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algBase, algRing, bracket, polyAlgebra }
+import "@libmath/resolution/augmentation.jhp" { standardAugmentation }
+import "@libmath/resolution/brackets.jhp" { augmentBracket }
+import "@libmath/resolution/diagonal.jhp" { freeAlgebraDiagram }
+import "@libmath/resolution/polynomialedges.jhp" { polynomialEdges }
+import "derivedhodge.jhp" { derivedHodgePage }
+import "hodgeclass.jhp" { DerivedHodgeSecond }
+import "hodgerow.jhp" { hodgeRowComparison }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+def line[R: Type](K: CommRing(R)) -> RAlgebra(K) { polyAlgebra(K, One) }
+def row[R: Type](K: CommRing(R)) -> Nat -> Type { DerivedHodgeTerm(K, line(K), zero) }
+def function[R: Type](K: CommRing(R)) -> Univariate(K) -> row(K, zero) {
+    hodgeFunction(K, line(K))
+}
+def form[R: Type](K: CommRing(R)) -> Univariate(K) -> row(K, one) {
+    hodgeOneForm(K, line(K), polyT(K))
+}
+
+// Identify [f] and [f] d[t] in the resolution with f and f dt
+// in the two-term complex, with no assumption on the coefficient ring.
+opaque coordinates[R: Type](K: CommRing(R)) -> AffineLineCoordinates[R, row(K)](
+    K, derivedHodgePage(K, line(K), zero), function(K), form(K)) {
+    let P = Univariate(K)
+    let A = line(K)
+    let C = derivedHodgePage(K, A, zero)
+    let D = deRham[R, P](K, algRing(K, A), algBase(K, A))
+    let e = hodgeRowComparison(K, A, polynomialLevel(K, A), freeAlgebraDiagram(K, A), standardAugmentation(K, A),
+        bracket(K, A), augmentBracket(K, A), polynomialEdges(K, A))
+    let s = polyComparison(K)
+    let t = polyT(K)
+    let u = fst(fst(fst(s)(one)));
+    (composeCochainIso[row(K), AlgebraForms(K, A), TwoTerm(P, P)](C, D, polyDeRham(K), fst(e), s),
+        (fn f => concat(snd(e)(zero, bracket(K, A, f)), f, augmentFunction(K, A, f)),
+         fn f => {
+             let w = bracketForm(K, A, t, f)
+             let a = augmentBracketForm(K, A, t, f)
+             let b = concat(snd(e)(one, w), a(i1), a)
+             concat(path i => u(b(i)), f, polyComparisonForm(K, f))
+         }))
+}
+
+// In particular d₁([t]) = [1] d[t] in every characteristic.
+pub opaque hodgeLineDerivative[R: Type](K: CommRing(R), f: Univariate(K)) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    Path(row(K, one), cochainD[row(K)](C, zero, function(K, f)), form(K, differentiate(K, f)))
+} {
+    lineDifferentialAt[R, row(K)](K, derivedHodgePage(K, line(K), zero), function(K), form(K), coordinates(K), f)
+}
+
+pub opaque hodgeLineClosed[R: Type](K: CommRing(R), f: Univariate(K)) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    Path(row(K, two), cochainD[row(K)](C, one, form(K, f)), unit(cochainGroup[row(K)](C, two)))
+} {
+    lineOneClosed[R, row(K)](K, derivedHodgePage(K, line(K), zero), function(K), form(K), coordinates(K), form(K, f))
+}
+
+def formClass[R: Type](K: CommRing(R), f: Univariate(K)) -> DerivedHodgeSecond(K, line(K), zero, one) {
+    cohomologyClass[row(K)](derivedHodgePage(K, line(K), zero), one, (form(K, f), hodgeLineClosed(K, f)))
+}
+
+// In characteristic two E₂^{1,0} is ker D, with coordinate Df on [f] d[t].
+pub opaque hodgeLineOne[R: Type](K: CommRing(R), h: TwoIsZero(K)) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    let E = DerivedHodgeSecond(K, line(K), zero, one)
+    Sigma(i: GroupIso(E, ClosedPolynomials(K), cohomologyGroup[row(K)](C, one), closedPolynomialGroup(K)),
+        (f: Univariate(K)) -> Path(Univariate(K), fst(fst(fst(i))(formClass(K, f))), differentiate(K, f)))
+} {
+    let C = derivedHodgePage(K, line(K), zero)
+    let t = lineOneCoordinates[R, row(K)](K, h, C, function(K), form(K), coordinates(K));
+    (fst(t), fn f => snd(t)(f, hodgeLineClosed(K, f)))
+}
+
+def onePolynomial[R: Type](K: CommRing(R)) -> Univariate(K) { ringOne(fst(polyRing(K, One))) }
+
+opaque dtNonzero[R: Type](K: CommRing(R), nz: Nonzero(fst(K), ringOne(fst(K)))) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    let v = cochainD[row(K)](C, zero, function(K, polyT(K)))
+    Path(row(K, one), v, unit(cochainGroup[row(K)](C, one))) -> Empty
+} {
+    let C = derivedHodgePage(K, line(K), zero)
+    let e = coordinates(K)
+    let u = fst(fst(fst(e))(one))
+    let z = ringZero(fst(K))
+    let g = polyValue(K, z)
+    let p = homUnit[row(K, one), Univariate(K)](cochainGroup[row(K)](C, one), additive(fst(polyRing(K, One))), u)
+    let d = hodgeLineDerivative(K, polyT(K))
+    let b = snd(snd(e))(onePolynomial(K))
+    fn r => nz(path i => hcomp(R, g(fst(u)(r(i))), j => {
+        i = i0 => g(concat(path k => fst(u)(d(k)), onePolynomial(K), b, j))
+        i = i1 => g(p(j))
+    }))
+}
+
+// All formal derivatives give boundaries, including dt = d(t).
+pub opaque hodgeLineExact[R: Type](K: CommRing(R), f: Univariate(K)) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    Path(DerivedHodgeSecond(K, line(K), zero, one), formClass(K, differentiate(K, f)),
+        unit(cohomologyGroup[row(K)](C, one)))
+} {
+    let C = derivedHodgePage(K, line(K), zero)
+    let g = differentiate(K, f)
+    exactClassZero[row(K)](C, one, (form(K, g), hodgeLineClosed(K, g)), function(K, f), hodgeLineDerivative(K, f))
+}
+
+opaque tDtNonzero[R: Type](K: CommRing(R), h: TwoIsZero(K), nz: Nonzero(fst(K), ringOne(fst(K)))) -> {
+    let C = derivedHodgePage(K, line(K), zero)
+    Path(DerivedHodgeSecond(K, line(K), zero, one), formClass(K, polyT(K)), unit(cohomologyGroup[row(K)](C, one)))
+        -> Empty
+} {
+    let X = DerivedHodgeSecond(K, line(K), zero, one)
+    let C = derivedHodgePage(K, line(K), zero)
+    let e = hodgeLineOne(K, h)
+    let u = fst(fst(e))
+    let p = homUnit[X, ClosedPolynomials(K)](cohomologyGroup[row(K)](C, one), closedPolynomialGroup(K), u)
+    let g = polyValue(K, ringZero(fst(K)))
+    fn r => nz(path i => hcomp(R, g(fst(fst(u)(r(i)))), j => {
+        i = i0 => g(snd(e)(polyT(K), j))
+        i = i1 => g(fst(p(j)))
+    }))
+}
+
+// Over F₂ the differential of t is nonzero. On E₂ its class is
+// zero while the class represented by [t] d[t] is nonzero.
+theorem affineLineF2 : {
+    let K = f2CommRing
+    let X = row(K)
+    let C = derivedHodgePage(K, line(K), zero)
+    let E = DerivedHodgeSecond(K, line(K), zero, one)
+    let z = unit(cohomologyGroup[X](C, one))
+    Sigma(moves: Path(X(one), cochainD[X](C, zero, function(K, polyT(K))), unit(cochainGroup[X](C, one))) -> Empty,
+    Sigma(exact: Path(E, formClass(K, onePolynomial(K)), z), Path(E, formClass(K, polyT(K)), z) -> Empty))
+} {
+    (dtNonzero(f2CommRing, trueNonzero),
+        (hodgeLineExact(f2CommRing, polyT(f2CommRing)), tDtNonzero(f2CommRing, refl, trueNonzero)))
+}

@@ -1,0 +1,63 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "group.jhp" { invMul, mul, unit }
+import "kerneldifference.jhp" { kernelDifference, kernelTelescope }
+import "kernelideal.jhp" { KernelElement, kernelElementExt, kernelIdealModule }
+import "ring.jhp" { CommRing, additive, ringZero }
+import "ringhom.jhp" { RingHom, mapZero }
+import "splitkernel.jhp" { differenceFromZero }
+import "subgroup.jhp" { difference }
+
+// A set section h gives an offset x - h(p x) in I. It need not be
+// additive, multiplicative or even send zero to zero.
+pub def liftOffset[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    h: A -> R, s: (a: A) -> Path(A, fst(p)(h(a)), a), x: R) -> KernelElement[R, A](K, C, p) {
+    kernelDifference[R, A](K, C, p, h(fst(p)(x)), x, s(fst(p)(x)))
+}
+
+pub opaque offsetSection[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    h: A -> R, s: (a: A) -> Path(A, fst(p)(h(a)), a), a: A)
+    -> Path(KernelElement[R, A](K, C, p), liftOffset[R, A](K, C, p, h, s, h(a)),
+        unit(fst(fst(kernelIdealModule[R, A](K, C, p))))) {
+    let G = additive(fst(K))
+    let v = liftOffset[R, A](K, C, p, h, s, h(a))
+    let z = unit(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    kernelElementExt[R, A](K, C, p, v, z, concat(path i => difference(G, h(s(a, i)), h(a)),
+        ringZero(fst(K)), invMul(G, h(a))))
+}
+
+// Differences of offsets over one fiber forget the choice of lift.
+pub opaque offsetTelescope[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    h: A -> R, s: (a: A) -> Path(A, fst(p)(h(a)), a), x: R, y: R, e: Path(A, fst(p)(x), fst(p)(y))) -> {
+    let d = liftOffset[R, A](K, C, p, h, s)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    Path(KernelElement[R, A](K, C, p), d(y), m(d(x), kernelDifference[R, A](K, C, p, x, y, e)))
+} {
+    let d = liftOffset[R, A](K, C, p, h, s)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    let b = fst(p)(y)
+    let a = h(b)
+    let w = concat(s(b), fst(p)(x), sym(e))
+    let z = kernelDifference[R, A](K, C, p, x, y, e)
+    let r = kernelTelescope[R, A](K, C, p, a, x, y, w, e, s(b))
+    let t = kernelElementExt[R, A](K, C, p, kernelDifference[R, A](K, C, p, a, x, w), d(x),
+        path i => difference(additive(fst(K)), h(e(~i)), x))
+    concat(r, m(d(x), z), path i => m(t(i), z))
+}
+
+// At a kernel element the constant offset need not vanish. Removing
+// the value at zero recovers the original element of the ideal.
+pub opaque offsetAtKernel[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    h: A -> R, s: (a: A) -> Path(A, fst(p)(h(a)), a), x: KernelElement[R, A](K, C, p)) -> {
+    let d = liftOffset[R, A](K, C, p, h, s)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    Path(KernelElement[R, A](K, C, p), d(fst(x)), m(d(ringZero(fst(K))), x))
+} {
+    let d = liftOffset[R, A](K, C, p, h, s)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    let z = ringZero(fst(K))
+    let e = concat(mapZero[R, A](K, C, p), fst(p)(fst(x)), sym(snd(x)))
+    let t = offsetTelescope[R, A](K, C, p, h, s, z, fst(x), e)
+    let w = kernelElementExt[R, A](K, C, p, kernelDifference[R, A](K, C, p, z, fst(x), e), x,
+        differenceFromZero(additive(fst(K)), z, fst(x), refl))
+    concat(t, m(d(z), x), path i => m(d(z), w(i)))
+}

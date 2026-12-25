@@ -1,0 +1,58 @@
+import "../algebra/linear.jhp" { idLinear }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, degenerateOp, degenerateUnique, simplexCompose, simplexId }
+
+// The simplicial direction changes the module, keeping the scalar ring
+// fixed. In particular every face and degeneracy is A-linear.
+pub def ModuleAction[A: Type, X: Nat -> Type](C: CommRing(A), V: (n: Nat) -> Module(A, X(n), C)) -> Type {
+    (n: Nat) -> (m: Nat) -> SimplexOp(n, m) -> LinearMap[A, X(n), X(m)](C, V(n), V(m))
+}
+
+pub def ModuleActionLaws[A: Type, X: Nat -> Type](C: CommRing(A), V: (n: Nat) -> Module(A, X(n), C),
+    d: ModuleAction[A, X](C, V)) -> Type {
+    Sigma(id: (n: Nat) -> (x: X(n)) -> Path(X(n), fst(fst(d(n, n, simplexId(n))))(x), x),
+        (n: Nat) -> (m: Nat) -> (k: Nat) -> (r: SimplexOp(n, m)) -> (s: SimplexOp(m, k)) -> (x: X(n)) ->
+            Path(X(k), fst(fst(d(m, k, s)))(fst(fst(d(n, m, r)))(x)),
+                fst(fst(d(n, k, simplexCompose(n, m, k, r, s))))(x)))
+}
+
+pub def SimplicialModule[A: Type](C: CommRing(A), X: Nat -> Type) -> Type {
+    Sigma(V: (n: Nat) -> Module(A, X(n), C),
+        Sigma(d: ModuleAction[A, X](C, V), ModuleActionLaws[A, X](C, V, d)))
+}
+
+pub def moduleAct[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    n: Nat, m: Nat, r: SimplexOp(n, m)) -> X(n) -> X(m) {
+    fst(fst(fst(snd(S))(n, m, r)))
+}
+
+pub def constantModule[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)) -> SimplicialModule(C, fn n => M) {
+    (fn n => V, (fn n => fn m => fn r => idLinear[A, M](C, V),
+        (fn n => fn x => refl, fn n => fn m => fn k => fn r => fn s => fn x => refl)))
+}
+
+pub def SimplicialModuleMap[A: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, X), T: SimplicialModule(C, Y)) -> Type {
+    let a = moduleAct[A, X](C, S)
+    let b = moduleAct[A, Y](C, T)
+    Sigma(f: (n: Nat) -> LinearMap[A, X(n), Y(n)](C, fst(S)(n), fst(T)(n)),
+        (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (x: X(n)) ->
+            Path(Y(m), fst(fst(f(m)))(a(n, m, r, x)), b(n, m, r, fst(fst(f(n)))(x))))
+}
+
+pub opaque moduleEdgeRetract[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    r: SimplexOp(suc(zero), zero), x: X(zero)) -> {
+    let d = moduleAct[A, X](C, S)
+    Path(X(zero), d(suc(zero), zero, r, d(zero, suc(zero), degenerateOp(suc(zero)), x)), x)
+} {
+    let n = suc(zero)
+    let s = degenerateOp(n)
+    let e = degenerateUnique(zero, simplexCompose(zero, n, zero, s, r), simplexId(zero))
+    let laws = snd(snd(S))
+    path i => hcomp(X(zero), moduleAct[A, X](C, S, zero, zero, e(i), x), j => {
+        i = i0 => snd(laws)(zero, n, zero, s, r, x, ~j)
+        i = i1 => fst(laws)(zero, x, j)
+    })
+}

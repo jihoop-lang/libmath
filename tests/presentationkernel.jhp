@@ -1,0 +1,63 @@
+import "@libmath/algebra/dualextension.jhp" { Dual, dualExtension }
+import "@libmath/algebra/mixedconormal.jhp" { mixedConormal, mixedMonomial }
+import "@libmath/algebra/mixeddual.jhp" { FirstOrderPlane, firstOrderPlane, mixedOnto, mixedQuotient, withMixed }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cotangent/polynomialcomparison.jhp" { polynomialKernelIso }
+import "@libmath/cotangent/presentationhomotopy.jhp" { presentationKernelUnique }
+import "@libmath/cotangent/presentationkernel.jhp" { PresentationKernel, closedClass }
+import "@libmath/cotangent/quotientkernel.jhp" { constantRelation, quotientKernelBeta, quotientKernelIso }
+import "@libmath/cotangent/standardpresentation.jhp" {
+    fromStandard, groundPresentation, polynomialPresentation, standardPresentation
+}
+import "@libmath/foundations/cubical.jhp" { concat, sym }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/resolution/algebra.jhp" { AlgMap, RAlgebra, polyAlgebra }
+
+// The composites of the two algebra maps need not be identities.
+theorem recover[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type, p: AlgMap(K, polyAlgebra(K, X), A),
+    h: fst(A) -> fst(polyAlgebra(K, X)), e: (a: fst(A)) -> Path(fst(A), fst(fst(p))(h(a)), a),
+    y: PresentationKernel(K, A, polynomialPresentation(K, A, X, p, h, e))) -> {
+    let U = PresentationKernel(K, A, polynomialPresentation(K, A, X, p, h, e))
+    let t = fst(polynomialKernelIso(K, A, X, p, h, e))
+    Path(U, fst(fst(t))(fst(fst(snd(t)))(y)), y)
+} {
+    snd(snd(snd(fst(polynomialKernelIso(K, A, X, p, h, e)))))(y)
+}
+
+// In A[x,y]/(x²,y²) → A[x,y]/(x,y)² a section can insert an arbitrary
+// xy coefficient. A nonzero constant coefficient even moves zero.
+module Mixed[A: Type](C: CommRing(A)) {
+    def R : Type { Dual(Dual(A)) }
+    def K : CommRing(R) { dualExtension(dualExtension(C)) }
+    def B : RAlgebra(K) { (FirstOrderPlane(A), (firstOrderPlane(C), mixedQuotient(C))) }
+    def L : Type { PresentationKernel(K, B, standardPresentation(K, B)) }
+    def lift(a: A, u: FirstOrderPlane(A)) -> R { withMixed[A](u, a) }
+    def read(a: A, x: L) -> A {
+        let f = fst(quotientKernelIso(K, B, mixedOnto(C), lift(a), fn u => refl))
+        fst(fst(fst(mixedConormal(C))))(fst(fst(f))(x))
+    }
+
+    theorem independent(a: A, b: A, x: L) -> Path(A, read(a, x), read(b, x)) {
+        let P = standardPresentation(K, B)
+        let Q = groundPresentation(K, B, mixedOnto(C))
+        let f = fromStandard(K, B, Q, lift(a), fn u => refl)
+        let g = fromStandard(K, B, Q, lift(b), fn u => refl)
+        let k = presentationKernelUnique(K, B, P, Q, f, g, x)
+        path i => fst(fst(fst(mixedConormal(C))))(fst(k(i)))
+    }
+
+    def symbol(b: A) -> L {
+        closedClass(K, B, standardPresentation(K, B), constantRelation(K, B, mixedOnto(C), mixedMonomial(C, b)))
+    }
+
+    theorem coefficient(a: A, b: A) -> Path(A, read(a, symbol(b)), b) {
+        let k = quotientKernelBeta(K, B, mixedOnto(C), lift(a), fn u => refl, mixedMonomial(C, b))
+        path i => fst(fst(fst(mixedConormal(C))))(k(i))
+    }
+
+    theorem separates(a: A, b: A, t: A, neq: Path(A, a, b) -> Empty) ->
+        Path(L, symbol(a), symbol(b)) -> Empty {
+        fn p => neq(concat(sym(coefficient(t, a)), b,
+            concat(path i => read(t, p(i)), b, coefficient(t, b))))
+    }
+}

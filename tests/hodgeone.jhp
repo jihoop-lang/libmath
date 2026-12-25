@@ -1,0 +1,64 @@
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/algebra/ringhom.jhp" { RingHom }
+import "@libmath/cotangent/complex.jhp" { CotangentH, standardAugmentation }
+import "@libmath/cotangent/simplicial.jhp" { FormLevels, simplicialFormsAt }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/differential/point.jhp" { IsAugmentation }
+import "@libmath/foundations/equivalence.jhp" { BiInv }
+import "@libmath/hodge/coefficients.jhp" { extendEdgeCocycle }
+import "@libmath/hodge/columns.jhp" { HodgeLevels, simplicialForms }
+import "@libmath/hodge/comparison.jhp" { hodgeToCotangent, simplicialFormsUnit }
+import "@libmath/hodge/edgesection.jhp" { FormEdgeSection }
+import "@libmath/hodge/section.jhp" { polynomialFormSection }
+import "@libmath/hodge/sectionkernel.jhp" { formSectionKernel }
+import "@libmath/hodge/standard.jhp" { DerivedHodgeTerm }
+import "@libmath/hodge/unitonto.jhp" { formsUnitOnto }
+import "@libmath/resolution/action.jhp" { polynomialLevel }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algBase, algRing, bracket }
+import "@libmath/resolution/brackets.jhp" { augmentBracket }
+import "@libmath/resolution/diagonal.jhp" { freeAlgebraDiagram }
+import "@libmath/resolution/diagram.jhp" { Augmentation, SimplicialAlgebra }
+import "@libmath/resolution/edges.jhp" { SectionEdges }
+import "@libmath/resolution/polynomialedges.jhp" { polynomialEdges }
+import "@libmath/simplicial/first.jhp" { FirstHomology, firstHomologyModule, firstPresentation }
+import "@libmath/simplicial/firstchange.jhp" { firstChangeInvertible }
+import "hodgecompare.jhp" { weightOneMap }
+
+def one : Nat { suc(zero) }
+
+// All data here are visible in degrees 0, 1 and 2. The inverse
+// descends from an edge cocycle, using truncated lifts of triangles.
+pub opaque compareFormLoops[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    aug: (a: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a), edges: SectionEdges(K, A, F, S, u, s),
+    h: RingHom(fst(A), R, algRing(K, A), K), split: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    l: FormEdgeSection(K, F, S)) -> {
+    let H = FirstHomology[R, HodgeLevels(K, F, one)](K, simplicialForms(K, F, S, one))
+    let J = FirstHomology[fst(A), FormLevels(K, A, F, fst(u))](algRing(K, A), simplicialFormsAt(K, A, F, S, u))
+    BiInv(H, J, fst(fst(fst(hodgeToCotangent(K, A, F, S, u, one)))))
+} {
+    let X = HodgeLevels(K, F, one)
+    let Y = FormLevels(K, A, F, fst(u))
+    let U = simplicialForms(K, F, S, one)
+    let V = simplicialFormsAt(K, A, F, S, u)
+    let f = simplicialFormsUnit(K, A, F, S, u)
+    let onto = formsUnitOnto(K, A, F, S, u, s, aug)
+    let a = hodgeToCotangent(K, A, F, S, u, one)
+    let H = FirstHomology[R, X](K, U)
+    let q = firstPresentation[R, X](K, U, fst(l))
+    let t = fst(snd(snd(q)))
+    let k = extendEdgeCocycle[R, H](K, A, F, S, u, s, edges, h, split, l,
+        firstHomologyModule[R, X](K, U), fst(q), fst(t), snd(t))
+    firstChangeInvertible[R, fst(A), X, Y](K, algRing(K, A), algBase(K, A), h, U, V, f, fst(l),
+        formSectionKernel(K, A, F, S, u, l), onto(one), onto(suc(one)),
+        fst(q), fst(snd(q)), fst(t), fst(k), snd(k), fst(fst(fst(a))), snd(a))
+}
+
+// For a split quotient the canonical change of coefficients identifies
+// E₁^{1,-1} with H₁(L_{A/R}), without smoothness or finiteness.
+pub opaque weightOneFirst[R: Type](K: CommRing(R), A: RAlgebra(K),
+    h: RingHom(fst(A), R, algRing(K, A), K), split: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)))
+    -> BiInv(DerivedHodgeTerm(K, A, one, one), CotangentH(K, A, one), fst(fst(weightOneMap(K, A, one)))) {
+    compareFormLoops(K, A, polynomialLevel(K, A), freeAlgebraDiagram(K, A), standardAugmentation(K, A),
+        bracket(K, A), augmentBracket(K, A), polynomialEdges(K, A), h, split, polynomialFormSection(K, A, h, split))
+}

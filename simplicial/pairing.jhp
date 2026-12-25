@@ -1,0 +1,70 @@
+import "../algebra/group.jhp" { mul }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, degenerateOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhp" { concat }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "triangles.jhp" {
+    TriangleLaw, repeatEdgeEnd, repeatEdgeStart, repeatedEdgeFaces, triangleFirst, triangleMiddle
+}
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+pub def PairingNatural[A: Type, P: Nat -> Type, X: Nat -> Type](C: CommRing(A),
+    S: SimplicialModule(C, P), T: SimplicialModule(C, X), w: (n: Nat) -> P(n) -> X(n) -> X(n)) -> Type {
+    let d = moduleAct[A, P](C, S)
+    let t = moduleAct[A, X](C, T);
+    (n: Nat) -> (m: Nat) -> (r: SimplexOp(n, m)) -> (a: P(n)) -> (x: X(n)) ->
+        Path(X(m), t(n, m, r, w(n, a, x)), w(m, d(n, m, r, a), t(n, m, r, x)))
+}
+
+// The mixed triangles (s₀ a)(s₁ x) and (s₁ a)(s₀ x) express the
+// value on a x in terms of the two endpoints of a and x.
+pub opaque pairingTriangles[A: Type, P: Nat -> Type, X: Nat -> Type, M: Type](C: CommRing(A),
+    S: SimplicialModule(C, P), T: SimplicialModule(C, X), w: (n: Nat) -> P(n) -> X(n) -> X(n),
+    e: PairingNatural[A, P, X](C, S, T, w), V: Module(A, M, C),
+    q: LinearMap[A, X(one), M](C, fst(T)(one), V), law: TriangleLaw[A, X, M](C, T, V, q),
+    a: P(one), x: X(one)) -> {
+    let d = moduleAct[A, P](C, S)
+    let t = moduleAct[A, X](C, T)
+    let b = fn (r: SimplexOp(one, zero)) => d(zero, one, degenerateOp(one), d(one, zero, r, a))
+    let y = fn (r: SimplexOp(one, zero)) => t(zero, one, degenerateOp(one), t(one, zero, r, x))
+    let h = fn (c: P(one)) => fn (z: X(one)) => fst(fst(q))(w(one, c, z))
+    let m = mul(fst(fst(V)))
+    Sigma(l: Path(M, h(a, x), m(h(b(finalOp(zero)), x), h(a, y(initialFaceOp)))),
+        Path(M, h(a, x), m(h(a, y(finalOp(zero))), h(b(initialFaceOp), x))))
+} {
+    let d = moduleAct[A, P](C, S, one, two)
+    let t = moduleAct[A, X](C, T, one, two)
+    let v = fst(fst(q))
+    let m = mul(fst(fst(V)))
+    let p = repeatedEdgeFaces[A, P](C, S, a)
+    let r = repeatedEdgeFaces[A, X](C, T, x)
+    let a0 = d(repeatEdgeStart, a)
+    let a1 = d(repeatEdgeEnd, a)
+    let x0 = t(repeatEdgeStart, x)
+    let x1 = t(repeatEdgeEnd, x)
+    let p1 = snd(snd(snd(p)))
+    let r1 = snd(snd(snd(r)))
+    let face = fn (i: SimplexOp(two, one)) => fn (b: P(two)) => fn (y: X(two)) => {
+        let g = moduleAct[A, P](C, S, two, one, i, b)
+        let h = moduleAct[A, X](C, T, two, one, i, y)
+        fn (c: P(one)) => fn (z: X(one)) => fn (k: Path(P(one), g, c)) => fn (l: Path(X(one), h, z)) =>
+            concat(path j => v(e(two, one, i, b, y, j)), v(w(one, c, z)), path j => v(w(one, k(j), l(j))))
+    }
+    let m0 = face(triangleMiddle, a0, x1, a, x, fst(snd(p)), fst(snd(r1)))
+    let l0 = face(triangleFirst, a0, x1, a, fst(r1)(i1), fst(p), fst(r1))
+    let k0 = face(finalOp(one), a0, x1, fst(snd(snd(p)))(i1), x, fst(snd(snd(p))), snd(snd(r1)))
+    let m1 = face(triangleMiddle, a1, x0, a, x, fst(snd(p1)), fst(snd(r)))
+    let l1 = face(triangleFirst, a1, x0, fst(p1)(i1), x, fst(p1), fst(r))
+    let k1 = face(finalOp(one), a1, x0, a, fst(snd(snd(r)))(i1), snd(snd(p1)), fst(snd(snd(r))));
+    (path i => hcomp(M, law(w(two, a0, x1), i), j => {
+        i = i0 => m0(j)
+        i = i1 => m(k0(j), l0(j))
+    }), path i => hcomp(M, law(w(two, a1, x0), i), j => {
+        i = i0 => m1(j)
+        i = i1 => m(k1(j), l1(j))
+    }))
+}

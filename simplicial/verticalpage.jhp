@@ -1,0 +1,63 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochain.jhp" { Cochain, cochainD }
+import "../cohomology/morphism.jhp" { CochainMap }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/cubical.jhp" { concat, sym }
+import "chaincochain.jhp" { ChainCochain, verticalCycleRow, verticalCycles }
+import "functor.jhp" { homologyMapCompose, homologyMapZero }
+import "homology.jhp" { ChainHomology, chainCycleClass, chainHomologyModule, chainProjection }
+import "induced.jhp" { homologyMap, homologyMapClass }
+import "morphism.jhp" { composeChain }
+
+pub def verticalHomology[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X),
+    q: Nat, p: Nat) -> Type {
+    ChainHomology[A, X(p)](K, fst(B)(p), q)
+}
+
+// Descend the horizontal maps through vertical homology. Expose their
+// action on classes without unfolding the construction of homologyMap.
+pub def ChainPageStructure[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat)
+    -> Type {
+    let S = fst(B)
+    let H = verticalHomology[A, X](K, B, q)
+    let V = fn (p: Nat) => chainHomologyModule[A, X(p)](K, S(p), q)
+    let P = fn (p: Nat) => chainCycleClass[A, X(p)](K, S(p), q)
+    let Z = verticalCycles[A, X](K, B, q)
+    let f = cochainD[Z](verticalCycleRow[A, X](K, B, q))
+    Sigma(d: (p: Nat) -> LinearMap[A, H(p), H(suc(p))](K, V(p), V(suc(p))),
+    Sigma(square: (p: Nat) -> (x: H(p)) ->
+        Path(H(suc(suc(p))), fst(fst(d(suc(p))))(fst(fst(d(p)))(x)), unit(fst(fst(V(suc(suc(p))))))),
+        (p: Nat) -> (z: Z(p)) -> Path(H(suc(p)), fst(fst(d(p)))(P(p, z)), P(suc(p), f(p, z)))))
+}
+
+pub opaque verticalStructure[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat)
+    -> ChainPageStructure[A, X](K, B, q) {
+    let S = fst(B)
+    let u = fst(snd(B));
+    (fn p => homologyMap[A, X(p), X(suc(p))](K, S(p), S(suc(p)), u(p), q),
+        (fn p => fn x => {
+            let k = suc(p)
+            let l = suc(k)
+            let h = composeChain[A, X(p), X(k), X(l)](K, S(p), S(k), S(l), u(p), u(k))
+            let z = unit(fst(fst(chainHomologyModule[A, X(l)](K, S(l), q))))
+            concat(homologyMapCompose[A, X(p), X(k), X(l)](K, S(p), S(k), S(l), u(p), u(k), q, x), z,
+                homologyMapZero[A, X(p), X(l)](K, S(p), S(l), h, q, snd(snd(B))(p, q), x))
+        }, fn p => homologyMapClass[A, X(p), X(suc(p))](K, S(p), S(suc(p)), u(p), q)))
+}
+
+pub def verticalPageWith[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X),
+    T: (q: Nat) -> ChainPageStructure[A, X](K, B, q), q: Nat)
+    -> Cochain(verticalHomology[A, X](K, B, q)) {
+    let t = T(q);
+    (fn p => fst(chainHomologyModule[A, X(p)](K, fst(B)(p), q)), (fn p => fst(fst(t)(p)), fst(snd(t))))
+}
+
+pub def verticalProjectionWith[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X),
+    T: (q: Nat) -> ChainPageStructure[A, X](K, B, q), q: Nat)
+    -> CochainMap[verticalCycles[A, X](K, B, q), verticalHomology[A, X](K, B, q)](
+        verticalCycleRow[A, X](K, B, q), verticalPageWith[A, X](K, B, T, q)) {
+    (fn p => fst(chainProjection[A, X(p)](K, fst(B)(p), q)),
+        fn p => fn z => sym(snd(snd(T(q)))(p, z)))
+}

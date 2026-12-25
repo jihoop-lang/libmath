@@ -1,0 +1,59 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/exactrows.jhp" { ExactRows }
+import "../cohomology/morphism.jhp" { CochainMap }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/surjection.jhp" { FiberOf }
+import "chain.jhp" { ModuleChain }
+import "chaincochain.jhp" { ChainCochain, horizontalRow, horizontalTerms, verticalCycleRow, verticalCycles }
+import "homology.jhp" {
+    ChainCycles, chainClassKernel, chainClassOnto, chainCycleExt, chainCyclesModule, chainToCycles
+}
+import "induced.jhp" { mapChainBoundary }
+import "verticalpage.jhp" { ChainPageStructure, verticalHomology, verticalPageWith, verticalProjectionWith }
+
+// The next cycle group is the actual kernel, including at q = 0,
+// where no outgoing boundary is present on the target of ∂.
+opaque cyclesKernel[A: Type, X: Nat -> Type](K: CommRing(A), D: ModuleChain(K, X), q: Nat) -> {
+    let Z = ChainCycles[A, X](K, D)
+    let f = fst(fst(chainToCycles[A, X](K, D, q)))
+    let z = unit(fst(fst(chainCyclesModule[A, X](K, D, q))))
+    Sigma(kill: (w: Z(suc(q))) -> Path(Z(q), f(fst(w)), z),
+        (y: X(suc(q))) -> Path(Z(q), f(y), z) -> FiberOf(Z(suc(q)), X(suc(q)), fn w => fst(w), y))
+} {
+    match q {
+        zero => (fn w => snd(w), fn y => fn e => ((y, e), refl))
+        suc(t) => {
+            let f = fst(fst(chainToCycles[A, X](K, D, suc(t))))
+            let z = unit(fst(fst(chainCyclesModule[A, X](K, D, suc(t)))));
+            (fn w => chainCycleExt[A, X](K, D, t, f(fst(w)), z, snd(w)), fn y => fn e =>
+                ((y, path i => fst(e(i))), refl))
+        }
+    }
+}
+
+pub def verticalInclusion[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat)
+    -> CochainMap[verticalCycles[A, X](K, B, suc(q)), horizontalTerms(X, suc(q))](
+        verticalCycleRow[A, X](K, B, suc(q)), horizontalRow[A, X](K, B, suc(q))) {
+    (fn p => (fn w => fst(w), fn u => fn v => refl), fn p => fn w => refl)
+}
+
+pub def verticalBoundary[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat)
+    -> CochainMap[horizontalTerms(X, suc(q)), verticalCycles[A, X](K, B, q)](
+        horizontalRow[A, X](K, B, suc(q)), verticalCycleRow[A, X](K, B, q)) {
+    let S = fst(B);
+    (fn p => fst(chainToCycles[A, X(p)](K, S(p), q)), fn p => fn y =>
+        sym(mapChainBoundary[A, X(p), X(suc(p))](K, S(p), S(suc(p)), fst(snd(B))(p), q, y)))
+}
+
+pub def verticalRows[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X),
+    T: (q: Nat) -> ChainPageStructure[A, X](K, B, q))
+    -> ExactRows[horizontalTerms(X), verticalCycles[A, X](K, B), verticalHomology[A, X](K, B)](
+        horizontalRow[A, X](K, B), verticalCycleRow[A, X](K, B), verticalPageWith[A, X](K, B, T)) {
+    let S = fst(B);
+    (verticalProjectionWith[A, X](K, B, T), fn q =>
+        (verticalInclusion[A, X](K, B, q), (verticalBoundary[A, X](K, B, q),
+            (fn p => (chainCycleExt[A, X(p)](K, S(p), q), cyclesKernel[A, X(p)](K, S(p), q)),
+             fn p => (chainClassOnto[A, X(p)](K, S(p), q), chainClassKernel[A, X(p)](K, S(p), q))))))
+}

@@ -1,0 +1,100 @@
+import "../algebra/cokernel.jhp" { LinearFactor, linearFactorExt }
+import "../algebra/linear.jhp" { composeLinear, linearExt }
+import "../algebra/linearrelations.jhp" { PresentedBy, presentationIso }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/moduleiso.jhp" { ModuleIso }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../differential/point.jhp" { IsAugmentation }
+import "../differential/pointcotangent.jhp" {
+    PointCotangent, TangentDerivation, pointCotangentModule, pointDifferential, pointDifferentialClass
+}
+import "../differential/pointmaps.jhp" { pointLinearExt, tangentLinear, tangentLinearBeta }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing, freeOn }
+import "basis.jhp" { formBasisExt }
+import "lower.jhp" { edgeTangent, lowerEdge }
+import "raise.jhp" { tangentEdgeLaws, tangentEdges }
+import "relations.jhp" {
+    CotangentRelations, EdgeAugmentation, EdgeForms, edgeAlgebra, edgeFormsModule, edgeSymbol, liftVertex
+}
+
+// A module representing tangent derivations has the edge presentation.
+// Test uniqueness on the constants, then extend from the free basis.
+pub opaque tangentPresentation[R: Type, J: Type](K: CommRing(R), A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A), aug: EdgeAugmentation(K, A, u),
+    h: RingHom(fst(A), R, algRing(K, A), K), s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    T: Module(fst(A), J, algRing(K, A)),
+    d: TangentDerivation[fst(A), R, J](algRing(K, A), K, h, algBase(K, A), T),
+    lift: (M: Type) -> (W: Module(fst(A), M, algRing(K, A))) ->
+        (e: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W)) ->
+        Sigma(g: LinearMap[fst(A), J, M](algRing(K, A), T, W),
+            (r: R) -> Path(M, fst(fst(g))(fst(fst(d))(r)), fst(fst(e))(r))),
+    ext: (M: Type) -> (W: Module(fst(A), M, algRing(K, A))) -> {
+        let L = LinearMap[fst(A), J, M](algRing(K, A), T, W);
+        (f: L) -> (g: L) -> ((r: R) -> Path(M, fst(fst(f))(fst(fst(d))(r)), fst(fst(g))(fst(fst(d))(r)))) ->
+            Path(L, f, g)
+    }) -> {
+    let C = algRing(K, A)
+    let B = EdgeForms(K, A, u)
+    let V = edgeFormsModule(K, A, u)
+    Sigma(q: LinearMap[fst(A), B, J](C, V, T),
+        Sigma(beta: (x: fst(freeOn(K, A))) ->
+            Path(J, fst(fst(q))(edgeSymbol(K, A, u, x)), fst(fst(d))(fst(fst(liftVertex(K, A, h)))(x))),
+            PresentedBy[fst(A), B, J](C, V, T, CotangentRelations(K, A, u, h), q)))
+} {
+    let C = algRing(K, A)
+    let P = freeOn(K, A)
+    let B = EdgeForms(K, A, u)
+    let V = edgeFormsModule(K, A, u)
+    let q = tangentEdges[R, J](K, A, u, h, T, d)
+    let symb = fn (r: R) => edgeSymbol(K, A, u, fst(algBase(K, P))(r));
+    (q, (fn x => refl, (tangentEdgeLaws[R, J](K, A, u, aug, h, s, T, d), fn M => fn W => fn f => fn law => {
+        let e = edgeTangent[R, M](K, A, u, aug, h, s, W, f, law)
+        let b = lift(M, W, e)
+        let g = fst(b)
+        let k = formBasisExt[R, M](K, A, fst(P), u, W, composeLinear[fst(A), B, J, M](C, V, T, W, q, g), f,
+            fn x => concat(snd(b)(fst(fst(liftVertex(K, A, h)))(x)), fst(fst(f))(edgeSymbol(K, A, u, x)),
+                lowerEdge[R, M](K, A, u, h, s, W, f, law, x)))
+        let beta = fn (x: B) => path i => fst(fst(k(i)))(x)
+        let v: LinearFactor[fst(A), B, J, M](C, V, T, W, q, f) = (g, beta);
+        (v, fn w => linearFactorExt[fst(A), B, J, M](C, V, T, W, q, f, v, w,
+            ext(M, W, g, fst(w), fn r => concat(beta(symb(r)), fst(fst(fst(w)))(fst(fst(d))(r)),
+                sym(snd(w)(symb(r)))))))
+    })))
+}
+
+pub opaque compareConormal[R: Type, H: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), h: RingHom(fst(A), R, algRing(K, A), K),
+    s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    U: Module(fst(A), H, algRing(K, A)),
+    q: LinearMap[fst(A), EdgeForms(K, A, u), H](algRing(K, A), edgeFormsModule(K, A, u), U),
+    presentation: PresentedBy[fst(A), EdgeForms(K, A, u), H](algRing(K, A), edgeFormsModule(K, A, u), U,
+        CotangentRelations(K, A, u, h), q)) -> {
+    let C = algRing(K, A)
+    let p = algBase(K, A)
+    let J = PointCotangent[fst(A), R](C, K, p)
+    Sigma(e: ModuleIso[fst(A), H, J](C, U, pointCotangentModule[fst(A), R](C, K, h, p)),
+        (x: fst(freeOn(K, A))) -> Path(J, fst(fst(fst(e)))(fst(fst(q))(edgeSymbol(K, A, u, x))),
+            fst(fst(pointDifferential[fst(A), R](C, K, h, p, s)))(fst(fst(liftVertex(K, A, h)))(x))))
+} {
+    let C = algRing(K, A)
+    let p = algBase(K, A)
+    let J = PointCotangent[fst(A), R](C, K, p)
+    let T = pointCotangentModule[fst(A), R](C, K, h, p)
+    let d = pointDifferential[fst(A), R](C, K, h, p, s)
+    let cls = pointDifferentialClass[fst(A), R](C, K, h, p, s)
+    let b = tangentPresentation[R, J](K, A, u, aug, h, s, T, d,
+        fn M => fn W => fn e => (tangentLinear[fst(A), R, M](C, K, h, p, s, W, e),
+            tangentLinearBeta[fst(A), R, M](C, K, h, p, s, W, e)),
+        fn M => fn W => fn f => fn g => fn eq => linearExt[fst(A), J, M](C, T, W, f, g,
+            pointLinearExt[fst(A), R, M](C, K, h, p, W, f, g, fn x =>
+                path i => hcomp(M, eq(fst(x), i), j => {
+                    i = i0 => fst(fst(f))(cls(x, j))
+                    i = i1 => fst(fst(g))(cls(x, j))
+                }))))
+    let a = presentationIso[fst(A), EdgeForms(K, A, u), H, J](C, edgeFormsModule(K, A, u), U,
+        T, CotangentRelations(K, A, u, h), q, fst(b), presentation, snd(snd(b)));
+    (fst(a), fn x => concat(snd(a)(edgeSymbol(K, A, u, x)),
+        fst(fst(d))(fst(fst(liftVertex(K, A, h)))(x)), fst(snd(b))(x)))
+}
