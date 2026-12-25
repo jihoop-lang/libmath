@@ -1,0 +1,133 @@
+import "../algebra/group.jhp" { groupSet, unit }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homUnit }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/cubical.jhp" { concat }
+import "complex.jhp" {
+    Cochain, Cocycle, Cohomology, cochainD, cocycleExt, cohomologyClass, cohomologyExt, cohomologyGroup
+}
+import "maps.jhp" { mapCocycle, mapCohomology }
+import "morphism.jhp" { CochainMap }
+import "transgression.jhp" { CochainCokernel, CochainKernel, transgressClass, transgressClosed, transgression }
+
+// Horizontal cochain complexes of chains, vertical cycles and vertical
+// homology. Each pair of adjacent rows supplies an exact sequence
+// 0 → Z(q+1) → M(q+1) → Z(q) → H(q) → 0. Keep the projection
+// Z(q) → H(q) shared with the previous row.
+pub def ExactRows[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q))) -> Type {
+    Sigma(p: (q: Nat) -> CochainMap[Z(q), H(q)](C(q), E(q)),
+        (q: Nat) -> {
+            let r = suc(q)
+            Sigma(j: CochainMap[Z(r), M(r)](C(r), D(r)),
+            Sigma(b: CochainMap[M(r), Z(q)](D(r), C(q)),
+            Sigma(k: CochainKernel[Z(r), M(r), Z(q)](C(r), D(r), C(q), j, b),
+                CochainCokernel[M(r), Z(q), H(q)](D(r), C(q), E(q), b, p(q)))))
+        })
+}
+
+pub def rowTransgression[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q)),
+    R: ExactRows[M, Z, H](D, C, E), q: Nat, n: Nat) -> {
+    let r = suc(q)
+    let m = suc(suc(n))
+    GroupHom(Cohomology[H(q)](E(q), n), Cohomology[Z(r)](C(r), m),
+        cohomologyGroup[H(q)](E(q), n), cohomologyGroup[Z(r)](C(r), m))
+} {
+    let r = suc(q)
+    let s = snd(R)(q)
+    let a = snd(snd(s))
+    fst(transgression[Z(r), M(r), Z(q), H(q)](C(r), D(r), C(q), E(q), fst(s), fst(snd(s)),
+        fst(R)(q), fst(a), snd(a), n))
+}
+
+// Sign convention for commuting differentials: dx = ∂y gives +[dy].
+// The cohomological bidegree is (2,-1) since we store (q,n) for (n,-q).
+pub def rowSecondD[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q)),
+    R: ExactRows[M, Z, H](D, C, E), q: Nat, n: Nat) -> {
+    let r = suc(q)
+    let m = suc(suc(n))
+    GroupHom(Cohomology[H(q)](E(q), n), Cohomology[H(r)](E(r), m),
+        cohomologyGroup[H(q)](E(q), n), cohomologyGroup[H(r)](E(r), m))
+} {
+    let r = suc(q)
+    let m = suc(suc(n))
+    composeHom[Cohomology[H(q)](E(q), n), Cohomology[Z(r)](C(r), m), Cohomology[H(r)](E(r), m)](
+        cohomologyGroup[H(q)](E(q), n), cohomologyGroup[Z(r)](C(r), m), cohomologyGroup[H(r)](E(r), m),
+        rowTransgression[M, Z, H](D, C, E, R, q, n), mapCohomology[Z(r), H(r)](C(r), E(r), fst(R)(r), m))
+}
+
+// A representative closed in both directions is a d₂-cycle. The
+// equality of representatives is only required after projection.
+pub opaque rowSecondClosed[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q)),
+    R: ExactRows[M, Z, H](D, C, E), q: Nat, n: Nat, u: Cocycle[H(q)](E(q), n), x: Cocycle[Z(q)](C(q), n),
+    a: Path(H(q, n), fst(fst(fst(R)(q))(n))(fst(x)), fst(u))) -> {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let f = fst(rowSecondD[M, Z, H](D, C, E, R, q, n))
+    Path(Cohomology[H(r)](E(r), m), f(cohomologyClass[H(q)](E(q), n, u)), unit(cohomologyGroup[H(r)](E(r), m)))
+} {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let s = snd(R)(q)
+    let e = snd(snd(s))
+    let v = transgressClosed[Z(r), M(r), Z(q), H(q)](C(r), D(r), C(q), E(q), fst(s), fst(snd(s)),
+        fst(R)(q), fst(e), snd(e), n, u, x, a)
+    let g = mapCohomology[Z(r), H(r)](C(r), E(r), fst(R)(r), m)
+    let G = cohomologyGroup[H(r)](E(r), m)
+    concat(path i => fst(g)(v(i)), unit(G),
+        homUnit[Cohomology[Z(r)](C(r), m), Cohomology[H(r)](E(r), m)](cohomologyGroup[Z(r)](C(r), m), G, g))
+}
+
+// Compute the target in any coordinates on the next row.
+pub opaque rowSecondValue[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q)),
+    R: ExactRows[M, Z, H](D, C, E), q: Nat, n: Nat,
+    u: Cocycle[H(q)](E(q), n), v: Cocycle[H(suc(q))](E(suc(q)), suc(suc(n))),
+    x: Z(q, n), y: M(suc(q), suc(n)), w: Cocycle[Z(suc(q))](C(suc(q)), suc(suc(n))),
+    a: Path(H(q, n), fst(fst(fst(R)(q))(n))(x), fst(u)),
+    t: Path(Z(q, suc(n)), cochainD[Z(q)](C(q), n, x), fst(fst(fst(snd(snd(R)(q))))(suc(n)))(y)),
+    l: Path(M(suc(q), suc(suc(n))), fst(fst(fst(snd(R)(q)))(suc(suc(n))))(fst(w)),
+        cochainD[M(suc(q))](D(suc(q)), suc(n), y)),
+    h: Path(H(suc(q), suc(suc(n))), fst(fst(fst(R)(suc(q)))(suc(suc(n))))(fst(w)), fst(v))) -> {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let f = fst(rowSecondD[M, Z, H](D, C, E, R, q, n))
+    Path(Cohomology[H(r)](E(r), m), f(cohomologyClass[H(q)](E(q), n, u)), cohomologyClass[H(r)](E(r), m, v))
+} {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let s = snd(R)(q)
+    let e = snd(snd(s))
+    let o = transgressClass[Z(r), M(r), Z(q), H(q)](C(r), D(r), C(q), E(q), fst(s), fst(snd(s)),
+        fst(R)(q), fst(e), snd(e), n, u, w, x, y, a, t, l)
+    let g = mapCohomology[Z(r), H(r)](C(r), E(r), fst(R)(r), m)
+    let z = mapCocycle[Z(r), H(r)](C(r), E(r), fst(R)(r), m, w)
+    concat(path i => fst(g)(o(i)), cohomologyClass[H(r)](E(r), m, v),
+        path i => cohomologyClass[H(r)](E(r), m, cocycleExt[H(r)](E(r), m, z, v, h, i)))
+}
+
+// The first transgression lands in cohomology of vertical cycles.
+// Every such class has a closed lift, so the next differential kills it.
+pub opaque rowSecondSquare[M: Nat -> Nat -> Type, Z: Nat -> Nat -> Type, H: Nat -> Nat -> Type](
+    D: (q: Nat) -> Cochain(M(q)), C: (q: Nat) -> Cochain(Z(q)), E: (q: Nat) -> Cochain(H(q)),
+    R: ExactRows[M, Z, H](D, C, E), q: Nat, n: Nat, x: Cohomology[H(q)](E(q), n)) -> {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let l = suc(suc(m))
+    let y = fst(rowSecondD[M, Z, H](D, C, E, R, q, n))(x)
+    let z = fst(rowSecondD[M, Z, H](D, C, E, R, r, m))(y)
+    Path(Cohomology[H(suc(r))](E(suc(r)), l), z, unit(cohomologyGroup[H(suc(r))](E(suc(r)), l)))
+} {
+    let r = suc(q)
+    let m = suc(suc(n))
+    let l = suc(suc(m))
+    let G = cohomologyGroup[H(suc(r))](E(suc(r)), l)
+    let f = fst(mapCohomology[Z(r), H(r)](C(r), E(r), fst(R)(r), m))
+    let g = fst(rowSecondD[M, Z, H](D, C, E, R, r, m))
+    let a = cohomologyExt[Z(r), Cohomology[H(suc(r))](E(suc(r)), l)](C(r), m, groupSet(G),
+        fn y => g(f(y)), fn y => unit(G), fn z =>
+            rowSecondClosed[M, Z, H](D, C, E, R, r, m, mapCocycle[Z(r), H(r)](C(r), E(r), fst(R)(r), m, z), z, refl))
+    path i => a(i, fst(rowTransgression[M, Z, H](D, C, E, R, q, n))(x))
+}

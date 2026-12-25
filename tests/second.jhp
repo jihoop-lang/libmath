@@ -1,0 +1,93 @@
+import "@libmath/algebra/f2.jhp" { f2Add }
+import "@libmath/algebra/group.jhp" { AbelianGroup, groupSet, unit }
+import "@libmath/cohomology/complex.jhp" { Cochain, Cohomology, cohomologyClass, cohomologyGroup, zeroHom }
+import "@libmath/cohomology/exactrows.jhp" { ExactRows, rowSecondD, rowSecondSquare, rowSecondValue }
+import "@libmath/cohomology/morphism.jhp" { CochainMap, idCochain }
+import "@libmath/cohomology/second.jhp" { SecondComplex, secondSquareFrom }
+import "@libmath/cohomology/transgression.jhp" { CochainCokernel }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/foundations/cubical.jhp" { concat, equiv, sym }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/surjection.jhp" { FiberOf, sectionOnto }
+import "@libmath/foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "transgression.jhp" { arrow, cokernel, ends, kernel, left, middle, movesClass, nonzero, outer, pairs, right }
+
+// Put A² in rows 0 and 1 with d = ∂ = (x,y) ↦ (y,0).
+// Above them put copies of A with both differentials zero.
+// Every term on E₁ is A and every d₁ is zero.
+def Z(A: Type, q: Nat) -> Nat -> Type {
+    match q { zero => pairs(A), suc(k) => ends(A) }
+}
+
+def M(A: Type, q: Nat) -> Nat -> Type {
+    match q { zero => pairs(A), suc(k) => Z(A, k) }
+}
+
+def H(A: Type, q: Nat) -> Nat -> Type { ends(A) }
+
+def C[A: Type](G: AbelianGroup(A), q: Nat) -> Cochain(Z(A, q)) {
+    match q { zero => middle(G), suc(k) => outer(G) }
+}
+
+def D[A: Type](G: AbelianGroup(A), q: Nat) -> Cochain(M(A, q)) {
+    match q { zero => middle(G), suc(k) => C(G, k) }
+}
+
+def E[A: Type](G: AbelianGroup(A), q: Nat) -> Cochain(H(A, q)) { outer(G) }
+
+def projection[A: Type](G: AbelianGroup(A), q: Nat) -> CochainMap[Z(A, q), H(A, q)](C(G, q), E(G, q)) {
+    match q { zero => right(G), suc(k) => idCochain[ends(A)](outer(G)) }
+}
+
+def trivial[A: Type](G: AbelianGroup(A)) -> CochainMap[ends(A), ends(A)](outer(G), outer(G)) {
+    (fn n => zeroHom[A, A](fst(G), fst(G)), fn n => fn x => refl)
+}
+
+opaque trivialQuotient[A: Type](G: AbelianGroup(A)) -> CochainCokernel[ends(A), ends(A), ends(A)](
+    outer(G), outer(G), outer(G), trivial(G), idCochain[ends(A)](outer(G))) {
+    let z = unit(fst(G))
+    fn n => (sectionOnto[A, A](fn x => x, fn x => x, fn x => refl), fn x => {
+        let F = FiberOf(A, A, fn a => z, x)
+        let P = Path(A, x, z)
+        let h = groupSet(fst(G), x, z)
+        let f = fn (e: P) => inc(F, (z, sym(e)))
+        let g = truncRec[F, P](fn t => sym(snd(t)), h)
+        equiv[P, Trunc(F)](f, g, fn e => h(g(f(e)), e), fn t => truncIsProp(F, f(g(t)), t))
+    })
+}
+
+def rows[A: Type](G: AbelianGroup(A)) -> ExactRows[M(A), Z(A), H(A)](D(G), C(G), E(G)) {
+    (projection(G), fn q => match q {
+        zero => (left(G), (arrow(G), (kernel(G), cokernel(G))))
+        suc(k) => (idCochain[ends(A)](outer(G)), (trivial(G),
+            (fn n => (fn x => fn y => fn p => p, (fn w => refl, fn y => fn e => (y, refl))), trivialQuotient(G))))
+    })
+}
+
+def page[A: Type](G: AbelianGroup(A)) -> SecondComplex[H(A)](E(G)) {
+    let f = rowSecondD[M(A), Z(A), H(A)](D(G), C(G), E(G), rows(G));
+    (f, secondSquareFrom[H(A)](E(G), f, rowSecondSquare[M(A), Z(A), H(A)](D(G), C(G), E(G), rows(G))))
+}
+
+// In every starting column the new differential has coordinate x.
+theorem sendsClass[A: Type](G: AbelianGroup(A), n: Nat, x: A) -> {
+    let c = fn (m: Nat) => cohomologyClass[ends(A)](outer(G), m, (x, refl))
+    Path(Cohomology[ends(A)](outer(G), suc(suc(n))), fst(fst(page(G))(zero, n))(c(n)), c(suc(suc(n))))
+} {
+    let s: Prod(A, A) = (unit(fst(G)), x)
+    rowSecondValue[M(A), Z(A), H(A)](D(G), C(G), E(G), rows(G), zero, n, (x, refl), (x, refl),
+        s, s, (x, refl), refl, refl, refl, refl)
+}
+
+theorem nonzeroDTwo(n: Nat) -> {
+    let F = outer(f2Add)
+    let x = cohomologyClass[ends(Bool)](F, n, (true, refl))
+    let m = suc(suc(n))
+    Path(Cohomology[ends(Bool)](F, m), fst(fst(page(f2Add))(zero, n))(x), unit(cohomologyGroup[ends(Bool)](F, m)))
+        -> Empty
+} {
+    let F = outer(f2Add)
+    let z = unit(cohomologyGroup[ends(Bool)](F, suc(suc(n))))
+    fn e => nonzero(n, concat(movesClass(f2Add, n, true), z, concat(sym(sendsClass(f2Add, n, true)), z, e)))
+}
