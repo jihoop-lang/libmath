@@ -1,0 +1,52 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochain.jhp" { cochainD, cochainGroup }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "bicomplex.jhp" { SimplicialCochain }
+import "chaincochain.jhp" { verticalCycleRow, verticalCycles }
+import "classes.jhp" { simplicialCycles }
+import "homology.jhp" { chainCycleExt, chainCyclesModule }
+import "induced.jhp" { mapChainCycles }
+import "module.jhp" { SimplicialModule }
+import "morphism.jhp" { normalizeMap }
+import "normalized.jhp" { NormalTerms, normalExt, normalizeModule }
+import "normalrows.jhp" { normalizeCochain, normalizedColumns }
+
+// Degree zero has no face witnesses to forget.
+pub def cycleSimplex[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), q: Nat)
+    -> simplicialCycles[A, X](C, S, q) -> X(q) {
+    match q { zero => fn z => z, suc(k) => fn z => fst(fst(z)) }
+}
+
+// Prove closedness before taking the vertical homology quotient.
+// In positive degree it suffices to check the underlying simplex.
+pub opaque normalizedCycleClosed[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
+    B: SimplicialCochain(C, X), q: Nat, p: Nat) -> {
+    let M = normalizedColumns[A, X](C, B)
+    let D = normalizeCochain[A, X](C, B)
+    let Z = verticalCycles[A, M](C, D, q)
+    let V = verticalCycleRow[A, M](C, D, q)
+    let d = fst(fst(fst(fst(snd(B))(p))(q)))
+    let f = cycleSimplex[A, X(p)](C, fst(B)(p), q);
+    (z: Z(p)) -> Path(X(suc(p), q), d(f(z)), unit(fst(fst(fst(fst(B)(suc(p)))(q))))) ->
+        Path(Z(suc(p)), cochainD[Z](V, p, z), unit(cochainGroup[Z](V, suc(p))))
+} {
+    let k = suc(p)
+    let S = fst(B)(p)
+    let T = fst(B)(k)
+    let M = NormalTerms[A, X(p)](C, S)
+    let N = NormalTerms[A, X(k)](C, T)
+    let D = normalizeModule[A, X(p)](C, S)
+    let E = normalizeModule[A, X(k)](C, T)
+    let f = normalizeMap[A, X(p), X(k)](C, S, T, fst(snd(B))(p))
+    match q {
+        zero => fn z => fn e => e
+        suc(t) => fn z => fn e => {
+            let n = suc(t)
+            let x = fst(fst(mapChainCycles[A, M, N](C, D, E, f, n)))(z)
+            let G = fst(fst(chainCyclesModule[A, N](C, E, n)))
+            let y = unit(G)
+            chainCycleExt[A, N](C, E, t, x, y, normalExt[A, X(k)](C, T, t, fst(x), fst(y), e))
+        }
+    }
+}

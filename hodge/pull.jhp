@@ -1,4 +1,4 @@
-import "../algebra/module.jhp" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/module.jhp" { LinearMap, Module, ModuleLaws, restrictScalars, scalar }
 import "../algebra/ring.jhp" { CommRing }
 import "../algebra/ringhom.jhp" { RingHom, composeRingHom, ringHomExt }
 import "../data/nat.jhp" { Nat, suc, zero }
@@ -11,10 +11,25 @@ pub def AlgebraForms[R: Type](K: CommRing(R), A: RAlgebra(K)) -> Nat -> Type {
     Forms[R, fst(A)](K, algRing(K, A), algBase(K, A))
 }
 
+// Keep the scalar action computational on forms. The proof that
+// restriction of scalars gives an R-module is shared across all faces.
+opaque formActionLaws[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat) -> {
+    let C = algRing(K, A)
+    let h = algBase(K, A)
+    let M = formsModule[R, fst(A)](K, C, h, p)
+    ModuleLaws[R, AlgebraForms(K, A, p)](K, fst(M), fn r => fst(snd(M))(fst(h)(r)))
+} {
+    let C = algRing(K, A)
+    let h = algBase(K, A)
+    let M = formsModule[R, fst(A)](K, C, h, p)
+    snd(snd(restrictScalars[R, fst(A), AlgebraForms(K, A, p)](K, C, h, M)))
+}
+
 pub def algebraFormsModule[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat)
     -> Module(R, AlgebraForms(K, A, p), K) {
-    restrictScalars[R, fst(A), AlgebraForms(K, A, p)](K, algRing(K, A), algBase(K, A),
-        formsModule[R, fst(A)](K, algRing(K, A), algBase(K, A), p))
+    let h = algBase(K, A)
+    let M = formsModule[R, fst(A)](K, algRing(K, A), h, p);
+    (fst(M), (fn r => fst(snd(M))(fst(h)(r)), formActionLaws(K, A, p)))
 }
 
 pub def algebraWedgeD[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat, a: fst(A))
@@ -86,16 +101,27 @@ def algebraPull[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgM
     fst(algebraPullData(K, A, B, f))
 }
 
+// The R-linearity witness need not be unfolded when forming a
+// simplicial module of forms. Keep the map on forms computational.
+opaque pullAlgebraScale[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat) -> {
+    let g = fst(fst(fst(algebraPull(K, A, B, f))(p)))
+    let a = scalar[R, AlgebraForms(K, A, p)](K, algebraFormsModule(K, A, p))
+    let b = scalar[R, AlgebraForms(K, B, p)](K, algebraFormsModule(K, B, p));
+    (r: R) -> (x: AlgebraForms(K, A, p)) -> Path(AlgebraForms(K, B, p), g(a(r, x)), b(r, g(x)))
+} {
+    let g = fst(algebraPull(K, A, B, f))(p)
+    let W = formsModule[R, fst(B)](K, algRing(K, B), algBase(K, B), p)
+    let s = scalar[fst(B), AlgebraForms(K, B, p)](algRing(K, B), W)
+    fn r => fn x => path i => hcomp(AlgebraForms(K, B, p), s(snd(f)(r, i), fst(fst(g))(x)), j => {
+        i = i0 => snd(g)(fst(algBase(K, A))(r), x, ~j)
+        i = i1 => s(fst(algBase(K, B))(r), fst(fst(g))(x))
+    })
+}
+
 pub def pullAlgebraForms[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat)
     -> LinearMap[R, AlgebraForms(K, A, p), AlgebraForms(K, B, p)](
         K, algebraFormsModule(K, A, p), algebraFormsModule(K, B, p)) {
-    let g = fst(algebraPull(K, A, B, f))(p)
-    let W = formsModule[R, fst(B)](K, algRing(K, B), algBase(K, B), p)
-    let s = scalar[fst(B), AlgebraForms(K, B, p)](algRing(K, B), W);
-    (fst(g), fn r => fn x => path i => hcomp(AlgebraForms(K, B, p), s(snd(f)(r, i), fst(fst(g))(x)), j => {
-        i = i0 => snd(g)(fst(algBase(K, A))(r), x, ~j)
-        i = i1 => s(fst(algBase(K, B))(r), fst(fst(g))(x))
-    }))
+    (fst(fst(algebraPull(K, A, B, f))(p)), pullAlgebraScale(K, A, B, f, p))
 }
 
 pub def pullForm[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), f: AlgMap(K, A, B), p: Nat)
