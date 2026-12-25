@@ -1,0 +1,90 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { restrictScalars }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../algebra/semilinear.jhp" { LinearOver, intoSubmoduleOver, postcomposeOver }
+import "../algebra/submodule.jhp" { kernelSubmodule, submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat, sym }
+import "chain.jhp" { ModuleChain, chainD }
+import "homology.jhp" {
+    ChainCycles, ChainHomology, chainCokernel, chainCycleClass, chainCycleExt, chainCyclesModule, chainHomologyModule,
+    chainProjection, chainToCycles
+}
+import "semilinear.jhp" { ChainMapOver }
+
+pub def mapChainCyclesOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    D: ModuleChain(C, X), E: ModuleChain(K, Y), f: ChainMapOver[A, B, X, Y](C, K, p, D, E), n: Nat)
+    -> LinearOver[A, B, ChainCycles[A, X](C, D, n), ChainCycles[B, Y](K, E, n)](
+        C, K, p, chainCyclesModule[A, X](C, D, n), chainCyclesModule[B, Y](K, E, n)) {
+    let V = fst(D)
+    let W = fst(E)
+    let h = fst(f)
+    match n {
+        zero => h(zero)
+        suc(k) => {
+            let m = suc(k)
+            let Z = ChainCycles[A, X](C, D, m)
+            let U = chainCyclesModule[A, X](C, D, m)
+            let z = unit(fst(fst(W(k))))
+            let i = submoduleInclusion[A, X(m)](C, V(m),
+                fn x => Path(X(k), chainD[A, X](C, D, k, x), unit(fst(fst(V(k))))),
+                kernelSubmodule[A, X(m), X(k)](C, V(m), V(k), fst(snd(D))(k)))
+            let g = composeLinear[A, Z, X(m), Y(m)](C, U, V(m),
+                restrictScalars[A, B, Y(m)](C, K, p, W(m)), i, h(m))
+            let u = homUnit[X(k), Y(k)](fst(fst(V(k))), fst(fst(W(k))), fst(h(k)))
+            intoSubmoduleOver[A, B, Z, Y(m)](C, K, p, U, W(m), fn y => Path(Y(k), chainD[B, Y](K, E, k, y), z),
+                kernelSubmodule[B, Y(m), Y(k)](K, W(m), W(k), fst(snd(E))(k)), g, fn x =>
+                    concat(sym(snd(f)(k, fst(x))), z, concat(path t => fst(fst(h(k)))(snd(x)(t)), z, u)))
+        }
+    }
+}
+
+pub opaque mapChainBoundaryOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    D: ModuleChain(C, X), E: ModuleChain(K, Y), f: ChainMapOver[A, B, X, Y](C, K, p, D, E), n: Nat) -> {
+    let g = fst(fst(mapChainCyclesOver[A, B, X, Y](C, K, p, D, E, f, n)))
+    let b = fst(fst(chainToCycles[A, X](C, D, n)))
+    let c = fst(fst(chainToCycles[B, Y](K, E, n)));
+    (x: X(suc(n))) ->
+        Path(ChainCycles[B, Y](K, E, n), g(b(x)), c(fst(fst(fst(f)(suc(n))))(x)))
+} {
+    match n {
+        zero => snd(f)(zero)
+        suc(k) => fn x => {
+            let m = suc(k)
+            let g = fst(fst(mapChainCyclesOver[A, B, X, Y](C, K, p, D, E, f, m)))
+            let b = fst(fst(chainToCycles[A, X](C, D, m)))
+            let c = fst(fst(chainToCycles[B, Y](K, E, m)))
+            chainCycleExt[B, Y](K, E, k, g(b(x)), c(fst(fst(fst(f)(suc(m))))(x)), snd(f)(m, x))
+        }
+    }
+}
+
+// Keep the action on classes with the induced map. Factoring through
+// the cokernel only requires the commuting square on boundaries.
+pub opaque inducedMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](C: CommRing(A), K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    D: ModuleChain(C, X), E: ModuleChain(K, Y), f: ChainMapOver[A, B, X, Y](C, K, p, D, E), n: Nat) -> {
+    let H = ChainHomology[A, X](C, D, n)
+    let J = ChainHomology[B, Y](K, E, n)
+    let cls = chainCycleClass[A, X](C, D, n)
+    let q = chainCycleClass[B, Y](K, E, n)
+    let g = fst(fst(mapChainCyclesOver[A, B, X, Y](C, K, p, D, E, f, n)))
+    Sigma(h: LinearOver[A, B, H, J](C, K, p, chainHomologyModule[A, X](C, D, n), chainHomologyModule[B, Y](K, E, n)),
+        (x: ChainCycles[A, X](C, D, n)) -> Path(J, fst(fst(h))(cls(x)), q(g(x))))
+} {
+    let Z = ChainCycles[A, X](C, D, n)
+    let W = ChainCycles[B, Y](K, E, n)
+    let J = ChainHomology[B, Y](K, E, n)
+    let U = chainHomologyModule[B, Y](K, E, n)
+    let q = chainProjection[B, Y](K, E, n)
+    let g = postcomposeOver[A, B, Z, W, J](C, K, p, chainCyclesModule[A, X](C, D, n),
+        chainCyclesModule[B, Y](K, E, n), U, mapChainCyclesOver[A, B, X, Y](C, K, p, D, E, f, n), q)
+    fst(snd(chainCokernel[A, X](C, D, n))(J, restrictScalars[A, B, J](C, K, p, U), g, fn x =>
+        concat(path i => fst(fst(q))(mapChainBoundaryOver[A, B, X, Y](C, K, p, D, E, f, n, x, i)), unit(fst(fst(U))),
+            fst(chainCokernel[B, Y](K, E, n))(fst(fst(fst(f)(suc(n))))(x)))))
+}
