@@ -1,11 +1,16 @@
 import "@libmath/algebra/f2.jhp" { f2Add }
 import "@libmath/algebra/group.jhp" { AbelianGroup, groupSet, unit }
-import "@libmath/cohomology/complex.jhp" { Cochain, Cohomology, cohomologyClass, cohomologyGroup, zeroHom }
+import "@libmath/cohomology/complex.jhp" {
+    Cochain, Cocycle, Cohomology, cocycleExt, cohomologyClass, cohomologyExt, cohomologyGroup, zeroHom
+}
 import "@libmath/cohomology/exactrows.jhp" { ExactRows, rowSecondD, rowSecondSquare, rowSecondValue }
 import "@libmath/cohomology/morphism.jhp" { CochainMap, idCochain }
 import "@libmath/cohomology/second.jhp" { SecondComplex, secondSquareFrom }
+import "@libmath/cohomology/third.jhp" { ThirdPageTerm, thirdIsoEnds }
 import "@libmath/cohomology/transgression.jhp" { CochainCokernel }
+import "@libmath/cohomology/zerodifferential.jhp" { zeroDifferentialIso }
 import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/foundations/contractible.jhp" { IsContr }
 import "@libmath/foundations/cubical.jhp" { concat, equiv, sym }
 import "@libmath/foundations/empty.jhp" { Empty }
 import "@libmath/foundations/product.jhp" { Prod }
@@ -90,4 +95,32 @@ theorem nonzeroDTwo(n: Nat) -> {
     let F = outer(f2Add)
     let z = unit(cohomologyGroup[ends(Bool)](F, suc(suc(n))))
     fn e => nonzero(n, concat(movesClass(f2Add, n, true), z, concat(sym(sendsClass(f2Add, n, true)), z, e)))
+}
+
+// The calculation on coordinates makes d₂ an isomorphism. Both
+// affected terms must therefore disappear on the third page.
+theorem disappears[A: Type](G: AbelianGroup(A), n: Nat) -> {
+    let T = ThirdPageTerm[H(A)](E(G), page(G))
+    Sigma(source: IsContr(T(zero, n)), IsContr(T(suc(zero), suc(suc(n)))))
+} {
+    let F = outer(G)
+    let P = ends(A)
+    let T = Cohomology[P](F)
+    let m = suc(suc(n))
+    let d = fst(fst(page(G))(zero, n))
+    let c = fn (p: Nat) => fn (x: A) => cohomologyClass[P](F, p, (x, refl))
+    let read = fst(fst(zeroDifferentialIso[P](F, fn k => fn x => refl, m)))
+    let g = fn (x: T(m)) => c(n, read(x))
+    let r = fn (p: Nat) => fn (x: Cocycle[P](F, p)) => path i =>
+        cohomologyClass[P](F, p, cocycleExt[P](F, p, (fst(x), refl), x, refl, i))
+    let left = cohomologyExt[P, T(n)](F, n, groupSet(cohomologyGroup[P](F, n)),
+        fn x => g(d(x)), fn x => x, fn z => path i => hcomp(T(n), g(sendsClass(G, n, fst(z), i)), j => {
+            i = i0 => g(d(r(n, z, j)))
+            i = i1 => r(n, z, j)
+        }))
+    let right = cohomologyExt[P, T(m)](F, m, groupSet(cohomologyGroup[P](F, m)),
+        fn x => d(g(x)), fn x => x, fn z =>
+            concat(sendsClass(G, n, fst(z)), cohomologyClass[P](F, m, z), r(m, z)))
+    thirdIsoEnds[H(A)](E(G), page(G), zero, n,
+        ((g, fn x => path i => left(i, x)), (g, fn y => path i => right(i, y))))
 }
