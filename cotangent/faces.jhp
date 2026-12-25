@@ -8,9 +8,9 @@ import "../resolution/algebra.jhp" {
     AlgMap, RAlgebra, algBase, algId, algRing, bracket, evaluateFree, extendFreeExt, freeOn
 }
 import "../resolution/augmentation.jhp" { polynomialAugment }
-import "../resolution/brackets.jhp" { advanceBracket, advanceOp, augmentBracket, dropBracket, dropOp, finalBracket }
+import "../resolution/brackets.jhp" { advanceBracket, advanceOp, dropBracket, dropOp, finalBracket }
 import "../resolution/diagonal.jhp" { freeAlgebraDiagram }
-import "../resolution/polynomialedges.jhp" { scalarEnds }
+import "../resolution/polynomialedges.jhp" { polynomialVertexMap }
 import "../simplicial/module.jhp" { moduleAct }
 import "../simplicial/triangles.jhp" { triangleFirst, triangleMiddle }
 import "../simplicial/vertices.jhp" { initialFaceOp }
@@ -27,16 +27,11 @@ import "simplicial.jhp" { formActionD }
 def one : Nat { suc(zero) }
 def two : Nat { suc(one) }
 
-opaque vertexEvaluation[R: Type](K: CommRing(R), A: RAlgebra(K)) ->
-    Path(AlgMap(K, freeOn(K, A), A), polynomialAugment(K, A, zero), evaluateFree(K, A)) {
-    extendFreeExt(K, A, A, polynomialAugment(K, A, zero), evaluateFree(K, A), augmentBracket(K, A))
-}
-
 pub opaque standardEdgeAugmentation[R: Type](K: CommRing(R), A: RAlgebra(K))
     -> EdgeAugmentation(K, A, polynomialAugment(K, A, suc(zero))) {
     let P = freeOn(K, A)
     let u = polynomialAugment(K, A, zero)
-    let v = vertexEvaluation(K, A)
+    let v = polynomialVertexMap(K, A)
     fn x => path i => hcomp(fst(A), fst(fst(v(i)))(x), j => {
         i = i0 => concat(path k => fst(fst(u))(dropBracket(K, A, zero, x, ~k)),
             fst(fst(polynomialAugment(K, A, one)))(bracket(K, P, x)),
@@ -56,7 +51,7 @@ opaque endEvaluation[R: Type](K: CommRing(R), A: RAlgebra(K)) -> {
     (ext(f(dropOp(zero)), evaluateEdge(K, A), dropBracket(K, A, zero)),
      ext(f(finalOp(zero)), rebracketEdge(K, A), fn x => concat(finalBracket(K, A, x),
         bracket(K, A, fst(fst(evaluateFree(K, A)))(x)),
-        path i => bracket(K, A, fst(fst(vertexEvaluation(K, A, i)))(x)))))
+        path i => bracket(K, A, fst(fst(polynomialVertexMap(K, A, i)))(x)))))
 }
 
 opaque imageOfSymbol[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, m: Nat,
@@ -75,6 +70,35 @@ opaque imageOfSymbol[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, m: Nat,
     concat(g, d(m, y), path i => d(m, q(i)))
 }
 
+// On a general differential dw, the ordered faces in the resolution
+// compute to the differentials of the two polynomial evaluations.
+pub opaque formEdgeEnds[R: Type](K: CommRing(R), A: RAlgebra(K), w: fst(edgeAlgebra(K, A))) -> {
+    let X = CotangentLevels(K, A)
+    let d = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A), one, zero)
+    let x = cotangentGenerator(K, A, one, w)
+    let v = cotangentGenerator(K, A, zero)
+    Sigma(p: Path(X(zero), d(initialFaceOp, x), v(fst(fst(evaluateEdge(K, A)))(w))),
+        Path(X(zero), d(finalOp(zero), x), v(fst(fst(rebracketEdge(K, A)))(w))))
+} {
+    let f = imageOfSymbol(K, A, one, zero)
+    let e = endEvaluation(K, A)
+    let p = simplexExt(one, zero, initialFaceOp, dropOp(zero), fn i => refl);
+    (f(initialFaceOp, dropOp(zero), p, w, fst(fst(evaluateEdge(K, A)))(w), path i => fst(fst(fst(e)(i)))(w)),
+     f(finalOp(zero), finalOp(zero), refl, w, fst(fst(rebracketEdge(K, A)))(w), path i => fst(fst(snd(e)(i)))(w)))
+}
+
+// Endpoints of d[x] for an arbitrary polynomial x.
+pub opaque formBracketEnds[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(freeOn(K, A))) -> {
+    let X = CotangentLevels(K, A)
+    let d = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A), one, zero)
+    let w = edgeSymbol(K, A, polynomialAugment(K, A, one), x)
+    let v = cotangentGenerator(K, A, zero)
+    Sigma(p: Path(X(zero), d(initialFaceOp, w), v(x)),
+        Path(X(zero), d(finalOp(zero), w), v(bracket(K, A, fst(fst(evaluateFree(K, A)))(x)))))
+} {
+    formEdgeEnds(K, A, bracket(K, freeOn(K, A), x))
+}
+
 // The basis edge indexed by the scalar r has d₀ = 0, d₁ = d[p(r)].
 pub opaque constantEnds[R: Type](K: CommRing(R), A: RAlgebra(K), r: R, y: fst(A),
     e: Path(fst(A), fst(algBase(K, A))(r), y)) -> {
@@ -89,13 +113,11 @@ pub opaque constantEnds[R: Type](K: CommRing(R), A: RAlgebra(K), r: R, y: fst(A)
     let P = freeOn(K, A)
     let u = polynomialAugment(K, A, zero)
     let x = fst(algBase(K, P))(r)
-    let z = bracket(K, P, x)
-    let p = scalarEnds(K, A, r, y, e)
-    let f = imageOfSymbol(K, A, one, zero)
+    let p = formBracketEnds(K, A, x)
+    let g = concat(snd(evaluateFree(K, A))(r), y, e)
     let d = deriveAt(K, A, P, u);
-    (concat(f(initialFaceOp, initialFaceOp, refl, z, x, fst(p)),
-        unit(fst(fst(fst(cotangentDiagram(K, A))(zero)))), snd(snd(d))(r)),
-     f(finalOp(zero), finalOp(zero), refl, z, bracket(K, A, y), snd(p)))
+    (concat(fst(p), unit(fst(fst(fst(cotangentDiagram(K, A))(zero)))), snd(snd(d))(r)),
+     concat(snd(p), formBasis(K, A, fst(A), u, y), path i => formBasis(K, A, fst(A), u, g(i))))
 }
 
 // Apply d to d₀[w] = w, d₁[w] = [aw], d₂[w] = [bw]. The

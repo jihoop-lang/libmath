@@ -1,0 +1,72 @@
+import "@libmath/algebra/linearkernel.jhp" { linearKernelExt }
+import "@libmath/algebra/moduleiso.jhp" { ModuleIso }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cotangent/complex.jhp" { CotangentH, CotangentLevels, cotangentDiagram, cotangentHModule }
+import "@libmath/cotangent/edgekernel.jhp" { cotangentEdgeKernel }
+import "@libmath/cotangent/faces.jhp" { standardEdgeAugmentation }
+import "@libmath/cotangent/polynomialconormal.jhp" {
+    PolynomialConormal, polynomialConormalModule, relationClass
+}
+import "@libmath/cotangent/polynomialideal.jhp" { RelationIdeal }
+import "@libmath/cotangent/relationboundary.jhp" {
+    RelationKernel, relationDifferential, relationKernelModule, relationOffsetD
+}
+import "@libmath/cotangent/relationcycle.jhp" { RelationClosed, relationCycle, relationSymbol }
+import "@libmath/cotangent/trianglepresentation.jhp" { trianglePresentation }
+import "@libmath/cotangent/triangleprojection.jhp" { triangleProjection, triangleProjectionBeta }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/foundations/cubical.jhp" { concat }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algRing }
+import "@libmath/resolution/augmentation.jhp" { polynomialAugment }
+import "@libmath/simplicial/loops.jhp" { ModuleLoops, moduleLoopClass }
+
+def one : Nat { suc(zero) }
+
+// For every map R → A, with P = R[A] and J = ker(P → A),
+// H₁(L_{A/R}) ≅ ker(J/J² → A ⊗ Ω¹(P/R)). No section is assumed.
+pub opaque cotangentKernelComparison[R: Type](K: CommRing(R), A: RAlgebra(K)) -> {
+    let C = algRing(K, A)
+    let X = CotangentLevels(K, A)
+    let S = cotangentDiagram(K, A)
+    let q = triangleProjection(K, A, polynomialAugment(K, A, one))
+    Sigma(e: ModuleIso[fst(A), CotangentH(K, A, one), RelationKernel(K, A)](C,
+        cotangentHModule(K, A, one), relationKernelModule(K, A)),
+        (z: ModuleLoops[fst(A), X](C, S)) -> Path(PolynomialConormal(K, A),
+            fst(fst(fst(fst(e)))(moduleLoopClass[fst(A), X](C, S, z))), fst(fst(q))(fst(fst(z)))))
+} {
+    let u = polynomialAugment(K, A, one)
+    cotangentEdgeKernel[R, PolynomialConormal(K, A)](K, A, polynomialConormalModule(K, A),
+        triangleProjection(K, A, u), relationDifferential(K, A),
+        trianglePresentation(K, A, u, standardEdgeAugmentation(K, A)), relationOffsetD(K, A))
+}
+
+pub def cotangentKernel[R: Type](K: CommRing(R), A: RAlgebra(K))
+    -> ModuleIso[fst(A), CotangentH(K, A, one), RelationKernel(K, A)](algRing(K, A),
+        cotangentHModule(K, A, one), relationKernelModule(K, A)) {
+    fst(cotangentKernelComparison(K, A))
+}
+
+// Both coordinates of the image are fixed. The closedness proof may
+// be arbitrary since the vertex module is a set.
+pub opaque cotangentKernelOnRelation[R: Type](K: CommRing(R), A: RAlgebra(K),
+    r: RelationIdeal(K, A), h: RelationClosed(K, A, r)) -> Path(RelationKernel(K, A),
+        fst(fst(fst(cotangentKernel(K, A))))(relationSymbol(K, A, r, h)), (relationClass(K, A, r), h)) {
+    let B = PolynomialConormal(K, A)
+    let X = CotangentLevels(K, A, zero)
+    let z = relationCycle(K, A, r, h)
+    let x = fst(fst(fst(cotangentKernel(K, A))))(relationSymbol(K, A, r, h))
+    let p = snd(cotangentKernelComparison(K, A))(z)
+    let q = triangleProjectionBeta(K, A, polynomialAugment(K, A, one), r)
+    linearKernelExt[fst(A), B, X](algRing(K, A), polynomialConormalModule(K, A),
+        fst(cotangentDiagram(K, A))(zero), relationDifferential(K, A), x, (relationClass(K, A, r), h),
+        concat(p, relationClass(K, A, r), q))
+}
+
+pub opaque cotangentKernelInverse[R: Type](K: CommRing(R), A: RAlgebra(K),
+    r: RelationIdeal(K, A), h: RelationClosed(K, A, r)) -> Path(CotangentH(K, A, one),
+        fst(fst(snd(fst(cotangentKernel(K, A)))))((relationClass(K, A, r), h)), relationSymbol(K, A, r, h)) {
+    let e = fst(cotangentKernel(K, A))
+    let x = relationSymbol(K, A, r, h)
+    let k = cotangentKernelOnRelation(K, A, r, h)
+    concat(path i => fst(fst(snd(e)))(k(~i)), x, fst(snd(snd(e)))(x))
+}
