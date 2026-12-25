@@ -1,5 +1,5 @@
 import "../algebra/group.jhp" { Group, unit }
-import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/hom.jhp" { GroupIso, composeIso, idIso }
 import "../data/nat.jhp" { Nat, predNat, suc }
 import "../derived/homology.jhp" {
     ChainAt, Homology, exactHomology, homologyClass, homologyGroup, zeroDifferentials
@@ -24,7 +24,7 @@ pub def secondWindow[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: Sec
     (secondIn[H](E, fst(D), q, p), (fst(D)(q, p), snd(D)(q, p)))
 }
 
-pub def ThirdPageTerm[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+pub def ThirdHomology[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
     q: Nat, p: Nat) -> Type {
     let T = PageCohomology[H](E)
     let G = pageCohomologyGroup[H](E)
@@ -35,8 +35,8 @@ pub def ThirdPageTerm[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: Se
         G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p))
 }
 
-pub def thirdPageGroup[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
-    q: Nat, p: Nat) -> Group(ThirdPageTerm[H](E, D, q, p)) {
+pub def thirdHomologyGroup[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat) -> Group(ThirdHomology[H](E, D, q, p)) {
     let T = PageCohomology[H](E)
     let G = pageCohomologyGroup[H](E)
     let r = predNat(q)
@@ -46,10 +46,34 @@ pub def thirdPageGroup[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: S
         G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p))
 }
 
-pub def thirdPageClass[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+// The carrier and its group are kept together with the comparison
+// to the two-arrow homology. This stops a third quotient from
+// re-expanding the first two when computing with concrete entries.
+pub opaque thirdPresentation[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat) -> {
+    let T = ThirdHomology[H](E, D, q, p)
+    let G = thirdHomologyGroup[H](E, D, q, p)
+    Sigma(P: Sigma(A: Type, Group(A)), GroupIso(fst(P), T, snd(P), G))
+} {
+    let T = ThirdHomology[H](E, D, q, p)
+    let G = thirdHomologyGroup[H](E, D, q, p);
+    ((T, G), idIso(G))
+}
+
+pub def ThirdPageTerm[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat) -> Type {
+    fst(fst(thirdPresentation[H](E, D, q, p)))
+}
+
+pub def thirdPageGroup[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat) -> Group(ThirdPageTerm[H](E, D, q, p)) {
+    snd(fst(thirdPresentation[H](E, D, q, p)))
+}
+
+def thirdRepresentative[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
     q: Nat, p: Nat, x: PageCohomology[H](E, q, p), e: Path(PageCohomology[H](E, suc(q), suc(suc(p))),
         fst(fst(D)(q, p))(x), unit(pageCohomologyGroup[H](E, suc(q), suc(suc(p))))))
-    -> ThirdPageTerm[H](E, D, q, p) {
+    -> ThirdHomology[H](E, D, q, p) {
     let T = PageCohomology[H](E)
     let G = pageCohomologyGroup[H](E)
     let r = predNat(q)
@@ -57,6 +81,22 @@ pub def thirdPageClass[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: S
     let n = suc(suc(p))
     homologyClass[T(r, m), T(q, p), T(suc(q), n)](
         G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p), (x, e))
+}
+
+pub def thirdPageClass[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat, x: PageCohomology[H](E, q, p), e: Path(PageCohomology[H](E, suc(q), suc(suc(p))),
+        fst(fst(D)(q, p))(x), unit(pageCohomologyGroup[H](E, suc(q), suc(suc(p))))))
+    -> ThirdPageTerm[H](E, D, q, p) {
+    let h = snd(thirdPresentation[H](E, D, q, p))
+    fst(fst(snd(h)))(thirdRepresentative[H](E, D, q, p, x, e))
+}
+
+def contractThird[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat, c: IsContr(ThirdHomology[H](E, D, q, p))) -> IsContr(ThirdPageTerm[H](E, D, q, p)) {
+    let h = snd(thirdPresentation[H](E, D, q, p))
+    let f = fst(fst(h))
+    let g = fst(fst(snd(h)));
+    (g(fst(c)), fn x => concat(path i => g(snd(c)(f(x), i)), x, fst(snd(snd(h)))(x)))
 }
 
 // A single zero term stays zero. Nothing is assumed about its neighbors.
@@ -69,12 +109,39 @@ pub opaque thirdPageVanishing[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)
     let n = suc(suc(p))
     let u = unit(G(r, m))
     let f = fst(secondIn[H](E, fst(D), q, p))
-    exactHomology[T(r, m), T(q, p), T(suc(q), n)](
+    contractThird[H](E, D, q, p, exactHomology[T(r, m), T(q, p), T(suc(q), n)](
         G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p),
-        fn z => (u, contrProp[T(q, p)](c, f(u), fst(z))))
+        fn z => (u, contrProp[T(q, p)](c, f(u), fst(z)))))
 }
 
 // At an isolated term the comparison E₃ → E₂ computes on representatives.
+pub opaque thirdPageComparison[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    q: Nat, p: Nat,
+    left: (a: PageCohomology[H](E, predNat(q), predNat(predNat(p)))) -> Path(PageCohomology[H](E, q, p),
+        fst(secondIn[H](E, fst(D), q, p))(a), unit(pageCohomologyGroup[H](E, q, p))),
+    right: (x: PageCohomology[H](E, q, p)) -> Path(PageCohomology[H](E, suc(q), suc(suc(p))),
+        fst(fst(D)(q, p))(x), unit(pageCohomologyGroup[H](E, suc(q), suc(suc(p))))))
+    -> {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E)
+    let n = suc(suc(p))
+    Sigma(c: GroupIso(ThirdPageTerm[H](E, D, q, p), T(q, p), thirdPageGroup[H](E, D, q, p), G(q, p)),
+        (x: T(q, p)) -> (e: Path(T(suc(q), n), fst(fst(D)(q, p))(x), unit(G(suc(q), n)))) ->
+            Path(T(q, p), fst(fst(c))(thirdPageClass[H](E, D, q, p, x, e)), x))
+} {
+    let T = PageCohomology[H](E)
+    let G = pageCohomologyGroup[H](E)
+    let r = predNat(q)
+    let m = predNat(predNat(p))
+    let n = suc(suc(p))
+    let h = snd(thirdPresentation[H](E, D, q, p))
+    let k = zeroDifferentials[T(r, m), T(q, p), T(suc(q), n)](
+        G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p), left, right);
+    (composeIso[ThirdPageTerm[H](E, D, q, p), ThirdHomology[H](E, D, q, p), T(q, p)](
+        thirdPageGroup[H](E, D, q, p), thirdHomologyGroup[H](E, D, q, p), G(q, p), h, k),
+     fn x => fn e => path i => fst(fst(k))(snd(snd(snd(h)))(thirdRepresentative[H](E, D, q, p, x, e), i)))
+}
+
 pub def thirdPageIso[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
     q: Nat, p: Nat,
     left: (a: PageCohomology[H](E, predNat(q), predNat(predNat(p)))) -> Path(PageCohomology[H](E, q, p),
@@ -83,13 +150,7 @@ pub def thirdPageIso[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: Sec
         fst(fst(D)(q, p))(x), unit(pageCohomologyGroup[H](E, suc(q), suc(suc(p))))))
     -> GroupIso(ThirdPageTerm[H](E, D, q, p), PageCohomology[H](E, q, p),
         thirdPageGroup[H](E, D, q, p), pageCohomologyGroup[H](E, q, p)) {
-    let T = PageCohomology[H](E)
-    let G = pageCohomologyGroup[H](E)
-    let r = predNat(q)
-    let m = predNat(predNat(p))
-    let n = suc(suc(p))
-    zeroDifferentials[T(r, m), T(q, p), T(suc(q), n)](
-        G(r, m), cohomologyAbelian[H(q)](E(q), p), G(suc(q), n), secondWindow[H](E, D, q, p), left, right)
+    fst(thirdPageComparison[H](E, D, q, p, left, right))
 }
 
 // If a d₂ arrow is invertible, both its source and its target vanish
@@ -109,10 +170,10 @@ pub opaque thirdIsoEnds[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: 
     let f = fst(fst(D)(q, p))
     let g = fst(secondIn[H](E, fst(D), q, p))
     let u = unit(G(a, b));
-    (exactHomology[T(a, b), T(q, p), T(r, m)](
+    (contractThird[H](E, D, q, p, exactHomology[T(a, b), T(q, p), T(r, m)](
         G(a, b), cohomologyAbelian[H(q)](E(q), p), G(r, m), secondWindow[H](E, D, q, p), fn z =>
-            (u, biInjective[T(q, p), T(r, m)](f, i, g(u), fst(z), concat(snd(D)(q, p, u), f(fst(z)), sym(snd(z)))))),
-     exactHomology[T(q, p), T(r, m), T(suc(r), n)](
+            (u, biInjective[T(q, p), T(r, m)](f, i, g(u), fst(z), concat(snd(D)(q, p, u), f(fst(z)), sym(snd(z))))))),
+     contractThird[H](E, D, r, m, exactHomology[T(q, p), T(r, m), T(suc(r), n)](
         G(q, p), cohomologyAbelian[H(r)](E(r), m), G(suc(r), n), secondWindow[H](E, D, r, m),
-        fn z => (fst(snd(i))(fst(z)), snd(snd(i))(fst(z)))))
+        fn z => (fst(snd(i))(fst(z)), snd(snd(i))(fst(z))))))
 }
