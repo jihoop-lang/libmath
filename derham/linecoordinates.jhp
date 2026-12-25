@@ -1,0 +1,77 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/hom.jhp" { GroupIso, isoInjective }
+import "../algebra/polyline.jhp" { Univariate }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochainiso.jhp" { CochainIso }
+import "../cohomology/complex.jhp" {
+    Cochain, Cohomology, cochainD, cochainGroup, cohomologyClass, cohomologyGroup
+}
+import "../cohomology/isomorphism.jhp" { computeCohomology }
+import "../cohomology/twoterm.jhp" { TwoTerm }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../differential/dualforms.jhp" { TwoIsZero }
+import "../differential/formal.jhp" { differentiate }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/unit.jhp" { onePath }
+import "polylineclasses.jhp" { ClosedPolynomials, closedPolynomialGroup, polyHOne }
+import "polylinemodel.jhp" { polyDeRham }
+
+def one : Nat { suc(zero) }
+
+// A cochain model with specified representatives of f and f dt.
+// Both choices may be mere functions on the underlying sets.
+pub def AffineLineCoordinates[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(one)) -> Type {
+    let P = Univariate(K)
+    Sigma(e: CochainIso[X, TwoTerm(P, P)](C, polyDeRham(K)),
+    Sigma(values: (f: P) -> Path(P, fst(fst(fst(e)(zero)))(a(f)), f),
+        (f: P) -> Path(P, fst(fst(fst(e)(one)))(b(f)), f)))
+}
+
+// Compute d on the specified representatives, before taking classes.
+pub opaque lineDifferentialAt[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(one), e: AffineLineCoordinates[R, X](K, C, a, b),
+    f: Univariate(K)) -> Path(X(one), cochainD[X](C, zero, a(f)), b(differentiate(K, f))) {
+    let P = Univariate(K)
+    let Y = TwoTerm(P, P)
+    let D = polyDeRham(K)
+    let t = fst(fst(e))(one)
+    let x = cochainD[X](C, zero, a(f))
+    let g = differentiate(K, f)
+    let h = concat(snd(fst(e))(zero, a(f)), g, path i => differentiate(K, fst(snd(e))(f, i)))
+    isoInjective[X(one), P, cochainGroup[X](C, one), cochainGroup[Y](D, one)](t, x, b(g),
+        concat(h, fst(fst(t))(b(g)), sym(snd(snd(e))(g))))
+}
+
+pub opaque lineOneClosed[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(one), e: AffineLineCoordinates[R, X](K, C, a, b),
+    y: X(one)) -> Path(X(suc(one)), cochainD[X](C, one, y), unit(cochainGroup[X](C, suc(one)))) {
+    let P = Univariate(K)
+    let m = suc(one)
+    let Y = TwoTerm(P, P)
+    let g = cochainGroup[X](C, m)
+    let t = fst(fst(e))(m)
+    let f = fst(fst(t))
+    let z = cochainD[X](C, one, y)
+    isoInjective[X(m), Y(m), g, cochainGroup[Y](polyDeRham(K), m)](t, z, unit(g),
+        concat(sym(onePath(f(z))), f(unit(g)), onePath(f(unit(g)))))
+}
+
+// In characteristic two the coordinate of [f dt] is f'. The formula
+// accepts any proof of closedness of the chosen representative.
+pub opaque lineOneCoordinates[R: Type, X: Nat -> Type](K: CommRing(R), h: TwoIsZero(K), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(one), e: AffineLineCoordinates[R, X](K, C, a, b)) -> {
+    let P = Univariate(K)
+    let H = Cohomology[X](C, one)
+    let z = unit(cochainGroup[X](C, suc(one)))
+    Sigma(i: GroupIso(H, ClosedPolynomials(K), cohomologyGroup[X](C, one), closedPolynomialGroup(K)),
+        (f: P) -> (c: Path(X(suc(one)), cochainD[X](C, one, b(f)), z)) ->
+            Path(P, fst(fst(fst(i))(cohomologyClass[X](C, one, (b(f), c)))), differentiate(K, f)))
+} {
+    let P = Univariate(K)
+    let Y = TwoTerm(P, P)
+    let D = polyDeRham(K)
+    let p = polyHOne(K, h);
+    (computeCohomology[X, Y, ClosedPolynomials(K)](C, D, closedPolynomialGroup(K), fst(e), one, p),
+        fn f => fn c => path i => differentiate(K, snd(snd(e))(f, i)))
+}
