@@ -1,21 +1,24 @@
-# 유도 호지 스펙트럼 열의 첫 두 페이지
+# 유도 호지 스펙트럼 열의 첫 세 페이지
 
 이원수환의 상수항 사상 $k[\varepsilon]/(\varepsilon^2)\to k$에 대한
 보통의 상대 1차 미분형식은 모두 0입니다. 그런데 [여접 복합체](cotangent.md)의
 1차 호몰로지에는 이원수의 계수가 남습니다. [다항식 분해](resolution.md)의
 각 단계에 상대 드람 복합체를 적용하면 같은 류가 쌍차수 $(1,-1)$에
-나타납니다. 이 류는 첫 번째 호지 미분을 거친 뒤에도 남습니다.
+나타납니다. 이 류는 $d_1$과 $d_2$를 차례로 거친 뒤에도 남습니다.
 
 작은 가환환 사이의 사상 $u:R\to A$에 대해 다음과 같이 계산합니다.
+줄표는 여기서 계산하지 않은 항입니다.
 
-| 가정 | 위치 | 첫 페이지 | 두 번째 페이지 |
-| --- | --- | --- | --- |
-| 임의의 $u$ | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ |
-| 임의의 $u$, $q>0$ | $(0,-q)$ | $0$ | $0$ |
-| 대수 사상 $A\to R[X]\to A$의 합성이 항등이고 $q>0$ | $(p,-q)$ | $0$ | $0$ |
-| $u$에 환 준동형인 단면이 있고 $I=\ker u$ | $(1,-1)$ | $I/I^2$ | $I/I^2$ |
+| 가정 | 위치 | $E_1$ | $E_2$ | $E_3$ |
+| --- | --- | --- | --- | --- |
+| 임의의 $u$ | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ | — |
+| 임의의 $u$, $q>0$ | $(0,-q)$ | $0$ | $0$ | $0$ |
+| $A$가 대수로서 $R[X]$의 수축상 | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ | $H^p_{\mathrm{dR}}(A/R)$ |
+| 같은 수축상이고 $q>0$ | $(p,-q)$ | $0$ | $0$ | $0$ |
+| $u$에 환 준동형인 단면이 있고 $I=\ker u$ | $(1,-1)$ | $I/I^2$ | $I/I^2$ | $I/I^2$ |
 
-마지막 행에서는 주어진 단면 $A\to R$로 $A$의 작용을 정의합니다.
+마지막 행의 첫 두 페이지에서는 주어진 단면 $A\to R$로 $A$의 작용을
+정의합니다. 세 번째 페이지에서는 덧셈군의 동형을 증명합니다.
 이원수환의 상수항 사상에서는 임의의 $k$에 대해 $b\varepsilon$에서
 얻은 류의 좌표가 $b$입니다.
 
@@ -192,6 +195,133 @@ $E_2^{1,-1}$과 $I/I^2$ 사이의 $A$-가군 동형을 주며 대표원 공식�
 그대로 유지합니다. 같은 파일의 `dualHodgeCoordinates`는 $b$를 복원하고
 `epsilonSurvives`는 $\mathbf F_2$에서 $\varepsilon$과 $0$의 류를 구별합니다.
 
+## 두 번째 미분 계산하기
+
+$M_q=N_q X^\bullet$로 쓰고 그 안에서 세로 경계가 0인 원소들을 $Z_q$라
+합시다. 가로 미분 $\mathrm d$는 정규화된 경계 $\partial$와 가환합니다.
+서로 이웃한 두 행에서 다음 [코사슬 복합체의 완전열](../../simplicial/verticalrows.jhp)을
+얻습니다.
+
+$$
+0\longrightarrow Z_{q+1}\longrightarrow M_{q+1}
+\xrightarrow{\partial} Z_q\longrightarrow E_1^{\bullet,-q}
+\longrightarrow 0.
+$$
+
+[차수를 2만큼 올리는 연결 사상](../../cohomology/transgression.jhp)은
+모든 쌍 $(x,y)$ 중에서 $\mathrm d x=\partial y$를 만족하는 쌍들의 군에
+정의한 사상을 몫으로 내려서 만듭니다. 여핵의 원소를 들어 올릴 수 있다는
+사실은 명제적 절단으로 주어지므로 모든 류에 대해 원상을 고르는 함수가
+필요하지 않습니다.
+
+$x\in Z_q^p$와 $y\in M_{q+1}^{p+1}$이 이 식을 만족하면 가환하는
+미분에 대한 [부호 규약](../../cohomology/exactrows.jhp)에 따라 다음을 얻습니다.
+
+$$
+d_2:E_2^{p,-q}\longrightarrow E_2^{p+2,-q-1},
+\qquad d_2[x]=[\mathrm d y].
+$$
+
+실제로 $\partial\mathrm d y=\mathrm d^2 x=0$입니다. 새 대표원은 가로
+미분에 대해서도 닫혀 있으므로 다음에는 $0$을 원상으로 택할 수 있어
+$d_2^2=0$입니다. [단체 복합체에서의 구성](../../simplicial/secondd.jhp)은
+미분과 그 제곱이 0이라는 증명을 함께 돌려줍니다.
+
+```jihoop check
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cohomology/second.jhp" { SecondComplex }
+import "@libmath/data/nat.jhp" { Nat }
+import "@libmath/simplicial/firstpage.jhp" { SimplicialCochain, pageTerms, simplicialPage }
+import "@libmath/simplicial/secondd.jhp" { simplicialSecond }
+
+def secondArrows[R: Type, X: Nat -> Nat -> Type](K: CommRing(R), B: SimplicialCochain(K, X))
+    -> SecondComplex[pageTerms[R, X](K, B)](simplicialPage[R, X](K, B)) {
+    simplicialSecond[R, X](K, B)
+}
+```
+
+**미분이 0이 아닌 예제.** 아벨군 $G$를 하나 정하고 이웃한 두 행의
+모든 가로 차수에 $G^2$를 놓습니다. 가로 미분과 두 행 사이의 세로
+경계를 모두 $(a,b)\mapsto(b,0)$으로 정합니다. 세로 호몰로지를 취하면
+두 행 모두 각 항이 $G$이고 $d_1=0$입니다. 원소 $b$를 한 행에서
+$(0,b)$로 들어 올린 다음 다른 행에서 다시 $(0,b)$를 택합니다.
+계산 결과인 $(b,0)$의 좌표는 $b$입니다. 따라서 $d_2$가 동형이며
+[이 예제의 증명](../../tests/second.jhp)은 정의역과 공역이 모두 $E_3$에서
+사라짐을 보입니다. 이 예제는 일반적인 완전열에서 미분의 구성을 검사합니다.
+
+## 세 번째 페이지에 남는 류
+
+[ThirdPageTerm](../../cohomology/third.jhp)은 나가는 사상의 핵을 들어오는
+사상의 상으로 나눈 몫입니다. 들어오는 화살표의 출발점이 지표 범위
+밖이면 그 상을 0으로 둡니다. 특히 $(1,-1)$에서는 나가는 사상만
+확인하면 됩니다.
+
+```jihoop check
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/hom.jhp" { GroupIso }
+import "@libmath/cohomology/cochain.jhp" { Cochain }
+import "@libmath/cohomology/second.jhp" { PageCohomology, SecondComplex, pageCohomologyGroup }
+import "@libmath/cohomology/third.jhp" { ThirdPageTerm, thirdPageGroup, thirdPageIso }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+def survives[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    closed: (x: PageCohomology[H](E, one, one)) -> {
+        let m = suc(two)
+        Path(PageCohomology[H](E, two, m), fst(fst(D)(one, one))(x), unit(pageCohomologyGroup[H](E, two, m)))
+    }) -> GroupIso(ThirdPageTerm[H](E, D, one, one), PageCohomology[H](E, one, one),
+        thirdPageGroup[H](E, D, one, one), pageCohomologyGroup[H](E, one, one)) {
+    thirdPageIso[H](E, D, one, one, fn x => refl, closed)
+}
+```
+
+$r\in I$를 나타내는 스칼라 루프는 단체 자체에서 이미 닫혀 있습니다.
+따라서 [닫힌 대표원에 관한 보조정리](../../simplicial/secondclosed.jhp)를
+적용하면 임의의 환 사상에 대해 이 류에서 $d_2$의 값이 0입니다.
+분할 전사에서는 이런 류들로 해당 항 전체를 덮습니다.
+[비교 사상](../../tests/hodgetransgression.jhp)은 세 번째 페이지의 류를
+만들 때 사용한 각 대표원을 $E_2$에서 그대로 돌려줍니다. 여법선 좌표와
+합성하면 $E_3^{1,-1}\cong I/I^2$를 얻으며 좌표도 $r\bmod I^2$로 유지됩니다.
+
+다항식 대수의 수축상에서는 $(p,0)$에서 출발하는 미분의 도착점
+$(p+2,-1)$이 이미 $E_1$에서 0입니다.
+[바닥 행 판정법](../../cohomology/thirdrow.jhp)으로
+[세 번째 페이지](../../tests/hodgecollapse.jhp)를 계산하면 바닥 행에서
+보통 드람 코호몰로지를 얻고 나머지 행은 사라집니다.
+
+## 표수 2의 아핀 직선
+
+$A=R[t]$일 때 다항식 분해의 [꼭짓점](../../hodge/vertices.jhp) $[f]$와
+$[f]\,\mathrm d[t]$는 각각 $f$와 $f\,\mathrm dt$로 갑니다. 대괄호는
+0단계의 변수를 나타냅니다. [두 항 복합체의 좌표](../../derham/linecoordinates.jhp)를
+쓰면 임의의 밑환에서 $d_1([f])=[f']\,\mathrm d[t]$가 류 사이의 등식으로 성립합니다.
+
+```jihoop check
+import "@libmath/algebra/polyline.jhp" { Univariate, polyT }
+import "@libmath/algebra/polynomial.jhp" { polyRing }
+import "@libmath/algebra/ring.jhp" { CommRing, ringOne }
+import "@libmath/cohomology/cochain.jhp" { Cochain, cochainD }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/derham/linecoordinates.jhp" { AffineLineCoordinates, lineDifferentialAt }
+import "@libmath/foundations/unit.jhp" { One }
+
+theorem derivativeOfT[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(suc(zero)),
+    e: AffineLineCoordinates[R, X](K, C, a, b)) ->
+    Path(X(suc(zero)), cochainD[X](C, zero, a(polyT(K))), b(ringOne(fst(polyRing(K, One))))) {
+    lineDifferentialAt[R, X](K, C, a, b, e, polyT(K))
+}
+```
+
+$2=0$이면 [아핀 직선의 계산](../../tests/hodgeline.jhp)에서
+$E_2^{1,0}$과 $\ker(D:R[t]\to R[t])$ 사이의 동형을 얻습니다.
+$f\,\mathrm dt$의 류는 $Df$로 갑니다. 특히 $\mathbf F_2$에서
+첫 번째 미분은 $t$를 0이 아닌 형식으로 보냅니다. 다음 페이지에서
+$\mathrm dt$의 류는 0이고 $t\,\mathrm dt$의 좌표는 $1$입니다.
+세 번째 페이지에서도 이 두 류는 구별됩니다.
+
 ## 적용 범위와 검사
 
 위 공식은 주어진 다항식 분해를 사용합니다. 분해 선택에 대한 독립성,
@@ -203,5 +333,7 @@ $E_2^{1,-1}$과 $I/I^2$ 사이의 $A$-가군 동형을 주며 대표원 공식�
 jbuild test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
 jbuild test imports/hodgefunctions imports/hodgefree
 jbuild test imports/hodgecompare imports/hodgeone imports/hodgesymbol
-jbuild test imports/hodgedifferential imports/hodgesecond
+jbuild test imports/hodgedifferential imports/hodgesecond imports/hodgeline
+jbuild test imports/transgression imports/second imports/simplicialsecond
+jbuild test imports/hodgetransgression imports/hodgecollapse
 ```

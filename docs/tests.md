@@ -45,14 +45,23 @@ comparison](../tests/cotangentone.jhp) and [dual-number
 calculation](../tests/cotangentdual.jhp) each use `--cubical-total 32000000`.
 Run `jbuild test imports/cotangentone imports/cotangentdual` to check them.
 
-The [derived Hodge calculations](hodge.md) combine polynomial
-resolutions, differential forms and two successive homology quotients.
-Run `jbuild test imports/hodgerow imports/hodgesecond` to check the
-ordinary de Rham row and the split quotient. The latter
-[proof](../tests/hodgesecond.jhp) includes dual numbers over any base
-and a nonvanishing test over $\mathbf F_2$. The case sets
-`--cubical-budget 40000000 --cubical-total 280000000` and a 120-second
-timeout. The individual library modules retain the default limits.
+The [derived Hodge calculations](hodge.md) combine the polynomial
+resolution with differential forms. The [affine line](../tests/hodgeline.jhp)
+distinguishes exact and nonexact forms, and the [split quotient](../tests/hodgesecond.jhp)
+detects a nonzero conormal class over $\mathbf F_2$. The third page uses
+three successive homology quotients. The larger cases have individual
+limits in [the plan](../tests/imports.jtest).
+
+| Case | Work per declaration | Total work | Timeout |
+| --- | ---: | ---: | ---: |
+| `imports/hodgeline` | 16,000,000 | 150,000,000 | 90 s |
+| `imports/hodgesecond` | 40,000,000 | 280,000,000 | 120 s |
+| `imports/hodgetransgression` | 235,000,000 | 510,000,000 | 240 s |
+| `imports/hodgecollapse` | 180,000,000 | 380,000,000 | 180 s |
+
+The individual library modules retain the default limits. To compare
+a nonzero second differential with the calculation for split quotients,
+run `jbuild test imports/second imports/hodgetransgression`.
 
 ## Generated proofs and cross-compilation
 

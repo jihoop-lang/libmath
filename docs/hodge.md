@@ -3,21 +3,24 @@
 The projection $k[\varepsilon]/(\varepsilon^2)\to k$ has no ordinary
 relative one-forms. Its [cotangent complex](cotangent.md) still has a
 class in degree one. Apply the relative de Rham complex at each level
-of the [polynomial resolution](resolution.md). The same class appears
-in bidegree $(1,-1)$ and survives the first Hodge differential.
+of the [polynomial resolution](resolution.md). This gives a class in
+bidegree $(1,-1)$ that survives both $d_1$ and $d_2$.
 
-For a map $u:R\to A$ of small commutative rings the calculations are
+Here are the calculations for a map $u:R\to A$ of small commutative
+rings. A dash leaves the term open.
 
-| Hypothesis | Position | First page | Second page |
-| --- | --- | --- | --- |
-| Any $u$ | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ |
-| Any $u$, $q>0$ | $(0,-q)$ | $0$ | $0$ |
-| Algebra maps $A\to R[X]\to A$ compose to the identity, $q>0$ | $(p,-q)$ | $0$ | $0$ |
-| $u$ has a ring section and $I=\ker u$ | $(1,-1)$ | $I/I^2$ | $I/I^2$ |
+| Hypothesis | Position | $E_1$ | $E_2$ | $E_3$ |
+| --- | --- | --- | --- | --- |
+| Any $u$ | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ | — |
+| Any $u$, $q>0$ | $(0,-q)$ | $0$ | $0$ | $0$ |
+| $A$ is a retract of $R[X]$ as an algebra | $(p,0)$ | $\Omega^p_{A/R}$ | $H^p_{\mathrm{dR}}(A/R)$ | $H^p_{\mathrm{dR}}(A/R)$ |
+| Same retract, $q>0$ | $(p,-q)$ | $0$ | $0$ | $0$ |
+| $u$ has a ring section and $I=\ker u$ | $(1,-1)$ | $I/I^2$ | $I/I^2$ | $I/I^2$ |
 
-The last row uses the given section $A\to R$ for the $A$-action.
-For the projection of the dual numbers over any $k$, the coordinate
-of the class from $b\varepsilon$ is $b$.
+In the last row the given section $A\to R$ defines the $A$-action
+on the first two pages. The third comparison is an isomorphism of
+additive groups. For the projection of the dual numbers over any $k$,
+the coordinate of the class from $b\varepsilon$ is $b$.
 
 ## Two degrees
 
@@ -199,6 +202,136 @@ retains the representative formula. In the same proof client,
 `dualHodgeCoordinates` recovers $b$ and `epsilonSurvives` shows that
 over $\mathbf F_2$ the classes of $\varepsilon$ and $0$ are distinct.
 
+## Computing the second differential
+
+Write $M_q=N_q X^\bullet$ and let $Z_q$ be its vertical cycles. The
+horizontal differential $\mathrm d$ commutes with the normalized
+boundary $\partial$. Each pair of adjacent rows gives an
+[exact sequence of cochain complexes](../simplicial/verticalrows.jhp)
+
+$$
+0\longrightarrow Z_{q+1}\longrightarrow M_{q+1}
+\xrightarrow{\partial} Z_q\longrightarrow E_1^{\bullet,-q}
+\longrightarrow 0.
+$$
+
+The [degree-two connecting map](../cohomology/transgression.jhp)
+descends from the group of all pairs $(x,y)$ with
+$\mathrm d x=\partial y$. This uses truncated existence of lifts in
+the cokernel. No function selecting lifts for all classes is required.
+
+For $x\in Z_q^p$ and $y\in M_{q+1}^{p+1}$ satisfying this equation,
+the [sign convention](../cohomology/exactrows.jhp) for commuting
+differentials gives
+
+$$
+d_2:E_2^{p,-q}\longrightarrow E_2^{p+2,-q-1},
+\qquad d_2[x]=[\mathrm d y].
+$$
+
+Indeed $\partial\mathrm d y=\mathrm d^2 x=0$. The new representative
+is horizontally closed as well, so the next lift can use $0$ and
+$d_2^2=0$. The [simplicial construction](../simplicial/secondd.jhp)
+returns the differential and its square together.
+
+```jihoop check
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cohomology/second.jhp" { SecondComplex }
+import "@libmath/data/nat.jhp" { Nat }
+import "@libmath/simplicial/firstpage.jhp" { SimplicialCochain, pageTerms, simplicialPage }
+import "@libmath/simplicial/secondd.jhp" { simplicialSecond }
+
+def secondArrows[R: Type, X: Nat -> Nat -> Type](K: CommRing(R), B: SimplicialCochain(K, X))
+    -> SecondComplex[pageTerms[R, X](K, B)](simplicialPage[R, X](K, B)) {
+    simplicialSecond[R, X](K, B)
+}
+```
+
+**A nonzero test.** For an abelian group $G$, put a copy of $G^2$ in
+each horizontal degree of two adjacent rows. Use
+$(a,b)\mapsto(b,0)$ for both the horizontal and the vertical map
+between these terms. Each of the two homology rows is $G$ with
+$d_1=0$. Starting from $b$, lift first to $(0,b)$ in the lower row
+and then to $(0,b)$ in the other. The result $(b,0)$ has coordinate
+$b$. Thus $d_2$ is an isomorphism, and the [test](../tests/second.jhp)
+proves that its source and target both disappear on $E_3$.
+This example tests the general construction on exact rows.
+
+## What survives on the third page
+
+[ThirdPageTerm](../cohomology/third.jhp) takes the kernel of the
+outgoing map modulo the image of the incoming map. Where an incoming
+arrow would start outside the allowed indices, the image is zero.
+In particular, at $(1,-1)$ only the outgoing map needs to be checked.
+
+```jihoop check
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/hom.jhp" { GroupIso }
+import "@libmath/cohomology/cochain.jhp" { Cochain }
+import "@libmath/cohomology/second.jhp" { PageCohomology, SecondComplex, pageCohomologyGroup }
+import "@libmath/cohomology/third.jhp" { ThirdPageTerm, thirdPageGroup, thirdPageIso }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+def survives[H: Nat -> Nat -> Type](E: (q: Nat) -> Cochain(H(q)), D: SecondComplex[H](E),
+    closed: (x: PageCohomology[H](E, one, one)) -> {
+        let m = suc(two)
+        Path(PageCohomology[H](E, two, m), fst(fst(D)(one, one))(x), unit(pageCohomologyGroup[H](E, two, m)))
+    }) -> GroupIso(ThirdPageTerm[H](E, D, one, one), PageCohomology[H](E, one, one),
+        thirdPageGroup[H](E, D, one, one), pageCohomologyGroup[H](E, one, one)) {
+    thirdPageIso[H](E, D, one, one, fn x => refl, closed)
+}
+```
+
+The scalar loop representing $r\in I$ is closed on the actual
+simplex. The [closed representative lemma](../simplicial/secondclosed.jhp)
+therefore kills its class under $d_2$ for any ring map. For a split
+quotient these classes cover the whole term. The
+[comparison](../tests/hodgetransgression.jhp) then sends the
+third-page class of every representative back to that representative
+on $E_2$. Composing with the conormal coordinates gives
+$E_3^{1,-1}\cong I/I^2$ with the same value $r\bmod I^2$.
+
+For an algebra retract of a polynomial algebra the only possible
+target from $(p,0)$ has already vanished at $(p+2,-1)$ on $E_1$.
+The [bottom-row criterion](../cohomology/thirdrow.jhp) thus
+[identifies the third page](../tests/hodgecollapse.jhp) with ordinary
+de Rham cohomology in the bottom row and zero in every other row.
+
+## The affine line in characteristic two
+
+For $A=R[t]$, the [vertices](../hodge/vertices.jhp) $[f]$ and
+$[f]\,\mathrm d[t]$ in the polynomial resolution map to $f$ and
+$f\,\mathrm dt$. Here brackets denote variables at level zero.
+The [two-term coordinates](../derham/linecoordinates.jhp) give
+$d_1([f])=[f']\,\mathrm d[t]$ as an equality of classes for any base.
+
+```jihoop check
+import "@libmath/algebra/polyline.jhp" { Univariate, polyT }
+import "@libmath/algebra/polynomial.jhp" { polyRing }
+import "@libmath/algebra/ring.jhp" { CommRing, ringOne }
+import "@libmath/cohomology/cochain.jhp" { Cochain, cochainD }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/derham/linecoordinates.jhp" { AffineLineCoordinates, lineDifferentialAt }
+import "@libmath/foundations/unit.jhp" { One }
+
+theorem derivativeOfT[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X),
+    a: Univariate(K) -> X(zero), b: Univariate(K) -> X(suc(zero)),
+    e: AffineLineCoordinates[R, X](K, C, a, b)) ->
+    Path(X(suc(zero)), cochainD[X](C, zero, a(polyT(K))), b(ringOne(fst(polyRing(K, One))))) {
+    lineDifferentialAt[R, X](K, C, a, b, e, polyT(K))
+}
+```
+
+If $2=0$, the [affine-line calculation](../tests/hodgeline.jhp)
+identifies $E_2^{1,0}$ with $\ker(D:R[t]\to R[t])$ by sending the
+class of $f\,\mathrm dt$ to $Df$. Over $\mathbf F_2$ the first
+differential sends $t$ to a nonzero form. On the next page
+$\mathrm dt$ represents zero, while $t\,\mathrm dt$ has coordinate
+$1$. This distinction persists on the third page.
+
 ## Scope and checks
 
 The formulas use the displayed polynomial resolution. They do not
@@ -211,5 +344,7 @@ the checking budgets registered in [the test plan](../tests/imports.jtest).
 jbuild test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
 jbuild test imports/hodgefunctions imports/hodgefree
 jbuild test imports/hodgecompare imports/hodgeone imports/hodgesymbol
-jbuild test imports/hodgedifferential imports/hodgesecond
+jbuild test imports/hodgedifferential imports/hodgesecond imports/hodgeline
+jbuild test imports/transgression imports/second imports/simplicialsecond
+jbuild test imports/hodgetransgression imports/hodgecollapse
 ```
