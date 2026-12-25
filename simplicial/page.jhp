@@ -6,7 +6,7 @@ import "../data/nat.jhp" { Nat, suc, zero }
 import "../foundations/cubical.jhp" { concat }
 pub import "bicomplex.jhp" { SimplicialCochain }
 pub import "classes.jhp" { simplicialHomology }
-import "classes.jhp" { simplicialClass }
+import "classes.jhp" { simplicialClass, simplicialHomologyModule }
 import "functor.jhp" { homologyMapCompose, homologyMapZero }
 import "homology.jhp" { ChainCycles, chainCycleClass, chainHomologyModule }
 import "induced.jhp" { homologyMap, homologyMapClass, mapChainCycles }
@@ -59,16 +59,56 @@ pub def pageTerms[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialC
     simplicialHomology[A, X(p)](C, fst(B)(p), q)
 }
 
+// Keep the horizontal maps with their square and their values on
+// representatives. Later cohomology calculations need not unfold the
+// proof that the horizontal maps descend through normalization.
+opaque pageStructure[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
+    B: SimplicialCochain(C, X), q: Nat) -> {
+    let S = fst(B)
+    let H = pageTerms[A, X](C, B, q)
+    let V = fn (p: Nat) => simplicialHomologyModule[A, X(p)](C, S(p), q)
+    Sigma(d: (p: Nat) -> LinearMap[A, H(p), H(suc(p))](C, V(p), V(suc(p))),
+    Sigma(square: (p: Nat) -> (x: H(p)) ->
+        Path(H(suc(suc(p))), fst(fst(d(suc(p))))(fst(fst(d(p)))(x)), unit(fst(fst(V(suc(suc(p))))))),
+        (p: Nat) -> {
+            let k = suc(p)
+            let M = NormalTerms[A, X(p)](C, S(p))
+            let N = NormalTerms[A, X(k)](C, S(k))
+            let D = normalizeModule[A, X(p)](C, S(p))
+            let E = normalizeModule[A, X(k)](C, S(k))
+            let f = normalizeMap[A, X(p), X(k)](C, S(p), S(k), fst(snd(B))(p));
+            (z: ChainCycles[A, M](C, D, q)) -> Path(H(k),
+                fst(fst(d(p)))(chainCycleClass[A, M](C, D, q, z)),
+                chainCycleClass[A, N](C, E, q, fst(fst(mapChainCycles[A, M, N](C, D, E, f, q)))(z)))
+        }))
+} {
+    let S = fst(B)
+    let d = fst(snd(B));
+    (fn p => columnMap[A, X(p), X(suc(p))](C, S(p), S(suc(p)), d(p), q),
+        (fn p => columnZero[A, X(p), X(suc(p)), X(suc(suc(p)))](
+            C, S(p), S(suc(p)), S(suc(suc(p))), d(p), d(suc(p)), snd(snd(B))(p), q),
+         fn p => {
+            let k = suc(p)
+            homologyMapClass[A, NormalTerms[A, X(p)](C, S(p)), NormalTerms[A, X(k)](C, S(k))](
+                C, normalizeModule[A, X(p)](C, S(p)), normalizeModule[A, X(k)](C, S(k)),
+                normalizeMap[A, X(p), X(k)](C, S(p), S(k), d(p)), q)
+        }))
+}
+
+pub def pageLinear[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat, p: Nat) -> {
+    let H = pageTerms[A, X](C, B, q)
+    let V = fn (k: Nat) => simplicialHomologyModule[A, X(k)](C, fst(B)(k), q)
+    LinearMap[A, H(p), H(suc(p))](C, V(p), V(suc(p)))
+} {
+    fst(pageStructure[A, X](C, B, q))(p)
+}
+
 // First take homology in the simplicial direction. The horizontal
 // maps descend to each row of this page, including the bottom row.
 pub def simplicialPage[A: Type, X: Nat -> Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X), q: Nat)
     -> Cochain(pageTerms[A, X](C, B, q)) {
-    let S = fst(B)
-    let d = fst(snd(B));
-    (fn p => fst(chainHomologyModule[A, NormalTerms[A, X(p)](C, S(p))](C, normalizeModule[A, X(p)](C, S(p)), q)),
-        (fn p => fst(columnMap[A, X(p), X(suc(p))](C, S(p), S(suc(p)), d(p), q)),
-            fn p => columnZero[A, X(p), X(suc(p)), X(suc(suc(p)))](
-                C, S(p), S(suc(p)), S(suc(suc(p))), d(p), d(suc(p)), snd(snd(B))(p), q)))
+    let t = pageStructure[A, X](C, B, q);
+    (fn p => fst(simplicialHomologyModule[A, X(p)](C, fst(B)(p), q)), (fn p => fst(fst(t)(p)), fst(snd(t))))
 }
 
 pub opaque pageDifferentialClass[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
@@ -85,11 +125,7 @@ pub opaque pageDifferentialClass[A: Type, X: Nat -> Nat -> Type](C: CommRing(A),
         Path(pageTerms[A, X](C, B, q, k), d(chainCycleClass[A, M](C, D, q, z)),
             chainCycleClass[A, N](C, E, q, fst(fst(mapChainCycles[A, M, N](C, D, E, f, q)))(z)))
 } {
-    let k = suc(p)
-    let S = fst(B)
-    homologyMapClass[A, NormalTerms[A, X(p)](C, S(p)), NormalTerms[A, X(k)](C, S(k))](
-        C, normalizeModule[A, X(p)](C, S(p)), normalizeModule[A, X(k)](C, S(k)),
-        normalizeMap[A, X(p), X(k)](C, S(p), S(k), fst(snd(B))(p)), q)
+    snd(snd(pageStructure[A, X](C, B, q)))(p)
 }
 
 // In row zero there are no cycle witnesses. On vertices the induced

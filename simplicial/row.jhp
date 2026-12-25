@@ -1,0 +1,59 @@
+import "../algebra/group.jhp" { groupSet }
+import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/ring.jhp" { CommRing }
+import "../cohomology/cochain.jhp" { Cochain, cochainD, cochainGroup }
+import "../cohomology/cochainiso.jhp" { CochainIso }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "bicomplex.jhp" { SimplicialCochain }
+import "classes.jhp" { simplicialClass, simplicialHomology, simplicialHomologyModule }
+import "homology.jhp" { chainClassOnto }
+import "normalized.jhp" { NormalTerms, normalizeModule }
+import "page.jhp" { pageDifferentialVertex, pageTerms, simplicialPage }
+
+pub def RowComparison[A: Type, X: Nat -> Nat -> Type, Y: Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X),
+    D: Cochain(Y), u: (p: Nat) -> X(p, zero) -> Y(p)) -> Type {
+    let H = pageTerms[A, X](C, B, zero)
+    let P = simplicialPage[A, X](C, B, zero)
+    Sigma(e: CochainIso[H, Y](P, D),
+        (p: Nat) -> (x: X(p, zero)) -> Path(Y(p),
+            fst(fst(fst(e)(p)))(simplicialClass[A, X(p)](C, fst(B)(p), zero, x)), u(p, x)))
+}
+
+// A row of vertex isomorphisms gives a cochain isomorphism as soon
+// as the horizontal squares commute before passing to classes.
+pub opaque compareVertexRow[A: Type, X: Nat -> Nat -> Type, Y: Nat -> Type](C: CommRing(A), B: SimplicialCochain(C, X),
+    D: Cochain(Y), u: (p: Nat) -> X(p, zero) -> Y(p),
+    natural: (p: Nat) -> (x: X(p, zero)) -> Path(Y(suc(p)),
+        u(suc(p), fst(fst(fst(fst(snd(B))(p))(zero)))(x)), cochainD[Y](D, p, u(p, x))),
+    comparison: (p: Nat) -> {
+        let S = fst(B)(p)
+        let H = simplicialHomology[A, X(p)](C, S, zero)
+        let G = fst(fst(simplicialHomologyModule[A, X(p)](C, S, zero)))
+        Sigma(e: GroupIso(H, Y(p), G, cochainGroup[Y](D, p)),
+            (x: X(p, zero)) -> Path(Y(p), fst(fst(e))(simplicialClass[A, X(p)](C, S, zero, x)), u(p, x)))
+    }) -> RowComparison[A, X, Y](C, B, D, u) {
+    let H = pageTerms[A, X](C, B, zero)
+    let P = simplicialPage[A, X](C, B, zero)
+    let d = cochainD[H](P)
+    let b = cochainD[Y](D)
+    let e = fn (p: Nat) => fst(fst(fst(comparison(p))))
+    let beta = fn (p: Nat) => snd(comparison(p));
+    ((fn p => fst(comparison(p)), fn p => {
+        let k = suc(p)
+        let S = fst(B)(p)
+        let q = simplicialClass[A, X(p)](C, S, zero)
+        let v = chainClassOnto[A, NormalTerms[A, X(p)](C, S)](C, normalizeModule[A, X(p)](C, S), zero)
+        let t = fst(fst(fst(fst(snd(B))(p))(zero)))
+        let a = fn (x: H(p)) => e(k, d(p, x))
+        let c = fn (x: H(p)) => b(p, e(p, x))
+        bySurjection[X(p, zero), H(p)](q, v,
+            fn x => Path(Y(k), a(x), c(x)), fn x => groupSet(cochainGroup[Y](D, k), a(x), c(x)),
+            fn x => path i => hcomp(Y(k), natural(p, x, i), j => {
+                i = i0 => concat(path t => e(k, pageDifferentialVertex[A, X](C, B, p, x, t)),
+                    u(k, t(x)), beta(k, t(x)), ~j)
+                i = i1 => b(p, beta(p, x, ~j))
+            }))
+    }), beta)
+}
