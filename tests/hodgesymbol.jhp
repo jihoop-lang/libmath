@@ -1,0 +1,79 @@
+import "@libmath/algebra/groupkernel.jhp" { mapDifference }
+import "@libmath/algebra/module.jhp" { restrictScalars }
+import "@libmath/algebra/moduleiso.jhp" { ModuleIso, composeModuleIso }
+import "@libmath/algebra/overiso.jhp" { splitModuleIso }
+import "@libmath/algebra/ring.jhp" { CommRing, ringZero }
+import "@libmath/algebra/ringhom.jhp" { RingHom }
+import "@libmath/cotangent/complex.jhp" {
+    CotangentH, CotangentLevels, cotangentDiagram, cotangentHModule, standardAugmentation
+}
+import "@libmath/cotangent/cycles.jhp" { conormalCycle, conormalSymbol }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/differential/point.jhp" { IsAugmentation, PointIdeal }
+import "@libmath/differential/pointcotangent.jhp" { PointCotangent, pointCotangentClass, pointCotangentModule }
+import "@libmath/foundations/cubical.jhp" { concat }
+import "@libmath/hodge/comparison.jhp" { hodgeToCotangent, simplicialFormsUnit }
+import "@libmath/hodge/loop.jhp" { hodgeLoop, hodgeSymbol }
+import "@libmath/hodge/scalaredge.jhp" { scalarOneForm }
+import "@libmath/hodge/term.jhp" { DerivedHodgeTerm, HodgeColumn, derivedHodgeModule, hodgeColumn }
+import "@libmath/resolution/action.jhp" { polynomialLevel }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algBase, algRing }
+import "@libmath/resolution/diagonal.jhp" { freeAlgebraDiagram }
+import "@libmath/simplicial/columnmap.jhp" { mapColumnCycles }
+import "@libmath/simplicial/loops.jhp" { loopExt, moduleLoopClass }
+import "cotangentone.jhp" { cotangentHOneComparison }
+import "hodgecompare.jhp" { weightOneMap }
+import "hodgeone.jhp" { weightOneFirst }
+
+def one : Nat { suc(zero) }
+
+// The comparison preserves scalar loops on every algebra, even when
+// the coefficient ring has no specified section.
+pub opaque weightOneSymbol[R: Type](K: CommRing(R), A: RAlgebra(K),
+    r: PointIdeal[fst(A), R](algRing(K, A), K, algBase(K, A))) ->
+    Path(CotangentH(K, A, one), fst(fst(weightOneMap(K, A, one)))(hodgeSymbol(K, A, r)), conormalSymbol(K, A, r)) {
+    let C = algRing(K, A)
+    let P = polynomialLevel(K, A)
+    let D = freeAlgebraDiagram(K, A)
+    let u = standardAugmentation(K, A)
+    let X = HodgeColumn(K, A, one)
+    let Y = CotangentLevels(K, A)
+    let S = hodgeColumn(K, A, one)
+    let T = cotangentDiagram(K, A)
+    let f = simplicialFormsUnit(K, A, P, D, u)
+    let g = fst(fst(mapColumnCycles[R, fst(A), X, Y](K, C, algBase(K, A), S, T, f, one)))
+    let q = moduleLoopClass[fst(A), Y](C, T)
+    let v = hodgeLoop(K, A, r)
+    let a = mapDifference[X(one), Y(one)](fst(fst(fst(S)(one))), fst(fst(fst(T)(one))), fst(fst(f)(one)),
+        scalarOneForm(K, A, ringZero(fst(K))), scalarOneForm(K, A, fst(r)))
+    let e = loopExt[fst(A), Y](C, T, g(v), conormalCycle(K, A, r), a)
+    concat(snd(hodgeToCotangent(K, A, P, D, u, one))(v), conormalSymbol(K, A, r), path i => q(e(i)))
+}
+
+// E₁^{1,-1} ≅ I/I², with the order of subtraction fixed by the
+// representative d[c(r)] − d[c(0)].
+pub opaque hodgeConormal[R: Type](K: CommRing(R), A: RAlgebra(K),
+    h: RingHom(fst(A), R, algRing(K, A), K), s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A))) -> {
+    let C = algRing(K, A)
+    let p = algBase(K, A)
+    let H = DerivedHodgeTerm(K, A, one, one)
+    let J = PointCotangent[fst(A), R](C, K, p)
+    let V = restrictScalars[fst(A), R, H](C, K, h, derivedHodgeModule(K, A, one, one))
+    Sigma(e: ModuleIso[fst(A), H, J](C, V, pointCotangentModule[fst(A), R](C, K, h, p)),
+        (r: PointIdeal[fst(A), R](C, K, p)) ->
+            Path(J, fst(fst(fst(e)))(hodgeSymbol(K, A, r)), pointCotangentClass[fst(A), R](C, K, p, r)))
+} {
+    let C = algRing(K, A)
+    let p = algBase(K, A)
+    let H = DerivedHodgeTerm(K, A, one, one)
+    let L = CotangentH(K, A, one)
+    let J = PointCotangent[fst(A), R](C, K, p)
+    let V = derivedHodgeModule(K, A, one, one)
+    let W = cotangentHModule(K, A, one)
+    let e = splitModuleIso[R, fst(A), H, L](K, C, p, h, s, V, W, weightOneMap(K, A, one), weightOneFirst(K, A, h, s))
+    let d = cotangentHOneComparison(K, A, h, s)
+    let t = composeModuleIso[fst(A), H, L, J](C, restrictScalars[fst(A), R, H](C, K, h, V), W,
+        pointCotangentModule[fst(A), R](C, K, h, p), e, fst(d));
+    (t, fn r => concat(path i => fst(fst(fst(fst(d))))(weightOneSymbol(K, A, r, i)),
+        pointCotangentClass[fst(A), R](C, K, p, r), snd(d)(r)))
+}
