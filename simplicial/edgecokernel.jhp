@@ -1,0 +1,83 @@
+import "../algebra/cokernel.jhp" { IsCokernel, LinearFactor, linearFactorExt }
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/linearrelations.jhp" { LinearRelations, PresentedBy }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/splitkernel.jhp" { ignoreSummand, sectionRemainder, splitKernelLaws }
+import "../algebra/submodule.jhp" { intoSubmodule, submoduleInclusion }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { firstSlot }
+import "../derived/simplex.jhp" { degenerateOp, initialFaceOp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/empty.jhp" { Empty }
+import "module.jhp" { SimplicialModule, moduleEdgeRetract }
+import "normalized.jhp" {
+    NormalTerms, ZeroFaces, normalBoundary, normalExt, normalModule, zeroFacesSubmodule
+}
+import "triangles.jhp" { TriangleLaw, killTriangles, triangleDegenerate, triangleFromNormal }
+import "vertices.jhp" { normalEdge }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+
+pub def TriangleRelations[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X))
+    -> LinearRelations[A, X(one)](C, fst(S)(one)) {
+    fn M => fn W => fn f => TriangleLaw[A, X, M](C, S, W, f)
+}
+
+pub def onNormalEdges[A: Type, X: Nat -> Type, J: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    T: Module(A, J, C), q: LinearMap[A, X(one), J](C, fst(S)(one), T))
+    -> LinearMap[A, NormalTerms[A, X](C, S, one), J](C, normalModule[A, X](C, S, one), T) {
+    let V = fst(S)(one)
+    let a = submoduleInclusion[A, X(one)](C, V, ZeroFaces[A, X](C, S, zero), zeroFacesSubmodule[A, X](C, S, zero))
+    composeLinear[A, NormalTerms[A, X](C, S, one), X(one), J](C, normalModule[A, X](C, S, one), V, T, a, q)
+}
+
+// A presentation on all edges modulo triangles is equivalently the
+// cokernel of N₂ → N₁. Extend a test map on N₁ by e ↦ e − s₀d₀e.
+pub opaque triangleCokernel[A: Type, X: Nat -> Type, J: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    T: Module(A, J, C), q: LinearMap[A, X(one), J](C, fst(S)(one), T),
+    p: PresentedBy[A, X(one), J](C, fst(S)(one), T, TriangleRelations[A, X](C, S), q)) -> {
+    let N = NormalTerms[A, X](C, S)
+    let U = normalModule[A, X](C, S)
+    IsCokernel[A, N(two), N(one), J](C, U(two), U(one), T, normalBoundary[A, X](C, S, one),
+        onNormalEdges[A, X, J](C, S, T, q))
+} {
+    let N = NormalTerms[A, X](C, S, one)
+    let U = normalModule[A, X](C, S, one)
+    let V = fst(S)(one)
+    let H = fst(fst(V))
+    let d = fst(snd(S))(one, zero, initialFaceOp)
+    let s = fst(snd(S))(zero, one, degenerateOp(one))
+    let r = sectionRemainder[A, X(one), X(zero)](C, V, fst(S)(zero), d, s)
+    let laws = splitKernelLaws[A, X(one), X(zero)](C, V, fst(S)(zero), d, s,
+        moduleEdgeRetract[A, X](C, S, initialFaceOp))
+    let m = intoSubmodule[A, X(one), X(one)](C, V, V, ZeroFaces[A, X](C, S, zero),
+        zeroFacesSubmodule[A, X](C, S, zero), r, fn e => snd(normalEdge[A, X](C, S, e)))
+    let n = fst(fst(m))
+    let ext = normalExt[A, X](C, S, zero)
+    let fix = fn (x: N) => ext(n(fst(x)), x, fst(snd(laws))(fst(x), snd(x)(firstSlot(Empty))))
+    let deg = triangleDegenerate[A, X, J](C, S, T, q, fst(p))
+    let agree = fn (e: X(one)) => ignoreSummand[X(one), J](H, fst(fst(T)), fst(q),
+        fst(fst(s))(fst(fst(d))(e)), e, deg(fst(fst(d))(e)))
+    let g = onNormalEdges[A, X, J](C, S, T, q);
+    (killTriangles[A, X, J](C, S, T, q, fst(p)), fn M => fn W => fn f => fn kills => {
+        let h = fst(fst(f))
+        let z = unit(fst(fst(W)))
+        let t = composeLinear[A, X(one), N, M](C, V, U, W, m, f)
+        let law = triangleFromNormal[A, X, M](C, S, W, t, fn x => {
+            let a = ext(n(fst(fst(s))(x)), unit(fst(fst(U))), snd(snd(laws))(x))
+            concat(path i => h(a(i)), z, homUnit[N, M](fst(fst(U)), fst(fst(W)), fst(f)))
+        }, fn y => concat(path i => h(fix(fst(fst(normalBoundary[A, X](C, S, one)))(y), i)), z, kills(y)))
+        let b = snd(p)(M, W, t, law)
+        let a: LinearFactor[A, N, J, M](C, U, T, W, g, f) = (fst(fst(b)),
+            fn x => concat(snd(fst(b))(fst(x)), h(x), path i => h(fix(x, i))));
+        (a, fn w => {
+            let v: LinearFactor[A, X(one), J, M](C, V, T, W, q, t) = (fst(w), fn e =>
+                concat(path i => fst(fst(fst(w)))(agree(e, ~i)), h(n(e)), snd(w)(n(e))))
+            linearFactorExt[A, N, J, M](C, U, T, W, g, f, a, w, path i => fst(snd(b)(v, i)))
+        })
+    })
+}
