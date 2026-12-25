@@ -1,0 +1,70 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../data/slots.jhp" { Slot }
+import "../derived/faceofrepeat.jhp" { RepeatRule, ThroughFace, adjacentFace, boundaryCut, repeatFaceRule }
+import "../derived/interval.jhp" { Cut }
+import "../derived/omission.jhp" { omitCuts, omitOp }
+import "../derived/simplex.jhp" { SimplexOp, degeneracyOp, simplexCompose, simplexExt, simplexId }
+import "../foundations/cubical.jhp" { concat }
+import "classes.jhp" { simplicialCycles }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "positive.jhp" { cycleFace }
+
+// A positive cycle vanishes under every operator that factors through
+// an omitted vertex. The factorization is supplied by the simplex law.
+opaque throughZero[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n)), f: SimplexOp(suc(n), suc(n)), p: ThroughFace(suc(n), fst(f))) -> {
+    let k = suc(n)
+    Path(X(k), moduleAct[A, X](C, S, k, k, f, fst(fst(z))), unit(fst(fst(fst(S)(k)))))
+} {
+    let k = suc(n)
+    let d = moduleAct[A, X](C, S)
+    let r = omitOp(n, fst(p))
+    let g = fst(snd(p))
+    let e = simplexExt(k, k, f, simplexCompose(k, n, k, r, g), fn i => path t => snd(snd(p))(t, i))
+    let x = fst(fst(z))
+    let a = snd(snd(snd(S)))(k, n, k, r, g, x)
+    let b = concat(path i => d(k, k, e(i), x), a(i0), path i => a(~i))
+    path i => hcomp(X(k), d(n, k, g, cycleFace[A, X](C, S, n, z, fst(p), i)), j => {
+        i = i0 => b(~j)
+        i = i1 => homUnit[X(n), X(k)](fst(fst(fst(S)(n))), fst(fst(fst(S)(k))), fst(fst(snd(S))(n, k, g)), j)
+    })
+}
+
+opaque evaluateCycleRule[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n)), b: Bool, f: SimplexOp(suc(n), suc(n)),
+    u: Cut(Slot(suc(n))), v: Cut(Slot(suc(n)))) -> {
+    let k = suc(n)
+    let x = fst(fst(z))
+    RepeatRule(k, b, fst(f), u, v) -> Path(X(k), moduleAct[A, X](C, S, k, k, f, x),
+        if b { x } else { unit(fst(fst(fst(S)(k)))) })
+} {
+    let k = suc(n)
+    let x = fst(fst(z))
+    let d = moduleAct[A, X](C, S, k, k)
+    if b { fn p => {
+        let e = simplexExt(k, k, f, simplexId(k), fn i => path t => fst(p)(t, i))
+        concat(path i => d(e(i), x), x, fst(snd(snd(S)))(k, x))
+    } } else { throughZero[A, X](C, S, n, z, f) }
+}
+
+// dⱼ sᵢ x = x for j = i or j = i+1, and zero otherwise.
+pub opaque repeatCycleFace[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n)), i: Slot(suc(suc(n))), j: Slot(suc(suc(suc(n))))) -> {
+    let k = suc(n)
+    let d = moduleAct[A, X](C, S)
+    let x = fst(fst(z))
+    Path(X(k), d(suc(k), k, omitOp(k, j), d(k, suc(k), degeneracyOp(k, i), x)),
+        if adjacentFace(k, i, j) { x } else { unit(fst(fst(fst(S)(k)))) })
+} {
+    let k = suc(n)
+    let x = fst(fst(z))
+    let s = degeneracyOp(k, i)
+    let r = omitOp(k, j)
+    let a = adjacentFace(k, i, j)
+    let q = evaluateCycleRule[A, X](C, S, n, z, a, simplexCompose(k, suc(k), k, s, r),
+        omitCuts(k, j, i), boundaryCut(k, j), repeatFaceRule(k, i, j))
+    concat(snd(snd(snd(S)))(k, suc(k), k, s, r, x), q(i1), q)
+}
