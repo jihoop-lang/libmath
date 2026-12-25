@@ -40,6 +40,8 @@ For a ring map $R\to A$, differentiating the standard polynomial
 resolution gives the [cotangent complex](cotangent.md). For the
 projection of the dual numbers onto $A$, its first homology is $A$
 and its zeroth homology vanishes.
+The [derived Hodge calculation](hodge.md) places the degree-one class
+in a row with the exterior derivative and computes its image on $E_2$.
 
 ## Choose an import
 

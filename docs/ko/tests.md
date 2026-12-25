@@ -42,6 +42,14 @@ jbuild test
 `--cubical-total 32000000`을 사용합니다. 두 검사는
 `jbuild test imports/cotangentone imports/cotangentdual`로 실행하세요.
 
+[유도 호지 스펙트럼 열](hodge.md)의 계산은 다항식 분해와 미분형식을 결합해
+호몰로지의 몫을 두 번 취합니다. 드람 복합체가 나오는 행과 분할 전사는
+`jbuild test imports/hodgerow imports/hodgesecond`로 검사합니다.
+[분할 전사의 증명](../../tests/hodgesecond.jhp)에는 임의의 밑환에서 이원수를
+계산하고 $\mathbf F_2$에서 0이 아닌 류를 확인하는 예제가 들어 있습니다.
+이 검사는 `--cubical-budget 40000000 --cubical-total 280000000`과
+120초의 시간 제한을 사용합니다. 라이브러리의 개별 모듈은 기본 한도로 검사합니다.
+
 ## 생성한 증명과 교차 컴파일
 
 jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.16.1

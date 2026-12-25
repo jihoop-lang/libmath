@@ -17,9 +17,9 @@ see the [degree-zero example](../tests/cotangentzero.jhp).
 
 ## A chain complex of A-modules
 
+Let $P(B)=R[U(B)]$ have a variable for each element of $B$.
 Use the [standard polynomial resolution](resolution.md)
-$P_n=P^{n+1}(A)$, where $P(B)=R[U(B)]$ has a variable for each
-element of $B$. Write $\epsilon_n:P_n\to A$ for evaluation.
+$P_n=P^{n+1}(A)$. Write $\epsilon_n:P_n\to A$ for evaluation.
 In each degree take
 
 $$
@@ -27,7 +27,8 @@ X_n=A\otimes_{P_n}\Omega^1_{P_n/R}.
 $$
 
 [Forms at an augmentation](../cotangent/forms.jhp) implement this
-change of scalars. A map $f:P_n\to P_m$ over $A$ sends
+change of scalars. For a fixed target $A$, any map $f:P_n\to P_m$
+compatible with evaluation sends
 $1\otimes\mathrm dx$ to $1\otimes\mathrm d(f(x))$. The
 [composition proof](../cotangent/simplicial.jhp) works with pointwise
 equality of the augmentation maps. In a polynomial algebra, assigning
@@ -35,7 +36,7 @@ arbitrary values to $1\otimes\mathrm d[x]$ determines a unique linear
 map out of these forms by [formsAtFree](../cotangent/basis.jhp).
 
 The [normalized complex](../simplicial/normalized.jhp) uses
-$N_0=X_0$ and $N_n=\bigcap_{i<n}\ker d_i$ for $n>0$.
+$N_0=X_0$ and, for $n>0$, $N_n=\bigcap_{i<n}\ker d_i$.
 The boundary is the last face $d_n$ with no extra sign.
 [Homology](../simplicial/homology.jhp) is the cokernel of the incoming
 boundary **in the cycles**. Membership in the image uses propositional
@@ -58,10 +59,10 @@ the two faces of every edge. Indeed, replacing an edge $e$ by
 $e-s_0d_0e$ gives a [normalized edge](../simplicial/vertices.jhp)
 whose boundary is $d_1e-d_0e$. For $x\in P_0$ the two endpoints of
 $[x]\in P_1$ are $x$ and $[\epsilon_0(x)]$. A derivation on $P_0$
-equalizing these endpoints [descends to A](../cotangent/descent.jhp).
-This proves $H_0(L_{A/R})\cong\Omega^1_{A/R}$ with
-$\mathrm d[a]\mapsto\mathrm da$ by
-[cotangentHZeroD](../cotangent/zero.jhp).
+equalizing these endpoints [descends to $A$](../cotangent/descent.jhp).
+This proves $H_0(L_{A/R})\cong\Omega^1_{A/R}$. The
+[cotangentHZeroD](../cotangent/zero.jhp) formula sends
+$\mathrm d[a]$ to $\mathrm da$.
 
 ```jihoop check
 import "@libmath/algebra/ring.jhp" { CommRing }
@@ -85,8 +86,9 @@ differential vanishes is a proposition, so a merely existing lift suffices.
 
 ## Degree one of a split quotient
 
-Put $I=\ker p$. For $r\in I$, let $c(r)$ be the scalar $r$ in $P_0$.
-Both $\mathrm d[c(r)]$ and $\mathrm d[c(0)]$ in $X_1$ have first face
+Put $I=\ker p$. For $r\in I$, denote the corresponding constant
+in $P_0$ by $c(r)$. In $X_1$ both $\mathrm d[c(r)]$ and
+$\mathrm d[c(0)]$ have first face
 zero and last face $\mathrm d[0]\in X_0$. The latter can be nonzero
 because $[0]$ is a variable. Their difference is a
 [cycle](../cotangent/cycles.jhp) for any $p$.
@@ -108,7 +110,7 @@ def relation[R: Type](K: CommRing(R), A: RAlgebra(K),
 
 Now suppose $h:A\to R$ is a ring homomorphism with $ph=1_A$.
 Then $H_1(L_{A/R})\cong I/I^2$ as $A$-modules, carrying the displayed
-cycle class to $r\bmod I^2$. The section is used in the comparison.
+cycle class to $r\bmod I^2$. The comparison uses the section $h$.
 
 1. [Present first homology by edges](../simplicial/first.jhp).
    Lift each vertex $\mathrm d[y]$ to $\mathrm d[c(h(y))]$ with
@@ -118,11 +120,11 @@ cycle class to $r\bmod I^2$. The section is used in the comparison.
    equation to the normalized boundary equation.
 2. [Compute the faces](../cotangent/faces.jhp) on polynomial
    generators. For $D(w)=f(1\otimes\mathrm dw)$ and $\lambda(x)=D([x])$,
-   the relation becomes $\lambda(d_0w)=\lambda(d_1w)+D(w)$
-   for $w\in P_1$. The faces inside $\lambda$ act on polynomials.
+   each $w\in P_1$ gives the relation
+   $\lambda(d_0w)=\lambda(d_1w)+D(w)$. The faces inside $\lambda$ act on polynomials.
 3. [Recover a derivation](../cotangent/lower.jhp) by
-   $\delta(r)=\lambda(c(r))$. Its values determine all of $\lambda$
-   by substituting $[y]\mapsto h(y)$. Conversely, the
+   $\delta(r)=\lambda(c(r))$. Substitution of $[y]\mapsto h(y)$
+   recovers every value of $\lambda$ from $\delta$. Conversely, the
    [difference of two lifts](../cotangent/difference.jhp) gives the
    [triangle equation](../cotangent/raise.jhp) for a tangent derivation.
    These derivations are represented by the [cotangent module at the
@@ -133,11 +135,16 @@ The [comparison client](../tests/cotangentone.jhp) combines
 [compareConormal](../cotangent/conormal.jhp) and checks the formula on
 every $r\in I$. The calculation does not assume a regular sequence.
 
+The [derived Hodge pages](hodge.md) keep the original coefficients
+in the resolution. The map $\omega\mapsto 1\otimes\omega$ identifies
+the weight-one term in this degree with the same conormal module.
+
 ## Polynomial algebras
 
-If $A$ is a retract of $R[X]$ as an $R$-algebra, lifting the variables
-gives an [algebra section](../resolution/section.jhp) $s:A\to P(A)$.
-Applying $P^{n+1}$ to $s$ gives an extra map $P_n\to P_{n+1}$.
+Suppose the $R$-algebra maps $A\to R[X]\to A$ compose to the identity.
+Lifting the variables gives an [algebra section](../resolution/section.jhp)
+$s:A\to P(A)$. The map $s$ induces, under $P^{n+1}$, an extra map
+$P_n\to P_{n+1}$.
 The last face retracts it. The other faces
 [commute with it](../resolution/extrafaces.jhp) one degree lower.
 After differentiating, the extra map sends a positive cycle to a

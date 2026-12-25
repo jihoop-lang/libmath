@@ -214,6 +214,11 @@ complex. Its cohomology gives the [second page](../derham/hodge.jhp).
 The [induced filtration on classes](../derham/filtered.jhp)
 is the whole group at or below the class degree and trivial above it.
 
+Applying forms to a simplicial polynomial resolution gives the
+[derived Hodge pages](hodge.md). The row at simplicial degree zero
+recovers this complex. The projection of the dual numbers gives an
+extra class in bidegree $(1,-1)$.
+
 For two affine charts, the overlap contributes another degree.
 The [projective line](projective.md) shows why that matters. These
 algebraic calculations do not establish analytic Hodge decomposition,

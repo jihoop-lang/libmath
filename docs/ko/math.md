@@ -80,6 +80,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 | [다항식 분해](../../resolution/) | `@libmath/resolution/diagonal.jhp` | [단체 다항식 대수](resolution.md) |
 | [단체 가군](../../simplicial/) | `@libmath/simplicial/normalized.jhp` | [정규화 사슬과 호몰로지](cotangent.md) |
 | [여접 복합체](../../cotangent/) | `@libmath/cotangent/complex.jhp` | [미분과 관계식](cotangent.md) |
+| [유도 호지 스펙트럼 열](../../hodge/) | `@libmath/hodge/term.jhp` | [미분과 고차 항](hodge.md) |
 | [위상수학](../../topology/) | `@libmath/topology/winding.jhp` | [원과 토러스](hit.md), [8자 공간](eight.md) |
 | [범주론](../../category/) | `@libmath/category/yoneda.jhp` | [전층](yoneda.md), [모나드](monad.md) |
 

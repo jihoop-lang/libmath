@@ -41,6 +41,8 @@ $d_0[x]=x$ and $d_{i+1}[x]=[d_i x]$, using evaluation at the bottom.
 These formulas give the boundaries of the [cotangent complex](cotangent.md).
 When evaluation has an [algebra section](../resolution/section.jhp),
 the extra last degeneracy also acts on the modules of differentials.
+This fills cycles in every positive simplicial degree on the
+[derived Hodge pages](hodge.md).
 
 ## Why the augmentation is a weak equivalence
 

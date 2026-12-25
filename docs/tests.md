@@ -45,6 +45,15 @@ comparison](../tests/cotangentone.jhp) and [dual-number
 calculation](../tests/cotangentdual.jhp) each use `--cubical-total 32000000`.
 Run `jbuild test imports/cotangentone imports/cotangentdual` to check them.
 
+The [derived Hodge calculations](hodge.md) combine polynomial
+resolutions, differential forms and two successive homology quotients.
+Run `jbuild test imports/hodgerow imports/hodgesecond` to check the
+ordinary de Rham row and the split quotient. The latter
+[proof](../tests/hodgesecond.jhp) includes dual numbers over any base
+and a nonvanishing test over $\mathbf F_2$. The case sets
+`--cubical-budget 40000000 --cubical-total 280000000` and a 120-second
+timeout. The individual library modules retain the default limits.
+
 ## Generated proofs and cross-compilation
 
 Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the

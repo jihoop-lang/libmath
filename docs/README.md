@@ -65,6 +65,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 - [The cotangent complex](cotangent.md) recovers Kähler differentials,
   computes first homology for split quotients and fills positive cycles
   for polynomial algebras.
+- [Derived Hodge pages](hodge.md) explains how to recover the de Rham row
+  and compute the conormal class on the first two pages for split quotients.
 
 ## Verification
 

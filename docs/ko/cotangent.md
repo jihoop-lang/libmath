@@ -17,7 +17,7 @@ $k\to k[\varepsilon]/(\varepsilon^2)$의 경우는
 
 ## A-가군의 사슬 복합체
 
-각 원소에 변수 하나를 부여한 다항식 대수를 $P(B)=R[U(B)]$라고 쓰고
+다항식 대수 $P(B)=R[U(B)]$는 $B$의 각 원소에 변수 하나를 부여합니다.
 [표준 다항식 분해](resolution.md) $P_n=P^{n+1}(A)$를 사용합니다.
 $\epsilon_n:P_n\to A$를 평가 사상이라 합시다. 각 차수에서 다음 가군을 취합니다.
 
@@ -104,8 +104,8 @@ def relation[R: Type](K: CommRing(R), A: RAlgebra(K),
 }
 ```
 
-이제 $ph=1_A$를 만족하는 환 준동형 $h:A\to R$가 있다고 합시다.
-그러면 $A$-가군의 동형 $H_1(L_{A/R})\cong I/I^2$가 존재하고 위 순환의
+이제 환 준동형 $h:A\to R$가 있고 $ph=1_A$라고 합시다.
+그러면 $H_1(L_{A/R})\cong I/I^2$인 $A$-가군 동형이 존재하고 위 순환의
 동치류는 $r\bmod I^2$로 갑니다. 이 비교에 단면 $h$를 사용합니다.
 
 1. [변으로 1차 호몰로지를 표현합니다](../../simplicial/first.jhp).
@@ -119,7 +119,7 @@ def relation[R: Type](K: CommRing(R), A: RAlgebra(K),
    위 관계식은 $w\in P_1$에 대해 $\lambda(d_0w)=\lambda(d_1w)+D(w)$가
    됩니다. 여기서 $\lambda$ 안의 면 사상은 다항식에 작용합니다.
 3. $\delta(r)=\lambda(c(r))$로 [미분을 복원합니다](../../cotangent/lower.jhp).
-   $[y]\mapsto h(y)$를 대입하면 $\delta$로부터 $\lambda$의 모든 값이
+   $[y]\mapsto h(y)$를 대입하면 $\lambda$의 모든 값이 $\delta$로부터
    정해집니다. 거꾸로 점에서의 미분이 주어지면
    [두 올림의 차](../../cotangent/difference.jhp)로
    [삼각형 관계식](../../cotangent/raise.jhp)을 얻습니다. 이런 미분을
@@ -129,6 +129,10 @@ def relation[R: Type](K: CommRing(R), A: RAlgebra(K),
 [cotangentFirstPresentation](../../cotangent/one.jhp)과
 [compareConormal](../../cotangent/conormal.jhp)을 연결하고 각 $r\in I$에서
 동형의 값을 확인합니다. 정칙열 가정은 필요하지 않습니다.
+
+[유도 호지 스펙트럼 열](hodge.md)에서는 분해의 원래 계수를 유지합니다.
+$\omega\mapsto 1\otimes\omega$로 유도한 사상에 의해 이 차수의 가중치 1인
+항도 같은 여법선 가군과 동형입니다.
 
 ## 다항식 대수
 
