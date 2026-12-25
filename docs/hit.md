@@ -147,7 +147,12 @@ fundamental group.
 
 ## Computation and scope
 
-- Declarations live in `Type`. Constructor fields are small. Each
+The examples here work with the [pinned compiler](../site/builder/jihoop.lock).
+The Jihoop development tree has additional examples of universe-polymorphic
+declarations in `examples/large_families.jhp` and higher recursive fields
+in `examples/higher_fields.jhp` outside these limits.
+
+- On the pinned compiler, declarations live in `Type`. Constructor fields are small. Each
   constructor returns the declared family at its original parameters,
   possibly under nested `Path` and `PathP` types. Fields may depend on
   earlier nonrecursive fields. A direct recursive field can use the

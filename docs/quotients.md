@@ -68,7 +68,8 @@ dependent paths into sets are propositions. See [the tests](../tests/settrunc.jh
 for a contraction of the truncated circle and an unrelated type that
 stores a loop in a point constructor.
 
-Recursive path fields currently require one unindexed family at its
+On the [pinned compiler](../site/builder/jihoop.lock), recursive path
+fields require one unindexed family at its
 declared parameters. Both endpoints must be earlier direct recursive
 fields of the same constructor. Arbitrary functions, higher paths as
 recursive arguments, and containers with recursive path fields are

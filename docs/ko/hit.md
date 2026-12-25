@@ -143,7 +143,12 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
 
 ## 계산과 적용 범위
 
-- 선언은 `Type`에 속하며 생성자 필드는 작아야 합니다. 각 생성자는 중첩된 `Path`나
+여기 있는 예제는 [고정한 컴파일러](../../site/builder/jihoop.lock)에서 검사할 수 있습니다.
+Jihoop 개발 소스의 `examples/large_families.jhp`와 `examples/higher_fields.jhp`에서는
+이 제한을 넘어서는 우주 다형 선언과 고차 재귀 필드 예제도 볼 수 있습니다.
+
+- 고정한 컴파일러에서 선언은 `Type`에 속하며 생성자 필드는 작아야 합니다.
+  각 생성자는 중첩된 `Path`나
   `PathP` 안에서도 원래 매개변수를 적용한 해당 타입족을 반환해야 합니다. 필드는
   앞선 비재귀 필드에 의존할 수 있습니다. 직접 재귀 필드는 그 타입족이나
   [상호 귀납 블록](families.md)의 다른 구성원에 새 인덱스를 줄 수 있습니다.
