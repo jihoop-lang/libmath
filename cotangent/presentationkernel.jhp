@@ -1,0 +1,101 @@
+import "../algebra/group.jhp" { unit }
+import "../algebra/linearkernel.jhp" { LinearKernel, linearKernelExt, linearKernelModule }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/surjection.jhp" { FiberOf, Surjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "forms.jhp" { FormsAt, dAt, formsAtModule }
+import "presentation.jhp" {
+    AlgebraPresentation, PresentationConormal, PresentationIdeal, presentationClass, presentationClassOnto,
+    presentationConormalModule, presentationProjection
+}
+import "presentationboundary.jhp" { presentationDifferential }
+
+pub def PresentationForms[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A)) -> Type {
+    FormsAt(K, A, fst(P), presentationProjection(K, A, P))
+}
+
+pub def presentationFormsModule[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A))
+    -> Module(fst(A), PresentationForms(K, A, P), algRing(K, A)) {
+    formsAtModule(K, A, fst(P), presentationProjection(K, A, P))
+}
+
+// Expose the conormal map and its computation rule together. Later
+// maps of kernels use only these data.
+opaque boundaryData[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A)) -> {
+    let J = PresentationConormal(K, A, P)
+    let E = PresentationForms(K, A, P)
+    let d = dAt(K, A, fst(P), presentationProjection(K, A, P))
+    Sigma(f: LinearMap[fst(A), J, E](algRing(K, A), presentationConormalModule(K, A, P),
+        presentationFormsModule(K, A, P)), (r: PresentationIdeal(K, A, P)) ->
+        Path(E, fst(fst(f))(presentationClass(K, A, P, r)), d(fst(r))))
+} {
+    let p = presentationProjection(K, A, P);
+    (presentationDifferential(K, A, fst(P), p, snd(snd(P)), p, fn x => refl), fn r => refl)
+}
+
+pub def presentationD[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A))
+    -> LinearMap[fst(A), PresentationConormal(K, A, P), PresentationForms(K, A, P)](algRing(K, A),
+        presentationConormalModule(K, A, P), presentationFormsModule(K, A, P)) {
+    fst(boundaryData(K, A, P))
+}
+
+pub theorem presentationDBeta[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    r: PresentationIdeal(K, A, P)) -> Path(PresentationForms(K, A, P),
+        fst(fst(presentationD(K, A, P)))(presentationClass(K, A, P, r)),
+        dAt(K, A, fst(P), presentationProjection(K, A, P), fst(r))) {
+    snd(boundaryData(K, A, P))(r)
+}
+
+pub def PresentationKernel[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A)) -> Type {
+    LinearKernel[fst(A), PresentationConormal(K, A, P), PresentationForms(K, A, P)](algRing(K, A),
+        presentationConormalModule(K, A, P), presentationFormsModule(K, A, P), presentationD(K, A, P))
+}
+
+pub def presentationKernelModule[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A))
+    -> Module(fst(A), PresentationKernel(K, A, P), algRing(K, A)) {
+    linearKernelModule[fst(A), PresentationConormal(K, A, P), PresentationForms(K, A, P)](algRing(K, A),
+        presentationConormalModule(K, A, P), presentationFormsModule(K, A, P), presentationD(K, A, P))
+}
+
+pub opaque presentationKernelExt[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A)) -> {
+    let H = PresentationKernel(K, A, P);
+    (x: H) -> (y: H) -> Path(PresentationConormal(K, A, P), fst(x), fst(y)) -> Path(H, x, y)
+} {
+    linearKernelExt[fst(A), PresentationConormal(K, A, P), PresentationForms(K, A, P)](algRing(K, A),
+        presentationConormalModule(K, A, P), presentationFormsModule(K, A, P), presentationD(K, A, P))
+}
+
+// Closed representatives before quotienting by the square.
+pub def ClosedRelation[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A)) -> Type {
+    let d = dAt(K, A, fst(P), presentationProjection(K, A, P))
+    let z = unit(fst(fst(presentationFormsModule(K, A, P))))
+    Sigma(r: PresentationIdeal(K, A, P), Path(PresentationForms(K, A, P), d(fst(r)), z))
+}
+
+pub def closedClass[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    r: ClosedRelation(K, A, P)) -> PresentationKernel(K, A, P) {
+    (presentationClass(K, A, P, fst(r)), concat(presentationDBeta(K, A, P, fst(r)),
+        unit(fst(fst(presentationFormsModule(K, A, P)))), snd(r)))
+}
+
+pub opaque closedClassOnto[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A))
+    -> Surjective(ClosedRelation(K, A, P), PresentationKernel(K, A, P), closedClass(K, A, P)) {
+    let I = PresentationIdeal(K, A, P)
+    let J = PresentationConormal(K, A, P)
+    let H = PresentationKernel(K, A, P)
+    let q = presentationClass(K, A, P)
+    let k = closedClass(K, A, P)
+    let d = fst(fst(presentationD(K, A, P)))
+    let z = unit(fst(fst(presentationFormsModule(K, A, P))))
+    fn x => {
+        let F = FiberOf(ClosedRelation(K, A, P), H, k, x)
+        truncRec[FiberOf(I, J, q, fst(x)), Trunc(F)](fn w => {
+            let r: ClosedRelation(K, A, P) = (fst(w), concat(sym(presentationDBeta(K, A, P, fst(w))),
+                z, concat(path i => d(snd(w)(i)), z, snd(x))))
+            inc(F, (r, presentationKernelExt(K, A, P, k(r), x, snd(w))))
+        }, truncIsProp(F), presentationClassOnto(K, A, P, fst(x)))
+    }
+}

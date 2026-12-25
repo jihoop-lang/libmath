@@ -1,0 +1,55 @@
+import "../algebra/polynomial.jhp" { polyVar }
+import "../algebra/polyuniversal.jhp" { polyMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/surjection.jhp" { Surjective, sectionOnto }
+import "../resolution/algebra.jhp" {
+    AlgMap, RAlgebra, algBase, algCompose, algRing, bracket, evaluateFree, extendFree, extendFreeExt, freeOn,
+    polyAlgebra, polyAlgebraExt
+}
+import "polynomialideal.jhp" { evaluationOnto }
+import "presentation.jhp" { AlgebraPresentation, PresentationMap, presentationProjection }
+import "relations.jhp" { groundAlgebra }
+
+pub def standardPresentation[R: Type](K: CommRing(R), A: RAlgebra(K)) -> AlgebraPresentation(K, A) {
+    (freeOn(K, A), (evaluateFree(K, A), evaluationOnto(K, A)))
+}
+
+pub def groundPresentation[R: Type](K: CommRing(R), A: RAlgebra(K),
+    s: Surjective(R, fst(A), fst(algBase(K, A)))) -> AlgebraPresentation(K, A) {
+    (groundAlgebra(K), ((algBase(K, A), fn r => refl), s))
+}
+
+// R maps canonically to every presentation.
+pub def fromGround[R: Type](K: CommRing(R), A: RAlgebra(K), s: Surjective(R, fst(A), fst(algBase(K, A))),
+    P: AlgebraPresentation(K, A)) -> PresentationMap(K, A, groundPresentation(K, A, s), P) {
+    ((algBase(K, fst(P)), fn r => refl), snd(presentationProjection(K, A, P)))
+}
+
+// A function choosing lifts in P, without any algebra laws, extends
+// uniquely to an algebra map R[A] → P.
+pub def fromStandard[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    h: fst(A) -> fst(fst(P)), e: (a: fst(A)) -> Path(fst(A), fst(fst(presentationProjection(K, A, P)))(h(a)), a))
+    -> PresentationMap(K, A, standardPresentation(K, A), P) {
+    let p = presentationProjection(K, A, P)
+    let f = extendFree(K, A, fst(P), h)
+    let w = extendFreeExt(K, A, A, algCompose(K, freeOn(K, A), fst(P), A, f, p), evaluateFree(K, A), e);
+    (f, fn x => path i => fst(fst(w(i)))(x))
+}
+
+pub def polynomialPresentation[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type,
+    p: AlgMap(K, polyAlgebra(K, X), A), h: fst(A) -> fst(polyAlgebra(K, X)),
+    e: (a: fst(A)) -> Path(fst(A), fst(fst(p))(h(a)), a)) -> AlgebraPresentation(K, A) {
+    (polyAlgebra(K, X), (p, sectionOnto[fst(polyAlgebra(K, X)), fst(A)](fst(fst(p)), h, e)))
+}
+
+// In the other direction send a variable x to [p(x)].
+pub def polynomialToStandard[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type,
+    p: AlgMap(K, polyAlgebra(K, X), A), s: Surjective(fst(polyAlgebra(K, X)), fst(A), fst(fst(p))))
+    -> PresentationMap(K, A, (polyAlgebra(K, X), (p, s)), standardPresentation(K, A)) {
+    let B = polyAlgebra(K, X)
+    let P = freeOn(K, A)
+    let f = polyMap[R, fst(P)](K, X, algRing(K, P), algBase(K, P),
+        fn x => bracket(K, A, fst(fst(p))(polyVar(R, K, X, x))))
+    let w = polyAlgebraExt(K, X, A, algCompose(K, B, P, A, f, evaluateFree(K, A)), p, fn x => refl);
+    (f, fn y => path i => fst(fst(w(i)))(y))
+}

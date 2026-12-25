@@ -1,0 +1,81 @@
+import "../algebra/group.jhp" { groupSet, unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/groupkernel.jhp" { fromKernel }
+import "../algebra/kerneldifference.jhp" { kernelDifference }
+import "../algebra/kernelideal.jhp" { kernelElementExt }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/subgroup.jhp" { difference }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/surjection.jhp" { bySurjection }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "displacement.jhp" { liftDisplacement }
+import "forms.jhp" { liftAt }
+import "presentation.jhp" {
+    AlgebraPresentation, PresentationConormal, PresentationIdeal, PresentationMap, presentationClass,
+    presentationClassMap, presentationConormalModule, presentationIdealModule, presentationProjection
+}
+import "presentationfunctor.jhp" { mapClosedRelation, presentationKernelMap }
+import "presentationkernel.jhp" {
+    ClosedRelation, PresentationForms, PresentationKernel, closedClass, closedClassOnto, presentationFormsModule,
+    presentationKernelExt, presentationKernelModule
+}
+import "presentationmap.jhp" { mapRelation }
+
+// For two lifts f,g : P → Q, the class of g(r) − f(r) is the
+// value at dr of the derivation x ↦ [g(x) − f(x)]. It vanishes
+// whenever r is a closed relation.
+pub opaque closedRelationIndependence[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), g: PresentationMap(K, A, P, Q),
+    r: ClosedRelation(K, A, P)) -> {
+    let q = presentationClass(K, A, Q)
+    let m = mapRelation(K, A, P, Q)
+    Path(PresentationConormal(K, A, Q), q(m(f, fst(r))), q(m(g, fst(r))))
+} {
+    let I = PresentationIdeal(K, A, Q)
+    let J = PresentationConormal(K, A, Q)
+    let W = presentationConormalModule(K, A, Q)
+    let G = fst(fst(presentationIdealModule(K, A, Q)))
+    let H = fst(fst(W))
+    let p = presentationProjection(K, A, P)
+    let q = presentationProjection(K, A, Q)
+    let t = presentationClassMap(K, A, Q)
+    let v = liftDisplacement[R, J](K, A, fst(Q), fst(P), q, p, fst(f), fst(g), snd(f), snd(g), W, t)
+    let h = liftAt[R, J](K, A, fst(P), p, W, v)
+    let z = homUnit[PresentationForms(K, A, P), J](fst(fst(presentationFormsModule(K, A, P))), H, fst(h))
+    let x = fst(fst(r))
+    let a = mapRelation(K, A, P, Q, f, fst(r))
+    let b = mapRelation(K, A, P, Q, g, fst(r))
+    let B = algRing(K, fst(Q))
+    let C = algRing(K, A)
+    let e = concat(snd(f)(x), fst(fst(q))(fst(b)), sym(snd(g)(x)))
+    let k = kernelDifference[fst(fst(Q)), fst(A)](B, C, fst(q), fst(a), fst(b), e)
+    let l = kernelElementExt[fst(fst(Q)), fst(A)](B, C, fst(q), difference(G, a, b), k, refl)
+    fromKernel[I, J](G, H, fst(t), a, b, concat(path i => fst(fst(t))(l(i)), unit(H),
+        concat(path i => fst(fst(h))(snd(r)(i)), unit(H), z)))
+}
+
+// The induced map on kernels is independent of all lifts, even if
+// neither P nor Q is polynomial.
+pub opaque presentationKernelUnique[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), g: PresentationMap(K, A, P, Q)) -> {
+    let h = fn (k: PresentationMap(K, A, P, Q)) => fst(fst(fst(presentationKernelMap(K, A, P, Q, k))));
+    (x: PresentationKernel(K, A, P)) -> Path(PresentationKernel(K, A, Q), h(f, x), h(g, x))
+} {
+    let X = PresentationKernel(K, A, P)
+    let Y = PresentationKernel(K, A, Q)
+    let U = presentationKernelMap(K, A, P, Q)
+    let a = fst(fst(fst(U(f))))
+    let b = fst(fst(fst(U(g))))
+    let H = fst(fst(presentationKernelModule(K, A, Q)))
+    let c = closedClass(K, A, Q)
+    let k = mapClosedRelation(K, A, P, Q)
+    bySurjection[ClosedRelation(K, A, P), X](closedClass(K, A, P), closedClassOnto(K, A, P),
+        fn x => Path(Y, a(x), b(x)), fn x => groupSet(H, a(x), b(x)), fn r => {
+            let h = presentationKernelExt(K, A, Q, c(k(f, r)), c(k(g, r)),
+                closedRelationIndependence(K, A, P, Q, f, g, r))
+            path i => hcomp(Y, h(i), j => {
+                i = i0 => snd(U(f))(r, ~j)
+                i = i1 => snd(U(g))(r, ~j)
+            })
+        })
+}
