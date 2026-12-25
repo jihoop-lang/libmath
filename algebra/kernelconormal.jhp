@@ -1,26 +1,18 @@
+import "../foundations/cubical.jhp" { concat }
 import "../foundations/surjection.jhp" { Surjective }
 import "conormalbase.jhp" { Conormal, conormalClass, conormalModule, conormalOnto }
+import "group.jhp" { mul }
 import "ideal.jhp" { ringKernel, ringKernelIdeal }
+pub import "kernelideal.jhp" { KernelElement, kernelIdealModule }
 import "module.jhp" { Module, restrictScalars, scalar }
 import "quotring.jhp" { QuotRing, quotientRing }
 import "ring.jhp" { CommRing }
 import "ringfirst.jhp" { kernelInverse, kernelInverseBeta }
 import "ringhom.jhp" { RingHom }
 import "semilinear.jhp" { LinearOver }
-import "subgroup.jhp" { Subtype }
-import "submodule.jhp" { idealModule }
 
 // I = ker(p) and I/I². The carriers and quotient map are independent
 // of surjectivity. Only the A-action below requires this hypothesis.
-pub def KernelElement[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C)) -> Type {
-    Subtype(R, ringKernel[R, A](K, C, p))
-}
-
-pub def kernelIdealModule[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C))
-    -> Module(R, KernelElement[R, A](K, C, p), K) {
-    idealModule(K, ringKernel[R, A](K, C, p), ringKernelIdeal[R, A](K, C, p))
-}
-
 pub def KernelConormal[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C)) -> Type {
     Conormal(K, ringKernel[R, A](K, C, p), ringKernelIdeal[R, A](K, C, p))
 }
@@ -36,12 +28,28 @@ pub theorem kernelClassOnto[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p:
 }
 
 // Transfer the residue action along A → R/I. No section of p is chosen.
-pub def kernelConormalModule[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+def residueConormal[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
     s: Surjective(R, A, fst(p))) -> Module(A, KernelConormal[R, A](K, C, p), C) {
     let I = ringKernel[R, A](K, C, p)
     let i = ringKernelIdeal[R, A](K, C, p)
     restrictScalars[A, QuotRing(K, I), KernelConormal[R, A](K, C, p)](C, quotientRing(K, I, i),
         kernelInverse[R, A](K, C, p, s), conormalModule(K, I, i))
+}
+
+// Keep the actual residue module with its identification. Further
+// scalar extensions can work with the A-action without normalizing
+// the quotient ring and the ideal product at every use.
+pub opaque kernelConormalData[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    s: Surjective(R, A, fst(p))) -> {
+    let T = Module(A, KernelConormal[R, A](K, C, p), C)
+    Sigma(V: T, Path(T, V, residueConormal[R, A](K, C, p, s)))
+} {
+    (residueConormal[R, A](K, C, p, s), refl)
+}
+
+pub def kernelConormalModule[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    s: Surjective(R, A, fst(p))) -> Module(A, KernelConormal[R, A](K, C, p), C) {
+    fst(kernelConormalData[R, A](K, C, p, s))
 }
 
 pub def kernelClassMap[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
@@ -54,6 +62,9 @@ pub def kernelClassMap[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: Ring
     let i = ringKernelIdeal[R, A](K, C, p)
     let J = KernelConormal[R, A](K, C, p)
     let t = scalar[QuotRing(K, I), J](quotientRing(K, I, i), conormalModule(K, I, i))
-    let q = kernelClass[R, A](K, C, p);
-    ((q, fn x => fn y => refl), fn r => fn x => path j => t(kernelInverseBeta[R, A](K, C, p, s, r, ~j), q(x)))
+    let q = kernelClass[R, A](K, C, p)
+    let e = snd(kernelConormalData[R, A](K, C, p, s));
+    ((q, fn x => fn y => path k => mul(fst(fst(e(~k))), q(x), q(y))),
+        fn r => fn x => concat(path j => t(kernelInverseBeta[R, A](K, C, p, s, r, ~j), q(x)),
+            scalar[A, J](C, e(i0), fst(p)(r), q(x)), path j => scalar[A, J](C, e(~j), fst(p)(r), q(x))))
 }

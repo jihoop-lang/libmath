@@ -1,0 +1,70 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "based.jhp" { differenceAdd }
+import "group.jhp" { mul, mulAssoc }
+import "groupkernel.jhp" { intoKernel }
+import "kernelideal.jhp" { KernelElement, kernelElementExt, kernelIdealModule }
+import "module.jhp" { scalar }
+import "ring.jhp" { CommRing, additive, plus, times }
+import "ringdifference.jhp" { differenceProduct }
+import "ringhom.jhp" { RingHom, addHom }
+import "subgroup.jhp" { difference, differenceUnique, mulDifference }
+
+// For two lifts of the same element, take y - x in the actual ideal.
+pub def kernelDifference[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    x: R, y: R, e: Path(A, fst(p)(x), fst(p)(y))) -> KernelElement[R, A](K, C, p) {
+    let G = additive(fst(K));
+    (difference(G, x, y), intoKernel[R, A](G, additive(fst(C)), addHom[R, A](K, C, p), x, y, e))
+}
+
+pub opaque kernelTelescope[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    x: R, y: R, z: R, e: Path(A, fst(p)(x), fst(p)(y)), f: Path(A, fst(p)(y), fst(p)(z)),
+    h: Path(A, fst(p)(x), fst(p)(z))) -> {
+    let I = KernelElement[R, A](K, C, p)
+    let d = kernelDifference[R, A](K, C, p)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    Path(I, d(x, z, h), m(d(x, y, e), d(y, z, f)))
+} {
+    let G = additive(fst(K))
+    let d = kernelDifference[R, A](K, C, p)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    let v = m(d(x, y, e), d(y, z, f))
+    let a = difference(G, x, y)
+    let b = difference(G, y, z)
+    let t = concat(sym(mulAssoc(G, x, a, b)), z,
+        concat(path i => mul(G, mulDifference(G, x, y, i), b), z, mulDifference(G, y, z)))
+    kernelElementExt[R, A](K, C, p, d(x, z, h), v, sym(differenceUnique(G, x, z, fst(v), t)))
+}
+
+pub opaque kernelSum[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    a: R, b: R, x: R, y: R, e: Path(A, fst(p)(a), fst(p)(x)), f: Path(A, fst(p)(b), fst(p)(y)),
+    z: KernelElement[R, A](K, C, p),
+    t: Path(R, fst(z), difference(additive(fst(K)), plus(fst(K), a, b), plus(fst(K), x, y)))) -> {
+    let d = kernelDifference[R, A](K, C, p)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    Path(KernelElement[R, A](K, C, p), z, m(d(a, x, e), d(b, y, f)))
+} {
+    let d = kernelDifference[R, A](K, C, p)
+    let m = mul(fst(fst(kernelIdealModule[R, A](K, C, p))))
+    let v = m(d(a, x, e), d(b, y, f))
+    kernelElementExt[R, A](K, C, p, z, v, concat(t, fst(v), differenceAdd(fst(fst(K)), a, b, x, y)))
+}
+
+// The two coefficients in the exact identity lie in R. Applying a
+// map linear over p will replace them by the common residues.
+pub opaque kernelProduct[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C),
+    a: R, b: R, x: R, y: R, e: Path(A, fst(p)(a), fst(p)(x)), f: Path(A, fst(p)(b), fst(p)(y)),
+    z: KernelElement[R, A](K, C, p),
+    t: Path(R, fst(z), difference(additive(fst(K)), times(fst(K), a, b), times(fst(K), x, y)))) -> {
+    let I = KernelElement[R, A](K, C, p)
+    let V = kernelIdealModule[R, A](K, C, p)
+    let d = kernelDifference[R, A](K, C, p)
+    let s = scalar[R, I](K, V)
+    Path(I, z, mul(fst(fst(V)), s(a, d(b, y, f)), s(y, d(a, x, e))))
+} {
+    let I = KernelElement[R, A](K, C, p)
+    let V = kernelIdealModule[R, A](K, C, p)
+    let d = kernelDifference[R, A](K, C, p)
+    let s = scalar[R, I](K, V)
+    let v = mul(fst(fst(V)), s(a, d(b, y, f)), s(y, d(a, x, e)))
+    kernelElementExt[R, A](K, C, p, z, v, concat(t, fst(v), differenceProduct(K, a, b, x, y)))
+}

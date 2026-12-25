@@ -1,0 +1,73 @@
+import "../algebra/group.jhp" { mul }
+import "../algebra/kerneldifference.jhp" { kernelDifference }
+import "../algebra/kernelideal.jhp" { kernelElementExt }
+import "../algebra/liftoffset.jhp" { offsetTelescope }
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/semilinear.jhp" { LinearOver }
+import "../differential/polyderivation.jhp" { polyDerivationExt }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" {
+    AlgMap, RAlgebra, algCompose, algRing, bracket, evaluateFree, extendFreeExt, freeOn
+}
+import "basis.jhp" { liftFormBasis }
+import "displacement.jhp" { liftDisplacement }
+import "forms.jhp" { readAt }
+import "polynomialideal.jhp" { RelationIdeal, relationIdealModule, relationOffset }
+import "relations.jhp" {
+    CotangentTriangles, EdgeAugmentation, EdgeForms, edgeAlgebra, edgeFormsModule, evaluateEdge, rebracketEdge
+}
+
+pub def RelationFunctional[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), W: Module(fst(A), M, algRing(K, A)))
+    -> Type {
+    let P = freeOn(K, A)
+    LinearOver[fst(P), fst(A), RelationIdeal(K, A), M](algRing(K, P), algRing(K, A), fst(evaluateFree(K, A)),
+        relationIdealModule(K, A), W)
+}
+
+// Send the free basis element d[x] to v(x - [εx]).
+pub def relationEdges[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    W: Module(fst(A), M, algRing(K, A)), v: RelationFunctional[R, M](K, A, W))
+    -> LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W) {
+    liftFormBasis[R, M](K, A, fst(freeOn(K, A)), u, W, fn x => fst(fst(v))(relationOffset(K, A, x)))
+}
+
+// The two polynomial faces lift the same augmentation. Their
+// difference is a derivation after applying v. Its value on [x]
+// agrees with the assignment above, so it determines the entire
+// derivation and gives the triangle identity on every w.
+pub opaque relationTriangleLaw[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), W: Module(fst(A), M, algRing(K, A)), v: RelationFunctional[R, M](K, A, W))
+    -> CotangentTriangles(K, A, u, M, W, relationEdges[R, M](K, A, u, W, v)) {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let B = algRing(K, P)
+    let C = algRing(K, A)
+    let G = fst(fst(W))
+    let p = evaluateFree(K, A)
+    let a = evaluateEdge(K, A)
+    let b = rebracketEdge(K, A)
+    let j = bracket(K, A)
+    let cmp = fn (k: AlgMap(K, Q, P)) => algCompose(K, Q, P, A, k, p)
+    let l = extendFreeExt(K, P, A, cmp(b), u, fn x => sym(aug(x)))
+    let r = extendFreeExt(K, P, A, cmp(a), u, fn x => sym(aug(x)))
+    let L = fn (w: fst(Q)) => path i => fst(fst(l(i)))(w)
+    let T = fn (w: fst(Q)) => path i => fst(fst(r(i)))(w)
+    let z = fn (w: fst(Q)) => concat(L(w), fst(fst(cmp(a)))(w), sym(T(w)))
+    let d = fn (w: fst(Q)) => kernelDifference[fst(P), fst(A)](B, C, fst(p), fst(fst(b))(w), fst(fst(a))(w), z(w))
+    let e = liftDisplacement[R, M](K, A, P, Q, p, u, b, a, L, T, W, v)
+    let D = readAt[R, M](K, A, Q, u, W, relationEdges[R, M](K, A, u, W, v))
+    let V = restrictScalars[fst(Q), fst(A), M](algRing(K, Q), C, fst(u), W)
+    let h = fst(fst(v))
+    let k = polyDerivationExt[R, M](K, fst(P), V, e, D, fn x => path i =>
+        h(kernelElementExt[fst(P), fst(A)](B, C, fst(p), d(bracket(K, P, x)), relationOffset(K, A, x), refl, i)))
+    fn w => {
+        let x = fst(fst(b))(w)
+        let y = fst(fst(a))(w)
+        let t = offsetTelescope[fst(P), fst(A)](B, C, fst(p), j, fn c => refl, x, y, z(w))
+        path i => hcomp(M, snd(fst(v))(relationOffset(K, A, x), d(w), i), m => {
+            i = i0 => h(t(~m))
+            i = i1 => mul(G, h(relationOffset(K, A, x)), fst(fst(k(m)))(w))
+        })
+    }
+}
