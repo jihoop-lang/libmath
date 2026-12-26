@@ -611,6 +611,29 @@ also cover higher universes, substitutions and ring maps.
 The [quadric example](affine.md#a-shear-preserving-a-quadric) uses these
 certificates to construct a scheme automorphism.
 
+### Letting the compiler construct the certificate
+
+On a Jihoop build with `ring C`, add
+`import "@libmath/algebra/ringsolver.jhp" { ringSolver }` to the previous
+example. Replace the body of `difference` with `by { ring C }`. The
+[adapter](../algebra/ringsolver.jhp) lets the compiler recognize the
+operations of `C`, assign an index to each remaining expression and
+apply `ringProof`. The kernel checks the resulting path against both
+endpoints of the original goal.
+
+For `sameInverse`, use
+`by { ring C using [(c, p), (ringNeg(fst(C), a), q)] }`.
+The coefficients $c$ and $-a$ witness the identity
+$a-c=c(ab-1)-a(bc-1)$. A bare premise has coefficient one.
+The adapter applies `ringProofUsing` to the actual proof terms.
+With the import renamed to `S`, select it with `ring C via S`.
+
+The [tactic examples](../tests/ring_tactic.jhp) also prove invariance of
+the quadric using `ring shearRing(K)`. To run them in this checkout,
+use `JIHOOP=/path/to/jihoop jbuild test ring-tactic`. The pinned
+compiler checks the adapter and the explicit proofs above. It predates
+this tactic syntax.
+
 ## Paths of commutative rings
 
 A `RingObject.{u}` bundles a carrier in universe `u` with a commutative

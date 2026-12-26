@@ -589,6 +589,28 @@ $P-N=Q-M$을 보이기 위해 `RingCertificate`는 $P+M$과 $Q+N$에 해당하�
 [이차곡면 예제](affine.md#이차곡면을-보존하는-전단-변환)에서는
 이 증서로 스킴의 자기동형을 구성합니다.
 
+### 컴파일러로 증서 구성하기
+
+`ring C`를 지원하는 Jihoop에서 위 예제에
+`import "@libmath/algebra/ringsolver.jhp" { ringSolver }`를 추가하세요.
+`difference`의 본문은 `by { ring C }`로 바꿀 수 있습니다.
+[어댑터](../../algebra/ringsolver.jhp)를 통해 컴파일러는 `C`의 연산을
+인식하고 나머지 식에 인덱스를 부여한 뒤 `ringProof`를 적용합니다.
+커널은 이렇게 얻은 경로의 두 끝점이 원래 목표와 일치하는지 검사합니다.
+
+`sameInverse`의 본문에는
+`by { ring C using [(c, p), (ringNeg(fst(C), a), q)] }`를 씁니다.
+계수 $c$와 $-a$는 항등식 $a-c=c(ab-1)-a(bc-1)$에 해당합니다.
+가정만 쓰면 계수는 1입니다. 어댑터는 실제 증명 항에
+`ringProofUsing`을 적용합니다. 모듈을 `S`라는 이름으로 가져왔다면
+`ring C via S`로 선택합니다.
+
+[전술 예제](../../tests/ring_tactic.jhp)에는 `ring shearRing(K)`로
+이차곡면의 불변성을 증명하는 경우도 있습니다. 저장소에서
+`JIHOOP=/path/to/jihoop jbuild test ring-tactic`으로 검사하세요.
+저장소에 고정된 컴파일러는 이 구문이 도입되기 전 버전이며 어댑터와
+위의 명시적 증명을 검사합니다.
+
 ## 가환환 사이의 경로
 
 `RingObject.{u}`는 우주 `u`의 바탕 타입과 곱셈 항등원이 있는 가환환 구조를

@@ -5,6 +5,20 @@ group reflection "Checked polynomial identities over arbitrary commutative rings
     test general "Normalize signs, powers, multiplicities, substitutions and weighted assumptions across universes" {
         exec "${jihoop}" "check" "--offline" "tests/ring_reflection.jhp" stdout "" stderr ""
     }
+    test adapter "Type check the solver interface and its weighted proof on the pinned compiler" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/ring.jhp" { CommRing, times }
+import "@libmath/algebra/ringsolver.jhp" { ringSolver as S }
+theorem scale.{u}[A:Type.{u}](C:CommRing(A), a:A, b:A, k:A, p:Path(A,a,b))
+    -> Path(A,times(fst(C),k,a),times(fst(C),k,b)) {
+    let v = S.push(C,a,S.push(C,b,S.push(C,k,S.empty(C))))
+    let x = S.atom(S.first)
+    let y = S.atom(S.next(S.first))
+    let z = S.atom(S.next(S.next(S.first)))
+    S.proveUsing(C,v,S.mulTerm(z,x),S.mulTerm(z,y),S.weight(z,x,y),p,refl)
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" stdout "" stderr ""
+    }
     test polynomials "Prove cancellation on all polynomials and involutivity over F2" {
         exec "${jihoop}" "check" "--offline" "tests/polynomial_reflection.jhp" stdout "" stderr ""
     }
@@ -85,5 +99,38 @@ theorem bad[A: Type](C: CommRing(A), a: A, b: A, p: Path(A, a, b)) -> Path(A, a,
 }
 `
         exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "first difference at endpoint i1"
+    }
+}
+
+// The adapter itself is checked above on the pinned toolchain. These
+// clients also exercise the newer compiler's proof elaboration syntax.
+group ring-tactic "Use a Jihoop compiler with support for ring C" optional {
+    before { use client }
+    test identities "Prove identities, weighted equations and the shear without the integer ring rule" {
+        exec "${jihoop}" "check" "--offline" "--deny-trust" "ring" "tests/ring_tactic.jhp" stdout "" stderr ""
+    }
+    test mixed "Distinguish two ring structures sharing their carrier" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/ringsolver.jhp" { ringSolver }
+import "@libmath/algebra/ring.jhp" { CommRing, plus }
+theorem mixed[A:Type](C:CommRing(A),D:CommRing(A),x:A,y:A)
+    -> Path(A,plus(fst(C),x,y),plus(fst(D),y,x)) by { ring C }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test multiplier "Reject a false multiplier for a true consequence" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/ringsolver.jhp" { ringSolver }
+import "@libmath/algebra/ring.jhp" { CommRing, times }
+theorem wrong[A:Type](C:CommRing(A),a:A,b:A,p:Path(A,a,b))
+    -> Path(A,times(fst(C),a,a),times(fst(C),b,b)) by { ring C using [(a,p)] }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test characteristic "Require a characteristic-two premise when using the general ring solver on F2" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/ringsolver.jhp" { ringSolver }
+import "@libmath/algebra/ring.jhp" { plus }
+import "@libmath/algebra/f2.jhp" { f2CommRing }
+theorem missing(b:Bool) -> Path(Bool,plus(fst(f2CommRing),b,b),false) by { ring f2CommRing }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
     }
 }
