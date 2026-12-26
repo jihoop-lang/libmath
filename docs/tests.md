@@ -160,6 +160,12 @@ sections and the action of negative winding. The [cover maps](../tests/covermaps
 example identifies maps over a connected base with maps commuting with
 the loop action. It checks composition and the image of a marked label.
 Changing just this image in the proof breaks a path endpoint.
+The [lifting example](../tests/coverlifting.jhp) identifies the fundamental
+group of a cover with a stabilizer. Its map to the base group computes by
+projection. Lifting a representative back uses the supplied right inverse.
+Substituting the left inverse breaks that computation. The group lemma
+`inversePreserves` now unfolds to an opaque proof about the two operations,
+so checking it does not require specializing unrelated group laws.
 The [permutation group example](../topology/permutationtorsor.jhp)
 checks that the equivalence sends the reference set to the regular
 torsor. This case exercises shared substitutions and universe instances
