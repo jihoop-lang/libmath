@@ -97,6 +97,7 @@ Use `@libmath/secondcohomology.jhp` for [H² of the sphere](delooping.md#second-
 Use `@libmath/suspension.jhp` for [H² of suspensions](delooping.md#second-cohomology-of-suspensions).
 Use `@libmath/universe.jhp` for [universe loops and double covers](universe.md).
 Use `@libmath/coverings.jhp` for [coverings and frame torsors](coverings.md).
+Use `@libmath/circlecovers.jhp` to [detect coverings by degree](coverings.md#when-a-circle-map-is-a-covering).
 The collections `@libmath/hit.jhp`,
 `@libmath/families.jhp` and `@libmath/inductive.jhp` group examples
 by the type of inductive definition they use.

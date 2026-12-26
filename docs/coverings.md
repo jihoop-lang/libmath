@@ -272,3 +272,47 @@ When the total space is connected, [one value determines a map of
 covers](../topology/deckfree.jhp). A deck transformation fixing a
 point therefore equals the identity. The theorem `coverDeckFree`
 applies in every fiber.
+
+## When a circle map is a covering
+
+For a map `f : X → Y`, a point in the fiber at `y` is a pair `(x,p)`
+with `p : f(x) = y`. A [path in the fiber](../foundations/fiberpaths.jhp)
+from `(x,p)` to `(z,q)` amounts to a path `r : x = z` together with
+the triangle equation `cong(f,x,z,r) · q = p`. The forward map `fiberPaths`
+keeps the projection to `X` by computation.
+
+Suppose `X` is connected from `a` and the loops at `f(a)` form a set.
+The [fiber criterion](../topology/fiberloops.jhp) says that the fiber at
+`f(a)` is a set precisely when the map on loops is injective. Connectedness
+lets us check the triangle equation on loops alone.
+
+For a [circle map](../topology/circlecriterion.jhp) of degree `d`, a
+closed lift of a loop with winding number `m` is a solution of
+`d · n = m`. The target winding is taken at `f(base)`, so the map may
+move the basepoint. [Integer cancellation](algebra.md#integer-powers-and-the-initial-ring)
+shows that any one fiber is a set exactly when `d ≠ 0`. The same test
+works for the space of self-equivalences over the circle by
+`circleDeckCriterion`. In degree zero that space still contains
+[a circle of positions](universe.md#equivalences-over-the-circle).
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem lift(f: Circle -> Circle, q: Path(Circle, f(base), f(base)))
+    -> Equiv(FiberOf(Loops, Path(Circle, f(base), f(base)), mapLoop(f, base), q),
+        Sigma(n: Int, Path(Int, mulInt(circleMapDegree(f), n), fst(windingAt(f(base)))(q)))) {
+    circleLoopLifts(f, q)
+}
+
+theorem detect(f: Circle -> Circle, t: Circle)
+    -> Equiv(Path(Int, circleMapDegree(f), intZero) -> Empty, IsSet(FiberOf(Circle, Circle, f, t))) {
+    circleFiberCriterion(f, t)
+}
+
+def covers(n: Int, t: Circle) -> Bool {
+    verdict(decideCircleFiberAtDegree(circleDegreeMap(n), t, n, circleDegreeMapBeta(n)))
+}
+
+theorem minusThree(t: Circle) -> Path(Bool, covers(Below(suc(suc(zero))), t), true) { refl }
+theorem zeroDegree(t: Circle) -> Path(Bool, covers(intZero, t), false) { refl }
+```

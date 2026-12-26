@@ -264,3 +264,47 @@ theorem centralizer(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A)
 [한 점의 값만으로 덮개 사이의 사상이 정해집니다](../../topology/deckfree.jhp).
 따라서 한 점을 고정하는 덱 변환은 항등 변환입니다. `coverDeckFree`는
 이 결과를 모든 섬유에 적용합니다.
+
+## 원의 자기 사상이 덮개가 되는 조건
+
+사상 `f : X → Y`의 `y` 위의 섬유에서 한 점은 `p : f(x) = y`를 갖춘
+쌍 `(x,p)`입니다. `(x,p)`에서 `(z,q)`까지 가는
+[섬유 안의 경로](../../foundations/fiberpaths.jhp)는 경로 `r : x = z`와
+삼각형의 등식 `cong(f,x,z,r) · q = p`를 합친 자료와 동치입니다.
+`fiberPaths`의 순방향 사상은 `X`로의 사영을 직접 계산합니다.
+
+`X`가 `a`에서 연결되어 있고 `f(a)`의 루프들이 집합을 이룬다고 합시다.
+[섬유 판정법](../../topology/fiberloops.jhp)에 따르면 `f(a)`의 섬유가
+집합일 필요충분조건은 루프에 유도되는 사상이 단사인 것입니다.
+연결성 덕분에 루프에 대해서만 삼각형의 등식을 확인하면 됩니다.
+
+차수가 `d`인 [원의 자기 사상](../../topology/circlecriterion.jhp)을 따라
+감김수가 `m`인 루프를 닫힌 루프로 들어 올리는 일은 `d · n = m`의 해를
+구하는 일과 동치입니다. 공역의 감김수는 `f(base)`에서 재므로 사상이
+기점을 옮겨도 됩니다. [정수의 소거법칙](algebra.md#정수-지수와-정수환의-보편-성질)에
+따라 임의의 한 섬유가 집합일 필요충분조건은 `d ≠ 0`입니다.
+`circleDeckCriterion`은 원을 기저로 하는 자기동치의 공간에도 같은 판정법이
+적용됨을 보입니다. 차수가 0이면 이 공간에는
+[위치를 나타내는 원](universe.md#원을-기저로-하는-동치)이 남습니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem lift(f: Circle -> Circle, q: Path(Circle, f(base), f(base)))
+    -> Equiv(FiberOf(Loops, Path(Circle, f(base), f(base)), mapLoop(f, base), q),
+        Sigma(n: Int, Path(Int, mulInt(circleMapDegree(f), n), fst(windingAt(f(base)))(q)))) {
+    circleLoopLifts(f, q)
+}
+
+theorem detect(f: Circle -> Circle, t: Circle)
+    -> Equiv(Path(Int, circleMapDegree(f), intZero) -> Empty, IsSet(FiberOf(Circle, Circle, f, t))) {
+    circleFiberCriterion(f, t)
+}
+
+def covers(n: Int, t: Circle) -> Bool {
+    verdict(decideCircleFiberAtDegree(circleDegreeMap(n), t, n, circleDegreeMapBeta(n)))
+}
+
+theorem minusThree(t: Circle) -> Path(Bool, covers(Below(suc(suc(zero))), t), true) { refl }
+theorem zeroDegree(t: Circle) -> Path(Bool, covers(intZero, t), false) { refl }
+```

@@ -1,0 +1,65 @@
+import "cubical.jhp" { concat, cong, equiv, pathToEquiv, sym }
+import "equivalence.jhp" { composeEquiv }
+import "pathequiv.jhp" { pathEquiv }
+import "reindex.jhp" { fiberwiseSigma, reindexSigma, sigmaPathData }
+import "surjection.jhp" { FiberOf }
+
+// Move the start of the composite along its first factor. The last
+// face of the box keeps q itself when that factor has disappeared.
+pub theorem slideConcat.{u}[A: Type.{u}, x: A, y: A](p: Path(A, x, y), z: A, q: Path(A, y, z))
+    -> PathP(path i => Path(A, p(i), z), concat(p, z, q), q) {
+    path i => path j => hcomp(A, p(i | j), k => {
+        j = i0 => p(i)
+        j = i1 => q(k)
+        i = i1 => q(j & k)
+    })
+}
+
+// Deforming the end of a square back along its base edge gives
+// an ordinary equality of paths with both endpoints fixed.
+pub def fiberTriangle.{u}[A: Type.{u}, x: A, y: A](r: Path(A, x, y), z: A, p: Path(A, x, z), q: Path(A, y, z))
+    -> Equiv(PathP(path i => Path(A, r(i), z), p, q), Path(Path(A, x, z), concat(r, z, q), p)) {
+    let T = Path(A, x, z)
+    let H = path i => PathP(path j => Path(A, r(~i & j), z), p, slideConcat(r, z, q, ~i))
+    let U = Path(T, concat(r, z, q), p)
+    composeEquiv[H(i0), H(i1), U](pathToEquiv(H), equiv[H(i1), U](fn a => sym(a), fn b => sym(b),
+        fn a => refl, fn b => refl))
+}
+
+// A path in the fiber consists of a path in X and a triangle in Y.
+// The forward map keeps the projection to X by computation.
+pub def fiberPaths.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, y: Y, a: FiberOf(X, Y, f, y), b: FiberOf(X, Y, f, y))
+    -> Equiv(Path(FiberOf(X, Y, f, y), a, b),
+        FiberOf(Path(X, fst(a), fst(b)), Path(Y, f(fst(a)), y),
+            fn r => concat(cong(f, fst(a), fst(b), r), y, snd(b)), snd(a))) {
+    let P = fn (x: X) => Path(Y, f(x), y)
+    let T = Path(FiberOf(X, Y, f, y), a, b)
+    let L = Path(X, fst(a), fst(b))
+    let Q = fn (r: L) => PathP(path i => P(r(i)), snd(a), snd(b))
+    let R = fn (r: L) => Path(P(fst(a)), concat(cong(f, fst(a), fst(b), r), y, snd(b)), snd(a))
+    composeEquiv[T, Sigma(r: L, Q(r)), Sigma(r: L, R(r))](sigmaPathData.{u, v}[X](P, a, b),
+        fiberwiseSigma.{u, v, v}[L](Q, R, fn r => fiberTriangle(cong(f, fst(a), fst(b), r), y, snd(a), snd(b))))
+}
+
+pub theorem fiberPathsBeta.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, y: Y, a: FiberOf(X, Y, f, y), b: FiberOf(X, Y, f, y),
+    q: Path(FiberOf(X, Y, f, y), a, b))
+    -> Path(Path(X, fst(a), fst(b)), fst(fst(fiberPaths.{u, v}[X, Y](f, y, a, b))(q)), path i => fst(q(i))) {
+    refl
+}
+
+// A commuting square with equivalences along its sides compares
+// the fibers without moving all four types into a common universe.
+pub def fiberSquare.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, D: Type.{z}](f: A -> B, g: C -> D,
+    e: Equiv(A, C), d: Equiv(B, D), h: (x: A) -> Path(D, fst(d)(f(x)), g(fst(e)(x))), y: B)
+    -> Equiv(FiberOf(A, B, f, y), FiberOf(C, D, g, fst(d)(y))) {
+    let P = fn (x: A) => Path(B, f(x), y)
+    let Q = fn (x: C) => Path(D, g(x), fst(d)(y))
+    let R = fn (x: A) => Q(fst(e)(x))
+    let T = fn (x: A) => Path(D, fst(d)(f(x)), fst(d)(y))
+    let U = Sigma(x: A, P(x))
+    let V = Sigma(x: A, R(x))
+    let W = Sigma(x: C, Q(x))
+    let p = fiberwiseSigma.{u, v, z}[A](P, R, fn x =>
+        composeEquiv[P(x), T(x), R(x)](pathEquiv(d, f(x), y), pathToEquiv(path i => Path(D, h(x, i), fst(d)(y)))))
+    composeEquiv[U, V, W](p, reindexSigma.{u, w, z}[A, C](e, Q))
+}
