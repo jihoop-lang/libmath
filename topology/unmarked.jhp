@@ -1,0 +1,65 @@
+import "../foundations/constant.jhp" { factorConstant }
+import "../foundations/cubical.jhp" { concat, equiv, pathToEquiv, ua }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "pointed.jhp" { PointedMap }
+
+// Remember that a marking exists. Equivalences of small fibers admit
+// ordinary propositional truncation, even though their paths live in Type1.
+pub def UnmarkedFamily(X: Type, a: X, A: Type) -> Type1 {
+    Sigma(F: X -> Type, Trunc(Equiv(F(a), A)))
+}
+
+pub def forgetFamilyMark[X: Type](a: X, A: Type, F: PointedMap.{0, 1}(X, a, Type, A))
+    -> UnmarkedFamily(X, a, A) {
+    (fst(F), inc(Equiv(fst(F)(a), A), pathToEquiv(snd(F))))
+}
+
+pub def byFamilyMark.{u}[X: Type, P: Type.{u}](a: X, A: Type, F: UnmarkedFamily(X, a, A),
+    s: IsProp(P), k: Path(Type, fst(F)(a), A) -> P) -> P {
+    truncRec.{u}[Equiv(fst(F)(a), A), P](fn e => k(ua(e)), s, snd(F))
+}
+
+pub def unmarkedPath[X: Type](a: X, A: Type, F: UnmarkedFamily(X, a, A), G: UnmarkedFamily(X, a, A),
+    p: Path(X -> Type, fst(F), fst(G))) -> Path(UnmarkedFamily(X, a, A), F, G) {
+    subtypePath.{1, 0}[X -> Type](fn f => Trunc(Equiv(f(a), A)), fn f => truncIsProp(Equiv(f(a), A)), F, G, p)
+}
+
+// Descend a mark-independent invariant to a common value and keep the
+// comparison with every marking, including those given directly as paths.
+pub opaque unmarkedValue[X: Type, B: Type](a: X, A: Type, s: IsSet(B),
+    read: PointedMap.{0, 1}(X, a, Type, A) -> B,
+    agree: (f: X -> Type) -> (p: Path(Type, f(a), A)) -> (q: Path(Type, f(a), A)) ->
+        Path(B, read((f, p)), read((f, q))), F: UnmarkedFamily(X, a, A))
+    -> Sigma(b: B, (p: Path(Type, fst(F)(a), A)) -> Path(B, b, read((fst(F), p)))) {
+    let f = fst(F)
+    let d = factorConstant[Equiv(f(a), A), B](fn e => read((f, ua(e))), s, fn e => fn k => agree(f, ua(e), ua(k)), snd(F));
+    (fst(d), fn p => concat(snd(d)(pathToEquiv(p)), read((f, p)), agree(f, ua(pathToEquiv(p)), p)))
+}
+
+// To test against sets in any universe it suffices to recover the
+// representative after a marking has been supplied.
+pub def unmarkedUniversal.{u}[X: Type, B: Type, C: Type.{u}](a: X, A: Type,
+    read: UnmarkedFamily(X, a, A) -> B, rep: B -> UnmarkedFamily(X, a, A),
+    beta: (b: B) -> Path(B, read(rep(b)), b),
+    recover: (F: UnmarkedFamily(X, a, A)) -> Path(Type, fst(F)(a), A) ->
+        Path(UnmarkedFamily(X, a, A), rep(read(F)), F), s: IsSet(C))
+    -> Equiv(B -> C, UnmarkedFamily(X, a, A) -> C) {
+    let U = UnmarkedFamily(X, a, A)
+    let h = fn (f: U -> C) => fn (F: U) => {
+        let x = f(rep(read(F)))
+        byFamilyMark.{u}[X, Path(C, x, f(F))](a, A, F, s(x, f(F)), fn p => path i => f(recover(F, p, i)))
+    }
+    equiv[B -> C, U -> C](fn g => fn F => g(read(F)), fn f => fn b => f(rep(b)),
+        fn g => path i => fn b => g(beta(b, i)), fn f => path i => fn F => h(f, F, i))
+}
+
+// Pull back without choosing a path from the old basepoint to the
+// image of the new one. It suffices for such a path to merely exist.
+pub def pullUnmarkedFamily[X: Type, Y: Type](a: X, b: Y, A: Type, F: UnmarkedFamily(Y, b, A),
+    f: X -> Y, c: Trunc(Path(Y, b, f(a)))) -> UnmarkedFamily(X, a, A) {
+    let P = fn (y: Y) => Trunc(Equiv(fst(F)(y), A));
+    (fn x => fst(F)(f(x)), truncRec[Path(Y, b, f(a)), P(f(a))](fn p => transport(path i => P(p(i)), snd(F)),
+        truncIsProp(Equiv(fst(F)(f(a)), A)), c))
+}

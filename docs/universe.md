@@ -262,3 +262,51 @@ theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
     intOneNotZero(concat(sym(hopfBundleClass), intZero, circleSectionZero(hopfBundle, s)))
 }
 ```
+
+## Changing the marking
+
+[Changing the pole identification](../topology/familychange.jhp) transports
+each orbit along the change of fiber. For circle bundles, a rotation
+preserves the integer class and [a reflection](../topology/bundlemark.jhp)
+negates it. Both operations leave the underlying family unchanged.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem reflection : Path(Int, circleBundleClass(changeSphereMark(ua(circleReflection), hopfBundle)), Below(zero)) {
+    concat(reverseCircleBundle(hopfBundle), Below(zero), path i => negInt(hopfBundleClass(i)))
+}
+```
+
+An [unmarked circle bundle](../topology/ordinarybundle.jhp) retains
+[only the existence of a marking](../topology/unmarked.jhp). Its class
+is the absolute value of the marked class. Equal natural numbers give
+mere equality of bundles. Every set-valued invariant factors uniquely
+through this number, even if the target set lies in a larger universe.
+A section exists exactly when the number is zero.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(F: UnmarkedCircleBundle, G: UnmarkedCircleBundle)
+    -> Equiv(Path(Nat, bundleMagnitude(F), bundleMagnitude(G)), Mere(Path(UnmarkedCircleBundle, F, G))) {
+    sameUnmarkedBundle(F, G)
+}
+
+theorem classify(B: Type1, s: IsSet(B)) -> Equiv(Nat -> B, UnmarkedCircleBundle -> B) {
+    unmarkedBundleUniversal.{1}[B](s)
+}
+```
+
+Pullback now works along any map of the sphere. The two signs disappear
+independently. For instance, pulling a bundle of class −2 back by a map
+of degree −2 gives magnitude 4.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem multiply(F: UnmarkedCircleBundle, g: Sphere -> Sphere)
+    -> Path(Nat, bundleMagnitude(pullUnmarkedBundle(F, g)), timesNat(bundleMagnitude(F), absInt(sphereMapDegree(g)))) {
+    bundleMagnitudePull(F, g)
+}
+```

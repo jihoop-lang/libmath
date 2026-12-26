@@ -1,0 +1,74 @@
+import "../algebra/integerring.jhp" { mulInt, mulIntComm }
+import "../algebra/intgroup.jhp" { integerGroup, negInt }
+import "../algebra/intunits.jhp" { absInt, absNegInt, powerSignedOne, signedOne }
+import "../data/integer.jhp" { Int }
+import "../data/intset.jhp" { intSet }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat, concat3, concatSym, pathToEquiv, sym, ua }
+import "../foundations/truncation.jhp" { truncRec }
+import "circle.jhp" { Circle, base, circleRec }
+import "circleaut.jhp" { circleDegreeSign, circleLoopSign, circleLoopSignReflection }
+import "circlebundle.jhp" { CircleBundle, circleBundleClass }
+import "circledegree.jhp" { circleMapDegreeCompose }
+import "circlemaps.jhp" { circleMapDegree, windingAt, windingAtBase }
+import "circleorientation.jhp" { circleReflection }
+import "connected.jhp" { circleConnected }
+import "familychange.jhp" { changeSphereMark, sphereMarkAction }
+import "loopgroup.jhp" { concatAssoc, reflConcat }
+import "sphere.jhp" { Sphere, pole }
+import "spherefamily.jhp" { sphereFamilies }
+
+// Every orbit has the winding number of the orbit at base.
+pub opaque circleBundleClassAt(F: CircleBundle, x: Circle)
+    -> Path(Int, fst(windingAt(x))(fst(sphereFamilies(Circle))(F, x)), circleBundleClass(F)) {
+    let c = fst(sphereFamilies(Circle))(F)
+    let w = fn (z: Circle) => fst(windingAt(z))(c(z))
+    let n = circleBundleClass(F)
+    truncRec[Path(Circle, base, x), Path(Int, w(x), n)](
+        fn p => concat(path i => w(p(~i)), n, windingAtBase(c(base))), intSet(w(x), n), circleConnected(x))
+}
+
+// Transporting an orbit along a change of marking applies the
+// corresponding circle map. Its degree is a signed unit.
+pub opaque circleBundleChange(p: Path(Type, Circle, Circle), F: CircleBundle)
+    -> Path(Int, circleBundleClass(changeSphereMark(p, F)),
+        if circleLoopSign(p) { negInt(circleBundleClass(F)) } else { circleBundleClass(F) }) {
+    let f = fn (x: Circle) => transport(p, x)
+    let x = f(base)
+    let c = fst(sphereFamilies(Circle))(F, base)
+    let g = circleRec(base, c)
+    let G = changeSphereMark(p, F)
+    let n = circleBundleClass(F)
+    let s = circleLoopSign(p)
+    let m = circleMapDegree(f)
+    let a = concat3(sym(circleBundleClassAt(G, x)), circleMapDegree(fn t => f(g(t))),
+        path i => fst(windingAt(x))(sphereMarkAction(p, F, base, i)),
+        mulInt(m, circleMapDegree(g)), circleMapDegreeCompose(f, g))
+    let b = path i => mulInt(circleDegreeSign(pathToEquiv(p), i), windingAtBase(c, i))
+    concat3(concat(a, mulInt(signedOne(s), n), b), mulInt(n, signedOne(s)), mulIntComm(signedOne(s), n),
+        if s { negInt(n) } else { n }, powerSignedOne(integerGroup, n, s))
+}
+
+pub theorem reverseCircleBundle(F: CircleBundle)
+    -> Path(Int, circleBundleClass(changeSphereMark(ua(circleReflection), F)), negInt(circleBundleClass(F))) {
+    let n = circleBundleClass(F)
+    concat(circleBundleChange(ua(circleReflection), F), negInt(n),
+        path i => if circleLoopSignReflection(i) { negInt(n) } else { n })
+}
+
+opaque signMagnitude(s: Bool, n: Int)
+    -> Path(Nat, absInt(if s { negInt(n) } else { n }), absInt(n)) {
+    if s { absNegInt(n) } else { refl }
+}
+
+pub opaque bundleMarkIndependent(F: Sphere -> Type, p: Path(Type, F(pole), Circle), q: Path(Type, F(pole), Circle))
+    -> Path(Nat, absInt(circleBundleClass((F, p))), absInt(circleBundleClass((F, q)))) {
+    let r = concat(sym(p), Circle, q)
+    let u: CircleBundle = (F, p)
+    let n = circleBundleClass(u)
+    let a = concat3(sym(concatAssoc(p, F(pole), sym(p), Circle, q)), concat(refl(F(pole)), Circle, q),
+        path i => concat(concatSym(p, i), Circle, q), q, reflConcat(q))
+    concat3(sym(signMagnitude(circleLoopSign(r), n)), absInt(circleBundleClass(changeSphereMark(r, u))),
+        path i => absInt(circleBundleChange(r, u, ~i)), absInt(circleBundleClass((F, q))),
+        path i => absInt(circleBundleClass((F, a(i)))))
+}

@@ -259,3 +259,52 @@ theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
     intOneNotZero(concat(sym(hopfBundleClass), intZero, circleSectionZero(hopfBundle, s)))
 }
 ```
+
+## 표지 바꾸기
+
+[극점의 섬유에 준 표지를 바꾸면](../../topology/familychange.jhp) 각 궤도는
+섬유 사이의 경로를 따라 운반됩니다. 원다발에서는 회전이 정수 분류값을
+보존하고 [반사](../../topology/bundlemark.jhp)는 부호를 뒤집습니다.
+두 경우 모두 바탕이 되는 타입족은 그대로입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem reflection : Path(Int, circleBundleClass(changeSphereMark(ua(circleReflection), hopfBundle)), Below(zero)) {
+    concat(reverseCircleBundle(hopfBundle), Below(zero), path i => negInt(hopfBundleClass(i)))
+}
+```
+
+[표지가 없는 원다발](../../topology/ordinarybundle.jhp)은
+[표지의 존재만](../../topology/unmarked.jhp) 기억합니다.
+이 다발의 분류값은 표지를 주고 계산한 정수의 절댓값입니다.
+자연수 분류값이 같으면 두 다발 사이에 경로가 단순히 존재합니다.
+집합에 값을 갖는 모든 불변량은 이 자연수를 통해 유일하게 분해됩니다.
+대상 집합이 더 높은 우주에 있어도 성립합니다. 다발에 단면이 존재할
+필요충분조건은 이 값이 0인 것입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(F: UnmarkedCircleBundle, G: UnmarkedCircleBundle)
+    -> Equiv(Path(Nat, bundleMagnitude(F), bundleMagnitude(G)), Mere(Path(UnmarkedCircleBundle, F, G))) {
+    sameUnmarkedBundle(F, G)
+}
+
+theorem classify(B: Type1, s: IsSet(B)) -> Equiv(Nat -> B, UnmarkedCircleBundle -> B) {
+    unmarkedBundleUniversal.{1}[B](s)
+}
+```
+
+이제 임의의 구면 사상을 따라 다발을 당길 수 있습니다. 다발과 사상의
+부호는 각각 사라집니다. 예를 들어 분류값이 −2인 다발을 차수 −2인
+사상을 따라 당기면 표지를 잊은 뒤의 분류값은 4입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem multiply(F: UnmarkedCircleBundle, g: Sphere -> Sphere)
+    -> Path(Nat, bundleMagnitude(pullUnmarkedBundle(F, g)), timesNat(bundleMagnitude(F), absInt(sphereMapDegree(g)))) {
+    bundleMagnitudePull(F, g)
+}
+```

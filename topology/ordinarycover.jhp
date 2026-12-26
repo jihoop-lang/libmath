@@ -1,15 +1,15 @@
 import "../foundations/component.jhp" { Mere, mereProp, merely }
-import "../foundations/constant.jhp" { factorConstant }
-import "../foundations/cubical.jhp" { concat, equiv, pathToEquiv, ua }
+import "../foundations/cubical.jhp" { concat, equiv }
 import "../foundations/decidable.jhp" { boolApart }
 import "../foundations/empty.jhp" { absurd }
 import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
 import "../foundations/reflection.jhp" { componentEquality }
-import "../foundations/sets.jhp" { IsSet, boolSet, subtypePath }
-import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/sets.jhp" { IsSet, boolSet }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp }
 import "circle.jhp" { Circle, base }
 import "circleuniversal.jhp" { CircleFamily }
 import "doublecover.jhp" { FamilySections, doubleCoverCode, doubleCoverCodeBeta, doubleCoverCodeEta, doubleCoverSection, doubleCovers }
+import "unmarked.jhp" { byFamilyMark, forgetFamilyMark, UnmarkedFamily, unmarkedPath, unmarkedUniversal, unmarkedValue }
 
 // Markings may be exchanged. Whether a section exists is independent
 // of that exchange, and distinguishes the two possible bits.
@@ -33,24 +33,20 @@ pub opaque coverMarkIndependent(F: Circle -> Type, p: Path(Type, F(base), Bool),
         reverseEquiv[W, Path(Bool, x, false)](doubleCoverSection(u)), doubleCoverSection(v)))
 }
 
-pub def DoubleCover : Type1 { Sigma(F: Circle -> Type, Trunc(Equiv(F(base), Bool))) }
+pub def DoubleCover : Type1 { UnmarkedFamily(Circle, base, Bool) }
 
-pub def forgetCoverMark(F: CircleFamily(Bool)) -> DoubleCover {
-    (fst(F), inc(Equiv(fst(F)(base), Bool), pathToEquiv(snd(F))))
-}
+pub def forgetCoverMark(F: CircleFamily(Bool)) -> DoubleCover { forgetFamilyMark(base, Bool, F) }
 
-opaque readCover(F: DoubleCover)
-    -> Sigma(b: Bool, (e: Equiv(fst(F)(base), Bool)) -> Path(Bool, b, doubleCoverCode((fst(F), ua(e))))) {
-    factorConstant[Equiv(fst(F)(base), Bool), Bool](fn e => doubleCoverCode((fst(F), ua(e))), boolSet,
-        fn e => fn d => coverMarkIndependent(fst(F), ua(e), ua(d)), snd(F))
+def readCover(F: DoubleCover)
+    -> Sigma(b: Bool, (p: Path(Type, fst(F)(base), Bool)) -> Path(Bool, b, doubleCoverCode((fst(F), p)))) {
+    unmarkedValue[Circle, Bool](base, Bool, boolSet, doubleCoverCode, coverMarkIndependent, F)
 }
 
 pub def coverCode(F: DoubleCover) -> Bool { fst(readCover(F)) }
 
 pub theorem coverCodeAt(F: DoubleCover, p: Path(Type, fst(F)(base), Bool))
     -> Path(Bool, coverCode(F), doubleCoverCode((fst(F), p))) {
-    let e = pathToEquiv(p)
-    concat(snd(readCover(F))(e), doubleCoverCode((fst(F), p)), coverMarkIndependent(fst(F), ua(e), p))
+    snd(readCover(F))(p)
 }
 
 pub def coverRepresentative(b: Bool) -> DoubleCover { forgetCoverMark(fst(doubleCovers)(b)) }
@@ -59,17 +55,16 @@ pub theorem coverCodeBeta(b: Bool) -> Path(Bool, coverCode(coverRepresentative(b
     concat(coverCodeAt(coverRepresentative(b), snd(fst(doubleCovers)(b))), b, doubleCoverCodeBeta(b))
 }
 
-opaque recoverAt(F: DoubleCover, e: Equiv(fst(F)(base), Bool))
+opaque recoverAt(F: DoubleCover, p: Path(Type, fst(F)(base), Bool))
     -> Path(DoubleCover, coverRepresentative(coverCode(F)), F) {
-    let v: CircleFamily(Bool) = (fst(F), ua(e))
-    let p = concat(path i => fst(doubleCovers)(coverCodeAt(F, ua(e), i)), v, doubleCoverCodeEta(v))
-    subtypePath.{1, 0}[Circle -> Type](fn f => Trunc(Equiv(f(base), Bool)), fn f => truncIsProp(Equiv(f(base), Bool)),
-        coverRepresentative(coverCode(F)), F, path i => fst(p(i)))
+    let v: CircleFamily(Bool) = (fst(F), p)
+    let q = concat(path i => fst(doubleCovers)(coverCodeAt(F, p, i)), v, doubleCoverCodeEta(v))
+    unmarkedPath(base, Bool, coverRepresentative(coverCode(F)), F, path i => fst(q(i)))
 }
 
 pub theorem coverCodeEta(F: DoubleCover) -> Mere(Path(DoubleCover, coverRepresentative(coverCode(F)), F)) {
     let P = Path(DoubleCover, coverRepresentative(coverCode(F)), F)
-    truncRec.{2}[Equiv(fst(F)(base), Bool), Mere(P)](fn e => merely[P](recoverAt(F, e)), mereProp(P), snd(F))
+    byFamilyMark.{2}[Circle, Mere(P)](base, Bool, F, mereProp(P), fn p => merely[P](recoverAt(F, p)))
 }
 
 pub def sameDoubleCover(F: DoubleCover, G: DoubleCover)
@@ -77,29 +72,20 @@ pub def sameDoubleCover(F: DoubleCover, G: DoubleCover)
     componentEquality[DoubleCover, Bool](coverCode, coverRepresentative, coverCodeEta, boolSet, F, G)
 }
 
-// For arbitrary set-valued invariants the marking can be eliminated
-// by the propositional truncation of the small type of equivalences.
 pub def doubleCoverUniversal.{u}[B: Type.{u}](s: IsSet(B))
     -> Equiv(Bool -> B, DoubleCover -> B) {
-    let h = fn (f: DoubleCover -> B) => fn (F: DoubleCover) => {
-        let b = f(coverRepresentative(coverCode(F)))
-        truncRec.{u}[Equiv(fst(F)(base), Bool), Path(B, b, f(F))](
-            fn e => path i => f(recoverAt(F, e, i)), s(b, f(F)), snd(F))
-    }
-    equiv[Bool -> B, DoubleCover -> B](fn g => fn F => g(coverCode(F)), fn f => fn b => f(coverRepresentative(b)),
-        fn g => path i => fn b => g(coverCodeBeta(b, i)), fn f => path i => fn F => h(f, F, i))
+    unmarkedUniversal.{u}[Circle, Bool, B](base, Bool, coverCode, coverRepresentative, coverCodeBeta, recoverAt, s)
 }
 
 pub def coverSection(F: DoubleCover)
     -> Equiv(Trunc((x: Circle) -> fst(F)(x)), Path(Bool, coverCode(F), false)) {
     let U = Trunc((x: Circle) -> fst(F)(x))
     let V = Path(Bool, coverCode(F), false)
-    let E = Equiv(fst(F)(base), Bool)
-    let at = fn (e: E) => transport(path i => Equiv(U, Path(Bool, coverCodeAt(F, ua(e), ~i), false)),
-        doubleCoverSection((fst(F), ua(e))))
+    let at = fn (p: Path(Type, fst(F)(base), Bool)) =>
+        transport(path i => Equiv(U, Path(Bool, coverCodeAt(F, p, ~i), false)), doubleCoverSection((fst(F), p)))
     let s = truncIsProp((x: Circle) -> fst(F)(x))
     let t = boolSet(coverCode(F), false)
-    let get = fn (u: U) => truncRec[E, V](fn e => fst(at(e))(u), t, snd(F))
-    let put = fn (v: V) => truncRec[E, U](fn e => fst(snd(snd(at(e))))(v), s, snd(F))
+    let get = fn (u: U) => byFamilyMark[Circle, V](base, Bool, F, t, fn p => fst(at(p))(u))
+    let put = fn (v: V) => byFamilyMark[Circle, U](base, Bool, F, s, fn p => fst(snd(snd(at(p))))(v))
     equiv[U, V](get, put, fn u => s(put(get(u)), u), fn v => t(get(put(v)), v))
 }
