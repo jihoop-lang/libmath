@@ -80,7 +80,7 @@ with its [derived self-intersection](derived.md#a-derived-self-intersection).
 | [Chart coordinates](../charts/) | `@libmath/charts.jhp` | [Global sections and matching polynomials](bundles.md) |
 | [Twists](../twist/) | `@libmath/twist.jhp` | [Twist cohomology and duality](twists.md) |
 | [Derived algebraic geometry](../derived/) | `@libmath/derived/core.jhp` | [Derived affines, homotopy and examples](derived.md) |
-| [Topology](../topology/) | `@libmath/topology/winding.jhp` | [The circle and torus](hit.md), [the figure eight](eight.md) |
+| [Topology](../topology/) | `@libmath/topology/winding.jhp` | [The circle and torus](hit.md), [the Hopf family](hit.md#lift-a-square-through-the-hopf-family), [the figure eight](eight.md) |
 | [Category theory](../category/) | `@libmath/category/yoneda.jhp` | [Presheaves](yoneda.md), [monads](monad.md) |
 
 Use `@libmath/algebra.jhp` for the group, ring, field and quotient

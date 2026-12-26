@@ -110,6 +110,35 @@ The [2-sphere](../topology/sphere.jhp) illustrates a square whose four edges
 are constant. Comparing [the two fundamental groups](algebra.md#fundamental-groups-of-arbitrary-pointed-types)
 gives ℤ × ℤ for the torus and the trivial group for the sphere.
 
+## Lift a square through the Hopf family
+
+All four edges of `surface` are constant, yet the square cannot contract
+while keeping its boundary fixed. The [Hopf family](../topology/hopf.jhp)
+detects the difference by lifting each row into a circle. The initial
+point is always `base`. On the far edge the endpoints trace `loop`.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem lifted : PathP(path i => PathP(path j => Hopf(surface(i, j)), base, loop(i)), refl, refl) {
+    path i => path j => hopfLift(loop(i), j)
+}
+
+theorem once : Path(Int, sphereDegree(surface), Above(suc(zero))) { degreeSurface }
+theorem noProduct(e: (x: Sphere) -> Equiv(Circle, Hopf(x))) -> Empty {
+    hopfNoSection(fn x => fst(e(x))(base))
+}
+```
+
+`rotations` is a loop of circle equivalences. Univalence turns it into a
+square of types, and carrying a point along the same square supplies the
+lift. The boundary of any based square is a circle loop. Taking its
+winding number gives `sphereDegree`. The proof `degreeTurns(z)` realizes
+every integer, while `degreeConstant` gives zero for the constant square.
+A section would contract the orbit of its value at the pole, contradicting
+`orbitNontrivial`. For the classical construction via the suspension and
+the total space, see [the HoTT book, §8.5](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-611-ga1a258c.pdf#page=285).
+
 ## Parameters and induction hypotheses
 
 Parameters are explicit leading arguments of the constructors. Patterns

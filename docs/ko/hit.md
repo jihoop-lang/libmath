@@ -108,6 +108,35 @@ def first(t: Torus) -> Circle {
 예입니다. [두 기본군](algebra.md#기점이-있는-임의의-타입의-기본군)을 비교하면
 토러스에서는 ℤ × ℤ를, 구면에서는 자명군을 얻습니다.
 
+## 호프 타입족을 따라 정사각형 들어 올리기
+
+`surface`의 네 변은 모두 상수이지만 경계를 고정한 채 정사각형을 한 점으로
+수축할 수는 없습니다. [호프 타입족](../../topology/hopf.jhp)은 각 행을 원으로
+들어 올려 그 차이를 검출합니다. 시작점은 항상 `base`입니다. 반대쪽 변에서는
+끝점들이 `loop`를 그립니다.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem lifted : PathP(path i => PathP(path j => Hopf(surface(i, j)), base, loop(i)), refl, refl) {
+    path i => path j => hopfLift(loop(i), j)
+}
+
+theorem once : Path(Int, sphereDegree(surface), Above(suc(zero))) { degreeSurface }
+theorem noProduct(e: (x: Sphere) -> Equiv(Circle, Hopf(x))) -> Empty {
+    hopfNoSection(fn x => fst(e(x))(base))
+}
+```
+
+`rotations`는 원의 자기 동치가 이루는 루프입니다. 유니밸런스를 적용하면 타입의
+정사각형이 되고, 이 정사각형을 따라 점을 옮기면 들어 올리기를 얻습니다. 기점을
+고정한 정사각형의 경계 사상으로 얻은 원 위 루프의 감김수가 `sphereDegree`입니다.
+`degreeTurns(z)`는 모든 정수를 실현하고 `degreeConstant`는 상수 정사각형의
+차수가 0임을 보입니다. 단면이 있다면 극점에서 단면이 택한 점의 궤도를 수축할 수
+있으므로 `orbitNontrivial`과 모순입니다. 현수를 통한 구성과 전체 공간에 대해서는
+[호모토피 타입 이론 교재 8.5절](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-611-ga1a258c.pdf#page=285)을
+참고하세요.
+
 ## 매개변수와 귀납 가설
 
 매개변수는 생성자의 앞쪽에 명시하는 인자입니다. 패턴은 필드와 차원만 바인딩합니다.

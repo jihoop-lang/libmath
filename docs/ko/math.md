@@ -77,7 +77,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 | [차트 좌표](../../charts/) | `@libmath/charts.jhp` | [전역 단면과 일치하는 다항식 쌍](bundles.md) |
 | [꼬임](../../twist/) | `@libmath/twist.jhp` | [꼬임의 체흐 코호몰로지와 쌍대성](twists.md) |
 | [유도 대수기하학](../../derived/) | `@libmath/derived/core.jhp` | [유도 아핀, 호모토피와 예제](derived.md) |
-| [위상수학](../../topology/) | `@libmath/topology/winding.jhp` | [원과 토러스](hit.md), [8자 공간](eight.md) |
+| [위상수학](../../topology/) | `@libmath/topology/winding.jhp` | [원과 토러스](hit.md), [호프 타입족](hit.md#호프-타입족을-따라-정사각형-들어-올리기), [8자 공간](eight.md) |
 | [범주론](../../category/) | `@libmath/category/yoneda.jhp` | [전층](yoneda.md), [모나드](monad.md) |
 
 군, 환, 체와 몫 라이브러리를 함께 쓰려면 `@libmath/algebra.jhp`를 불러오세요.

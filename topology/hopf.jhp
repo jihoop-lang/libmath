@@ -1,0 +1,132 @@
+import "../data/integer.jhp" { Int, intZero, up }
+import "../data/intset.jhp" { intIndex }
+import "../data/nat.jhp" { zero }
+import "../data/natorder.jhp" { natLess }
+import "../foundations/cubical.jhp" { concat, idEquiv, sym, ua, uaLine }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { Empty, negationProp }
+import "../foundations/proposition.jhp" { propLine }
+import "../foundations/univalence.jhp" { equivExt }
+import "circle.jhp" { Circle, base, circleInd, circleRec, loop }
+import "sphere.jhp" { Sphere, pole, surface }
+import "winding.jhp" { Loops, encodeDecode, turns, winding }
+
+// Every point of the circle travels once around it. At loop(i), the
+// lower and left edges are already loop. Grow the two opposite edges
+// together so that their common endpoint follows loop(k).
+pub def rotationLoop(x: Circle) -> Path(Circle, x, x) {
+    match x {
+        base => loop
+        loop(i) => path j => hcomp(Circle, loop(i | j), k => {
+            i = i0 => loop(j)
+            j = i0 => loop(i)
+            i = i1 => loop(j & k)
+            j = i1 => loop(i & k)
+        })
+    }
+}
+
+pub def rotations : Path(Equiv(Circle, Circle), idEquiv(Circle), idEquiv(Circle)) {
+    equivExt(idEquiv(Circle), idEquiv(Circle), rotationLoop)
+}
+
+// Carry a point along the univalence line. The two vertical edges of
+// this square both use ua(idEquiv(Circle)). Slide them back to their
+// start while lifting loop(i) along the same line on the top edge.
+def Pointed : Type1 { Sigma(A: Type, A) }
+
+def rotatePoint(e: Equiv(Circle, Circle), x: Circle)
+    -> Path(Pointed, (Circle, x), (Circle, fst(e)(x))) {
+    path j => (ua(e, j), uaLine(e, x, j))
+}
+
+def hopfSquare : PathP(path i => Path(Pointed, (Circle, base), (Circle, loop(i))),
+    refl, refl) {
+    let u = idEquiv(Circle)
+    path i => path j => hcomp(Pointed, rotatePoint(rotations(i), base, j), k => {
+        i = i0 => rotatePoint(u, base, j & ~k)
+        i = i1 => rotatePoint(u, base, j & ~k)
+        j = i0 => (Circle, base)
+        j = i1 => rotatePoint(u, loop(i), ~k)
+    })
+}
+
+// The first projection has four constant edges. The second lifts the
+// generating surface from base and returns the loop on its far edge.
+pub def Hopf(x: Sphere) -> Type {
+    match x { pole => Circle, surface(i, j) => fst(hopfSquare(i, j)) }
+}
+
+pub def SphereLoops : Type { Path(Sphere, pole, pole) }
+pub def SphereSquares : Type { Path(SphereLoops, refl(pole), refl(pole)) }
+
+pub def meridian(x: Circle) -> SphereLoops { circleRec[SphereLoops](refl, surface, x) }
+
+pub theorem hopfLift(x: Circle) -> PathP(path j => Hopf(meridian(x, j)), base, x) {
+    match x { base => refl, loop(i) => path j => snd(hopfSquare(i, j)) }
+}
+
+// Transport only along the moving rows. At either endpoint of i the
+// row is constant and the extent fixes the result at base.
+pub def hopfBoundary(p: SphereSquares) -> Loops {
+    path i => transp(path j => Hopf(p(i, j)), i | ~i, base)
+}
+
+pub def suspendLoop(p: Loops) -> SphereSquares { path i => meridian(p(i)) }
+
+// Start transport farther along each lifted row until only its
+// endpoint remains. This proves the splitting before truncation.
+pub theorem boundarySuspended(p: Loops) -> Path(Loops, hopfBoundary(suspendLoop(p)), p) {
+    path u => path i => transp(path j => Hopf(meridian(p(i), u | j)),
+        i | ~i | u, hopfLift(p(i), u))
+}
+
+pub theorem boundarySurface : Path(Loops, hopfBoundary(surface), loop) {
+    boundarySuspended(loop)
+}
+
+pub def sphereDegree(p: SphereSquares) -> Int { winding(hopfBoundary(p)) }
+
+pub theorem degreeSurface : Path(Int, sphereDegree(surface), up(intZero)) {
+    path i => winding(boundarySurface(i))
+}
+
+pub theorem degreeConstant : Path(Int, sphereDegree(refl(refl(pole))), intZero) {
+    path i => winding(boundarySuspended(refl(base), i))
+}
+
+pub def sphereTurns(z: Int) -> SphereSquares { suspendLoop(turns(z)) }
+
+pub theorem degreeTurns(z: Int) -> Path(Int, sphereDegree(sphereTurns(z)), z) {
+    concat(path i => winding(boundarySuspended(turns(z), i)), z, encodeDecode(z))
+}
+
+// In particular, the generating square cannot contract relative to
+// its boundary. Such a contraction would identify one with zero.
+def oneNotZero(eq: Path(Int, up(intZero), intZero)) -> Empty {
+    boolApart(true, path i => natLess(zero, intIndex(eq(i))))
+}
+
+pub theorem surfaceNontrivial(p: Path(SphereSquares, surface, refl(refl(pole)))) -> Empty {
+    oneNotZero(concat(sym(degreeSurface), intZero, concat(path i => sphereDegree(p(i)), intZero, degreeConstant)))
+}
+
+pub def hopfOrbit(z: Circle) -> Path(Circle, z, z) {
+    path i => transp(path j => Hopf(surface(i, j)), i | ~i, z)
+}
+
+// The orbit cannot contract at any starting point. Its nontriviality
+// is a proposition, so it suffices to check it at base.
+pub theorem orbitNontrivial(z: Circle) -> Path(Path(Circle, z, z), hopfOrbit(z), refl(z)) -> Empty {
+    let C = fn (x: Circle) => Path(Path(Circle, x, x), hopfOrbit(x), refl(x))
+    let P = fn (x: Circle) => C(x) -> Empty
+    let h: P(base) = fn p => oneNotZero(concat(sym(degreeSurface), intZero, path i => winding(p(i))))
+    circleInd(P, h, propLine(path i => P(loop(i)), h, h, negationProp(C(base))), z)
+}
+
+// A global section would give a lift that returns the same point on
+// every row of the generating square, contracting the orbit.
+pub theorem hopfNoSection(s: (x: Sphere) -> Hopf(x)) -> Empty {
+    orbitNontrivial(s(pole), path u => path i =>
+        transp(path j => Hopf(surface(i, u | j)), i | ~i | u, s(surface(i, u))))
+}
