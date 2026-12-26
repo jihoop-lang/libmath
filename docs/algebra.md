@@ -384,6 +384,45 @@ this group with arbitrary pairs of elements of the target group.
 The [map to the torus](../topology/abelianization.jhp) records both winding
 numbers and is universal for homomorphisms to abelian groups.
 
+## Realizing a group as a fundamental group
+
+The [presentation complex](../topology/presentation.jhp) turns the
+multiplication table of any small group G into a connected type. It
+has one point and a loop for every element. A square for each pair
+x, y has x along the bottom, y on the right and xy along the top.
+The left edge stays at the base point. Sliding the top down proves
+`groupLoopMul`. A homomorphism gives a map between complexes, and
+`complexNatural` identifies its effect on the generator classes.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem realize(A: Type, G: Group(A)) -> GroupIso(Pi1(GroupComplex(A, G), groupPoint(A, G)), A,
+    fundamentalGroup(GroupComplex(A, G), groupPoint(A, G)), G) {
+    complexPi1Iso(G)
+}
+
+theorem rightAction : Path(Word, transport(path i =>
+    complexCover(freeGroup, groupLoop(Word, freeGroup, generatorB, i)), generatorA),
+    mulWord(generatorA, generatorB)) { refl }
+```
+
+The [cover](../topology/presentationcover.jhp) has fiber A at the point.
+A loop y acts by `rightTranslation(G, y)`, so traversing x then y
+multiplies by xy. The free group example distinguishes the two orders.
+Associativity supplies the square by univalence.
+`transportConcatTypes` accounts for the transport along the constant
+side of the universe box, even when the carrier A is still a variable.
+
+For an arbitrary endpoint t, `complexFiber(G, t)` identifies the fiber
+with the **set truncation** of paths from the base point to t. Projecting
+out of Glue and applying the two inverse laws of translation extends
+the decoder along each generator. At the point this proves π₁ ≅ G.
+`complexGroupPath` gives the corresponding equality of groups and
+`complexGroupBeta` computes transport on generators. The construction
+retains the squares, so the computation of π₁ makes no claim about
+higher homotopy groups.
+
 ## Rings and fields
 
 A [ring](../algebra/ring.jhp) has an additive abelian group and a

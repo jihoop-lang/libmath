@@ -1,0 +1,135 @@
+import "../algebra/group.jhp" { Group, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homExt, homUnit }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "../foundations/sets.jhp" { IsSet, overSet, propSet }
+import "../foundations/settrunc.jhp" { SetTrunc, inc0, setTruncProp, truncIsSet }
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass, pi1Hom }
+
+// The presentation complex has a loop for each element and a square
+// for each entry of the multiplication table. The square starts at x,
+// with y on the right and their product at the top. All cells are kept.
+pub hit GroupComplex(A: Type, G: Group(A)) {
+    groupPoint: GroupComplex(A, G)
+    groupLoop(x: A): Path(GroupComplex(A, G), groupPoint(A, G), groupPoint(A, G))
+    groupSquare(x: A, y: A): PathP(path i =>
+        Path(GroupComplex(A, G), groupPoint(A, G), groupLoop(A, G, y, i)),
+        groupLoop(A, G, x), groupLoop(A, G, mul(G, x, y)))
+}
+
+// A proof that r is the concatenation p.q supplies the dependent square
+// with p at the bottom, q on the right and r on top.
+theorem productSquare.{u}[B: Type.{u}, b: B](p: Path(B, b, b), q: Path(B, b, b), r: Path(B, b, b),
+    e: Path(Path(B, b, b), r, concat(p, b, q))) -> PathP(path i => Path(B, b, q(i)), p, r) {
+    path i => path j => hcomp(B, hcomp(B, p(j), k => {
+        j = i0 => b
+        j = i1 => q(i & k)
+        i = i0 => p(j)
+    }), k => {
+        i = i0 => p(j)
+        i = i1 => e(~k, j)
+        j = i0 => b
+        j = i1 => q(i)
+    })
+}
+
+pub def complexRec.{u}[A: Type, B: Type.{u}](G: Group(A), b: B, l: A -> Path(B, b, b),
+    m: (x: A) -> (y: A) -> Path(Path(B, b, b), l(mul(G, x, y)), concat(l(x), b, l(y))),
+    t: GroupComplex(A, G)) -> B {
+    match t {
+        groupPoint => b
+        groupLoop(x, i) => l(x, i)
+        groupSquare(x, y, i, j) => productSquare[B, b](l(x), l(y), l(mul(G, x, y)), m(x, y), i, j)
+    }
+}
+
+// For a family of sets, the coherence for the squares is automatic.
+pub def complexSetInd.{u}[A: Type](G: Group(A), P: GroupComplex(A, G) -> Type.{u},
+    s: (x: GroupComplex(A, G)) -> IsSet(P(x)), b: P(groupPoint(A, G)),
+    l: (x: A) -> PathP(path i => P(groupLoop(A, G, x, i)), b, b),
+    t: GroupComplex(A, G)) -> P(t) {
+    match t return { GroupComplex(z) => P(z) } {
+        groupPoint => b
+        groupLoop(x, i) => l(x, i)
+        groupSquare(x, y, i, j) =>
+            propLine(path r => PathP(path t => P(groupSquare(A, G, x, y, r, t)), b, l(y, r)),
+                l(x), l(mul(G, x, y)), overSet(path t => P(groupLoop(A, G, mul(G, x, y), t)),
+                    b, b, s(groupPoint(A, G))), i, j)
+    }
+}
+
+pub def complexPropInd.{u}[A: Type](G: Group(A), P: GroupComplex(A, G) -> Type.{u},
+    s: (x: GroupComplex(A, G)) -> IsProp(P(x)), b: P(groupPoint(A, G)))
+    -> (t: GroupComplex(A, G)) -> P(t) {
+    complexSetInd.{u}[A](G, P, fn t => propSet[P(t)](s(t)), b,
+        fn x => propLine(path i => P(groupLoop(A, G, x, i)), b, b, s(groupPoint(A, G))))
+}
+
+pub def ComplexLoops[A: Type](G: Group(A)) -> Type {
+    Path(GroupComplex(A, G), groupPoint(A, G), groupPoint(A, G))
+}
+
+pub def ComplexPi1[A: Type](G: Group(A)) -> Type { Pi1(GroupComplex(A, G), groupPoint(A, G)) }
+
+pub def complexGroup[A: Type](G: Group(A)) -> Group(ComplexPi1(G)) {
+    fundamentalGroup(GroupComplex(A, G), groupPoint(A, G))
+}
+
+// Slide the top edge down the square and append the remaining segment
+// on the right. At the bottom this is ordinary concatenation.
+pub theorem groupLoopMul[A: Type](G: Group(A), x: A, y: A) -> Path(ComplexLoops(G),
+    groupLoop(A, G, mul(G, x, y)), concat(groupLoop(A, G, x), groupPoint(A, G), groupLoop(A, G, y))) {
+    path t => path i => hcomp(GroupComplex(A, G), groupSquare(A, G, x, y, ~t, i), j => {
+        i = i0 => groupPoint(A, G)
+        i = i1 => groupLoop(A, G, y, ~t | j)
+        t = i0 => groupLoop(A, G, mul(G, x, y), i)
+    })
+}
+
+pub def complexClass[A: Type](G: Group(A), x: A) -> ComplexPi1(G) {
+    loopClass(GroupComplex(A, G), groupPoint(A, G), groupLoop(A, G, x))
+}
+
+pub def complexGenerators[A: Type](G: Group(A)) -> GroupHom(A, ComplexPi1(G), G, complexGroup(G)) {
+    (complexClass(G), fn x => fn y => path i => inc0(ComplexLoops(G), groupLoopMul(G, x, y, i)))
+}
+
+pub theorem complexUnit[A: Type](G: Group(A))
+    -> Path(ComplexPi1(G), complexClass(G, unit(G)), inc0(ComplexLoops(G), refl(groupPoint(A, G)))) {
+    homUnit[A, ComplexPi1(G)](G, complexGroup(G), complexGenerators(G))
+}
+
+pub opaque complexConnected[A: Type](G: Group(A)) -> IsContr(SetTrunc(GroupComplex(A, G))) {
+    let B = GroupComplex(A, G)
+    let b = groupPoint(A, G)
+    let P = fn (x: SetTrunc(B)) => Path(SetTrunc(B), inc0(B, b), x)
+    let s = truncIsSet(B, inc0(B, b));
+    (inc0(B, b), setTruncProp[B](P, s, complexPropInd[A](G, fn x => P(inc0(B, x)),
+        fn x => s(inc0(B, x)), refl)))
+}
+
+// Realize a homomorphism on the presentation complexes. On loops this
+// computes on the nose. The homomorphism law supplies the missing edge.
+pub def complexMap[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H))
+    -> GroupComplex(A, G) -> GroupComplex(B, H) {
+    let l = groupLoop(B, H)
+    let b = groupPoint(B, H)
+    let f = fst(h)
+    complexRec[A, GroupComplex(B, H)](G, b, fn x => l(f(x)),
+        fn x => fn y => concat(path i => l(snd(h)(x, y, i)), concat(l(f(x)), b, l(f(y))),
+            groupLoopMul(H, f(x), f(y))))
+}
+
+pub opaque complexNatural[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H))
+    -> Path(GroupHom(A, ComplexPi1(H), G, complexGroup(H)),
+        composeHom[A, ComplexPi1(G), ComplexPi1(H)](G, complexGroup(G), complexGroup(H),
+            complexGenerators(G), pi1Hom(complexMap(G, H, h), groupPoint(A, G))),
+        composeHom[A, B, ComplexPi1(H)](G, H, complexGroup(H), h, complexGenerators(H))) {
+    let P = complexGroup(G)
+    let Q = complexGroup(H)
+    let f = pi1Hom(complexMap(G, H, h), groupPoint(A, G))
+    homExt[A, ComplexPi1(H)](G, Q,
+        composeHom[A, ComplexPi1(G), ComplexPi1(H)](G, P, Q, complexGenerators(G), f),
+        composeHom[A, B, ComplexPi1(H)](G, H, Q, h, complexGenerators(H)), fn x => refl)
+}

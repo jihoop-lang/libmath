@@ -369,6 +369,42 @@ theorem sameClass(p: SphereSquares, q: SphereSquares, h: Path(Int, sphereDegree(
 동일시합니다. [토러스로 가는 사상](../../topology/abelianization.jhp)은
 두 감김수를 기록하며 아벨군으로 가는 준동형에 대해 보편적입니다.
 
+## 군을 기본군으로 실현하기
+
+[표시 복합체](../../topology/presentation.jhp)는 임의의 작은 군 G의 곱셈표로
+연결된 타입을 만듭니다. 점은 하나이고 원소마다 루프가 하나씩 있습니다.
+두 원소 x, y에 대응하는 정사각형의 아랫변은 x, 오른쪽 변은 y, 윗변은
+xy입니다. 왼쪽 변은 기점에 머뭅니다. 윗변을 아래로 밀면 `groupLoopMul`을
+증명할 수 있습니다. 군 준동형에서 복합체 사이의 사상을 얻고,
+`complexNatural`로 생성 루프의 동치류에 미치는 작용을 확인합니다.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem realize(A: Type, G: Group(A)) -> GroupIso(Pi1(GroupComplex(A, G), groupPoint(A, G)), A,
+    fundamentalGroup(GroupComplex(A, G), groupPoint(A, G)), G) {
+    complexPi1Iso(G)
+}
+
+theorem rightAction : Path(Word, transport(path i =>
+    complexCover(freeGroup, groupLoop(Word, freeGroup, generatorB, i)), generatorA),
+    mulWord(generatorA, generatorB)) { refl }
+```
+
+[덮개](../../topology/presentationcover.jhp)의 기점 위 섬유는 A입니다.
+루프 y는 `rightTranslation(G, y)`로 작용하므로 x, y를 차례로 지나면
+오른쪽에 xy를 곱하게 됩니다. 자유군 예제에서 두 곱셈 순서의 차이를
+확인할 수 있습니다. 결합 법칙에 유니밸런스를 적용해 정사각형을 채웁니다.
+`transportConcatTypes`는 바탕 타입 A가 아직 변수일 때도 우주 상자의
+상수인 변을 따라 일어나는 운반을 처리합니다.
+
+임의의 끝점 t에서 `complexFiber(G, t)`는 그 위의 섬유를 기점부터 t까지
+경로의 **집합 절단**과 동일시합니다. Glue의 사영과 평행 이동의 두 역원
+법칙을 사용해 각 생성 루프를 따라 복호화 함수를 확장합니다. 기점에서는
+π₁ ≅ G를 얻습니다. `complexGroupPath`는 이에 대응하는 군 사이의 경로이고,
+`complexGroupBeta`는 생성자에서의 운반을 계산합니다. 정사각형을 그대로
+남겨 두었으므로 이 기본군 계산으로 고차 호모토피군까지 결정되지는 않습니다.
+
 ## 환과 체
 
 [환](../../algebra/ring.jhp)은 같은 타입 위에 덧셈 아벨군과 곱셈
