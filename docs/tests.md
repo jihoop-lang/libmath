@@ -140,6 +140,10 @@ The [set laws](../foundations/sets.jhp) and the
 [comparison of sheets and colors](../topology/sheets.jhp) use opaque
 lemmas. The exported declarations include each used lemma's body.
 The reader checks it once, then keeps the lemma opaque.
+The [permutation group example](../topology/permutationtorsor.jhp)
+checks that the equivalence sends the reference set to the regular
+torsor. This case exercises shared substitutions and universe instances
+under the default limits.
 The [mapping client](../tests/map_induction.jhp) proves both composition laws
 using `induction xs` and `simp`. It also maps a vector along a path between
 lengths. Reversing the index path puts the vector in the wrong starting
