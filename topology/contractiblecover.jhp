@@ -1,0 +1,102 @@
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/cubical.jhp" { equiv, transportMap }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhp" { familyUnivalence }
+import "../foundations/reindex.jhp" { equivFiberContr, isBiInvProp }
+import "../foundations/totalspace.jhp" { centerFiber, centerSections, outgoingPathsContr, projectionFiber }
+import "../foundations/twoofthree.jhp" { cancelFirst }
+
+// Regard a map of families as a section over the total space of F.
+// At a center this gives a single point of G, even when G has higher paths.
+pub def totalEvaluation.{u, v, w}[X: Type.{u}](F: X -> Type.{v}, G: X -> Type.{w},
+    c: IsContr(Sigma(x: X, F(x)))) -> Equiv((x: X) -> F(x) -> G(x), G(fst(fst(c)))) {
+    let T = Sigma(x: X, F(x))
+    let M = (x: X) -> F(x) -> G(x)
+    let S = (t: T) -> G(fst(t))
+    let e = equiv[M, S](fn f => fn t => f(fst(t), snd(t)), fn s => fn x => fn z => s((x, z)),
+        fn f => refl, fn s => refl)
+    composeEquiv[M, S, G(fst(fst(c)))](e, centerSections.{max(u, v), w}[T](fn t => G(fst(t)), c))
+}
+
+// Evaluation at the identity path. The inverse transports the chosen
+// point along each outgoing path.
+pub def pathYoneda.{u, v}[X: Type.{u}](a: X, G: X -> Type.{v})
+    -> Equiv((x: X) -> Path(X, a, x) -> G(x), G(a)) {
+    totalEvaluation.{u, u, v}[X](fn x => Path(X, a, x), G, outgoingPathsContr[X](a))
+}
+
+pub theorem pathYonedaBeta.{u, v}[X: Type.{u}](a: X, G: X -> Type.{v}, b: G(a), x: X, p: Path(X, a, x))
+    -> Path(G(x), fst(snd(snd(pathYoneda.{u, v}[X](a, G))))(b, x, p), transport(path i => G(p(i)), b)) { refl }
+
+// With any chosen point (a,z) as center, the projection has the
+// same fibers as the constant map out of that point.
+pub def representedFamily.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), y: X) -> Equiv(Path(X, a, y), F(y)) {
+    let T = Sigma(x: X, F(x))
+    let k: IsContr(T) = ((a, z), contrProp[T](c, (a, z)))
+    let V = Sigma(t: T, Path(X, fst(t), y))
+    composeEquiv[Path(X, a, y), V, F(y)](
+        centerFiber.{max(u, v), u}[T](fn t => Path(X, fst(t), y), k), projectionFiber.{u, v}[X](F, y))
+}
+
+pub theorem representedTransport.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), y: X, p: Path(X, a, y))
+    -> Path(F(y), fst(representedFamily.{u, v}[X](a, F, z, c, y))(p), transport(path i => F(p(i)), z)) { refl }
+
+// Naturality compares the two transport maps out of paths from a.
+// Both are equivalences, so every fiber map between the families is one.
+pub opaque universalMapBiInv.{u, v, w}[X: Type.{u}](F: X -> Type.{v}, G: X -> Type.{w},
+    c: IsContr(Sigma(x: X, F(x))), d: IsContr(Sigma(x: X, G(x))),
+    f: (x: X) -> F(x) -> G(x), y: X) -> BiInv(F(y), G(y), f(y)) {
+    let a = fst(fst(c))
+    let z = snd(fst(c))
+    let e = representedFamily.{u, v}[X](a, F, z, c, y)
+    let h = representedFamily.{u, w}[X](a, G, f(a, z), d, y)
+    cancelFirst.{u, v, w}[Path(X, a, y), F(y), G(y)](fst(e), f(y), fst(h),
+        path i => fn p => transportMap.{u, v, w}[X](F, G, f, a, y, p, z, i), snd(e), snd(h))
+}
+
+pub def forgetUniversalEquivalences.{u, v, w}[X: Type.{u}](F: X -> Type.{v}, G: X -> Type.{w},
+    c: IsContr(Sigma(x: X, F(x))), d: IsContr(Sigma(x: X, G(x))))
+    -> Equiv((x: X) -> Equiv(F(x), G(x)), (x: X) -> F(x) -> G(x)) {
+    let E = (x: X) -> Equiv(F(x), G(x))
+    let M = (x: X) -> F(x) -> G(x)
+    let forget = fn (e: E) => fn (x: X) => fst(e(x))
+    let promote: M -> E = fn f => fn x => (f(x), universalMapBiInv.{u, v, w}[X](F, G, c, d, f, x))
+    equiv[E, M](forget, promote, fn e => path i => fn x =>
+        (fst(e(x)), isBiInvProp.{v, w}[F(x), G(x)](fst(e(x)), snd(promote(forget(e), x)), snd(e(x)), i)),
+        fn f => refl)
+}
+
+// Evaluation can use any point in the source total space.
+pub def universalIsos.{u, v, w}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: X -> Type.{w}, d: IsContr(Sigma(x: X, G(x))))
+    -> Equiv((x: X) -> Equiv(F(x), G(x)), G(a)) {
+    let T = Sigma(x: X, F(x))
+    let k: IsContr(T) = ((a, z), contrProp[T](c, (a, z)))
+    let E = (x: X) -> Equiv(F(x), G(x))
+    let M = (x: X) -> F(x) -> G(x)
+    composeEquiv[E, M, G(a)](forgetUniversalEquivalences.{u, v, w}[X](F, G, c, d), totalEvaluation.{u, v, w}[X](F, G, k))
+}
+
+pub def universalFamilyPaths.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: X -> Type.{v}, d: IsContr(Sigma(x: X, G(x))))
+    -> Equiv(Path(X -> Type.{v}, F, G), G(a)) {
+    let P = Path(X -> Type.{v}, F, G)
+    let E = (x: X) -> Equiv(F(x), G(x))
+    composeEquiv[P, E, G(a)](familyUnivalence.{u, v}[X](F, G), universalIsos.{u, v, v}[X](a, F, z, c, G, d))
+}
+
+pub theorem universalPathsBeta.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: X -> Type.{v}, d: IsContr(Sigma(x: X, G(x))),
+    p: Path(X -> Type.{v}, F, G)) -> Path(G(a),
+        fst(universalFamilyPaths.{u, v}[X](a, F, z, c, G, d))(p), transport(path i => p(i, a), z)) { refl }
+
+// After marking a point in each family, the path respecting the marks
+// and the witness of respect form a contractible type.
+pub theorem universalPointedPaths.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: X -> Type.{v}, b: G(a), d: IsContr(Sigma(x: X, G(x))))
+    -> IsContr(Sigma(p: Path(X -> Type.{v}, F, G), Path(G(a), transport(path i => p(i, a), z), b))) {
+    equivFiberContr.{max(u, v + 1), v}[Path(X -> Type.{v}, F, G), G(a)](
+        universalFamilyPaths.{u, v}[X](a, F, z, c, G, d), b)
+}

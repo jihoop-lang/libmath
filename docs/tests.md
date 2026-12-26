@@ -187,6 +187,8 @@ division to compare the general algorithm with division by two. The
 [cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
 fiber point from a finite index. The [loop computation](../topology/cyclicpaths.jhp)
 checks that transporting zero gives the translation code of a family loop.
+For [path families](deck.md) the checks include uniqueness of marked
+paths and reversal when moving the source.
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved
