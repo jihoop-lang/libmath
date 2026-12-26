@@ -196,6 +196,47 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
 }
 ```
 
+## 이중 덮개의 대칭
+
+비트는 연결 성분을 기록합니다. 덮개에는 기준점 위의 실제 섬유도 있습니다.
+이는 두 장의 순서를 지정하지 않은 [두 원소 타입](../../topology/twotypes.jhp)입니다.
+[이중 덮개의 전체 공간](../../topology/coverpaths.jhp)은 이런 섬유들의 공간과
+비트의 곱입니다. 두 비트가 같으면 기준점에서 두 섬유를 동일시하는 경로를
+두 덮개를 동일시하는 경로로 유일하게 확장할 수 있습니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem split : Equiv(DoubleCover, Prod(TwoElement, Bool)) { doubleCoverSpace }
+
+theorem extend(F: DoubleCover, G: DoubleCover, h: Path(Bool, coverCode(F), coverCode(G)))
+    -> Equiv(Path(DoubleCover, F, G), Path(Type, fst(F)(base), fst(G)(base))) {
+    coverEvaluation(F, G, h)
+}
+```
+
+여기서 `TwoElement`는 우주 안의 [Bool의 연결 성분](../../foundations/typecomponent.jhp)을
+작은 동치를 써서 `Type1`에 나타낸 것입니다. [일반 분해 정리](../../topology/familysplit.jhp)는
+표지된 타입족을 완전히 분류하는 값이 표지에 무관할 때마다 적용됩니다.
+
+[섬유별 유니밸런스](../../foundations/homotopy.jhp)에 따라 덮개에서 시작하고
+끝나는 루프는 [덮개 변환](../../topology/coverdeck.jhp)과 동치입니다.
+자명한 덮개와 연결된 덮개 모두 변환을 두 개씩 갖습니다. 항등이 아닌 변환은
+모든 점 위에서 두 장을 교환하며 두 번 적용하면 원래 원소로 돌아갑니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem automorphisms(F: DoubleCover) -> GroupIso(Deck(F), Bool, deckGroup(F), fst(f2Add)) {
+    deckIso(F)
+}
+
+theorem exchange(F: DoubleCover, x: Circle, z: fst(F)(x))
+    -> Path(fst(F)(x), deckAction(F, deckSwap(F), x, z), z) -> Empty {
+    deckSwapFree(F, x, z)
+}
+```
+
 ## 구면 위의 원다발
 
 [구면 위의 표지된 타입족](../../topology/spherefamily.jhp)은 타입족 F와

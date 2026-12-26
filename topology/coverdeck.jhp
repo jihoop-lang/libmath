@@ -1,0 +1,91 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/group.jhp" { Group }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv, isoInjective }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, concat3, pathToEquiv, sym, transportConcatTypes }
+import "../foundations/empty.jhp" { Empty, negationProp }
+import "../foundations/truncation.jhp" { truncRec }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { circleConnected }
+import "coverpaths.jhp" { coverEvaluation, coverFiber, doubleCoverGroupoid }
+import "familysplit.jhp" { familyIsomorphisms }
+import "fundamental.jhp" { mapLoopConcat }
+import "higher.jhp" { higherLoopsContr, iteratedLoops }
+import "loopgroup.jhp" { loopGroup }
+import "ordinarycover.jhp" { DoubleCover }
+import "setuniverse.jhp" { universeLoopGroup }
+import "twotypes.jhp" { transpositionFree, twoElementLoopIso, twoElementSet }
+
+pub def Deck(F: DoubleCover) -> Type1 { Path(DoubleCover, F, F) }
+
+pub def deckGroup(F: DoubleCover) -> Group(Deck(F)) { loopGroup(DoubleCover, F, doubleCoverGroupoid(F, F)) }
+
+// Evaluate a deck transformation at the base fiber, then use the
+// canonical bit of its permutation. No ordering of the sheets is used.
+pub def deckIso(F: DoubleCover) -> GroupIso(Deck(F), Bool, deckGroup(F), fst(f2Add)) {
+    let X = fst(F)(base)
+    let T = coverFiber(F)
+    let G = universeLoopGroup(X, twoElementSet(T))
+    let ev = fn (H: DoubleCover) => fst(H)(base)
+    let e = groupIsoOfEquiv[Deck(F), Path(Type, X, X)](deckGroup(F), G, coverEvaluation(F, F, refl), mapLoopConcat(ev, F))
+    composeIso[Deck(F), Path(Type, X, X), Bool](deckGroup(F), G, fst(f2Add), e, twoElementLoopIso(T))
+}
+
+pub def deckBit(F: DoubleCover, p: Deck(F)) -> Bool { fst(fst(deckIso(F)))(p) }
+
+pub def deckSwap(F: DoubleCover) -> Deck(F) { fst(fst(snd(deckIso(F))))(true) }
+
+pub theorem deckSwapBit(F: DoubleCover) -> Path(Bool, deckBit(F, deckSwap(F)), true) {
+    snd(snd(snd(deckIso(F))))(true)
+}
+
+pub theorem deckBitRefl(F: DoubleCover) -> Path(Bool, deckBit(F, refl), false) {
+    homUnit[Deck(F), Bool](deckGroup(F), fst(f2Add), fst(deckIso(F)))
+}
+
+pub theorem deckSwapTwice(F: DoubleCover) -> Path(Deck(F), concat(deckSwap(F), F, deckSwap(F)), refl(F)) {
+    let p = deckSwap(F)
+    let b = deckSwapBit(F)
+    let h = snd(fst(deckIso(F)))(p, p)
+    isoInjective[Deck(F), Bool, deckGroup(F), fst(f2Add)](deckIso(F), concat(p, F, p), refl,
+        concat3(h, false, path i => xor2(b(i), b(i)), deckBit(F, refl), sym(deckBitRefl(F))))
+}
+
+pub def deckAction(F: DoubleCover, p: Deck(F), x: Circle, z: fst(F)(x)) -> fst(F)(x) {
+    transport(path i => fst(p(i))(x), z)
+}
+
+// The nonidentity deck transformation acts freely on every fiber,
+// including fibers away from the chosen point of the circle.
+pub opaque deckSwapFree(F: DoubleCover, x: Circle, z: fst(F)(x))
+    -> Path(fst(F)(x), deckAction(F, deckSwap(F), x, z), z) -> Empty {
+    let p = deckSwap(F)
+    let P = fn (y: Circle) => (w: fst(F)(y)) -> Path(fst(F)(y), deckAction(F, p, y, w), w) -> Empty
+    let e = pathToEquiv(path i => fst(p(i))(base))
+    let d: P(base) = transpositionFree(coverFiber(F), e, deckSwapBit(F))
+    truncRec[Path(Circle, base, x), P(x)](fn q => transport(path i => P(q(i)), d), fn f => fn g => path i => fn w =>
+        negationProp(Path(fst(F)(x), deckAction(F, p, x, w), w), f(w), g(w), i), circleConnected(x), z)
+}
+
+pub theorem doubleCoverHigher(F: DoubleCover, n: Nat)
+    -> IsContr(fst(iteratedLoops.{1}(DoubleCover, F, suc(suc(n))))) {
+    higherLoopsContr(DoubleCover, F, doubleCoverGroupoid(F, F), n)
+}
+
+pub def deckTransformations(F: DoubleCover) -> Equiv(Deck(F), (x: Circle) -> Equiv(fst(F)(x), fst(F)(x))) {
+    familyIsomorphisms(base, Bool, F, F)
+}
+
+pub theorem deckActionTwice(F: DoubleCover, x: Circle, z: fst(F)(x))
+    -> Path(fst(F)(x), deckAction(F, deckSwap(F), x, deckAction(F, deckSwap(F), x, z)), z) {
+    let p = deckSwap(F)
+    let q = path i => fst(p(i))(x)
+    let A = fst(F)(x)
+    let h = mapLoopConcat(fn (G: DoubleCover) => fst(G)(x), F, p, p)
+    let r = concat(sym(transportConcatTypes(q, q, z)), deckAction(F, concat(p, F, p), x, z),
+        path i => transport(h(~i), z))
+    concat3(r, deckAction(F, refl, x, z), path i => deckAction(F, deckSwapTwice(F, i), x, z),
+        z, path i => transp(refl(A), i, z))
+}

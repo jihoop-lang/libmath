@@ -198,6 +198,49 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
 }
 ```
 
+## Symmetries of double covers
+
+The bit records the connected component. A cover also has a concrete
+base fiber, a [two-element type](../topology/twotypes.jhp) whose sheets
+have no chosen order. The [full space of double covers](../topology/coverpaths.jhp)
+is the product of this type of fibers with the bit. When the bits agree,
+each identification of the base fibers extends uniquely to the covers.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem split : Equiv(DoubleCover, Prod(TwoElement, Bool)) { doubleCoverSpace }
+
+theorem extend(F: DoubleCover, G: DoubleCover, h: Path(Bool, coverCode(F), coverCode(G)))
+    -> Equiv(Path(DoubleCover, F, G), Path(Type, fst(F)(base), fst(G)(base))) {
+    coverEvaluation(F, G, h)
+}
+```
+
+Here `TwoElement` is [the component of Bool](../foundations/typecomponent.jhp)
+in the universe, presented in `Type1` using small equivalences. The
+[general splitting theorem](../topology/familysplit.jhp) applies whenever
+a complete classification of marked families is independent of the marking.
+
+By [fiberwise univalence](../foundations/homotopy.jhp), loops at a cover
+are exactly its [deck transformations](../topology/coverdeck.jhp).
+Both the trivial and connected covers have two such transformations.
+The nonidentity one exchanges the sheets above every point, and applying
+it twice returns the original element.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem automorphisms(F: DoubleCover) -> GroupIso(Deck(F), Bool, deckGroup(F), fst(f2Add)) {
+    deckIso(F)
+}
+
+theorem exchange(F: DoubleCover, x: Circle, z: fst(F)(x))
+    -> Path(fst(F)(x), deckAction(F, deckSwap(F), x, z), z) -> Empty {
+    deckSwapFree(F, x, z)
+}
+```
+
 ## Circle bundles on the sphere
 
 A [marked family on the sphere](../topology/spherefamily.jhp) consists

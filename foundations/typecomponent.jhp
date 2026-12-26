@@ -1,0 +1,42 @@
+import "component.jhp" { Component, Mere, mereProp, mereSmall, merely }
+import "cubical.jhp" { equiv, idEquiv, pathToEquiv, sym, ua }
+import "proposition.jhp" { IsProp }
+import "sets.jhp" { IsSet, isSetProp, subtypePath, subtypePathEquiv }
+import "truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+
+// The component of a small type has a presentation in Type1. The
+// witness uses the small type of equivalences and admits elimination
+// into propositions at arbitrary levels.
+pub def TypeComponent(A: Type) -> Type1 { Sigma(B: Type, Trunc(Equiv(B, A))) }
+
+pub def typeBase(A: Type) -> TypeComponent(A) { (A, inc(Equiv(A, A), idEquiv(A))) }
+
+pub def typeComponentPaths(A: Type, B: TypeComponent(A), C: TypeComponent(A))
+    -> Equiv(Path(TypeComponent(A), B, C), Path(Type, fst(B), fst(C))) {
+    subtypePathEquiv.{1, 0}[Type](fn X => Trunc(Equiv(X, A)), fn X => truncIsProp(Equiv(X, A)), B, C)
+}
+
+pub opaque typeComponentInd.{u}(A: Type, P: TypeComponent(A) -> Type.{u},
+    h: (X: TypeComponent(A)) -> IsProp(P(X)), d: P(typeBase(A)), X: TypeComponent(A)) -> P(X) {
+    let e = typeComponentPaths(A, X, typeBase(A))
+    truncRec.{u}[Equiv(fst(X), A), P(X)](
+        fn f => transport(path i => P(fst(snd(snd(e)))(ua(f), ~i)), d), h(X), snd(X))
+}
+
+pub def typeComponentSet(A: Type, s: IsSet(A), X: TypeComponent(A)) -> IsSet(fst(X)) {
+    typeComponentInd(A, fn B => IsSet(fst(B)), fn B => isSetProp(fst(B)), s, X)
+}
+
+pub def smallTypeComponent(A: Type) -> Equiv(TypeComponent(A), Component.{1}[Type](A)) {
+    let U = TypeComponent(A)
+    let V = Component.{1}[Type](A)
+    let P = fn (X: Type) => Trunc(Equiv(X, A))
+    let Q = fn (X: Type) => Mere(Path(Type, A, X))
+    let f: U -> V = fn X => (fst(X), truncRec.{2}[Equiv(fst(X), A), Q(fst(X))](
+        fn e => merely[Path(Type, A, fst(X))](sym(ua(e))), mereProp(Path(Type, A, fst(X))), snd(X)))
+    let g: V -> U = fn X => (fst(X), mereSmall[Path(Type, A, fst(X)), P(fst(X))](snd(X),
+        truncIsProp(Equiv(fst(X), A)), fn p => inc(Equiv(fst(X), A), pathToEquiv(sym(p)))))
+    equiv[U, V](f, g,
+        fn X => subtypePath.{1, 0}[Type](P, fn B => truncIsProp(Equiv(B, A)), g(f(X)), X, refl),
+        fn X => subtypePath.{1, 2}[Type](Q, fn B => mereProp(Path(Type, A, B)), f(g(X)), X, refl))
+}

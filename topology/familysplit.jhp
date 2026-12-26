@@ -1,0 +1,75 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhp" { familyUnivalence, homotopyBiInv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { fiberwiseSigma, isBiInvProp }
+import "../foundations/truncation.jhp" { Trunc }
+import "../foundations/typecomponent.jhp" { TypeComponent, typeBase, typeComponentInd }
+import "pointed.jhp" { PointedMap }
+import "unmarked.jhp" { UnmarkedFamily, forgetFamilyMark, unmarkedBasePaths, unmarkedPath }
+
+pub def familyFiber[X: Type](a: X, A: Type, F: UnmarkedFamily(X, a, A)) -> TypeComponent(A) {
+    (fst(F)(a), snd(F))
+}
+
+def assemble[X: Type](a: X, A: Type, T: TypeComponent(A), f: PointedMap.{0, 1}(X, a, Type, fst(T)))
+    -> UnmarkedFamily(X, a, A) {
+    (fst(f), transport(path i => Trunc(Equiv(snd(f)(~i), A)), snd(T)))
+}
+
+// Every unmarked family can be marked by its own fiber. Conversely,
+// move the witness of membership along the supplied marking.
+pub def familyTotal[X: Type](a: X, A: Type)
+    -> Equiv(UnmarkedFamily(X, a, A), Sigma(T: TypeComponent(A), PointedMap.{0, 1}(X, a, Type, fst(T)))) {
+    let U = UnmarkedFamily(X, a, A)
+    let V = Sigma(T: TypeComponent(A), PointedMap.{0, 1}(X, a, Type, fst(T)))
+    let f: U -> V = fn F => (familyFiber(a, A, F), (fst(F), refl))
+    let g = fn (v: V) => assemble(a, A, fst(v), snd(v))
+    equiv[U, V](f, g, fn F => unmarkedPath(a, A, g(f(F)), F, refl), fn v => {
+        let q = snd(snd(v))
+        path i => ((q(i), transp(path j => Trunc(Equiv(q(i | ~j), A)), i, snd(fst(v)))),
+            (fst(snd(v)), path j => q(i & j)))
+    })
+}
+
+// A classification of marked families, when it is already defined on
+// unmarked families, works with any equivalent choice of reference fiber.
+opaque classifyAt.{u}[X: Type, B: Type.{u}](a: X, A: Type, read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, fn f => read(forgetFamilyMark(a, A, f))), T: TypeComponent(A))
+    -> BiInv(PointedMap.{0, 1}(X, a, Type, fst(T)), B, fn f => read(assemble(a, A, T, f))) {
+    let P = fn (Y: TypeComponent(A)) => PointedMap.{0, 1}(X, a, Type, fst(Y))
+    let k = fn (Y: TypeComponent(A)) => fn (f: P(Y)) => read(assemble(a, A, Y, f))
+    let b = typeBase(A)
+    let L = fn (f: P(b)) => unmarkedPath(a, A, forgetFamilyMark(a, A, f), assemble(a, A, b, f), refl)
+    let d = homotopyBiInv[P(b), B](fn f => read(forgetFamilyMark(a, A, f)), k(b), fn f => path i => read(L(f, i)), h)
+    typeComponentInd.{max(1, u)}(A, fn Y => BiInv(P(Y), B, k(Y)), fn Y => isBiInvProp[P(Y), B](k(Y)), d, T)
+}
+
+opaque splitBiInv.{u}[X: Type, B: Type.{u}](a: X, A: Type, read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, fn f => read(forgetFamilyMark(a, A, f))))
+    -> BiInv(UnmarkedFamily(X, a, A), Prod(TypeComponent(A), B), fn F => (familyFiber(a, A, F), read(F))) {
+    let P = fn (T: TypeComponent(A)) => PointedMap.{0, 1}(X, a, Type, fst(T))
+    let U = UnmarkedFamily(X, a, A)
+    let V = Sigma(T: TypeComponent(A), P(T))
+    let W = Prod(TypeComponent(A), B)
+    let d = fiberwiseSigma.{1, 1, u}[TypeComponent(A)](P, fn T => B,
+        fn T => (fn f => read(assemble(a, A, T, f)), classifyAt.{u}[X, B](a, A, read, h, T)))
+    let e = composeEquiv[U, V, W](familyTotal(a, A), d)
+    let L = fn (F: U) => unmarkedPath(a, A, assemble(a, A, familyFiber(a, A, F), (fst(F), refl)), F, refl)
+    homotopyBiInv[U, W](fst(e), fn F => (familyFiber(a, A, F), read(F)),
+        fn F => path i => (familyFiber(a, A, F), read(L(F, i))), snd(e))
+}
+
+pub def splitUnmarkedFamily.{u}[X: Type, B: Type.{u}](a: X, A: Type, read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, fn f => read(forgetFamilyMark(a, A, f))))
+    -> Equiv(UnmarkedFamily(X, a, A), Prod(TypeComponent(A), B)) {
+    (fn F => (familyFiber(a, A, F), read(F)), splitBiInv.{u}[X, B](a, A, read, h))
+}
+
+pub def familyIsomorphisms[X: Type](a: X, A: Type, F: UnmarkedFamily(X, a, A), G: UnmarkedFamily(X, a, A))
+    -> Equiv(Path(UnmarkedFamily(X, a, A), F, G), (x: X) -> Equiv(fst(F)(x), fst(G)(x))) {
+    let U = Path(UnmarkedFamily(X, a, A), F, G)
+    let V = (x: X) -> Equiv(fst(F)(x), fst(G)(x))
+    composeEquiv[U, Path(X -> Type, fst(F), fst(G)), V](unmarkedBasePaths(a, A, F, G),
+        familyUnivalence.{0, 0}[X](fst(F), fst(G)))
+}

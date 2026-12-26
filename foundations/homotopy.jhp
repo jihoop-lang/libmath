@@ -1,8 +1,10 @@
-import "cubical.jhp" { equiv }
+import "cubical.jhp" { equiv, pathToEquiv, ua }
 import "equivalence.jhp" { BiInv, biInjective, composeEquiv }
 import "pathequiv.jhp" { IsGroupoid }
+import "product.jhp" { Prod }
 import "reindex.jhp" { isBiInvProp }
 import "sets.jhp" { injectiveSet, piSet, subtypePathEquiv }
+import "univalence.jhp" { uaEta, uaRight }
 
 // Exchange the path coordinate with the argument of a dependent function.
 pub def functionPaths.{u, v}[X: Type.{u}](P: X -> Type.{v}, f: (x: X) -> P(x), g: (x: X) -> P(x))
@@ -31,4 +33,30 @@ pub opaque equivGroupoid.{u, v}(X: Type.{u}, Y: Type.{v}, s: IsGroupoid(Y)) -> I
         injectiveSet[Path(Equiv(X, Y), e, d), (x: X) -> P(x)](fst(h),
             piSet.{u, v}[X](P, fn x => s(fst(e)(x), fst(d)(x))), biInjective(fst(h), snd(h)))
     }
+}
+
+// Transfer both inverse laws along a homotopy without unfolding the
+// particular equivalence at each use.
+pub opaque homotopyBiInv.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, g: X -> Y,
+    p: (x: X) -> Path(Y, f(x), g(x)), h: BiInv(X, Y, f)) -> BiInv(X, Y, g) {
+    transport(path i => BiInv(X, Y, fn x => p(x, i)), h)
+}
+
+pub def productPaths.{u, v}[A: Type.{u}, B: Type.{v}](x: Prod(A, B), y: Prod(A, B))
+    -> Equiv(Path(Prod(A, B), x, y), Prod(Path(A, fst(x), fst(y)), Path(B, snd(x), snd(y)))) {
+    let P = Path(Prod(A, B), x, y)
+    let Q = Prod(Path(A, fst(x), fst(y)), Path(B, snd(x), snd(y)))
+    equiv[P, Q](fn p => (path i => fst(p(i)), path i => snd(p(i))),
+        fn t => path i => (fst(t)(i), snd(t)(i)), fn p => refl, fn t => refl)
+}
+
+// Univalence at each point identifies paths of families with
+// fiberwise equivalences, in independent base and fiber universes.
+pub def familyUnivalence.{u, v}[X: Type.{u}](F: X -> Type.{v}, G: X -> Type.{v})
+    -> Equiv(Path(X -> Type.{v}, F, G), (x: X) -> Equiv(F(x), G(x))) {
+    let U = Path(X -> Type.{v}, F, G)
+    let V = (x: X) -> Equiv(F(x), G(x))
+    equiv[U, V](fn p => fn x => pathToEquiv(path i => p(i, x)), fn e => path i => fn x => ua(e(x), i),
+        fn p => path j => path i => fn x => uaEta(path t => p(t, x), j, i),
+        fn e => path i => fn x => uaRight(e(x), i))
 }

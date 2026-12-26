@@ -1,0 +1,87 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { Empty, emptyProp }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhp" { homotopyBiInv }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/sets.jhp" { IsSet, boolSet }
+import "../foundations/typecomponent.jhp" { TypeComponent, typeBase, typeComponentInd, typeComponentSet }
+import "boolaut.jhp" { boolAction, boolCode, boolCodeEta, boolPermutations }
+import "circle.jhp" { circleCover }
+import "doublecover.jhp" { doubleCoverCode, doubleCoverCodeBeta }
+import "ordinarycover.jhp" { coverCode, coverCodeAt }
+import "setuniverse.jhp" { permutationGroup, universeLoopGroup, universeLoopIso }
+
+// Every such type is merely equivalent to Bool. A choice of names
+// for its elements is not part of the structure.
+pub def TwoElement : Type1 { TypeComponent(Bool) }
+
+pub def twoElementSet(T: TwoElement) -> IsSet(fst(T)) { typeComponentSet(Bool, boolSet, T) }
+
+// Read the permutation as the monodromy of a double cover. Its code
+// makes sense without first choosing names for the two elements.
+pub def permutationBit(T: TwoElement, e: Equiv(fst(T), fst(T))) -> Bool {
+    coverCode((circleCover(e), snd(T)))
+}
+
+pub theorem permutationBitBool(e: Equiv(Bool, Bool))
+    -> Path(Bool, permutationBit(typeBase(Bool), e), boolCode(e)) {
+    let b = boolCode(e)
+    let k = fn (f: Equiv(Bool, Bool)) => doubleCoverCode((circleCover(f), refl))
+    concat3(coverCodeAt((circleCover(e), snd(typeBase(Bool))), refl), k(boolCodeEta(e, i0)),
+        path i => k(boolCodeEta(e, ~i)), b, doubleCoverCodeBeta(b))
+}
+
+opaque bitBiInv(T: TwoElement) -> BiInv(Equiv(fst(T), fst(T)), Bool, permutationBit(T)) {
+    let E = fn (X: TwoElement) => Equiv(fst(X), fst(X))
+    let d = homotopyBiInv[Equiv(Bool, Bool), Bool](boolCode, permutationBit(typeBase(Bool)),
+        fn e => sym(permutationBitBool(e)), snd(boolPermutations))
+    typeComponentInd.{0}(Bool, fn X => BiInv(E(X), Bool, permutationBit(X)),
+        fn X => isBiInvProp[E(X), Bool](permutationBit(X)), d, T)
+}
+
+pub opaque permutationBitCompose(T: TwoElement, e: Equiv(fst(T), fst(T)), f: Equiv(fst(T), fst(T)))
+    -> Path(Bool, permutationBit(T, composeEquiv(e, f)), xor2(permutationBit(T, e), permutationBit(T, f))) {
+    let E = fn (X: TwoElement) => Equiv(fst(X), fst(X))
+    let P = fn (X: TwoElement) => (g: E(X)) -> (k: E(X)) ->
+        Path(Bool, permutationBit(X, composeEquiv(g, k)), xor2(permutationBit(X, g), permutationBit(X, k)))
+    let b = typeBase(Bool)
+    let d: P(b) = fn g => fn k =>
+        concat3(permutationBitBool(composeEquiv(g, k)), xor2(boolCode(g), boolCode(k)), boolAction(k, boolCode(g)),
+            xor2(permutationBit(b, g), permutationBit(b, k)),
+            path i => xor2(permutationBitBool(g, ~i), permutationBitBool(k, ~i)))
+    typeComponentInd.{0}(Bool, P, fn X => fn p => fn q => path i => fn g => fn k =>
+        boolSet(permutationBit(X, composeEquiv(g, k)), xor2(permutationBit(X, g), permutationBit(X, k)),
+            p(g, k), q(g, k), i), d, T, e, f)
+}
+
+pub def twoElementIso(T: TwoElement)
+    -> GroupIso(Equiv(fst(T), fst(T)), Bool, permutationGroup(fst(T), twoElementSet(T)), fst(f2Add)) {
+    groupIsoOfEquiv[Equiv(fst(T), fst(T)), Bool](permutationGroup(fst(T), twoElementSet(T)), fst(f2Add),
+        (permutationBit(T), bitBiInv(T)), permutationBitCompose(T))
+}
+
+pub def twoElementLoopIso(T: TwoElement)
+    -> GroupIso(Path(Type, fst(T), fst(T)), Bool, universeLoopGroup(fst(T), twoElementSet(T)), fst(f2Add)) {
+    let X = fst(T)
+    let s = twoElementSet(T)
+    composeIso[Path(Type, X, X), Equiv(X, X), Bool](universeLoopGroup(X, s), permutationGroup(X, s), fst(f2Add),
+        universeLoopIso(X, s), twoElementIso(T))
+}
+
+opaque reverseBit(x: Bool) -> Path(Bool, xor2(x, true), !x) { if x { refl } else { refl } }
+
+pub opaque transpositionFree(T: TwoElement, e: Equiv(fst(T), fst(T)), h: Path(Bool, permutationBit(T, e), true),
+    x: fst(T), p: Path(fst(T), fst(e)(x), x)) -> Empty {
+    let P = fn (X: TwoElement) => (f: Equiv(fst(X), fst(X))) -> Path(Bool, permutationBit(X, f), true) ->
+        (y: fst(X)) -> Path(fst(X), fst(f)(y), y) -> Empty
+    let d: P(typeBase(Bool)) = fn f => fn k => fn y => fn q => {
+        let b = concat(sym(permutationBitBool(f)), true, k)
+        let a = concat(sym(q), xor2(y, boolCode(f)), boolAction(f, y))
+        boolApart(y, concat3(a, xor2(y, true), path i => xor2(y, b(i)), !y, reverseBit(y)))
+    }
+    typeComponentInd.{0}(Bool, P, fn X => fn f => fn g => path i => fn r => fn k => fn y => fn q =>
+        emptyProp(f(r, k, y, q), g(r, k, y, q), i), d, T, e, h, x, p)
+}
