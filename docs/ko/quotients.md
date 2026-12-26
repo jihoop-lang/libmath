@@ -314,11 +314,20 @@ theorem quotient : Path(Int, quotientInt(minusTwo, nonzeroInt(minusTwo, refl), m
 
 theorem remainder : Path(Nat, remainderInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
     suc(zero)) { refl }
+
+theorem solvable(d: Int, x: Int)
+    -> Equiv(Path(Int, d, intZero) -> Empty, IntDivision(d, x)) { divisionCriterion(d, x) }
 ```
 
-[divisionUnique](../../algebra/intremainders.jhp)는 해의 유일성을 증명합니다.
-특히 `quotientByTwo`와 `remainderByTwo`는 2로 나눈 결과가 각각
-`halfInt`와 홀짝 비트에 일치함을 보입니다. 나머지의 범위를 이용하면
+나머지의 상한이 엄격하므로 0을 0으로 나누는 경우에도 해가 없습니다.
+두 해가 `d · a + r = d · b + s`를 만족하면 `d · (a − b) = s − r`입니다.
+우변의 절댓값이 |d|보다 작으므로 `a = b`이고 따라서 `r = s`입니다.
+이것이 `divisionProp`의 증명입니다. 0이 아닌 d에 대해
+[divisionUnique](../../algebra/intdivision.jhp)는 계산한 해와 그 유일성의
+증명을 쌍으로 묶습니다.
+
+특히 [quotientByTwo와 remainderByTwo](../../algebra/intremainders.jhp)는
+2로 나눈 결과가 각각 `halfInt`와 홀짝 비트에 일치함을 보입니다. 나머지의 범위를 이용하면
 각 잉여류에 `BoundedNat(absInt(d))`의 대표원이 유일하게 정해집니다.
 [slotIndexEquiv](../../data/slotindex.jhp)로 이 수와 유한 인덱스 사이를
 오갈 수 있고 `natOfSlot`으로 수를 읽습니다.

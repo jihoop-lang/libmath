@@ -181,7 +181,9 @@ the axes preserves the corners but fails that check.
 The [basepoint proofs](../topology/basechange.jhp) and
 [universe squares](../topology/universecenter.jhp) test the action of
 maps on loops and transport along a row. [Signed division](../algebra/intdivision.jhp)
-checks the quotient equation and strict remainder bound. The
+checks the quotient equation and strict remainder bound. The two
+[parity comparisons](../algebra/intremainders.jhp) use uniqueness of
+division to compare the general algorithm with division by two. The
 [cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
 fiber point from a finite index.
 

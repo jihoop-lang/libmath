@@ -328,11 +328,20 @@ theorem quotient : Path(Int, quotientInt(minusTwo, nonzeroInt(minusTwo, refl), m
 
 theorem remainder : Path(Nat, remainderInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
     suc(zero)) { refl }
+
+theorem solvable(d: Int, x: Int)
+    -> Equiv(Path(Int, d, intZero) -> Empty, IntDivision(d, x)) { divisionCriterion(d, x) }
 ```
 
-[divisionUnique](../algebra/intremainders.jhp) proves that the solution
-is unique. In particular `quotientByTwo` and `remainderByTwo` recover
-`halfInt` and the parity bit. The same bound gives each residue class
+The strict bound rules out division by zero even for a dividend of
+zero. For any two solutions, `d · a + r = d · b + s` implies
+`d · (a − b) = s − r`. The right side has absolute value less than
+|d|, so `a = b` and then `r = s`. This proves `divisionProp`.
+For nonzero d, [divisionUnique](../algebra/intdivision.jhp) pairs
+the computed solution with its uniqueness proof.
+
+In particular [quotientByTwo and remainderByTwo](../algebra/intremainders.jhp)
+recover `halfInt` and the parity bit. The same bound gives each residue class
 a unique representative in `BoundedNat(absInt(d))`. The equivalence
 [slotIndexEquiv](../data/slotindex.jhp) turns these numbers into finite
 indices, with `natOfSlot` reading the number back.

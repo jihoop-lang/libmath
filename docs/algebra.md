@@ -195,8 +195,8 @@ theorem negative : Path(Bool, verdict(decideMulIntInjective(Below(suc(zero)))), 
 theorem zeroFactor : Path(Bool, verdict(decideMulIntInjective(intZero)), false) { refl }
 ```
 
-Cancellation also proves uniqueness of the quotient in
-[signed integer division](quotients.md#signed-integer-division).
+The same absolute value law forces two candidate quotients to agree
+in [signed integer division](quotients.md#signed-integer-division).
 
 ## Paths of groups
 

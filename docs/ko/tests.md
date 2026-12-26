@@ -172,7 +172,9 @@ jbuild test replay replay-errors
 [우주 정사각형](../../topology/universecenter.jhp)에서는 루프에 대한
 사상의 작용과 각 행을 따른 운반을 검사합니다.
 [정수 나눗셈](../../algebra/intdivision.jhp)에서는 몫이 만족하는 등식과
-나머지의 상한을, [순환 덮개](../../topology/cyclicfinite.jhp)에서는 유한
+나머지의 상한을 검사합니다. [홀짝 비교](../../algebra/intremainders.jhp)에서는
+나눗셈의 유일성으로 일반 알고리즘과 2로 나누는 알고리즘의 결과가
+일치함을 보입니다. [순환 덮개](../../topology/cyclicfinite.jhp)에서는 유한
 인덱스에 해당하는 실제 섬유의 점을 확인합니다.
 
 여기서는 내보내기 동작을 확인하려고 `.jgoals` 파일도 함께 생성합니다.
