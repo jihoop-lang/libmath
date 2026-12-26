@@ -89,6 +89,46 @@ G의 표시 복합체에서 K(H, 1)로 가는 기점 보존 사상을 준동형 
 동일시합니다. [사용 예제](../../tests/monodromy.jhp)에서 두 역함수
 법칙과 자연성을 확인할 수 있습니다.
 
+## 표시를 잊으면
+
+기점 조건이 없는 사상 X → K(G, 1)에는 a 위의 올에서 지정된 원점이
+없습니다. d가 표시 u를 v로 옮기면 두 모노드로미는 다음 식을 만족합니다.
+
+```text
+h_v(z) · d = d · h_u(z)
+```
+
+모든 루프의 동치류 z에 **같은** d를 씁니다.
+[표시 변경 증명](../../topology/conjugation.jhp)은 역방향도 다룹니다.
+두 표현을 동시에 켤레로 옮기는 원소가 있으면, 복원한 두 타입족에서
+표시를 잊었을 때 그 사이의 경로를 얻습니다.
+
+[`FreeClasses(a, G)`](../../topology/unpointed.jhp)는 이 관계로 표현의 몫을
+취합니다. 연결된 X에서 `unpointedUniversal`은 이 작은 집합이 큰 사상 공간
+X → K(G, 1)의 집합 절단임을 보입니다. 어느 우주에 속한 집합 B를
+택하더라도 `unpointed`를 앞에 합성하면 이 몫에서 B로 가는 함수와
+사상 공간에서 B로 가는 함수 사이의 동치를 얻습니다.
+
+[원](../../topology/freeclasses.jhp)에서는 G의 원소들의 켤레류가 나옵니다.
+자유군에서 ab와 ba는 다르지만 (ab)a = a(ba)이므로 같은 켤레류에 속합니다.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+def ab : Word { mulWord(generatorA, generatorB) }
+def ba : Word { mulWord(generatorB, generatorA) }
+
+theorem different : Path(Word, ab, ba) -> Empty {
+    verdictFalse(decideWord(ab, ba), refl)
+}
+
+def rotation : Conjugate(freeGroup, ab, ba) { (generatorA, refl) }
+
+theorem classifyTurns(A: Type, G: Group(A)) -> Equiv(FreeClasses(base, G), ConjugacyClasses(G)) {
+    circleFreeClasses(G)
+}
+```
+
 ## 1차 코호몰로지
 
 작은 아벨 군 A에 대해 [`H1(a, c, D)`](../../topology/h1.jhp)는 연결된
@@ -116,7 +156,7 @@ theorem reverse : Path(Int, fst(step)(loopClass(Circle, base, sym(loop))), Below
     refl
 }
 
-theorem periods : Path(Prod(Int, Int),
+theorem torusPeriods : Path(Prod(Int, Int),
     fst(fst(torusH1Iso(integerAbelian)))(extendSquare(integerAbelian,
         eightHom(integerGroup, intOne, Below(zero)))), (intOne, Below(zero))) {
     refl
@@ -140,3 +180,11 @@ theorem periods : Path(Prod(Int, Int),
 당김 자체가 동형임을 증명합니다. 정사각형을 붙이면 두 생성자가 가환하게
 되는데, A에서 두 생성자의 상은 이미 가환하기 때문입니다. 위 예제는
 역사상 `extendSquare`로 서로 다른 부호의 두 주기를 계산합니다.
+
+A가 아벨 군이면 켤레 작용은 모든 준동형을 고정합니다.
+[`ordinaryH1`](../../topology/ordinaryh1.jhp)은 기점 조건이 없는 사상의
+호모토피류 집합과 H¹ 사이의 동치입니다. 따라서 연결된 X에서는 같은
+군으로 보통의 1차 코호몰로지도 계산합니다. `periods`는 표시가 없는
+타입족의 주기를 읽고, `periodsMark`는 어떤 표시를 택해도 결과가 같음을
+증명합니다. [사용 예제](../../tests/unpointed.jhp)에서 이 법칙과 표시를 잊을
+때 위 자유군 예제의 두 동치류가 하나가 되는 과정을 확인할 수 있습니다.

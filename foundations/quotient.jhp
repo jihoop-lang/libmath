@@ -1,4 +1,5 @@
 import "cubical.jhp" { equiv }
+import "equivalence.jhp" { inverseLeft }
 import "proposition.jhp" { IsProp, propLine }
 import "sets.jhp" { IsSet, arrowSet, overSet, propSet }
 import "settrunc.jhp" { SetTrunc, inc0, setTruncExt, setTruncRec, truncIsSet }
@@ -133,4 +134,32 @@ pub theorem quotientByEquality(A: Type) -> Equiv(Quotient(A, eqRel(A)), SetTrunc
     let l = quotExt[A, Q](R, quotientSet(A, R), fn u => g(f(u)), fn u => u, fn a => refl)
     let r = setTruncExt[A, SetTrunc(A)](truncIsSet(A), fn u => f(g(u)), fn u => u, fn a => refl)
     equiv(f, g, fn u => path i => l(i, u), fn u => path i => r(i, u))
+}
+
+// Quotienting a set by a relation that implies equality adds no new
+// identifications. The relation may have multiple witnesses.
+pub def quotientTrivial[A: Type](R: A -> A -> Type, s: IsSet(A),
+    eq: (x: A) -> (y: A) -> R(x, y) -> Path(A, x, y)) -> Equiv(Quotient(A, R), A) {
+    let Q = Quotient(A, R)
+    let f = quotRec[A, A](R, s, fn x => x, eq)
+    let g = classOf(A, R)
+    let l = quotExt[A, Q](R, quotientSet(A, R), fn u => g(f(u)), fn u => u, fn a => refl)
+    equiv[Q, A](f, g, fn u => path i => l(i, u), fn x => refl)
+}
+
+// Lift an equivalence that respects the relations in both directions.
+// The right inverse of e supplies the map on representatives back to A.
+pub def quotMapEquiv[A: Type, B: Type](R: A -> A -> Type, S: B -> B -> Type, e: Equiv(A, B),
+    h: (x: A) -> (y: A) -> R(x, y) -> S(fst(e)(x), fst(e)(y)),
+    k: (x: B) -> (y: B) -> S(x, y) -> R(fst(snd(snd(e)))(x), fst(snd(snd(e)))(y)))
+    -> Equiv(Quotient(A, R), Quotient(B, S)) {
+    let P = Quotient(A, R)
+    let Q = Quotient(B, S)
+    let f = quotMap[A, B](R, S, fst(e), h)
+    let g = quotMap[B, A](S, R, fst(snd(snd(e))), k)
+    let l = quotExt[A, P](R, quotientSet(A, R), fn t => g(f(t)), fn t => t,
+        fn x => path i => classOf(A, R, inverseLeft(fst(e), snd(e), x, i)))
+    let r = quotExt[B, Q](S, quotientSet(B, S), fn t => f(g(t)), fn t => t,
+        fn x => path i => classOf(B, S, snd(snd(snd(e)))(x, i)))
+    equiv[P, Q](f, g, fn t => path i => l(i, t), fn t => path i => r(i, t))
 }

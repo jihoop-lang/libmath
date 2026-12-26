@@ -1,0 +1,92 @@
+import "../algebra/conjugacy.jhp" { ConjugateHom, HomClasses }
+import "../algebra/group.jhp" { Group }
+import "../foundations/constant.jhp" { factorConstant }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../foundations/quotient.jhp" { classOf, quotExt, quotRec, quotientSet, relate }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/truncation.jhp" { truncRec }
+import "conjugation.jhp" { conjugateFamilies, conjugateMarks }
+import "fundamental.jhp" { Pi1, fundamentalGroup }
+import "monodromy.jhp" { BasedConnected, LoopRepresentation, monodromy, torsorFiber }
+import "representation.jhp" { familyFromRep, familyMonodromy, markedFromRep, monodromyFamily }
+import "torsor.jhp" { K1, torsorInhabited }
+
+// Once the mark is forgotten, only the simultaneous conjugacy class
+// of a representation is intrinsic.
+pub def FreeClasses[X: Type, A: Type](a: X, G: Group(A)) -> Type {
+    HomClasses[Pi1(X, a), A](fundamentalGroup(X, a), G)
+}
+
+pub def freeClass[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G)) -> FreeClasses(a, G) {
+    classOf(LoopRepresentation(X, a, A, G), ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G), h)
+}
+
+pub theorem freeClassesSet[X: Type, A: Type](a: X, G: Group(A)) -> IsSet(FreeClasses(a, G)) {
+    quotientSet(LoopRepresentation(X, a, A, G), ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G))
+}
+
+def readClass[X: Type, A: Type](a: X, G: Group(A), F: X -> K1(A, G))
+    -> Sigma(q: FreeClasses(a, G), (u: torsorFiber(G, F, a)) ->
+        Path(FreeClasses(a, G), q, freeClass(a, G, monodromy(a, G, (F, u))))) {
+    let L = LoopRepresentation(X, a, A, G)
+    let R = ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G)
+    let m = fn (u: torsorFiber(G, F, a)) => monodromy(a, G, (F, u))
+    factorConstant[torsorFiber(G, F, a), FreeClasses(a, G)](fn u => freeClass(a, G, m(u)), freeClassesSet(a, G),
+        fn u => fn v => relate(L, R, m(u), m(v), conjugateMarks(a, G, F, v, u)), torsorInhabited(G, F(a)))
+}
+
+pub def unpointed[X: Type, A: Type](a: X, G: Group(A), F: X -> K1(A, G)) -> FreeClasses(a, G) {
+    fst(readClass(a, G, F))
+}
+
+pub opaque unpointedMark[X: Type, A: Type](a: X, G: Group(A), F: X -> K1(A, G), u: torsorFiber(G, F, a))
+    -> Path(FreeClasses(a, G), unpointed(a, G, F), freeClass(a, G, monodromy(a, G, (F, u)))) {
+    snd(readClass(a, G, F))(u)
+}
+
+pub opaque unpointedRep[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G)) -> Path(FreeClasses(a, G),
+        unpointed(a, G, familyFromRep(a, G, c, h)), freeClass(a, G, h)) {
+    let M = markedFromRep(a, G, c, h)
+    concat(unpointedMark(a, G, fst(M), snd(M)), freeClass(a, G, h),
+        path i => freeClass(a, G, monodromyFamily(a, G, c, h, i)))
+}
+
+// A set-valued invariant of unmarked families descends to the
+// quotient. Conjugate representations reconstruct equal families.
+pub def descendFamily.{u}[X: Type, A: Type, B: Type.{u}](a: X, G: Group(A), c: BasedConnected(X, a),
+    s: IsSet(B), f: (X -> K1(A, G)) -> B) -> FreeClasses(a, G) -> B {
+    let L = LoopRepresentation(X, a, A, G)
+    let R = ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G)
+    quotRec.{u}[L, B](R, s, fn h => f(familyFromRep(a, G, c, h)),
+        fn h => fn g => fn r => path i => f(conjugateFamilies(a, G, c, h, g, r, i)))
+}
+
+opaque descendRead.{u}[X: Type, A: Type, B: Type.{u}](a: X, G: Group(A), c: BasedConnected(X, a),
+    s: IsSet(B), g: FreeClasses(a, G) -> B) -> Path(FreeClasses(a, G) -> B,
+        descendFamily.{u}[X, A, B](a, G, c, s, fn F => g(unpointed(a, G, F))), g) {
+    let L = LoopRepresentation(X, a, A, G)
+    let R = ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G)
+    quotExt.{u}[L, B](R, s, descendFamily.{u}[X, A, B](a, G, c, s, fn F => g(unpointed(a, G, F))), g,
+        fn h => path i => g(unpointedRep(a, G, c, h, i)))
+}
+
+opaque readDescend.{u}[X: Type, A: Type, B: Type.{u}](a: X, G: Group(A), c: BasedConnected(X, a),
+    s: IsSet(B), f: (X -> K1(A, G)) -> B, F: X -> K1(A, G))
+    -> Path(B, descendFamily.{u}[X, A, B](a, G, c, s, f, unpointed(a, G, F)), f(F)) {
+    let g = descendFamily.{u}[X, A, B](a, G, c, s, f)
+    let t = g(unpointed(a, G, F))
+    truncRec.{u}[torsorFiber(G, F, a), Path(B, t, f(F))](fn v =>
+        concat(path i => g(unpointedMark(a, G, F, v, i)), f(F),
+            path i => f(fst(familyMonodromy(a, G, c, (F, v), i)))),
+        s(t, f(F)), torsorInhabited(G, F(a)))
+}
+
+// Thus FreeClasses(a, G) is a small set truncation of the large
+// mapping space X -> K1(A, G), tested against sets in any universe.
+pub def unpointedUniversal.{u}[X: Type, A: Type, B: Type.{u}](a: X, G: Group(A), c: BasedConnected(X, a),
+    s: IsSet(B)) -> Equiv(FreeClasses(a, G) -> B, (X -> K1(A, G)) -> B) {
+    equiv.{u, max(1, u)}[FreeClasses(a, G) -> B, (X -> K1(A, G)) -> B](fn g => fn F => g(unpointed(a, G, F)),
+        descendFamily.{u}[X, A, B](a, G, c, s), descendRead.{u}[X, A, B](a, G, c, s),
+        fn f => path i => fn F => readDescend.{u}[X, A, B](a, G, c, s, f, F, i))
+}

@@ -60,6 +60,13 @@ theorem large(X: SetObject.{1}, Y: SetObject.{1}) -> IsSet(Path(SetObject.{1}, X
 }
 ```
 
+집합으로 가는 [약한 상수 함수](../../foundations/constant.jhp)는
+정의역의 원소가 존재한다는 사실만으로도 값을 구할 수 있습니다.
+`factorConstant`는 공통값과 모든 대표원에서 이 값이 나온다는 증명을
+돌려줍니다. [표시 없는 모노드로미](classifying.md#표시를-잊으면)도
+이 방법으로 원점을 선택하지 않고 올의 원소가 존재한다는 사실을
+사용합니다.
+
 ## 재귀 경로 필드
 
 생성자는 앞에 나온 직접 재귀 필드 사이의 경로를 받을 수 있습니다. 다음 예제에서는
@@ -150,6 +157,10 @@ theorem samePoints(A: Type, a: A)
 귀납 규칙과 두 동치에 대한 독립 검증은
 [Cubical Agda의 정의](https://agda.github.io/cubical/Cubical.HITs.SetQuotients.Base.html)와
 [CheckQuotient.agda](../../tests/CheckQuotient.agda)를 참고하세요.
+
+`quotMapEquiv`는 양방향 사상이 관계를 보존하는 동치를 몫 사이의
+동치로 올립니다. 집합 위의 관계가 동등성을 함의하면 `quotientTrivial`로
+원래 집합을 복원합니다. 관계의 증거가 유일할 필요는 없습니다.
 
 ## 몫군
 

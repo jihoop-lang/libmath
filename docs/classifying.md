@@ -90,6 +90,48 @@ identifies pointed maps from the presentation complex of G into K(H, 1)
 with homomorphisms G → H. See the [public client](../tests/monodromy.jhp)
 for both inverse laws and naturality.
 
+## Forgetting the mark
+
+For an unpointed map X → K(G, 1) there is no preferred origin in the
+fiber at a. If d takes one mark u to another v, their monodromies satisfy
+
+```text
+h_v(z) · d = d · h_u(z)
+```
+
+The **same** d works for every loop class z. The
+[change of mark proof](../topology/conjugation.jhp) also runs in reverse.
+A simultaneous conjugator of two representations gives a path between
+their reconstructed families after forgetting the marks.
+
+[`FreeClasses(a, G)`](../topology/unpointed.jhp) quotients representations
+by this relation. For connected X, `unpointedUniversal` proves that this
+small set is a set truncation of the large mapping space X → K(G, 1).
+For every set B in any universe, precomposing with `unpointed` gives an
+equivalence between functions out of this quotient and functions from
+the mapping space to B.
+
+On the [circle](../topology/freeclasses.jhp), the resulting classes
+are conjugacy classes of elements of G. In the free group, ab and ba
+are distinct, but (ab)a = a(ba) witnesses conjugacy.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+def ab : Word { mulWord(generatorA, generatorB) }
+def ba : Word { mulWord(generatorB, generatorA) }
+
+theorem different : Path(Word, ab, ba) -> Empty {
+    verdictFalse(decideWord(ab, ba), refl)
+}
+
+def rotation : Conjugate(freeGroup, ab, ba) { (generatorA, refl) }
+
+theorem classifyTurns(A: Type, G: Group(A)) -> Equiv(FreeClasses(base, G), ConjugacyClasses(G)) {
+    circleFreeClasses(G)
+}
+```
+
 ## First cohomology
 
 For a small abelian group A, [`H1(a, c, D)`](../topology/h1.jhp) models
@@ -116,7 +158,7 @@ theorem reverse : Path(Int, fst(step)(loopClass(Circle, base, sym(loop))), Below
     refl
 }
 
-theorem periods : Path(Prod(Int, Int),
+theorem torusPeriods : Path(Prod(Int, Int),
     fst(fst(torusH1Iso(integerAbelian)))(extendSquare(integerAbelian,
         eightHom(integerGroup, intOne, Below(zero)))), (intOne, Below(zero))) {
     refl
@@ -140,3 +182,11 @@ For the [map attaching a square](eight.md), `attachH1Iso` proves that the
 pullback itself is an isomorphism. The square makes the two generators
 commute, a relation their images in A already satisfy. The inverse
 `extendSquare` computes the two signed periods in the example.
+
+For abelian A, conjugation fixes every character. The equivalence
+[`ordinaryH1`](../topology/ordinaryh1.jhp) identifies the set of unpointed
+classes with H¹. Thus the same group also computes ordinary first
+cohomology for connected X. `periods` reads an unmarked family and
+`periodsMark` agrees with every choice of mark. The [client](../tests/unpointed.jhp)
+checks these laws and the change from marked to free classes in the
+example above.

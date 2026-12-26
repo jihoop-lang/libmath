@@ -61,6 +61,12 @@ theorem large(X: SetObject.{1}, Y: SetObject.{1}) -> IsSet(Path(SetObject.{1}, X
 }
 ```
 
+A [weakly constant function](../foundations/constant.jhp) to a set can
+also be evaluated on a mere inhabitant of its domain. `factorConstant`
+returns the common value and a proof that it agrees with every
+representative. This is how [unpointed monodromy](classifying.md#forgetting-the-mark)
+uses a merely inhabited fiber without choosing an origin.
+
 ## Recursive path fields
 
 A constructor can take paths between its earlier direct recursive
@@ -158,6 +164,11 @@ theorem samePoints(A: Type, a: A)
 See the [Cubical Agda definition](https://agda.github.io/cubical/Cubical.HITs.SetQuotients.Base.html)
 and [CheckQuotient.agda](../tests/CheckQuotient.agda) for an independent
 check of the induction rules and the two equivalences.
+
+`quotMapEquiv` lifts an equivalence of carriers when both maps respect
+the relations. If a relation on a set already implies equality,
+`quotientTrivial` recovers the original set. The latter needs no
+uniqueness of relation witnesses.
 
 ## Quotient groups
 

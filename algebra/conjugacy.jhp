@@ -1,0 +1,53 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/quotient.jhp" { Quotient, quotMapEquiv, quotientTrivial }
+import "group.jhp" { AbelianGroup, Group, cancelRight, groupSet, mul }
+import "grouphom.jhp" { GroupHom, groupHomSet, homExt }
+import "hom.jhp" { GroupIso, precomposeGroupIso }
+
+// x and y are conjugate when x.d = d.y for some d. Conjugating
+// homomorphisms requires a single d that works on every input.
+pub def Conjugate[A: Type](G: Group(A), x: A, y: A) -> Type {
+    Sigma(d: A, Path(A, mul(G, x, d), mul(G, d, y)))
+}
+
+pub def ConjugateHom[A: Type, B: Type](G: Group(A), H: Group(B),
+    f: GroupHom(A, B, G, H), g: GroupHom(A, B, G, H)) -> Type {
+    Sigma(d: B, (x: A) -> Path(B, mul(H, fst(f)(x), d), mul(H, d, fst(g)(x))))
+}
+
+pub def ConjugacyClasses[A: Type](G: Group(A)) -> Type { Quotient(A, Conjugate(G)) }
+
+pub def HomClasses[A: Type, B: Type](G: Group(A), H: Group(B)) -> Type {
+    Quotient(GroupHom(A, B, G, H), ConjugateHom[A, B](G, H))
+}
+
+pub opaque conjugateEqual[A: Type](D: AbelianGroup(A), x: A, y: A, r: Conjugate(fst(D), x, y))
+    -> Path(A, x, y) {
+    let d = fst(r)
+    cancelRight(fst(D), d, x, y, concat(snd(r), mul(fst(D), y, d), snd(D)(d, y)))
+}
+
+pub opaque conjugateHomEqual[A: Type, B: Type](G: Group(A), D: AbelianGroup(B),
+    f: GroupHom(A, B, G, fst(D)), g: GroupHom(A, B, G, fst(D)), r: ConjugateHom[A, B](G, fst(D), f, g))
+    -> Path(GroupHom(A, B, G, fst(D)), f, g) {
+    homExt[A, B](G, fst(D), f, g, fn x => conjugateEqual(D, fst(f)(x), fst(g)(x), (fst(r), snd(r)(x))))
+}
+
+pub def abelianHomClasses[A: Type, B: Type](G: Group(A), D: AbelianGroup(B))
+    -> Equiv(HomClasses[A, B](G, fst(D)), GroupHom(A, B, G, fst(D))) {
+    quotientTrivial[GroupHom(A, B, G, fst(D))](ConjugateHom[A, B](G, fst(D)),
+        groupHomSet[A, B](G, fst(D)), conjugateHomEqual[A, B](G, D))
+}
+
+pub def abelianConjugacy[A: Type](D: AbelianGroup(A)) -> Equiv(ConjugacyClasses(fst(D)), A) {
+    quotientTrivial[A](Conjugate(fst(D)), groupSet(fst(D)), conjugateEqual(D))
+}
+
+// Both precomposition maps preserve the same conjugator.
+pub def homClassesPreIso[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), K: Group(C),
+    e: GroupIso(A, B, G, H)) -> Equiv(HomClasses[B, C](H, K), HomClasses[A, C](G, K)) {
+    quotMapEquiv[GroupHom(B, C, H, K), GroupHom(A, C, G, K)](
+        ConjugateHom[B, C](H, K), ConjugateHom[A, C](G, K), precomposeGroupIso[A, B, C](G, H, K, e),
+        fn f => fn g => fn r => (fst(r), fn x => snd(r)(fst(fst(e))(x))),
+        fn f => fn g => fn r => (fst(r), fn x => snd(r)(fst(fst(snd(e)))(x))))
+}

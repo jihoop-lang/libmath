@@ -1,0 +1,27 @@
+import "cubical.jhp" { concat, sym }
+import "proposition.jhp" { IsProp }
+import "sets.jhp" { IsSet, subtypePath }
+import "truncation.jhp" { Trunc, truncRec }
+
+pub def WeaklyConstant.{u, v}(A: Type.{u}, B: Type.{v}, f: A -> B) -> Type.{max(u, v)} {
+    (x: A) -> (y: A) -> Path(B, f(x), f(y))
+}
+
+// For a merely inhabited domain, a common value is unique. Include
+// the comparison paths in the subtype so they survive truncation.
+opaque valueProp.{v}[A: Type, B: Type.{v}](f: A -> B, s: IsSet(B), t: Trunc(A))
+    -> IsProp(Sigma(b: B, (x: A) -> Path(B, b, f(x)))) {
+    let P = fn (b: B) => (x: A) -> Path(B, b, f(x))
+    let h: (b: B) -> IsProp(P(b)) = fn b => fn p => fn q =>
+        path i => fn x => s(b, f(x), p(x), q(x), i)
+    fn p => fn q => subtypePath.{v, v}[B](P, h, p, q, truncRec.{v}[A, Path(B, fst(p), fst(q))](
+        fn x => concat(snd(p)(x), fst(q), sym(snd(q)(x))), s(fst(p), fst(q)), t))
+}
+
+// A weakly constant function to a set factors through propositional
+// truncation, with a definitional computation on each representative.
+pub def factorConstant.{v}[A: Type, B: Type.{v}](f: A -> B, s: IsSet(B),
+    c: WeaklyConstant.{0, v}(A, B, f), t: Trunc(A)) -> Sigma(b: B, (x: A) -> Path(B, b, f(x))) {
+    truncRec.{v}[A, Sigma(b: B, (x: A) -> Path(B, b, f(x)))](
+        fn x => (f(x), c(x)), valueProp.{v}[A, B](f, s, t), t)
+}
