@@ -1,65 +1,44 @@
-import "../algebra/f2.jhp" { xor2, xorComm }
-import "../algebra/integerring.jhp" { integerRing, mulInt, mulIntComm }
+import "../algebra/f2.jhp" { xor2 }
+import "../algebra/integerring.jhp" { integerRing }
 import "../algebra/intgroup.jhp" { negInt }
-import "../algebra/intpower.jhp" { intOne }
 import "../algebra/intunits.jhp" {
-    absInt, decideIntegerUnit, intNegative, integerUnitCriterion, integerUnitSign, signedOne, signedOneMul, signedOneNegative
+    absInt, intNegative, integerUnitCriterion, integerUnitSign, signedOne, signedOneNegative
 }
-import "../algebra/localring.jhp" { IsUnit, unitProp }
+import "../algebra/localring.jhp" { IsUnit }
 import "../data/integer.jhp" { Int }
 import "../data/nat.jhp" { Nat, suc, zero }
 import "../foundations/cubical.jhp" { concat, concat3, equiv, idEquiv, sym }
-import "../foundations/decidable.jhp" { Decidable, mapDecision }
+import "../foundations/decidable.jhp" { Decidable }
 import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
-import "../foundations/reindex.jhp" { isBiInvProp }
 import "../foundations/sets.jhp" { boolSet }
 import "../foundations/settrunc.jhp" { SetTrunc, setTruncClasses }
-import "../foundations/truncation.jhp" { Trunc, truncMap, truncRec }
+import "../foundations/truncation.jhp" { Trunc, truncMap }
 import "../foundations/univalence.jhp" { equivExt }
+import "degree.jhp" { DegreeLaws, decideAtDegree, degreeBiInv, degreeSignCompose, degreeUnit, degreeUnitEquiv }
 import "hopf.jhp" { degreeSurface, sphereDegree }
 import "pi2.jhp" { degreeReverse }
 import "sphere.jhp" { Sphere, pole, sphereInd, sphereRec, surface }
 import "sphereaction.jhp" { sphereMapDegreeCompose }
 import "spheremaps.jhp" {
-    sameMapDegree, sphereDegreeMap, sphereDegreeMapBeta, sphereMapDegree, sphereMapDegreeId, sphereMapDegreeSquare
+    sameMapDegree, sphereMapClasses, sphereMapDegree, sphereMapDegreeId, sphereMapDegreeSquare
 }
 
-// The inverse of a sphere equivalence has the inverse degree.
+pub def sphereDegreeLaws : DegreeLaws[Sphere](sphereMapClasses) {
+    (sphereMapDegreeId, sphereMapDegreeCompose)
+}
+
 pub def sphereDegreeUnit(f: Sphere -> Sphere, h: BiInv(Sphere, Sphere, f))
     -> IsUnit(integerRing, sphereMapDegree(f)) {
-    let g = fst(snd(h))
-    let r = snd(snd(h));
-    (sphereMapDegree(g), concat3(sym(sphereMapDegreeCompose(f, g)), sphereMapDegree(fn x => x),
-        path i => sphereMapDegree(fn x => r(x, i)), intOne, sphereMapDegreeId))
+    degreeUnit[Sphere](sphereMapClasses, sphereDegreeLaws, f, h)
 }
 
-// A unit degree supplies a candidate inverse. The two composites
-// merely agree with the identity, but bi-invertibility is a proposition.
-pub opaque unitSphereDegree(f: Sphere -> Sphere, u: IsUnit(integerRing, sphereMapDegree(f)))
+pub def unitSphereDegree(f: Sphere -> Sphere, u: IsUnit(integerRing, sphereMapDegree(f)))
     -> BiInv(Sphere, Sphere, f) {
-    let d = sphereMapDegree(f)
-    let g = sphereDegreeMap(fst(u))
-    let e = sphereMapDegree(g)
-    let r = concat(path i => mulInt(d, sphereDegreeMapBeta(fst(u), i)), intOne, snd(u))
-    let l = concat(mulIntComm(e, d), intOne, r)
-    let id = fn (x: Sphere) => x
-    let p = fst(sameMapDegree(fn x => g(f(x)), id))(concat3(sphereMapDegreeCompose(g, f),
-        intOne, l, sphereMapDegree(id), sym(sphereMapDegreeId)))
-    let q = fst(sameMapDegree(fn x => f(g(x)), id))(concat3(sphereMapDegreeCompose(f, g),
-        intOne, r, sphereMapDegree(id), sym(sphereMapDegreeId)))
-    let P = BiInv(Sphere, Sphere, f)
-    let s = isBiInvProp[Sphere, Sphere](f)
-    truncRec[Path(Sphere -> Sphere, fn x => g(f(x)), id), P](fn a =>
-        truncRec[Path(Sphere -> Sphere, fn x => f(g(x)), id), P](fn b =>
-            ((g, fn x => path i => a(i, x)), (g, fn x => path i => b(i, x))), s, q), s, p)
+    degreeBiInv[Sphere](sphereMapClasses, sphereDegreeLaws, f, u)
 }
 
 pub def sphereUnitEquiv(f: Sphere -> Sphere) -> Equiv(BiInv(Sphere, Sphere, f), IsUnit(integerRing, sphereMapDegree(f))) {
-    let get = sphereDegreeUnit(f)
-    let put = unitSphereDegree(f)
-    equiv[BiInv(Sphere, Sphere, f), IsUnit(integerRing, sphereMapDegree(f))](get, put,
-        fn h => isBiInvProp[Sphere, Sphere](f, put(get(h)), h),
-        fn u => unitProp(integerRing, sphereMapDegree(f), get(put(u)), u))
+    degreeUnitEquiv[Sphere](sphereMapClasses, sphereDegreeLaws, f)
 }
 
 pub def sphereEquivalenceCriterion(f: Sphere -> Sphere)
@@ -121,23 +100,14 @@ pub def sphereOrientations : Equiv(SetTrunc(Equiv(Sphere, Sphere)), Bool) {
 
 pub theorem reversesSphereCompose(e: Equiv(Sphere, Sphere), f: Equiv(Sphere, Sphere))
     -> Path(Bool, reversesSphere(composeEquiv(e, f)), xor2(reversesSphere(e), reversesSphere(f))) {
-    let a = reversesSphere(e)
-    let b = reversesSphere(f)
-    let p = concat3(sphereMapDegreeCompose(fst(f), fst(e)), mulInt(signedOne(b), signedOne(a)),
-        path i => mulInt(sphereDegreeSign(f, i), sphereDegreeSign(e, i)), signedOne(xor2(b, a)), signedOneMul(b, a))
-    concat3(path i => intNegative(p(i)), xor2(b, a), signedOneNegative(xor2(b, a)), xor2(a, b), xorComm(b, a))
+    degreeSignCompose[Sphere](sphereMapClasses, sphereDegreeLaws, e, f)
 }
 
 pub def decideSphereEquivalence(f: Sphere -> Sphere) -> Decidable(BiInv(Sphere, Sphere, f)) {
-    mapDecision[IsUnit(integerRing, sphereMapDegree(f)), BiInv(Sphere, Sphere, f)](
-        unitSphereDegree(f), sphereDegreeUnit(f), decideIntegerUnit(sphereMapDegree(f)))
+    decideAtDegree[Sphere](sphereMapClasses, sphereDegreeLaws, f, sphereMapDegree(f), refl)
 }
 
-// An explicit degree lets the numerical part of the test reduce
-// independently of the proof used to compute that degree.
 pub def decideSphereAtDegree(f: Sphere -> Sphere, n: Int, p: Path(Int, sphereMapDegree(f), n))
     -> Decidable(BiInv(Sphere, Sphere, f)) {
-    mapDecision[IsUnit(integerRing, n), BiInv(Sphere, Sphere, f)](
-        fn u => unitSphereDegree(f, transport(path i => IsUnit(integerRing, p(~i)), u)),
-        fn h => transport(path i => IsUnit(integerRing, p(i)), sphereDegreeUnit(f, h)), decideIntegerUnit(n))
+    decideAtDegree[Sphere](sphereMapClasses, sphereDegreeLaws, f, n, p)
 }

@@ -52,6 +52,50 @@ theorem higher(X: Type, s: IsSet(X), n: Nat)
 순열들을 복원합니다. [2차원 구면](delooping.md#우주-안의-루프)에서는
 이 성분들이 두 방향에 대응합니다.
 
+## 원 위의 위치와 차수
+
+사상 S¹ → S¹은 기점을 어떤 점 x로 보내고 생성 루프를 x에서의 루프로
+보냅니다. [원을 회전](../../topology/circlemaps.jhp)해 x에서의 루프와
+기점에서의 루프를 동일시합니다. 이렇게 얻은 루프의 감김수를 읽으면
+동치 (S¹ → S¹) ≃ S¹ × ℤ를 얻습니다. 연결 성분을 취하면 차수만 남습니다.
+[사상을 합성하면](../../topology/circledegree.jhp) 두 차수가 곱해집니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem maps : Equiv(Circle -> Circle, Prod(Circle, Int)) { circleMaps }
+
+theorem composition(f: Circle -> Circle, g: Circle -> Circle)
+    -> Path(Int, circleMapDegree(fn x => f(g(x))), mulInt(circleMapDegree(f), circleMapDegree(g))) {
+    circleMapDegreeCompose(f, g)
+}
+
+theorem invertible(f: Circle -> Circle)
+    -> Equiv(BiInv(Circle, Circle, f), Path(Nat, absInt(circleMapDegree(f)), suc(zero))) {
+    circleEquivalenceCriterion(f)
+}
+
+theorem loops : Equiv(Path(Type, Circle, Circle), Prod(Circle, Bool)) { circleUniverseLoops }
+
+theorem components : GroupIso(UniversePi1(Circle), Bool, universeGroup(Circle), fst(f2Add)) {
+    circleAutIso
+}
+```
+
+원과 2차원 구면은 [같은 차수 논증](../../topology/degree.jhp)을 공유합니다.
+정수 불변량이 자기 사상을 호모토피의 단순 존재에 따라 분류하고 항등 사상과
+합성에 대한 법칙을 만족한다고 합시다. 차수가 가역원이면 역함수를 포함하는
+연결 성분을 얻습니다. 양쪽 역함수를 갖는다는 조건은 명제이므로 대표가
+단순히 존재한다는 것만으로 충분합니다.
+
+차수를 ±1로 제한하면 [자기 동치의 공간](../../topology/circleorientation.jhp)
+S¹ × Bool을 얻습니다. 점 좌표는 운반이 기점을 어디로 보내는지 기록하고,
+`true`는 방향의 반전을 뜻합니다. [`circleLoopExt`](../../topology/circleaut.jhp)는
+두 좌표의 경로에서 우주 루프 사이의 경로를 복원합니다. `circleLoopUniversal`은
+집합에 값을 갖는 관찰에는 부호만으로 충분하다는 것을 보입니다.
+[테스트](../../tests/circleaut.jhp)에서는 양수, 0, 음수 차수를 비교하고
+두 번의 반사를 합성합니다.
+
 ## 원 위의 타입족
 
 표지가 있는 원 위의 타입족은 `base`에서의 섬유를 X와 동일시하는 경로를

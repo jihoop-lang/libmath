@@ -1,0 +1,79 @@
+import "../data/integer.jhp" { Int }
+import "../data/intset.jhp" { intSet }
+import "../foundations/cubical.jhp" { concat, idEquiv }
+import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reflection.jhp" { classPath, connectedFactor }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/settrunc.jhp" { SetTrunc }
+import "../foundations/truncation.jhp" { Trunc }
+import "circle.jhp" { Circle, base, circleRec, loop }
+import "circleuniversal.jhp" { freeLoops }
+import "connected.jhp" { circleConnected }
+import "hopf.jhp" { rotations }
+import "winding.jhp" { Loops, circleLoops, encodeDecode, turns, winding }
+
+// Extend the loop of rotations to the whole circle. This gives a
+// preferred way to compare the loops at any point with those at base.
+pub def rotateBy : Circle -> Equiv(Circle, Circle) {
+    circleRec(idEquiv(Circle), rotations)
+}
+
+pub theorem rotateBase(x: Circle) -> Path(Circle, fst(rotateBy(x))(base), x) {
+    match x { base => refl, loop(_) => refl }
+}
+
+pub def rotateLoops(x: Circle) -> Equiv(Loops, Path(Circle, x, x)) {
+    transport(path i => Equiv(Loops, Path(Circle, rotateBase(x, i), rotateBase(x, i))),
+        pathEquiv(rotateBy(x), base, base))
+}
+
+pub theorem rotateLoopsBeta(p: Loops) -> Path(Loops, fst(rotateLoops(base))(p), p) {
+    path i => fst(transp(refl(Equiv(Loops, Loops)), i, pathEquiv(idEquiv(Circle), base, base)))(p)
+}
+
+pub def windingAt(x: Circle) -> Equiv(Path(Circle, x, x), Int) {
+    let L = Path(Circle, x, x)
+    composeEquiv[L, Loops, Int](reverseEquiv[Loops, L](rotateLoops(x)), circleLoops)
+}
+
+pub opaque windingAtBase(p: Loops) -> Path(Int, fst(windingAt(base))(p), winding(p)) {
+    let e = rotateLoops(base)
+    let g = fst(snd(snd(e)))
+    concat(path i => winding(g(rotateLoopsBeta(p, ~i))), winding(p), path i => winding(inverseLeft(fst(e), snd(e), p, i)))
+}
+
+// A self-map is its base value and an integer. The base value varies
+// over the circle, so it still records the loops of the mapping space.
+pub def circleMaps : Equiv(Circle -> Circle, Prod(Circle, Int)) {
+    let P = fn (x: Circle) => Path(Circle, x, x)
+    let U = Sigma(x: Circle, P(x))
+    composeEquiv[Circle -> Circle, U, Prod(Circle, Int)](
+        reverseEquiv[U, Circle -> Circle](freeLoops(Circle)),
+        fiberwiseSigma[Circle](P, fn x => Int, windingAt))
+}
+
+pub def circleMapDegree(f: Circle -> Circle) -> Int { snd(fst(circleMaps)(f)) }
+
+pub def circleDegreeMap(n: Int) -> Circle -> Circle { circleRec(base, turns(n)) }
+
+pub theorem circleDegreeMapBeta(n: Int) -> Path(Int, circleMapDegree(circleDegreeMap(n)), n) {
+    concat(windingAtBase(turns(n)), n, encodeDecode(n))
+}
+
+// Only the position of the image of base needs a mere path.
+pub def circleMapClasses : Equiv(SetTrunc(Circle -> Circle), Int) {
+    connectedFactor[Circle -> Circle, Circle, Int](circleMaps, base, circleConnected, intSet)
+}
+
+pub def sameCircleDegree(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(Path(Int, circleMapDegree(f), circleMapDegree(g)), Trunc(Path(Circle -> Circle, f, g))) {
+    classPath[Circle -> Circle, Int](circleMapClasses, f, g)
+}
+
+pub opaque circleMapNormal(f: Circle -> Circle)
+    -> Trunc(Path(Circle -> Circle, circleDegreeMap(circleMapDegree(f)), f)) {
+    let n = circleMapDegree(f)
+    fst(sameCircleDegree(circleDegreeMap(n), f))(circleDegreeMapBeta(n))
+}

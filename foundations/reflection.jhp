@@ -1,6 +1,12 @@
 import "component.jhp" { Mere, mereProp, mereSmall }
-import "cubical.jhp" { concat3, equiv, sym }
+import "cubical.jhp" { concat, concat3, equiv, sym }
+import "effective.jhp" { setTruncPath }
+import "equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "pathequiv.jhp" { pathEquiv }
+import "product.jhp" { Prod }
 import "sets.jhp" { IsSet }
+import "settrunc.jhp" { SetTrunc, inc0, setTruncClasses }
+import "truncation.jhp" { Trunc, truncMap }
 
 // A class map back to a small set need only recover a representative
 // up to mere equality. All small set-valued invariants then factor
@@ -25,4 +31,30 @@ pub def componentEquality.{u}[X: Type.{u}, A: Type](read: X -> A, rep: A -> X,
             k(concat3(sym(p), rep(read(y)), path i => rep(e(i)), y, q))))
     let g = fn (t: V) => mereSmall[Path(X, x, y), U](t, s(read(x), read(y)), fn p => path i => read(p(i)))
     equiv[U, V](f, g, fn e => s(read(x), read(y), g(f(e)), e), fn t => mereProp(Path(X, x, y), f(g(t)), t))
+}
+
+// A small set-truncation equivalence identifies equality in the model
+// with mere equality of two representatives in the original type.
+pub def classPath.{v}[X: Type, A: Type.{v}](e: Equiv(SetTrunc(X), A), x: X, y: X)
+    -> Equiv(Path(A, fst(e)(inc0(X, x)), fst(e)(inc0(X, y))), Trunc(Path(X, x, y))) {
+    let P = Path(SetTrunc(X), inc0(X, x), inc0(X, y))
+    let Q = Path(A, fst(e)(inc0(X, x)), fst(e)(inc0(X, y)))
+    composeEquiv[Q, P, Trunc(Path(X, x, y))](
+        reverseEquiv[P, Q](pathEquiv(e, inc0(X, x), inc0(X, y))), setTruncPath(X, x, y))
+}
+
+// A connected factor disappears when passing to components. Keep the
+// projection to A as the actual classification function.
+pub def connectedFactor[X: Type, Y: Type, A: Type](e: Equiv(X, Prod(Y, A)), b: Y,
+    c: (y: Y) -> Trunc(Path(Y, b, y)), s: IsSet(A)) -> Equiv(SetTrunc(X), A) {
+    let f = fst(e)
+    let g = fst(snd(snd(e)))
+    let h = snd(snd(snd(e)))
+    let read = fn (x: X) => snd(f(x))
+    let rep = fn (a: A) => g((b, a))
+    let beta = fn (a: A) => path i => snd(h((b, a), i))
+    let eta = fn (x: X) => truncMap[Path(Y, b, fst(f(x))), Path(X, rep(read(x)), x)](fn p =>
+        biInjective(f, snd(e), rep(read(x)), x, concat(h((b, read(x))), f(x), path i => (p(i), read(x)))),
+        c(fst(f(x))))
+    setTruncClasses[X, A](read, s, rep, beta, eta)
 }

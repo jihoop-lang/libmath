@@ -1,0 +1,58 @@
+import "../algebra/grouphom.jhp" { GroupHom, composeHom }
+import "../algebra/integerring.jhp" { mulInt }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intpower.jhp" { intOne, intPowerHom, intPowerOne, integerHomExt }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/intset.jhp" { intSet }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/truncation.jhp" { truncRec }
+import "circle.jhp" { Circle, base, circleRec, loop }
+import "circlemaps.jhp" { circleDegreeMap, circleMapDegree, circleMapNormal, windingAtBase }
+import "fundamental.jhp" { mapLoop, mapLoopConcat }
+import "loopgroup.jhp" { reflConcat }
+import "pi1.jhp" { circlePi1, circlePi1Iso, windingHom }
+import "winding.jhp" { Loops, encodeDecode, turns, winding }
+
+pub theorem circleMapDegreeId : Path(Int, circleMapDegree(fn x => x), intOne) {
+    windingAtBase(loop)
+}
+
+pub theorem circleMapDegreeConstant : Path(Int, circleMapDegree(fn x => base), intZero) {
+    windingAtBase(refl)
+}
+
+// Send the generator to p, then measure the image of n turns.
+// This homomorphism is determined by its value at one.
+pub opaque windingImage(p: Loops, n: Int)
+    -> Path(Int, winding(path i => circleRec(base, p, turns(n, i))), mulInt(winding(p), n)) {
+    let f = circleRec(base, p)
+    let h: GroupHom(Loops, Loops, circlePi1, circlePi1) = (mapLoop(f, base), mapLoopConcat(f, base))
+    let g = composeHom[Loops, Loops, Int](circlePi1, circlePi1, integerGroup, h, windingHom)
+    let k = composeHom[Int, Loops, Int](integerGroup, circlePi1, integerGroup, fst(snd(circlePi1Iso)), g)
+    let b = winding(p)
+    let q = concat(path i => fst(g)(reflConcat(loop, i)), mulInt(b, intOne), sym(intPowerOne(integerGroup, b)))
+    integerHomExt(integerGroup, k, intPowerHom(integerGroup, b), q, n)
+}
+
+pub theorem circleDegreeProduct(m: Int, n: Int)
+    -> Path(Int, circleMapDegree(fn t => circleDegreeMap(m, circleDegreeMap(n, t))), mulInt(m, n)) {
+    let p = path i => circleDegreeMap(m, turns(n, i))
+    concat3(windingAtBase(p), mulInt(winding(turns(m)), n), windingImage(turns(m), n),
+        mulInt(m, n), path i => mulInt(encodeDecode(m, i), n))
+}
+
+// Both maps can be replaced by their degree representatives when
+// proving a proposition. No preferred homotopies are required.
+pub opaque circleMapDegreeCompose(f: Circle -> Circle, g: Circle -> Circle)
+    -> Path(Int, circleMapDegree(fn t => f(g(t))), mulInt(circleMapDegree(f), circleMapDegree(g))) {
+    let m = circleMapDegree(f)
+    let n = circleMapDegree(g)
+    let P = Path(Circle -> Circle, circleDegreeMap(m), f)
+    let Q = Path(Circle -> Circle, circleDegreeMap(n), g)
+    let x = circleMapDegree(fn t => f(g(t)))
+    let y = mulInt(m, n)
+    let s = intSet(x, y)
+    truncRec[P, Path(Int, x, y)](fn p => truncRec[Q, Path(Int, x, y)](fn q =>
+        concat(path i => circleMapDegree(fn t => p(~i, q(~i, t))), y, circleDegreeProduct(m, n)), s, circleMapNormal(g)),
+        s, circleMapNormal(f))
+}

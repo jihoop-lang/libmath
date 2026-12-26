@@ -1,0 +1,92 @@
+import "../algebra/f2.jhp" { xor2, xorComm }
+import "../algebra/integerring.jhp" { integerRing, mulInt, mulIntComm }
+import "../algebra/intpower.jhp" { intOne }
+import "../algebra/intunits.jhp" { decideIntegerUnit, intNegative, integerUnitSign, signedOne, signedOneMul, signedOneNegative }
+import "../algebra/localring.jhp" { IsUnit, unitProp }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym }
+import "../foundations/decidable.jhp" { Decidable, mapDecision }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/reflection.jhp" { classPath }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/settrunc.jhp" { SetTrunc, inc0, inc0Onto }
+import "../foundations/truncation.jhp" { truncRec }
+
+// A complete integer invariant of self-maps is a degree when it
+// sends identity to one and composition to multiplication.
+pub def mapDegree[X: Type](e: Equiv(SetTrunc(X -> X), Int), f: X -> X) -> Int {
+    fst(e)(inc0(X -> X, f))
+}
+
+pub def DegreeLaws[X: Type](e: Equiv(SetTrunc(X -> X), Int)) -> Type {
+    Sigma(id: Path(Int, mapDegree[X](e, fn x => x), intOne), (f: X -> X) -> (g: X -> X) ->
+        Path(Int, mapDegree[X](e, fn x => f(g(x))), mulInt(mapDegree[X](e, f), mapDegree[X](e, g))))
+}
+
+pub def degreeUnit[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X, h: BiInv(X, X, f))
+    -> IsUnit(integerRing, mapDegree[X](e, f)) {
+    let deg = mapDegree[X](e)
+    let g = fst(snd(h))
+    let r = snd(snd(h));
+    (deg(g), concat3(sym(snd(d)(f, g)), deg(fn x => x), path i => deg(fn x => r(x, i)), intOne, fst(d)))
+}
+
+// The inverse degree gives a component of maps. Eliminate its
+// mere representative into bi-invertibility, a proposition. The
+// two composites are each merely homotopic to the identity.
+pub opaque degreeBiInv[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X,
+    u: IsUnit(integerRing, mapDegree[X](e, f))) -> BiInv(X, X, f) {
+    let T = X -> X
+    let P = BiInv(X, X, f)
+    let s = isBiInvProp[X, X](f)
+    let deg = mapDegree[X](e)
+    let id = fn (x: X) => x
+    let t = fst(snd(snd(e)))(fst(u))
+    let V = Sigma(g: T, Path(SetTrunc(T), inc0(T, g), t))
+    truncRec[V, P](fn v => {
+        let g = fst(v)
+        let b = concat(path i => fst(e)(snd(v)(i)), fst(u), snd(snd(snd(e)))(fst(u)))
+        let r = concat(path i => mulInt(deg(f), b(i)), intOne, snd(u))
+        let l = concat(mulIntComm(deg(g), deg(f)), intOne, r)
+        let p = fst(classPath[T, Int](e, fn x => g(f(x)), id))(
+            concat3(snd(d)(g, f), intOne, l, deg(id), sym(fst(d))))
+        let q = fst(classPath[T, Int](e, fn x => f(g(x)), id))(
+            concat3(snd(d)(f, g), intOne, r, deg(id), sym(fst(d))))
+        truncRec[Path(T, fn x => g(f(x)), id), P](fn a =>
+            truncRec[Path(T, fn x => f(g(x)), id), P](fn b =>
+                ((g, fn x => path i => a(i, x)), (g, fn x => path i => b(i, x))), s, q), s, p)
+    }, s, inc0Onto(T, t))
+}
+
+pub def degreeUnitEquiv[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X)
+    -> Equiv(BiInv(X, X, f), IsUnit(integerRing, mapDegree[X](e, f))) {
+    let get = degreeUnit[X](e, d, f)
+    let put = degreeBiInv[X](e, d, f)
+    equiv[BiInv(X, X, f), IsUnit(integerRing, mapDegree[X](e, f))](get, put,
+        fn h => isBiInvProp[X, X](f, put(get(h)), h),
+        fn u => unitProp(integerRing, mapDegree[X](e, f), get(put(u)), u))
+}
+
+pub def mapDegreeSign[X: Type](e: Equiv(SetTrunc(X -> X), Int), f: Equiv(X, X)) -> Bool {
+    intNegative(mapDegree[X](e, fst(f)))
+}
+
+pub theorem degreeSignCompose[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e),
+    f: Equiv(X, X), g: Equiv(X, X))
+    -> Path(Bool, mapDegreeSign[X](e, composeEquiv[X, X, X](f, g)), xor2(mapDegreeSign[X](e, f), mapDegreeSign[X](e, g))) {
+    let a = mapDegreeSign[X](e, f)
+    let b = mapDegreeSign[X](e, g)
+    let h = fn (z: Equiv(X, X)) => integerUnitSign(mapDegree[X](e, fst(z)), degreeUnit[X](e, d, fst(z), snd(z)))
+    let p = concat3(snd(d)(fst(g), fst(f)), mulInt(signedOne(b), signedOne(a)),
+        path i => mulInt(h(g, i), h(f, i)), signedOne(xor2(b, a)), signedOneMul(b, a))
+    concat3(path i => intNegative(p(i)), xor2(b, a), signedOneNegative(xor2(b, a)), xor2(a, b), xorComm(b, a))
+}
+
+// Supplying the measured degree lets the numerical decision reduce
+// independently of the proof that computed the degree.
+pub def decideAtDegree[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e),
+    f: X -> X, n: Int, p: Path(Int, mapDegree[X](e, f), n)) -> Decidable(BiInv(X, X, f)) {
+    mapDecision[IsUnit(integerRing, n), BiInv(X, X, f)](
+        fn u => degreeBiInv[X](e, d, f, transport(path i => IsUnit(integerRing, p(~i)), u)),
+        fn h => transport(path i => IsUnit(integerRing, p(i)), degreeUnit[X](e, d, f, h)), decideIntegerUnit(n))
+}

@@ -52,6 +52,51 @@ the components of its self-equivalences. `setUniverseIso` recovers
 permutations when X is a set. At the [2-sphere](delooping.md#loops-in-the-universe)
 the components give the two orientations.
 
+## Position and degree on the circle
+
+A map S¹ → S¹ takes the basepoint to some x and the generating loop to
+a loop at x. [Rotating the circle](../topology/circlemaps.jhp) identifies
+loops at x with loops at the basepoint. Reading their winding numbers
+gives the equivalence (S¹ → S¹) ≃ S¹ × ℤ. Passing to components keeps
+only the degree. [Degrees multiply](../topology/circledegree.jhp)
+under composition.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem maps : Equiv(Circle -> Circle, Prod(Circle, Int)) { circleMaps }
+
+theorem composition(f: Circle -> Circle, g: Circle -> Circle)
+    -> Path(Int, circleMapDegree(fn x => f(g(x))), mulInt(circleMapDegree(f), circleMapDegree(g))) {
+    circleMapDegreeCompose(f, g)
+}
+
+theorem invertible(f: Circle -> Circle)
+    -> Equiv(BiInv(Circle, Circle, f), Path(Nat, absInt(circleMapDegree(f)), suc(zero))) {
+    circleEquivalenceCriterion(f)
+}
+
+theorem loops : Equiv(Path(Type, Circle, Circle), Prod(Circle, Bool)) { circleUniverseLoops }
+
+theorem components : GroupIso(UniversePi1(Circle), Bool, universeGroup(Circle), fst(f2Add)) {
+    circleAutIso
+}
+```
+
+The circle and the 2-sphere share [the same degree argument](../topology/degree.jhp).
+When an integer invariant classifies self-maps up to mere homotopy and
+obeys the identity and composition laws, an invertible degree gives
+a component containing an inverse. Mere existence of a representative
+suffices because bi-invertibility is a proposition.
+
+Restricting the degree to ±1 gives the [space of self-equivalences](../topology/circleorientation.jhp)
+S¹ × Bool. The point coordinate records where transport sends the
+basepoint, and `true` means orientation reversal. [`circleLoopExt`](../topology/circleaut.jhp)
+recovers an equality of universe loops from paths in both coordinates.
+For observations in a set, `circleLoopUniversal` shows that the sign
+alone suffices. The [tests](../tests/circleaut.jhp) compare positive,
+zero and negative degrees and compose two reflections.
+
 ## Families on a circle
 
 A marked family on the circle comes with a path identifying its fiber at

@@ -1,0 +1,88 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/intunits.jhp" { intNegative, integerUnitSign, signedOne }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat, pathToEquiv, ua }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reflection.jhp" { connectedFactor }
+import "../foundations/sets.jhp" { IsSet, boolSet }
+import "../foundations/truncation.jhp" { truncRec }
+import "../foundations/univalence.jhp" { uaRight, univalence }
+import "circle.jhp" { Circle, base }
+import "circledegree.jhp" { circleMapDegreeId }
+import "circlemaps.jhp" { circleMapClasses, circleMapDegree, rotateBy }
+import "circleorientation.jhp" {
+    circleAutomorphisms, circleDegreeLaws, circleReflection, circleReflectionDegree, reversesCircle
+}
+import "connected.jhp" { circleConnected }
+import "degree.jhp" { degreeSignCompose, degreeUnit }
+import "universegroup.jhp" {
+    UniversePi1, pathToEquivConcat, universeClassRefl, universeGroup, universeGroupIso, universeInvariants
+}
+
+pub theorem circleDegreeSign(e: Equiv(Circle, Circle))
+    -> Path(Int, circleMapDegree(fst(e)), signedOne(reversesCircle(e))) {
+    integerUnitSign(circleMapDegree(fst(e)), degreeUnit[Circle](circleMapClasses, circleDegreeLaws, fst(e), snd(e)))
+}
+
+pub theorem reversesCircleCompose(e: Equiv(Circle, Circle), f: Equiv(Circle, Circle))
+    -> Path(Bool, reversesCircle(composeEquiv(e, f)), xor2(reversesCircle(e), reversesCircle(f))) {
+    degreeSignCompose[Circle](circleMapClasses, circleDegreeLaws, e, f)
+}
+
+pub theorem rotationSign(x: Circle) -> Path(Bool, reversesCircle(rotateBy(x)), false) {
+    let b = reversesCircle(rotateBy(x))
+    let a = path i => intNegative(circleMapDegreeId(i))
+    truncRec[Path(Circle, base, x), Path(Bool, b, false)](fn p =>
+        concat(path i => reversesCircle(rotateBy(p(~i))), false, a), boolSet(b, false), circleConnected(x))
+}
+
+// The first coordinate retains the image of base. Passing to the
+// components forgets that coordinate and leaves the sign.
+pub def circleUniverseLoops : Equiv(Path(Type, Circle, Circle), Prod(Circle, Bool)) {
+    composeEquiv[Path(Type, Circle, Circle), Equiv(Circle, Circle), Prod(Circle, Bool)](
+        univalence(Circle, Circle), circleAutomorphisms)
+}
+
+pub def circleOrientations : Equiv(UniversePi1(Circle), Bool) {
+    connectedFactor[Equiv(Circle, Circle), Circle, Bool](circleAutomorphisms, base, circleConnected, boolSet)
+}
+
+pub def circleAutIso : GroupIso(UniversePi1(Circle), Bool, universeGroup(Circle), fst(f2Add)) {
+    universeGroupIso[Bool](Circle, fst(f2Add), circleOrientations, reversesCircleCompose)
+}
+
+pub def circleLoopSign(p: Path(Type, Circle, Circle)) -> Bool { reversesCircle(pathToEquiv(p)) }
+
+pub theorem circleLoopSignConcat(p: Path(Type, Circle, Circle), q: Path(Type, Circle, Circle))
+    -> Path(Bool, circleLoopSign(concat(p, Circle, q)), xor2(circleLoopSign(p), circleLoopSign(q))) {
+    concat(path i => reversesCircle(pathToEquivConcat(p, q, i)), xor2(circleLoopSign(p), circleLoopSign(q)),
+        reversesCircleCompose(pathToEquiv(p), pathToEquiv(q)))
+}
+
+pub theorem circleLoopSignUa(e: Equiv(Circle, Circle)) -> Path(Bool, circleLoopSign(ua(e)), reversesCircle(e)) {
+    path i => reversesCircle(uaRight(e, i))
+}
+
+pub theorem circleLoopSignRefl : Path(Bool, circleLoopSign(refl), false) {
+    concat(path i => fst(circleOrientations)(universeClassRefl(Circle, i)), false, rotationSign(base))
+}
+
+pub theorem circleLoopSignReflection : Path(Bool, circleLoopSign(ua(circleReflection)), true) {
+    concat(circleLoopSignUa(circleReflection), true, path i => intNegative(circleReflectionDegree(i)))
+}
+
+pub theorem circleLoopExt(p: Path(Type, Circle, Circle), q: Path(Type, Circle, Circle),
+    a: Path(Circle, transport(p, base), transport(q, base)), d: Path(Bool, circleLoopSign(p), circleLoopSign(q)))
+    -> Path(Path(Type, Circle, Circle), p, q) {
+    biInjective(fst(circleUniverseLoops), snd(circleUniverseLoops), p, q, path i => (a(i), d(i)))
+}
+
+pub def circleLoopUniversal.{v}[B: Type.{v}](s: IsSet(B))
+    -> Equiv(Bool -> B, Path(Type, Circle, Circle) -> B) {
+    universeInvariants.{v}[Bool, B](Circle, circleOrientations, s)
+}
+
+pub theorem circleLoopUniversalBeta.{v}[B: Type.{v}](s: IsSet(B), k: Bool -> B, p: Path(Type, Circle, Circle))
+    -> Path(B, fst(circleLoopUniversal.{v}[B](s))(k, p), k(circleLoopSign(p))) { refl }
