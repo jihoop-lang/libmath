@@ -596,10 +596,13 @@ premises in the same order as the proofs `(p, q)`. In this case
 weighted terms using those proofs.
 
 [The expansion](../algebra/ringnormal.jhp) represents each expression
-as a positive sum minus a negative sum. A monomial is a sorted list of
-variable indices. Repetitions record powers. Repeated monomials record
-coefficients. For $P-N=Q-M$, `RingCertificate` compares the lists for
-$P+M$ and $Q+N$. The proof of `ringEvalBalance` justifies every step
+as a positive sum minus a negative sum. A monomial lists variable
+indices in descending order. This keeps the largest unary indices
+near the head of the list and limits nesting in
+[wide products](../tests/ring_wide.jhp). Repetitions record powers.
+Repeated monomials record coefficients. For $P-N=Q-M$,
+`RingCertificate` compares the lists for $P+M$ and $Q+N$.
+The proof of `ringEvalBalance` justifies every step
 using the ring laws. The checker needs no equality test on elements
 and uses no fixed-width coefficients.
 
