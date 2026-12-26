@@ -131,6 +131,10 @@ jbuild test replay replay-errors
 [시트와 색의 비교](../../topology/sheets.jhp)는 불투명한 보조정리를 씁니다.
 내보낸 선언에는 사용한 보조정리의 본문도 들어갑니다. 검사기는 본문을 한 번
 검사하고 그 뒤에는 펼치지 않습니다.
+[Sheet의 두 경로](../../topology/sheetcircle.jhp)를 이으면 원을 얻습니다.
+[차수 2인 피복](../../topology/doublingcover.jhp)에서는 이 동치로부터
+각의 절반을 연속적으로 고를 수 없음을 보입니다. 독립 검사기가 두 명제와
+각 증명에 쓰이는 보조정리의 본문을 확인합니다.
 [순열군 예제](../../topology/permutationtorsor.jhp)에서는 동치가 기준 집합을
 정규 토서로 보내는지 확인합니다. 기본 한도에서 같은 치환 결과와 우주 인자를
 공유하는 동작도 이 예제로 검사합니다.
