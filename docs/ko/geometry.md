@@ -91,6 +91,33 @@ theorem invert[A: Type](C: CommRing(A), f: A)
 됩니다. [killedOnLeft](../../tests/scheme.jhp)와
 [일반적인 국소화 관계](https://stacks.math.columbia.edu/tag/00CM)를 참고하세요.
 
+### 두 몫환 사이의 사상
+
+가환환 $A$의 두 아이디얼 $I,J$에 대해 모든 $[x]_I$를 $[x]_J$로 보내는
+준동형 $A/I \to A/J$가 존재할 필요충분조건은 $I \subseteq J$입니다.
+[residueReductions](../../algebra/idealreduction.jhp)는 이 포함 관계와
+대표원을 보존하는 준동형의 타입이 동치임을 보입니다. 준동형을
+$[x]_I=[0]_I$에 적용하면 $x$가 $J$에 속한다는 증명을 얻습니다.
+반대로 포함 관계로 `reduceResidue`를 만들면 각 대표원에서 계산만으로
+값을 확인할 수 있습니다.
+
+```jihoop check
+import "@libmath/commutative.jhp" *
+
+theorem project(A: Type, C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q), h: (x: A) -> P(x) -> Q(x), x: A)
+    -> Path(QuotRing(C, Q), fst(reduceResidue(C, P, I, Q, J, h))(residue(C, P, x)),
+        residue(C, Q, x)) { refl }
+```
+
+`reduceResidueId`와 `reduceResidueCompose`는 대표원에서의 일치를 이용해
+준동형 전체의 항등 법칙과 합성 법칙을 증명합니다. 주 아이디얼의 경우
+`principalReduction`은 $b$가 $a$를 나눈다는 증명에서 얻은 포함 관계
+$(a) \subseteq (b)$를 사용합니다. 영인수가 있어도 성립합니다.
+[예제](../../tests/idealreduction.jhp)에서는 $\mathbb F_2$를 1로 생성된
+아이디얼로 나눈 뒤 0으로 생성된 아이디얼의 몫으로 돌아갈 수 없음도
+보입니다. 같은 잉여류를 0과 1로 동시에 보내야 하기 때문입니다.
+
 ### 가군의 국소화
 
 임의의 $A$-가군 $M$에 대해 [ModuleAway](../../algebra/modulelocalization.jhp)는

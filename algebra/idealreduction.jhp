@@ -1,0 +1,73 @@
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/sets.jhp" { subtypePath }
+import "ideal.jhp" { Ideal }
+import "quotring.jhp" { QuotRing, quotientRing, reduceResidue, residue, residueExt, residueKernel }
+import "ring.jhp" { CommRing, ringZero }
+import "ringhom.jhp" { RingHom, composeRingHom, idRingHom, ringSet }
+
+// The commutative triangle on representatives is part of the type.
+// An arbitrary homomorphism between the two rings need not preserve it.
+pub def ResidueReduction[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q)) -> Type {
+    Sigma(f: RingHom(QuotRing(C, P), QuotRing(C, Q), quotientRing(C, P, I), quotientRing(C, Q, J)),
+        (x: A) -> Path(QuotRing(C, Q), fst(f)(residue(C, P, x)), residue(C, Q, x)))
+}
+
+pub opaque residueReductionProp[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q)) -> IsProp(ResidueReduction(C, P, I, Q, J)) {
+    let R = QuotRing(C, Q)
+    let D = quotientRing(C, Q, J)
+    let H = RingHom(QuotRing(C, P), R, quotientRing(C, P, I), D)
+    let B = fn(f: H) => (x: A) -> Path(R, fst(f)(residue(C, P, x)), residue(C, Q, x))
+    let s = fn(f: H) => fn(u: B(f)) => fn(v: B(f)) => path i => fn(x: A) =>
+        ringSet(D, fst(f)(residue(C, P, x)), residue(C, Q, x), u(x), v(x), i)
+    fn u => fn v => subtypePath[H](B, s, u, v,
+        residueExt[A, R](C, D, P, I, fst(u), fst(v),
+            fn x => concat(snd(u)(x), fst(fst(v))(residue(C, P, x)), sym(snd(v)(x)))))
+}
+
+// Apply the map to the equality [x] = [0], then read membership
+// in the target ideal from the resulting equality.
+pub def reductionInclusion[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q), f: ResidueReduction(C, P, I, Q, J), x: A, h: P(x)) -> Q(x) {
+    let z = ringZero(fst(C))
+    let p = fst(snd(snd(residueKernel(C, P, I, x))))(h)
+    let r = fst(fst(f))
+    fst(residueKernel(C, Q, J, x))(concat3(sym(snd(f)(x)), r(residue(C, P, z)),
+            path i => r(p(i)), residue(C, Q, z), snd(f)(z)))
+}
+
+pub def residueReductions[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q))
+    -> Equiv((x: A) -> P(x) -> Q(x), ResidueReduction(C, P, I, Q, J)) {
+    let D = (x: A) -> P(x) -> Q(x)
+    propEquiv[D, ResidueReduction(C, P, I, Q, J)](
+        fn f => fn g => path i => fn x => fn h => fst(fst(J))(x, f(x, h), g(x, h), i),
+        residueReductionProp(C, P, I, Q, J),
+        fn h => (reduceResidue(C, P, I, Q, J, h), fn x => refl), reductionInclusion(C, P, I, Q, J))
+}
+
+pub theorem reduceResidueId[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P))
+    -> Path(RingHom(QuotRing(C, P), QuotRing(C, P), quotientRing(C, P, I), quotientRing(C, P, I)),
+    reduceResidue(C, P, I, P, I, fn x => fn h => h), idRingHom(quotientRing(C, P, I))) {
+    let D = quotientRing(C, P, I)
+    residueExt[A, QuotRing(C, P)](C, D, P, I, reduceResidue(C, P, I, P, I, fn x => fn h => h),
+        idRingHom(D), fn x => refl)
+}
+
+pub theorem reduceResidueCompose[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q), R: A -> Type, K: Ideal(C, R),
+    h: (x: A) -> P(x) -> Q(x), k: (x: A) -> Q(x) -> R(x))
+    -> Path(RingHom(QuotRing(C, P), QuotRing(C, R), quotientRing(C, P, I), quotientRing(C, R, K)),
+    composeRingHom[QuotRing(C, P), QuotRing(C, Q), QuotRing(C, R)](
+        quotientRing(C, P, I), quotientRing(C, Q, J), quotientRing(C, R, K),
+        reduceResidue(C, P, I, Q, J, h), reduceResidue(C, Q, J, R, K, k)),
+    reduceResidue(C, P, I, R, K, fn x => fn p => k(x, h(x, p)))) {
+    let D = quotientRing(C, R, K)
+    let u = composeRingHom[QuotRing(C, P), QuotRing(C, Q), QuotRing(C, R)](
+        quotientRing(C, P, I), quotientRing(C, Q, J), D,
+        reduceResidue(C, P, I, Q, J, h), reduceResidue(C, Q, J, R, K, k))
+    residueExt[A, QuotRing(C, R)](C, D, P, I, u, reduceResidue(C, P, I, R, K, fn x => fn p => k(x, h(x, p))),
+        fn x => refl)
+}

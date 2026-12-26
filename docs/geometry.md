@@ -95,6 +95,33 @@ For example, multiplying both entries of (0,1)/1 by (1,0) gives
 [killedOnLeft](../tests/scheme.jhp) and the
 [usual localization relation](https://stacks.math.columbia.edu/tag/00CM).
 
+### Reducing one quotient to another
+
+For ideals $I,J$ of the same commutative ring $A$, a map
+$A/I \to A/J$ sending each $[x]_I$ to $[x]_J$ exists exactly when
+$I \subseteq J$. [residueReductions](../algebra/idealreduction.jhp)
+gives an equivalence between the inclusion and the type of ring maps
+with this property. Given the map, apply it to $[x]_I=[0]_I$ to recover
+membership in $J$. In the forward direction `reduceResidue` sends each
+representative to itself by computation.
+
+```jihoop check
+import "@libmath/commutative.jhp" *
+
+theorem project(A: Type, C: CommRing(A), P: A -> Type, I: Ideal(C, P),
+    Q: A -> Type, J: Ideal(C, Q), h: (x: A) -> P(x) -> Q(x), x: A)
+    -> Path(QuotRing(C, Q), fst(reduceResidue(C, P, I, Q, J, h))(residue(C, P, x)),
+        residue(C, Q, x)) { refl }
+```
+
+The two laws `reduceResidueId` and `reduceResidueCompose` compare
+whole homomorphisms. They follow by comparing representatives.
+For principal ideals, `principalReduction` uses the inclusion $(a) \subseteq (b)$
+given by a proof that $b$ divides $a$. This works for zero divisors too.
+[The examples](../tests/idealreduction.jhp) include the obstruction
+to going back from the quotient of $\mathbb F_2$ by one to its quotient
+by zero. That would send the same class to both zero and one.
+
 ### Localizing a module
 
 For any $A$-module $M$, [ModuleAway](../algebra/modulelocalization.jhp)
