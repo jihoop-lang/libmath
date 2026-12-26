@@ -1,0 +1,147 @@
+import "../algebra/group.jhp" { Group, groupFromLeft }
+import "../algebra/monoid.jhp" { makeMonoid }
+import "../foundations/cubical.jhp" { concat, idEquiv, sym }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv, reverseEquiv }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/proposition.jhp" { propLine }
+import "../foundations/reindex.jhp" { fiberwiseSigma, isBiInvProp, reindexSigma }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/surjection.jhp" { FiberOf }
+import "basechange.jhp" { cancelPrefix, prefixEquiv }
+import "loopgroup.jhp" { concatAssoc, concatRefl, reflConcat }
+
+pub def idEquivOver.{u, v}[X: Type.{u}, Z: Type.{v}](f: X -> Z) -> EquivOver[X, X, Z](f, f) {
+    (idEquiv(X), fn x => refl)
+}
+
+// Traverse e first, then d. Store the triangle in the direction used
+// by fibers, so evaluating a composite at a point computes directly.
+pub def composeEquivOver.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, e: EquivOver[A, B, Z](f, g), d: EquivOver[B, C, Z](g, h))
+    -> EquivOver[A, C, Z](f, h) {
+    (composeEquiv[A, B, C](fst(e), fst(d)),
+        fn a => sym(concat(sym(snd(d)(fst(fst(e))(a))), f(a), sym(snd(e)(a)))))
+}
+
+pub def reverseEquivOver.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g))
+    -> EquivOver[B, A, Z](g, f) {
+    let d = reverseEquiv[A, B](fst(e))
+    let r = snd(snd(snd(fst(e))));
+    (d, fn b => sym(concat(snd(e)(fst(d)(b)), g(b), path i => g(r(b, i)))))
+}
+
+// The actual action on each fiber carries (x, p) to (e(x), e_x^-1 · p).
+pub def equivOverFiber.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g), t: Z)
+    -> Equiv(FiberOf(A, Z, f, t), FiberOf(B, Z, g, t)) {
+    let P = fn (a: A) => Path(Z, f(a), t)
+    let Q = fn (b: B) => Path(Z, g(b), t)
+    let R = fn (a: A) => Q(fst(fst(e))(a))
+    let p = fiberwiseSigma.{u, w, w}[A](P, R, fn a => prefixEquiv(sym(snd(e)(a)), t))
+    composeEquiv[FiberOf(A, Z, f, t), Sigma(a: A, R(a)), FiberOf(B, Z, g, t)](
+        p, reindexSigma.{u, v, w}[A, B](fst(e), Q))
+}
+
+// It suffices to extend the map and its triangle. The two inverse
+// witnesses form a proposition, even when their functions differ.
+pub opaque equivOverExt.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g), d: EquivOver[A, B, Z](f, g),
+    p: Path(A -> B, fst(fst(e)), fst(fst(d))),
+    q: PathP(path i => (x: A) -> Path(Z, f(x), g(p(i, x))), snd(e), snd(d)))
+    -> Path(EquivOver[A, B, Z](f, g), e, d) {
+    let b = propLine(path i => BiInv(A, B, p(i)), snd(fst(e)), snd(fst(d)), isBiInvProp[A, B](fst(fst(d))))
+    path i => ((p(i), b(i)), q(i))
+}
+
+pub opaque equivOverAssoc.{u, v, w, t, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, D: Type.{t}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, k: D -> Z,
+    e: EquivOver[A, B, Z](f, g), d: EquivOver[B, C, Z](g, h), c: EquivOver[C, D, Z](h, k))
+    -> Path(EquivOver[A, D, Z](f, k), composeEquivOver[A, C, D, Z](f, h, k, composeEquivOver[A, B, C, Z](f, g, h, e, d), c),
+        composeEquivOver[A, B, D, Z](f, g, k, e, composeEquivOver[B, C, D, Z](g, h, k, d, c))) {
+    let l = composeEquivOver[A, C, D, Z](f, h, k, composeEquivOver[A, B, C, Z](f, g, h, e, d), c)
+    let r = composeEquivOver[A, B, D, Z](f, g, k, e, composeEquivOver[B, C, D, Z](g, h, k, d, c))
+    equivOverExt[A, D, Z](f, k, l, r, refl, path i => fn x => {
+        let y = fst(fst(e))(x)
+        let w0 = fst(fst(d))(y)
+        sym(concatAssoc(sym(snd(c)(w0)), g(y), sym(snd(d)(y)), f(x), sym(snd(e)(x)), ~i))
+    })
+}
+
+pub opaque equivOverLeft.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g))
+    -> Path(EquivOver[A, B, Z](f, g), composeEquivOver[A, A, B, Z](f, f, g, idEquivOver[A, Z](f), e), e) {
+    equivOverExt[A, B, Z](f, g, composeEquivOver[A, A, B, Z](f, f, g, idEquivOver[A, Z](f), e), e, refl,
+        path i => fn x => sym(concatRefl(sym(snd(e)(x)), i)))
+}
+
+pub opaque equivOverRight.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g))
+    -> Path(EquivOver[A, B, Z](f, g), composeEquivOver[A, B, B, Z](f, g, g, e, idEquivOver[B, Z](g)), e) {
+    equivOverExt[A, B, Z](f, g, composeEquivOver[A, B, B, Z](f, g, g, e, idEquivOver[B, Z](g)), e, refl,
+        path i => fn x => sym(reflConcat(sym(snd(e)(x)), i)))
+}
+
+// Cancel the two copies of the triangle and contract the remaining
+// path while its endpoint moves along the inverse law.
+opaque cancelTriangle.{u}[A: Type.{u}, x: A, y: A](p: Path(A, x, y), z: A, r: Path(A, y, z))
+    -> PathP(path i => Path(A, z, r(i)), sym(concat(sym(p), z, concat(p, z, r))), refl(z)) {
+    let t = cancelPrefix(sym(p), z, r)
+    path i => path j => hcomp(A, r(i | ~j), k => {
+        i = i0 => t(~k, ~j)
+        i = i1 => z
+        j = i0 => z
+        j = i1 => r(i)
+    })
+}
+
+pub opaque equivOverInvLeft.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g))
+    -> Path(EquivOver[B, B, Z](g, g),
+        composeEquivOver[B, A, B, Z](g, f, g, reverseEquivOver[A, B, Z](f, g, e), e), idEquivOver[B, Z](g)) {
+    let d = reverseEquivOver[A, B, Z](f, g, e)
+    let r = snd(snd(snd(fst(e))))
+    equivOverExt[B, B, Z](g, g, composeEquivOver[B, A, B, Z](g, f, g, d, e), idEquivOver[B, Z](g),
+        path i => fn b => r(b, i), path i => fn b =>
+            cancelTriangle(snd(e)(fst(fst(d))(b)), g(b), path j => g(r(b, j)), i))
+}
+
+// Composition and reversal compute on the underlying equivalences.
+// Only packaging the laws as a group requires a set of symmetries.
+pub def groupOver.{u, v}[X: Type.{u}, Z: Type.{v}](f: X -> Z, s: IsSet(EquivOver[X, X, Z](f, f)))
+    -> Group(EquivOver[X, X, Z](f, f)) {
+    let M = makeMonoid[EquivOver[X, X, Z](f, f)](composeEquivOver[X, X, X, Z](f, f, f), s,
+        equivOverAssoc[X, X, X, X, Z](f, f, f, f), idEquivOver[X, Z](f),
+        equivOverLeft[X, X, Z](f, f), equivOverRight[X, X, Z](f, f))
+    groupFromLeft(M, reverseEquivOver[X, X, Z](f, f), equivOverInvLeft[X, X, Z](f, f))
+}
+
+// At a chosen point no extra identity path is needed.
+pub def equivOverAt.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g), a: A) -> FiberOf(B, Z, g, f(a)) {
+    (fst(fst(e))(a), sym(snd(e)(a)))
+}
+
+pub theorem equivOverAtCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, e: EquivOver[A, B, Z](f, g), d: EquivOver[B, C, Z](g, h), a: A)
+    -> Path(FiberOf(C, Z, h, f(a)),
+        equivOverAt[A, C, Z](f, h, composeEquivOver[A, B, C, Z](f, g, h, e, d), a),
+        fst(equivOverFiber[B, C, Z](g, h, d, f(a)))(equivOverAt[A, B, Z](f, g, e, a))) {
+    refl
+}
+
+pub opaque equivOverFiberCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, e: EquivOver[A, B, Z](f, g), d: EquivOver[B, C, Z](g, h),
+    t: Z, x: FiberOf(A, Z, f, t))
+    -> Path(FiberOf(C, Z, h, t),
+        fst(equivOverFiber[A, C, Z](f, h, composeEquivOver[A, B, C, Z](f, g, h, e, d), t))(x),
+        fst(equivOverFiber[B, C, Z](g, h, d, t))(fst(equivOverFiber[A, B, Z](f, g, e, t))(x))) {
+    let y = fst(fst(e))(fst(x))
+    let p = concatAssoc(sym(snd(d)(y)), f(fst(x)), sym(snd(e)(fst(x))), t, snd(x))
+    path i => (fst(fst(d))(y), p(i))
+}
+
+pub opaque equivOverFiberId.{u, v}[A: Type.{u}, Z: Type.{v}](f: A -> Z, t: Z, x: FiberOf(A, Z, f, t))
+    -> Path(FiberOf(A, Z, f, t), fst(equivOverFiber[A, A, Z](f, f, idEquivOver[A, Z](f), t))(x), x) {
+    path i => (fst(x), reflConcat(snd(x), i))
+}

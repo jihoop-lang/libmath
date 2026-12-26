@@ -393,3 +393,40 @@ theorem total(d: Int, h: Path(Int, d, intZero) -> Empty, x: Circle)
 theorem universal : IsContr(Sigma(t: Circle, CyclicCover(intZero, t))) { cyclicZeroTotal }
 theorem parity(m: Int) -> Path(Bool, fst(cyclicTwo(base))(intMod(intTwo, m)), oddInt(m)) { refl }
 ```
+
+## Deck transformations of a circle map
+
+A deck transformation consists of an equivalence `u` and a homotopy
+`p(x) : f(x) = f(u(x))`. On a point `(x, q)` of a fiber it acts by
+`(u(x), sym(p(x)) · q)`. [Composition](../topology/overgroup.jhp)
+follows traversal order. Multiplying `u` by `v` sends `x` to `v(u(x))`.
+The triangle for the product also computes, so evaluating the product
+at a chosen point amounts to acting by `v` on the evaluation of `u`.
+
+In degree `d ≠ 0`, the symmetry with label `r` sends sheet `m` to
+`m + r`. This [translation law](../topology/circledeck.jhp) upgrades
+`circleDeckMod` to a group isomorphism. On every fiber there is
+[exactly one](../topology/deckorbit.jhp) transformation taking a
+given point to another. `circleDeckTorsor` records that action as a
+torsor for the additive group of residues. Its underlying set computes
+to the fiber, so no choice of origin is needed.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem deckLaw(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> GroupIso(IntMod(circleMapDegree(f)), CircleDeck(f), intModGroup(circleMapDegree(f)), circleDeckGroup(f, h)) {
+    circleDeckIso(f, h)
+}
+
+theorem move(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle,
+    x: FiberOf(Circle, Circle, f, t), y: FiberOf(Circle, Circle, f, t))
+    -> IsContr(Sigma(d: CircleDeck(f), Path(FiberOf(Circle, Circle, f, t), fst(circleDeckAction(f, d, t))(x), y))) {
+    circleDeckMoves(f, h, t, x, y)
+}
+
+theorem sheets(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle)
+    -> Path(Type, torsorSet(intModGroup(circleMapDegree(f)), circleDeckTorsor(f, h, t)), FiberOf(Circle, Circle, f, t)) {
+    refl
+}
+```

@@ -23,6 +23,26 @@ pub def makeGroup.{u}[A: Type.{u}](M: Monoid(A), inv: A -> A,
     (M, (inv, (left, right)))
 }
 
+// A left inverse for every element supplies the other law. Associating
+// inv(inv(x)) * inv(x) * x in two ways first gives inv(inv(x)) = x.
+pub def groupFromLeft.{u}[A: Type.{u}](M: Monoid(A), inv: A -> A,
+    left: (x: A) -> Path(A, product(M, inv(x), x), identity(M))) -> Group(A) {
+    let op = product(M)
+    let twice = fn (x: A) => {
+        let a = inv(inv(x))
+        let q = path i => hcomp(A, productAssoc(M, a, inv(x), x, ~i), j => {
+            i = i0 => op(a, left(x, j))
+            i = i1 => op(left(inv(x), j), x)
+        })
+        path i => hcomp(A, q(i), j => {
+            i = i0 => identityRight(M, a, j)
+            i = i1 => identityLeft(M, x, j)
+        })
+    }
+    makeGroup(M, inv, left,
+        fn x => concat(path i => op(twice(x, ~i), inv(x)), identity(M), left(inv(x))))
+}
+
 pub theorem groupSet.{u}[A: Type.{u}](G: Group(A)) -> IsSet(A) { monoidSet(fst(G)) }
 
 pub theorem mulAssoc.{u}[A: Type.{u}](G: Group(A)) -> Associative(A, mul(G)) {
@@ -68,6 +88,18 @@ pub opaque undoInvRight.{u}[A: Type.{u}](G: Group(A), x: A, y: A)
         i = i0 => mulAssoc(G, y, inverse(G, x), x, ~j)
         i = i1 => mulUnit(G, y, j)
     })
+}
+
+pub opaque undoInvLeft.{u}[A: Type.{u}](G: Group(A), x: A, y: A)
+    -> Path(A, mul(G, x, mul(G, inverse(G, x), y)), y) {
+    path i => hcomp(A, mul(G, mulInv(G, x, i), y), j => {
+        i = i0 => mulAssoc(G, x, inverse(G, x), y, j)
+        i = i1 => unitMul(G, y, j)
+    })
+}
+
+pub def leftTranslation.{u}[A: Type.{u}](G: Group(A), x: A) -> Equiv(A, A) {
+    equiv[A, A](mul(G, x), mul(G, inverse(G, x)), undoLeft(G, x), undoInvLeft(G, x))
 }
 
 pub def rightTranslation.{u}[A: Type.{u}](G: Group(A), x: A) -> Equiv(A, A) {

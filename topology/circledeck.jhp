@@ -1,0 +1,102 @@
+import "../algebra/group.jhp" { Group, mul }
+import "../algebra/hom.jhp" { GroupIso, groupIsoOfEquiv }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModAbelian, intModGroup, intModOnto }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/fiberpaths.jhp" { fiberTransport }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/surjection.jhp" { FiberOf, bySurjection }
+import "circle.jhp" { Circle, base }
+import "circleclasses.jhp" { circleDeckMod, circleFiberMod }
+import "circlecriterion.jhp" { circleDeckCriterion, circleFiberSet }
+import "circlemaps.jhp" { circleMapDegree, windingAt }
+import "circlemonodromy.jhp" { circleMonodromy, followFiber }
+import "circleover.jhp" { nonzeroCircleDeck }
+import "fibercosets.jhp" { turnsAt, windingTurnsAt }
+import "overgroup.jhp" { equivOverFiber, groupOver }
+
+pub def CircleDeck(f: Circle -> Circle) -> Type { EquivOver[Circle, Circle, Circle](f, f) }
+
+pub def circleDeckGroup(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> Group(CircleDeck(f)) {
+    groupOver[Circle, Circle](f, fst(circleDeckCriterion(f))(h))
+}
+
+pub def circleDeckAction(f: Circle -> Circle, u: CircleDeck(f), t: Circle)
+    -> Equiv(FiberOf(Circle, Circle, f, t), FiberOf(Circle, Circle, f, t)) {
+    equivOverFiber[Circle, Circle, Circle](f, f, u, t)
+}
+
+// The reference point is carried to the sheet indexed by r.
+pub opaque circleDeckLabel(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    r: IntMod(circleMapDegree(f)))
+    -> Path(FiberOf(Circle, Circle, f, f(base)),
+        fst(nonzeroCircleDeck(f, h))(fst(circleDeckMod(f, h))(r)), fst(circleFiberMod(f, h))(r)) {
+    snd(snd(snd(nonzeroCircleDeck(f, h))))(fst(circleFiberMod(f, h))(r))
+}
+
+// Acting on a marked loop appends that loop to the image of the
+// reference point. This is transport, hence the monodromy formula.
+opaque actOnLoop(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    r: IntMod(circleMapDegree(f)), p: Path(Circle, f(base), f(base)))
+    -> Path(FiberOf(Circle, Circle, f, f(base)),
+        fst(circleDeckAction(f, fst(circleDeckMod(f, h))(r), f(base)))((base, p)),
+        fst(circleFiberMod(f, h))(mul(intModGroup(circleMapDegree(f)), r,
+            intMod(circleMapDegree(f), fst(windingAt(f(base)))(p))))) {
+    let d = circleMapDegree(f)
+    let b = f(base)
+    let L = fst(circleFiberMod(f, h))
+    let q = circleDeckLabel(f, h, r)
+    let F = FiberOf(Circle, Circle, f, b)
+    let append: F -> F = fn x => (fst(x), concat(snd(x), b, p))
+    concat3(path i => append(q(i)),
+        followFiber(f, base, p, L(r)), sym(fiberTransport(f, b, b, p, L(r))),
+        L(mul(intModGroup(d), r, intMod(d, fst(windingAt(b))(p)))), circleMonodromy(f, h, p, r))
+}
+
+// Every transformation acts by a translation on all labels.
+pub opaque circleDeckTranslation(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    x: IntMod(circleMapDegree(f)), r: IntMod(circleMapDegree(f)))
+    -> Path(FiberOf(Circle, Circle, f, f(base)),
+        fst(circleDeckAction(f, fst(circleDeckMod(f, h))(r), f(base)))(fst(circleFiberMod(f, h))(x)),
+        fst(circleFiberMod(f, h))(mul(intModGroup(circleMapDegree(f)), x, r))) {
+    let d = circleMapDegree(f)
+    let b = f(base)
+    let G = intModGroup(d)
+    let F = FiberOf(Circle, Circle, f, b)
+    let L = fst(circleFiberMod(f, h))
+    let a = fst(circleDeckAction(f, fst(circleDeckMod(f, h))(r), b))
+    let k = fn (y: IntMod(d)) => L(mul(G, y, r))
+    bySurjection(intMod(d), intModOnto(d), fn y => Path(F, a(L(y)), k(y)),
+        fn y => circleFiberSet(f, h, b, a(L(y)), k(y)), fn n =>
+            concat3(actOnLoop(f, h, r, turnsAt(b, n)), L(mul(G, r, intMod(d, n))),
+                path i => L(mul(G, r, intMod(d, windingTurnsAt(b, n, i)))), k(intMod(d, n)),
+                path i => L(snd(intModAbelian(d))(r, intMod(d, n), i))), x)
+}
+
+// Evaluating a composite at base amounts to acting on the first
+// evaluation by the second map. Evaluation reflects paths.
+pub opaque circleDeckProduct(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    x: IntMod(circleMapDegree(f)), y: IntMod(circleMapDegree(f)))
+    -> Path(CircleDeck(f), fst(circleDeckMod(f, h))(mul(intModGroup(circleMapDegree(f)), x, y)),
+        mul(circleDeckGroup(f, h), fst(circleDeckMod(f, h))(x), fst(circleDeckMod(f, h))(y))) {
+    let d = circleMapDegree(f)
+    let b = f(base)
+    let F = FiberOf(Circle, Circle, f, b)
+    let D = fst(circleDeckMod(f, h))
+    let E = nonzeroCircleDeck(f, h)
+    let a = fst(circleDeckAction(f, D(y), b))
+    let z = mul(intModGroup(d), x, y)
+    let k = mul(circleDeckGroup(f, h), D(x), D(y))
+    biInjective[CircleDeck(f), F](fst(E), snd(E), D(z), k,
+        concat3(circleDeckLabel(f, h, z), a(fst(circleFiberMod(f, h))(x)), sym(circleDeckTranslation(f, h, x, y)),
+            fst(E)(k), path i => a(circleDeckLabel(f, h, x, ~i))))
+}
+
+pub def circleDeckIso(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> GroupIso(IntMod(circleMapDegree(f)), CircleDeck(f), intModGroup(circleMapDegree(f)), circleDeckGroup(f, h)) {
+    groupIsoOfEquiv[IntMod(circleMapDegree(f)), CircleDeck(f)](
+        intModGroup(circleMapDegree(f)), circleDeckGroup(f, h), circleDeckMod(f, h), circleDeckProduct(f, h))
+}

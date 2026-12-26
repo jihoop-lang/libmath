@@ -386,3 +386,39 @@ theorem total(d: Int, h: Path(Int, d, intZero) -> Empty, x: Circle)
 theorem universal : IsContr(Sigma(t: Circle, CyclicCover(intZero, t))) { cyclicZeroTotal }
 theorem parity(m: Int) -> Path(Bool, fst(cyclicTwo(base))(intMod(intTwo, m)), oddInt(m)) { refl }
 ```
+
+## 원 사상의 덱 변환
+
+덱 변환은 동치 `u`와 호모토피 `p(x) : f(x) = f(u(x))`로 이루어집니다.
+덱 변환은 섬유의 점 `(x, q)`를 `(u(x), sym(p(x)) · q)`로 보냅니다.
+[합성](../../topology/overgroup.jhp)은 경로를 따라가는 순서를 따릅니다.
+따라서 `u`와 `v`를 이 순서로 곱하면 `x`가 `v(u(x))`로 갑니다.
+곱의 삼각형도 계산되므로 선택한 점에서 곱을 평가한 결과는 그 점에서
+`u`를 평가한 결과에 `v`를 작용시킨 것과 같습니다.
+
+차수가 `d ≠ 0`이면 번호가 `r`인 대칭은 `m`번 점을 `m + r`번 점으로
+보냅니다. 이 [평행이동 법칙](../../topology/circledeck.jhp)으로
+`circleDeckMod`가 군 동형임을 증명합니다. 같은 섬유 안에서 한 점을
+다른 점으로 옮기는 변환은 [정확히 하나](../../topology/deckorbit.jhp)입니다.
+`circleDeckTorsor`는 이 작용을 잉여류의 덧셈군에 대한 토서로 나타냅니다.
+토서의 바탕 집합을 계산하면 섬유가 그대로 나오며 원점을 고를 필요가 없습니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem deckLaw(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> GroupIso(IntMod(circleMapDegree(f)), CircleDeck(f), intModGroup(circleMapDegree(f)), circleDeckGroup(f, h)) {
+    circleDeckIso(f, h)
+}
+
+theorem move(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle,
+    x: FiberOf(Circle, Circle, f, t), y: FiberOf(Circle, Circle, f, t))
+    -> IsContr(Sigma(d: CircleDeck(f), Path(FiberOf(Circle, Circle, f, t), fst(circleDeckAction(f, d, t))(x), y))) {
+    circleDeckMoves(f, h, t, x, y)
+}
+
+theorem sheets(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle)
+    -> Path(Type, torsorSet(intModGroup(circleMapDegree(f)), circleDeckTorsor(f, h, t)), FiberOf(Circle, Circle, f, t)) {
+    refl
+}
+```

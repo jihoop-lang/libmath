@@ -1,0 +1,96 @@
+import "../algebra/group.jhp" { leftTranslation, mul }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/intmod.jhp" { IntMod, intModAbelian, intModGroup }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/reindex.jhp" { equivFiberContr, isBiInvProp }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp }
+import "circle.jhp" { Circle, base }
+import "circleclasses.jhp" { circleDeckMod }
+import "circlecriterion.jhp" { circleDeckCriterion, circleFiberSet }
+import "circledeck.jhp" { CircleDeck, circleDeckAction, circleDeckGroup, circleDeckIso, circleDeckProduct }
+import "circlemaps.jhp" { circleMapDegree }
+import "circleover.jhp" { nonzeroCircleDeck }
+import "connected.jhp" { circleConnected, connectedPropAt }
+import "monodromy.jhp" { BasedConnected }
+import "overgroup.jhp" { equivOverAt, equivOverFiber, equivOverFiberCompose, equivOverFiberId, groupOver }
+import "torsor.jhp" { K1, TorsorLaws, makeTorsor }
+
+// If evaluation at one point classifies all symmetries, every orbit
+// map is an equivalence. First change the point by a symmetry, then
+// extend this proposition over the connected base.
+pub opaque regularDeckAction.{u}[X: Type.{u}, Z: Type](f: X -> Z, s: IsSet(EquivOver[X, X, Z](f, f)),
+    b: Z, c: BasedConnected(Z, b), a: X,
+    e: BiInv(EquivOver[X, X, Z](f, f), FiberOf(X, Z, f, f(a)), fn d => equivOverAt[X, X, Z](f, f, d, a)),
+    t: Z, x: FiberOf(X, Z, f, t))
+    -> BiInv(EquivOver[X, X, Z](f, f), FiberOf(X, Z, f, t), fn d => fst(equivOverFiber[X, X, Z](f, f, d, t))(x)) {
+    let D = EquivOver[X, X, Z](f, f)
+    let H = groupOver[X, Z](f, s)
+    let F = FiberOf(X, Z, f)
+    let E: Equiv(D, F(f(a))) = (fn d => equivOverAt[X, X, Z](f, f, d, a), e)
+    let act = fn (z: Z) => fn (y: F(z)) => fn (d: D) => fst(equivOverFiber[X, X, Z](f, f, d, z))(y)
+    let P = fn (z: Z) => fn (y: F(z)) => BiInv(D, F(z), act(z, y))
+    let start = fn (y: F(f(a))) => {
+        let d = fst(snd(e))(y)
+        let q = snd(snd(e))(y)
+        let k = composeEquiv[D, D, F(f(a))](leftTranslation(H, d), E)
+        transport(path i => P(f(a), q(i)), snd(k))
+    }
+    connectedPropAt.{u}[Z](b, c, fn z => (y: F(z)) -> P(z, y),
+        fn z => fn v => fn w => path i => fn y => isBiInvProp[D, F(z)](act(z, y), v(y), w(y), i),
+        f(a), start, t, x)
+}
+
+pub def circleDeckOrbit(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    t: Circle, x: FiberOf(Circle, Circle, f, t))
+    -> Equiv(CircleDeck(f), FiberOf(Circle, Circle, f, t)) {
+    (fn d => fst(circleDeckAction(f, d, t))(x),
+        regularDeckAction[Circle, Circle](f, fst(circleDeckCriterion(f))(h), base, circleConnected,
+            base, snd(nonzeroCircleDeck(f, h)), t, x))
+}
+
+// Between any two points in the same fiber there is a unique deck
+// transformation carrying the first to the second.
+pub theorem circleDeckMoves(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    t: Circle, x: FiberOf(Circle, Circle, f, t), y: FiberOf(Circle, Circle, f, t))
+    -> IsContr(Sigma(d: CircleDeck(f), Path(FiberOf(Circle, Circle, f, t), fst(circleDeckAction(f, d, t))(x), y))) {
+    equivFiberContr[CircleDeck(f), FiberOf(Circle, Circle, f, t)](circleDeckOrbit(f, h, t, x), y)
+}
+
+// Composition acts in traversal order. The abelian residue law turns
+// this right action into the left action used for K1.
+opaque residueLaws(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle)
+    -> TorsorLaws(intModGroup(circleMapDegree(f)), FiberOf(Circle, Circle, f, t),
+        fn r => fst(circleDeckAction(f, fst(circleDeckMod(f, h))(r), t))) {
+    let d = circleMapDegree(f)
+    let A = IntMod(d)
+    let G = intModGroup(d)
+    let F = FiberOf(Circle, Circle, f)
+    let D = circleDeckMod(f, h)
+    let op = fn (u: CircleDeck(f)) => fst(circleDeckAction(f, u, t))
+    let act = fn (r: A) => op(fst(D)(r))
+    let e = homUnit[A, CircleDeck(f)](G, circleDeckGroup(f, h), fst(circleDeckIso(f, h)))
+    let origin = inc(F(f(base)), (base, refl))
+    let inhabited = connectedPropAt[Circle](base, circleConnected, fn z => Trunc(F(z)),
+        fn z => truncIsProp(F(z)), f(base), origin, t)
+    let id = fn (x: F(t)) => concat(path i => op(e(i), x), x, equivOverFiberId[Circle, Circle](f, t, x))
+    let assoc = fn (r: A) => fn (s: A) => fn (x: F(t)) =>
+        concat3(path i => act(snd(intModAbelian(d))(r, s, i), x),
+            op(mul(circleDeckGroup(f, h), fst(D)(s), fst(D)(r)), x),
+            path i => op(circleDeckProduct(f, h, s, r, i), x), act(r, act(s, x)),
+            equivOverFiberCompose[Circle, Circle, Circle, Circle](f, f, f, fst(D)(s), fst(D)(r), t, x))
+    let free = fn (x: F(t)) => snd(composeEquiv[A, CircleDeck(f), F(t)](D, circleDeckOrbit(f, h, t, x)));
+    (inhabited, (id, (assoc, free)))
+}
+
+pub def circleDeckTorsor(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle)
+    -> K1(IntMod(circleMapDegree(f)), intModGroup(circleMapDegree(f))) {
+    makeTorsor(intModGroup(circleMapDegree(f)), FiberOf(Circle, Circle, f, t), circleFiberSet(f, h, t),
+        fn r => fst(circleDeckAction(f, fst(circleDeckMod(f, h))(r), t)), residueLaws(f, h, t))
+}
