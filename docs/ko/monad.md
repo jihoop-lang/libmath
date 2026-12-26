@@ -31,7 +31,8 @@ on   off     off   even
 
 ## 단위와 곱
 
-[작은 범주](yoneda.md#화살표와-제한) `C`에서
+[범주](yoneda.md#화살표와-제한) `C : Category.{o, h}(O)`의 대상과
+사상은 서로 다른 우주에 있어도 됩니다. 같은 두 우주 준위를 쓰는
 [Monad(C)](../../category/monad.jhp)는 자기 함자 `T : C → C`, 두
 자연변환과 세 가지 법칙을 한데 묶습니다. 단위 `η : Id ⇒ T`는 값을 `T` 한 겹으로
 감쌉니다. 곱 `μ : T ∘ T ⇒ T`는 두 겹을 한 겹으로 합칩니다. `x`에서의 성분은 각각
@@ -232,3 +233,62 @@ theorem apply(h: Bool -> Bool, w: Bool)
 경로의 끝점들이 일치하지 않습니다. [테스트](../../tests/adjunction.jtest)는
 곱의 불리언을 뒤집는 자연변환을 단위로 쓰거나 후합성에 대한 자연성을
 만족하지 않는 가역 함수족을 쓴 경우도 거부합니다.
+
+## 수반에서 모나드 복원하기
+
+`F`가 `G`의 왼쪽 수반이면 [adjunctionMonad](../../category/adjunctionmonad.jhp)는
+자기 함자 `GF`와 수반의 단위를 사용합니다. 곱셈 $G(\varepsilon_{Fx})$는
+`GFGF` 가운데의 `FG`를 없앱니다. 두 삼각 항등식에서 단위 법칙을 얻습니다.
+$\varepsilon_{Fx}$에 대한 여단위의 자연성에 `G`를 적용하면 결합 법칙을 얻습니다.
+
+이번에는 `C` 위의 모나드 `M`에서 시작합니다.
+[클라이슬리 수반](../../category/kleisliadjunction.jhp)의 `kleisliFree`는
+`f`를 `η ∘ f`로 보냅니다. 오른쪽 수반 `kleisliForget`은 사상에 `bind`를
+적용합니다. 양쪽 사상 집합이 모두 $C(x, T(y))$이므로 전치는 항등 함수입니다.
+합성 함자는 대상에서 원래 함자와 같고, 사상에서도 오른쪽 단위 법칙에 의해 일치합니다.
+
+[kleisliRecovery](../../category/kleislirecovery.jhp)는 두 자연변환과 모든
+법칙을 포함해 수반에서 얻은 모나드와 `M` 사이에 경로를 만듭니다. 이 경로를
+따라 곱셈 성분을 꺼내 봅시다. 경로를 따라 `C`의 대상이 변하지 않으므로
+두 끝점의 타입이 정확히 일치합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem recoverJoin[O: Type1](C: Category.{1, 0}(O), M: Monad(C), x: O)
+    -> Path(Hom(C, monadObj(C, M, monadObj(C, M, x)), monadObj(C, M, x)),
+        mu(C, kleisliMonad(C, M), x), mu(C, M, x)) {
+    path i => mu(C, kleisliRecovery(C, M, i), x)
+}
+```
+
+증명을 `refl`로 바꾸면 실패합니다. 복원한 곱셈은 항등사상을 확장하므로
+함자의 항등사상 보존 법칙과 `C`의 항등 법칙을 사용해야 합니다.
+
+## 커링으로 얻는 상태 모나드
+
+[곱과 지수 사이의 수반](../../category/exponential.jhp)은 `allSets` 위의
+[stateMonad(W)](../../category/state.jhp)를 만듭니다. 이 모나드는 `X`를
+`W → W × X`로 보냅니다. 첫 계산이 `(w', x)`를 돌려주면 클라이슬리 합성은
+새 상태 `w'`에서 `x`를 입력으로 다음 계산을 실행합니다.
+[전등 예제](../../examples/state.jhp)의 `exchange`는 새 값을 저장하고
+이전 값을 돌려줍니다. `toggle`은 새 값을 뒤집고 저장해 둔 결과를 유지합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def lamp : Category.{1, 0}(SetObject) { kleisli(allSets, stateMonad(bit)) }
+def exchange : Hom(lamp, bit, bit) { fn next => fn old => (next, old) }
+def toggle : Hom(lamp, bit, bit) { fn saved => fn state => (!state, saved) }
+
+theorem flipAfterWrite(next: Bool, old: Bool)
+    -> Path(Prod(Bool, Bool),
+        compose(lamp, bit, bit, bit, exchange, toggle, next, old), (!next, old)) { refl }
+```
+
+`jihoop run examples/state.jhp`와 `jihoop run examples/state.jhp -- on`을
+실행해 보세요. 두 경우 모두 뒤집은 직후에는 전등이 꺼집니다. 마지막 행은
+`exchange`를 두 번 실행해서 처음 상태로 되돌립니다.

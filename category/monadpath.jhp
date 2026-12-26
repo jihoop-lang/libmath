@@ -1,0 +1,37 @@
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "category.jhp" { Category, Hom, homSet }
+import "functor.jhp" { composeFunctor, idFunctor, transformationPath }
+import "monad.jhp" { Endofunctor, Monad, MonadLaws, eta, monadLaws, monadMultiplication, monadUnit, mu }
+
+pub opaque monadLawsProp.{o, h}[O: Type.{o}](C: Category.{o, h}(O), T: Endofunctor(C),
+    e: (x: O) -> Hom(C, x, fst(T)(x)),
+    m: (x: O) -> Hom(C, fst(T)(fst(T)(x)), fst(T)(x))) -> IsProp(MonadLaws(C, T, e, m)) {
+    let t = fst(T)
+    fn l => fn r => path i => (fn x => {
+        let p = fst(l)(x)
+        homSet(C, t(x), t(x), p(i0), p(i1), p, fst(r)(x), i)
+    }, (fn x => {
+        let p = fst(snd(l))(x)
+        homSet(C, t(x), t(x), p(i0), p(i1), p, fst(snd(r))(x), i)
+    }, fn x => {
+        let p = snd(snd(l))(x)
+        homSet(C, t(t(t(x))), t(x), p(i0), p(i1), p, snd(snd(r))(x), i)
+    }))
+}
+
+// A path of endofunctors and dependent paths of the unit and
+// multiplication components determine a path of the packaged monads.
+pub def monadPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C), N: Monad(C),
+    p: Path(Endofunctor(C), fst(M), fst(N)),
+    e: (x: O) -> PathP(path i => Hom(C, x, fst(p(i))(x)), eta(C, M, x), eta(C, N, x)),
+    m: (x: O) -> PathP(path i => Hom(C, fst(p(i))(fst(p(i))(x)), fst(p(i))(x)), mu(C, M, x), mu(C, N, x)))
+    -> Path(Monad(C), M, N) {
+    let square = fn (T: Endofunctor(C)) => composeFunctor.{o, h, o, h, o, h}[O, O, O](C, C, C, T, T)
+    let extend = transformationPath.{o, h, o, h}[O, O](C, C)
+    let u = extend(idFunctor(C), fst(M), idFunctor(C), fst(N), refl, p, monadUnit(C, M), monadUnit(C, N), e)
+    let v = extend(square(fst(M)), fst(M), square(fst(N)), fst(N), path i => square(p(i)), p,
+        monadMultiplication(C, M), monadMultiplication(C, N), m)
+    let laws = propLine(path i => MonadLaws(C, p(i), fst(u(i)), fst(v(i))),
+        monadLaws(C, M), monadLaws(C, N), monadLawsProp(C, fst(N), eta(C, N), mu(C, N)))
+    path i => (p(i), (u(i), (v(i), laws(i))))
+}

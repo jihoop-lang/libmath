@@ -1,0 +1,62 @@
+import "adjunction.jhp" { AdjointCounit, Adjunction }
+import "category.jhp" { Category, Hom, compose }
+import "functor.jhp" { Functor, composeFunctor, mapArrow, mapCompose, mapId }
+import "monad.jhp" { Monad }
+
+// Apply G to the naturality square of the counit. The same square
+// yields naturality of multiplication at F(f) and associativity at
+// the counit component on F(x).
+opaque mapCounitSquare.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G),
+    y: B, z: B, g: Hom(D, y, z)) -> {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let fy = p(q(y))
+    let fz = p(q(z))
+    Path(Hom(C, q(fy), q(z)),
+        compose(C, q(fy), q(y), q(z), n(fy, y, fst(d)(y)), n(y, z, g)),
+        compose(C, q(fy), q(fz), q(z), n(fy, fz, m(q(y), q(z), n(y, z, g))), n(fz, z, fst(d)(z))))
+} {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let law = mapCompose.{b, v, a, u}[B, A](D, C, G)
+    let fy = p(q(y))
+    let fz = p(q(z))
+    path i => hcomp(Hom(C, q(fy), q(z)), n(fy, z, snd(d)(y, z, g, i)), j => {
+        i = i0 => law(fy, y, z, fst(d)(y), g, j)
+        i = i1 => law(fy, fz, z, m(q(y), q(z), n(y, z, g)), fst(d)(z), j)
+    })
+}
+
+pub def adjunctionMonad.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Monad.{a, u}(C) {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let T = composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G)
+    let e = fst(adj)
+    let d = fst(snd(adj))
+    let counit = fn (x: A) => fst(d)(p(x))
+    let multiply = fn (x: A) => n(p(q(p(x))), p(x), counit(x))
+    let square = mapCounitSquare.{a, u, b, v}[A, B](C, D, F, G, d)
+    let natural = fn (x: A) => fn (y: A) => fn (f: Hom(C, x, y)) => square(p(x), p(y), m(x, y, f))
+    let left = fn (x: A) => snd(snd(snd(adj)))(p(x))
+    let right = fn (x: A) => {
+        let t = fst(snd(snd(adj)))(x)
+        let f = m(x, q(p(x)), fst(e)(x))
+        path i => hcomp(Hom(C, q(p(x)), q(p(x))), n(p(x), p(x), t(i)), j => {
+            i = i0 => mapCompose.{b, v, a, u}[B, A](D, C, G, p(x), p(q(p(x))), p(x), f, counit(x), j)
+            i = i1 => mapId.{b, v, a, u}[B, A](D, C, G, p(x), j)
+        })
+    }
+    let assoc = fn (x: A) => square(p(q(p(x))), p(x), counit(x));
+    (T, (e, ((multiply, natural), (left, (right, assoc)))))
+}

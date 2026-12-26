@@ -1,0 +1,54 @@
+import "../foundations/cubical.jhp" { concat, idEquiv, sym }
+import "adjunction.jhp" { Adjunction, HomAdjunction }
+import "category.jhp" { Category, Hom, catAssoc, compose, idThen }
+import "fromhom.jhp" { homToAdjunction }
+import "functor.jhp" { Functor }
+import "kleisli.jhp" { bind, bindBind, bindUnit, kleisli, unitBind }
+import "monad.jhp" { Monad, eta, monadObj }
+
+// Pure arrows in the Kleisli category.
+pub def kleisliLift.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, y: O, f: Hom(C, x, y)) -> Hom(kleisli(C, M), x, y) {
+    compose(C, x, y, monadObj(C, M, y), f, eta(C, M, y))
+}
+
+pub opaque kleisliPre.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, y: O, z: O, f: Hom(C, x, y), g: Hom(C, y, monadObj(C, M, z)))
+    -> Path(Hom(C, x, monadObj(C, M, z)),
+        compose(kleisli(C, M), x, y, z, kleisliLift(C, M, x, y, f), g),
+        compose(C, x, y, monadObj(C, M, z), f, g)) {
+    let t = monadObj(C, M)
+    let b = bind(C, M, y, z, g)
+    let h1 = catAssoc(C, x, y, t(y), t(z), f, eta(C, M, y), b)
+    concat(h1, compose(C, x, y, t(z), f, g), path i => compose(C, x, y, t(z), f, unitBind(C, M, y, z, g, i)))
+}
+
+pub def kleisliFree.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Functor.{o, h, o, h}[O, O](C, kleisli(C, M)) {
+    let t = monadObj(C, M)
+    let lift = kleisliLift(C, M)
+    let K = kleisli(C, M);
+    (fn x => x, (lift, (fn x => idThen(C, x, t(x), eta(C, M, x)),
+        fn x => fn y => fn z => fn f => fn g =>
+            concat(catAssoc(C, x, y, z, t(z), f, g, eta(C, M, z)), compose(K, x, y, z, lift(x, y, f), lift(y, z, g)),
+                sym(kleisliPre(C, M, x, y, z, f, lift(y, z, g)))))))
+}
+
+pub def kleisliForget.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Functor.{o, h, o, h}[O, O](kleisli(C, M), C) {
+    (monadObj(C, M), (bind(C, M), (bindUnit(C, M),
+        fn x => fn y => fn z => fn f => fn g => sym(bindBind(C, M, x, y, z, f, g)))))
+}
+
+// The hom-sets are definitionally the same. Only naturality in
+// the source needs the unit law for Kleisli extension.
+pub def kleisliHom.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> HomAdjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M)) {
+    (fn x => fn y => idEquiv(Hom(C, x, monadObj(C, M, y))),
+        (kleisliPre(C, M), fn x => fn y => fn z => fn f => fn g => refl))
+}
+
+pub def kleisliAdjunction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Adjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M)) {
+    homToAdjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M), kleisliHom(C, M))
+}

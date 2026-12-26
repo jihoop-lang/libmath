@@ -1,6 +1,6 @@
 import "../foundations/cubical.jhp" { concat }
 import "../foundations/equivalence.jhp" { BiInv }
-import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/proposition.jhp" { IsProp, propLine }
 import "category.jhp" { Category, Hom, catId, compose, homSet, idThen, thenId }
 
 // The four levels are the object and arrow levels of the source,
@@ -113,21 +113,38 @@ pub def Transformation.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}
 }
 
 // The naturality witnesses live in hom-sets and hence need no separate comparison.
+pub opaque commutingSquaresProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D), h: (x: A) -> Hom(D, fst(F)(x), fst(G)(x)))
+    -> IsProp(CommutingSquares.{a, u, b, v}[A, B](C, D, F, G, h)) {
+    fn l => fn r => path i => fn x => fn y => fn f => {
+        let p = l(x, y, f)
+        homSet(D, fst(F)(x), fst(G)(y), p(i0), p(i1), p, r(x, y, f), i)
+    }
+}
+
+// A dependent path of components lifts to a path of transformations
+// even when both functors vary along it.
+pub def transformationPath.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    H: Functor.{a, u, b, v}[A, B](C, D), K: Functor.{a, u, b, v}[A, B](C, D),
+    p: Path(Functor.{a, u, b, v}[A, B](C, D), F, H), q: Path(Functor.{a, u, b, v}[A, B](C, D), G, K),
+    s: Transformation.{a, u, b, v}[A, B](C, D, F, G), t: Transformation.{a, u, b, v}[A, B](C, D, H, K),
+    e: (x: A) -> PathP(path i => Hom(D, fst(p(i))(x), fst(q(i))(x)), fst(s)(x), fst(t)(x)))
+    -> PathP(path i => Transformation.{a, u, b, v}[A, B](C, D, p(i), q(i)), s, t) {
+    let maps = path i => fn (x: A) => e(x, i)
+    let laws = propLine(path i => CommutingSquares.{a, u, b, v}[A, B](C, D, p(i), q(i), maps(i)),
+        snd(s), snd(t), commutingSquaresProp.{a, u, b, v}[A, B](C, D, H, K, fst(t)))
+    path i => (maps(i), laws(i))
+}
+
 pub opaque transformationExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
     F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
     s: Transformation.{a, u, b, v}[A, B](C, D, F, G), t: Transformation.{a, u, b, v}[A, B](C, D, F, G),
     e: (x: A) -> Path(Hom(D, fst(F)(x), fst(G)(x)), fst(s)(x), fst(t)(x)))
     -> Path(Transformation.{a, u, b, v}[A, B](C, D, F, G), s, t) {
-    let p = fst(F)
-    let q = fst(G)
-    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
-    let n = mapArrow.{a, u, b, v}[A, B](C, D, G)
-    let c = compose(D)
-    let L = (x: A) -> Hom(D, p(x), q(x))
-    subtypePath.{max(a, v), max(a, u, v)}[L](CommutingSquares.{a, u, b, v}[A, B](C, D, F, G),
-        fn h => fn l => fn r => path i => fn x => fn y => fn f => homSet(D, p(x), q(y),
-            c(p(x), q(x), q(y), h(x), n(x, y, f)), c(p(x), p(y), q(y), m(x, y, f), h(y)),
-            l(x, y, f), r(x, y, f), i), s, t, path i => fn x => e(x, i))
+    transformationPath.{a, u, b, v}[A, B](C, D, F, G, F, G, refl, refl, s, t, e)
 }
 
 pub def idTransformation.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),

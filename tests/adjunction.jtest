@@ -5,6 +5,28 @@ group adjunction "Adjunctions, natural transposes and Kleisli composition" {
     test transpose "Compare both presentations at mixed levels and compute the transposes of a product" {
         exec "${jihoop}" "check" "--offline" "tests/adjunction.jhp" stdout "" stderr ""
     }
+    test kleisli "Recover a monad with large hom-sets and project its multiplication from the path" {
+        exec "${jihoop}" "check" "--offline" "tests/kleisli_adjunction.jhp" stdout "" stderr ""
+    }
+    test multiplication "The extension of an identity needs the functor identity law" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+theorem bad[O: Type](C: Category(O), M: Monad(C), x: O)
+    -> Path(Hom(C, monadObj(C, M, monadObj(C, M, x)), monadObj(C, M, x)),
+        mu(C, kleisliMonad(C, M), x), mu(C, M, x)) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test stale "An action following a write observes the updated state" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+def bit : SetObject { (Bool, boolSet) }
+def K : Category.{1, 0}(SetObject) { kleisli(allSets, stateMonad(bit)) }
+def set : Hom(K, bit, bit) { fn x => fn old => (x, old) }
+def read : Hom(K, bit, bit) { fn x => fn state => (state, state) }
+theorem bad : Path(Bool, snd(compose(K, bit, bit, bit, set, read, true, false)), false) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (true != false)"
+    }
     test triangle "A natural unit that flips the state breaks the triangle for a product" {
         write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
 import "@libmath/foundations/sets.jhp" { boolSet }
@@ -49,6 +71,18 @@ group adjunction-replay "Recheck adjunctions with a matching Jihoop compiler and
         exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "tests/adjunction.jhp"
         exec "jproof" "${tmp}/proof" "${tmp}/goals" status 0
             stdout "checked cubical theorems: 7\nmatched expected cubical goals\n" stderr ""
+    }
+    test kleisli "Check the unit, multiplication and recovery path through the Kleisli category" {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "tests/kleisli_adjunction.jhp"
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "tests/kleisli_adjunction.jhp"
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" status 0
+            stdout "checked cubical theorems: 6\nmatched expected cubical goals\n" stderr ""
+    }
+    test state "Recompute the four state formulas for an arbitrary set of states" {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "category/state.jhp"
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "category/state.jhp"
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" status 0
+            stdout "checked cubical theorems: 4\nmatched expected cubical goals\n" stderr ""
     }
     test order "Reversing the coordinates in the unit changes its image" {
         exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "tests/adjunction.jhp"

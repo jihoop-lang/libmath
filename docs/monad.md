@@ -33,7 +33,8 @@ run `jihoop check demo.jhp`.
 
 ## A unit and a multiplication
 
-For a [small category](yoneda.md#arrows-and-restriction) `C`,
+The object and arrow levels of a [category](yoneda.md#arrows-and-restriction)
+`C : Category.{o, h}(O)` can differ. In the same two levels,
 [Monad(C)](../category/monad.jhp) packages an endofunctor `T : C → C`, two
 natural transformations and three laws. The unit `η : Id ⇒ T` puts a
 value into one layer of `T`. Multiplication `μ : T ∘ T ⇒ T` flattens two
@@ -241,3 +242,65 @@ type, but the endpoints of the path no longer agree. The
 [tests](../tests/adjunction.jtest) also reject a natural unit that flips
 the Boolean in the product and an invertible family that fails the
 postcomposition square.
+
+## Recovering a monad from an adjunction
+
+For `F` left adjoint to `G`, [adjunctionMonad](../category/adjunctionmonad.jhp)
+uses the endofunctor `GF` and the adjunction unit. Multiplication
+$G(\varepsilon_{Fx})$ removes the middle `FG` from `GFGF`. The two triangles
+give the unit laws. Naturality of the counit at $\varepsilon_{Fx}$ gives
+associativity after applying `G`.
+
+Start instead with a monad `M` on `C`. In the
+[Kleisli adjunction](../category/kleisliadjunction.jhp), `kleisliFree`
+sends `f` to `η ∘ f`. Its right adjoint `kleisliForget` acts by `bind`.
+The two hom-sets are both $C(x, T(y))$, so transposition is the identity.
+The composite functor has the original object map. Agreement on arrows
+uses the right unit law.
+
+[kleisliRecovery](../category/kleislirecovery.jhp) gives a path from
+the induced monad to `M`, including both transformations and all laws.
+Project multiplication along this path. An object of `C` stays fixed
+along the path, so both endpoints have exactly the same type.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem recoverJoin[O: Type1](C: Category.{1, 0}(O), M: Monad(C), x: O)
+    -> Path(Hom(C, monadObj(C, M, monadObj(C, M, x)), monadObj(C, M, x)),
+        mu(C, kleisliMonad(C, M), x), mu(C, M, x)) {
+    path i => mu(C, kleisliRecovery(C, M, i), x)
+}
+```
+
+Replacing the proof with `refl` fails. The reconstructed multiplication
+extends an identity arrow, so the proof uses the functor identity law
+and the identity law in `C`.
+
+## State by currying
+
+The [product and exponential adjunction](../category/exponential.jhp)
+gives [stateMonad(W)](../category/state.jhp) on `allSets`. It maps `X`
+to `W → W × X`. If the first computation returns `(w', x)`, Kleisli
+composition runs the next computation on `x` in state `w'`. The
+[lamp example](../examples/state.jhp) stores a new value and returns
+the old one. The flip acts on the new value and preserves the saved result.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def lamp : Category.{1, 0}(SetObject) { kleisli(allSets, stateMonad(bit)) }
+def exchange : Hom(lamp, bit, bit) { fn next => fn old => (next, old) }
+def toggle : Hom(lamp, bit, bit) { fn saved => fn state => (!state, saved) }
+
+theorem flipAfterWrite(next: Bool, old: Bool)
+    -> Path(Prod(Bool, Bool),
+        compose(lamp, bit, bit, bit, exchange, toggle, next, old), (!next, old)) { refl }
+```
+
+Run `jihoop run examples/state.jhp` and `jihoop run examples/state.jhp -- on`.
+Both runs finish the flip with the lamp off. The last row runs `exchange`
+twice, which restores the original state in each run.

@@ -1,0 +1,51 @@
+import "../foundations/cubical.jhp" { concat }
+import "adjunctionmonad.jhp" { adjunctionMonad }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
+import "functor.jhp" { mapCompose, mapId }
+import "functorpath.jhp" { functorPath }
+import "kleisli.jhp" { bind, kleisli }
+import "kleisliadjunction.jhp" { kleisliAdjunction, kleisliForget, kleisliFree, kleisliLift }
+import "monad.jhp" { Monad, eta, monadMap, monadObj, monadRightUnit, mu }
+import "monadpath.jhp" { monadPath }
+
+// The composite of free and forgetful maps f to the extension of
+// f followed by eta. The right unit law reduces this to T(f).
+pub opaque bindLift.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, y))
+    -> Path(Hom(C, monadObj(C, M, x), monadObj(C, M, y)),
+        bind(C, M, x, y, kleisliLift(C, M, x, y, f)), monadMap(C, M, x, y, f)) {
+    let t = monadObj(C, M)
+    let m = monadMap(C, M)
+    let a = m(x, y, f)
+    let b = m(y, t(y), eta(C, M, y))
+    let c = mu(C, M, y)
+    let s = mapCompose.{o, h, o, h}[O, O](C, C, fst(M), x, y, t(y), f, eta(C, M, y))
+    let p = path i => hcomp(Hom(C, t(x), t(y)), catAssoc(C, t(x), t(y), t(t(y)), t(y), a, b, c, i), j => {
+        i = i0 => compose(C, t(x), t(t(y)), t(y), s(~j), c)
+        i = i1 => compose(C, t(x), t(y), t(y), a, monadRightUnit(C, M, y, j))
+    })
+    concat(p, a, thenId(C, t(x), t(y), a))
+}
+
+// The Kleisli counit at x is represented by the ordinary identity
+// of T(x). Extending it gives the original multiplication.
+pub opaque bindIdentity.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C), x: O) -> {
+    let t = monadObj(C, M)
+    Path(Hom(C, t(t(x)), t(x)), bind(C, M, t(x), x, catId(C, t(x))), mu(C, M, x))
+} {
+    let t = monadObj(C, M)
+    let p = mapId.{o, h, o, h}[O, O](C, C, fst(M), t(x))
+    concat(path i => compose(C, t(t(x)), t(t(x)), t(x), p(i), mu(C, M, x)), mu(C, M, x),
+        idThen(C, t(t(x)), t(x), mu(C, M, x)))
+}
+
+pub def kleisliMonad.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C)) -> Monad(C) {
+    adjunctionMonad.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M),
+        kleisliAdjunction(C, M))
+}
+
+pub theorem kleisliRecovery.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Path(Monad(C), kleisliMonad(C, M), M) {
+    let K = kleisliMonad(C, M)
+    let p = functorPath.{o, h, o, h}[O, O](C, C, fst(K), fst(M), fn x => refl, bindLift(C, M))
+    monadPath(C, K, M, p, fn x => refl, bindIdentity(C, M))
+}

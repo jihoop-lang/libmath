@@ -1,0 +1,41 @@
+import "@std/io.jhp" { print, println }
+import "@libmath/category/category.jhp" { Category, Hom, SetObject, allSets, compose }
+import "@libmath/category/kleisli.jhp" { kleisli }
+import "@libmath/category/state.jhp" { stateMonad }
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def lamp : Category.{1, 0}(SetObject) { kleisli(allSets, stateMonad(bit)) }
+
+// Each action takes the previous result and the current lamp state.
+// It returns the next lamp state paired with a new result.
+def exchange : Hom(lamp, bit, bit) { fn next => fn old => (next, old) }
+def toggle : Hom(lamp, bit, bit) { fn saved => fn state => (!state, saved) }
+def testLamp : Hom(lamp, bit, bit) { compose(lamp, bit, bit, bit, exchange, toggle) }
+def restore : Hom(lamp, bit, bit) { compose(lamp, bit, bit, bit, exchange, exchange) }
+
+theorem flipped(next: Bool, old: Bool)
+    -> Path(Prod(Bool, Bool), testLamp(next, old), (!next, old)) { refl }
+
+theorem restored(next: Bool, old: Bool)
+    -> Path(Prod(Bool, Bool), restore(next, old), (old, next)) { refl }
+
+def switched(b: Bool) -> Bool { fst(exchange(true, b)) }
+def result(b: Bool) -> Bool { snd(testLamp(true, b)) }
+def after(b: Bool) -> Bool { fst(testLamp(true, b)) }
+def rolledBack(b: Bool) -> Bool { fst(restore(true, b)) }
+
+fn row(action: *u8, value: bool) {
+    print(action)
+    if value { println("on") } else { println("off") }
+}
+
+fn main(argc: i64) {
+    let start = argc > 1
+    row("initial       ", start)
+    row("set           ", switched(start))
+    row("saved         ", result(start))
+    row("set then flip ", after(start))
+    row("set then undo ", rolledBack(start))
+}
