@@ -1,0 +1,43 @@
+import "../foundations/contractible.jhp" { contrProp, oneContr }
+import "../foundations/cubical.jhp" { equiv, sym }
+import "../foundations/sets.jhp" { propSet }
+import "../foundations/unit.jhp" { One, onePath, star }
+import "category.jhp" { Category, Hom, catId, compose, idThen, makeCategory, thenId }
+import "functor.jhp" { Functor, Transformation, composeFunctor, joinFunctorLaw, mapId, transformationExt }
+
+pub def terminalCategory: Category(One) {
+    makeCategory[One](fn x => fn y => One, fn x => star, fn x => fn y => fn z => fn f => fn g => star,
+        fn x => fn y => propSet[One](contrProp[One](oneContr)),
+        (fn x => fn y => onePath, (fn x => fn y => onePath, fn x => fn y => fn z => fn w =>
+            fn f => fn g => fn h => refl)))
+}
+
+pub def pointFunctor.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B)
+    -> Functor.{0, 0, b, w}[One, B](terminalCategory, D) {
+    (fn x => d, (fn x => fn y => fn f => catId(D, d),
+        (fn x => refl, fn x => fn y => fn z => fn f => fn g => sym(idThen(D, d, d, catId(D, d))))))
+}
+
+// Given L : D -> E, a transformation from the point at s to the
+// restriction of L to d is determined by a single map s -> L(d).
+pub def pointEvaluation.{b, w, c, v}[B: Type.{b}, T: Type.{c}](D: Category.{b, w}(B), E: Category.{c, v}(T),
+    d: B, s: T, L: Functor.{b, w, c, v}[B, T](D, E)) -> {
+    let F = pointFunctor.{b, w}[B](D, d)
+    let G = pointFunctor.{c, v}[T](E, s)
+    let H = composeFunctor.{0, 0, b, w, c, v}[One, B, T](terminalCategory, D, E, F, L)
+    Equiv(Transformation.{0, 0, c, v}[One, T](terminalCategory, E, G, H), Hom(E, s, fst(L)(d)))
+} {
+    let F = pointFunctor.{b, w}[B](D, d)
+    let G = pointFunctor.{c, v}[T](E, s)
+    let H = composeFunctor.{0, 0, b, w, c, v}[One, B, T](terminalCategory, D, E, F, L)
+    let N = Transformation.{0, 0, c, v}[One, T](terminalCategory, E, G, H)
+    let t = fst(L)(d)
+    let M = Hom(E, s, t)
+    let q = mapId.{b, w, c, v}[B, T](D, E, L, d)
+    let lift: M -> N = fn h => (fn x => h, fn x => fn y => fn f =>
+        joinFunctorLaw(path i => compose(E, s, t, t, h, q(i)), compose(E, s, s, t, catId(E, s), h),
+            joinFunctorLaw(thenId(E, s, t, h), compose(E, s, s, t, catId(E, s), h), sym(idThen(E, s, t, h)))))
+    equiv[N, M](fn r => fst(r)(star), lift,
+        fn r => transformationExt.{0, 0, c, v}[One, T](terminalCategory, E, G, H, lift(fst(r)(star)), r,
+            fn x => path i => fst(r)(onePath(x, i))), fn h => refl)
+}

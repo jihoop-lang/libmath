@@ -1,0 +1,137 @@
+# 점별 왼쪽 Kan 연장
+
+두 함자 $F:C\to D$와 $G:C\to E$가 주어졌을 때 왼쪽 Kan 연장은 함자
+$H:D\to E$와 자연변환 $\eta:G\to H F$로 이뤄집니다. 모든 자연변환
+$G\to L F$는 $\eta$를 거쳐 유일한 자연변환 $H\to L$로 분해되어야 합니다.
+여기서는 각 대상에서의 함숫값을 하나씩 구성합니다.
+[Rezk 완비화](rezk.md)의 단위 함자를 따라 도식을 연장할 때도 이 방법을 씁니다.
+
+## 전층을 가중치로 하는 여극한
+
+도식 $G:C\to E$를 단지 표현 가능하다고만 알려진 모든 전층으로 연장하려면
+대표 대상을 고르지 않고도 함숫값을 결정할 수 있어야 합니다.
+꼭짓점이 $t:E$인 [가중 여원뿔](../../category/weighted.jhp)은 각 단면
+$h:P(x)$마다 사상 $\ell_x(h):Gx\to t$를 갖습니다.
+$f:x\to y$와 $h:P(y)$에 대해 다음 등식이 성립합니다.
+
+$$
+\ell_x(P(f)(h)) = \ell_y(h) \circ G(f).
+$$
+
+`WeightedColimit`은 꼭짓점, 여원뿔, 그리고 다른 모든 여원뿔로 가는
+매개 사상이 유일하게 존재한다는 증명으로 이뤄집니다. `colimitMap`으로
+매개 사상을 얻고 `colimitBeta`로 각 다리와의 합성을 계산합니다.
+여극한에서 출발하는 두 사상을 비교할 때는 `colimitExt`를 씁니다.
+
+$P=Y(z)$일 때 꼭짓점은 $Gz$이고 $f:x\to z$에 대응하는 다리는 $G(f)$입니다.
+다른 여원뿔로 가는 매개 사상은 그 여원뿔을 $z$의 항등 사상에서 평가하면
+얻을 수 있습니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem evaluate[A: Type, T: Type](C: Category(A), E: Category(T), G: Functor[A, T](C, E),
+    z: A, t: T, l: WeightedCocone[A, T](C, E, G, representable(C, z), t)) -> {
+    let K = representableColimit[A, T](C, E, G, z)
+    Path(Hom(E, fst(G)(z), t),
+        colimitMap[A, T](C, E, G, representable(C, z), K, t, l), fst(l)(z, catId(C, z)))
+} { refl }
+```
+
+더 일반적으로 [보편 단면](../../category/representablecolimits.jhp)
+$q:P(z)$는 동치 $C(x,z)\simeq P(x)$로 단면을 분류합니다.
+이때 `universalColimit`이 만드는 매개 사상은 $q$에서의 평가로 계산됩니다.
+$P$와 두 범주의 대상 타입, 두 사상 타입의 우주 준위는 서로 독립적입니다.
+
+두 여극한 사이에는 항상 동형 `colimitIso`가 있습니다. $E$가 유니밸런트이면
+[`weightedColimitProp`](../../category/univalentcolimits.jhp)이 이 동형으로부터
+여극한 전체의 경로를 구성합니다. 따라서 여극한 타입으로 명제 절단을 제거할 수
+있습니다. [두 라벨 반례](../../tests/weighted_labels.jhp)는 여기서 유니밸런스가
+하는 역할을 보여 줍니다. 양쪽 라벨 모두 같은 보편 여원뿔의 꼭짓점이 될 수
+있으나 두 라벨 사이에는 경로가 없습니다.
+
+## 여극한의 모임에서 함자 만들기
+
+$y:D$마다 [`kanWeight`](../../category/kan.jhp)가 전층
+$P_y(x)=D(Fx,y)$를 줍니다. 각 $P_y$를 가중치로 하는 $G$의 여극한을
+`LanValues`에 담습니다. $E$에 다른 여극한이 존재한다고 가정할 필요는
+없습니다. 주어진 여원뿔의 다리를 $k_y(x,h):Gx\to H(y)$로 쓰겠습니다.
+
+사상 $r:y\to z$가 주어지면 각 단면 $h:Fx\to y$ 뒤에 $r$을 합성합니다.
+이렇게 얻은 다리 $k_z(x,r\circ h)$로 가중치가 $P_y$인 여원뿔을 만듭니다.
+그 매개 사상을 $H(r)$로 정의하면 `lanMapBeta`가 다음 등식을 줍니다.
+
+$$
+H(r)\circ k_y(x,h) = k_z(x,r\circ h)
+$$
+
+매개 사상의 유일성으로 [`pointwiseLan`](../../category/pointwiselan.jhp)의
+두 함자 법칙을 증명합니다. $x$에서의 [단위](../../category/kan.jhp)는
+$k_{Fx}(x,\mathrm{id}_{Fx})$입니다.
+
+## 보편 성질
+
+각 $L:D\to E$에 대해 `kanRestrict`는 $s:H\to L$을 $(sF)\circ\eta$로
+보냅니다. [`IsLeftKanExtension`](../../category/kanextension.jhp)은
+바로 이 함수가 동치일 것을 요구합니다. 그 역함수
+[`lanLift`](../../category/kanlift.jhp)는 $t:G\to LF$를 다리 $L(h)\circ t_x$에
+대한 매개 사상들로 보냅니다. 자연성 사각형의 두 경로가 모든 다리에서
+일치하므로 매개 사상들은 자연변환을 이룹니다.
+여기에는 유니밸런스 가정이 필요 없습니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem extend[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Category(T),
+    F: Functor[A, B](C, D), G: Functor[A, T](C, E), K: LanValues[A, B, T](C, D, E, F, G),
+    L: Functor[B, T](D, E)) -> {
+    let H = pointwiseLan[A, B, T](C, D, E, F, G, K)
+    let R = composeFunctor[A, B, T](C, D, E, F, L)
+    Equiv(Transformation[B, T](D, E, H, L), Transformation[A, T](C, E, G, R))
+} {
+    let H = pointwiseLan[A, B, T](C, D, E, F, G, K)
+    let k = pointwiseLanProof[A, B, T](C, D, E, F, G, K)
+    lanTransformations[A, B, T](C, D, E, F, G, H, k, L)
+}
+```
+
+[일반 정리](../../tests/kan.jhp)에서는 세 범주의 대상과 사상에 해당하는
+여섯 우주 준위를 각각 독립적으로 지정할 수 있습니다.
+
+## 한 점에서 집합 연장하기
+
+$F$가 $D$의 대상 $d$를 고르고 $G$가 집합 $X$를 고른다고 합시다.
+$y$에서의 [연장](../../category/copower.jhp)은 각 $h:d\to y$마다 $X$의
+복사본을 하나씩 가집니다. 즉 $H(y)=D(d,y)\times X$입니다. 이 연장의
+보편 성질은 매개변수를 가진 공변 [요네다 보조정리](yoneda.md)입니다.
+
+$$
+\operatorname{Nat}(H,L)\simeq (X\to L(d)).
+$$
+
+$u:X\to L(d)$의 연장은 $(h,x)$를 $L(h)(u(x))$로 보냅니다.
+아래에서는 $D$로 집합의 범주를, $L$로 항등 함자를, $u$로 불리언
+부정 함수를 택했습니다. 연장은 입력을 먼저 뒤집은 뒤 $h$를 적용합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def X: SetObject { (Bool, boolSet) }
+def E: Category.{1, 0}(SetObject) { allSets }
+def I: Functor.{1, 0, 1, 0}[SetObject, SetObject](E, E) { idFunctor.{1, 0}[SetObject](E) }
+
+theorem flipFirst(Y: SetObject, h: Bool -> fst(Y), b: Bool) -> {
+    let e = copowerYoneda.{1, 0}[SetObject](E, X, X, I)
+    let t = fst(snd(snd(e)))(fn x => !x)
+    Path(fst(Y), fst(t)(Y, (h, b)), h(!b))
+} { refl }
+```
+
+이 [예제](../../tests/copower.jhp)는 단위 $x\mapsto(\mathrm{id},x)$에
+역함수가 없다는 것도 증명합니다. 예를 들어 첫 좌표는 불리언 상수 함수가
+될 수 없습니다.
+
+성공과 거부 예제는 `jbuild test weighted kan rezk-errors`로 확인합니다.
+같은 버전의 `jihoop`과 `jproof`를 사용해
+`jbuild test weighted-replay kan-replay`를 실행하면 증명을 독립적으로 검사합니다.

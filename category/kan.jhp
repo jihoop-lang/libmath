@@ -1,0 +1,109 @@
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, homSet, idThen, thenId }
+import "functor.jhp" { Functor, Transformation, composeFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "presheaf.jhp" { Presheaf }
+import "weighted.jhp" { IsWeightedColimit, WeightedCocone, WeightedColimit }
+
+// At y in D, restrict the representable D(-,y) along F. Its sections
+// lie in the hom-universe of D even if the objects of D are large.
+pub def kanWeight.{a, u, b, w}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, w}(B),
+    F: Functor.{a, u, b, w}[A, B](C, D), y: B) -> Presheaf.{a, u, w}(C) {
+    let p = fst(F)
+    let m = mapArrow.{a, u, b, w}[A, B](C, D, F)
+    let c = compose(D);
+    (fn x => Hom(D, p(x), y),
+     (fn x => homSet(D, p(x), y),
+      (fn x => fn z => fn f => c(p(x), p(z), y, m(x, z, f)),
+       (fn x => fn h => joinFunctorLaw(
+            path i => c(p(x), p(x), y, mapId.{a, u, b, w}[A, B](C, D, F, x, i), h), h, idThen(D, p(x), y, h)),
+        fn x => fn z => fn t => fn f => fn g => fn h => {
+            let a = catAssoc(D, p(x), p(z), p(t), y, m(x, z, f), m(z, t, g), h)
+            joinFunctorLaw(
+                path i => c(p(x), p(t), y, mapCompose.{a, u, b, w}[A, B](C, D, F, x, z, t, f, g, i), h), a(i1), a)
+        }))))
+}
+
+pub def LanValues.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E)) -> Type.{max(a, u, b, w, c, v)} {
+    (y: B) -> WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y))
+}
+
+// A pointwise left Kan extension has a universal cocone at each y.
+// Its legs are also natural when the target y of the weight varies.
+pub def LanCocones.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E)) -> Type.{max(a, u, b, w, v)} {
+    (y: B) -> WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), fst(H)(y))
+}
+
+pub def LanNaturality.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    k: LanCocones.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H)) -> Type.{max(a, b, w, v)} {
+    let f = fst(F)
+    let g = fst(G)
+    let p = fst(H)
+    let m = mapArrow.{b, w, c, v}[B, T](D, E, H);
+    (x: A) -> (y: B) -> (z: B) -> (h: Hom(D, f(x), y)) -> (r: Hom(D, y, z)) ->
+        Path(Hom(E, g(x), p(z)), compose(E, g(x), p(y), p(z), fst(k(y))(x, h), m(y, z, r)),
+            fst(k(z))(x, compose(D, f(x), y, z, h, r)))
+}
+
+pub def PointwiseLan.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E)) -> Type.{max(a, u, b, w, c, v)} {
+    Sigma(k: LanCocones.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    Sigma(law: LanNaturality.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, k),
+        (y: B) ->
+            IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G,
+                kanWeight.{a, u, b, w}[A, B](C, D, F, y), fst(H)(y), k(y))))
+}
+
+pub def lanColimit.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H))
+    -> LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G) {
+    fn y => (fst(H)(y), (fst(K)(y), snd(snd(K))(y)))
+}
+
+// Evaluating at the identity of F(x) gives the unit. Its composite
+// with H(h) recovers the leg indexed by h.
+pub theorem lanUnitLeg.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H), x: A, y: B,
+    h: Hom(D, fst(F)(x), y)) -> {
+    let p = fst(H)
+    let z = fst(F)(x)
+    let l = fst(fst(K)(z))(x, catId(D, z))
+    Path(Hom(E, fst(G)(x), p(y)),
+        compose(E, fst(G)(x), p(z), p(y), l, mapArrow.{b, w, c, v}[B, T](D, E, H, z, y, h)),
+        fst(fst(K)(y))(x, h))
+} {
+    let z = fst(F)(x)
+    let l = fst(fst(K)(y))(x)
+    joinFunctorLaw(fst(snd(K))(x, z, y, catId(D, z), h), l(h), path i => l(idThen(D, z, y, h, i)))
+}
+
+pub def lanUnit.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H))
+    -> Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)) {
+    let f = fst(F)
+    let k = fst(K);
+    (fn x => fst(k(f(x)))(x, catId(D, f(x))),
+     fn x => fn y => fn u => {
+        let h = mapArrow.{a, u, b, w}[A, B](C, D, F, x, y, u)
+        let p = snd(k(f(y)))(x, y, u, catId(D, f(y)))
+        joinFunctorLaw(lanUnitLeg.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, x, f(y), h), p(i1),
+            joinFunctorLaw(path i => fst(k(f(y)))(x, thenId(D, f(x), f(y), h, ~i)), p(i1), p))
+     })
+}

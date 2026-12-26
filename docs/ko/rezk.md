@@ -88,50 +88,9 @@ theorem recover[A: Type](C: Category(A), U: IsUnivalent(C), x: A) -> {
 } { refl }
 ```
 
-## 전층을 가중치로 하는 여극한
+대표 대상을 고르지 않고도 표현을 다룰 수 있게 해 주는 가중 여극한은
+[점별 왼쪽 Kan 연장](kan.md)에서 설명합니다.
 
-도식 $G:C\to E$를 단지 표현 가능하다고만 알려진 모든 전층으로 연장하려면
-대표 대상을 고르지 않고도 함숫값을 결정할 수 있어야 합니다.
-꼭짓점이 $t:E$인 [가중 여원뿔](../../category/weighted.jhp)은 각 단면
-$h:P(x)$마다 사상 $\ell_x(h):Gx\to t$를 갖습니다.
-$f:x\to y$와 $h:P(y)$에 대해 다음 등식이 성립합니다.
-
-$$
-\ell_x(P(f)(h)) = \ell_y(h) \circ G(f).
-$$
-
-`WeightedColimit`은 꼭짓점, 여원뿔, 그리고 다른 모든 여원뿔로 가는
-매개 사상이 유일하게 존재한다는 증명으로 이뤄집니다. `colimitMap`으로
-매개 사상을 얻고 `colimitBeta`로 각 다리와의 합성을 계산합니다.
-여극한에서 출발하는 두 사상을 비교할 때는 `colimitExt`를 씁니다.
-
-$P=Y(z)$일 때 꼭짓점은 $Gz$이고 $f:x\to z$에 대응하는 다리는 $G(f)$입니다.
-다른 여원뿔로 가는 매개 사상은 그 여원뿔을 $z$의 항등 사상에서 평가하면
-얻을 수 있습니다.
-
-```jihoop check
-import "@libmath/category.jhp" *
-
-theorem evaluate[A: Type, T: Type](C: Category(A), E: Category(T), G: Functor[A, T](C, E),
-    z: A, t: T, l: WeightedCocone[A, T](C, E, G, representable(C, z), t)) -> {
-    let K = representableColimit[A, T](C, E, G, z)
-    Path(Hom(E, fst(G)(z), t),
-        colimitMap[A, T](C, E, G, representable(C, z), K, t, l), fst(l)(z, catId(C, z)))
-} { refl }
-```
-
-더 일반적으로 [보편 단면](../../category/representablecolimits.jhp)
-$q:P(z)$는 동치 $C(x,z)\simeq P(x)$로 단면을 분류합니다.
-이때 `universalColimit`이 만드는 매개 사상은 $q$에서의 평가로 계산됩니다.
-$P$와 두 범주의 대상 타입, 두 사상 타입의 우주 준위는 서로 독립적입니다.
-
-두 여극한 사이에는 항상 동형 `colimitIso`가 있습니다. $E$가 유니밸런트이면
-[`weightedColimitProp`](../../category/univalentcolimits.jhp)이 이 동형으로부터
-여극한 전체의 경로를 구성합니다. 따라서 여극한 타입으로 명제 절단을 제거할 수
-있습니다. [두 라벨 반례](../../tests/weighted_labels.jhp)는 여기서 유니밸런스가
-하는 역할을 보여 줍니다. 양쪽 라벨 모두 같은 보편 여원뿔의 꼭짓점이 될 수
-있으나 두 라벨 사이에는 경로가 없습니다.
-
-구성과 거부 사례는 `jbuild test weighted rezk rezk-errors`로 확인합니다.
-같은 버전의 `jihoop`과 `jproof`로 `jbuild test weighted-replay rezk-replay`를 실행하면 일반
+구성과 거부 사례는 `jbuild test rezk rezk-errors`로 확인합니다.
+같은 버전의 `jihoop`과 `jproof`로 `jbuild test rezk-replay`를 실행하면 일반
 판정법, 완비화의 유니밸런스, 매장과 두 라벨 예제를 독립적으로 검사합니다.

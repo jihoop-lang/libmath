@@ -1,0 +1,140 @@
+import "../foundations/cubical.jhp" { sym }
+import "category.jhp" { Category, Hom, catAssoc, compose }
+import "functor.jhp" {
+    CommutingSquares, Functor, Transformation, composeFunctor, joinFunctorLaw, mapArrow, mapCompose
+}
+import "kan.jhp" { LanCocones, LanNaturality, PointwiseLan, kanWeight, lanColimit }
+import "weighted.jhp" { colimitBeta, colimitExt, colimitMap }
+
+// Given t : G => L F, the cocone with apex L(y) first follows t
+// and then applies L to the section h : F(x) -> y.
+pub def lanCoconesFrom.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)))
+    -> LanCocones.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L) {
+    let p = fst(F)
+    let g = fst(G)
+    let l = fst(L)
+    let m = mapArrow.{a, u, b, w}[A, B](C, D, F)
+    let n = mapArrow.{b, w, c, v}[B, T](D, E, L)
+    let a = fst(t)
+    let c = compose(E)
+    fn y => (fn x => fn h => c(g(x), l(p(x)), l(y), a(x), n(p(x), y, h)),
+        fn x => fn z => fn f => fn h => {
+            let u = m(x, z, f)
+            let v = n(p(z), y, h)
+            let r = mapCompose.{b, w, c, v}[B, T](D, E, L, p(x), p(z), y, u, h)
+            let s = catAssoc(E, g(x), l(p(x)), l(p(z)), l(y), a(x), n(p(x), p(z), u), v)
+            let q = catAssoc(E, g(x), g(z), l(p(z)), l(y), mapArrow.{a, u, c, v}[A, T](C, E, G, x, z, f), a(z), v)
+            path i => hcomp(Hom(E, g(x), l(y)), c(g(x), l(p(z)), l(y), snd(t)(x, z, f, i), v), j => {
+                i = i0 => joinFunctorLaw(s, c(g(x), l(p(x)), l(y), a(x), r(i0)),
+                    path d => c(g(x), l(p(x)), l(y), a(x), r(~d)), j)
+                i = i1 => q(j)
+            })
+        })
+}
+
+pub opaque lanCoconesNatural.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)))
+    -> LanNaturality.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L,
+        lanCoconesFrom.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L, t)) {
+    let p = fst(F)
+    let g = fst(G)
+    let l = fst(L)
+    let n = mapArrow.{b, w, c, v}[B, T](D, E, L)
+    let a = fst(t)
+    fn x => fn y => fn z => fn h => fn r => {
+        let q = catAssoc(E, g(x), l(p(x)), l(y), l(z), a(x), n(p(x), y, h), n(y, z, r))
+        let b = mapCompose.{b, w, c, v}[B, T](D, E, L, p(x), y, z, h, r)
+        joinFunctorLaw(q, compose(E, g(x), l(p(x)), l(z), a(x), b(i0)),
+            path i => compose(E, g(x), l(p(x)), l(z), a(x), b(~i)))
+    }
+}
+
+pub def lanLiftAt.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)), y: B)
+    -> Hom(E, fst(H)(y), fst(L)(y)) {
+    let k = lanColimit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, y)
+    let b = lanCoconesFrom.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L, t, y)
+    colimitMap.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), k, fst(L)(y), b)
+}
+
+pub theorem lanLiftBeta.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)),
+    x: A, y: B, h: Hom(D, fst(F)(x), y)) -> {
+    let m = lanLiftAt.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t, y)
+    Path(Hom(E, fst(G)(x), fst(L)(y)),
+        compose(E, fst(G)(x), fst(H)(y), fst(L)(y), fst(fst(K)(y))(x, h), m),
+        compose(E, fst(G)(x), fst(L)(fst(F)(x)), fst(L)(y), fst(t)(x),
+            mapArrow.{b, w, c, v}[B, T](D, E, L, fst(F)(x), y, h)))
+} {
+    let k = lanColimit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, y)
+    let b = lanCoconesFrom.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L, t, y)
+    colimitBeta.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), k, fst(L)(y), b, x, h)
+}
+
+// The two routes to L(z) agree on each leg, hence on the entire
+// colimit H(y). The middle equation is naturality of the new cocone.
+opaque lanLiftSquares.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)))
+    -> CommutingSquares.{b, w, c, v}[B, T](D, E, H, L,
+        lanLiftAt.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)) {
+    let p = fst(F)
+    let g = fst(G)
+    let a = fst(H)
+    let l = fst(L)
+    let n = lanLiftAt.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)
+    let beta = lanLiftBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)
+    let law = lanCoconesNatural.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L, t)
+    let c = compose(E)
+    fn y => fn z => fn r => {
+        let k = lanColimit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, y)
+        let u = mapArrow.{b, w, c, v}[B, T](D, E, H, y, z, r)
+        let v = mapArrow.{b, w, c, v}[B, T](D, E, L, y, z, r)
+        colimitExt.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), k, l(z),
+            c(a(y), l(y), l(z), n(y), v), c(a(y), a(z), l(z), u, n(z)), fn x => fn h => {
+                let d = compose(D, p(x), y, z, h, r)
+                let w = fst(fst(K)(y))(x, h)
+                let s = catAssoc(E, g(x), a(y), l(y), l(z), w, n(y), v)
+                let assoc = catAssoc(E, g(x), a(y), a(z), l(z), w, u, n(z))
+                let q = joinFunctorLaw(path i => c(g(x), a(z), l(z), fst(snd(K))(x, y, z, h, r, ~i), n(z)),
+                    assoc(i1), assoc)
+                path i => hcomp(Hom(E, g(x), l(z)), law(x, y, z, h, r, i), j => {
+                    i = i0 => joinFunctorLaw(path d => c(g(x), l(y), l(z), beta(x, y, h, ~d), v), s(i1), s, j)
+                    i = i1 => joinFunctorLaw(sym(beta(x, z, d)), q(i1), q, j)
+                })
+            })
+    }
+}
+
+pub def lanLift.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)))
+    -> Transformation.{b, w, c, v}[B, T](D, E, H, L) {
+    (lanLiftAt.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t),
+        lanLiftSquares.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t))
+}

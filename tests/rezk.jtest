@@ -48,6 +48,19 @@ theorem bad: Path(Bool, colimitMap[Bool, Bool](C, C, G, P, K, false, l)(false), 
 `
         exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (false != true)"
     }
+    test flip-last "Reject negation after evaluating a constant Boolean map" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def X: SetObject { (Bool, boolSet) }
+def E: Category.{1, 0}(SetObject) { allSets }
+def I: Functor.{1, 0, 1, 0}[SetObject, SetObject](E, E) { idFunctor.{1, 0}[SetObject](E) }
+theorem bad: Path(Bool,
+    fst(fst(snd(snd(copowerYoneda.{1, 0}[SetObject](E, X, X, I))))(fn b => !b))(X, (fn b => true, false)),
+    false) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (true != false)"
+    }
 }
 
 group rezk-replay "Check the completion with matching Jihoop and standalone jproof" optional {
@@ -85,4 +98,27 @@ group weighted-replay "Verify universal properties and the role of target unival
         "tests/weighted.jhp" stdout "checked cubical theorems: 4\nmatched expected cubical goals\n" stderr ""
     case labels "Separate uniqueness up to isomorphism from propositional uniqueness"
         "tests/weighted_labels.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+}
+
+group kan "Pointwise left Kan extensions" {
+    before { use client }
+    each { exec "${jihoop}" "check" "--offline" "${source}" expect }
+    case universal "Assemble a functor from colimits and identify the equivalence induced by the unit"
+        "tests/kan.jhp" stdout "" stderr ""
+    case copower "Extend a set from one point and exhibit a non-invertible unit"
+        "tests/copower.jhp" stdout "" stderr ""
+}
+
+group kan-replay "Verify the Kan extension and its computation rules" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case universal "Check the pointwise construction and universal property in independent universes"
+        "tests/kan.jhp" stdout "checked cubical theorems: 4\nmatched expected cubical goals\n" stderr ""
+    case action "Compute postcomposition, evaluation and extension with an extra parameter"
+        "category/copower.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case copower "Check covariant Yoneda with a parameter and the counterexample to an invertible unit"
+        "tests/copower.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
 }

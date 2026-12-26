@@ -54,6 +54,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   Yoneda embedding is fully faithful.
 - [Rezk completion](rezk.md) turns isomorphisms into paths while
   retaining the different actions of those paths on sections.
+- [Pointwise left Kan extensions](kan.md) builds a functor out of weighted
+  colimits and computes the extension of a set from one point.
 - [Monads and Kleisli composition](monad.md) derives the laws of `bind`
   and builds a Writer monad from any monoid.
 - [Adjunctions and monad algebras](adjunctions.md) recovers a monad from

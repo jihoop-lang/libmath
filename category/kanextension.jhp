@@ -1,0 +1,132 @@
+import "../foundations/equivalence.jhp" { BiInv }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, thenId }
+import "functor.jhp" {
+    Functor, Transformation, composeFunctor, joinFunctorLaw, mapArrow, mapId, transformationExt
+}
+import "functorcategory.jhp" { composeTransformation }
+import "kan.jhp" { PointwiseLan, kanWeight, lanColimit, lanUnit, lanUnitLeg }
+import "kanlift.jhp" { lanLift, lanLiftBeta }
+import "precomposition.jhp" { precomposeTransformation }
+import "weighted.jhp" { colimitExt }
+
+// Restrict along F and precompose with the proposed unit e.
+pub def kanRestrict.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    e: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)),
+    L: Functor.{b, w, c, v}[B, T](D, E), s: Transformation.{b, w, c, v}[B, T](D, E, H, L))
+    -> Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)) {
+    let p = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F)
+    composeTransformation.{a, u, c, v}[A, T](C, E, G, p(H), p(L), e,
+        precomposeTransformation.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H, L, s))
+}
+
+// Fixing the forward map in the statement ensures that the
+// equivalences really are induced by this particular unit.
+pub def IsLeftKanExtension.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    e: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)))
+    -> Type.{max(a, u, b, w, c, v)} {
+    (L: Functor.{b, w, c, v}[B, T](D, E)) ->
+        BiInv(Transformation.{b, w, c, v}[B, T](D, E, H, L),
+            Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)),
+            kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L))
+}
+
+opaque restrictLanLift.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L))) -> {
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)
+    let s = lanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)
+    Path(Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)),
+        kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L, s), t)
+} {
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)
+    let s = lanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)
+    let r = kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L, s)
+    let p = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)
+    transformationExt.{a, u, c, v}[A, T](C, E, G, p, r, t, fn x => {
+        let y = fst(F)(x)
+        let h = fst(t)(x)
+        let m = fst(L)(y)
+        let b = lanLiftBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t, x, y, catId(D, y))
+        let q = mapId.{b, w, c, v}[B, T](D, E, L, y)
+        joinFunctorLaw(b, h, joinFunctorLaw(path i => compose(E, fst(G)(x), m, m, h, q(i)), h,
+            thenId(E, fst(G)(x), m, h)))
+    })
+}
+
+opaque liftLanRestriction.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E), s: Transformation.{b, w, c, v}[B, T](D, E, H, L)) -> {
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)
+    let t = kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L, s)
+    Path(Transformation.{b, w, c, v}[B, T](D, E, H, L),
+        lanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t), s)
+} {
+    let p = fst(F)
+    let g = fst(G)
+    let a = fst(H)
+    let l = fst(L)
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)
+    let t = kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L, s)
+    let n = lanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t)
+    let c = compose(E)
+    transformationExt.{b, w, c, v}[B, T](D, E, H, L, n, s, fn y => {
+        let k = lanColimit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, y)
+        colimitExt.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y),
+            k, l(y), fst(n)(y), fst(s)(y),
+            fn x => fn h => {
+                let z = p(x)
+                let m = fst(e)(x)
+                let b = lanLiftBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L, t, x, y, h)
+                let r = catAssoc(E, g(x), a(z), l(z), l(y), m, fst(s)(z), mapArrow.{b, w, c, v}[B, T](D, E, L, z, y, h))
+                let q = catAssoc(E, g(x), a(z), a(y), l(y), m, mapArrow.{b, w, c, v}[B, T](D, E, H, z, y, h), fst(s)(y))
+                let w = lanUnitLeg.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, x, y, h)
+                path i => hcomp(Hom(E, g(x), l(y)), c(g(x), a(z), l(y), m, snd(s)(z, y, h, i)), j => {
+                    i = i0 => joinFunctorLaw(b, r(i1), r, ~j)
+                    i = i1 => joinFunctorLaw(path d => c(g(x), a(y), l(y), w(~d), fst(s)(y)), q(i1), q, ~j)
+                })
+            })
+    })
+}
+
+// The inverse sends a transformation to the mediating map of its
+// induced cocone at each object. Neither target univalence nor
+// a global assumption about cocompleteness is needed.
+pub def pointwiseKanUniversal.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H))
+    -> IsLeftKanExtension.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H,
+        lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)) {
+    fn L => {
+        let n = lanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L);
+        ((n, liftLanRestriction.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L)),
+            (n, restrictLanLift.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L)))
+    }
+}
+
+pub def lanTransformations.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H),
+    L: Functor.{b, w, c, v}[B, T](D, E))
+    -> Equiv(Transformation.{b, w, c, v}[B, T](D, E, H, L),
+        Transformation.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L))) {
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K);
+    (kanRestrict.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, e, L),
+        pointwiseKanUniversal.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K, L))
+}

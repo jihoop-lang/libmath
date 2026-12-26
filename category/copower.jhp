@@ -1,0 +1,84 @@
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/product.jhp" { Prod, prodSet }
+import "../foundations/unit.jhp" { One, onePath, star }
+import "category.jhp" { Category, Hom, SetObject, allSets, catId, compose, homSet, idThen }
+import "functor.jhp" { Functor, Transformation, composeFunctor, mapArrow }
+import "kan.jhp" { LanValues, kanWeight }
+import "kanextension.jhp" { lanTransformations }
+import "pointwiselan.jhp" { pointwiseLan, pointwiseLanProof }
+import "terminal.jhp" { pointEvaluation, pointFunctor, terminalCategory }
+import "weighted.jhp" { CoconeMediator, WeightedCocone, mediatorExt }
+
+// Extend the set X from a point d of D. At y, each h : d -> y
+// contributes one copy of X. Evaluating a cocone on (h,x) is the
+// unique map out of the resulting product.
+pub def copowerValues.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w})
+    -> LanValues.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](terminalCategory, D, allSets.{w},
+        pointFunctor.{b, w}[B](D, d), pointFunctor.{w+1, w}[SetObject.{w}](allSets.{w}, X)) {
+    let C = terminalCategory
+    let E = allSets.{w}
+    let F = pointFunctor.{b, w}[B](D, d)
+    let G = pointFunctor.{w+1, w}[SetObject.{w}](E, X)
+    fn y => {
+        let P = kanWeight.{0, 0, b, w}[One, B](C, D, F, y)
+        let s: SetObject.{w} = (Prod(Hom(D, d, y), fst(X)), prodSet[Hom(D, d, y), fst(X)](homSet(D, d, y), snd(X)))
+        let k: WeightedCocone.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s) =
+            (fn z => fn h => fn x => (h, x),
+             fn z => fn a => fn f => fn h => path i => fn x => (idThen(D, d, y, h, i), x));
+        (s, (k, fn t => fn l => {
+            let m: CoconeMediator.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s, t, k, l) =
+                (fn r => fst(l)(star, fst(r), snd(r)),
+                 fn z => fn h => path i => fst(l)(onePath(z, i), h));
+            (m, fn n => mediatorExt.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s, t, k, l, m, n,
+                path i => fn r => snd(n)(star, fst(r), ~i, snd(r))))
+        }))
+    }
+}
+
+pub def copowerRepresentable.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w})
+    -> Functor.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}) {
+    let F = pointFunctor.{b, w}[B](D, d)
+    let G = pointFunctor.{w+1, w}[SetObject.{w}](allSets.{w}, X)
+    pointwiseLan.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](
+        terminalCategory, D, allSets.{w}, F, G, copowerValues.{b, w}[B](D, d, X))
+}
+
+pub theorem copowerAction.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w},
+    y: B, z: B, r: Hom(D, y, z), h: Hom(D, d, y), x: fst(X)) -> {
+    let H = copowerRepresentable.{b, w}[B](D, d, X)
+    Path(Prod(Hom(D, d, z), fst(X)), mapArrow.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}, H, y, z, r, (h, x)),
+        (compose(D, d, y, z, h, r), x))
+} { refl }
+
+// The universal property specializes to covariant Yoneda with an
+// extra parameter X. Evaluation and extension both compute.
+pub def copowerYoneda.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w},
+    L: Functor.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}))
+    -> Equiv(Transformation.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w},
+        copowerRepresentable.{b, w}[B](D, d, X), L), fst(X) -> fst(fst(L)(d))) {
+    let C = terminalCategory
+    let E = allSets.{w}
+    let F = pointFunctor.{b, w}[B](D, d)
+    let G = pointFunctor.{w+1, w}[SetObject.{w}](E, X)
+    let K = copowerValues.{b, w}[B](D, d, X)
+    let H = copowerRepresentable.{b, w}[B](D, d, X)
+    let k = pointwiseLanProof.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](C, D, E, F, G, K)
+    let R = composeFunctor.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](C, D, E, F, L)
+    let N = Transformation.{b, w, w+1, w}[B, SetObject.{w}](D, E, H, L)
+    let M = Transformation.{0, 0, w+1, w}[One, SetObject.{w}](C, E, G, R)
+    composeEquiv[N, M, fst(X) -> fst(fst(L)(d))](
+        lanTransformations.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](C, D, E, F, G, H, k, L),
+        pointEvaluation.{b, w, w+1, w}[B, SetObject.{w}](D, E, d, X, L))
+}
+
+pub theorem copowerEvaluate.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w},
+    L: Functor.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}),
+    t: Transformation.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w},
+        copowerRepresentable.{b, w}[B](D, d, X), L), x: fst(X))
+    -> Path(fst(fst(L)(d)), fst(copowerYoneda.{b, w}[B](D, d, X, L))(t, x), fst(t)(d, (catId(D, d), x))) { refl }
+
+pub theorem copowerExtend.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w},
+    L: Functor.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}), u: fst(X) -> fst(fst(L)(d)),
+    y: B, h: Hom(D, d, y), x: fst(X))
+    -> Path(fst(fst(L)(y)), fst(fst(snd(snd(copowerYoneda.{b, w}[B](D, d, X, L))))(u))(y, (h, x)),
+        mapArrow.{b, w, w+1, w}[B, SetObject.{w}](D, allSets.{w}, L, d, y, h, u(x))) { refl }

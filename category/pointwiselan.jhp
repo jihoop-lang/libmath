@@ -1,0 +1,94 @@
+import "../foundations/cubical.jhp" { sym }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, thenId }
+import "functor.jhp" { Functor, FunctorLaws, joinFunctorLaw, mapArrow }
+import "kan.jhp" { LanValues, PointwiseLan, kanWeight }
+import "weighted.jhp" { WeightedCocone, colimitBeta, colimitExt, colimitMap }
+
+// A morphism y -> z acts by postcomposition on the weights. Pull
+// a cocone at z back to one at y, keeping the same apex.
+pub def reindexLanCocone.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    y: B, z: B, r: Hom(D, y, z), t: T,
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, z), t))
+    -> WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), t) {
+    let p = fst(F)
+    let m = mapArrow.{a, u, b, w}[A, B](C, D, F)
+    let c = compose(D);
+    (fn x => fn h => fst(l)(x, c(p(x), y, z, h, r)),
+     fn x => fn a => fn f => fn h => {
+        let q = snd(l)(x, a, f, c(p(a), y, z, h, r))
+        let s = catAssoc(D, p(x), p(a), y, z, m(x, a, f), h, r)
+        joinFunctorLaw(path i => fst(l)(x, s(i)), q(i1), q)
+     })
+}
+
+pub def lanMap.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    K: LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G),
+    y: B, z: B, r: Hom(D, y, z)) -> Hom(E, fst(K(y)), fst(K(z))) {
+    let l = reindexLanCocone.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, y, z, r, fst(K(z)), fst(snd(K(z))))
+    colimitMap.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), K(y), fst(K(z)), l)
+}
+
+pub theorem lanMapBeta.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    K: LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G),
+    x: A, y: B, z: B, h: Hom(D, fst(F)(x), y), r: Hom(D, y, z)) -> {
+    let m = lanMap.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K, y, z, r)
+    Path(Hom(E, fst(G)(x), fst(K(z))),
+        compose(E, fst(G)(x), fst(K(y)), fst(K(z)), fst(fst(snd(K(y))))(x, h), m),
+        fst(fst(snd(K(z))))(x, compose(D, fst(F)(x), y, z, h, r)))
+} {
+    let l = reindexLanCocone.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, y, z, r, fst(K(z)), fst(snd(K(z))))
+    colimitBeta.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), K(y), fst(K(z)), l, x, h)
+}
+
+opaque lanMapLaws.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    K: LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G))
+    -> FunctorLaws.{b, w, c, v}[B, T](D, E, fn y => fst(K(y)), lanMap.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K)) {
+    let p = fst(F)
+    let g = fst(G)
+    let t = fn(y: B) => fst(K(y))
+    let l = fn(y: B) => fst(fst(snd(K(y))))
+    let m = lanMap.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K)
+    let beta = lanMapBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K)
+    let ext = fn(y: B) => colimitExt.{a, u, c, v, w}[A, T](C, E, G, kanWeight.{a, u, b, w}[A, B](C, D, F, y), K(y));
+    (fn y => ext(y, t(y), m(y, y, catId(D, y)), catId(E, t(y)), fn x => fn h =>
+        path i => hcomp(Hom(E, g(x), t(y)), l(y, x, thenId(D, p(x), y, h, i)), j => {
+            i = i0 => beta(x, y, y, h, catId(D, y), ~j)
+            i = i1 => thenId(E, g(x), t(y), l(y, x, h), ~j)
+        })),
+     fn y => fn z => fn w => fn r => fn s => ext(y, t(w), m(y, w, compose(D, y, z, w, r, s)),
+        compose(E, t(y), t(z), t(w), m(y, z, r), m(z, w, s)), fn x => fn h => {
+            let d = compose(D, p(x), y, z, h, r)
+            let a = catAssoc(E, g(x), t(y), t(z), t(w), l(y, x, h), m(y, z, r), m(z, w, s))
+            let q = joinFunctorLaw(path i => compose(E, g(x), t(z), t(w), beta(x, y, z, h, r, ~i), m(z, w, s)),
+                a(i1), a)
+            path i => hcomp(Hom(E, g(x), t(w)), l(w, x, catAssoc(D, p(x), y, z, w, h, r, s, ~i)), j => {
+                i = i0 => beta(x, y, w, h, compose(D, y, z, w, r, s), ~j)
+                i = i1 => joinFunctorLaw(sym(beta(x, z, w, d, s)), q(i1), q, j)
+            })
+        }))
+}
+
+pub def pointwiseLan.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    K: LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G)) -> Functor.{b, w, c, v}[B, T](D, E) {
+    (fn y => fst(K(y)), (lanMap.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K),
+        lanMapLaws.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K)))
+}
+
+pub def pointwiseLanProof.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    K: LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G))
+    -> PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G,
+        pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K)) {
+    (fn y => fst(snd(K(y))), (lanMapBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, K), fn y => snd(snd(K(y)))))
+}

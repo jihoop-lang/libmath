@@ -91,52 +91,10 @@ theorem recover[A: Type](C: Category(A), U: IsUnivalent(C), x: A) -> {
 } { refl }
 ```
 
-## Colimits weighted by presheaves
+See [pointwise left Kan extensions](kan.md) for the weighted colimits
+that let us work with presentations without choosing representatives.
 
-To extend a diagram $G:C\to E$ to all merely representable presheaves,
-we need to determine its value without choosing a representative.
-A [weighted cocone](../category/weighted.jhp) at $t:E$ has one leg
-$\ell_x(h):Gx\to t$ for every $h:P(x)$. For $f:x\to y$ and $h:P(y)$,
-its law is
-
-$$
-\ell_x(P(f)(h)) = \ell_y(h) \circ G(f).
-$$
-
-A `WeightedColimit` consists of an apex, a cocone and a proof that
-each other cocone admits a unique mediator. Use `colimitMap` to obtain
-the mediator, `colimitBeta` to compute its composites with the legs
-and `colimitExt` to compare maps out of the colimit.
-
-For $P=Y(z)$, the apex is $Gz$ and the leg at $f:x\to z$ is $G(f)$.
-The mediator to another cocone evaluates it at the identity of $z$.
-
-```jihoop check
-import "@libmath/category.jhp" *
-
-theorem evaluate[A: Type, T: Type](C: Category(A), E: Category(T), G: Functor[A, T](C, E),
-    z: A, t: T, l: WeightedCocone[A, T](C, E, G, representable(C, z), t)) -> {
-    let K = representableColimit[A, T](C, E, G, z)
-    Path(Hom(E, fst(G)(z), t),
-        colimitMap[A, T](C, E, G, representable(C, z), K, t, l), fst(l)(z, catId(C, z)))
-} { refl }
-```
-
-More generally, a [universal section](../category/representablecolimits.jhp)
-$q:P(z)$ classifies sections via equivalences $C(x,z)\simeq P(x)$.
-Then `universalColimit` computes the mediator by evaluation at $q$.
-The universe levels of $P$, both object types and both hom-types
-are independent.
-
-Any two colimits give an isomorphism `colimitIso`. If $E$ is
-univalent, [`weightedColimitProp`](../category/univalentcolimits.jhp)
-turns that comparison into a path of the entire colimits. This makes
-the type of colimits a valid target for truncation elimination.
-The [two-label counterexample](../tests/weighted_labels.jhp) shows why
-univalence matters here. Both labels support the same universal cocone,
-and there is no path between the labels.
-
-Run `jbuild test weighted rezk rezk-errors` for the constructions and rejection
+Run `jbuild test rezk rezk-errors` for the constructions and rejection
 cases. With matching versions of `jihoop` and `jproof`, use
-`jbuild test weighted-replay rezk-replay` to verify the general criterion, univalence
+`jbuild test rezk-replay` to verify the general criterion, univalence
 of the completion, the embedding and the two-label calculation independently.
