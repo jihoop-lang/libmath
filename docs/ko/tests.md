@@ -37,7 +37,10 @@ jbuild test
 `--cubical-total 64000000`과 같은 30초 시간 제한을 적용합니다.
 
 [여접 복합체](cotangent.md)에서는 정규화 사슬, 0차 호몰로지와 다항식 대수를
-각각 검사합니다. [분할 전사의 비교 정리](../../tests/cotangentone.jhp)와
+각각 검사합니다. `jbuild test imports/simplicialmodule`은
+[정규화된 변의 경계 사상](../../tests/simplicialmodule.jhp)이 마지막 면의
+덧셈 보존 증명과 스칼라곱 보존 증명을 그대로 쓰는지 확인합니다.
+[분할 전사의 비교 정리](../../tests/cotangentone.jhp)와
 [이원수 계산](../../tests/cotangentdual.jhp)에는 각각
 `--cubical-total 32000000`을 사용합니다. 두 검사는
 `jbuild test imports/cotangentone imports/cotangentdual`로 실행하세요.
@@ -62,7 +65,7 @@ jbuild test
 
 ## 생성한 증명과 교차 컴파일
 
-jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.18.0
+jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.18.1
 컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
 컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
 Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
@@ -136,7 +139,7 @@ Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=b
 
 ## 큐비컬 증명 파일 다시 검사하기
 
-Jihoop 0.18.0의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
+Jihoop 0.18.1의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
 libmath 루트에서 다음 두 선택 검사 그룹을 실행하세요.
 
 ```sh

@@ -15,7 +15,7 @@ Version 0.2.0 computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
 [maps of connected circle covers](docs/covermaps.md) and constructs
 [pointwise left Kan extensions](docs/kan.md). Explore the
 [cotangent complex](docs/cotangent.md) and the first three
-[derived Hodge pages](docs/hodge.md). With Jihoop 0.18.0 you can
+[derived Hodge pages](docs/hodge.md). With Jihoop 0.18.1 you can
 [recheck selected proofs](docs/tests.md#replay-the-cubical-proof-files)
 using the standalone `jproof` executable.
 
@@ -61,9 +61,9 @@ JIHOOP_DOCS=docs/ko jihoop search 요네다
 
 [jbuild 0.2.0](https://github.com/jihoop-lang/jbuild) checks the root module
 with `jbuild build`. The default Linux toolchain uses the bundled seed from
-[Jihoop 0.18.0](site/builder/jihoop.lock), the same revision used by the
+[Jihoop 0.18.1](site/builder/jihoop.lock), the same revision used by the
 proof playground. On macOS with Apple Silicon or Windows x64, set `JIHOOP`
-to the absolute path of the native Jihoop 0.18.0 compiler.
+to the absolute path of the native Jihoop 0.18.1 compiler.
 Run `jbuild test targets/cross` to check all five targets.
 [The test guide](docs/tests.md) explains the suites.
 

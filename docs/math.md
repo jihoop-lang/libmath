@@ -22,7 +22,7 @@ The [Kan extension](kan.md) and [Rezk completion](rezk.md) chapters
 develop universal properties. For a calculation with dual numbers,
 follow the coefficient of ε from the [cotangent complex](cotangent.md)
 through the first three [derived Hodge pages](hodge.md).
-Jihoop 0.18.0 and its matching `jproof` can
+Jihoop 0.18.1 and its matching `jproof` can
 [recheck selected theorems](tests.md#replay-the-cubical-proof-files).
 
 ## First proof
@@ -41,7 +41,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## Add one with two lemmas
 
-The playground uses Jihoop 0.18.0. Try its
+The playground uses Jihoop 0.18.1. Try its
 [`simp` tactic](https://jihoop-lang.github.io/jihoop/docs/tactics/#equations)
 with two lemmas from [the natural numbers module](../data/nat.jhp).
 `plusSucRight` moves the successor outside the sum. Then `plusZeroRight`

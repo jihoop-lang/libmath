@@ -105,7 +105,7 @@ def mapOut[A: Type, B: Type](f: A -> B, s: IsSet(B), t: SetTrunc(A)) -> B {
 [테스트](../../tests/settrunc.jhp)에는 절단한 원의 수축과 점 생성자에 루프를
 저장하는 별개의 타입이 있습니다.
 
-Jihoop 0.18.0에서는 [재귀 정사각형과 서로 다른 올 사이의 경로](https://jihoop-lang.github.io/jihoop/docs/ko/hit/#재귀-경로와-정사각형)도 허용합니다.
+Jihoop 0.18.1에서는 [재귀 정사각형과 서로 다른 올 사이의 경로](https://jihoop-lang.github.io/jihoop/docs/ko/hit/#재귀-경로와-정사각형)도 허용합니다.
 열린 면은 각각 앞선 직접 재귀 필드나 그 필드에 가지 인자나 차원을 적용한 값으로
 계산되어야 합니다. 타입족의 매개변수와 우주 수준은 유지해야 합니다.
 재귀 경로를 입력으로 받아 불리언을 반환하는 함수는 엄격한 양성 조건을 어깁니다.

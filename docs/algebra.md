@@ -645,7 +645,7 @@ certificates to construct a scheme automorphism.
 
 ### Letting the compiler construct the certificate
 
-With Jihoop 0.18.0, add
+With Jihoop 0.18.1, add
 `import "@libmath/algebra/ringsolver.jhp" { ringSolver }` to the previous
 example. Replace the body of `difference` with `by { ring C }`. The
 [adapter](../algebra/ringsolver.jhp) lets the compiler recognize the

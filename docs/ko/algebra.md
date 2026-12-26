@@ -622,7 +622,7 @@ $P-N=Q-M$을 보이기 위해 `RingCertificate`는 $P+M$과 $Q+N$에 해당하�
 
 ### 컴파일러로 증서 구성하기
 
-Jihoop 0.18.0에서 위 예제에
+Jihoop 0.18.1에서 위 예제에
 `import "@libmath/algebra/ringsolver.jhp" { ringSolver }`를 추가하세요.
 `difference`의 본문은 `by { ring C }`로 바꿀 수 있습니다.
 [어댑터](../../algebra/ringsolver.jhp)를 통해 컴파일러는 `C`의 연산을

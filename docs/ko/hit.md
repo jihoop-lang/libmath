@@ -198,8 +198,8 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
 ## 계산과 적용 범위
 
 여기 있는 예제는 [고정한 컴파일러](../../site/builder/jihoop.lock)에서 검사할 수 있습니다.
-Jihoop의 [우주 다형 선언](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/large_families.jhp)과
-[고차 재귀 필드](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/higher_fields.jhp) 예제도 참고하세요.
+Jihoop의 [우주 다형 선언](https://github.com/jihoop-lang/jihoop/blob/v0.18.1/examples/large_families.jhp)과
+[고차 재귀 필드](https://github.com/jihoop-lang/jihoop/blob/v0.18.1/examples/higher_fields.jhp) 예제도 참고하세요.
 
 - 타입족의 기본 우주는 `Type`입니다. 각 필드의 타입은 선언한 우주에 속해야 합니다.
   각 생성자는 중첩된 `Path`나

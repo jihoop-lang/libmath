@@ -108,7 +108,7 @@ dependent paths into sets are propositions. See [the tests](../tests/settrunc.jh
 for a contraction of the truncated circle and an unrelated type that
 stores a loop in a point constructor.
 
-Jihoop 0.18.0 also accepts [recursive squares and paths between different fibers](https://jihoop-lang.github.io/jihoop/docs/hit/#recursive-paths-and-squares).
+Jihoop 0.18.1 also accepts [recursive squares and paths between different fibers](https://jihoop-lang.github.io/jihoop/docs/hit/#recursive-paths-and-squares).
 Each open face must reduce to an earlier direct recursive field, possibly
 applied to branch arguments or dimensions. The family keeps its parameters
 and universe levels. A function that takes a recursive path as input and

@@ -203,8 +203,8 @@ fundamental group.
 ## Computation and scope
 
 The [pinned compiler](../site/builder/jihoop.lock) checks these examples.
-See Jihoop's examples of [universe-polymorphic declarations](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/large_families.jhp)
-and [higher recursive fields](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/higher_fields.jhp).
+See Jihoop's examples of [universe-polymorphic declarations](https://github.com/jihoop-lang/jihoop/blob/v0.18.1/examples/large_families.jhp)
+and [higher recursive fields](https://github.com/jihoop-lang/jihoop/blob/v0.18.1/examples/higher_fields.jhp).
 
 - A family defaults to `Type`. Each field must fit in the declared universe. Each
   constructor returns the declared family at its original parameters,
