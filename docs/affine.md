@@ -232,6 +232,46 @@ The Boolean selects the identity for `false` and the exchange for
 image of either point. The [coordinate calculation](../tests/affine_univalence.jhp)
 takes the exchange back to a loop and transports $(a,b)$ to $(b,a)$.
 
+### The automorphism group of the two-point scheme
+
+Pick any prime $p$. Evaluating scheme automorphisms at $p$ gives a
+bijection to the two points. To send $p$ to $q$, take the
+exclusive or of their labels and use that permutation.
+[`twoPointEvaluation`](../affine/twopointgroup.jhp) proves both inverse
+laws, including recovery of the maps on stalks.
+
+As a group the automorphisms are the additive group of $\mathbb F_2$.
+The forward map of `twoPointGroupIso` sends a bit to its permutation.
+Its inverse reads the image of the first prime. The product law at
+that prime extends to an equality of scheme isomorphisms by `twoPointExt`.
+
+```jihoop check
+import "@libmath/affine/twoautomorphisms.jhp" { twoPointCode }
+import "@libmath/affine/twopointgroup.jhp" { twoPointEvaluation, twoPointGroup, twoPointGroupIso }
+import "@libmath/algebra/f2.jhp" { xor2 }
+import "@libmath/algebra/group.jhp" { mul }
+import "@libmath/geometry/isomorphism.jhp" { SchemeIso }
+import "@libmath/geometry/twopoints.jhp" { twoSpec }
+import "@libmath/geometry/twosections.jhp" { twoScheme }
+
+def Aut : Type1 { SchemeIso(twoScheme, twoScheme) }
+
+theorem evaluate(p: twoSpec) -> Equiv(Aut, twoSpec) { twoPointEvaluation(p) }
+
+theorem composeCodes(d: Aut, e: Aut)
+    -> Path(Bool, twoPointCode(mul(twoPointGroup, d, e)), xor2(twoPointCode(d), twoPointCode(e))) {
+    snd(fst(snd(twoPointGroupIso)))(d, e)
+}
+```
+
+The [group tests](../tests/twopointgroup.jhp) show that every
+automorphism squares to the identity. Run `jbuild test categorical/two-group`
+for the full calculation. With matching versions of `jihoop` and `jproof`,
+`jbuild test categorical-replay/two-group spectrum-replay` independently
+checks the action on primes, both composite point maps and transport
+of global coordinates. The general coordinate check requires support
+for sharing terms across binders in cubical certificates.
+
 ## Equations define a closed subscheme
 
 Given a ring $A$ and an ideal $I$, the quotient map induces a closed immersion

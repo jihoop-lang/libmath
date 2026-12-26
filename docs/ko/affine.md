@@ -225,6 +225,45 @@ theorem classify(d: Aut) -> Path(Aut,
 계산합니다. [좌표 계산 예제](../../tests/affine_univalence.jhp)에서는
 교환을 루프로 바꾸고 $(a,b)$를 운반해 $(b,a)$를 얻습니다.
 
+### 두 점 스킴의 자기동형군
+
+임의의 소아이디얼 $p$를 고릅니다. 각 스킴 자기동형을 $p$에서 평가하면
+자기동형의 집합과 두 점 사이에 동치가 생깁니다. $p$를 $q$로 보내려면 두
+점의 라벨에 배타적 논리합을 취하고 그 값에 해당하는 순열을 적용합니다.
+[`twoPointEvaluation`](../../affine/twopointgroup.jhp)은 줄기의 사상까지
+복원하는 양방향 역법칙을 증명합니다.
+
+자기동형군은 $\mathbb F_2$의 덧셈군과 동형입니다. `twoPointGroupIso`의
+정방향 사상은 비트를 순열로 보내고 역함수는 첫 소아이디얼의 상을 읽습니다.
+`twoPointExt`는 이 점에서의 곱 법칙을 스킴 동형 사이의 등식으로 확장합니다.
+
+```jihoop check
+import "@libmath/affine/twoautomorphisms.jhp" { twoPointCode }
+import "@libmath/affine/twopointgroup.jhp" { twoPointEvaluation, twoPointGroup, twoPointGroupIso }
+import "@libmath/algebra/f2.jhp" { xor2 }
+import "@libmath/algebra/group.jhp" { mul }
+import "@libmath/geometry/isomorphism.jhp" { SchemeIso }
+import "@libmath/geometry/twopoints.jhp" { twoSpec }
+import "@libmath/geometry/twosections.jhp" { twoScheme }
+
+def Aut : Type1 { SchemeIso(twoScheme, twoScheme) }
+
+theorem evaluate(p: twoSpec) -> Equiv(Aut, twoSpec) { twoPointEvaluation(p) }
+
+theorem composeCodes(d: Aut, e: Aut)
+    -> Path(Bool, twoPointCode(mul(twoPointGroup, d, e)), xor2(twoPointCode(d), twoPointCode(e))) {
+    snd(fst(snd(twoPointGroupIso)))(d, e)
+}
+```
+
+[군 테스트](../../tests/twopointgroup.jhp)에서는 모든 자기동형의 제곱이
+항등임을 증명합니다. 전체 계산은 `jbuild test categorical/two-group`으로
+확인합니다. 같은 버전의 `jihoop`과 `jproof`로
+`jbuild test categorical-replay/two-group spectrum-replay`를 실행하면
+소아이디얼에 대한 작용, 양방향 점 사상의 합성, 전역 좌표의 운반을 독립적으로
+검사합니다. 일반적인 좌표 운반을 검사하려면 큐비컬 증명서에서 서로 다른
+바인더 아래의 항을 공유할 수 있어야 합니다.
+
 ## 방정식으로 닫힌 부분스킴 정의하기
 
 $A$의 아이디얼 $I$로 몫을 취하면 닫힌 몰입

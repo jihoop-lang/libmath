@@ -1,0 +1,110 @@
+import "../algebra/f2.jhp" { f2Add, xor2, xorAssoc, xorComm }
+import "../algebra/group.jhp" { Group, inverse, mul }
+import "../algebra/grouphom.jhp" { homInverse }
+import "../algebra/hom.jhp" { GroupIso, groupIsoOfEquiv, isoInjective, reverseIso }
+import "../category/automorphisms.jhp" { automorphismGroup }
+import "../category/functor.jhp" { joinFunctorLaw }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../geometry/isomorphism.jhp" { SchemeIso }
+import "../geometry/schemecategory.jhp" { schemeCategory }
+import "../geometry/twopoints.jhp" { pointSide, sideOf, sidePoint, twoPoint, twoSpec }
+import "../geometry/twosections.jhp" { twoScheme }
+import "twoautomorphisms.jhp" {
+    classifyTwoPoint, twoPointAction, twoPointAutomorphisms, twoPointCode, twoPointExt, twoPointPermutation
+}
+
+// Carry an identification of a prime through the specified permutation.
+opaque movePrime(swap: Bool, b: Bool, p: twoSpec, e: Path(twoSpec, twoPoint(b), p))
+    -> Path(twoSpec, twoPoint(xor2(swap, b)), fst(fst(twoPointPermutation(swap)))(p)) {
+    let f = fst(fst(twoPointPermutation(swap)))
+    concat(twoPointAction(swap, b), f(p), path i => f(e(i)))
+}
+
+// Recover an arbitrary prime from its side before applying the permutation.
+pub theorem twoPointActionAt(swap: Bool, p: twoSpec) -> Path(twoSpec,
+    twoPoint(xor2(swap, sideOf(p))), fst(fst(twoPointPermutation(swap)))(p)) {
+    movePrime(swap, sideOf(p), p, pointSide(p))
+}
+
+// Applying a first and then b acts on the label by b + (a + side).
+pub theorem twoPointActionProduct(a: Bool, b: Bool, p: twoSpec) -> Path(twoSpec,
+    fst(fst(twoPointPermutation(xor2(a, b))))(p),
+    fst(fst(twoPointPermutation(b)))(fst(fst(twoPointPermutation(a)))(p))) {
+    let f = fst(fst(twoPointPermutation(a)))
+    let s = sideOf(p)
+    let label = concat(path i => xor2(xorComm(a, b, i), s), xor2(b, xor2(a, s)), xorAssoc(b, a, s))
+    path i => hcomp(twoSpec, twoPoint(label(i)), j => {
+        i = i0 => twoPointActionAt(xor2(a, b), p, j)
+        i = i1 => movePrime(b, xor2(a, s), f(p), twoPointActionAt(a, p), j)
+    })
+}
+
+opaque xorTwice(a: Bool, b: Bool) -> Path(Bool, xor2(xor2(a, b), b), a) by { decide }
+
+// There is a unique permutation carrying any given prime to any other.
+pub def twoPointDifference(p: twoSpec, q: twoSpec) -> Bool { xor2(sideOf(q), sideOf(p)) }
+
+opaque readDifference(p: twoSpec, a: Bool)
+    -> Path(Bool, twoPointDifference(p, fst(fst(twoPointPermutation(a)))(p)), a) {
+    let b = sideOf(p)
+    let h = concat(path i => sideOf(twoPointActionAt(a, p, ~i)), xor2(a, b), sidePoint(xor2(a, b)))
+    concat(path i => xor2(h(i), b), a, xorTwice(a, b))
+}
+
+opaque moveByDifference(p: twoSpec, q: twoSpec)
+    -> Path(twoSpec, fst(fst(twoPointPermutation(twoPointDifference(p, q))))(p), q) {
+    path i => hcomp(twoSpec, twoPoint(xorTwice(sideOf(q), sideOf(p), i)), j => {
+        i = i0 => twoPointActionAt(twoPointDifference(p, q), p, j)
+        i = i1 => pointSide(q, j)
+    })
+}
+
+pub theorem twoPointOrbit(p: twoSpec) -> Equiv(Bool, twoSpec) {
+    equiv[Bool, twoSpec](fn a => fst(fst(twoPointPermutation(a)))(p), twoPointDifference(p),
+        readDifference(p), moveByDifference(p))
+}
+
+opaque classifyAt(p: twoSpec, d: SchemeIso(twoScheme, twoScheme)) -> Path(SchemeIso(twoScheme, twoScheme),
+    twoPointPermutation(twoPointDifference(p, fst(fst(d))(p))), d) {
+    let c = twoPointCode(d)
+    let t = classifyTwoPoint(d)
+    let labels = concat(path i => twoPointDifference(p, fst(fst(t(~i)))(p)), c, readDifference(p, c))
+    joinFunctorLaw(path i => twoPointPermutation(labels(i)), d, t)
+}
+
+// Evaluation at p is an equivalence on full scheme automorphisms.
+// Its inverse takes the difference of the labels of p and q.
+pub def twoPointEvaluation(p: twoSpec) -> Equiv(SchemeIso(twoScheme, twoScheme), twoSpec) {
+    equiv[SchemeIso(twoScheme, twoScheme), twoSpec](fn d => fst(fst(d))(p),
+        fn q => twoPointPermutation(twoPointDifference(p, q)), classifyAt(p), moveByDifference(p))
+}
+
+pub def twoPointGroup: Group(SchemeIso(twoScheme, twoScheme)) {
+    automorphismGroup(schemeCategory, twoScheme)
+}
+
+// Agreement at the first point lifts the product law to both arrows
+// and all their stalk and section data.
+pub opaque twoPointProduct(a: Bool, b: Bool) -> Path(SchemeIso(twoScheme, twoScheme),
+    twoPointPermutation(xor2(a, b)),
+    mul(twoPointGroup, twoPointPermutation(a), twoPointPermutation(b))) {
+    let c = mul(twoPointGroup)
+    twoPointExt(twoPointPermutation(xor2(a, b)), c(twoPointPermutation(a), twoPointPermutation(b)),
+        twoPointActionProduct(a, b, twoPoint(false)))
+}
+
+pub def twoPointGroupIso: GroupIso(Bool, SchemeIso(twoScheme, twoScheme),
+    fst(f2Add), twoPointGroup) {
+    groupIsoOfEquiv[Bool, SchemeIso(twoScheme, twoScheme)](fst(f2Add), twoPointGroup,
+        twoPointAutomorphisms, twoPointProduct)
+}
+
+// The inverse in the additive group of F2 is the identity.
+pub opaque twoPointInvolution(d: SchemeIso(twoScheme, twoScheme))
+    -> Path(SchemeIso(twoScheme, twoScheme), inverse(twoPointGroup, d), d) {
+    let A = SchemeIso(twoScheme, twoScheme)
+    let G = fst(f2Add)
+    let code = reverseIso[Bool, A](G, twoPointGroup, twoPointGroupIso)
+    isoInjective[A, Bool, twoPointGroup, G](code, inverse(twoPointGroup, d), d,
+        homInverse[A, Bool](twoPointGroup, G, fst(code), d))
+}
