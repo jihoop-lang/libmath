@@ -6,7 +6,7 @@ import "../foundations/contractible.jhp" { IsContr }
 import "../foundations/cubical.jhp" { concat, sym }
 import "../foundations/sets.jhp" { IsSet, propSet }
 import "../foundations/settrunc.jhp" {
-    SetTrunc, inc0, inc0Onto, setTruncMap, setTruncMapCompose, setTruncMapId, setTruncProp, truncIsSet
+    SetTrunc, inc0, inc0Onto, setTruncMap, setTruncMapCompose, setTruncMapId, setTruncContr, truncIsSet
 }
 import "../foundations/surjection.jhp" { byPairs }
 import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass, mapLoop, pi1Compose, pi1Hom, pi1Id }
@@ -71,14 +71,17 @@ pub def secondAbelian(A: Type, a: A) -> AbelianGroup(Pi2(A, a)) {
 
 // Take the loops of the input before recurring. For a variable n,
 // taking n+1 loops is definitionally taking n loops of the loop space.
-def tower(n: Nat) -> (A: Type) -> (a: A) -> Sigma(X: Type, X) {
+def tower.{u}(n: Nat) -> (A: Type.{u}) -> (a: A) -> Sigma(X: Type.{u}, X) {
     match n {
         zero => fn A => fn a => (A, a)
         suc(_) with (ih) => fn A => fn a => ih(Path(A, a, a), refl(a))
     }
 }
 
-pub def iteratedLoops(A: Type, a: A, n: Nat) -> Sigma(X: Type, X) { tower(n, A, a) }
+pub def iteratedLoops.{u}(A: Type.{u}, a: A, n: Nat) -> Sigma(X: Type.{u}, X) {
+    tower.{u}(n, A, a)
+}
+
 pub def PiN(A: Type, a: A, n: Nat) -> Type { SetTrunc(fst(iteratedLoops(A, a, n))) }
 
 def positive(n: Nat) -> (A: Type) -> (a: A) -> Group(PiN(A, a, suc(n))) {
@@ -102,28 +105,29 @@ pub def higherAbelian(A: Type, a: A, n: Nat) -> AbelianGroup(PiN(A, a, suc(suc(n
     (homotopyGroup(A, a, suc(n)), commute(n, A, a))
 }
 
-pub opaque secondContractible(A: Type, a: A, s: IsSet(Path(A, a, a))) -> IsContr(Pi2(A, a)) {
-    let D = DoubleLoop(A, a)
-    let e = refl(refl(a))
-    let P = fn (x: Pi2(A, a)) => Path(Pi2(A, a), inc0(D, e), x);
-    (inc0(D, e), setTruncProp[D](P, truncIsSet(D, inc0(D, e)),
-        fn p => path i => inc0(D, s(refl(a), refl(a), e, p, i))))
-}
-
 // Once the loop space is a set, its own paths are propositions. This
-// applies at each subsequent stage of the loop-space tower.
-opaque vanish(n: Nat) -> (A: Type) -> (a: A) -> IsSet(Path(A, a, a))
-    -> IsContr(PiN(A, a, suc(suc(n)))) {
+// applies at each subsequent stage, even before taking the set truncation.
+opaque vanish.{u}(n: Nat) -> (A: Type.{u}) -> (a: A) -> IsSet(Path(A, a, a))
+    -> IsContr(fst(iteratedLoops(A, a, suc(suc(n))))) {
     match n {
-        zero => secondContractible
+        zero => fn A => fn a => fn s => (refl(refl(a)), s(refl(a), refl(a), refl(refl(a))))
         suc(_) with (ih) => fn A => fn a => fn s =>
             ih(Path(A, a, a), refl(a), propSet[DoubleLoop(A, a)](s(refl(a), refl(a))))
     }
 }
 
+pub theorem higherLoopsContr.{u}(A: Type.{u}, a: A, s: IsSet(Path(A, a, a)), n: Nat)
+    -> IsContr(fst(iteratedLoops(A, a, suc(suc(n))))) {
+    vanish.{u}(n, A, a, s)
+}
+
 pub theorem higherContractible(A: Type, a: A, s: IsSet(Path(A, a, a)), n: Nat)
     -> IsContr(PiN(A, a, suc(suc(n)))) {
-    vanish(n, A, a, s)
+    setTruncContr[fst(iteratedLoops(A, a, suc(suc(n))))](higherLoopsContr(A, a, s, n))
+}
+
+pub opaque secondContractible(A: Type, a: A, s: IsSet(Path(A, a, a))) -> IsContr(Pi2(A, a)) {
+    higherContractible(A, a, s, zero)
 }
 
 def induced(n: Nat) -> (A: Type) -> (B: Type) -> (f: A -> B) -> (a: A)

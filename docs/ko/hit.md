@@ -74,6 +74,31 @@ theorem roundTrip(p: Loops) -> Path(Loops, turns(winding(p)), p) {
 4. `loopSpace`는 얻은 동치에 유니밸런스를 적용합니다. `windingConcat`은 임의의 두
    루프를 이으면 감김수가 더해짐을 증명합니다.
 
+## 덮개에 공통으로 쓰는 논증
+
+원의 정수 덮개와 8자 공간의 단어 덮개는 같은
+[경로 귀납 논증](../../topology/cover.jhp)을 사용합니다. 원점을 운반한 뒤
+디코딩하면 원래 경로가 나온다는 것을 증명하려면, 원점에서 디코딩한
+결과가 상수 경로라는 것만 보이면 됩니다.
+
+```jihoop check
+import "@libmath/data/integer.jhp" { intZero }
+import "@libmath/topology/circle.jhp" { Circle, base }
+import "@libmath/topology/cover.jhp" { decodeEncodeAt }
+import "@libmath/topology/winding.jhp" { Cover, decodePath, encodePath }
+
+theorem returnPath(t: Circle, p: Path(Circle, base, t))
+    -> Path(Path(Circle, base, t), decodePath(t, encodePath(t, p)), p) {
+    decodeEncodeAt(base, Cover, intZero, decodePath, refl, t, p)
+}
+```
+
+반대 방향으로, 디코딩한 경로를 따라 원점을 운반한 결과가 입력값과
+일치하면 `coverTotalContr`로 전체 공간을 선택한 점과 원점의 쌍으로
+수축할 수 있습니다. 두 논증 모두 바탕 공간과 섬유의 우주 단계가 달라도
+됩니다. 여기 쓰는 경로 귀납 원리 `pathInd`의 계산 규칙 `pathIndBeta`는
+상수 타입족을 따른 운반을 수축하는 경로를 줍니다.
+
 ## 정사각형 전체 검사하기
 
 토러스에는 점 하나, 루프 두 개와 정사각형 하나가 있습니다.

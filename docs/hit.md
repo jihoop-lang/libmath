@@ -75,6 +75,32 @@ the [encode–decode argument of Licata and Shulman](https://arxiv.org/abs/1301.
    `windingConcat` proves that concatenating arbitrary loops adds their
    winding numbers.
 
+## A common argument for covers
+
+The integer cover of the circle and the word cover of the figure eight
+use the same [path induction argument](../topology/cover.jhp).
+To prove that decoding a transported origin recovers the path, it
+suffices to decode the origin to the constant path.
+
+```jihoop check
+import "@libmath/data/integer.jhp" { intZero }
+import "@libmath/topology/circle.jhp" { Circle, base }
+import "@libmath/topology/cover.jhp" { decodeEncodeAt }
+import "@libmath/topology/winding.jhp" { Cover, decodePath, encodePath }
+
+theorem returnPath(t: Circle, p: Path(Circle, base, t))
+    -> Path(Path(Circle, base, t), decodePath(t, encodePath(t, p)), p) {
+    decodeEncodeAt(base, Cover, intZero, decodePath, refl, t, p)
+}
+```
+
+In the other direction, if transporting the origin along each decoded
+path recovers its input, `coverTotalContr` contracts the total space to
+the chosen point and origin. Both arguments allow different universe
+levels for the base and the fibers. The underlying `pathInd` principle
+has a propositional computation rule `pathIndBeta`, which contracts
+transport along a constant family.
+
 ## Check an entire square
 
 The torus has a point, two loops and a square.
