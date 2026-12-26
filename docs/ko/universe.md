@@ -96,6 +96,47 @@ S¹ × Bool을 얻습니다. 점 좌표는 운반이 기점을 어디로 보내�
 [테스트](../../tests/circleaut.jhp)에서는 양수, 0, 음수 차수를 비교하고
 두 번의 반사를 합성합니다.
 
+## 이중 루프와 호모토피 중심
+
+네 변이 모두 X로 고정된 타입의 정사각형은 X의 각 점에 작용합니다.
+점을 각 행을 따라 운반해 보세요.
+[`squareTransport`](../../topology/universecenter.jhp)에서 `i | ~i`는
+양 끝의 두 행을 고정하므로 그 점에서 시작하고 끝나는 루프를 얻습니다.
+점을 바꾸어 가며 이 루프를 모으면 항등 사상의 자기 호모토피, 즉 호모토피
+중심의 원소를 얻습니다. 유니밸런스와 [동치 사이의 경로 공간](../../foundations/homotopy.jhp)을
+이용하면 이 구성이 모든 우주 단계에서 동치임을 보일 수 있습니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem center(X: Type1) -> Equiv(DoubleLoop.{2}(Type1, X), (x: X) -> Path(X, x, x)) {
+    universeCenter(X)
+}
+
+theorem second : GroupIso(UniverseSquares(Circle), Int, circleUniverseGroup, integerGroup) {
+    circleUniversePi2Iso
+}
+
+theorem generator : Path(UniverseSquares(Circle), path i => path j => Hopf(surface(i, j)), universeRotation) {
+    hopfGenerates
+}
+
+theorem higher(n: Nat) -> IsContr(fst(iteratedLoops.{1}(Type, Circle, suc(suc(suc(n)))))) {
+    universeGroupoidHigher(Circle, circleGroupoid, n)
+}
+```
+
+X가 그루포이드이면 호모토피 중심은 루프의 연결을 [점별 곱](../../algebra/family.jhp)으로
+하는 군을 이룹니다. `universeCenterIso`는 이 군을 X에서의 우주의
+두 번째 호모토피군과 동일시합니다. 에크만–힐튼 논증으로 가환성을 얻습니다.
+3차원부터는 모든 고차 호모토피군이 자명합니다.
+
+원의 경우 [기점에서 값을 읽으면](../../topology/circlecenter.jhp) 중심을
+원의 루프 공간과 동일시할 수 있습니다. 감김수를 읽어 ℤ를 얻습니다.
+모든 점을 한 바퀴 회전시키면 양의 생성자를 얻습니다. `hopfGenerates`는
+이 생성자가 2차원 구면 위의 [호프 타입족](../../topology/hopf.jhp)이 정의하는
+타입의 정사각형과 같다는 것을 증명합니다.
+
 ## 원 위의 타입족
 
 표지가 있는 원 위의 타입족은 `base`에서의 섬유를 X와 동일시하는 경로를

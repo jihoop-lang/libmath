@@ -1,0 +1,36 @@
+import "../foundations/cubical.jhp" { concat, pathToEquiv, transportMap }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/product.jhp" { Prod }
+import "fundamental.jhp" { mapLoop, mapLoopConcat }
+
+// Applying a pointed equivalence to loops includes the change of
+// basepoint from e(x) to y. Keep both actions on paths explicit.
+pub def pointedLoops.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y, p: Path(Y, fst(e)(x), y))
+    -> Equiv(Path(X, x, x), Path(Y, y, y)) {
+    composeEquiv[Path(X, x, x), Path(Y, fst(e)(x), fst(e)(x)), Path(Y, y, y)](
+        pathEquiv(e, x, x), pathToEquiv(path i => Path(Y, p(i), p(i))))
+}
+
+pub theorem pointedLoopsBeta.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, q: Path(X, x, x))
+    -> Path(Path(Y, fst(e)(x), fst(e)(x)), fst(pointedLoops(e, x, fst(e)(x), refl))(q), mapLoop(fst(e), x, q)) {
+    path i => transp(refl(Path(Y, fst(e)(x), fst(e)(x))), i, mapLoop(fst(e), x, q))
+}
+
+pub opaque shiftConcat.{u}[X: Type.{u}, x: X, y: X](p: Path(X, x, y), q: Path(X, x, x), r: Path(X, x, x))
+    -> Path(Path(X, y, y), transport(path i => Path(X, p(i), p(i)), concat(q, x, r)),
+        concat(transport(path i => Path(X, p(i), p(i)), q), y, transport(path i => Path(X, p(i), p(i)), r))) {
+    let L = fn (z: X) => Path(X, z, z)
+    transportMap.{u, u, u}[X](fn z => Prod(L(z), L(z)), L, fn z => fn t => concat(fst(t), z, snd(t)),
+        x, y, p, (q, r))
+}
+
+pub opaque pointedLoopsConcat.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y,
+    p: Path(Y, fst(e)(x), y), q: Path(X, x, x), r: Path(X, x, x))
+    -> Path(Path(Y, y, y), fst(pointedLoops(e, x, y, p))(concat(q, x, r)),
+        concat(fst(pointedLoops(e, x, y, p))(q), y, fst(pointedLoops(e, x, y, p))(r))) {
+    let f = fst(e)
+    let g = fst(pointedLoops(e, x, y, p))
+    concat(path i => transport(path j => Path(Y, p(j), p(j)), mapLoopConcat(f, x, q, r, i)),
+        concat(g(q), y, g(r)), shiftConcat(p, mapLoop(f, x, q), mapLoop(f, x, r)))
+}

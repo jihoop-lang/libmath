@@ -1,0 +1,34 @@
+import "cubical.jhp" { equiv }
+import "equivalence.jhp" { BiInv, biInjective, composeEquiv }
+import "pathequiv.jhp" { IsGroupoid }
+import "reindex.jhp" { isBiInvProp }
+import "sets.jhp" { injectiveSet, piSet, subtypePathEquiv }
+
+// Exchange the path coordinate with the argument of a dependent function.
+pub def functionPaths.{u, v}[X: Type.{u}](P: X -> Type.{v}, f: (x: X) -> P(x), g: (x: X) -> P(x))
+    -> Equiv(Path((x: X) -> P(x), f, g), (x: X) -> Path(P(x), f(x), g(x))) {
+    let D = Path((x: X) -> P(x), f, g)
+    let H = (x: X) -> Path(P(x), f(x), g(x))
+    equiv[D, H](fn p => fn x => path i => p(i, x), fn h => path i => fn x => h(x, i), fn p => refl, fn h => refl)
+}
+
+// An equivalence carries only propositional data beyond its map.
+// A path of equivalences is precisely a homotopy of their maps.
+pub def equivHomotopy.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), d: Equiv(X, Y))
+    -> Equiv(Path(Equiv(X, Y), e, d), (x: X) -> Path(Y, fst(e)(x), fst(d)(x))) {
+    let D = Path(Equiv(X, Y), e, d)
+    let M = Path(X -> Y, fst(e), fst(d))
+    let H = (x: X) -> Path(Y, fst(e)(x), fst(d)(x))
+    composeEquiv[D, M, H](
+        subtypePathEquiv.{max(u, v), max(u, v)}[X -> Y](BiInv(X, Y), fn f => isBiInvProp[X, Y](f), e, d),
+        functionPaths.{u, v}[X](fn x => Y, fst(e), fst(d)))
+}
+
+pub opaque equivGroupoid.{u, v}(X: Type.{u}, Y: Type.{v}, s: IsGroupoid(Y)) -> IsGroupoid(Equiv(X, Y)) {
+    fn e => fn d => {
+        let P = fn (x: X) => Path(Y, fst(e)(x), fst(d)(x))
+        let h = equivHomotopy(e, d)
+        injectiveSet[Path(Equiv(X, Y), e, d), (x: X) -> P(x)](fst(h),
+            piSet.{u, v}[X](P, fn x => s(fst(e)(x), fst(d)(x))), biInjective(fst(h), snd(h)))
+    }
+}

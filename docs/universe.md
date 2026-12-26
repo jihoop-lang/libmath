@@ -97,6 +97,48 @@ For observations in a set, `circleLoopUniversal` shows that the sign
 alone suffices. The [tests](../tests/circleaut.jhp) compare positive,
 zero and negative degrees and compose two reflections.
 
+## Double loops and the homotopy center
+
+A square of types with all four edges fixed at X acts on each point
+of X. Transport the point along each row. The extent `i | ~i` in
+[`squareTransport`](../topology/universecenter.jhp) fixes the two
+endpoint rows, so the result is a loop at that point. Varying the point
+gives a self-homotopy of the identity, an element of the homotopy center.
+By univalence and [the path space of equivalences](../foundations/homotopy.jhp)
+this construction is an equivalence at every universe level.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem center(X: Type1) -> Equiv(DoubleLoop.{2}(Type1, X), (x: X) -> Path(X, x, x)) {
+    universeCenter(X)
+}
+
+theorem second : GroupIso(UniverseSquares(Circle), Int, circleUniverseGroup, integerGroup) {
+    circleUniversePi2Iso
+}
+
+theorem generator : Path(UniverseSquares(Circle), path i => path j => Hopf(surface(i, j)), universeRotation) {
+    hopfGenerates
+}
+
+theorem higher(n: Nat) -> IsContr(fst(iteratedLoops.{1}(Type, Circle, suc(suc(suc(n)))))) {
+    universeGroupoidHigher(Circle, circleGroupoid, n)
+}
+```
+
+When X is a groupoid, the homotopy center forms a group with
+[pointwise multiplication](../algebra/family.jhp) by concatenation.
+`universeCenterIso` identifies this group with π₂ of the universe at X.
+The Eckmann–Hilton argument gives commutativity. Higher groups vanish
+from dimension three onward.
+
+For the circle, [evaluation at the basepoint](../topology/circlecenter.jhp)
+identifies the center with the circle's loop space. Read the winding
+number to get ℤ. Rotating every point once gives the positive generator.
+The theorem `hopfGenerates` identifies it with the square of types
+defined by the [Hopf family](../topology/hopf.jhp) on the 2-sphere.
+
 ## Families on a circle
 
 A marked family on the circle comes with a path identifying its fiber at

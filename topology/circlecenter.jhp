@@ -1,0 +1,84 @@
+import "../algebra/family.jhp" { evaluationHom }
+import "../algebra/group.jhp" { Group }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/hom.jhp" { GroupIso, composeIso, isoInjective, makeGroupIso }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intpower.jhp" { intOne }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/intset.jhp" { intOneNotZero }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/pathequiv.jhp" { IsGroupoid }
+import "../foundations/sets.jhp" { IsSet, isSetProp }
+import "../foundations/truncation.jhp" { truncRec }
+import "circle.jhp" { Circle, base }
+import "circlemaps.jhp" { rotateLoops, rotateLoopsBeta }
+import "connected.jhp" { circleConnected }
+import "hopf.jhp" { Hopf, degreeSurface, rotationLoop }
+import "loopgroup.jhp" { loopGroup }
+import "pi1.jhp" { circlePi1, circlePi1Iso, loopsSet }
+import "sphere.jhp" { surface }
+import "universecenter.jhp" {
+    HomotopyCenter, UniverseSquares, centerGroup, universeCenter, universeCenterIso, universeSquareGroup
+}
+import "winding.jhp" { Loops, winding }
+
+// Connectedness reduces both endpoints to the usual computation ΩS¹ ≃ ℤ.
+pub opaque circleGroupoid : IsGroupoid(Circle) {
+    fn x => fn y => {
+        let P = IsSet(Path(Circle, x, y))
+        let h = isSetProp(Path(Circle, x, y))
+        truncRec[Path(Circle, base, x), P](fn p => truncRec[Path(Circle, base, y), P](fn q =>
+            transport(path i => IsSet(Path(Circle, p(i), q(i))), loopsSet), h, circleConnected(y)), h, circleConnected(x))
+    }
+}
+
+// Evaluation at base is invertible. To extend an arbitrary loop,
+// rotate it to each point. Equality of the two resulting loops is a
+// proposition, so the round trip can be checked at base alone.
+pub def circleCenterIso : GroupIso(HomotopyCenter(Circle), Loops, centerGroup(Circle, circleGroupoid), circlePi1) {
+    let C = HomotopyCenter(Circle)
+    let P = fn (x: Circle) => Path(Circle, x, x)
+    let G = fn (x: Circle) => loopGroup(Circle, x, circleGroupoid(x, x))
+    let ev = evaluationHom[Circle](P, G, base)
+    let back = fn (p: Loops) => fn (x: Circle) => fst(rotateLoops(x))(p)
+    let h = fn (f: C) => fn (x: Circle) =>
+        truncRec[Path(Circle, base, x), Path(P(x), back(f(base), x), f(x))](
+            fn p => transport(path i => Path(P(p(i)), back(f(base), p(i)), f(p(i))), rotateLoopsBeta(f(base))),
+            circleGroupoid(x, x, back(f(base), x), f(x)), circleConnected(x))
+    makeGroupIso[C, Loops](centerGroup(Circle, circleGroupoid), circlePi1,
+        (fst(ev), snd(ev)), back, fn f => path i => fn x => h(f, x, i), rotateLoopsBeta)
+}
+
+pub def circleUniverseGroup : Group(UniverseSquares(Circle)) { universeSquareGroup(Circle, circleGroupoid) }
+
+pub def circleUniversePi2Iso : GroupIso(UniverseSquares(Circle), Int, circleUniverseGroup, integerGroup) {
+    let C = HomotopyCenter(Circle)
+    let G = centerGroup(Circle, circleGroupoid)
+    let e = composeIso[C, Loops, Int](G, circlePi1, integerGroup, circleCenterIso, circlePi1Iso)
+    composeIso[UniverseSquares(Circle), C, Int](circleUniverseGroup, G, integerGroup,
+        universeCenterIso(Circle, circleGroupoid), e)
+}
+
+// The generating square is the loop rotating every point once.
+pub def universeRotation : UniverseSquares(Circle) {
+    fst(snd(snd(universeCenter(Circle))))(rotationLoop)
+}
+
+pub theorem universeRotationDegree : Path(Int, fst(fst(circleUniversePi2Iso))(universeRotation), intOne) {
+    path i => winding(snd(snd(snd(universeCenter(Circle))))(rotationLoop, i, base))
+}
+
+pub theorem universeRotationNontrivial(p: Path(UniverseSquares(Circle), universeRotation, refl(refl(Circle)))) -> Empty {
+    let h = fst(circleUniversePi2Iso)
+    intOneNotZero(concat3(sym(universeRotationDegree), fst(h)(refl), path i => fst(h)(p(i)),
+        intZero, homUnit[UniverseSquares(Circle), Int](circleUniverseGroup, integerGroup, h)))
+}
+
+// The existing Hopf family is the generator itself. The center
+// computation on the generating cell is exactly its Hopf boundary.
+pub theorem hopfGenerates : Path(UniverseSquares(Circle), path i => path j => Hopf(surface(i, j)), universeRotation) {
+    isoInjective[UniverseSquares(Circle), Int, circleUniverseGroup, integerGroup](circleUniversePi2Iso,
+        path i => path j => Hopf(surface(i, j)), universeRotation,
+        concat(degreeSurface, fst(fst(circleUniversePi2Iso))(universeRotation), sym(universeRotationDegree)))
+}
