@@ -175,6 +175,26 @@ The [parity map](../algebra/parity.jhp) agrees with `intCast(f2CommRing)`
 by `intCastParity`. This gives a proof of the product law for the same
 algorithm used to [compute classes modulo two](../examples/modtwo.jhp).
 
+[Integer cancellation](../algebra/intdomain.jhp) works for every nonzero
+factor. The absolute value sends products to products of natural numbers.
+Two positive factors have positive product, so `mulIntZero` proves that
+multiplication by a nonzero integer has trivial kernel. The general
+[group lemma](../algebra/groupkernel.jhp) `injectiveByKernel` now gives
+injectivity. `mulIntCriterion` proves both directions and
+`decideMulIntInjective` computes the answer from the factor.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem cancel(n: Int, h: Path(Int, n, intZero) -> Empty, x: Int, y: Int,
+    p: Path(Int, mulInt(n, x), mulInt(n, y))) -> Path(Int, x, y) {
+    mulIntInjective(n, h, x, y, p)
+}
+
+theorem negative : Path(Bool, verdict(decideMulIntInjective(Below(suc(zero)))), true) { refl }
+theorem zeroFactor : Path(Bool, verdict(decideMulIntInjective(intZero)), false) { refl }
+```
+
 ## Paths of groups
 
 `Groups.{u}` pairs a type in universe `u` with a group structure on it.

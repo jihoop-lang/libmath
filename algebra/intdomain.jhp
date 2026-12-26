@@ -1,0 +1,65 @@
+import "../data/integer.jhp" { Above, Below, Int, intZero }
+import "../data/intset.jhp" { intOneNotZero, intSet }
+import "../data/nat.jhp" { Nat, suc, timesNat, zero }
+import "../data/natorder.jhp" { decideNat, isZeroNat }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/decidable.jhp" { Decidable, boolApart, decideNegation, mapDecision }
+import "../foundations/empty.jhp" { Empty, absurd, negationProp }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/surjection.jhp" { Injective }
+import "groupkernel.jhp" { injectiveByKernel }
+import "integerring.jhp" { mulInt }
+import "intgroup.jhp" { integerGroup }
+import "intpower.jhp" { intOne, intPowerHom, intPowerOne }
+import "intunits.jhp" { absInt, absMulInt }
+
+// The product of two successors is a successor by computation.
+opaque positiveFactor(m: Nat) -> (n: Nat) -> (Path(Nat, m, zero) -> Empty) ->
+    Path(Nat, timesNat(m, n), zero) -> Path(Nat, n, zero) {
+    match m {
+        zero => fn n => fn no => fn p => absurd(Path(Nat, n, zero), no(refl))
+        suc(_) => fn n => match n {
+            zero => fn no => fn p => refl
+            suc(k) => fn no => fn p => absurd(Path(Nat, suc(k), zero), boolApart(false, path i => isZeroNat(p(i))))
+        }
+    }
+}
+
+pub theorem absZeroInt(n: Int) -> Path(Nat, absInt(n), zero) -> Path(Int, n, intZero) {
+    match n {
+        Above(k) => fn p => path i => Above(p(i))
+        Below(k) => fn p => absurd(Path(Int, Below(k), intZero), boolApart(false, path i => isZeroNat(p(i))))
+    }
+}
+
+pub def decideIntZero(n: Int) -> Decidable(Path(Int, n, intZero)) {
+    mapDecision[Path(Nat, absInt(n), zero), Path(Int, n, intZero)](absZeroInt(n),
+        fn p => path i => absInt(p(i)), decideNat(absInt(n), zero))
+}
+
+pub opaque mulIntZero(n: Int, h: Path(Int, n, intZero) -> Empty, m: Int,
+    p: Path(Int, mulInt(n, m), intZero)) -> Path(Int, m, intZero) {
+    let q = concat(sym(absMulInt(n, m)), zero, path i => absInt(p(i)))
+    absZeroInt(m, positiveFactor(absInt(n), absInt(m), fn e => h(absZeroInt(n, e)), q))
+}
+
+// Apply the kernel criterion to multiplication as an additive homomorphism.
+pub def mulIntInjective(n: Int, h: Path(Int, n, intZero) -> Empty) -> Injective(Int, Int, mulInt(n)) {
+    injectiveByKernel[Int, Int](integerGroup, integerGroup, intPowerHom(integerGroup, n), mulIntZero(n, h))
+}
+
+pub def mulIntCriterion(n: Int)
+    -> Equiv(Path(Int, n, intZero) -> Empty, Injective(Int, Int, mulInt(n))) {
+    let P = Path(Int, n, intZero) -> Empty
+    let Q = Injective(Int, Int, mulInt(n))
+    propEquiv[P, Q](negationProp(Path(Int, n, intZero)),
+        fn a => fn b => path i => fn x => fn y => fn p => intSet(x, y, a(x, y, p), b(x, y, p), i),
+        mulIntInjective(n), fn u => fn p =>
+            intOneNotZero(u(intOne, intZero, concat(intPowerOne(integerGroup, n), intZero, p))))
+}
+
+pub def decideMulIntInjective(n: Int) -> Decidable(Injective(Int, Int, mulInt(n))) {
+    let e = mulIntCriterion(n)
+    mapDecision[Path(Int, n, intZero) -> Empty, Injective(Int, Int, mulInt(n))](fst(e), fst(snd(snd(e))),
+        decideNegation(decideIntZero(n)))
+}

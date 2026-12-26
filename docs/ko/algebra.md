@@ -171,6 +171,26 @@ theorem modTwoProduct(m: Int, n: Int)
 [2로 나눈 동치류](../../examples/modtwo.jhp)를 계산하는 알고리즘의
 곱셈 보존 법칙을 얻습니다.
 
+[정수 곱셈의 소거법칙](../../algebra/intdomain.jhp)은 0이 아닌 모든 인수에
+적용됩니다. 절댓값은 곱을 자연수의 곱으로 보냅니다. 양수 두 개를
+곱하면 양수이므로, `mulIntZero`는 0이 아닌 정수를 곱하는 사상의 핵이
+자명함을 보입니다. 여기에 일반적인 [군의 보조정리](../../algebra/groupkernel.jhp)
+`injectiveByKernel`을 적용하면 단사성을 얻습니다. `mulIntCriterion`은
+양방향을 모두 증명하고 `decideMulIntInjective`는 주어진 인수에 대해
+단사성을 직접 판정합니다.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem cancel(n: Int, h: Path(Int, n, intZero) -> Empty, x: Int, y: Int,
+    p: Path(Int, mulInt(n, x), mulInt(n, y))) -> Path(Int, x, y) {
+    mulIntInjective(n, h, x, y, p)
+}
+
+theorem negative : Path(Bool, verdict(decideMulIntInjective(Below(suc(zero)))), true) { refl }
+theorem zeroFactor : Path(Bool, verdict(decideMulIntInjective(intZero)), false) { refl }
+```
+
 ## 군 사이의 경로
 
 `Groups.{u}`는 우주 `u`의 타입과 그 위의 군 구조를 쌍으로 묶습니다.
