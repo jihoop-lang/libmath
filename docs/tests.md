@@ -155,6 +155,11 @@ does the same. The [deck involution](../topology/coverdeck.jhp) acts
 twice as the identity on every fiber. [Freeness](../topology/deckfree.jhp)
 uses connectedness of the total space. These proofs exercise shared
 closed terms under different binders.
+The [double cover classification](../tests/coverclasses.jhp) includes
+sections and the action of negative winding. The [cover maps](../tests/covermaps.jhp)
+example identifies maps over a connected base with maps commuting with
+the loop action. It checks composition and the image of a marked label.
+Changing just this image in the proof breaks a path endpoint.
 The [permutation group example](../topology/permutationtorsor.jhp)
 checks that the equivalence sends the reference set to the regular
 torsor. This case exercises shared substitutions and universe instances

@@ -7,7 +7,7 @@ import "../foundations/sets.jhp" { IsSet, arrowSet, subtypePath }
 import "../foundations/univalence.jhp" { equivExt }
 import "coveroperation.jhp" { coverBinary }
 import "coverrepresentation.jhp" { CoverRepresentation, MarkedCover, coverRepresentation }
-import "coversections.jhp" { FixedLabel, FixedLabels, coverSections, labelOrbit }
+import "coversections.jhp" { FixedLabel, coverSections, labelOrbit }
 import "fundamental.jhp" { Pi1 }
 import "monodromy.jhp" { BasedConnected }
 import "setuniverse.jhp" { equivalencesIntoSet }
@@ -61,6 +61,23 @@ opaque fixedOperator[X: Type](a: X, A: Type, s: IsSet(A), B: Type, t: IsSet(B), 
         intertwinesProp(a, A, s, B, t, k, l, m(d)), read, put)
 }
 
+// A change of predicate over D and a homotopy on the observable
+// coordinate suffice to identify a subtype with its presentation by S.
+opaque markedCoordinates[S: Type, D: Type](P: D -> Type, Q: D -> Type,
+    prop: (d: D) -> IsProp(Q(d)), e: (d: D) -> Equiv(P(d), Q(d)),
+    code: Equiv(S, Sigma(d: D, P(d))), mark: S -> D,
+    point: (x: S) -> Path(D, mark(x), fst(fst(code)(x))))
+    -> Sigma(law: (x: S) -> Q(mark(x)),
+        BiInv(S, Sigma(d: D, Q(d)), fn x => (mark(x), law(x)))) {
+    let U = Sigma(d: D, P(d))
+    let V = Sigma(d: D, Q(d))
+    let g = composeEquiv[S, U, V](code, fiberwiseSigma[D](P, Q, e))
+    let proof = fn (x: S) => transport(path i => Q(point(x, ~i)), snd(fst(g)(x)))
+    let read: S -> V = fn x => (mark(x), proof(x))
+    let same = fn (x: S) => subtypePath[D](Q, prop, fst(g)(x), read(x), sym(point(x)));
+    (proof, homotopyBiInv[S, V](fst(g), read, same, snd(g)))
+}
+
 // Convert fixed sections to commuting maps. The comparison with the
 // marked evaluation lets both public maps compute by applying the
 // inverse source mark, the original map and the target mark in order.
@@ -85,19 +102,15 @@ opaque operatorSections[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSe
     let law = coverBinary(a, c, D, A, B, u, s, t, H, F, G, apply, m, h)
     let e = fixedOperator(a, A, s, B, t, D, u, k, l, r, m, ext, law)
     let S = (x: X) -> fst(H)(x)
-    let V = Sigma(d: D, Q(d))
-    let code = composeEquiv[S, FixedLabels(a, D, u, r), V](coverSections(a, c, D, u, H), fiberwiseSigma[D](P, Q, e))
+    let code = coverSections(a, c, D, u, H)
     let point = fn (f: S) => ext(mark(f(a)), fst(fst(code)(f)), fn z => {
         let x = backwards(snd(F), z)
         let w = transportBinary(snd(H), snd(F), snd(G), apply(a), m, h, f(a), x)
         let b = fst(fst(code)(f))
         concat3(beta(f(a), z), m(b, transport(snd(F), x)), w, m(b, z), path i => m(b, backTransport(snd(F), z, i)))
     })
-    let proof = fn (f: S) => transport(path i => Q(point(f, ~i)), snd(fst(code)(f)))
-    let read: S -> V = fn f => (mark(f(a)), proof(f))
-    let same = fn (f: S) => subtypePath[D](Q, fn d => intertwinesProp(a, A, s, B, t, k, l, m(d)),
-        fst(code)(f), read(f), sym(point(f)));
-    (proof, homotopyBiInv[S, V](fst(code), read, same, snd(code)))
+    markedCoordinates[S, D](P, Q, fn d => intertwinesProp(a, A, s, B, t, k, l, m(d)), e,
+        code, fn f => mark(f(a)), point)
 }
 
 pub def classifyCoverMaps[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
