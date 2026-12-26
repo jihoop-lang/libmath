@@ -1,0 +1,80 @@
+import "../foundations/cubical.jhp" { backTransport, backwards, concat, transportBack }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "covermaps.jhp" {
+    ActionEquivs, ActionMaps, Intertwines, classifyCoverEquivs, classifyCoverMaps, intertwinesProp
+}
+import "coverrepresentation.jhp" { CoverRepresentation, MarkedCover, coverRepresentation }
+import "coversections.jhp" { labelOrbit }
+import "familysplit.jhp" { familyIsomorphisms }
+import "monodromy.jhp" { BasedConnected }
+import "unmarked.jhp" { UnmarkedFamily, forgetFamilyMark }
+
+pub opaque actionMapExt[X: Type](a: X, A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    k: CoverRepresentation(X, a, A, s), l: CoverRepresentation(X, a, B, t),
+    f: ActionMaps(a, A, s, B, t, k, l), g: ActionMaps(a, A, s, B, t, k, l),
+    h: (z: A) -> Path(B, fst(f)(z), fst(g)(z))) -> Path(ActionMaps(a, A, s, B, t, k, l), f, g) {
+    subtypePath[A -> B](Intertwines(a, A, s, B, t, k, l), intertwinesProp(a, A, s, B, t, k, l),
+        f, g, path i => fn z => h(z, i))
+}
+
+pub def idActionMap[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s))
+    -> ActionMaps(a, A, s, A, s, k, k) {
+    (fn z => z, fn g => fn z => refl)
+}
+
+pub def composeActionMaps[X: Type](a: X, A: Type, s: IsSet(A), B: Type, t: IsSet(B), C: Type, u: IsSet(C),
+    k: CoverRepresentation(X, a, A, s), l: CoverRepresentation(X, a, B, t), r: CoverRepresentation(X, a, C, u),
+    f: ActionMaps(a, A, s, B, t, k, l), h: ActionMaps(a, B, t, C, u, l, r))
+    -> ActionMaps(a, A, s, C, u, k, r) {
+    (fn z => fst(h)(fst(f)(z)), fn g => fn z => concat(path i => fst(h)(snd(f)(g, z, i)),
+        labelOrbit(a, C, u, r, fst(h)(fst(f)(z)), g), snd(h)(g, fst(f)(z))))
+}
+
+pub def readCoverMap[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B), f: (x: X) -> fst(F)(x) -> fst(G)(x))
+    -> ActionMaps(a, A, s, B, t, coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, B, t, G)) {
+    fst(classifyCoverMaps(a, c, A, s, B, t, F, G))(f)
+}
+
+pub opaque coverMapId[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> Path(ActionMaps(a, A, s, A, s, coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, A, s, F)),
+        readCoverMap(a, c, A, s, A, s, F, F, fn x => fn z => z),
+        idActionMap(a, A, s, coverRepresentation(a, c, A, s, F))) {
+    let k = coverRepresentation(a, c, A, s, F)
+    let f = readCoverMap(a, c, A, s, A, s, F, F, fn x => fn z => z)
+    actionMapExt(a, A, s, A, s, k, k, f, idActionMap(a, A, s, k), backTransport(snd(F)))
+}
+
+pub opaque coverMapCompose[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A),
+    B: Type, t: IsSet(B), C: Type, u: IsSet(C),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B), H: MarkedCover(X, a, C),
+    f: (x: X) -> fst(F)(x) -> fst(G)(x), h: (x: X) -> fst(G)(x) -> fst(H)(x))
+    -> Path(ActionMaps(a, A, s, C, u, coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, C, u, H)),
+        readCoverMap(a, c, A, s, C, u, F, H, fn x => fn z => h(x, f(x, z))),
+        composeActionMaps(a, A, s, B, t, C, u, coverRepresentation(a, c, A, s, F),
+            coverRepresentation(a, c, B, t, G), coverRepresentation(a, c, C, u, H),
+            readCoverMap(a, c, A, s, B, t, F, G, f), readCoverMap(a, c, B, t, C, u, G, H, h))) {
+    let k = coverRepresentation(a, c, A, s, F)
+    let l = coverRepresentation(a, c, B, t, G)
+    let r = coverRepresentation(a, c, C, u, H)
+    let p = readCoverMap(a, c, A, s, B, t, F, G, f)
+    let q = readCoverMap(a, c, B, t, C, u, G, H, h)
+    let d = readCoverMap(a, c, A, s, C, u, F, H, fn x => fn z => h(x, f(x, z)))
+    actionMapExt(a, A, s, C, u, k, r, d, composeActionMaps(a, A, s, B, t, C, u, k, l, r, p, q),
+        fn z => path i => transport(snd(H), h(a, transportBack(snd(G), f(a, backwards(snd(F), z)), ~i))))
+}
+
+// Paths of unmarked covers retain the entire set of equivariant
+// permutations between the two marked actions.
+pub def coverIsomorphisms[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, A))
+    -> Equiv(Path(UnmarkedFamily(X, a, A), forgetFamilyMark(a, A, F), forgetFamilyMark(a, A, G)),
+        ActionEquivs(a, A, s, A, s, coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, A, s, G))) {
+    let U = forgetFamilyMark(a, A, F)
+    let V = forgetFamilyMark(a, A, G)
+    let P = Path(UnmarkedFamily(X, a, A), U, V)
+    let D = (x: X) -> Equiv(fst(F)(x), fst(G)(x))
+    let T = ActionEquivs(a, A, s, A, s, coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, A, s, G))
+    composeEquiv[P, D, T](familyIsomorphisms(a, A, U, V), classifyCoverEquivs(a, c, A, s, A, s, F, G))
+}

@@ -203,3 +203,64 @@ theorem project(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F:
 끝나는 루프로 들어 올릴 수 없습니다.
 [인덱스가 있는 타입족을 사용하면](universe.md#원을-두-바퀴-도는-사상)
 전체 공간은 원과 동치이고 안정자는 감김수가 짝수인 루프들의 부분군입니다.
+
+
+## 덮개 사이의 사상
+
+X 위의 두 덮개 사이에 사상을 주려면 두 이름 집합 사이의 함수를 정합니다.
+각 루프에 대해 함수를 적용한 뒤 루프를 따라간 결과와 루프를 따라간 뒤
+함수를 적용한 결과가 같아야 합니다.
+[Intertwines](../../topology/covermaps.jhp)는 이 등식을 나타냅니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem maps(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B))
+    -> Equiv((x: X) -> fst(F)(x) -> fst(G)(x), ActionMaps(a, A, s, B, t,
+        coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, B, t, G))) {
+    classifyCoverMaps(a, c, A, s, B, t, F, G)
+}
+
+theorem evaluate(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B), f: (x: X) -> fst(F)(x) -> fst(G)(x), z: A)
+    -> Path(B, fst(readCoverMap(a, c, A, s, B, t, F, G, f))(z), transport(snd(G), f(a, backwards(snd(F), z)))) {
+    refl
+}
+```
+
+증명에서는 사상을 함수 공간들의 타입족의 단면으로 봅니다.
+[모노드로미가 함수의 평가를 보존](../../topology/coveroperation.jhp)하므로
+고정되는 함수는 정확히 등변 함수입니다. 함수 대신 동치를 쓰면 같은 증명으로
+`classifyCoverEquivs`를 얻습니다.
+[항등과 합성의 보존](../../topology/covermorphisms.jhp)은 `coverMapId`와
+`coverMapCompose`로 확인합니다. 두 덮개의 이름 집합이 같을 때
+`coverIsomorphisms`는 표시를 잊은 두 덮개 사이의 경로를 등변 순열과
+동일시합니다.
+
+## 덱 변환
+
+덱 변환은 표시 없는 덮개의 공간에서 루프입니다. 이름을 고르면 덱 군이
+[모노드로미의 중심화군](../../topology/deckcentralizer.jhp)과 동형입니다.
+이 군의 원소는 모든 루프의 작용과 가환하는 순열입니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem centralizer(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> GroupIso(CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+        MonodromyCentralizer(a, A, s, coverRepresentation(a, c, A, s, F)),
+        coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)),
+        centralizerGroup(a, A, s, coverRepresentation(a, c, A, s, F))) {
+    coverDeckIso(a, c, A, s, F)
+}
+```
+
+예를 들어 [네 시트에 정사각형 꼭짓점의 이름을 붙이고](../../tests/deckcentralizer.jhp)
+원을 한 바퀴 돌 때마다 90도 회전시킵니다. 대각선에 대한 반사는
+회전 방향을 뒤집으므로 이 순열은 덱 변환에서 올 수 없습니다.
+
+전체 공간이 연결되어 있으면
+[한 점의 값만으로 덮개 사이의 사상이 정해집니다](../../topology/deckfree.jhp).
+따라서 한 점을 고정하는 덱 변환은 항등 변환입니다. `coverDeckFree`는
+이 결과를 모든 섬유에 적용합니다.

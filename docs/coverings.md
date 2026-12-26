@@ -209,3 +209,66 @@ connected, and a single turn cannot lift to a loop at false.
 The [indexed description](universe.md#two-turns-around-the-circle)
 identifies this total space with a circle and its stabilizer with the
 even windings.
+
+
+## Maps of covers
+
+To give a map over X from one cover to another, give a function
+between the two sets of labels. For every loop, applying the function
+and then following the loop must agree with following the loop first.
+[Intertwines](../topology/covermaps.jhp) expresses this equation.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem maps(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B))
+    -> Equiv((x: X) -> fst(F)(x) -> fst(G)(x), ActionMaps(a, A, s, B, t,
+        coverRepresentation(a, c, A, s, F), coverRepresentation(a, c, B, t, G))) {
+    classifyCoverMaps(a, c, A, s, B, t, F, G)
+}
+
+theorem evaluate(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B), f: (x: X) -> fst(F)(x) -> fst(G)(x), z: A)
+    -> Path(B, fst(readCoverMap(a, c, A, s, B, t, F, G, f))(z), transport(snd(G), f(a, backwards(snd(F), z)))) {
+    refl
+}
+```
+
+The proof treats a map as a section of the family of function spaces.
+[Monodromy preserves evaluation](../topology/coveroperation.jhp),
+so a fixed function is exactly an equivariant function. The same proof
+with equivalences gives `classifyCoverEquivs`. The
+[identity and composition laws](../topology/covermorphisms.jhp)
+are `coverMapId` and `coverMapCompose`. For two covers with the same
+set of labels, `coverIsomorphisms` identifies paths after forgetting
+the markings with equivariant permutations.
+
+## Deck transformations
+
+A deck transformation is a loop in the space of unmarked covers.
+Choosing labels identifies the deck group with the
+[centralizer of the monodromy](../topology/deckcentralizer.jhp).
+Its elements are the permutations commuting with every loop action.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem centralizer(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> GroupIso(CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+        MonodromyCentralizer(a, A, s, coverRepresentation(a, c, A, s, F)),
+        coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)),
+        centralizerGroup(a, A, s, coverRepresentation(a, c, A, s, F))) {
+    coverDeckIso(a, c, A, s, F)
+}
+```
+
+For example, [label four sheets by the corners of a square](../tests/deckcentralizer.jhp)
+and act by a quarter turn around the circle. Reflection across the
+diagonal reverses a quarter turn, so this permutation cannot come from
+a deck transformation.
+
+When the total space is connected, [one value determines a map of
+covers](../topology/deckfree.jhp). A deck transformation fixing a
+point therefore equals the identity. The theorem `coverDeckFree`
+applies in every fiber.
