@@ -176,10 +176,18 @@ lengths. Reversing the index path puts the vector in the wrong starting
 fiber, which fails independently of the tactics used. For the
 [torus](../topology/torus.jhp), the independent reader checks the four
 edges of the square and both round trips used by univalence. Swapping
-the axes preserves the corners but fails that check. The generated
-`.jgoals` data in these tests checks the export workflow. To bind a
-proof to a previously reviewed statement, keep the approved goals and
-use `jproof proof.jcube approved.jgoals`.
+the axes preserves the corners but fails that check.
+
+The [basepoint proofs](../topology/basechange.jhp) and
+[universe squares](../topology/universecenter.jhp) test the action of
+maps on loops and transport along a row. [Signed division](../algebra/intdivision.jhp)
+checks the quotient equation and strict remainder bound. The
+[cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
+fiber point from a finite index.
+
+The generated `.jgoals` data in these tests checks the export workflow.
+To bind a proof to a previously reviewed statement, keep the approved
+goals and use `jproof proof.jcube approved.jgoals`.
 
 ## Independent mathematical checks
 

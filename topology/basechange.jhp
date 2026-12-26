@@ -1,9 +1,21 @@
 import "../foundations/cubical.jhp" { concat, concat3, concatSym, equiv, sym, pathToEquiv, transportMap }
-import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
 import "../foundations/pathequiv.jhp" { pathEquiv }
 import "../foundations/product.jhp" { Prod }
 import "fundamental.jhp" { mapLoop, mapLoopConcat }
 import "loopgroup.jhp" { concatAssoc, reflConcat }
+
+// A pointed map gives a map on loops even when f(x) and y only
+// agree by a path. Keep the action independent of any inverse.
+pub def pointedLoopMap.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, x: X, y: Y, p: Path(Y, f(x), y),
+    q: Path(X, x, x)) -> Path(Y, y, y) {
+    transport(path i => Path(Y, p(i), p(i)), mapLoop(f, x, q))
+}
+
+pub theorem pointedLoopMapBeta.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, x: X, q: Path(X, x, x))
+    -> Path(Path(Y, f(x), f(x)), pointedLoopMap(f, x, f(x), refl, q), mapLoop(f, x, q)) {
+    path i => transp(refl(Path(Y, f(x), f(x))), i, mapLoop(f, x, q))
+}
 
 // Applying a pointed equivalence to loops includes the change of
 // basepoint from e(x) to y. Keep both actions on paths explicit.
@@ -13,9 +25,14 @@ pub def pointedLoops.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y
         pathEquiv(e, x, x), pathToEquiv(path i => Path(Y, p(i), p(i))))
 }
 
+pub opaque pointedLoopBiInv.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y,
+    p: Path(Y, fst(e)(x), y)) -> BiInv(Path(X, x, x), Path(Y, y, y), pointedLoopMap(fst(e), x, y, p)) {
+    snd(pointedLoops(e, x, y, p))
+}
+
 pub theorem pointedLoopsBeta.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, q: Path(X, x, x))
     -> Path(Path(Y, fst(e)(x), fst(e)(x)), fst(pointedLoops(e, x, fst(e)(x), refl))(q), mapLoop(fst(e), x, q)) {
-    path i => transp(refl(Path(Y, fst(e)(x), fst(e)(x))), i, mapLoop(fst(e), x, q))
+    pointedLoopMapBeta(fst(e), x, q)
 }
 
 pub opaque shiftConcat.{u}[X: Type.{u}, x: X, y: X](p: Path(X, x, y), q: Path(X, x, x), r: Path(X, x, x))
@@ -26,14 +43,20 @@ pub opaque shiftConcat.{u}[X: Type.{u}, x: X, y: X](p: Path(X, x, y), q: Path(X,
         x, y, p, (q, r))
 }
 
+pub opaque pointedLoopMapConcat.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y, x: X, y: Y,
+    p: Path(Y, f(x), y), q: Path(X, x, x), r: Path(X, x, x))
+    -> Path(Path(Y, y, y), pointedLoopMap(f, x, y, p, concat(q, x, r)),
+        concat(pointedLoopMap(f, x, y, p, q), y, pointedLoopMap(f, x, y, p, r))) {
+    let g = pointedLoopMap(f, x, y, p)
+    concat(path i => transport(path j => Path(Y, p(j), p(j)), mapLoopConcat(f, x, q, r, i)),
+        concat(g(q), y, g(r)), shiftConcat(p, mapLoop(f, x, q), mapLoop(f, x, r)))
+}
+
 pub opaque pointedLoopsConcat.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y,
     p: Path(Y, fst(e)(x), y), q: Path(X, x, x), r: Path(X, x, x))
     -> Path(Path(Y, y, y), fst(pointedLoops(e, x, y, p))(concat(q, x, r)),
         concat(fst(pointedLoops(e, x, y, p))(q), y, fst(pointedLoops(e, x, y, p))(r))) {
-    let f = fst(e)
-    let g = fst(pointedLoops(e, x, y, p))
-    concat(path i => transport(path j => Path(Y, p(j), p(j)), mapLoopConcat(f, x, q, r, i)),
-        concat(g(q), y, g(r)), shiftConcat(p, mapLoop(f, x, q), mapLoop(f, x, r)))
+    pointedLoopMapConcat(fst(e), x, y, p, q, r)
 }
 
 pub opaque cancelPrefix.{u}[X: Type.{u}, x: X, y: X](p: Path(X, x, y), z: X, q: Path(X, x, z))

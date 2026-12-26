@@ -126,6 +126,20 @@ theorem higher(n: Nat) -> IsContr(fst(iteratedLoops.{1}(Type, Circle, suc(suc(su
 }
 ```
 
+기점을 바꿀 때 [pointedLoopMap](../../topology/basechange.jhp)은 먼저
+함수를 루프에 적용한 다음 주어진 경로를 따라 새 기점으로 옮깁니다.
+`pointedLoopMapConcat`은 임의의 함수에 대해 이 연산이 루프의 연결을
+보존함을 증명합니다. 함수가 동치이면 `pointedLoopBiInv`로 루프에
+유도된 사상이 가역임을 보입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem change(A: Type1, B: Type, f: A -> B, x: A, y: B, p: Path(B, f(x), y), q: Path(A, x, x))
+    -> Path(Path(B, y, y), pointedLoopMap(f, x, y, p, q),
+        transport(path i => Path(B, p(i), p(i)), path j => f(q(j)))) { refl }
+```
+
 X가 그루포이드이면 호모토피 중심은 루프의 연결을 [점별 곱](../../algebra/family.jhp)으로
 하는 군을 이룹니다. `universeCenterIso`는 이 군을 X에서의 우주의
 두 번째 호모토피군과 동일시합니다. 에크만–힐튼 논증으로 가환성을 얻습니다.

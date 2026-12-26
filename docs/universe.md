@@ -127,6 +127,20 @@ theorem higher(n: Nat) -> IsContr(fst(iteratedLoops.{1}(Type, Circle, suc(suc(su
 }
 ```
 
+For the change of basepoint, [pointedLoopMap](../topology/basechange.jhp)
+first applies a function to a loop and then transports the image along
+the chosen path to the new basepoint. `pointedLoopMapConcat` proves
+that this preserves concatenation for any function. For an equivalence,
+`pointedLoopBiInv` proves that the induced loop map is invertible.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem change(A: Type1, B: Type, f: A -> B, x: A, y: B, p: Path(B, f(x), y), q: Path(A, x, x))
+    -> Path(Path(B, y, y), pointedLoopMap(f, x, y, p, q),
+        transport(path i => Path(B, p(i), p(i)), path j => f(q(j)))) { refl }
+```
+
 When X is a groupoid, the homotopy center forms a group with
 [pointwise multiplication](../algebra/family.jhp) by concatenation.
 `universeCenterIso` identifies this group with π₂ of the universe at X.

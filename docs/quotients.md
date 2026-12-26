@@ -345,7 +345,6 @@ residues for every modulus, using integer equality at modulus zero.
 
 ```jihoop check
 import "@libmath/circlecovers.jhp" *
-import "@libmath/foundations/decidable.jhp" { verdict, verdictTrue }
 
 theorem enumerate(d: Int, h: Path(Int, d, intZero) -> Empty)
     -> Equiv(IntMod(d), Slot(absInt(d))) { intModSlots(d, h) }

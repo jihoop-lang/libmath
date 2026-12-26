@@ -250,3 +250,48 @@ theorem reduce(m: Int, n: Int, h: IntDivides(n, m), z: Int)
     refl
 }
 ```
+
+## 덮개의 장수와 올림 계산
+
+차수 −3인 사상의 덮개는 세 장입니다. 일반적으로 `d ≠ 0`일 때
+[나눗셈 알고리즘](quotients.md#부호-있는-정수의-나눗셈)으로 잉여류에
+`Slot(absInt(d))`의 번호를 매깁니다.
+[circleFiberSlots](../../topology/cyclicfinite.jhp)는 `f(base)` 위의 섬유에서
+번호 k를 `(base, turnsAt(f(base), Above(k)))`로 보냅니다. 같은 번호로
+`circleDeckSlots`가 덱 변환을 열거합니다. 루프를 따라 번호가 뒤바뀔 수
+있으므로 임의의 점에서 `circleFiberSize`는 번호 매김의 존재만 증명합니다.
+
+표준 거듭제곱 사상에 대해 `decidePowerLift(m, n)`은 `n · k = m`을 풀어
+차수 k인 올림을 구성합니다. 6과 −3을 주면 차수 −2인 사상을 고릅니다.
+올림 세 개는 모두 차수가 같고 기점에서의 값이 다릅니다.
+`powerLiftSlots`로 세 가지를 열거할 수 있습니다. 임의의 사상 `f`와
+`g`에 대해서는 `decideCircleLiftAtDegree`가 두 차수의 증명을 받아
+올림의 존재 여부를 판정합니다. 목표 차수가 0이 아니고 원래 차수를
+나누면 `circleLiftSize`가 올림의 개수를 알려 줍니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+def minusThree : Int { Below(suc(suc(zero))) }
+def six : Int { Above(suc(suc(suc(suc(suc(suc(zero))))))) }
+
+theorem threeLifts : Equiv(Slot(suc(suc(suc(zero)))), PowerLift(six, minusThree)) {
+    powerLiftSlots(six, minusThree, nonzeroInt(minusThree, refl),
+        verdictTrue(decideIntDivides(minusThree, six), refl))
+}
+
+theorem factor(x: Circle) -> Path(Circle,
+    fst(verdictTrue(decidePowerLift(six, minusThree), refl))(x),
+    circleDegreeMap(Below(suc(zero)), x)) { refl }
+
+theorem intoUniversal : Path(Bool, verdict(decideCyclicMap(intTwo, intZero)), false) { refl }
+theorem ontoDoubling : Path(Bool, verdict(decideCyclicMap(intZero, intTwo)), true) { refl }
+```
+
+순환 덮개에서는 `decideCyclicMap`이 잉여류의 사영을 돌려주고
+`decideCyclicMapEq`가 두 사상의 이동량을 비교합니다. `n ≠ 0`이
+`m`을 나누면 `cyclicMapSlots`로 사상 |n|개를 열거합니다. `n = 0`이면
+`m = 0`일 때만 사상이 존재합니다. `cyclicZeroSize`는 보편 덮개의 장수가
+가산 무한임을, `cyclicZeroMaps`는 그 자기 사상이 정수 평행이동임을
+보입니다. 차수가 모두 0인 거듭제곱 사상 사이에서 `decidePowerLift`는
+가능한 모든 정수 차수 중 0을 고릅니다.

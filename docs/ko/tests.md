@@ -167,6 +167,14 @@ jbuild test replay replay-errors
 [토러스](../../topology/torus.jhp)에서는
 독립 검사기가 정사각형의 네 변과 단일가성에 쓰인 양쪽 왕복 법칙을
 확인합니다. 두 축을 바꾸면 꼭짓점이 일치해도 검사에 실패합니다.
+
+[기점의 변경](../../topology/basechange.jhp)과
+[우주 정사각형](../../topology/universecenter.jhp)에서는 루프에 대한
+사상의 작용과 각 행을 따른 운반을 검사합니다.
+[정수 나눗셈](../../algebra/intdivision.jhp)에서는 몫이 만족하는 등식과
+나머지의 상한을, [순환 덮개](../../topology/cyclicfinite.jhp)에서는 유한
+인덱스에 해당하는 실제 섬유의 점을 확인합니다.
+
 여기서는 내보내기 동작을 확인하려고 `.jgoals` 파일도 함께 생성합니다.
 앞서 검토한 명제를 고정하려면 승인한 목표 파일을 보관하고
 `jproof proof.jcube approved.jgoals`를 실행하세요.

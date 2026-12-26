@@ -248,3 +248,49 @@ theorem reduce(m: Int, n: Int, h: IntDivides(n, m), z: Int)
     refl
 }
 ```
+
+## Counting sheets and finding lifts
+
+A degree −3 map has three sheets. In general, for `d ≠ 0` the
+[division algorithm](quotients.md#signed-integer-division) numbers the
+residues by `Slot(absInt(d))`. [circleFiberSlots](../topology/cyclicfinite.jhp)
+uses these numbers in the fiber over `f(base)`. Index k goes to
+`(base, turnsAt(f(base), Above(k)))`. The same slots enumerate the
+deck transformations by `circleDeckSlots`. At an arbitrary point,
+`circleFiberSize` proves the mere existence of a numbering. Moving the
+labels around a loop can permute them.
+
+For the canonical power maps, `decidePowerLift(m, n)` solves `n · k = m`
+and constructs the lift of degree k. For 6 and −3 it chooses the degree
+−2 map. All three lifts have this degree and differ at the basepoint.
+`powerLiftSlots` enumerates them. For arbitrary maps `f` and `g`,
+`decideCircleLiftAtDegree` accepts proofs of their degrees and decides
+mere existence. If the target degree is nonzero and divides the source
+degree, `circleLiftSize` gives the number of choices.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+def minusThree : Int { Below(suc(suc(zero))) }
+def six : Int { Above(suc(suc(suc(suc(suc(suc(zero))))))) }
+
+theorem threeLifts : Equiv(Slot(suc(suc(suc(zero)))), PowerLift(six, minusThree)) {
+    powerLiftSlots(six, minusThree, nonzeroInt(minusThree, refl),
+        verdictTrue(decideIntDivides(minusThree, six), refl))
+}
+
+theorem factor(x: Circle) -> Path(Circle,
+    fst(verdictTrue(decidePowerLift(six, minusThree), refl))(x),
+    circleDegreeMap(Below(suc(zero)), x)) { refl }
+
+theorem intoUniversal : Path(Bool, verdict(decideCyclicMap(intTwo, intZero)), false) { refl }
+theorem ontoDoubling : Path(Bool, verdict(decideCyclicMap(intZero, intTwo)), true) { refl }
+```
+
+For cyclic covers, `decideCyclicMap` returns reduction of residues and
+`decideCyclicMapEq` compares offsets. If `n ≠ 0` divides `m`,
+`cyclicMapSlots` counts exactly |n| maps. At `n = 0` only `m = 0` works.
+The universal cover has countably many sheets by `cyclicZeroSize` and
+its self-maps are the integer translations by `cyclicZeroMaps`.
+For the two degree-zero power maps, `decidePowerLift` chooses degree
+zero among all the possible integer degrees.
