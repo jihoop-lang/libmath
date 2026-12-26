@@ -258,6 +258,67 @@ theorem noHalf(g: Circle -> Circle, h: (t: Circle) -> Path(Circle, circleDegreeM
 }
 ```
 
+## 섬유족과 차수의 절댓값
+
+사상 `f : X → Z`와 `g : Y → Z`가 기저 `Z` 위에서 동치라는 증거는
+동치 `e : X ≃ Y`와 `f`에서 `g ∘ e`로 가는 호모토피입니다.
+[섬유족의 분류](../../foundations/maps.jhp)는 이 증거들의 공간과
+각 섬유를 잇는 동치 족의 공간이 동치임을 보입니다. 증명에서는
+`fiberTotal`로 섬유들의 전체 공간에서 정의역을 복원하고 일가성을
+적용합니다.
+
+원이나 2차원 구면의 자기 사상에서 정의역을 동치로 바꾸면 차수에
+부호가 곱해집니다. 거꾸로 차수의 절댓값이 같으면 필요한 부호를 차수로
+갖는 사상을 택해 정의역 사이의 동치를 얻습니다.
+[`sameCircleFibers`와 `sameSphereFibers`](../../topology/degreefibers.jhp)는
+**족 전체**에 명제 절단을 적용합니다. 따라서 섬유의 비교가 모든 루프를
+따른 운반과 양립해야 합니다. `decideMapFibers`에 측정한 두 차수를
+주면 자연수를 비교해 판정 결과를 직접 계산합니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))),
+        Trunc((t: Circle) -> Equiv(FiberOf(Circle, Circle, f, t), FiberOf(Circle, Circle, g, t)))) {
+    sameCircleFibers(f, g)
+}
+
+def sameSpheres(m: Int, n: Int) -> Bool {
+    verdict(decideMapFibers[Sphere](sphereMapClasses, sphereDegreeLaws, sphereDegreeMap(m), sphereDegreeMap(n),
+        m, n, sphereDegreeMapBeta(m), sphereDegreeMapBeta(n)))
+}
+
+theorem reflected : Path(Bool, sameSpheres(Below(suc(zero)), intTwo), true) { refl }
+theorem different : Path(Bool, sameSpheres(intZero, intOne), false) { refl }
+```
+
+[연결 공간에서 원으로 가는 사상](../../topology/circlefibers.jhp)의 경우
+`base` 위의 섬유를 `Bool`로 표시하면 두 배 사상과 기저 위에서 맺는
+동치가 실제로 주어집니다. 모노드로미가 자명하다면 정의역이 원 두 개로
+나뉘어 연결성에 모순됩니다. 따라서 원의 자기 사상에서 한 점 위의
+섬유가 두 원소를 갖는다는 조건과 차수가 `2` 또는 `−2`라는 조건은
+동치입니다. 차수만으로도 표지를 지운 덮개 `degreeTwoCover`를
+얻습니다. `degreeTwoCode`는
+그 비트가 `true`임을, `degreeTwoNoSection`은 오른쪽 역함수가 존재하지
+않음을 보입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem doubling(X: Type, a: X, c: BasedConnected(X, a), f: X -> Circle,
+    e: Equiv(FiberOf(X, Circle, f, base), Bool))
+    -> EquivOver[X, Circle, Circle](f, circleDegreeMap(intTwo)) {
+    connectedDoubling(a, c, f, e)
+}
+
+theorem twoPoints(f: Circle -> Circle, t: Circle)
+    -> Equiv(Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero))),
+        Trunc(Equiv(FiberOf(Circle, Circle, f, t), Bool))) {
+    degreeTwoCriterion(f, t)
+}
+```
+
 ## 이중 덮개의 대칭
 
 비트는 연결 성분을 기록합니다. 덮개에는 기준점 위의 실제 섬유도 있습니다.

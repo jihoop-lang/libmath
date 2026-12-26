@@ -258,6 +258,67 @@ theorem noHalf(g: Circle -> Circle, h: (t: Circle) -> Path(Circle, circleDegreeM
 }
 ```
 
+## Fiber families and absolute degree
+
+For maps `f : X → Z` and `g : Y → Z`, an equivalence over `Z` consists
+of an equivalence `e : X ≃ Y` and a homotopy from `f` to `g ∘ e`.
+The [fiber classification](../foundations/maps.jhp) identifies this
+space with the space of families of equivalences between the fibers.
+Its proof reconstructs the domain of a map as the total space of its
+fibers, using `fiberTotal`, and applies univalence.
+
+For self-maps of the circle or the two-sphere, changing the domain by
+an equivalence multiplies the degree by a sign. Conversely, if the
+absolute degrees agree, a representative of the required unit degree
+gives the domain equivalence. The results
+[`sameCircleFibers` and `sameSphereFibers`](../topology/degreefibers.jhp)
+truncate the **whole family**. The comparison must respect transport
+around every loop. Supplying the two measured degrees to `decideMapFibers`
+makes its verdict compute by comparing natural numbers.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))),
+        Trunc((t: Circle) -> Equiv(FiberOf(Circle, Circle, f, t), FiberOf(Circle, Circle, g, t)))) {
+    sameCircleFibers(f, g)
+}
+
+def sameSpheres(m: Int, n: Int) -> Bool {
+    verdict(decideMapFibers[Sphere](sphereMapClasses, sphereDegreeLaws, sphereDegreeMap(m), sphereDegreeMap(n),
+        m, n, sphereDegreeMapBeta(m), sphereDegreeMapBeta(n)))
+}
+
+theorem reflected : Path(Bool, sameSpheres(Below(suc(zero)), intTwo), true) { refl }
+theorem different : Path(Bool, sameSpheres(intZero, intOne), false) { refl }
+```
+
+For a [map from a connected space to the circle](../topology/circlefibers.jhp),
+a marking of the fiber over `base` by `Bool` yields an actual equivalence
+over the circle with the doubling map. Trivial monodromy would split
+the domain into two copies of the circle, contradicting connectedness.
+For a circle self-map, having a two-element fiber at any one point is
+therefore equivalent to having degree `2` or `−2`. The degree alone
+gives an unmarked cover `degreeTwoCover`. Its bit is `true` by
+`degreeTwoCode`, and `degreeTwoNoSection` rules out a right inverse.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem doubling(X: Type, a: X, c: BasedConnected(X, a), f: X -> Circle,
+    e: Equiv(FiberOf(X, Circle, f, base), Bool))
+    -> EquivOver[X, Circle, Circle](f, circleDegreeMap(intTwo)) {
+    connectedDoubling(a, c, f, e)
+}
+
+theorem twoPoints(f: Circle -> Circle, t: Circle)
+    -> Equiv(Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero))),
+        Trunc(Equiv(FiberOf(Circle, Circle, f, t), Bool))) {
+    degreeTwoCriterion(f, t)
+}
+```
+
 ## Symmetries of double covers
 
 The bit records the connected component. A cover also has a concrete

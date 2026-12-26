@@ -10,12 +10,23 @@ import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
 import "../foundations/reflection.jhp" { classPath }
 import "../foundations/reindex.jhp" { isBiInvProp }
 import "../foundations/settrunc.jhp" { SetTrunc, inc0, inc0Onto }
-import "../foundations/truncation.jhp" { truncRec }
+import "../foundations/surjection.jhp" { FiberOf, Surjective }
+import "../foundations/truncation.jhp" { truncMap, truncRec }
 
 // A complete integer invariant of self-maps is a degree when it
 // sends identity to one and composition to multiplication.
 pub def mapDegree[X: Type](e: Equiv(SetTrunc(X -> X), Int), f: X -> X) -> Int {
     fst(e)(inc0(X -> X, f))
+}
+
+pub def degreeOnto[X: Type](e: Equiv(SetTrunc(X -> X), Int)) -> Surjective(X -> X, Int, mapDegree[X](e)) {
+    let T = X -> X
+    fn n => {
+        let t = fst(snd(snd(e)))(n)
+        let V = FiberOf(T, SetTrunc(T), inc0(T), t)
+        truncMap[V, FiberOf(T, Int, mapDegree[X](e), n)](fn v =>
+            (fst(v), concat(path i => fst(e)(snd(v)(i)), n, snd(snd(snd(e)))(n))), inc0Onto(T, t))
+    }
 }
 
 pub def DegreeLaws[X: Type](e: Equiv(SetTrunc(X -> X), Int)) -> Type {
@@ -41,12 +52,10 @@ pub opaque degreeBiInv[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X
     let s = isBiInvProp[X, X](f)
     let deg = mapDegree[X](e)
     let id = fn (x: X) => x
-    let t = fst(snd(snd(e)))(fst(u))
-    let V = Sigma(g: T, Path(SetTrunc(T), inc0(T, g), t))
+    let V = FiberOf(T, Int, deg, fst(u))
     truncRec[V, P](fn v => {
         let g = fst(v)
-        let b = concat(path i => fst(e)(snd(v)(i)), fst(u), snd(snd(snd(e)))(fst(u)))
-        let r = concat(path i => mulInt(deg(f), b(i)), intOne, snd(u))
+        let r = concat(path i => mulInt(deg(f), snd(v)(i)), intOne, snd(u))
         let l = concat(mulIntComm(deg(g), deg(f)), intOne, r)
         let p = fst(classPath[T, Int](e, fn x => g(f(x)), id))(
             concat3(snd(d)(g, f), intOne, l, deg(id), sym(fst(d))))
@@ -55,7 +64,7 @@ pub opaque degreeBiInv[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X
         truncRec[Path(T, fn x => g(f(x)), id), P](fn a =>
             truncRec[Path(T, fn x => f(g(x)), id), P](fn b =>
                 ((g, fn x => path i => a(i, x)), (g, fn x => path i => b(i, x))), s, q), s, p)
-    }, s, inc0Onto(T, t))
+    }, s, degreeOnto[X](e, fst(u)))
 }
 
 pub def degreeUnitEquiv[X: Type](e: Equiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X)
