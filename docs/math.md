@@ -11,10 +11,19 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-To use the 0.1.1 source release, replace `branch main` with `tag v0.1.1`.
+To use the 0.2.0 source release, replace `branch main` with `tag v0.2.0`.
 Commit both `jihoop.jihoop` and `jihoop.lock` to pin the revision.
 Once fetched, `jihoop check --offline odd.jhp` needs no network.
 The browser examples already have access to the library.
+
+In 0.2.0, follow the [degree of a sphere](algebra.md) to compute
+π₂(S²) ≅ ℤ or classify [maps of connected circle covers](covermaps.md).
+The [Kan extension](kan.md) and [Rezk completion](rezk.md) chapters
+develop universal properties. For a calculation with dual numbers,
+follow the coefficient of ε from the [cotangent complex](cotangent.md)
+through the first three [derived Hodge pages](hodge.md).
+Jihoop 0.18.0 and its matching `jproof` can
+[recheck selected theorems](tests.md#replay-the-cubical-proof-files).
 
 ## First proof
 
@@ -32,7 +41,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## Add one with two lemmas
 
-The playground uses Jihoop 0.13.0. Try its
+The playground uses Jihoop 0.18.0. Try its
 [`simp` tactic](https://jihoop-lang.github.io/jihoop/docs/tactics/#equations)
 with two lemmas from [the natural numbers module](../data/nat.jhp).
 `plusSucRight` moves the successor outside the sum. Then `plusZeroRight`

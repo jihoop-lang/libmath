@@ -11,10 +11,18 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-0.1.1 소스 릴리스를 사용하려면 위 명령에서 `branch main`을 `tag v0.1.1`로 바꾸세요.
+0.2.0 소스 릴리스를 사용하려면 위 명령에서 `branch main`을 `tag v0.2.0`으로 바꾸세요.
 `jihoop.jihoop`과 `jihoop.lock`을 함께 커밋하면 같은 버전으로 검사할 수 있습니다.
 가져온 뒤에는 `jihoop check --offline odd.jhp`로 오프라인 검사가 가능합니다.
 브라우저에서는 라이브러리가 이미 준비되어 있습니다.
+
+0.2.0에서는 [구면의 차수](algebra.md)로 π₂(S²) ≅ ℤ를 계산하고
+[연결된 원 덮개 사이의 사상](covermaps.md)을 분류합니다.
+[점별 왼쪽 Kan 연장](kan.md)과 [Rezk 완비화](rezk.md) 장에서는 보편 성질을 다룹니다.
+이원수의 ε 계수가 [여접 복합체](cotangent.md)에서
+[유도 호지 스펙트럼 열](hodge.md)의 셋째 페이지까지 어떻게 남는지도
+살펴보세요. Jihoop 0.18.0과 같은 버전의 `jproof`로
+[주요 정리를 다시 검사](tests.md#큐비컬-증명-파일-다시-검사하기)할 수 있습니다.
 
 ## 첫 증명
 
@@ -31,7 +39,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## 보조정리 두 개로 1 더하기
 
-플레이그라운드는 Jihoop 0.13.0을 사용합니다.
+플레이그라운드는 Jihoop 0.18.0을 사용합니다.
 [자연수 모듈](../../data/nat.jhp)의 보조정리 두 개를
 [`simp` 전술](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/#등식-증명)에
 넘겨 보세요. `plusSucRight`가 `suc`를 덧셈 바깥으로 옮기고,
