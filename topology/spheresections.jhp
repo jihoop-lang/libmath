@@ -1,0 +1,56 @@
+import "../foundations/cubical.jhp" { equiv, pathToEquiv }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "sphere.jhp" { Sphere, pole, sphereInd, sphereRec, surface }
+import "spherefamily.jhp" { SphereFamily, sphereFamilies }
+import "sphereuniversal.jhp" { pointedSphereEta, pointedSphereRead }
+import "universecenter.jhp" { UniverseSquares, squareTransport }
+
+pub def SphereLift.{u}(P: Sphere -> Type.{u}, x: P(pole)) -> Type.{u} {
+    PathP(path i => PathP(path j => P(surface(i, j)), x, x), refl(x), refl(x))
+}
+
+// A section consists of a pole value and a lift of the surface with
+// the four boundary edges fixed at that value.
+pub def sphereSections.{u}(P: Sphere -> Type.{u})
+    -> Equiv((z: Sphere) -> P(z), Sigma(x: P(pole), SphereLift.{u}(P, x))) {
+    let S = (z: Sphere) -> P(z)
+    let T = Sigma(x: P(pole), SphereLift.{u}(P, x))
+    let read: S -> T = fn f => (f(pole), path i => path j => f(surface(i, j)))
+    let build: T -> S = fn w => sphereInd.{u}(P, fst(w), snd(w))
+    equiv[S, T](read, build, fn f => path i => fn z =>
+        sphereInd.{u}(fn t => Path(P(t), build(read(f), t), f(t)), refl,
+            path j => path k => refl(f(surface(j, k))), z, i), fn w => refl)
+}
+
+// At extent t, slide the left edge along every row and retain the
+// remaining part of the lift. At t = 1 all rows lie in X. Transpose
+// the resulting square to obtain a contraction of the orbit.
+pub def sphereLiftEquiv.{u}(X: Type.{u}, p: UniverseSquares(X), x: X)
+    -> Equiv(SphereLift.{u}(sphereRec(X, p), x), Path(Path(X, x, x), squareTransport(X, p, x), refl(x))) {
+    let L = path t => PathP(path i => PathP(path j => p(i, t | j),
+        transp(path j => p(i, t & j), ~t | i | ~i, x), x), refl(x), refl(x))
+    let T = Path(Path(X, x, x), squareTransport(X, p, x), refl(x))
+    composeEquiv[L(i0), L(i1), T](pathToEquiv(L), equiv[L(i1), T](fn h => path j => path i => h(i, j),
+        fn h => path i => path j => h(j, i), fn h => refl, fn h => refl))
+}
+
+pub def squareSections.{u}(X: Type.{u}, p: UniverseSquares(X))
+    -> Equiv((z: Sphere) -> sphereRec(X, p, z),
+        Sigma(x: X, Path(Path(X, x, x), squareTransport(X, p, x), refl(x)))) {
+    let P = sphereRec(X, p)
+    let Q = fn (x: X) => Path(Path(X, x, x), squareTransport(X, p, x), refl(x))
+    composeEquiv[(z: Sphere) -> P(z), Sigma(x: X, SphereLift.{u}(P, x)), Sigma(x: X, Q(x))](
+        sphereSections.{u}(P), fiberwiseSigma.{u, u, u}[X](SphereLift.{u}(P), Q, sphereLiftEquiv(X, p)))
+}
+
+// This computation works in every universe without truncation. A
+// fixed point includes the contraction of its orbit as part of the data.
+pub def sphereFixedPoints.{u}(X: Type.{u}, F: SphereFamily(X))
+    -> Equiv((z: Sphere) -> fst(F)(z),
+        Sigma(x: X, Path(Path(X, x, x), fst(sphereFamilies(X))(F, x), refl(x)))) {
+    let h = pointedSphereEta.{u + 1}[Type.{u}](X, F)
+    let L = path i => (z: Sphere) -> fst(h(~i))(z)
+    let T = Sigma(x: X, Path(Path(X, x, x), fst(sphereFamilies(X))(F, x), refl(x)))
+    composeEquiv[L(i0), L(i1), T](pathToEquiv(L), squareSections(X, pointedSphereRead(X, F)))
+}

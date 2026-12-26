@@ -1,0 +1,118 @@
+import "../algebra/hom.jhp" { isoEquiv }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/integerring.jhp" { mulInt }
+import "../algebra/intpower.jhp" { intOne }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/truncation.jhp" { truncRec }
+import "circle.jhp" { Circle, base }
+import "circlecenter.jhp" { circleGroupoid, circleUniverseGroup, circleUniversePi2Iso }
+import "connected.jhp" { circleConnected }
+import "hopf.jhp" { Hopf, degreeConstant, degreeSurface, degreeTurns, sphereTurns }
+import "pointed.jhp" { PointedMap }
+import "pointedaction.jhp" { pointedPullByDegree }
+import "sphere.jhp" { Sphere, pole, surface }
+import "spherefamily.jhp" { SphereFamily, pullSphereFamily, sphereFamilies }
+import "spheremaps.jhp" { sphereDegreeMap, sphereMapDegree }
+import "spheresections.jhp" { sphereFixedPoints }
+import "sphereuniversal.jhp" { pointedSphereBeta, pointedSphereEquiv }
+import "universecenter.jhp" { HomotopyCenter, UniverseSquares }
+import "winding.jhp" { circleLoops, winding }
+
+// The invariant uses the specified identification of the pole fiber.
+// With that identification fixed, it classifies actual paths of bundles.
+pub def CircleBundle : Type1 { SphereFamily(Circle) }
+
+pub def circleBundleClass(F: CircleBundle) -> Int {
+    winding(fst(sphereFamilies(Circle))(F, base))
+}
+
+pub def hopfBundle : CircleBundle { (Hopf, refl) }
+pub def productBundle : CircleBundle { (fn z => Circle, refl) }
+pub def circleBundle(n: Int) -> CircleBundle { (fn z => Hopf(sphereDegreeMap(n, z)), refl) }
+
+pub theorem hopfBundleClass : Path(Int, circleBundleClass(hopfBundle), intOne) {
+    let p = path i => path j => Hopf(surface(i, j))
+    concat(path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle, p, i)), intOne, degreeSurface)
+}
+
+pub theorem productBundleClass : Path(Int, circleBundleClass(productBundle), intZero) {
+    let p = refl(refl(Circle))
+    concat(path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle, p, i)), intZero, degreeConstant)
+}
+
+pub theorem circleBundleBeta(n: Int) -> Path(Int, circleBundleClass(circleBundle(n)), n) {
+    let p = path i => path j => Hopf(sphereTurns(n, i, j))
+    concat(path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle, p, i)), n, degreeTurns(n))
+}
+
+pub opaque circleBundleEta(F: CircleBundle)
+    -> Path(CircleBundle, circleBundle(circleBundleClass(F)), F) {
+    let U = UniverseSquares(Circle)
+    let e = composeEquiv[CircleBundle, U, Int](pointedSphereEquiv(Circle),
+        isoEquiv[U, Int, circleUniverseGroup, integerGroup](circleUniversePi2Iso))
+    biInjective(fst(e), snd(e), circleBundle(circleBundleClass(F)), F, circleBundleBeta(circleBundleClass(F)))
+}
+
+pub def circleBundles : Equiv(CircleBundle, Int) {
+    equiv[CircleBundle, Int](circleBundleClass, circleBundle, circleBundleEta, circleBundleBeta)
+}
+
+pub def sameCircleBundle(F: CircleBundle, G: CircleBundle)
+    -> Equiv(Path(Int, circleBundleClass(F), circleBundleClass(G)), Path(CircleBundle, F, G)) {
+    reverseEquiv[Path(CircleBundle, F, G), Path(Int, circleBundleClass(F), circleBundleClass(G))](
+        pathEquiv(circleBundles, F, G))
+}
+
+pub theorem circleBundlePull(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(Int, circleBundleClass(pullSphereFamily(Circle, F, g)),
+        mulInt(circleBundleClass(F), sphereMapDegree(fst(g)))) {
+    pointedPullByDegree.{1, 0}[Type, Int](Circle, integerGroup, fst(fst(circleUniversePi2Iso)),
+        snd(fst(circleUniversePi2Iso)), F, g)
+}
+
+// For a circle fiber the contraction is a proposition. Connectedness
+// lets us check it at base, where winding detects the constant loop.
+opaque orbitZero(p: HomotopyCenter(Circle), x: Circle)
+    -> Equiv(Path(Path(Circle, x, x), p(x), refl(x)), Path(Int, winding(p(base)), intZero)) {
+    let P = fn (z: Circle) => Path(Path(Circle, z, z), p(z), refl(z))
+    let s = fn (z: Circle) => circleGroupoid(z, z, p(z), refl(z))
+    let a = fn (u: P(x)) => truncRec[Path(Circle, base, x), P(base)](
+        fn q => transport(path i => P(q(~i)), u), s(base), circleConnected(x))
+    let b = fn (v: P(base)) => truncRec[Path(Circle, base, x), P(x)](
+        fn q => transport(path i => P(q(i)), v), s(x), circleConnected(x))
+    composeEquiv[P(x), P(base), Path(Int, winding(p(base)), intZero)](
+        equiv[P(x), P(base)](a, b, fn u => s(x, b(a(u)), u), fn v => s(base, a(b(v)), v)),
+        pathEquiv(circleLoops, p(base), refl))
+}
+
+pub def circleBundleSections(F: CircleBundle)
+    -> Equiv((z: Sphere) -> fst(F)(z), Prod(Circle, Path(Int, circleBundleClass(F), intZero))) {
+    let p = fst(sphereFamilies(Circle))(F)
+    let P = fn (x: Circle) => Path(Path(Circle, x, x), p(x), refl(x))
+    let Z = Path(Int, circleBundleClass(F), intZero)
+    composeEquiv[(z: Sphere) -> fst(F)(z), Sigma(x: Circle, P(x)), Prod(Circle, Z)](
+        sphereFixedPoints(Circle, F), fiberwiseSigma[Circle](P, fn x => Z, orbitZero(p)))
+}
+
+pub def circleBundleSection(F: CircleBundle, h: Path(Int, circleBundleClass(F), intZero))
+    -> (z: Sphere) -> fst(F)(z) {
+    fst(snd(snd(circleBundleSections(F))))((base, h))
+}
+
+pub def circleSectionZero(F: CircleBundle, f: (z: Sphere) -> fst(F)(z))
+    -> Path(Int, circleBundleClass(F), intZero) {
+    snd(fst(circleBundleSections(F))(f))
+}
+
+// A single section suffices to construct a path to the product
+// preserving the chosen identification at the pole.
+pub theorem trivializeCircleBundle(F: CircleBundle, f: (z: Sphere) -> fst(F)(z))
+    -> Path(CircleBundle, F, productBundle) {
+    fst(sameCircleBundle(F, productBundle))(concat(circleSectionZero(F, f),
+        circleBundleClass(productBundle), sym(productBundleClass)))
+}

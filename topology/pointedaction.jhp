@@ -1,0 +1,38 @@
+import "../algebra/group.jhp" { Group, mul }
+import "../algebra/intpower.jhp" { intPower }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "higher.jhp" { DoubleLoop }
+import "loopgroup.jhp" { reflConcat }
+import "pointed.jhp" { PointedMap }
+import "sphere.jhp" { Sphere, pole, sphereRec }
+import "sphereaction.jhp" { precomposeSquare }
+import "spheremaps.jhp" { sphereMapDegree, sphereMapDegreeAt }
+import "sphereuniversal.jhp" { pointedSphereBeta, pointedSphereEta, pointedSphereRead }
+
+pub def composePointed.{u, v, w}[X: Type.{u}, Y: Type.{v}, Z: Type.{w}](x: X, y: Y, z: Z,
+    f: PointedMap.{u, v}(X, x, Y, y), g: PointedMap.{v, w}(Y, y, Z, z))
+    -> PointedMap.{u, w}(X, x, Z, z) {
+    (fn t => fst(g)(fst(f)(t)), concat(path i => fst(g)(snd(f)(i)), z, snd(g)))
+}
+
+// A multiplicative invariant of pointed squares transforms by degree
+// under every pointed map. Both marks may be arbitrary paths.
+pub opaque pointedPullByDegree.{u, v}[Y: Type.{u}, A: Type.{v}](b: Y, G: Group(A),
+    eval: DoubleLoop(Y, b) -> A, add: (p: DoubleLoop(Y, b)) -> (q: DoubleLoop(Y, b)) ->
+        Path(A, eval(concat(p, refl(b), q)), mul(G, eval(p), eval(q))),
+    f: PointedMap.{0, u}(Sphere, pole, Y, b), g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(A, eval(pointedSphereRead(b, composePointed.{0, 0, u}[Sphere, Sphere, Y](pole, pole, b, g, f))),
+        intPower(G, eval(pointedSphereRead(b, f)), sphereMapDegree(fst(g)))) {
+    let p = pointedSphereRead(b, f)
+    let q = pointedSphereRead(pole, g)
+    let m = composePointed.{0, 0, u}[Sphere, Sphere, Y](pole, pole, b)
+    let read = fn (h: PointedMap.{0, u}(Sphere, pole, Y, b)) => eval(pointedSphereRead(b, h))
+    let r = path i => path j => sphereRec(b, p, q(i, j))
+    let h = path i => read(m(pointedSphereEta(pole, g, ~i), pointedSphereEta(b, f, ~i)))
+    let t = fn (z: Sphere) => sphereRec(b, p, sphereRec(pole, q, z))
+    let c = concat3(h, read((t, refl)), path i => read((t, reflConcat(refl(b), i))),
+        eval(r), path i => eval(pointedSphereBeta(b, r, i)))
+    let d = sphereMapDegreeAt(fst(g), snd(g))
+    concat3(c, intPower(G, eval(p), d(i1)), precomposeSquare.{u, v}[Y, A](b, G, eval, add, p, q),
+        intPower(G, eval(p), d(i0)), path i => intPower(G, eval(p), d(~i)))
+}

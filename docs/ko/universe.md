@@ -195,3 +195,67 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
     doubleCoverUniversal.{1}[B](h)
 }
 ```
+
+## 구면 위의 원다발
+
+[구면 위의 표지된 타입족](../../topology/spherefamily.jhp)은 타입족 F와
+F(`pole`)을 X와 동일시하는 경로로 이루어집니다. 구면을 생성하는 면에
+F를 적용하면 타입들의 정사각형을 얻습니다. 여기에 호모토피 중심과의
+동치를 적용하면 X의 각 점에 루프가 하나씩 대응합니다. 이 계산은 모든
+우주에서 성립하며 X에 고차 경로가 있어도 됩니다.
+
+[단면](../../topology/spheresections.jhp)은 X의 점 x와 그 점에 대응하는
+루프의 축약을 고르는 것과 동치입니다. 면을 들어 올린 정사각형에서
+한 변을 각 행을 따라 끝까지 밀면 정사각형 전체가 X에 놓입니다.
+마지막 정사각형의 두 축을 바꾸면 축약이 됩니다. 이 동치는 어떤 축약을
+골랐는지까지 보존합니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem read(X: Type1) -> Equiv(SphereFamily(X), HomotopyCenter(X)) { sphereFamilies(X) }
+
+theorem sections(X: Type, F: SphereFamily(X))
+    -> Equiv((z: Sphere) -> fst(F)(z), Sigma(x: X, Path(Path(X, x, x), fst(sphereFamilies(X))(F, x), refl(x)))) {
+    sphereFixedPoints(X, F)
+}
+```
+
+[표지된 원다발](../../topology/circlebundle.jhp)은 `base`에서 읽은 감김수로
+분류됩니다. 감김수가 같은 두 다발은 표지를 보존하는 경로로 이어집니다.
+호프 다발의 분류값은 1입니다. 이를 차수 n인 구면 사상을 따라 당기면
+분류값이 n인 대표를 얻습니다. 일반적으로 [점을 보존하는 사상을 따라
+당기면](../../topology/pointedaction.jhp) 분류값에 그 사상의 차수가 곱해집니다.
+사상이 `pole`을 보존한다는 증명이 상수 경로가 아니어도 성립합니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem classes : Equiv(CircleBundle, Int) { circleBundles }
+
+theorem pull(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(Int, circleBundleClass(pullSphereFamily(Circle, F, g)),
+        mulInt(circleBundleClass(F), sphereMapDegree(fst(g)))) {
+    circleBundlePull(F, g)
+}
+
+theorem opposite : Path(Int, circleBundleClass(circleBundle(Below(zero))), Below(zero)) {
+    circleBundleBeta(Below(zero))
+}
+```
+
+단면 공간은 원과 ‘분류값이 0이다’라는 명제의 곱에 동치입니다.
+따라서 단면 하나만으로 다발이 자명함을 보일 수 있고, 양의 생성원인
+호프 다발에는 단면이 존재하지 않습니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem trivial(F: CircleBundle, f: (z: Sphere) -> fst(F)(z)) -> Path(CircleBundle, F, productBundle) {
+    trivializeCircleBundle(F, f)
+}
+
+theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
+    intOneNotZero(concat(sym(hopfBundleClass), intZero, circleSectionZero(hopfBundle, s)))
+}
+```

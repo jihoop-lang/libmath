@@ -197,3 +197,68 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
     doubleCoverUniversal.{1}[B](h)
 }
 ```
+
+## Circle bundles on the sphere
+
+A [marked family on the sphere](../topology/spherefamily.jhp) consists
+of a family F and a path identifying F(`pole`) with X. The generating
+surface gives a square of types. Applying the center equivalence to this
+square assigns a loop to each point of X. All of this works in arbitrary
+universes, even when X has higher paths.
+
+A [section](../topology/spheresections.jhp) chooses a point x of X and
+a contraction of its loop. To see why, slide one edge of a lift of the
+surface along each row until the entire lift lies in X. Transposing this
+last square gives the contraction. The equivalence keeps the choice of
+contraction.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem read(X: Type1) -> Equiv(SphereFamily(X), HomotopyCenter(X)) { sphereFamilies(X) }
+
+theorem sections(X: Type, F: SphereFamily(X))
+    -> Equiv((z: Sphere) -> fst(F)(z), Sigma(x: X, Path(Path(X, x, x), fst(sphereFamilies(X))(F, x), refl(x)))) {
+    sphereFixedPoints(X, F)
+}
+```
+
+For a [marked circle bundle](../topology/circlebundle.jhp), the winding
+number at `base` determines the whole family up to a path preserving the
+marking. The Hopf bundle has class 1. Pulling it back along a sphere map
+of degree n gives a representative of class n. In general,
+[pullback by a pointed map](../topology/pointedaction.jhp) multiplies
+the class by the degree, even when the map preserves the pole by a
+nonconstant path.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem classes : Equiv(CircleBundle, Int) { circleBundles }
+
+theorem pull(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(Int, circleBundleClass(pullSphereFamily(Circle, F, g)),
+        mulInt(circleBundleClass(F), sphereMapDegree(fst(g)))) {
+    circleBundlePull(F, g)
+}
+
+theorem opposite : Path(Int, circleBundleClass(circleBundle(Below(zero))), Below(zero)) {
+    circleBundleBeta(Below(zero))
+}
+```
+
+The section space is equivalent to the product of the circle with the
+proposition that the class vanishes. In particular a single section gives
+a trivialization, and the positive generator admits no section.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem trivial(F: CircleBundle, f: (z: Sphere) -> fst(F)(z)) -> Path(CircleBundle, F, productBundle) {
+    trivializeCircleBundle(F, f)
+}
+
+theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
+    intOneNotZero(concat(sym(hopfBundleClass), intZero, circleSectionZero(hopfBundle, s)))
+}
+```
