@@ -1,0 +1,85 @@
+import "../algebra/group.jhp" { Group, mul }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModAbelian, intModGroup, intModOnto, intModSet, intModZeroIso }
+import "../algebra/intunits.jhp" { absInt }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv }
+import "../foundations/homotopy.jhp" { familyUnivalence }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/sets.jhp" { IsSet, injectiveSet }
+import "../foundations/surjection.jhp" { bySurjection }
+import "circle.jhp" { Circle, base }
+import "cover.jhp" { transportAlongConcat }
+import "cycliccover.jhp" { CyclicCover }
+import "cycliciso.jhp" { CyclicIso, cyclicIsoMap, cyclicIsomorphisms, cyclicIsosWhen }
+import "cyclicmaps.jhp" { cyclicValue }
+import "loopgroup.jhp" { loopGroup }
+
+// Keep the entire path of families. At a given sheet its action is
+// transport along the path evaluated at that point of the circle.
+pub def cyclicPaths(m: Int, n: Int)
+    -> Equiv(Path(Circle -> Type, CyclicCover(m), CyclicCover(n)),
+        Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))) {
+    let X = Path(Circle -> Type, CyclicCover(m), CyclicCover(n))
+    let Y = Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))
+    composeEquiv.{1, 0, 0}[X, CyclicIso(m, n), Y](
+        familyUnivalence[Circle](CyclicCover(m), CyclicCover(n)), cyclicIsomorphisms(m, n))
+}
+
+pub def CyclicLoops(n: Int) -> Type1 { Path(Circle -> Type, CyclicCover(n), CyclicCover(n)) }
+
+pub def cyclicLoops(n: Int) -> Equiv(CyclicLoops(n), IntMod(n)) {
+    composeEquiv.{1, 0, 0}[CyclicLoops(n), CyclicIso(n, n), IntMod(n)](
+        familyUnivalence[Circle](CyclicCover(n), CyclicCover(n)), cyclicIsosWhen(n, n, refl))
+}
+
+pub def cyclicLoopCode(n: Int, p: CyclicLoops(n)) -> IntMod(n) {
+    transport(path i => p(i, base), intMod(n, intZero))
+}
+
+pub theorem cyclicLoopsBeta(n: Int, p: CyclicLoops(n))
+    -> Path(IntMod(n), fst(cyclicLoops(n))(p), cyclicLoopCode(n, p)) { refl }
+
+// The same translation acts on every sheet. First compute on integer
+// representatives and then descend through the set quotient.
+pub opaque cyclicLoopAction(n: Int, p: CyclicLoops(n), r: IntMod(n))
+    -> Path(IntMod(n), transport(path i => p(i, base), r), mul(intModGroup(n), r, cyclicLoopCode(n, p))) {
+    let e = fst(familyUnivalence[Circle](CyclicCover(n), CyclicCover(n)))(p)
+    let u = cyclicIsoMap(n, n, e)
+    let f = fn (a: IntMod(n)) => mul(intModGroup(n), a, cyclicLoopCode(n, p))
+    bySurjection(intMod(n), intModOnto(n), fn a => Path(IntMod(n), u(base, a), f(a)),
+        fn a => intModSet(n, u(base, a), f(a)),
+        fn z => concat(cyclicValue(n, n, u, z), f(intMod(n, z)),
+            snd(intModAbelian(n))(cyclicLoopCode(n, p), intMod(n, z))), r)
+}
+
+pub opaque cyclicLoopConcat(n: Int, p: CyclicLoops(n), q: CyclicLoops(n))
+    -> Path(IntMod(n), cyclicLoopCode(n, concat(p, CyclicCover(n), q)),
+        mul(intModGroup(n), cyclicLoopCode(n, p), cyclicLoopCode(n, q))) {
+    let A = Circle -> Type
+    let F = CyclicCover(n)
+    let t = transportAlongConcat.{1, 0}[A, F, F](fn P => P(base), intMod(n, intZero), p, F, q)
+    concat(t, mul(intModGroup(n), cyclicLoopCode(n, p), cyclicLoopCode(n, q)), cyclicLoopAction(n, q, cyclicLoopCode(n, p)))
+}
+
+pub opaque cyclicLoopSet(n: Int) -> IsSet(CyclicLoops(n)) {
+    let e = cyclicLoops(n)
+    injectiveSet.{1, 0}[CyclicLoops(n), IntMod(n)](fst(e), intModSet(n), biInjective(fst(e), snd(e)))
+}
+
+pub def cyclicLoopGroup(n: Int) -> Group(CyclicLoops(n)) {
+    loopGroup.{1}(Circle -> Type, CyclicCover(n), cyclicLoopSet(n))
+}
+
+pub def cyclicLoopIso(n: Int) -> GroupIso(CyclicLoops(n), IntMod(n), cyclicLoopGroup(n), intModGroup(n)) {
+    groupIsoOfEquiv.{1, 0}[CyclicLoops(n), IntMod(n)](
+        cyclicLoopGroup(n), intModGroup(n), cyclicLoops(n), cyclicLoopConcat(n))
+}
+
+pub def cyclicZeroLoopIso : GroupIso(CyclicLoops(intZero), Int, cyclicLoopGroup(intZero), integerGroup) {
+    composeIso.{1, 0, 0}[CyclicLoops(intZero), IntMod(intZero), Int](
+        cyclicLoopGroup(intZero), intModGroup(intZero), integerGroup, cyclicLoopIso(intZero), intModZeroIso)
+}

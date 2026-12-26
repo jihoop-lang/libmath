@@ -1,0 +1,67 @@
+import "../algebra/group.jhp" { unitMul }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup, intModOnto }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, toPathP }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/reindex.jhp" { equivFiberContr, isBiInvProp }
+import "../foundations/surjection.jhp" { bySurjection, composeSurjective }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { circleConnected, connectedPropAt, fiberInclusionOnto }
+import "cycliccover.jhp" { CyclicCover }
+import "cyclicmaps.jhp" { cyclicTurns }
+import "cyclicpaths.jhp" { CyclicLoops, cyclicLoops }
+import "monodromy.jhp" { BasedConnected }
+import "winding.jhp" { turns }
+
+pub def CyclicTotal(n: Int) -> Type { Sigma(t: Circle, CyclicCover(n, t)) }
+
+pub def cyclicOrigin(n: Int) -> CyclicTotal(n) { (base, intMod(n, intZero)) }
+
+// A walk of z turns lifts from sheet zero to the residue of z.
+// Projecting the lifted path recovers that walk by computation.
+pub def cyclicWalk(n: Int, z: Int) -> Path(CyclicTotal(n), cyclicOrigin(n), (base, intMod(n, z))) {
+    let p = turns(z)
+    let r = intMod(n, intZero)
+    let s = intMod(n, z)
+    let h = concat(cyclicTurns(n, z, r), s, unitMul(intModGroup(n), s))
+    path i => (p(i), toPathP(path j => CyclicCover(n, p(j)), r, s, h, i))
+}
+
+// The inclusion of the chosen fiber is onto up to paths. Every
+// residue is reached by a lifted walk, for finite and infinite covers.
+pub opaque cyclicConnected(n: Int) -> BasedConnected(CyclicTotal(n), cyclicOrigin(n)) {
+    let T = CyclicTotal(n)
+    let b = cyclicOrigin(n)
+    let j: IntMod(n) -> T = fn r => (base, r)
+    let h = composeSurjective[Int, IntMod(n), T](intMod(n), j,
+        intModOnto(n), fiberInclusionOnto[Circle](base, circleConnected, CyclicCover(n)))
+    bySurjection[Int, T](fn z => j(intMod(n, z)), h, fn x => Trunc(Path(T, b, x)),
+        fn x => truncIsProp(Path(T, b, x)), fn z => inc(Path(T, b, j(intMod(n, z))), cyclicWalk(n, z)))
+}
+
+// Evaluation of a deck transformation at any sheet is an equivalence.
+// Connectedness of the total space extends the computation at zero.
+pub def cyclicDeckAction(n: Int, t: Circle, x: CyclicCover(n, t), p: CyclicLoops(n)) -> CyclicCover(n, t) {
+    transport(path i => p(i, t), x)
+}
+
+opaque orbitLaw(n: Int, t: Circle, x: CyclicCover(n, t))
+    -> BiInv(CyclicLoops(n), CyclicCover(n, t), cyclicDeckAction(n, t, x)) {
+    let T = CyclicTotal(n)
+    let b = cyclicOrigin(n)
+    let F = fn (z: T) => CyclicCover(n, fst(z))
+    let k = fn (z: T) => cyclicDeckAction(n, fst(z), snd(z))
+    connectedPropAt.{1}[T](b, cyclicConnected(n), fn z => BiInv(CyclicLoops(n), F(z), k(z)),
+        fn z => isBiInvProp.{1, 0}[CyclicLoops(n), F(z)](k(z)), b, snd(cyclicLoops(n)), (t, x))
+}
+
+pub def cyclicDeckOrbit(n: Int, t: Circle, x: CyclicCover(n, t)) -> Equiv(CyclicLoops(n), CyclicCover(n, t)) {
+    (cyclicDeckAction(n, t, x), orbitLaw(n, t, x))
+}
+
+pub theorem cyclicDeckMoves(n: Int, t: Circle, x: CyclicCover(n, t), y: CyclicCover(n, t))
+    -> IsContr(Sigma(p: CyclicLoops(n), Path(CyclicCover(n, t), transport(path i => p(i, t), x), y))) {
+    equivFiberContr.{1, 0}[CyclicLoops(n), CyclicCover(n, t)](cyclicDeckOrbit(n, t, x), y)
+}

@@ -185,7 +185,8 @@ checks the quotient equation and strict remainder bound. The two
 [parity comparisons](../algebra/intremainders.jhp) use uniqueness of
 division to compare the general algorithm with division by two. The
 [cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
-fiber point from a finite index.
+fiber point from a finite index. The [loop computation](../topology/cyclicpaths.jhp)
+checks that transporting zero gives the translation code of a family loop.
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved

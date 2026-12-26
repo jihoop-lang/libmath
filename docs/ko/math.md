@@ -97,6 +97,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 [덱 군을 계산](cyclic.md#원-사상의-덱-변환)하거나
 [원 사상을 들어 올리려면](cyclic.md#한-원-사상을-다른-원-사상을-따라-들어-올리기)
 `@libmath/circlecovers.jhp`를 쓰세요.
+[순환 덮개 사이의 경로](cyclic.md#순환-덮개-사이의-경로)에는 `@libmath/deck.jhp`를 쓰세요.
 `@libmath/hit.jhp`, `@libmath/families.jhp`, `@libmath/inductive.jhp`는 예제를
 귀납적 정의의 종류별로 묶습니다.
 

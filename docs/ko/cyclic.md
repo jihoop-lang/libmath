@@ -327,3 +327,35 @@ theorem changePeriodSign(z: Int) -> Path(IntMod(intTwo),
 theorem everyMap(u: CyclicMap(minusTwo, intTwo))
     -> Path(Bool, verdict(decideCyclicInvertible(minusTwo, intTwo, u)), true) { refl }
 ```
+
+## 순환 덮개 사이의 경로
+
+두 타입족 사이의 경로는 운반을 통해 각 섬유에 작용합니다.
+[cyclicPaths](../../topology/cyclicpaths.jhp)는 유니밸런스와 앞의 동형 계산을
+결합합니다. 주기가 `m`인 덮개에서 주기가 `n`인 덮개로 가는 경로는
+0번 장이 도착한 위치와 두 주기의 절댓값이 같다는 증명으로 결정됩니다.
+
+루프의 경우 주기의 절댓값이 같다는 증명은 유일합니다. 0번 장의
+도착점만으로 루프가 결정되고 다른 모든 장도 같은 양만큼 이동합니다.
+두 루프를 이어 붙이면 이동량이 더해집니다. 여기서 모든 주기에 대해
+군 동형 `cyclicLoopIso`를 얻습니다. 주기가 0이면 정수군 ℤ 전체가 작용합니다.
+
+[cyclicWalk](../../topology/cyclicorbit.jhp)는 0번 장에서 출발하여 원을
+`z`바퀴 돌고 `z`의 잉여류에 도착합니다. 이 경로들로 전체 공간이
+연결되어 있음을 증명합니다. 따라서 어느 장에서 평가해도 동치를 얻습니다.
+같은 점 위의 두 장이 주어지면 `cyclicDeckMoves`는 한 장을 다른 장으로
+보내는 루프와 그 유일성 증명을 함께 제공합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem read(m: Int, n: Int, p: Path(Circle -> Type, CyclicCover(m), CyclicCover(n)))
+    -> Path(IntMod(n), fst(fst(cyclicPaths(m, n))(p)), transport(path i => p(i, base), intMod(m, intZero))) { refl }
+
+theorem walk(n: Int, z: Int) -> Path(Loops, path i => fst(cyclicWalk(n, z, i)), turns(z)) { refl }
+
+theorem move(n: Int, t: Circle, x: CyclicCover(n, t), y: CyclicCover(n, t))
+    -> IsContr(Sigma(p: CyclicLoops(n), Path(CyclicCover(n, t), transport(path i => p(i, t), x), y))) {
+    cyclicDeckMoves(n, t, x, y)
+}
+```

@@ -327,3 +327,38 @@ theorem changePeriodSign(z: Int) -> Path(IntMod(intTwo),
 theorem everyMap(u: CyclicMap(minusTwo, intTwo))
     -> Path(Bool, verdict(decideCyclicInvertible(minusTwo, intTwo, u)), true) { refl }
 ```
+
+## Paths of cyclic covers
+
+A path between two families acts on each fiber by transport.
+[cyclicPaths](../topology/cyclicpaths.jhp) combines univalence with the
+isomorphism calculation. It reads the path from period `m` to period
+`n` as the final position of sheet zero and a proof that the absolute
+periods agree.
+
+For a loop the proof of equal periods is unique. The position alone
+determines the loop, and every other sheet moves by the same amount.
+Concatenating loops adds their offsets. This gives the group
+isomorphism `cyclicLoopIso` for every period, with all of ℤ acting at
+period zero.
+
+[cyclicWalk](../topology/cyclicorbit.jhp) reaches the residue of `z`
+from sheet zero by following `z` turns. These paths prove that the
+total space is connected. It follows that evaluation at *any* sheet
+is an equivalence. Given two sheets over the same point,
+`cyclicDeckMoves` gives both a loop taking one to the other and a
+proof of uniqueness.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem read(m: Int, n: Int, p: Path(Circle -> Type, CyclicCover(m), CyclicCover(n)))
+    -> Path(IntMod(n), fst(fst(cyclicPaths(m, n))(p)), transport(path i => p(i, base), intMod(m, intZero))) { refl }
+
+theorem walk(n: Int, z: Int) -> Path(Loops, path i => fst(cyclicWalk(n, z, i)), turns(z)) { refl }
+
+theorem move(n: Int, t: Circle, x: CyclicCover(n, t), y: CyclicCover(n, t))
+    -> IsContr(Sigma(p: CyclicLoops(n), Path(CyclicCover(n, t), transport(path i => p(i, t), x), y))) {
+    cyclicDeckMoves(n, t, x, y)
+}
+```
