@@ -1,0 +1,79 @@
+import "../algebra/group.jhp" { Group, mul }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfAntiEquiv, reverseIso }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/sets.jhp" { IsSet, injectiveSet }
+import "contractiblecover.jhp" { representedFamily }
+import "cover.jhp" { transportAlongConcat }
+import "fundamental.jhp" { Pi1, forgetTruncation, fundamentalGroup }
+import "loopgroup.jhp" { loopGroup }
+import "universaldeck.jhp" { DeckLoops, deckAt, deckPrefix, loopTransport, universalDeckConcat, universalDeckLoops }
+
+pub opaque universalDeckSet.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a))) -> IsSet(DeckLoops.{u, v}[X](F)) {
+    let e = universalDeckLoops.{u, v}[X](a, F, z, c)
+    injectiveSet.{max(u, v + 1), u}[DeckLoops.{u, v}[X](F), Path(X, a, a)](
+        fst(e), s, biInjective(fst(e), snd(e)))
+}
+
+pub def universalDeckGroup.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a))) -> Group(DeckLoops.{u, v}[X](F)) {
+    loopGroup.{max(u, v + 1)}(X -> Type.{v}, F, universalDeckSet.{u, v}[X](a, F, z, c, s))
+}
+
+// Both groups use traversal order. Reverse the decoded base loop to
+// respect that order even for noncommuting generators.
+pub def universalDeckIso.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a)))
+    -> GroupIso(DeckLoops.{u, v}[X](F), Path(X, a, a),
+        universalDeckGroup.{u, v}[X](a, F, z, c, s), loopGroup(X, a, s)) {
+    groupIsoOfAntiEquiv[DeckLoops.{u, v}[X](F), Path(X, a, a)](
+        universalDeckGroup.{u, v}[X](a, F, z, c, s), loopGroup(X, a, s),
+        universalDeckLoops.{u, v}[X](a, F, z, c), universalDeckConcat.{u, v}[X](a, F, z, c))
+}
+
+// A choice of group labels on the marked fiber can compute the action
+// without decoding the result. Only multiplicativity of encoding is needed.
+pub def TransportProduct.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a), G: Group(F(a))) -> Type.{max(u, v)} {
+    let E = loopTransport.{u, v}[X](a, F, z);
+    (r: Path(X, a, a)) -> (s: Path(X, a, a)) -> Path(F(a), E(concat(r, a, s)), mul(G, E(r), E(s)))
+}
+
+pub theorem deckTranslation.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: Group(F(a)), h: TransportProduct.{u, v}[X](a, F, z, G),
+    p: DeckLoops.{u, v}[X](F), x: F(a))
+    -> Path(F(a), deckAt.{u, v}[X](F, p, a, x), mul(G, deckAt.{u, v}[X](F, p, a, z), x)) {
+    let e = representedFamily.{u, v}[X](a, F, z, c, a)
+    let E = fst(e)
+    let decode = fst(snd(snd(e)))
+    let beta = snd(snd(snd(e)))
+    let f = deckAt.{u, v}[X](F, p, a)
+    let s = decode(f(z))
+    let r = decode(x)
+    concat3(path i => f(beta(x, ~i)), E(concat(s, a, r)),
+        deckPrefix.{u, v}[X](a, F, z, p, s, beta(f(z)), r), mul(G, f(z), x),
+        concat(h(s, r), mul(G, f(z), x), path i => mul(G, beta(f(z), i), beta(x, i))))
+}
+
+pub theorem deckReverseProduct.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), G: Group(F(a)), h: TransportProduct.{u, v}[X](a, F, z, G),
+    p: DeckLoops.{u, v}[X](F), q: DeckLoops.{u, v}[X](F))
+    -> Path(F(a), deckAt.{u, v}[X](F, concat(p, F, q), a, z),
+        mul(G, deckAt.{u, v}[X](F, q, a, z), deckAt.{u, v}[X](F, p, a, z))) {
+    let read = fn (k: DeckLoops.{u, v}[X](F)) => deckAt.{u, v}[X](F, k, a, z)
+    concat(transportAlongConcat.{max(u, v + 1), v}[X -> Type.{v}, F, F](fn P => P(a), z, p, F, q),
+        mul(G, read(q), read(p)), deckTranslation.{u, v}[X](a, F, z, c, G, h, q, read(p)))
+}
+
+// For a small base the loop group above is also the fundamental group.
+pub def universalDeckPi1.{v}[X: Type](a: X, F: X -> Type.{v}, z: F(a),
+    c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a)))
+    -> GroupIso(DeckLoops.{0, v}[X](F), Pi1(X, a),
+        universalDeckGroup.{0, v}[X](a, F, z, c, s), fundamentalGroup(X, a)) {
+    let D = universalDeckGroup.{0, v}[X](a, F, z, c, s)
+    let L = loopGroup(X, a, s)
+    let G = fundamentalGroup(X, a)
+    composeIso[DeckLoops.{0, v}[X](F), Path(X, a, a), Pi1(X, a)](D, L, G,
+        universalDeckIso.{0, v}[X](a, F, z, c, s), reverseIso[Pi1(X, a), Path(X, a, a)](G, L, forgetTruncation(X, a, s)))
+}

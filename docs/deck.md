@@ -93,3 +93,94 @@ theorem unique(n: Int)
 
 See also [paths between cyclic covers](cyclic.md#paths-of-cyclic-covers)
 for translation by a residue at an arbitrary period.
+
+## The order of deck transformations
+
+A loop `p` of a family acts on each fiber by `deckAt(F, p, a, x)`.
+When the total space contracts, [universalDeckLoops](../topology/universaldeck.jhp)
+decodes `p` as the loop in the base that reaches the same sheet from
+a chosen starting point. This is an equivalence of the full loop spaces.
+
+Write `s` for that base loop. To see the action on a sheet reached by
+a loop `r`, first apply the deck transformation to the starting point
+and then lift `r`. The final sheet is reached by `s` followed by `r`.
+Thus each transformation prefixes its own loop, and the second
+transformation puts its prefix first.
+
+When base loops form a set, [universalDeckIso](../topology/deckgroup.jhp)
+reverses the decoded loop to obtain a group isomorphism in traversal
+order. For a small base, `universalDeckPi1` identifies this group with
+the fundamental group.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem general(X: Type1, a: X, F: X -> Type, z: F(a), c: IsContr(Sigma(x: X, F(x))))
+    -> Equiv(Path(X -> Type, F, F), Path(X, a, a)) { universalDeckLoops.{1, 0}[X](a, F, z, c) }
+
+theorem fundamental(X: Type, a: X, F: X -> Type, z: F(a), c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a)))
+    -> GroupIso(DeckLoops(F), Pi1(X, a), universalDeckGroup(a, F, z, c, s), fundamentalGroup(X, a)) {
+    universalDeckPi1(a, F, z, c, s)
+}
+```
+
+## Integer and word translations
+
+For the circle the [image of zero](../topology/decklabels.jhp) already
+defines a group isomorphism. Addition is commutative, so the order of
+the two shifts has no effect.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem move(n: Int, x: Int)
+    -> Path(Int, transport(path i => integerShift(n, i, base), x), addInt(n, x)) {
+    integerShiftAction(n, x)
+}
+
+theorem moveTwice(n: Int, m: Int)
+    -> Path(IntegerDeck, integerShift(addInt(n, m)), concat(integerShift(n), Cover, integerShift(m))) {
+    integerShiftAdd(n, m)
+}
+```
+
+On the [figure eight](eight.md), lifting a loop appends a word on the
+right. A deck transformation adds its word on the left. Acting first
+by `A` and then by `B` puts `BA` in front of the starting word.
+The words `BA` and `AB` differ even after reduction, so those two
+transformations do not commute.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem prefixAction(w: Word, x: Word)
+    -> Path(Word, transport(path i => wordShift(w, i, crossing), x), mulWord(w, x)) {
+    wordShiftAction(w, x)
+}
+
+theorem composition(x: Word, y: Word)
+    -> Path(WordDeck, concat(wordShift(x), EightCover, wordShift(y)), wordShift(mulWord(y, x))) {
+    wordShiftConcat(x, y)
+}
+
+theorem noncommuting : Path(WordDeck,
+    concat(wordShift(generatorA), EightCover, wordShift(generatorB)),
+    concat(wordShift(generatorB), EightCover, wordShift(generatorA))) -> Empty { wordDeckOrder }
+```
+
+The equivalence `wordDeckLabels` reads the prefix directly. The group
+isomorphism `wordDeckIso` reads its inverse. Inversion reverses the
+product a second time, restoring traversal order.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem corrected(p: WordDeck)
+    -> Path(Word, fst(fst(wordDeckIso))(p), inverseWord(transport(path i => p(i, crossing), emptyWord))) { refl }
+
+theorem preserveOrder(p: WordDeck, q: WordDeck)
+    -> Path(Word, fst(fst(wordDeckIso))(concat(p, EightCover, q)),
+        mulWord(fst(fst(wordDeckIso))(p), fst(fst(wordDeckIso))(q))) {
+    snd(fst(wordDeckIso))(p, q)
+}
+```

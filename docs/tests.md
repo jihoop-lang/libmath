@@ -189,6 +189,9 @@ fiber point from a finite index. The [loop computation](../topology/cyclicpaths.
 checks that transporting zero gives the translation code of a family loop.
 For [path families](deck.md) the checks include uniqueness of marked
 paths and reversal when moving the source.
+The [deck transformation proofs](deck.md#the-order-of-deck-transformations)
+include the prefix law, composition of integer shifts and the two
+noncommuting shifts on the figure eight.
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved

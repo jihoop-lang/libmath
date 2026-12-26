@@ -88,6 +88,10 @@ proofs for composites and inverses also apply to both ring operations.
 `GroupIso(A, B, G, H)` contains homomorphisms in both directions and
 both round-trip laws. [makeGroupIso](../algebra/hom.jhp) derives the inverse
 homomorphism law from the forward law and the two round trips.
+Use `groupIsoOfEquiv` for a product-preserving equivalence. When an
+equivalence reverses products, as in [deck transformations of the figure
+eight](deck.md#integer-and-word-translations), `groupIsoOfAntiEquiv` takes the
+inverse in the target group to restore the order.
 
 `zeroHom[A, B](G, H)` sends every element to the unit of `H`.
 [Characters](../algebra/characters.jhp) and [cochains](../cohomology/cochain.jhp)

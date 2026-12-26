@@ -93,3 +93,93 @@ theorem unique(n: Int)
 
 주기가 임의의 정수일 때 잉여류만큼 이동하는 계산은
 [순환 덮개 사이의 경로](cyclic.md#순환-덮개-사이의-경로)에서 볼 수 있습니다.
+
+## 덱 변환을 합성하는 순서
+
+타입족의 루프 `p`는 `deckAt(F, p, a, x)`로 각 섬유에 작용합니다.
+전체 공간이 축약 가능하면 [universalDeckLoops](../../topology/universaldeck.jhp)는
+`p`를 밑공간의 루프로 해독합니다. 지정한 장에서 이 루프를 들어 올리면
+`p`로 이동한 장에 도착합니다. 이렇게 두 루프 공간 전체의 동치를 얻습니다.
+
+이 밑공간의 루프를 `s`라고 합시다. 다른 루프 `r`을 따라 도달한 장에
+덱 변환을 적용한 결과는 출발점에 먼저 덱 변환을 적용하고 나서 `r`을
+들어 올려도 같습니다. 도착하는 장은 `s` 다음에 `r`을 따라간 결과입니다.
+각 덱 변환은 자신의 루프를 앞에 붙입니다. 두 변환을 연이어 적용하면
+나중에 적용한 변환의 루프가 맨 앞에 놓입니다.
+
+밑공간의 루프가 집합을 이루면 [universalDeckIso](../../topology/deckgroup.jhp)는
+해독한 루프의 방향을 뒤집어 진행 순서대로 곱하는 군 사이의 동형을
+얻습니다. 밑공간이 작은 타입이면 `universalDeckPi1`이 이 군과 기본군
+사이의 동형을 줍니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem general(X: Type1, a: X, F: X -> Type, z: F(a), c: IsContr(Sigma(x: X, F(x))))
+    -> Equiv(Path(X -> Type, F, F), Path(X, a, a)) { universalDeckLoops.{1, 0}[X](a, F, z, c) }
+
+theorem fundamental(X: Type, a: X, F: X -> Type, z: F(a), c: IsContr(Sigma(x: X, F(x))), s: IsSet(Path(X, a, a)))
+    -> GroupIso(DeckLoops(F), Pi1(X, a), universalDeckGroup(a, F, z, c, s), fundamentalGroup(X, a)) {
+    universalDeckPi1(a, F, z, c, s)
+}
+```
+
+## 정수와 단어로 나타낸 이동
+
+원에서는 [0의 상](../../topology/decklabels.jhp)만 읽어도 군 동형을 얻습니다.
+정수의 덧셈은 교환 법칙을 만족하므로 두 번의 이동 순서가 결과에
+영향을 주지 않습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem move(n: Int, x: Int)
+    -> Path(Int, transport(path i => integerShift(n, i, base), x), addInt(n, x)) {
+    integerShiftAction(n, x)
+}
+
+theorem moveTwice(n: Int, m: Int)
+    -> Path(IntegerDeck, integerShift(addInt(n, m)), concat(integerShift(n), Cover, integerShift(m))) {
+    integerShiftAdd(n, m)
+}
+```
+
+[8자 공간](eight.md)에서 루프를 들어 올리면 오른쪽에 단어가 붙습니다.
+덱 변환은 왼쪽에 단어를 붙입니다. `A`와 `B`로 차례로 이동하면 원래
+단어 앞에 `BA`가 붙습니다. `BA`와 `AB`는 축약해도 다르므로 이 두
+덱 변환은 서로 교환하지 않습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem prefixAction(w: Word, x: Word)
+    -> Path(Word, transport(path i => wordShift(w, i, crossing), x), mulWord(w, x)) {
+    wordShiftAction(w, x)
+}
+
+theorem composition(x: Word, y: Word)
+    -> Path(WordDeck, concat(wordShift(x), EightCover, wordShift(y)), wordShift(mulWord(y, x))) {
+    wordShiftConcat(x, y)
+}
+
+theorem noncommuting : Path(WordDeck,
+    concat(wordShift(generatorA), EightCover, wordShift(generatorB)),
+    concat(wordShift(generatorB), EightCover, wordShift(generatorA))) -> Empty { wordDeckOrder }
+```
+
+동치 `wordDeckLabels`는 앞에 붙인 단어를 그대로 읽습니다.
+군 동형 `wordDeckIso`는 그 단어의 역원을 읽습니다. 역원을 취하면
+곱의 순서가 한 번 더 뒤집혀 진행 순서와 일치합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem corrected(p: WordDeck)
+    -> Path(Word, fst(fst(wordDeckIso))(p), inverseWord(transport(path i => p(i, crossing), emptyWord))) { refl }
+
+theorem preserveOrder(p: WordDeck, q: WordDeck)
+    -> Path(Word, fst(fst(wordDeckIso))(concat(p, EightCover, q)),
+        mulWord(fst(fst(wordDeckIso))(p), fst(fst(wordDeckIso))(q))) {
+    snd(fst(wordDeckIso))(p, q)
+}
+```

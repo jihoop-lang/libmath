@@ -82,6 +82,10 @@ theorem minusOne : Path(Int, inverse(integerGroup, Above(suc(zero))), Below(zero
 나머지 두 법칙을 이끌어 냅니다. `GroupIso(A, B, G, H)`에는 양방향 준동형과 두 왕복
 법칙이 들어 있습니다. [makeGroupIso](../../algebra/hom.jhp)는 순방향의
 법칙과 두 왕복 법칙으로 역함수가 준동형이라는 법칙을 유도합니다.
+`groupIsoOfEquiv`는 곱을 보존하는 동치를 군 동형으로 만듭니다.
+[8자 공간의 덱 변환](deck.md#정수와-단어로-나타낸-이동)처럼 동치가 곱의
+순서를 뒤집으면 `groupIsoOfAntiEquiv`가 도착군에서 역원을 취해
+곱을 보존하는 동형을 만듭니다.
 
 `zeroHom[A, B](G, H)`는 모든 원소를 `H`의 항등원으로 보냅니다.
 [군의 지표](../../algebra/characters.jhp)와 [코체인](../../cohomology/cochain.jhp)
