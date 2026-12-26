@@ -1,0 +1,55 @@
+import "../foundations/cubical.jhp" { backwards, concat, sym, ua, uaBeta, uaBetaInv }
+import "../foundations/proposition.jhp" { propLine }
+import "../foundations/sets.jhp" { IsSet, isSetProp }
+import "monoid.jhp" { Monoid, identity, identityLeft, identityRight, makeMonoid, monoidSet, product, productAssoc }
+import "operation.jhp" { BinOp, PreservesOp }
+
+// Bringing y back along ua and applying the forward map fixes y.
+pub theorem roundTripMap.{u}[A: Type.{u}, B: Type.{u}](e: Equiv(A, B), y: B)
+    -> Path(B, fst(e)(backwards(ua(e), y)), y) {
+    concat(path i => fst(e)(uaBetaInv(e, y, i)), y, snd(snd(snd(e)))(y))
+}
+
+// Transport a binary operation by taking both arguments backwards,
+// applying the operation, and moving its result forwards.
+pub opaque transportedOp.{u}[A: Type.{u}, B: Type.{u}](e: Equiv(A, B), m: BinOp(A), n: BinOp(B),
+    h: PreservesOp[A, B](m, n, fst(e))) -> Path(BinOp(B), transport(path i => BinOp(ua(e, i)), m), n) {
+    let back = backwards(ua(e))
+    path i => fn x => fn y => hcomp(B, h(back(x), back(y), i), j => {
+            i = i0 => uaBeta(e, m(back(x), back(y)), ~j)
+            i = i1 => n(roundTripMap(e, x, j), roundTripMap(e, y, j))
+        })
+}
+
+// Split transport at i. Move both inputs up to i, combine them
+// there, then transport the result the rest of the way.
+pub theorem transportPreservesOp.{u}[A: Type.{u}, B: Type.{u}](p: Path(Type.{u}, A, B), m: BinOp(A), n: BinOp(B),
+    r: PathP(path i => BinOp(p(i)), m, n)) -> PreservesOp[A, B](m, n, fn x => transport(p, x)) {
+    fn x => fn y => path i => transp(path j => p(i | j), i,
+        r(i, transp(path j => p(i & j), ~i, x), transp(path j => p(i & j), ~i, y)))
+}
+
+// Setness fills every square of laws even when both endpoints move.
+pub opaque lawSquare.{u}[A: Type.{u}, x: A, y: A](p: Path(A, x, y), a: A, b: A, q: Path(A, a, b),
+    s: IsSet(A), left: Path(A, x, a), right: Path(A, y, b))
+    -> PathP(path i => Path(A, p(i), q(i)), left, right) {
+    propLine(path i => Path(A, p(i), q(i)), left, right, s(y, b))
+}
+
+// The unit is determined by the operation. Multiply the two candidate
+// units, once using the right unit law and once using the left one.
+pub opaque monoidExt.{u}[A: Type.{u}](M: Monoid(A), N: Monoid(A), op: Path(BinOp(A), product(M), product(N)))
+    -> Path(Monoid(A), M, N) {
+    let e = identity(M)
+    let f = identity(N)
+    let unit = concat(sym(identityRight(N, e)), f,
+        concat(path i => op(~i, e, f), f, identityLeft(M, f)))
+    let s = monoidSet(M)
+    path i => makeMonoid(op(i), isSetProp(A, s, monoidSet(N), i),
+        fn x => fn y => fn z => lawSquare(
+            path j => op(j, op(j, x, y), z), product(M, x, product(M, y, z)), product(N, x, product(N, y, z)),
+            path j => op(j, x, op(j, y, z)), s, productAssoc(M, x, y, z), productAssoc(N, x, y, z), i),
+        unit(i),
+        fn x => lawSquare(path j => op(j, unit(j), x), x, x, refl, s, identityLeft(M, x), identityLeft(N, x), i),
+        fn x => lawSquare(path j => op(j, x, unit(j)), x, x, refl, s, identityRight(M, x), identityRight(N, x), i))
+}

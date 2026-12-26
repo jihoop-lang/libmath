@@ -1,61 +1,37 @@
 import "../foundations/cubical.jhp" {
-    backTransport, backwards, concat, toPathP, transportBack, ua, uaBeta, uaBetaInv
+    backTransport, backwards, toPathP, transportBack, ua, uaBeta, uaBetaInv
 }
-import "../foundations/proposition.jhp" { IsProp, propLine }
-import "../foundations/sets.jhp" { IsSet, arrowSet, injectiveSet, isSetProp, sigmaPathExt }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { arrowSet, injectiveSet, sigmaPathExt }
 import "../foundations/univalence.jhp" { uaEta }
-import "group.jhp" {
-    Group, groupSet, invMul, makeGroup, mul, mulAssoc, mulInv, mulUnit, unit, unitMul
-}
-import "grouphom.jhp" { GroupHom, homInverse, homUnit }
+import "group.jhp" { Group, groupSet, invMul, makeGroup, mul, mulInv, unit }
+import "grouphom.jhp" { GroupHom, homInverse }
 import "hom.jhp" { GroupIso, isoEquiv, isoExt, makeGroupIso }
-import "monoid.jhp" { makeMonoid }
+import "monoid.jhp" { identity, product }
 import "operation.jhp" { BinOp }
-
-// Bringing y back along ua and applying the forward map fixes y.
-pub theorem roundTripMap.{u}[A: Type.{u}, B: Type.{u}](e: Equiv(A, B), y: B)
-    -> Path(B, fst(e)(backwards(ua(e), y)), y) {
-    concat(path i => fst(e)(uaBetaInv(e, y, i)), y, snd(snd(snd(e)))(y))
-}
+pub import "operationpath.jhp" { lawSquare, roundTripMap }
+import "operationpath.jhp" { monoidExt, transportPreservesOp, transportedOp }
 
 // Function transport takes both arguments backwards and the product
 // forwards. The homomorphism square completes this to the target law.
 pub opaque transportedProduct.{u}[A: Type.{u}, B: Type.{u}](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H))
     -> Path(BinOp(B), transport(path i => BinOp(ua(isoEquiv[A, B, G, H](d), i)), mul(G)), mul(H)) {
-    let e = isoEquiv[A, B, G, H](d)
-    let back = backwards(ua(e))
-    path i => fn x => fn y => hcomp(B, snd(fst(d))(back(x), back(y), i), j => {
-        i = i0 => uaBeta(e, mul(G, back(x), back(y)), ~j)
-        i = i1 => mul(H, roundTripMap(e, x, j), roundTripMap(e, y, j))
-    })
+    transportedOp(isoEquiv[A, B, G, H](d), mul(G), mul(H), snd(fst(d)))
 }
 
-// Equality of the operations determines the rest of a group structure.
-// The identity homomorphism fixes the unit and inverse. Setness fills
-// every square of laws, even as the operation changes.
-pub opaque lawSquare.{u}[A: Type.{u}, x: A, y: A](p: Path(A, x, y), a: A, b: A, q: Path(A, a, b),
-    s: IsSet(A), left: Path(A, x, a), right: Path(A, y, b))
-    -> PathP(path i => Path(A, p(i), q(i)), left, right) {
-    propLine(path i => Path(A, p(i), q(i)), left, right, s(y, b))
-}
-
+// The operation determines the monoid and the identity homomorphism
+// determines the inverse. Setness fills both inverse laws.
 pub opaque groupExt.{u}[A: Type.{u}](G: Group(A), H: Group(A), op: Path(BinOp(A), mul(G), mul(H)))
     -> Path(Group(A), G, H) {
     let h: GroupHom(A, A, G, H) = (fn x => x, fn x => fn y => path i => op(i, x, y))
-    let e = homUnit[A, A](G, H, h)
+    let monoids = monoidExt(fst(G), fst(H), op)
+    let e = path j => identity(monoids(j))
     let inv = homInverse[A, A](G, H, h)
     let s = groupSet(G)
-    path i => makeGroup(makeMonoid(op(i), isSetProp(A, s, groupSet(H), i),
-        fn x => fn y => fn z => lawSquare(
-            path j => op(j, op(j, x, y), z), mul(G, x, mul(G, y, z)), mul(H, x, mul(H, y, z)),
-            path j => op(j, x, op(j, y, z)), s, mulAssoc(G, x, y, z), mulAssoc(H, x, y, z), i),
-        e(i),
-        fn x => lawSquare(path j => op(j, e(j), x), x, x, refl, s, unitMul(G, x), unitMul(H, x), i),
-        fn x => lawSquare(path j => op(j, x, e(j)), x, x, refl, s, mulUnit(G, x), mulUnit(H, x), i)),
-        fn x => inv(x, i),
-        fn x => lawSquare(path j => op(j, inv(x, j), x), unit(G), unit(H), e,
+    path i => makeGroup(monoids(i), fn x => inv(x, i),
+        fn x => lawSquare(path j => product(monoids(j), inv(x, j), x), unit(G), unit(H), e,
             s, invMul(G, x), invMul(H, x), i),
-        fn x => lawSquare(path j => op(j, x, inv(x, j)), unit(G), unit(H), e,
+        fn x => lawSquare(path j => product(monoids(j), x, inv(x, j)), unit(G), unit(H), e,
             s, mulInv(G, x), mulInv(H, x), i))
 }
 
@@ -103,9 +79,7 @@ pub def pathIso.{u}[A: Type.{u}, B: Type.{u}](G: Group(A), H: Group(B), p: Path(
     -> GroupIso(A, B, G, H) {
     let q = path i => fst(p(i))
     let h: GroupHom(A, B, G, H) =
-        (fn x => transport(q, x), fn x => fn y => path i =>
-            transp(path j => q(i | j), i,
-                mul[q(i)](snd(p(i)), transp(path j => q(i & j), ~i, x), transp(path j => q(i & j), ~i, y))))
+        (fn x => transport(q, x), transportPreservesOp(q, mul(G), mul(H), path i => mul[q(i)](snd(p(i)))))
     makeGroupIso[A, B](G, H, h, backwards(q), transportBack(q), backTransport(q))
 }
 

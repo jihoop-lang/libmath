@@ -508,6 +508,43 @@ In [𝔽₂](../algebra/f2.jhp) zero is `false`, one is `true`, addition is XOR
 and multiplication is AND. Passing `false` in place of `true` in
 `oneOverOne` fails because `trueNonzero` proves the wrong proposition.
 
+## Paths of commutative rings
+
+A `RingObject.{u}` bundles a carrier in universe `u` with a commutative
+ring with unit. [Ring univalence](../algebra/ringpath.jhp) gives an
+equivalence between paths of these objects and invertible ring maps.
+`pathRingEquiv` transports elements and proves preservation of addition,
+multiplication and one. In the other direction `ringPath` uses `ua` on the
+carrier. `ringExt` proves that the two binary operations determine the
+whole structure, including zero, one and negation.
+
+For $R=\mathbf{F}_2 \times \mathbf{F}_2$ there are exactly two loops.
+An automorphism fixes zero and one. The image of $(1,0)$ must be one of
+the two remaining elements. This also determines the image of $(0,1)$,
+since $(0,1)=(1,0)+(1,1)$. The [classification](../algebra/f2automorphisms.jhp)
+assigns `false` to the identity and `true` to exchanging the factors.
+
+```jihoop check
+import "@libmath/algebra/f2automorphisms.jhp" { twoRingLoops }
+import "@libmath/algebra/f2pair.jhp" { F2Pair, idempotent, twoRingObject }
+import "@libmath/algebra/ring.jhp" { RingObject }
+
+def Loop : Type1 { Path(RingObject, twoRingObject, twoRingObject) }
+def image(p: Loop) -> F2Pair { transport(path i => fst(p(i)), idempotent(false)) }
+
+theorem fixed : Path(F2Pair, image(fst(twoRingLoops)(false)), (true, false)) { refl }
+theorem swapped : Path(F2Pair, image(fst(twoRingLoops)(true)), (false, true)) { refl }
+
+theorem classify(p: Loop) -> Path(Loop, fst(twoRingLoops)(snd(image(p))), p) {
+    snd(snd(snd(twoRingLoops)))(p)
+}
+```
+
+[The ring category](../category/univalentrings.jhp) is univalent by
+`ringCategoryUnivalent`. The comparison `ringIsoComparison` turns the
+two pointwise inverse laws into paths of whole ring homomorphisms.
+`ringIsoAction` computes transport along the resulting categorical path.
+
 ## Tensor products of commutative algebras
 
 For ring maps $R\to A$ and $R\to B$, [AlgebraTensor](../algebra/tensorring.jhp)

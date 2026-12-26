@@ -486,6 +486,42 @@ theorem double(x: Bool) -> Path(Bool, plus(fieldRing(F2), x, x), false) {
 곱셈은 AND입니다. `oneOverOne`에서 `true` 대신 `false`를 전달하면 `trueNonzero`가
 다른 명제를 증명하므로 실패합니다.
 
+## 가환환 사이의 경로
+
+`RingObject.{u}`는 우주 `u`의 바탕 타입과 곱셈 항등원이 있는 가환환 구조를
+묶습니다. [환의 유니밸런스](../../algebra/ringpath.jhp)는 이 대상 사이의 경로와
+역이 있는 환 준동형 사이의 동치를 줍니다. `pathRingEquiv`는 원소를 운반하고
+덧셈, 곱셈, 1의 보존을 증명합니다. 반대 방향의 `ringPath`는 바탕 타입에
+`ua`를 적용합니다. `ringExt`는 두 이항 연산이 0과 1, 덧셈 역원을 비롯한
+전체 구조를 결정함을 증명합니다.
+
+$R=\mathbf{F}_2 \times \mathbf{F}_2$의 루프는 정확히 두 개입니다.
+자기동형은 0과 1을 고정하므로 $(1,0)$의 상은 나머지 두 원소 중 하나입니다.
+$(0,1)=(1,0)+(1,1)$이므로 이 선택이 $(0,1)$의 상도 결정합니다.
+[분류 정리](../../algebra/f2automorphisms.jhp)는 항등에 `false`를, 두 인수를
+바꾸는 동형에 `true`를 대응시킵니다.
+
+```jihoop check
+import "@libmath/algebra/f2automorphisms.jhp" { twoRingLoops }
+import "@libmath/algebra/f2pair.jhp" { F2Pair, idempotent, twoRingObject }
+import "@libmath/algebra/ring.jhp" { RingObject }
+
+def Loop : Type1 { Path(RingObject, twoRingObject, twoRingObject) }
+def image(p: Loop) -> F2Pair { transport(path i => fst(p(i)), idempotent(false)) }
+
+theorem fixed : Path(F2Pair, image(fst(twoRingLoops)(false)), (true, false)) { refl }
+theorem swapped : Path(F2Pair, image(fst(twoRingLoops)(true)), (false, true)) { refl }
+
+theorem classify(p: Loop) -> Path(Loop, fst(twoRingLoops)(snd(image(p))), p) {
+    snd(snd(snd(twoRingLoops)))(p)
+}
+```
+
+`ringCategoryUnivalent`에 따르면 [환의 범주](../../category/univalentrings.jhp)는
+유니밸런트 범주입니다. `ringIsoComparison`은 각 원소에서 주어진 두 역법칙을
+환 준동형 전체의 경로로 바꿉니다. `ringIsoAction`은 이렇게 얻은 범주론적
+경로를 따라 원소가 어떻게 운반되는지 계산합니다.
+
 ## 가환대수의 텐서곱
 
 환 준동형 $R\to A$와 $R\to B$에 대해 [AlgebraTensor](../../algebra/tensorring.jhp)는
