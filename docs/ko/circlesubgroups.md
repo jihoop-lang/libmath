@@ -54,6 +54,21 @@ theorem returnTest(H: Subgroups(integerGroup), z: Int)
 }
 ```
 
+[회전](../../topology/cosetrotation.jhp)과 그 역은 대표원에서 각각
+`up`과 `down`으로 계산됩니다. 역법칙까지 포함한 동치 전체를 오른쪽
+평행이동과 비교하려면 `cosetRotationRight`를 쓰세요. `IntMod(d)`에서는
+`residueRotationRight(d)`를 사용합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem advance(H: Subgroups(integerGroup), z: Int)
+    -> Path(CosetCover(H, base), fst(cosetRotation(H))(cosetSheet(H, z)), cosetSheet(H, up(z))) { refl }
+
+theorem retreat(H: Subgroups(integerGroup), z: Int)
+    -> Path(CosetCover(H, base), fst(fst(snd(cosetRotation(H))))(cosetSheet(H, z)), cosetSheet(H, down(z))) { refl }
+```
+
 반대로 타입족 `P`와 그 위에 지정한 시트 `r`에서 시작해 봅시다.
 두 경로가 같은 시트에 도착할 조건은 회전 수의 차가
 `r`의 [안정자](../../topology/turnsubgroup.jhp)에 속하는 것입니다.

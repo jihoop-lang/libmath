@@ -53,6 +53,21 @@ theorem returnTest(H: Subgroups(integerGroup), z: Int)
 }
 ```
 
+On representatives the [rotation](../topology/cosetrotation.jhp)
+and its inverse compute by `up` and `down`. To identify the entire
+equivalence with right translation, including its inverse laws, use
+`cosetRotationRight`. For `IntMod(d)` use `residueRotationRight(d)`.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem advance(H: Subgroups(integerGroup), z: Int)
+    -> Path(CosetCover(H, base), fst(cosetRotation(H))(cosetSheet(H, z)), cosetSheet(H, up(z))) { refl }
+
+theorem retreat(H: Subgroups(integerGroup), z: Int)
+    -> Path(CosetCover(H, base), fst(fst(snd(cosetRotation(H))))(cosetSheet(H, z)), cosetSheet(H, down(z))) { refl }
+```
+
 In the other direction, start with `P` and its chosen sheet `r`. Two
 walks reach the same sheet precisely when their difference belongs
 to the [stabilizer](../topology/turnsubgroup.jhp) of `r`. This gives
