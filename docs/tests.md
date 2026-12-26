@@ -105,6 +105,10 @@ on 1,371 words with and without optimization.
 division, residues, sums and witnesses of equality of classes.
 [Nested recursion tests](../testing/rose.jhps)
 fold 120 generated trees in two ways and check 36 Ackermann values.
+The negative cases include functions that consume a recursive value
+in the first or a later argument. The Jihoop [list of branching
+functions](https://jihoop-lang.github.io/jihoop/?example=branch_lists#playground)
+uses a positive result and requires a compiler that supports that form.
 The [group and field proofs](../tests/algebra.jhp)
 and [nested proofs](../tests/rose.jhp) run on all compiler hosts.
 

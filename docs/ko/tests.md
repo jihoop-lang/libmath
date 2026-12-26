@@ -99,6 +99,9 @@ AArch64에서는 ELF, Apple Silicon에서는 Mach-O, Windows x64에서는 PE32+
 있는 나눗셈, 잉여, 합과 동치류의 등식에 대한 증거를 다루는 등식 588개를
 검사합니다. [중첩 재귀 테스트](../../testing/rose.jhps)는 생성한 트리 120개를 두
 방식으로 접고 아커만 함수의 값 36개를 검사합니다.
+재귀 값을 첫 인자나 뒤쪽 인자로 받는 함수를 거부하는지도 확인합니다.
+Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=branch_lists#playground)
+예제는 재귀 타입이 결과에 나타나는 경우이며 이 형태를 지원하는 컴파일러가 필요합니다.
 [군과 체의 증명](../../tests/algebra.jhp) 및
 [중첩 재귀 증명](../../tests/rose.jhp)은 모든 컴파일러 호스트에서 실행됩니다.
 
