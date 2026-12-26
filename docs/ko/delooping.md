@@ -132,3 +132,49 @@ theorem integral(n: Int) -> Path(Int,
     sphereH2ClassBeta(integerAbelian, n)
 }
 ```
+
+## 차수와 당김
+
+[사상 S² → S²의 차수](../../topology/spheremaps.jhp)를 정의할 때 극점의
+상에서 다시 극점으로 돌아오는 경로를 지정할 필요가 없습니다. S²의 루프
+공간이 연결되어 있으므로 어떤 경로를 골라도 같은 정수를 얻습니다.
+차수는 호모토피류를 결정하며 `sphereDegreeMap(n)`은 각 정수 n을 차수로
+갖는 사상을 만듭니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem classify : Equiv(SetTrunc(Sphere -> Sphere), Int) { sphereMapClasses }
+
+theorem composition(f: Sphere -> Sphere, g: Sphere -> Sphere)
+    -> Path(Int, sphereMapDegree(fn x => f(g(x))),
+        mulInt(sphereMapDegree(f), sphereMapDegree(g))) {
+    sphereMapDegreeCompose(f, g)
+}
+```
+
+개별 사상에 대해서는 `sameMapDegree(f, g)`가 차수의 같음을
+`Trunc(Path(Sphere -> Sphere, f, g))`와 동일시합니다. 이 절단은
+호모토피가 존재한다는 사실을 기록하며 같은 두 사상 사이에 서로 다른
+호모토피가 있을 수 있습니다.
+
+위의 곱셈 법칙과 [H²에 대한 작용](../../topology/h2degree.jhp)은
+하나의 [당김 정리](../../topology/sphereaction.jhp)에서 나옵니다.
+정사각형 붙이기를 군의 곱셈으로 보내는 불변량은 π₂(S²)를 통해 분해됩니다.
+각 정사각형에서의 값은 생성 정사각형에서의 값에 차수를 지수로 써서
+[정수 거듭제곱](algebra.md#정수-지수와-정수환의-보편-성질)을 취한 것입니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem pull(A: Type, D: AbelianGroup(A), f: Sphere -> K2(A, D), g: Sphere -> Sphere)
+    -> Path(A, sphereH2Class(D, fn x => f(g(x))),
+        intPower(fst(D), sphereH2Class(D, f), sphereMapDegree(g))) {
+    sphereH2Degree(D, f, g)
+}
+```
+
+덧셈 표기로 쓰면 차수만큼 곱하는 연산입니다. `pullSphereH2`는 이 작용을
+준동형으로 묶습니다. `pullSphereH2Id`와 `pullSphereH2Compose`는 반변
+함자의 법칙을 증명합니다. [사용 예](../../tests/spheredegree.jhp)에서는
+정수 계수의 코호몰로지류 2를 차수 −1인 사상으로 당겨 −2를 얻습니다.

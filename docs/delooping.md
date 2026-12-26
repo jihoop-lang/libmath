@@ -133,3 +133,49 @@ theorem integral(n: Int) -> Path(Int,
     sphereH2ClassBeta(integerAbelian, n)
 }
 ```
+
+## Degree and pullback
+
+The [degree of a map](../topology/spheremaps.jhp) S² → S² is defined
+without a chosen path from the image of the pole back to the pole.
+Every choice would give the same integer because the loop space of S²
+is connected. The degree determines the homotopy class, and
+`sphereDegreeMap(n)` realizes each integer n.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem classify : Equiv(SetTrunc(Sphere -> Sphere), Int) { sphereMapClasses }
+
+theorem composition(f: Sphere -> Sphere, g: Sphere -> Sphere)
+    -> Path(Int, sphereMapDegree(fn x => f(g(x))),
+        mulInt(sphereMapDegree(f), sphereMapDegree(g))) {
+    sphereMapDegreeCompose(f, g)
+}
+```
+
+For individual maps, `sameMapDegree(f, g)` identifies equality of degrees
+with `Trunc(Path(Sphere -> Sphere, f, g))`. The truncation records existence
+of a homotopy while allowing different homotopies between the same maps.
+
+The multiplication law above and the [action on H²](../topology/h2degree.jhp)
+follow from a single [pullback theorem](../topology/sphereaction.jhp).
+An invariant that takes pasting to group multiplication factors through
+π₂(S²). It sends each square to the [integer power](algebra.md#integer-powers-and-the-initial-ring)
+of its value at the generating square, with exponent given by the degree.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem pull(A: Type, D: AbelianGroup(A), f: Sphere -> K2(A, D), g: Sphere -> Sphere)
+    -> Path(A, sphereH2Class(D, fn x => f(g(x))),
+        intPower(fst(D), sphereH2Class(D, f), sphereMapDegree(g))) {
+    sphereH2Degree(D, f, g)
+}
+```
+
+In additive notation this is multiplication by the degree.
+`pullSphereH2` packages the action as a homomorphism.
+`pullSphereH2Id` and `pullSphereH2Compose` prove the contravariant
+functor laws. The [client](../tests/spheredegree.jhp) pulls the integral
+class 2 back along a map of degree −1 and obtains −2.

@@ -1,0 +1,48 @@
+import "../algebra/group.jhp" { Group, groupSet, mul }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom }
+import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intpower.jhp" { intOne, intPower, intPowerHom, intPowerOne, integerHomExt }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/settrunc.jhp" { setTruncExt2, setTruncRec }
+import "higher.jhp" { Pi2, squareClass }
+import "hopf.jhp" { SphereSquares, degreeSurface, sphereDegree }
+import "pi2.jhp" { spherePi2, spherePi2Iso }
+import "sphere.jhp" { Sphere, pole, surface }
+
+// If a group is identified with the integers, a homomorphism out of
+// it is determined by the image of the chosen positive generator.
+opaque generatedValue.{u, v}[X: Type.{u}, A: Type.{v}](H: Group(X), G: Group(A),
+    e: GroupIso(X, Int, H, integerGroup), s: X, one: Path(Int, fst(fst(e))(s), intOne),
+    h: GroupHom(X, A, H, G), x: X) -> Path(A, fst(h)(x), intPower(G, fst(h)(s), fst(fst(e))(x))) {
+    let read = fst(fst(e))
+    let lift = fst(snd(e))
+    let l = fst(snd(snd(e)))
+    let k = composeHom[Int, X, A](integerGroup, H, G, lift, h)
+    let a = fst(h)(s)
+    let p = concat(path i => fst(k)(one(~i)), a, path i => fst(h)(l(s, i)))
+    let r = integerHomExt(G, k, intPowerHom(G, a), concat(p, intPower(G, a, intOne), sym(intPowerOne(G, a))))
+    concat(path i => fst(h)(l(x, ~i)), intPower(G, a, read(x)), r(read(x)))
+}
+
+pub def SquareCharacter.{u}[A: Type.{u}](G: Group(A), f: SphereSquares -> A) -> Type.{u} {
+    (p: SphereSquares) -> (q: SphereSquares) -> Path(A,
+        f(concat(p, refl(pole), q)), mul(G, f(p), f(q)))
+}
+
+// A multiplicative invariant of squares descends to the second
+// homotopy group. Its target may lie in any universe.
+pub def squareHom.{u}[A: Type.{u}](G: Group(A), f: SphereSquares -> A, h: SquareCharacter(G, f))
+    -> GroupHom(Pi2(Sphere, pole), A, spherePi2, G) {
+    let read = setTruncRec.{u}[SphereSquares, A](f, groupSet(G))
+    let p = setTruncExt2.{u}[SphereSquares, SphereSquares, A](groupSet(G),
+        fn x => fn y => read(mul(spherePi2, x, y)), fn x => fn y => mul(G, read(x), read(y)), h);
+    (read, fn x => fn y => path i => p(i, x, y))
+}
+
+pub opaque squareValue.{u}[A: Type.{u}](G: Group(A), f: SphereSquares -> A, h: SquareCharacter(G, f),
+    q: SphereSquares) -> Path(A, f(q), intPower(G, f(surface), sphereDegree(q))) {
+    generatedValue[Pi2(Sphere, pole), A](spherePi2, G, spherePi2Iso, squareClass(Sphere, pole, surface),
+        degreeSurface, squareHom(G, f, h), squareClass(Sphere, pole, q))
+}

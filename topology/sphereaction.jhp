@@ -1,0 +1,81 @@
+import "../algebra/group.jhp" { Group, groupSet, mul }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/integerring.jhp" { mulInt }
+import "../algebra/intpower.jhp" { intPower }
+import "../data/integer.jhp" { Int }
+import "../data/intset.jhp" { intSet }
+import "../foundations/component.jhp" { PathWitnesses }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "../foundations/settrunc.jhp" { SetTrunc, inc0, setTruncExt2, setTruncRec2, truncIsSet }
+import "fundamental.jhp" { mapLoop, mapLoopConcat }
+import "higher.jhp" { DoubleLoop }
+import "hopf.jhp" { SphereSquares, sphereDegree }
+import "pi2.jhp" { degreeConcat }
+import "sphere.jhp" { Sphere, pole, sphereRec }
+import "spheremaps.jhp" { bySphereSquare, sphereMapClasses, sphereMapDegree, sphereMapDegreeSquare, sphereWitnesses }
+import "sphereuniversal.jhp" { sphereEta }
+import "squarecharacter.jhp" { squareValue }
+
+// Read a sphere invariant after precomposition with an arbitrary
+// square. Congruence on the loop space preserves concatenation.
+opaque precomposeSquare.{u}[Y: Type.{u}, A: Type](b: Y, G: Group(A), eval: DoubleLoop(Y, b) -> A,
+    add: (p: DoubleLoop(Y, b)) -> (q: DoubleLoop(Y, b)) ->
+        Path(A, eval(concat(p, refl(b), q)), mul(G, eval(p), eval(q))),
+    p: DoubleLoop(Y, b), q: SphereSquares)
+    -> Path(A, eval(path i => path j => sphereRec(b, p, q(i, j))), intPower(G, eval(p), sphereDegree(q))) {
+    let k = mapLoop(sphereRec(b, p), pole)
+    let image = mapLoop(k, refl(pole))
+    squareValue(G, fn s => eval(image(s)), fn s => fn t =>
+        concat(path i => eval(mapLoopConcat(k, refl(pole), s, t, i)), mul(G, eval(image(s)), eval(image(t))),
+            add(image(s), image(t))), q)
+}
+
+// A set-valued invariant of maps out of the sphere transforms by
+// degree if pasting squares multiplies its values. The formula works
+// even when neither map preserves the basepoint.
+pub opaque pullByDegree.{u, w}[Y: Type.{u}, A: Type](b: Y, c: PathWitnesses.{w, u}[Y](b), G: Group(A),
+    read: (Sphere -> Y) -> A, eval: DoubleLoop(Y, b) -> A,
+    beta: (p: DoubleLoop(Y, b)) -> Path(A, read(sphereRec(b, p)), eval(p)),
+    add: (p: DoubleLoop(Y, b)) -> (q: DoubleLoop(Y, b)) ->
+        Path(A, eval(concat(p, refl(b), q)), mul(G, eval(p), eval(q))),
+    f: Sphere -> Y, g: Sphere -> Sphere)
+    -> Path(A, read(fn t => f(g(t))), intPower(G, read(f), sphereMapDegree(g))) {
+    let P = fn (h: Sphere -> Y) => fn (k: Sphere -> Sphere) =>
+        Path(A, read(fn t => h(k(t))), intPower(G, read(h), sphereMapDegree(k)))
+    let s = fn (h: Sphere -> Y) => fn (k: Sphere -> Sphere) =>
+        groupSet(G, read(fn t => h(k(t))), intPower(G, read(h), sphereMapDegree(k)))
+    let base = fn (p: DoubleLoop(Y, b)) => fn (q: SphereSquares) => {
+        let h = sphereRec(b, p)
+        let k = sphereRec(pole, q)
+        let hk = fn (t: Sphere) => h(k(t))
+        let r = path i => path j => h(q(i, j))
+        let v = concat(path i => read(sphereEta(hk, ~i)), eval(r), beta(r))
+        concat3(v, intPower(G, eval(p), sphereDegree(q)), precomposeSquare(b, G, eval, add, p, q),
+            intPower(G, read(h), sphereMapDegree(k)),
+            path i => intPower(G, beta(p, ~i), sphereMapDegreeSquare(q, ~i)))
+    }
+    bySphereSquare.{u, w}[Y](b, c, fn h => P(h, g), fn h => s(h, g),
+        fn p => bySphereSquare.{0, 0}[Sphere](pole, sphereWitnesses, P(sphereRec(b, p)), s(sphereRec(b, p)),
+            base(p), g), f)
+}
+
+pub theorem sphereMapDegreeCompose(f: Sphere -> Sphere, g: Sphere -> Sphere)
+    -> Path(Int, sphereMapDegree(fn t => f(g(t))), mulInt(sphereMapDegree(f), sphereMapDegree(g))) {
+    pullByDegree.{0, 0}[Sphere, Int](pole, sphereWitnesses, integerGroup, sphereMapDegree, sphereDegree,
+        sphereMapDegreeSquare, degreeConcat, f, g)
+}
+
+pub def composeSphereClasses : SetTrunc(Sphere -> Sphere) -> SetTrunc(Sphere -> Sphere) -> SetTrunc(Sphere -> Sphere) {
+    let F = Sphere -> Sphere
+    setTruncRec2[F, F, SetTrunc(F)](fn f => fn g => inc0(F, fn x => f(g(x))), truncIsSet(F))
+}
+
+pub theorem sphereClassProduct(x: SetTrunc(Sphere -> Sphere), y: SetTrunc(Sphere -> Sphere))
+    -> Path(Int, fst(sphereMapClasses)(composeSphereClasses(x, y)),
+        mulInt(fst(sphereMapClasses)(x), fst(sphereMapClasses)(y))) {
+    let F = Sphere -> Sphere
+    let read = fst(sphereMapClasses)
+    let h = setTruncExt2[F, F, Int](intSet, fn u => fn v => read(composeSphereClasses(u, v)),
+        fn u => fn v => mulInt(read(u), read(v)), sphereMapDegreeCompose)
+    path i => h(i, x, y)
+}
