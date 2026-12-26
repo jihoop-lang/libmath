@@ -1,0 +1,161 @@
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/fibers.jhp" { isContrProp }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "category.jhp" { Category, Hom, catAssoc, compose, homSet }
+import "functor.jhp" { Functor, joinFunctorLaw, mapArrow }
+import "presheaf.jhp" { Presheaf, restrict }
+
+// A P-weighted cocone on G has one leg for every section of the
+// presheaf P. The leg at a restriction factors through the diagram.
+pub def CoconeLegs.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), t: T) -> Type.{max(a, v, w)} {
+    (x: A) -> fst(P)(x) -> Hom(E, fst(G)(x), t)
+}
+
+pub def CoconeLaw.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), t: T, l: CoconeLegs.{a, u, c, v, w}[A, T](C, E, G, P, t)) -> Type.{max(a, u, v, w)} {
+    let g = fst(G)
+    let m = mapArrow.{a, u, c, v}[A, T](C, E, G);
+    (x: A) -> (y: A) -> (f: Hom(C, x, y)) -> (h: fst(P)(y)) ->
+        Path(Hom(E, g(x), t), l(x, restrict.{a, u, w}(C, P, x, y, f, h)),
+            compose(E, g(x), g(y), t, m(x, y, f), l(y, h)))
+}
+
+pub def WeightedCocone.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), t: T) -> Type.{max(a, u, v, w)} {
+    Sigma(l: CoconeLegs.{a, u, c, v, w}[A, T](C, E, G, P, t), CoconeLaw.{a, u, c, v, w}[A, T](C, E, G, P, t, l))
+}
+
+pub opaque coconeLawProp.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), t: T, l: CoconeLegs.{a, u, c, v, w}[A, T](C, E, G, P, t))
+    -> IsProp(CoconeLaw.{a, u, c, v, w}[A, T](C, E, G, P, t, l)) {
+    fn p => fn q => path i => fn x => fn y => fn f => fn h => {
+        let r = p(x, y, f, h)
+        homSet(E, fst(G)(x), t, r(i0), r(i1), r, q(x, y, f, h), i)
+    }
+}
+
+pub def FactorsCocone.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, t: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t), m: Hom(E, s, t)) -> Type.{max(a, v, w)} {
+    (x: A) -> (h: fst(P)(x)) ->
+        Path(Hom(E, fst(G)(x), t), compose(E, fst(G)(x), s, t, fst(k)(x, h), m), fst(l)(x, h))
+}
+
+pub def CoconeMediator.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, t: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t)) -> Type.{max(a, v, w)} {
+    Sigma(m: Hom(E, s, t), FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l, m))
+}
+
+pub opaque mediatorExt.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, t: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t),
+    m: CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l),
+    n: CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l), p: Path(Hom(E, s, t), fst(m), fst(n)))
+    -> Path(CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l), m, n) {
+    subtypePath.{v, max(a, v, w)}[Hom(E, s, t)](FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l),
+        fn f => fn r => fn q => path i => fn x => fn h => {
+            let e = r(x, h)
+            homSet(E, fst(G)(x), t, e(i0), e(i1), e, q(x, h), i)
+        }, m, n, p)
+}
+
+// Universality includes the mediating map itself as the center.
+pub def IsWeightedColimit.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s))
+    -> Type.{max(a, u, c, v, w)} {
+    (t: T) -> (l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t)) ->
+        IsContr(CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l))
+}
+
+pub opaque isWeightedColimitProp.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s))
+    -> IsProp(IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, s, k)) {
+    fn r => fn q => path i => fn t => fn l =>
+        isContrProp(CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l), r(t, l), q(t, l), i)
+}
+
+pub def WeightedColimit.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C)) -> Type.{max(a, u, c, v, w)} {
+    Sigma(s: T, Sigma(k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+        IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, s, k)))
+}
+
+pub def colimitCocone.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P))
+    -> WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(K)) {
+    fst(snd(K))
+}
+
+pub def colimitMap.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P), t: T,
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t)) -> Hom(E, fst(K), t) {
+    fst(fst(snd(snd(K))(t, l)))
+}
+
+pub theorem colimitBeta.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P), t: T,
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t))
+    -> FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(K), t,
+        colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K), l,
+        colimitMap.{a, u, c, v, w}[A, T](C, E, G, P, K, t, l)) {
+    snd(fst(snd(snd(K))(t, l)))
+}
+
+pub opaque colimitUnique.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P), t: T,
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t), m: Hom(E, fst(K), t), n: Hom(E, fst(K), t),
+    r: FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(K), t,
+        colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K), l, m),
+    q: FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(K), t,
+        colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K), l, n))
+    -> Path(Hom(E, fst(K), t), m, n) {
+    let k = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K)
+    let p = contrProp[CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, fst(K), t, k, l)](
+        snd(snd(K))(t, l), (m, r), (n, q))
+    path i => fst(p(i))
+}
+
+pub def postcomposeCocone.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), s: T, t: T, k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    m: Hom(E, s, t)) -> WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t) {
+    let g = fst(G)
+    let a = mapArrow.{a, u, c, v}[A, T](C, E, G);
+    (fn x => fn h => compose(E, g(x), s, t, fst(k)(x, h), m),
+     fn x => fn y => fn f => fn h => {
+         let p = catAssoc(E, g(x), g(y), s, t, a(x, y, f), fst(k)(y, h), m)
+         joinFunctorLaw(path i => compose(E, g(x), s, t, snd(k)(x, y, f, h, i), m), p(i1), p)
+     })
+}
+
+// Equality after precomposition with every leg determines a map out
+// of the colimit. The common cocone need not be supplied separately.
+pub opaque colimitExt.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P), t: T,
+    m: Hom(E, fst(K), t), n: Hom(E, fst(K), t), r: (x: A) -> (h: fst(P)(x)) ->
+        Path(Hom(E, fst(G)(x), t),
+            compose(E, fst(G)(x), fst(K), t, fst(fst(snd(K)))(x, h), m),
+            compose(E, fst(G)(x), fst(K), t, fst(fst(snd(K)))(x, h), n)))
+    -> Path(Hom(E, fst(K), t), m, n) {
+    let l = postcomposeCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(K), t,
+        colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K), n)
+    colimitUnique.{a, u, c, v, w}[A, T](C, E, G, P, K, t, l, m, n, r, fn x => fn h => refl)
+}

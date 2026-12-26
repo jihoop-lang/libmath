@@ -33,6 +33,21 @@ theorem bad: Path(Bool, transport(path i => fst(fst(p(i)))(false), fn x => x)(tr
 `
         exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (false != true)"
     }
+    test wrong-leg "Reject evaluation of a representable colimit at a constant endomorphism" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def P: Presheaf(C) { representable(C, false) }
+def G: Functor[Bool, Bool](C, C) { idFunctor[Bool](C) }
+def K: WeightedColimit[Bool, Bool](C, C, G, P) { representableColimit[Bool, Bool](C, C, G, false) }
+def l: WeightedCocone[Bool, Bool](C, C, G, P, false) { colimitCocone[Bool, Bool](C, C, G, P, K) }
+theorem bad: Path(Bool, colimitMap[Bool, Bool](C, C, G, P, K, false, l)(false), fst(l)(false, fn _ => true)(false)) {
+    refl
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (false != true)"
+    }
 }
 
 group rezk-replay "Check the completion with matching Jihoop and standalone jproof" optional {
@@ -49,4 +64,25 @@ group rezk-replay "Check the completion with matching Jihoop and standalone jpro
         "tests/rezk.jhp" "--theorem" "complete" stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
     case labels "Check distinct path actions and the obstruction to an inverse on labels"
         "tests/rezk_labels.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
+}
+
+group weighted "Weighted colimits and representability" {
+    before { use client }
+    each { exec "${jihoop}" "check" "--offline" "${source}" expect }
+    case general "Evaluate universal maps and recover paths of colimits in univalent targets"
+        "tests/weighted.jhp" stdout "" stderr ""
+    case labels "Compare two colimits with unequal apex labels in a non-univalent target"
+        "tests/weighted_labels.jhp" stdout "" stderr ""
+}
+
+group weighted-replay "Verify universal properties and the role of target univalence" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case general "Verify colimit comparison, uniqueness and evaluation at a universal section"
+        "tests/weighted.jhp" stdout "checked cubical theorems: 4\nmatched expected cubical goals\n" stderr ""
+    case labels "Separate uniqueness up to isomorphism from propositional uniqueness"
+        "tests/weighted_labels.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
 }

@@ -1,0 +1,126 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/equivalence.jhp" { BiInv, biInjective }
+import "category.jhp" { Category, Hom, catId, compose, idThen, thenId }
+import "functor.jhp" { Functor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "presheaf.jhp" { Presheaf, restrict, restrictCompose, restrictId }
+import "weighted.jhp" {
+    CoconeMediator, FactorsCocone, IsWeightedColimit, WeightedCocone, WeightedColimit, mediatorExt
+}
+import "yoneda.jhp" { representable }
+
+// The universal section q classifies every section as its restriction
+// along a unique arrow. Its universe can differ from the hom-universe.
+pub def UniversalElement.{a, u, w}[A: Type.{a}](C: Category.{a, u}(A),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z)) -> Type.{max(a, u, w)} {
+    (x: A) -> BiInv(Hom(C, x, z), fst(P)(x), fn f => restrict.{a, u, w}(C, P, x, z, f, q))
+}
+
+pub def classifySection.{a, u, w}[A: Type.{a}](C: Category.{a, u}(A),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q), x: A, h: fst(P)(x)) -> Hom(C, x, z) {
+    fst(snd(U(x)))(h)
+}
+
+pub opaque classifyRestriction.{a, u, w}[A: Type.{a}](C: Category.{a, u}(A),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q), x: A, y: A, f: Hom(C, x, y), h: fst(P)(y)) ->
+    Path(Hom(C, x, z), classifySection.{a, u, w}(C, P, z, q, U, x, restrict.{a, u, w}(C, P, x, y, f, h)),
+        compose(C, x, y, z, f, classifySection.{a, u, w}(C, P, z, q, U, y, h))) {
+    let r = restrict.{a, u, w}(C, P)
+    let m = classifySection.{a, u, w}(C, P, z, q, U)
+    let g = compose(C, x, y, z, f, m(y, h))
+    let p = restrictCompose.{a, u, w}(C, P, x, y, z, f, m(y, h), q)
+    let k = r(x, y, f, h)
+    biInjective[Hom(C, x, z), fst(P)(x)](fn a => r(x, z, a, q), U(x), m(x, k), g,
+        joinFunctorLaw(snd(snd(U(x)))(k), r(x, z, g, q),
+            joinFunctorLaw(path i => r(x, y, f, snd(snd(U(y)))(h, ~i)), r(x, z, g, q), sym(p))))
+}
+
+pub opaque classifyUniversal.{a, u, w}[A: Type.{a}](C: Category.{a, u}(A),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q))
+    -> Path(Hom(C, z, z), classifySection.{a, u, w}(C, P, z, q, U, z, q), catId(C, z)) {
+    let m = classifySection.{a, u, w}(C, P, z, q, U, z, q)
+    let r = restrictId.{a, u, w}(C, P, z, q)
+    biInjective[Hom(C, z, z), fst(P)(z)](fn a => restrict.{a, u, w}(C, P, z, z, a, q), U(z), m, catId(C, z),
+        joinFunctorLaw(snd(snd(U(z)))(q), r(i0), sym(r)))
+}
+
+// Naturality determines all legs from the one at the universal element.
+pub theorem coconeAtUniversal.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q), t: T,
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t), x: A, h: fst(P)(x)) -> {
+    let m = classifySection.{a, u, w}(C, P, z, q, U, x, h)
+    Path(Hom(E, fst(G)(x), t), fst(l)(x, h),
+        compose(E, fst(G)(x), fst(G)(z), t, mapArrow.{a, u, c, v}[A, T](C, E, G, x, z, m), fst(l)(z, q)))
+} {
+    let m = classifySection.{a, u, w}(C, P, z, q, U, x, h)
+    let p = snd(l)(x, z, m, q)
+    joinFunctorLaw(path i => fst(l)(x, snd(snd(U(x)))(h, ~i)), p(i1), p)
+}
+
+opaque universalFactors.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q),
+    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z)),
+    id: Path(Hom(E, fst(G)(z), fst(G)(z)), fst(k)(z, q), catId(E, fst(G)(z))),
+    t: T, l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t))
+    -> FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z), t, k, l, fst(l)(z, q)) {
+    let g = fst(G)
+    let law = coconeAtUniversal.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U)
+    fn x => fn h => {
+        let m = mapArrow.{a, u, c, v}[A, T](C, E, G, x, z, classifySection.{a, u, w}(C, P, z, q, U, x, h))
+        let p = joinFunctorLaw(law(g(z), k, x, h), m,
+            joinFunctorLaw(path i => compose(E, g(x), g(z), g(z), m, id(i)), m, thenId(E, g(x), g(z), m)))
+        joinFunctorLaw(path i => compose(E, g(x), g(z), t, p(i), fst(l)(z, q)), fst(l)(x, h),
+            sym(law(t, l, x, h)))
+    }
+}
+
+// Any cocone taking the universal section to the identity is a colimit.
+// The mediator evaluates the target cocone at that section by reduction.
+pub def universalColimitLaw.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q),
+    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z)),
+    id: Path(Hom(E, fst(G)(z), fst(G)(z)), fst(k)(z, q), catId(E, fst(G)(z))))
+    -> IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z), k) {
+    let s = fst(G)(z)
+    fn t => fn l => {
+        let b: CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l) =
+            (fst(l)(z, q), universalFactors.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, k, id, t, l));
+        (b, fn m => mediatorExt.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l, b, m,
+            joinFunctorLaw(sym(snd(m)(z, q)), fst(m),
+                joinFunctorLaw(path i => compose(E, s, s, t, id(i), fst(m)), fst(m), idThen(E, s, t, fst(m))))))
+    }
+}
+
+pub def universalColimit.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q))
+    -> WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P) {
+    let g = fst(G)
+    let n = mapArrow.{a, u, c, v}[A, T](C, E, G)
+    let m = classifySection.{a, u, w}(C, P, z, q, U)
+    let k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, g(z)) =
+        (fn x => fn h => n(x, z, m(x, h)),
+         fn x => fn y => fn f => fn h => {
+            let p = mapCompose.{a, u, c, v}[A, T](C, E, G, x, y, z, f, m(y, h))
+            joinFunctorLaw(path i => n(x, z, classifyRestriction.{a, u, w}(C, P, z, q, U, x, y, f, h, i)), p(i1), p)
+         })
+    let id = joinFunctorLaw(path i => n(z, z, classifyUniversal.{a, u, w}(C, P, z, q, U, i)),
+        catId(E, g(z)), mapId.{a, u, c, v}[A, T](C, E, G, z));
+    (g(z), (k, universalColimitLaw.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, k, id)))
+}
+
+pub def representableColimit.{a, u, c, v}[A: Type.{a}, T: Type.{c}](C: Category.{a, u}(A),
+    E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E), z: A)
+    -> WeightedColimit.{a, u, c, v, u}[A, T](C, E, G, representable(C, z)) {
+    universalColimit.{a, u, c, v, u}[A, T](C, E, G, representable(C, z), z, catId(C, z),
+        fn x => ((fn h => h, thenId(C, x, z)), (fn h => h, thenId(C, x, z))))
+}
