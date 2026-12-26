@@ -301,6 +301,10 @@ theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
 }
 ```
 
+표지된 원다발을 붙이는 연산은 아벨 군을 이룹니다.
+[정수 코호몰로지와의 비교](delooping.md#원다발과-정수-코호몰로지류)는
+호프 다발을 H²(S², ℤ)의 양의 생성원으로 보냅니다.
+
 ## 표지 바꾸기
 
 [극점의 섬유에 준 표지를 바꾸면](../../topology/familychange.jhp) 각 궤도는

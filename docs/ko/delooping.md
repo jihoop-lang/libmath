@@ -133,6 +133,55 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## 원다발과 정수 코호몰로지류
+
+[구면 위의 표지된 원다발](universe.md#구면-위의-원다발)은 아벨 군을 이룹니다.
+두 다발을 더할 때는 [타입들의 정사각형을 표지된 경계를 따라 붙입니다](../../topology/familygroup.jhp).
+두 축을 바꾸면 교환법칙이 증명됩니다. 이 군은
+[H²(S², ℤ)와 동형](../../topology/bundleh2.jhp)이며 호프 다발이 양의 생성원을 나타냅니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem integral : GroupIso(CircleBundle, SphereH2(integerAbelian), circleBundleGroup, sphereH2Group(integerAbelian)) {
+    circleBundleH2
+}
+
+theorem generator : Path(SphereH2(integerAbelian), bundleClass(hopfBundle), sphereH2Rep(integerAbelian, intOne)) {
+    bundleClassHopf
+}
+
+theorem realize(c: SphereH2(integerAbelian)) -> Path(SphereH2(integerAbelian), bundleClass(integralBundle(c)), c) {
+    integralBundleClass(c)
+}
+```
+
+역방향의 `integralBundle`은 필요한 차수를 갖는 구면 사상을 따라 호프 다발을
+당깁니다. `bundleClassSections`는 단면 공간을 원과 코호몰로지류가 0이라는
+명제의 곱으로 나타냅니다. [구면을 반사하는 것](../../topology/bundleinverse.jhp)과
+표지를 반사하는 것은 같은 역원 다발을 줍니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem natural(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereH2(integerAbelian), bundleClass(pullSphereFamily(Circle, F, g)),
+        pullPointedH2(integerAbelian, bundleClass(F), g)) {
+    bundleClassPull(F, g)
+}
+
+theorem flip(F: CircleBundle)
+    -> Path(CircleBundle, pullSphereFamily(Circle, F, (reflectSphere, refl)), changeSphereMark(ua(circleReflection), F)) {
+    bundleReflections(F)
+}
+```
+
+작은 1-타입 X에서는 `sphereFamilyH2(X, h)`가 X의
+[호모토피 중심](universe.md)을 계수로 같은 비교를 제공합니다.
+`characteristicPull`은 이런 표지된 타입족에 대한 모든 가법적 특성류가
+당김과 호환됨을 증명합니다. 비교의 양쪽 모두 점을 보존하는 사상의 차수를
+곱하는 연산이기 때문입니다.
+
 ## 토러스의 2차 코호몰로지
 
 기준점을 보존하는 사상 T² → Y에 대해 [토러스 제거자](../../topology/torusuniversal.jhp)는

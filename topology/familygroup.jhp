@@ -1,0 +1,84 @@
+import "../algebra/group.jhp" { AbelianGroup, Group, mul }
+import "../algebra/grouphom.jhp" { GroupHom, Preserves }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv, isoInjective }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intpower.jhp" { homIntPower, intPower, intTimesHom }
+import "../algebra/pullgroup.jhp" { pullAbelian, pullGroupIso }
+import "../data/integer.jhp" { Int, addInt }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/pathequiv.jhp" { IsGroupoid }
+import "circle.jhp" { Circle }
+import "circlebundle.jhp" { CircleBundle, circleBundleClass, circleBundles }
+import "circlecenter.jhp" { circleGroupoid, circleUniverseGroup, circleUniversePi2Iso }
+import "higher.jhp" { eckmannHilton }
+import "pointed.jhp" { PointedMap }
+import "sphere.jhp" { Sphere, pole }
+import "spherefamily.jhp" { SphereFamily, pullSphereFamily, sphereFamilies, sphereFamilyPull }
+import "spheremaps.jhp" { sphereMapDegree }
+import "sphereuniversal.jhp" { pointedSphereEquiv, pointedSphereMap, pointedSphereRead }
+import "universecenter.jhp" {
+    HomotopyCenter, UniverseSquares, centerGroup, universeCenterIso, universeSquareGroup
+}
+
+// Add two marked families by pasting their squares of types along
+// the marked boundary. Commutativity is the exchange of the two axes.
+pub def sphereFamilyAbelian.{u}(X: Type.{u}, h: IsGroupoid(X)) -> AbelianGroup(SphereFamily(X)) {
+    let G = universeSquareGroup(X, h)
+    let D: AbelianGroup(UniverseSquares(X)) = (G, fn p => fn q => eckmannHilton.{u + 1}[Type.{u}, X](p, q))
+    pullAbelian(pointedSphereEquiv.{u + 1}[Type.{u}](X), D)
+}
+
+pub def sphereFamilyGroup.{u}(X: Type.{u}, h: IsGroupoid(X)) -> Group(SphereFamily(X)) {
+    fst(sphereFamilyAbelian(X, h))
+}
+
+pub theorem sphereFamilyPaste.{u}(X: Type.{u}, h: IsGroupoid(X), F: SphereFamily(X), G: SphereFamily(X))
+    -> Path(SphereFamily(X), mul(sphereFamilyGroup(X, h), F, G), pointedSphereMap(X,
+        concat(pointedSphereRead(X, F), refl(X), pointedSphereRead(X, G)))) {
+    refl
+}
+
+pub def sphereFamilyIso.{u}(X: Type.{u}, h: IsGroupoid(X))
+    -> GroupIso(SphereFamily(X), HomotopyCenter(X), sphereFamilyGroup(X, h), centerGroup(X, h)) {
+    let G = universeSquareGroup(X, h)
+    composeIso[SphereFamily(X), UniverseSquares(X), HomotopyCenter(X)](sphereFamilyGroup(X, h), G, centerGroup(X, h),
+        pullGroupIso(pointedSphereEquiv.{u + 1}[Type.{u}](X), G), universeCenterIso(X, h))
+}
+
+// Pullback is the degree power in the group of families itself.
+pub opaque sphereFamilyPower.{u}(X: Type.{u}, h: IsGroupoid(X), F: SphereFamily(X),
+    g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereFamily(X), pullSphereFamily(X, F, g), intPower(sphereFamilyGroup(X, h), F, sphereMapDegree(fst(g)))) {
+    let G = sphereFamilyGroup(X, h)
+    let H = centerGroup(X, h)
+    let e = sphereFamilyIso(X, h)
+    let n = sphereMapDegree(fst(g))
+    let p = homIntPower[SphereFamily(X), HomotopyCenter(X)](G, H, fst(e), F, n)
+    isoInjective[SphereFamily(X), HomotopyCenter(X), G, H](e, pullSphereFamily(X, F, g), intPower(G, F, n),
+        concat(sphereFamilyPull(X, h, F, g), fst(sphereFamilies(X))(intPower(G, F, n)), sym(p)))
+}
+
+pub def sphereFamilyPullHom.{u}(X: Type.{u}, h: IsGroupoid(X), g: PointedMap(Sphere, pole, Sphere, pole))
+    -> GroupHom(SphereFamily(X), SphereFamily(X), sphereFamilyGroup(X, h), sphereFamilyGroup(X, h)) {
+    let G = sphereFamilyGroup(X, h)
+    let k = intTimesHom(sphereFamilyAbelian(X, h), sphereMapDegree(fst(g)))
+    let c = fn (F: SphereFamily(X)) => sphereFamilyPower(X, h, F, g);
+    (fn F => pullSphereFamily(X, F, g), transport(path i =>
+        Preserves(SphereFamily(X), SphereFamily(X), G, G, fn F => c(F, ~i)), snd(k)))
+}
+
+pub def circleBundleGroup : Group(CircleBundle) { sphereFamilyGroup(Circle, circleGroupoid) }
+
+pub opaque circleBundleAdd(F: CircleBundle, G: CircleBundle)
+    -> Path(Int, circleBundleClass(mul(circleBundleGroup, F, G)), addInt(circleBundleClass(F), circleBundleClass(G))) {
+    let e = pullGroupIso(pointedSphereEquiv(Circle), circleUniverseGroup)
+    let d = composeIso[CircleBundle, UniverseSquares(Circle), Int](circleBundleGroup, circleUniverseGroup, integerGroup,
+        e, circleUniversePi2Iso)
+    snd(fst(d))(F, G)
+}
+
+// The inverse keeps the explicit representatives obtained by pulling
+// the Hopf family back along degree maps.
+pub def circleBundleIso : GroupIso(CircleBundle, Int, circleBundleGroup, integerGroup) {
+    groupIsoOfEquiv[CircleBundle, Int](circleBundleGroup, integerGroup, circleBundles, circleBundleAdd)
+}

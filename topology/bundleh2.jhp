@@ -1,0 +1,136 @@
+import "../algebra/group.jhp" { AbelianGroup, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, homUnit }
+import "../algebra/hom.jhp" { GroupIso, composeIso, isoEquiv, isoInjective, reverseIso }
+import "../algebra/intgroup.jhp" { integerAbelian, integerGroup }
+import "../algebra/intpower.jhp" { homIntPower, intOne, intPower }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, concat3, pathToEquiv, sym }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhp" { IsGroupoid, pathEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "circle.jhp" { Circle }
+import "circlebundle.jhp" { CircleBundle, circleBundle, circleBundleClass, circleBundleSections, hopfBundle, hopfBundleClass }
+import "circlecenter.jhp" { circleGroupoid }
+import "familygroup.jhp" { circleBundleGroup, circleBundleIso, sphereFamilyGroup, sphereFamilyIso, sphereFamilyPower }
+import "k2.jhp" { K2, k2Base }
+import "k2group.jhp" { k2Pi2Iso, k2Read }
+import "pointed.jhp" { PointedMap }
+import "pointedaction.jhp" { composePointed, pointedPullByDegree }
+import "sphere.jhp" { Sphere, pole }
+import "spherefamily.jhp" { SphereFamily, pullSphereFamily }
+import "sphereh2.jhp" { SphereH2, sphereH2Beta, sphereH2Group, sphereH2Iso, sphereH2Read, sphereH2Rep }
+import "spheremaps.jhp" { sphereMapDegree }
+import "universecenter.jhp" { HomotopyCenter, centerAbelian, centerGroup }
+
+// Precompose the actual pointed map, retaining the path at the pole.
+pub def pullPointedH2[A: Type](D: AbelianGroup(A), f: SphereH2(D), g: PointedMap(Sphere, pole, Sphere, pole))
+    -> SphereH2(D) {
+    composePointed.{0, 0, 3}[Sphere, Sphere, K2(A, D)](pole, pole, k2Base(D), g, f)
+}
+
+pub opaque pointedH2Power[A: Type](D: AbelianGroup(A), f: SphereH2(D), g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereH2(D), pullPointedH2(D, f, g), intPower(sphereH2Group(D), f, sphereMapDegree(fst(g)))) {
+    let G = sphereH2Group(D)
+    let H = fst(D)
+    let e = sphereH2Iso(D)
+    let n = sphereMapDegree(fst(g))
+    let a = pointedPullByDegree.{3, 0}[K2(A, D), A](k2Base(D), H, k2Read(D), snd(fst(k2Pi2Iso(D))), f, g)
+    let b = homIntPower[SphereH2(D), A](G, H, fst(e), f, n)
+    isoInjective[SphereH2(D), A, G, H](e, pullPointedH2(D, f, g), intPower(G, f, n),
+        concat(a, sphereH2Read(D, intPower(G, f, n)), sym(b)))
+}
+
+// Both group structures use the same pasting on the sphere. The
+// coefficient group for a general groupoid fiber is its center.
+pub def sphereFamilyH2(X: Type, h: IsGroupoid(X))
+    -> GroupIso(SphereFamily(X), SphereH2(centerAbelian(X, h)), sphereFamilyGroup(X, h),
+        sphereH2Group(centerAbelian(X, h))) {
+    let D = centerAbelian(X, h)
+    let K = sphereH2Group(D)
+    let H = centerGroup(X, h)
+    composeIso[SphereFamily(X), HomotopyCenter(X), SphereH2(D)](sphereFamilyGroup(X, h), H, K,
+        sphereFamilyIso(X, h), reverseIso[SphereH2(D), HomotopyCenter(X)](K, H, sphereH2Iso(D)))
+}
+
+// Any additive characteristic class commutes with pointed pullback
+// because both sides are multiplication by the same degree.
+pub opaque characteristicPull[X: Type, A: Type](h: IsGroupoid(X), D: AbelianGroup(A),
+    k: GroupHom(SphereFamily(X), SphereH2(D), sphereFamilyGroup(X, h), sphereH2Group(D)),
+    F: SphereFamily(X), g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereH2(D), fst(k)(pullSphereFamily(X, F, g)), pullPointedH2(D, fst(k)(F), g)) {
+    let G = sphereFamilyGroup(X, h)
+    let H = sphereH2Group(D)
+    let n = sphereMapDegree(fst(g))
+    concat3(path i => fst(k)(sphereFamilyPower(X, h, F, g, i)), intPower(H, fst(k)(F), n),
+        homIntPower[SphereFamily(X), SphereH2(D)](G, H, k, F, n),
+        pullPointedH2(D, fst(k)(F), g), sym(pointedH2Power(D, fst(k)(F), g)))
+}
+
+// For the circle, choose the orientation in which the Hopf family
+// has class one. This fixes the sign of the integral comparison.
+pub def circleBundleH2 : GroupIso(CircleBundle, SphereH2(integerAbelian), circleBundleGroup,
+    sphereH2Group(integerAbelian)) {
+    let H = sphereH2Group(integerAbelian)
+    composeIso[CircleBundle, Int, SphereH2(integerAbelian)](circleBundleGroup, integerGroup, H, circleBundleIso,
+        reverseIso[SphereH2(integerAbelian), Int](H, integerGroup, sphereH2Iso(integerAbelian)))
+}
+
+pub def bundleClass(F: CircleBundle) -> SphereH2(integerAbelian) {
+    sphereH2Rep(integerAbelian, circleBundleClass(F))
+}
+
+pub theorem bundleClassHopf : Path(SphereH2(integerAbelian), bundleClass(hopfBundle), sphereH2Rep(integerAbelian, intOne)) {
+    path i => sphereH2Rep(integerAbelian, hopfBundleClass(i))
+}
+
+pub theorem bundleClassPull(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereH2(integerAbelian), bundleClass(pullSphereFamily(Circle, F, g)),
+        pullPointedH2(integerAbelian, bundleClass(F), g)) {
+    characteristicPull[Circle, Int](circleGroupoid, integerAbelian, fst(circleBundleH2), F, g)
+}
+
+pub theorem bundleClassAdd(F: CircleBundle, G: CircleBundle)
+    -> Path(SphereH2(integerAbelian), bundleClass(mul(circleBundleGroup, F, G)),
+        mul(sphereH2Group(integerAbelian), bundleClass(F), bundleClass(G))) {
+    snd(fst(circleBundleH2))(F, G)
+}
+
+pub def integralBundle(c: SphereH2(integerAbelian)) -> CircleBundle {
+    circleBundle(sphereH2Read(integerAbelian, c))
+}
+
+pub theorem integralBundleClass(c: SphereH2(integerAbelian)) -> Path(SphereH2(integerAbelian), bundleClass(integralBundle(c)), c) {
+    snd(snd(snd(circleBundleH2)))(c)
+}
+
+pub theorem recoverCircleBundle(F: CircleBundle) -> Path(CircleBundle, integralBundle(bundleClass(F)), F) {
+    fst(snd(snd(circleBundleH2)))(F)
+}
+
+// Vanishing of the integral class is precisely the obstruction to
+// a section. Keep the choice of a point in the circle as a factor.
+pub def bundleClassZero(F: CircleBundle)
+    -> Equiv(Path(SphereH2(integerAbelian), bundleClass(F), unit(sphereH2Group(integerAbelian))),
+        Path(Int, circleBundleClass(F), intZero)) {
+    let D = integerAbelian
+    let U = SphereH2(D)
+    let H = sphereH2Group(D)
+    let x = bundleClass(F)
+    let y = unit(H)
+    let e = sphereH2Iso(D)
+    let R = isoEquiv[U, Int, H, integerGroup](e)
+    let p = sphereH2Beta(D, circleBundleClass(F))
+    let q = homUnit[U, Int](H, integerGroup, fst(e))
+    let L = path i => Path(Int, p(i), q(i))
+    composeEquiv[Path(U, x, y), L(i0), L(i1)](pathEquiv(R, x, y), pathToEquiv(L))
+}
+
+pub def bundleClassSections(F: CircleBundle) -> Equiv((x: Sphere) -> fst(F)(x),
+    Prod(Circle, Path(SphereH2(integerAbelian), bundleClass(F), unit(sphereH2Group(integerAbelian))))) {
+    let U = Path(Int, circleBundleClass(F), intZero)
+    let V = Path(SphereH2(integerAbelian), bundleClass(F), unit(sphereH2Group(integerAbelian)))
+    let e = reverseEquiv[V, U](bundleClassZero(F))
+    composeEquiv[(x: Sphere) -> fst(F)(x), Prod(Circle, U), Prod(Circle, V)](circleBundleSections(F),
+        fiberwiseSigma.{0, 0, 3}[Circle](fn x => U, fn x => V, fn x => e))
+}

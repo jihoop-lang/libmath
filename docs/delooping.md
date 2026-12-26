@@ -134,6 +134,58 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## Circle bundles and integral classes
+
+[Marked circle bundles over the sphere](universe.md#circle-bundles-on-the-sphere)
+form an abelian group. To add two bundles, [paste their squares of
+types](../topology/familygroup.jhp) along the marked boundary. Exchanging
+the axes proves commutativity. The resulting group is [isomorphic to
+H²(S², ℤ)](../topology/bundleh2.jhp), with the Hopf family representing
+the positive generator.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem integral : GroupIso(CircleBundle, SphereH2(integerAbelian), circleBundleGroup, sphereH2Group(integerAbelian)) {
+    circleBundleH2
+}
+
+theorem generator : Path(SphereH2(integerAbelian), bundleClass(hopfBundle), sphereH2Rep(integerAbelian, intOne)) {
+    bundleClassHopf
+}
+
+theorem realize(c: SphereH2(integerAbelian)) -> Path(SphereH2(integerAbelian), bundleClass(integralBundle(c)), c) {
+    integralBundleClass(c)
+}
+```
+
+The inverse `integralBundle` pulls the Hopf family back along a sphere
+map of the required degree. `bundleClassSections` identifies the section
+space with the circle times the proposition that the cohomology class
+vanishes. [Reflecting the sphere](../topology/bundleinverse.jhp) and
+reflecting the marking give the same inverse bundle.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem natural(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole))
+    -> Path(SphereH2(integerAbelian), bundleClass(pullSphereFamily(Circle, F, g)),
+        pullPointedH2(integerAbelian, bundleClass(F), g)) {
+    bundleClassPull(F, g)
+}
+
+theorem flip(F: CircleBundle)
+    -> Path(CircleBundle, pullSphereFamily(Circle, F, (reflectSphere, refl)), changeSphereMark(ua(circleReflection), F)) {
+    bundleReflections(F)
+}
+```
+
+For a small groupoid X, `sphereFamilyH2(X, h)` gives the same comparison
+with coefficients in the [homotopy center](universe.md) of X.
+`characteristicPull` proves naturality of every additive class on these
+marked families. Both sides of the comparison are multiplication by the
+degree of the pointed map.
+
 ## Second cohomology of the torus
 
 For a pointed map T² → Y, the [torus eliminator](../topology/torusuniversal.jhp)

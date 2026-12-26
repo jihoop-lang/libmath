@@ -306,6 +306,10 @@ theorem obstruct(s: (z: Sphere) -> Hopf(z)) -> Empty {
 }
 ```
 
+Pasting marked bundles gives an abelian group. The [integral cohomology
+comparison](delooping.md#circle-bundles-and-integral-classes) sends
+the Hopf bundle to the positive generator of H²(S², ℤ).
+
 ## Changing the marking
 
 [Changing the pole identification](../topology/familychange.jhp) transports
