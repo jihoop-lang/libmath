@@ -292,6 +292,48 @@ of S². [CheckFundamental.agda](../tests/CheckFundamental.agda) checks
 the group construction, induced maps, products and the sphere argument
 independently.
 
+## Higher homotopy groups
+
+In [higher.jhp](../topology/higher.jhp), `PiN(A, a, n)` takes the set
+truncation of the space of n-fold loops. At zero it gives the components
+of A, at one `Pi1(A, a)` and at two `Pi2(A, a)`. The index for
+`homotopyGroup(A, a, n)` starts at πₙ₊₁. For πₙ₊₂, `higherAbelian(A, a, n)`
+supplies commutativity for the very same product.
+
+```jihoop check
+import "@libmath/algebra/group.jhp" { mul }
+import "@libmath/data/nat.jhp" { Nat, suc }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/topology/circle.jhp" { Circle, base }
+import "@libmath/topology/higher.jhp" *
+import "@libmath/topology/pi1.jhp" { loopsSet }
+
+theorem commute(A: Type, a: A, n: Nat, x: PiN(A, a, suc(suc(n))), y: PiN(A, a, suc(suc(n))))
+    -> Path(PiN(A, a, suc(suc(n))), mul(homotopyGroup(A, a, suc(n)), x, y),
+        mul(homotopyGroup(A, a, suc(n)), y, x)) {
+    snd(higherAbelian(A, a, n))(x, y)
+}
+
+theorem higherCircle(n: Nat) -> IsContr(PiN(Circle, base, suc(suc(n)))) {
+    higherContractible(Circle, base, loopsSet, n)
+}
+```
+
+The **Eckmann–Hilton** proof works on double loops before truncation,
+at any universe level. Concatenating a varying row of one square with a
+varying row of another gives a square in the loop space. The unit laws
+straighten its four edges. The two orders of composition then deform to
+the same diagonal. Applying this construction after n iterations gives
+commutativity in every dimension from two on.
+
+A function `f` induces `piNMap(f, a, n)` on πₙ, with base point `f(a)`
+in the target. At positive dimensions use `piNHom(f, a, n)` on πₙ₊₁.
+`piNId` and `piNCompose` compare entire homomorphisms. For example,
+`pi2Beta` computes the action on a square by applying `f` at each point.
+When the loop space is a set, `higherContractible` contracts all groups
+from π₂ on. The [public client](../tests/higher.jhp) applies this to the
+circle, torus and figure eight.
+
 ## The second homotopy group of the sphere
 
 The next group detects the generating square. In

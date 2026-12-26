@@ -279,6 +279,48 @@ theorem allClasses(t: Pi1(Sphere, pole))
 [CheckFundamental.agda](../../tests/CheckFundamental.agda)는 군의 구성, 유도 사상,
 곱과 구면에 관한 논증을 독립적으로 검사합니다.
 
+## 고차 호모토피군
+
+[higher.jhp](../../topology/higher.jhp)의 `PiN(A, a, n)`은 루프 공간을 n번
+취한 뒤 집합으로 절단합니다. 0차에서는 A의 연결 성분을, 1차에서는
+`Pi1(A, a)`를, 2차에서는 `Pi2(A, a)`를 얻습니다. `homotopyGroup(A, a, n)`은
+πₙ₊₁의 군 구조를 줍니다. πₙ₊₂에서는 `higherAbelian(A, a, n)`이 같은 곱에
+대해 교환 법칙도 증명합니다.
+
+```jihoop check
+import "@libmath/algebra/group.jhp" { mul }
+import "@libmath/data/nat.jhp" { Nat, suc }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/topology/circle.jhp" { Circle, base }
+import "@libmath/topology/higher.jhp" *
+import "@libmath/topology/pi1.jhp" { loopsSet }
+
+theorem commute(A: Type, a: A, n: Nat, x: PiN(A, a, suc(suc(n))), y: PiN(A, a, suc(suc(n))))
+    -> Path(PiN(A, a, suc(suc(n))), mul(homotopyGroup(A, a, suc(n)), x, y),
+        mul(homotopyGroup(A, a, suc(n)), y, x)) {
+    snd(higherAbelian(A, a, n))(x, y)
+}
+
+theorem higherCircle(n: Nat) -> IsContr(PiN(Circle, base, suc(suc(n)))) {
+    higherContractible(Circle, base, loopsSet, n)
+}
+```
+
+**에크만–힐튼** 증명은 임의의 우주 단계에서 절단하기 전의 이중 루프에
+적용됩니다. 두 정사각형에서 각각 한 행을 골라 이어 붙이고, 두 행의
+위치를 독립적으로 바꾸면 루프 공간 안에 정사각형이 생깁니다. 항등원
+법칙으로 네 변을 정리하면 두 순서로 합성한 경로를 같은 대각선으로
+변형할 수 있습니다. 루프 공간을 n번 취한 뒤 이 구성을 적용하면 2차
+이상의 모든 차원에서 교환 법칙을 얻습니다.
+
+함수 `f`는 πₙ 사이에 `piNMap(f, a, n)`을 유도합니다. 공역의 기점은
+`f(a)`입니다. 양의 차원에서는 πₙ₊₁ 사이의 군 준동형 `piNHom(f, a, n)`을
+쓸 수 있습니다. `piNId`와 `piNCompose`는 준동형 전체를 비교합니다.
+예를 들어 `pi2Beta`는 정사각형 각 점에 `f`를 적용해 유도 사상을 계산합니다.
+루프 공간이 집합이면 `higherContractible`로 π₂ 이상의 모든 군을 수축할 수
+있습니다. [사용 예제](../../tests/higher.jhp)는 이를 원, 토러스, 8자 공간에
+적용합니다.
+
 ## 구면의 이차 호모토피군
 
 다음 차원의 군에서는 생성 정사각형을 검출할 수 있습니다.

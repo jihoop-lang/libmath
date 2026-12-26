@@ -1,0 +1,222 @@
+import "../algebra/group.jhp" { AbelianGroup, Group, mul }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, idHom }
+import "../algebra/operation.jhp" { Commutative }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/sets.jhp" { IsSet, propSet }
+import "../foundations/settrunc.jhp" {
+    SetTrunc, inc0, inc0Onto, setTruncMap, setTruncMapCompose, setTruncMapId, setTruncProp, truncIsSet
+}
+import "../foundations/surjection.jhp" { byPairs }
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass, mapLoop, pi1Compose, pi1Hom, pi1Id }
+import "loopgroup.jhp" { concatRefl, reflConcat }
+
+pub def DoubleLoop.{u}(A: Type.{u}, a: A) -> Type.{u} {
+    Path(Path(A, a, a), refl(a), refl(a))
+}
+
+// Slide the bottom and right edges of a square onto its diagonal.
+theorem toDiagonal.{u}[X: Type.{u}, x: X](p: Path(X, x, x), q: Path(X, x, x),
+    s: PathP(path i => Path(X, p(i), p(i)), q, q))
+    -> Path(Path(X, x, x), concat(p, x, q), path i => s(i, i)) {
+    path t => path i => hcomp(X, s(i, i & t), j => {
+        i = i0 => x
+        i = i1 => q(t | j)
+        t = i1 => s(i, i)
+    })
+}
+
+// Concatenate the two varying rows. Their four edges become p and q
+// by the unit laws, which coincide on the constant loop. Transposition
+// exchanges the two orders and preserves the diagonal.
+pub theorem eckmannHilton.{u}[A: Type.{u}, a: A](p: DoubleLoop(A, a), q: DoubleLoop(A, a))
+    -> Path(DoubleLoop(A, a), concat(p, refl(a), q), concat(q, refl(a), p)) {
+    let L = Path(A, a, a)
+    let s = path i => path j => hcomp(L, concat(p(i), a, q(j)), t => {
+        i = i0 => reflConcat(q(j), t)
+        i = i1 => reflConcat(q(j), t)
+        j = i0 => concatRefl(p(i), t)
+        j = i1 => concatRefl(p(i), t)
+    })
+    let forward = toDiagonal[L, refl(a)](p, q, s)
+    let reverse = toDiagonal[L, refl(a)](q, p, path i => path j => s(j, i))
+    concat(forward, concat(q, refl(a), p), sym(reverse))
+}
+
+// The second homotopy group is the fundamental group of the based loop
+// space. Its elements are classes of squares with a fixed boundary.
+pub def Pi2(A: Type, a: A) -> Type { Pi1(Path(A, a, a), refl(a)) }
+
+pub def squareClass(A: Type, a: A, p: DoubleLoop(A, a)) -> Pi2(A, a) {
+    loopClass(Path(A, a, a), refl(a), p)
+}
+
+pub def secondGroup(A: Type, a: A) -> Group(Pi2(A, a)) {
+    fundamentalGroup(Path(A, a, a), refl(a))
+}
+
+pub opaque secondCommute(A: Type, a: A) -> Commutative(Pi2(A, a), mul(secondGroup(A, a))) {
+    let D = DoubleLoop(A, a)
+    let op = mul(secondGroup(A, a))
+    byPairs[D, Pi2(A, a)](inc0(D), inc0Onto(D),
+        fn p => fn q => Path(Pi2(A, a), op(p, q), op(q, p)),
+        fn p => fn q => truncIsSet(D, op(p, q), op(q, p)),
+        fn p => fn q => path i => inc0(D, eckmannHilton[A, a](p, q, i)))
+}
+
+pub def secondAbelian(A: Type, a: A) -> AbelianGroup(Pi2(A, a)) {
+    (secondGroup(A, a), secondCommute(A, a))
+}
+
+// Take the loops of the input before recurring. For a variable n,
+// taking n+1 loops is definitionally taking n loops of the loop space.
+def tower(n: Nat) -> (A: Type) -> (a: A) -> Sigma(X: Type, X) {
+    match n {
+        zero => fn A => fn a => (A, a)
+        suc(_) with (ih) => fn A => fn a => ih(Path(A, a, a), refl(a))
+    }
+}
+
+pub def iteratedLoops(A: Type, a: A, n: Nat) -> Sigma(X: Type, X) { tower(n, A, a) }
+pub def PiN(A: Type, a: A, n: Nat) -> Type { SetTrunc(fst(iteratedLoops(A, a, n))) }
+
+def positive(n: Nat) -> (A: Type) -> (a: A) -> Group(PiN(A, a, suc(n))) {
+    match n {
+        zero => fundamentalGroup
+        suc(_) with (ih) => fn A => fn a => ih(Path(A, a, a), refl(a))
+    }
+}
+
+pub def homotopyGroup(A: Type, a: A, n: Nat) -> Group(PiN(A, a, suc(n))) { positive(n, A, a) }
+
+opaque commute(n: Nat) -> (A: Type) -> (a: A)
+    -> Commutative(PiN(A, a, suc(suc(n))), mul(homotopyGroup(A, a, suc(n)))) {
+    match n {
+        zero => secondCommute
+        suc(_) with (ih) => fn A => fn a => ih(Path(A, a, a), refl(a))
+    }
+}
+
+pub def higherAbelian(A: Type, a: A, n: Nat) -> AbelianGroup(PiN(A, a, suc(suc(n)))) {
+    (homotopyGroup(A, a, suc(n)), commute(n, A, a))
+}
+
+pub opaque secondContractible(A: Type, a: A, s: IsSet(Path(A, a, a))) -> IsContr(Pi2(A, a)) {
+    let D = DoubleLoop(A, a)
+    let e = refl(refl(a))
+    let P = fn (x: Pi2(A, a)) => Path(Pi2(A, a), inc0(D, e), x);
+    (inc0(D, e), setTruncProp[D](P, truncIsSet(D, inc0(D, e)),
+        fn p => path i => inc0(D, s(refl(a), refl(a), e, p, i))))
+}
+
+// Once the loop space is a set, its own paths are propositions. This
+// applies at each subsequent stage of the loop-space tower.
+opaque vanish(n: Nat) -> (A: Type) -> (a: A) -> IsSet(Path(A, a, a))
+    -> IsContr(PiN(A, a, suc(suc(n)))) {
+    match n {
+        zero => secondContractible
+        suc(_) with (ih) => fn A => fn a => fn s =>
+            ih(Path(A, a, a), refl(a), propSet[DoubleLoop(A, a)](s(refl(a), refl(a))))
+    }
+}
+
+pub theorem higherContractible(A: Type, a: A, s: IsSet(Path(A, a, a)), n: Nat)
+    -> IsContr(PiN(A, a, suc(suc(n)))) {
+    vanish(n, A, a, s)
+}
+
+def induced(n: Nat) -> (A: Type) -> (B: Type) -> (f: A -> B) -> (a: A)
+    -> GroupHom(PiN(A, a, suc(n)), PiN(B, f(a), suc(n)), homotopyGroup(A, a, n), homotopyGroup(B, f(a), n)) {
+    match n {
+        zero => fn A => fn B => fn f => fn a => pi1Hom[A, B](f, a)
+        suc(_) with (ih) => fn A => fn B => fn f => fn a =>
+            ih(Path(A, a, a), Path(B, f(a), f(a)), mapLoop(f, a), refl(a))
+    }
+}
+
+pub def piNHom[A: Type, B: Type](f: A -> B, a: A, n: Nat)
+    -> GroupHom(PiN(A, a, suc(n)), PiN(B, f(a), suc(n)), homotopyGroup(A, a, n), homotopyGroup(B, f(a), n)) {
+    induced(n, A, B, f, a)
+}
+
+pub opaque piNId(n: Nat) -> (A: Type) -> (a: A)
+    -> Path(GroupHom(PiN(A, a, suc(n)), PiN(A, a, suc(n)), homotopyGroup(A, a, n), homotopyGroup(A, a, n)),
+        piNHom[A, A](fn x => x, a, n), idHom(homotopyGroup(A, a, n))) {
+    match n {
+        zero => pi1Id
+        suc(_) with (ih) => fn A => fn a => ih(Path(A, a, a), refl(a))
+    }
+}
+
+pub opaque piNCompose(n: Nat) -> (A: Type) -> (B: Type) -> (C: Type)
+    -> (f: A -> B) -> (g: B -> C) -> (a: A)
+    -> Path(GroupHom(PiN(A, a, suc(n)), PiN(C, g(f(a)), suc(n)),
+            homotopyGroup(A, a, n), homotopyGroup(C, g(f(a)), n)),
+        piNHom[A, C](fn x => g(f(x)), a, n),
+        composeHom[PiN(A, a, suc(n)), PiN(B, f(a), suc(n)), PiN(C, g(f(a)), suc(n))](
+            homotopyGroup(A, a, n), homotopyGroup(B, f(a), n), homotopyGroup(C, g(f(a)), n),
+            piNHom(f, a, n), piNHom(g, f(a), n))) {
+    match n {
+        zero => fn A => fn B => fn C => fn f => fn g => fn a => pi1Compose[A, B, C](f, g, a)
+        suc(_) with (ih) => fn A => fn B => fn C => fn f => fn g => fn a =>
+            ih(Path(A, a, a), Path(B, f(a), f(a)), Path(C, g(f(a)), g(f(a))),
+                mapLoop(f, a), mapLoop(g, f(a)), refl(a))
+    }
+}
+
+// Include the zero-dimensional map on components. Its successor case
+// is the underlying function of the induced group homomorphism.
+pub def piNMap[A: Type, B: Type](f: A -> B, a: A, n: Nat)
+    -> PiN(A, a, n) -> PiN(B, f(a), n) {
+    match n {
+        zero => setTruncMap(f)
+        suc(k) with (_) => fst(piNHom(f, a, k))
+    }
+}
+
+pub opaque piNMapId(A: Type, a: A, n: Nat)
+    -> Path(PiN(A, a, n) -> PiN(A, a, n), piNMap[A, A](fn x => x, a, n), fn x => x) {
+    match n {
+        zero => setTruncMapId(A)
+        suc(k) with (_) => path i => fst(piNId(k, A, a, i))
+    }
+}
+
+pub opaque piNMapCompose[A: Type, B: Type, C: Type](f: A -> B, g: B -> C, a: A, n: Nat)
+    -> Path(PiN(A, a, n) -> PiN(C, g(f(a)), n), piNMap[A, C](fn x => g(f(x)), a, n),
+        fn z => piNMap(g, f(a), n, piNMap(f, a, n, z))) {
+    match n {
+        zero => setTruncMapCompose(f, g)
+        suc(k) with (_) => path i => fst(piNCompose(k, A, B, C, f, g, a, i))
+    }
+}
+
+// Functoriality on loop spaces supplies identities and composition,
+// including the structure proofs in both homomorphisms.
+pub def pi2Hom[A: Type, B: Type](f: A -> B, a: A)
+    -> GroupHom(Pi2(A, a), Pi2(B, f(a)), secondGroup(A, a), secondGroup(B, f(a))) {
+    piNHom(f, a, suc(zero))
+}
+
+pub def pi2Map[A: Type, B: Type](f: A -> B, a: A) -> Pi2(A, a) -> Pi2(B, f(a)) {
+    fst(pi2Hom(f, a))
+}
+
+pub theorem pi2Beta[A: Type, B: Type](f: A -> B, a: A, p: DoubleLoop(A, a))
+    -> Path(Pi2(B, f(a)), pi2Map(f, a, squareClass(A, a, p)),
+        squareClass(B, f(a), path i => path j => f(p(i, j)))) { refl }
+
+pub theorem pi2Id(A: Type, a: A)
+    -> Path(GroupHom(Pi2(A, a), Pi2(A, a), secondGroup(A, a), secondGroup(A, a)),
+        pi2Hom[A, A](fn x => x, a), idHom(secondGroup(A, a))) {
+    piNId(suc(zero), A, a)
+}
+
+pub theorem pi2Compose[A: Type, B: Type, C: Type](f: A -> B, g: B -> C, a: A)
+    -> Path(GroupHom(Pi2(A, a), Pi2(C, g(f(a))), secondGroup(A, a), secondGroup(C, g(f(a)))),
+        pi2Hom[A, C](fn x => g(f(x)), a),
+        composeHom[Pi2(A, a), Pi2(B, f(a)), Pi2(C, g(f(a)))](secondGroup(A, a),
+            secondGroup(B, f(a)), secondGroup(C, g(f(a))), pi2Hom(f, a), pi2Hom(g, f(a)))) {
+    piNCompose(suc(zero), A, B, C, f, g, a)
+}
