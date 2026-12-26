@@ -1,0 +1,55 @@
+import "contractible.jhp" { IsContr, contrProp }
+import "cubical.jhp" { equiv }
+import "equivalence.jhp" { BiInv, biInjective, reverseEquiv }
+import "proposition.jhp" { IsProp }
+import "reindex.jhp" { equivFiberContr, isBiInvProp }
+import "sets.jhp" { propSet, subtypePath }
+import "surjection.jhp" { FiberOf }
+
+// A contraction makes every pair of points equal and all path
+// spaces propositions. Thus two contractions agree as dependent pairs.
+pub opaque isContrProp.{u}(X: Type.{u}) -> IsProp(IsContr(X)) {
+    let P = fn (x: X) => (z: X) -> Path(X, x, z)
+    fn c => fn d => {
+        let s = propSet[X](contrProp[X](c))
+        subtypePath.{u, u}[X](P, fn x => fn p => fn q => path i => fn z => s(x, z, p(z), q(z), i), c, d, snd(c)(fst(d)))
+    }
+}
+
+pub def contrAlong.{u, v}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), c: IsContr(Y)) -> IsContr(X) {
+    let x = fst(snd(snd(e)))(fst(c));
+    (x, fn z => biInjective(fst(e), snd(e), x, z, contrProp[Y](c, fst(e)(x), fst(e)(z))))
+}
+
+// A chosen center in every fiber gives the inverse. Project its
+// contraction to obtain the other inverse law.
+pub def biInvFromFibers.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y,
+    c: (y: Y) -> IsContr(FiberOf(X, Y, f, y))) -> BiInv(X, Y, f) {
+    let g = fn (y: Y) => fst(fst(c(y)));
+    ((g, fn x => path i => fst(snd(c(f(x)))((x, refl), i))), (g, fn y => snd(fst(c(y)))))
+}
+
+pub def fiberCriterion.{u, v}[X: Type.{u}, Y: Type.{v}](f: X -> Y)
+    -> Equiv(BiInv(X, Y, f), (y: Y) -> IsContr(FiberOf(X, Y, f, y))) {
+    let U = BiInv(X, Y, f)
+    let V = (y: Y) -> IsContr(FiberOf(X, Y, f, y))
+    let read = fn (h: U) => equivFiberContr[X, Y]((f, h))
+    let put = biInvFromFibers[X, Y](f)
+    equiv[U, V](read, put, fn h => isBiInvProp[X, Y](f, put(read(h)), h),
+        fn c => path i => fn y => isContrProp(FiberOf(X, Y, f, y), read(put(c), y), c(y), i))
+}
+
+// For a connected codomain it suffices to compute one fiber, even
+// when the concrete model T lives in a different universe.
+pub opaque connectedFiberCriterion.{u, v, w}[X: Type.{u}, Y: Type.{v}, T: Type.{w}](f: X -> Y, y: Y,
+    c: (P: Y -> Type.{max(u, v)}) -> ((z: Y) -> IsProp(P(z))) -> P(y) -> (z: Y) -> P(z),
+    e: Equiv(FiberOf(X, Y, f, y), T)) -> Equiv(BiInv(X, Y, f), IsContr(T)) {
+    let U = BiInv(X, Y, f)
+    let F = FiberOf(X, Y, f)
+    let r = reverseEquiv[F(y), T](e)
+    let get = fn (h: U) => contrAlong(r, equivFiberContr[X, Y]((f, h), y))
+    let put = fn (d: IsContr(T)) => biInvFromFibers[X, Y](f, c(fn z => IsContr(F(z)), fn z => isContrProp(F(z)),
+        contrAlong(e, d)))
+    equiv[U, IsContr(T)](get, put, fn h => isBiInvProp[X, Y](f, put(get(h)), h),
+        fn d => isContrProp(T, get(put(d)), d))
+}

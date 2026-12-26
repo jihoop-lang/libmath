@@ -92,6 +92,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 [구면](delooping.md#구면의-2차-코호몰로지)과 [토러스의 2차 코호몰로지](delooping.md#토러스의-2차-코호몰로지)는 `@libmath/secondcohomology.jhp`로 계산합니다.
 [현수의 2차 코호몰로지](delooping.md#현수의-2차-코호몰로지)는 `@libmath/suspension.jhp`로 계산합니다.
 [우주 안의 루프와 이중 덮개](universe.md)에는 `@libmath/universe.jhp`를 쓰세요.
+[덮개와 틀 토서](coverings.md)에는 `@libmath/coverings.jhp`를 쓰세요.
 `@libmath/hit.jhp`, `@libmath/families.jhp`, `@libmath/inductive.jhp`는 예제를
 귀납적 정의의 종류별로 묶습니다.
 

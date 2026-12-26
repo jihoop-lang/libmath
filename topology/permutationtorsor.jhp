@@ -1,0 +1,66 @@
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { idEquiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/fibers.jhp" { contrAlong }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/totalspace.jhp" { outgoingPathsContr }
+import "../foundations/truncation.jhp" { truncMap }
+import "../foundations/typecomponent.jhp" { TypeComponent, typeBase, typeComponentPaths, typeComponentSet }
+import "../foundations/univalence.jhp" { equivExt, univalence }
+import "setuniverse.jhp" { equivalencesIntoSet, permutationGroup }
+import "torsor.jhp" { K1, kBase, kFrame, makeTorsor }
+import "torsorcriterion.jhp" { torsorCriterion }
+
+// A frame of X is an equivalence from the reference type A. A
+// permutation of A acts on frames by precomposition.
+opaque frameOrbit[A: Type, X: Type](e: Equiv(A, X))
+    -> BiInv(Equiv(A, A), Equiv(A, X), fn p => composeEquiv(p, e)) {
+    let back = fn (f: Equiv(A, X)) => composeEquiv(f, reverseEquiv(e))
+    let read = fn (p: Equiv(A, A)) => composeEquiv(p, e);
+    ((back, fn p => equivExt(back(read(p)), p, fn a => inverseLeft(fst(e), snd(e), fst(p)(a)))),
+     (back, fn f => equivExt(read(back(f)), f, fn a => snd(snd(snd(e)))(fst(f)(a)))))
+}
+
+pub def frameTorsor(A: Type, s: IsSet(A), X: TypeComponent(A))
+    -> K1(Equiv(A, A), permutationGroup(A, s)) {
+    let B = fst(X)
+    let G = permutationGroup(A, s)
+    let E = Equiv(A, B)
+    let m = fn (p: Equiv(A, A)) => fn (e: E) => composeEquiv(p, e)
+    let t = truncMap[Equiv(B, A), E](fn p => reverseEquiv(p), snd(X))
+    makeTorsor(G, E, equivalencesIntoSet(A, B, typeComponentSet(A, s, X)), m,
+        (t, (fn e => equivExt(m(idEquiv(A), e), e, fn a => refl),
+        (fn p => fn q => fn e => equivExt(m(composeEquiv(p, q), e), m(p, m(q, e)), fn a => refl),
+            fn e => frameOrbit[A, B](e)))))
+}
+
+// A type together with a frame is just a path out of the chosen
+// base type. The total space of all such pairs therefore contracts.
+pub opaque framedTypesContr(A: Type) -> IsContr(Sigma(X: TypeComponent(A), Equiv(A, fst(X)))) {
+    let U = TypeComponent(A)
+    let a = typeBase(A)
+    let P = fn (X: U) => Path(U, a, X)
+    let Q = fn (X: U) => Equiv(A, fst(X))
+    let e = fiberwiseSigma.{1, 1, 0}[U](P, Q, fn X =>
+        composeEquiv[P(X), Path(Type, A, fst(X)), Q(X)](typeComponentPaths(A, a, X), univalence(A, fst(X))))
+    contrAlong(reverseEquiv[Sigma(X: U, P(X)), Sigma(X: U, Q(X))](e), outgoingPathsContr(a))
+}
+
+opaque frameBiInv(A: Type, s: IsSet(A))
+    -> BiInv(TypeComponent(A), K1(Equiv(A, A), permutationGroup(A, s)), frameTorsor(A, s)) {
+    let G = permutationGroup(A, s)
+    let e = torsorCriterion.{1}[TypeComponent(A), Equiv(A, A)](G, frameTorsor(A, s))
+    fst(snd(snd(e)))(framedTypesContr(A))
+}
+
+// The entire component is a delooping of the permutation group.
+pub def permutationDelooping(A: Type, s: IsSet(A))
+    -> Equiv(TypeComponent(A), K1(Equiv(A, A), permutationGroup(A, s))) {
+    (frameTorsor(A, s), frameBiInv(A, s))
+}
+
+pub theorem permutationDeloopingBase(A: Type, s: IsSet(A))
+    -> Path(K1(Equiv(A, A), permutationGroup(A, s)), kBase(permutationGroup(A, s)), frameTorsor(A, s, typeBase(A))) {
+    kFrame(permutationGroup(A, s), frameTorsor(A, s, typeBase(A)), idEquiv(A))
+}
