@@ -273,7 +273,7 @@ $G/\ker f \cong \operatorname{im} f$를 증명합니다. 상에 속한다는 것
 `PrincipalQuotient(integerRing, d)`와 일치합니다. 대표원에 `d`의
 임의의 정수배를 더해도 동치류는 보존됩니다. 법이 0이면 정수와
 동치이고, 1이면 축약 가능하며, 2이면 `Bool`과의 동치가 홀짝을
-계산합니다. 이 잉여류는 [원 사상의 섬유](coverings.md#감김수의-잉여류)를
+계산합니다. 이 잉여류는 [원 사상의 섬유](cyclic.md#감김수의-잉여류)를
 표시하는 데에도 쓰입니다.
 
 ```jihoop check
@@ -287,6 +287,13 @@ theorem shift(d: Int, x: Int, k: Int)
 theorem zeroModulus(x: Int) -> Path(Int, fst(intModZero)(intMod(intZero, x)), x) { refl }
 theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x)) { refl }
 ```
+
+덧셈군 `intModGroup(d)`는 몫환 `intModRing(d)`에서 얻습니다.
+임의의 가환환에서 `b`가 `a`를 나눈다는 증명을 주면 몫을 고르지 않고도
+`A/(a)`에서 `A/(b)`로 가는 [환 준동형](../../algebra/principalquotient.jhp)을
+얻습니다. 정수에서는 이 사상이 [reduceMod](../../algebra/intreduction.jhp)이며,
+각 번호에서의 계산은 [순환 덮개 사이의 사상](cyclic.md#순환-덮개-사이의-사상)에
+나오는 사영과 같습니다.
 
 ## 2를 법으로 하는 정수
 

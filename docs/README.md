@@ -18,6 +18,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 - [Loops in the universe](universe.md) computes permutations and classifies double covers.
 - [Coverings and frame torsors](coverings.md) classifies covers by monodromy
   and computes sections, components and fundamental groups.
+- [Cyclic covers of the circle](cyclic.md) relates signed degree to
+  deck groups, divisibility and lifts.
 - [Higher inductive types](hit.md) covers cells, induction, winding numbers,
   and the equivalence between a torus and a pair of circles.
 - [Mutual and indexed families](families.md) covers simultaneous induction,

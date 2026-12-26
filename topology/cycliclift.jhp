@@ -1,0 +1,103 @@
+import "../algebra/intmod.jhp" { intMod }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/reindex.jhp" { fiberwisePi, postcomposeEquiv, precomposeEquiv }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { inc }
+import "circle.jhp" { Circle, base }
+import "circlelift.jhp" { LiftDegree }
+import "circlemaps.jhp" { circleDegreeMap, windingAt, windingAtBase }
+import "cycliccover.jhp" { CyclicCover, cyclicFibers }
+import "cyclicmaps.jhp" { CyclicMap, cyclicMapExt, cyclicOffset, cyclicProjectionMap }
+import "fibercosets.jhp" { turnsAt, windingTurnsAt }
+import "loopgroup.jhp" { concatRefl }
+import "overmaps.jhp" { composeMapsOver, fiberMaps, mapOverAt }
+import "powerlift.jhp" { PowerLift, factorPower }
+import "winding.jhp" { Loops }
+
+// Change the source and target coordinates of the actual fiber map.
+// This comparison uses the full homotopy of a lift at every point.
+pub def powerLiftMaps(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, k: Path(Int, n, intZero) -> Empty)
+    -> Equiv(PowerLift(m, n), CyclicMap(m, n)) {
+    let f = circleDegreeMap(m)
+    let g = circleDegreeMap(n)
+    let F = FiberOf(Circle, Circle, f)
+    let G = FiberOf(Circle, Circle, g)
+    let A = CyclicCover(m)
+    let B = CyclicCover(n)
+    let P = fn (t: Circle) => F(t) -> G(t)
+    let Q = fn (t: Circle) => A(t) -> B(t)
+    let e = fn (t: Circle) => composeEquiv[P(t), A(t) -> G(t), Q(t)](
+        precomposeEquiv[A(t), F(t)](cyclicFibers(m, h, t), G(t)),
+        postcomposeEquiv[G(t), B(t)](reverseEquiv[B(t), G(t)](cyclicFibers(n, k, t)), A(t)))
+    composeEquiv[PowerLift(m, n), (t: Circle) -> P(t), CyclicMap(m, n)](
+        fiberMaps[Circle, Circle, Circle](f, g), fiberwisePi[Circle](P, Q, e))
+}
+
+pub opaque powerLiftMapsAt(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, k: Path(Int, n, intZero) -> Empty,
+    u: PowerLift(m, n), t: Circle, x: CyclicCover(m, t))
+    -> Path(FiberOf(Circle, Circle, circleDegreeMap(n), t),
+        fst(cyclicFibers(n, k, t))(fst(powerLiftMaps(m, n, h, k))(u, t, x)),
+        fst(fiberMaps[Circle, Circle, Circle](circleDegreeMap(m), circleDegreeMap(n)))(u, t, fst(cyclicFibers(m, h, t))(x))) {
+    let a = fst(fiberMaps[Circle, Circle, Circle](circleDegreeMap(m), circleDegreeMap(n)))
+    snd(snd(snd(cyclicFibers(n, k, t))))(a(u, t, fst(cyclicFibers(m, h, t))(x)))
+}
+
+opaque zeroTurn : Path(Loops, turnsAt(base, intZero), refl(base)) {
+    let e = windingAt(base)
+    biInjective[Loops, Int](fst(e), snd(e), turnsAt(base, intZero), refl(base),
+        concat(windingTurnsAt(base, intZero), fst(e)(refl(base)), sym(windingAtBase(refl(base)))))
+}
+
+pub opaque powerLiftOffset(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, k: Path(Int, n, intZero) -> Empty,
+    u: PowerLift(m, n))
+    -> Path(FiberOf(Circle, Circle, circleDegreeMap(n), base),
+        fst(cyclicFibers(n, k, base))(cyclicOffset(m, n, fst(powerLiftMaps(m, n, h, k))(u))),
+        mapOverAt[Circle, Circle, Circle](circleDegreeMap(m), circleDegreeMap(n), u, base)) {
+    let f = circleDegreeMap(m)
+    let g = circleDegreeMap(n)
+    let a = fst(fiberMaps[Circle, Circle, Circle](f, g))(u, base)
+    let b = mapOverAt[Circle, Circle, Circle](f, g, u, base)
+    concat3(powerLiftMapsAt(m, n, h, k, u, base, intMod(m, intZero)), a((base, refl)),
+        path i => a((base, zeroTurn(i))), b, path i => (fst(b), concatRefl(snd(b), i)))
+}
+
+// The standard factor sends each residue modulo m to its reduction
+// modulo n, including when one of the signed degrees is negative.
+pub opaque factorPowerReduction(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, k: Path(Int, n, intZero) -> Empty,
+    q: LiftDegree(m, n))
+    -> Path(CyclicMap(m, n), fst(powerLiftMaps(m, n, h, k))(factorPower(m, n, fst(q), snd(q))),
+        cyclicProjectionMap(m, n, inc(LiftDegree(m, n), q))) {
+    let u = factorPower(m, n, fst(q), snd(q))
+    let a = fst(powerLiftMaps(m, n, h, k))(u)
+    let b = cyclicProjectionMap(m, n, inc(LiftDegree(m, n), q))
+    let e = cyclicFibers(n, k, base)
+    cyclicMapExt(m, n, a, b, biInjective(fst(e), snd(e), cyclicOffset(m, n, a), cyclicOffset(m, n, b),
+        concat(powerLiftOffset(m, n, h, k, u), fst(e)(cyclicOffset(m, n, b)), path i => (base, zeroTurn(~i)))))
+}
+
+// Passing to cyclic coordinates preserves composition of actual lifts.
+pub opaque powerLiftMapsCompose(m: Int, n: Int, r: Int, h: Path(Int, m, intZero) -> Empty,
+    k: Path(Int, n, intZero) -> Empty, l: Path(Int, r, intZero) -> Empty, u: PowerLift(m, n), v: PowerLift(n, r))
+    -> Path(CyclicMap(m, r),
+        fst(powerLiftMaps(m, r, h, l))(composeMapsOver[Circle, Circle, Circle, Circle](
+            circleDegreeMap(m), circleDegreeMap(n), circleDegreeMap(r), u, v)),
+        fn t => fn x => fst(powerLiftMaps(n, r, k, l))(v, t, fst(powerLiftMaps(m, n, h, k))(u, t, x))) {
+    let f = circleDegreeMap(m)
+    let g = circleDegreeMap(n)
+    let j = circleDegreeMap(r)
+    let w = composeMapsOver[Circle, Circle, Circle, Circle](f, g, j, u, v)
+    let a = fst(powerLiftMaps(m, n, h, k))(u)
+    let b = fst(powerLiftMaps(n, r, k, l))(v)
+    let c = fst(powerLiftMaps(m, r, h, l))(w)
+    let x = cyclicOffset(m, n, a)
+    let y = b(base, x)
+    let d = fst(fiberMaps[Circle, Circle, Circle](g, j))(v, base)
+    let e = cyclicFibers(r, l, base)
+    let p = concat3(powerLiftOffset(m, r, h, l, w), d(fst(cyclicFibers(n, k, base))(x)),
+        path i => d(powerLiftOffset(m, n, h, k, u, ~i)), fst(e)(y), sym(powerLiftMapsAt(n, r, k, l, v, base, x)))
+    cyclicMapExt(m, r, c, fn t => fn z => b(t, a(t, z)),
+        biInjective(fst(e), snd(e), cyclicOffset(m, r, c), y, p))
+}

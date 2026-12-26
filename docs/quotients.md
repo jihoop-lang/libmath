@@ -288,7 +288,7 @@ by computation with `PrincipalQuotient(integerRing, d)`. Shifting a
 representative by any signed multiple of `d` preserves its class.
 At modulus zero the quotient is equivalent to the integers, at one
 it is contractible, and at two its comparison with `Bool` computes
-parity. The same classes [label the fibers of a circle map](coverings.md#winding-cosets).
+parity. The same classes [label the fibers of a circle map](cyclic.md#winding-cosets).
 
 ```jihoop check
 import "@libmath/circlecovers.jhp" *
@@ -301,6 +301,13 @@ theorem shift(d: Int, x: Int, k: Int)
 theorem zeroModulus(x: Int) -> Path(Int, fst(intModZero)(intMod(intZero, x)), x) { refl }
 theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x)) { refl }
 ```
+
+The additive group `intModGroup(d)` comes from the quotient ring
+`intModRing(d)`. For any commutative ring, proving that `b` divides `a`
+gives a [ring homomorphism](../algebra/principalquotient.jhp) from
+`A/(a)` to `A/(b)` without choosing a quotient. Over the integers this
+is [reduceMod](../algebra/intreduction.jhp). Its computation on labels
+is the projection in [maps between cyclic covers](cyclic.md#maps-between-cyclic-covers).
 
 ## Integers modulo two
 

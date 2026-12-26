@@ -1,0 +1,186 @@
+import "../algebra/group.jhp" { leftTranslation, mul, mulAssoc, mulUnit, unitMul }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup, intModOnto, intModSet }
+import "../algebra/intpower.jhp" { intOne }
+import "../algebra/intreduction.jhp" {
+    IntDivides, intDividesProp, intDividesRefl, intDividesTrans, intModDivides, intModPeriods,
+    reduceMod, reduceModHom, reduceModOnto
+}
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, pathToEquiv, sym, transportMap }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/product.jhp" { Prod, prodContrRight }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/sets.jhp" { arrowSet, subtypePath }
+import "../foundations/surjection.jhp" { Surjective, bySurjection, composeSurjective, sectionOnto, surjectiveProp }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "circle.jhp" { Circle, base, coverBeta, loop }
+import "connected.jhp" { circleConnected, connectedPropAt }
+import "cycliccover.jhp" { CyclicCover, circleFamilyMap, cyclicFollow, cyclicSet, residueRotation }
+import "winding.jhp" { Loops, encodeDecode, turns, winding }
+
+pub opaque cyclicShift(n: Int, p: Loops, r: IntMod(n))
+    -> Path(IntMod(n), transport(path i => CyclicCover(n, p(i)), r),
+        mul(intModGroup(n), r, intMod(n, winding(p)))) {
+    let s = fn (x: IntMod(n)) => transport(path i => CyclicCover(n, p(i)), x)
+    let t = fn (x: IntMod(n)) => mul(intModGroup(n), x, intMod(n, winding(p)))
+    bySurjection(intMod(n), intModOnto(n), fn x => Path(IntMod(n), s(x), t(x)),
+        fn x => intModSet(n, s(x), t(x)), cyclicFollow(n, p), r)
+}
+
+// A loop fixes any chosen sheet exactly when its winding is divisible by n.
+pub def cyclicPeriod(n: Int, p: Loops, r: IntMod(n))
+    -> Equiv(Path(IntMod(n), transport(path i => CyclicCover(n, p(i)), r), r), IntDivides(n, winding(p))) {
+    let P = path i => Path(IntMod(n), cyclicShift(n, p, r, i), r)
+    composeEquiv[P(i0), P(i1), IntDivides(n, winding(p))](pathToEquiv(P), intModPeriods(n, r, winding(p)))
+}
+
+pub opaque cyclicTurns(n: Int, z: Int, r: IntMod(n))
+    -> Path(IntMod(n), transport(path i => CyclicCover(n, turns(z, i)), r), mul(intModGroup(n), r, intMod(n, z))) {
+    concat(cyclicShift(n, turns(z), r), mul(intModGroup(n), r, intMod(n, z)),
+        path i => mul(intModGroup(n), r, intMod(n, encodeDecode(z, i))))
+}
+
+pub def CyclicMap(m: Int, n: Int) -> Type { (t: Circle) -> CyclicCover(m, t) -> CyclicCover(n, t) }
+
+pub def cyclicOffset(m: Int, n: Int, u: CyclicMap(m, n)) -> IntMod(n) { u(base, intMod(m, intZero)) }
+
+// Naturality along z turns determines the map on all integer labels
+// from its value at the zero label.
+pub opaque cyclicValue(m: Int, n: Int, u: CyclicMap(m, n), z: Int)
+    -> Path(IntMod(n), u(base, intMod(m, z)), mul(intModGroup(n), cyclicOffset(m, n, u), intMod(n, z))) {
+    let x = intMod(m, intZero)
+    let r = cyclicOffset(m, n, u)
+    let p = turns(z)
+    let q = concat(cyclicTurns(m, z, x), intMod(m, z), unitMul(intModGroup(m), intMod(m, z)))
+    let a = transportMap[Circle](CyclicCover(m), CyclicCover(n), u, base, base, p, x)
+    concat3(path i => u(base, q(~i)), transport(path i => CyclicCover(n, p(i)), r), sym(a),
+        mul(intModGroup(n), r, intMod(n, z)), cyclicTurns(n, z, r))
+}
+
+pub def cyclicDivides(m: Int, n: Int, u: CyclicMap(m, n)) -> IntDivides(n, m) {
+    let r = cyclicOffset(m, n, u)
+    let z = fst(snd(snd(intModDivides(m, m))))(intDividesRefl(m))
+    let q = concat(sym(cyclicValue(m, n, u, m)), r, path i => u(base, z(i)))
+    fst(intModPeriods(n, r, m))(q)
+}
+
+// Reduction modulo a divisor commutes with a single turn because it
+// is additive and takes the residue of one to the residue of one.
+opaque reduceStep(m: Int, n: Int, h: IntDivides(n, m), x: IntMod(m))
+    -> Path(IntMod(n), transport(path i => CyclicCover(n, loop(i)), reduceMod(m, n, h, x)),
+        reduceMod(m, n, h, transport(path i => CyclicCover(m, loop(i)), x))) {
+    let r = reduceMod(m, n, h)
+    let u = residueRotation(m)
+    concat3(coverBeta(residueRotation(n), r(x)), r(fst(u)(x)), sym(snd(reduceModHom(m, n, h))(x, intMod(m, intOne))),
+        r(transport(path i => CyclicCover(m, loop(i)), x)), path i => r(coverBeta(u, x, ~i)))
+}
+
+pub def cyclicProjectionMap(m: Int, n: Int, h: IntDivides(n, m)) -> CyclicMap(m, n) {
+    circleFamilyMap(CyclicCover(m), CyclicCover(n), reduceMod(m, n, h), reduceStep(m, n, h))
+}
+
+opaque translateStep(n: Int, r: IntMod(n), x: IntMod(n))
+    -> Path(IntMod(n), transport(path i => CyclicCover(n, loop(i)), mul(intModGroup(n), r, x)),
+        mul(intModGroup(n), r, transport(path i => CyclicCover(n, loop(i)), x))) {
+    let G = intModGroup(n)
+    let u = residueRotation(n)
+    concat3(coverBeta(u, mul(G, r, x)), mul(G, r, fst(u)(x)), mulAssoc(G, r, x, intMod(n, intOne)),
+        mul(G, r, transport(path i => CyclicCover(n, loop(i)), x)), path i => mul(G, r, coverBeta(u, x, ~i)))
+}
+
+pub def cyclicTranslation(n: Int, r: IntMod(n)) -> CyclicMap(n, n) {
+    circleFamilyMap(CyclicCover(n), CyclicCover(n), mul(intModGroup(n), r), translateStep(n, r))
+}
+
+pub def cyclicMap(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n)) -> CyclicMap(m, n) {
+    fn t => fn x => cyclicTranslation(n, r, t, cyclicProjectionMap(m, n, h, t, x))
+}
+
+pub opaque cyclicMapExt(m: Int, n: Int, u: CyclicMap(m, n), v: CyclicMap(m, n),
+    p: Path(IntMod(n), cyclicOffset(m, n, u), cyclicOffset(m, n, v)))
+    -> Path(CyclicMap(m, n), u, v) {
+    let F = CyclicCover(m)
+    let G = CyclicCover(n)
+    let P = fn (t: Circle) => Path(F(t) -> G(t), u(t), v(t))
+    let start = bySurjection(intMod(m), intModOnto(m), fn x => Path(IntMod(n), u(base, x), v(base, x)),
+        fn x => intModSet(n, u(base, x), v(base, x)), fn z =>
+            concat3(cyclicValue(m, n, u, z), mul(intModGroup(n), cyclicOffset(m, n, v), intMod(n, z)),
+                path i => mul(intModGroup(n), p(i), intMod(n, z)), v(base, intMod(m, z)), sym(cyclicValue(m, n, v, z))))
+    let q = connectedPropAt[Circle](base, circleConnected, P, fn t => arrowSet[F(t), G(t)](cyclicSet(n, t), u(t), v(t)),
+        base, path i => fn x => start(x, i))
+    path i => fn t => q(t, i)
+}
+
+// The first coordinate determines the whole map. The other coordinate
+// records the necessary and sufficient condition on the two periods.
+pub def cyclicMaps(m: Int, n: Int) -> Equiv(CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))) {
+    let K = CyclicMap(m, n)
+    let Q = Prod(IntMod(n), IntDivides(n, m))
+    let read: K -> Q = fn u => (cyclicOffset(m, n, u), cyclicDivides(m, n, u))
+    let build = fn (q: Q) => cyclicMap(m, n, snd(q), fst(q))
+    equiv[K, Q](read, build,
+        fn u => cyclicMapExt(m, n, build(read(u)), u, mulUnit(intModGroup(n), cyclicOffset(m, n, u))),
+        fn q => subtypePath[IntMod(n)](fn r => IntDivides(n, m), fn r => intDividesProp(n, m),
+            read(build(q)), q, mulUnit(intModGroup(n), fst(q))))
+}
+
+pub def cyclicMapsWhen(m: Int, n: Int, h: IntDivides(n, m)) -> Equiv(CyclicMap(m, n), IntMod(n)) {
+    let Q = Prod(IntMod(n), IntDivides(n, m))
+    composeEquiv[CyclicMap(m, n), Q, IntMod(n)](cyclicMaps(m, n),
+        prodContrRight(IntMod(n), IntDivides(n, m), (h, intDividesProp(n, m, h))))
+}
+
+pub def cyclicMapExists(m: Int, n: Int) -> Equiv(Trunc(CyclicMap(m, n)), IntDivides(n, m)) {
+    let K = CyclicMap(m, n)
+    propEquiv[Trunc(K), IntDivides(n, m)](truncIsProp(K), intDividesProp(n, m),
+        truncRec[K, IntDivides(n, m)](cyclicDivides(m, n), intDividesProp(n, m)),
+        fn h => inc(K, cyclicProjectionMap(m, n, h)))
+}
+
+pub theorem cyclicMapFormula(m: Int, n: Int, u: CyclicMap(m, n), x: IntMod(m))
+    -> Path(IntMod(n), u(base, x), mul(intModGroup(n), cyclicOffset(m, n, u), reduceMod(m, n, cyclicDivides(m, n, u), x))) {
+    let p = snd(fst(snd(cyclicMaps(m, n))))(u)
+    path i => p(~i, base, x)
+}
+
+pub opaque cyclicMapOnto(m: Int, n: Int, u: CyclicMap(m, n), t: Circle)
+    -> Surjective(CyclicCover(m, t), CyclicCover(n, t), u(t)) {
+    let q = fst(cyclicMaps(m, n))(u)
+    let e = leftTranslation(intModGroup(n), fst(q))
+    let w = snd(fst(snd(cyclicMaps(m, n))))(u)
+    let s = sectionOnto[IntMod(n), IntMod(n)](fst(e), fst(snd(snd(e))), snd(snd(snd(e))))
+    let p = composeSurjective[IntMod(m), IntMod(n), IntMod(n)](reduceMod(m, n, snd(q)), fst(e),
+        reduceModOnto(m, n, snd(q)), s)
+    let F = CyclicCover(m)
+    let G = CyclicCover(n)
+    connectedPropAt[Circle](base, circleConnected, fn z => Surjective(F(z), G(z), u(z)),
+        fn z => surjectiveProp[F(z), G(z)](u(z)), base,
+        transport(path i => Surjective(IntMod(m), IntMod(n), w(i, base)), p), t)
+}
+
+pub theorem cyclicProjectionId(m: Int) -> Path(CyclicMap(m, m),
+    cyclicProjectionMap(m, m, intDividesRefl(m)), fn t => fn x => x) {
+    cyclicMapExt(m, m, cyclicProjectionMap(m, m, intDividesRefl(m)), fn t => fn x => x, refl)
+}
+
+pub theorem cyclicProjectionCompose(m: Int, n: Int, k: Int, p: IntDivides(n, m), q: IntDivides(k, n))
+    -> Path(CyclicMap(m, k), fn t => fn x => cyclicProjectionMap(n, k, q, t, cyclicProjectionMap(m, n, p, t, x)),
+        cyclicProjectionMap(m, k, intDividesTrans(k, n, m, q, p))) {
+    cyclicMapExt(m, k, fn t => fn x => cyclicProjectionMap(n, k, q, t, cyclicProjectionMap(m, n, p, t, x)),
+        cyclicProjectionMap(m, k, intDividesTrans(k, n, m, q, p)), refl)
+}
+
+// From m to n to k the first offset must itself be reduced modulo k.
+pub opaque cyclicMapCompose(m: Int, n: Int, k: Int, p: IntDivides(n, m), q: IntDivides(k, n),
+    r: IntMod(n), s: IntMod(k))
+    -> Path(CyclicMap(m, k), fn t => fn x => cyclicMap(n, k, q, s, t, cyclicMap(m, n, p, r, t, x)),
+        cyclicMap(m, k, intDividesTrans(k, n, m, q, p), mul(intModGroup(k), s, reduceMod(n, k, q, r)))) {
+    let G = intModGroup(k)
+    let H = intModGroup(n)
+    let w = fn (a: IntMod(n)) => mul(G, s, reduceMod(n, k, q, a))
+    let u = cyclicMap(m, n, p, r)
+    let v = cyclicMap(n, k, q, s)
+    let l = cyclicMap(m, k, intDividesTrans(k, n, m, q, p), w(r))
+    cyclicMapExt(m, k, fn t => fn x => v(t, u(t, x)), l,
+        concat(path i => w(mulUnit(H, r, i)), cyclicOffset(m, k, l), sym(mulUnit(G, w(r)))))
+}
