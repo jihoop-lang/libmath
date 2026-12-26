@@ -1,0 +1,65 @@
+import "../algebra/group.jhp" { Group, mul, rightTranslation }
+import "../algebra/grouphom.jhp" { GroupHom }
+import "../algebra/hom.jhp" { GroupIso, makeGroupIso, reverseIso }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, uaBeta }
+import "../foundations/effective.jhp" { setPathSet }
+import "higher.jhp" { higherLoopsContr, iteratedLoops }
+import "loopgroup.jhp" { loopGroup }
+import "presentation.jhp" { GroupComplex, complexRec, complexSetInd, groupLoop }
+import "presentationcover.jhp" { complexCover, complexCoverSet, rightTranslationMul }
+import "torsor.jhp" {
+    K1, KLoops, kBase, kFrameBeta, kFrameEta, kLoop, kPathExt, kPaths, kRead, torsorSet
+}
+
+// The loop space is a set already, so we can use the actual loops
+// with concatenation as the fundamental group.
+pub def kGroup[A: Type](G: Group(A)) -> Group(KLoops(G)) {
+    loopGroup.{1}(K1(A, G), kBase(G), kPaths(G, kBase(G), kBase(G)))
+}
+
+pub theorem kLoopAction[A: Type](G: Group(A), x: A, y: A)
+    -> Path(A, transport(path i => torsorSet(G, kLoop(G, y, i)), x), mul(G, x, y)) {
+    uaBeta(rightTranslation(G, y), x)
+}
+
+pub opaque kMul[A: Type](G: Group(A), x: A, y: A)
+    -> Path(KLoops(G), kLoop(G, mul(G, x, y)), concat(kLoop(G, x), kBase(G), kLoop(G, y))) {
+    let b = kBase(G)
+    kPathExt(G, b, b, kLoop(G, mul(G, x, y)), concat(kLoop(G, x), b, kLoop(G, y)),
+        rightTranslationMul(G, x, y))
+}
+
+pub def kGenerators[A: Type](G: Group(A)) -> GroupHom(A, KLoops(G), G, kGroup(G)) {
+    (kLoop(G), kMul(G))
+}
+
+pub def kPi1Iso[A: Type](G: Group(A)) -> GroupIso(KLoops(G), A, kGroup(G), G) {
+    let b = kBase(G)
+    reverseIso[A, KLoops(G)](G, kGroup(G),
+        makeGroupIso[A, KLoops(G)](G, kGroup(G), kGenerators(G), kRead(G, b),
+            kFrameBeta(G, b), kFrameEta(G, b)))
+}
+
+pub theorem kHigher[A: Type](G: Group(A), n: Nat)
+    -> IsContr(fst(iteratedLoops(K1(A, G), kBase(G), suc(suc(n))))) {
+    higherLoopsContr.{1}(K1(A, G), kBase(G), kPaths(G, kBase(G), kBase(G)), n)
+}
+
+// The presentation complex maps to the torsors, sending each generator
+// to its translation. The underlying family is the regular cover.
+pub def classifyComplex[A: Type](G: Group(A)) -> GroupComplex(A, G) -> K1(A, G) {
+    complexRec.{1}[A, K1(A, G)](G, kBase(G), kLoop(G), kMul(G))
+}
+
+pub theorem classifyGenerator[A: Type](G: Group(A), x: A)
+    -> Path(KLoops(G), path i => classifyComplex(G, groupLoop(A, G, x, i)), kLoop(G, x)) { refl }
+
+pub opaque classifiedCover[A: Type](G: Group(A), t: GroupComplex(A, G))
+    -> Path(Type, torsorSet(G, classifyComplex(G, t)), complexCover(G, t)) {
+    let F = fn (z: GroupComplex(A, G)) => torsorSet(G, classifyComplex(G, z))
+    let P = fn (z: GroupComplex(A, G)) => Path(Type, F(z), complexCover(G, z))
+    complexSetInd.{1}[A](G, P, fn z => setPathSet(F(z), complexCover(G, z), complexCoverSet(G, z)),
+        refl, fn x => path i => refl(F(groupLoop(A, G, x, i))), t)
+}

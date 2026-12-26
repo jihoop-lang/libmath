@@ -397,7 +397,7 @@ The left edge stays at the base point. Sliding the top down proves
 `complexNatural` identifies its effect on the generator classes.
 
 ```jihoop check
-import "@libmath/topology.jhp" *
+import "@libmath/classifying.jhp" *
 
 theorem realize(A: Type, G: Group(A)) -> GroupIso(Pi1(GroupComplex(A, G), groupPoint(A, G)), A,
     fundamentalGroup(GroupComplex(A, G), groupPoint(A, G)), G) {
@@ -424,6 +424,48 @@ the decoder along each generator. At the point this proves π₁ ≅ G.
 `complexGroupBeta` computes transport on generators. The construction
 retains the squares, so the computation of π₁ makes no claim about
 higher homotopy groups.
+
+## The classifying space of a group
+
+The [torsor construction](../topology/torsor.jhp) gives the
+Eilenberg–Mac Lane space **K(G, 1)**. A G-torsor is a set X with a
+left action. X is merely inhabited and the orbit map g ↦ g · x is an
+equivalence for every x. This means choosing any point identifies X
+with G. The regular left action on G itself gives the base point.
+See also [delooping by torsors](https://link.springer.com/article/10.1007/s40062-023-00330-5).
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+theorem loops(A: Type, G: Group(A)) -> GroupIso(KLoops(G), A, kGroup(G), G) {
+    kPi1Iso(G)
+}
+
+theorem higher(A: Type, G: Group(A), n: Nat)
+    -> IsContr(fst(iteratedLoops(K1(A, G), kBase(G), suc(suc(n))))) {
+    kHigher(G, n)
+}
+
+theorem opposite : Path(Int, kRead(integerGroup, kBase(integerGroup),
+    sym(kLoop(integerGroup, Above(suc(zero))))), Below(zero)) { refl }
+```
+
+`kFrame(G, T, x)` is the path from the regular torsor to T determined
+by x. Transporting the unit along this path recovers x. The converse
+follows by [path induction](hit.md#a-common-argument-for-covers) from
+right translation by the unit. Thus `kFiber` identifies paths to T
+with elements of T, and `pointedTorsorsContr` contracts the total space
+of torsors with a chosen point. Mere inhabitation suffices to extend a
+proof of a proposition from the regular torsor to every torsor by
+`kConnected`.
+
+The type `K1(A, G)` lives in `Type1` as it quantifies over small sets.
+Its path spaces are sets by `kPaths`. Consequently the [loop group](../topology/delooping.jhp)
+already gives π₁, and `kHigher` contracts all iterated loop spaces from
+dimension two on, even before truncation. This works for nonabelian
+groups too. Finally, `classifyComplex` sends the presentation complex
+into K(G, 1). Pulling the underlying sets back along this map recovers
+the regular cover at every point by `classifiedCover`.
 
 ## Rings and fields
 

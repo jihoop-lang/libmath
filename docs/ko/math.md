@@ -84,6 +84,8 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 `@libmath/commutative.jhp`에는 환 준동형, 가군, 분할 제곱 영 확장, 아이디얼,
 몫환과 국소화가 들어 있습니다. `@libmath/geometry.jhp`에서도 이 모듈을
 불러옵니다. 기본군과 그 계산에는 `@libmath/topology.jhp`를 쓰세요.
+[표시 복합체와 군의 토서](algebra.md#군의-분류-공간)에는
+`@libmath/classifying.jhp`를 쓰세요.
 `@libmath/hit.jhp`, `@libmath/families.jhp`, `@libmath/inductive.jhp`는 예제를
 귀납적 정의의 종류별로 묶습니다.
 

@@ -382,7 +382,7 @@ xy입니다. 왼쪽 변은 기점에 머뭅니다. 윗변을 아래로 밀면 `g
 `complexNatural`로 생성 루프의 동치류에 미치는 작용을 확인합니다.
 
 ```jihoop check
-import "@libmath/topology.jhp" *
+import "@libmath/classifying.jhp" *
 
 theorem realize(A: Type, G: Group(A)) -> GroupIso(Pi1(GroupComplex(A, G), groupPoint(A, G)), A,
     fundamentalGroup(GroupComplex(A, G), groupPoint(A, G)), G) {
@@ -407,6 +407,47 @@ theorem rightAction : Path(Word, transport(path i =>
 π₁ ≅ G를 얻습니다. `complexGroupPath`는 이에 대응하는 군 사이의 경로이고,
 `complexGroupBeta`는 생성자에서의 운반을 계산합니다. 정사각형을 그대로
 남겨 두었으므로 이 기본군 계산으로 고차 호모토피군까지 결정되지는 않습니다.
+
+## 군의 분류 공간
+
+[토서 구성](../../topology/torsor.jhp)으로 에일렌베르크–매클레인 공간
+**K(G, 1)**을 얻습니다. G-토서는 군이 왼쪽에서 작용하는 집합 X입니다.
+X에 원소가 존재하고 모든 x에서 궤도 사상 g ↦ g · x가 동치여야 합니다.
+따라서 임의의 점을 선택하면 X를 G와 동일시할 수 있습니다. G가 자신에게
+왼쪽 곱셈으로 작용하는 정규 작용이 기점을 줍니다.
+[토서를 이용한 구성](https://link.springer.com/article/10.1007/s40062-023-00330-5)도
+참고하세요.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+theorem loops(A: Type, G: Group(A)) -> GroupIso(KLoops(G), A, kGroup(G), G) {
+    kPi1Iso(G)
+}
+
+theorem higher(A: Type, G: Group(A), n: Nat)
+    -> IsContr(fst(iteratedLoops(K1(A, G), kBase(G), suc(suc(n))))) {
+    kHigher(G, n)
+}
+
+theorem opposite : Path(Int, kRead(integerGroup, kBase(integerGroup),
+    sym(kLoop(integerGroup, Above(suc(zero))))), Below(zero)) { refl }
+```
+
+`kFrame(G, T, x)`는 x가 결정하는 정규 토서에서 T로의 경로입니다.
+이 경로를 따라 항등원을 운반하면 x를 얻습니다. 역방향은 오른쪽에
+항등원을 곱하는 경우에서 시작해 [경로 귀납법](hit.md#덮개에-공통으로-쓰는-논증)으로
+증명합니다. 따라서 `kFiber`는 T로 가는 경로들을 T의 원소들과 동일시하고
+`pointedTorsorsContr`는 점을 하나 고른 토서들의 전체 공간을 수축합니다.
+`kConnected`로 정규 토서에서 증명한 명제를 모든 토서로 확장할 때에는
+원소의 존재만 알면 됩니다.
+
+`K1(A, G)`는 작은 집합 전체를 다루므로 `Type1`에 속합니다. `kPaths`에
+의해 각 경로 공간은 집합입니다. 따라서 [루프 군](../../topology/delooping.jhp)이
+곧 π₁이고 `kHigher`는 절단하기 전에도 2차 이상의 모든 반복 루프 공간을
+수축합니다. G가 아벨군이 아니어도 성립합니다. 마지막으로 `classifyComplex`는
+표시 복합체를 K(G, 1)로 보냅니다. 이 사상을 따라 바탕 집합을 당기면
+각 점에서 정규 덮개를 얻는다는 사실을 `classifiedCover`로 증명합니다.
 
 ## 환과 체
 

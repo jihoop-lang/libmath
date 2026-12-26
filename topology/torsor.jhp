@@ -1,0 +1,177 @@
+import "../algebra/group.jhp" { Group, groupSet, mul, mulAssoc, mulUnit, rightTranslation, unit, unitMul }
+import "../algebra/grouppath.jhp" { roundTripMap }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { backwards, concat, equiv, toPathP, ua, uaBeta }
+import "../foundations/effective.jhp" { setsGroupoid }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "../foundations/sets.jhp" {
+    IsSet, SetObject, arrowSet, injectiveSet, isSetProp, propSet, sigmaPathExt, subtypePath, subtypeSet
+}
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/univalence.jhp" { biInvProp, typePathExt }
+import "cover.jhp" { coverTotalContr, decodeEncodeAt }
+
+// A torsor is a merely inhabited set with a left action. For every
+// point x the orbit map g |-> g.x must be an equivalence. The data do
+// not distinguish an origin.
+pub def TorsorLaws[A: Type](G: Group(A), X: Type, m: A -> X -> X) -> Type {
+    Sigma(inhabited: Trunc(X),
+    Sigma(left: (x: X) -> Path(X, m(unit(G), x), x),
+    Sigma(assoc: (g: A) -> (h: A) -> (x: X) -> Path(X, m(mul(G, g, h), x), m(g, m(h, x))),
+        (x: X) -> BiInv(A, X, fn g => m(g, x)))))
+}
+
+opaque lawsProp[A: Type](G: Group(A), X: Type, s: IsSet(X), m: A -> X -> X)
+    -> IsProp(TorsorLaws(G, X, m)) {
+    fn p => fn q => path i => (truncIsProp(X, fst(p), fst(q), i),
+        (fn x => s(m(unit(G), x), x, fst(snd(p))(x), fst(snd(q))(x), i),
+        (fn g => fn h => fn x => s(m(mul(G, g, h), x), m(g, m(h, x)),
+            fst(snd(snd(p)))(g, h, x), fst(snd(snd(q)))(g, h, x), i),
+         fn x => biInvProp[A, X]((fn g => m(g, x), snd(snd(snd(p)))(x)),
+            snd(snd(snd(p)))(x), snd(snd(snd(q)))(x), i))))
+}
+
+def Actions[A: Type](G: Group(A), X: SetObject.{0}) -> Type {
+    Sigma(m: A -> fst(X) -> fst(X), TorsorLaws(G, fst(X), m))
+}
+
+opaque actionsSet[A: Type](G: Group(A), X: SetObject.{0}) -> IsSet(Actions(G, X)) {
+    subtypeSet[A -> fst(X) -> fst(X)](TorsorLaws(G, fst(X)), lawsProp(G, fst(X), snd(X)),
+        arrowSet[A, fst(X) -> fst(X)](arrowSet[fst(X), fst(X)](snd(X))))
+}
+
+pub def K1(A: Type, G: Group(A)) -> Type1 {
+    Sigma(X: SetObject.{0}, Actions(G, X))
+}
+
+pub def makeTorsor[A: Type](G: Group(A), X: Type, s: IsSet(X),
+    m: A -> X -> X, h: TorsorLaws(G, X, m)) -> K1(A, G) {
+    ((X, s), (m, h))
+}
+
+pub def kBase[A: Type](G: Group(A)) -> K1(A, G) {
+    makeTorsor(G, A, groupSet(G), mul(G), (inc(A, unit(G)), (unitMul(G),
+        (mulAssoc(G), fn x => snd(rightTranslation(G, x))))))
+}
+
+pub def torsorSet[A: Type](G: Group(A), T: K1(A, G)) -> Type { fst(fst(T)) }
+
+pub def torsorAct[A: Type](G: Group(A), T: K1(A, G)) -> A -> torsorSet(G, T) -> torsorSet(G, T) {
+    fst(snd(T))
+}
+
+pub theorem torsorIsSet[A: Type](G: Group(A), T: K1(A, G)) -> IsSet(torsorSet(G, T)) { snd(fst(T)) }
+
+pub theorem torsorInhabited[A: Type](G: Group(A), T: K1(A, G)) -> Trunc(torsorSet(G, T)) {
+    fst(snd(snd(T)))
+}
+
+pub theorem torsorUnit[A: Type](G: Group(A), T: K1(A, G), x: torsorSet(G, T))
+    -> Path(torsorSet(G, T), torsorAct(G, T, unit(G), x), x) {
+    fst(snd(snd(snd(T))))(x)
+}
+
+pub theorem torsorAssoc[A: Type](G: Group(A), T: K1(A, G), g: A, h: A, x: torsorSet(G, T))
+    -> Path(torsorSet(G, T), torsorAct(G, T, mul(G, g, h), x), torsorAct(G, T, g, torsorAct(G, T, h, x))) {
+    fst(snd(snd(snd(snd(T)))))(g, h, x)
+}
+
+pub def orbitEquiv[A: Type](G: Group(A), T: K1(A, G), x: torsorSet(G, T)) -> Equiv(A, torsorSet(G, T)) {
+    (fn g => torsorAct(G, T, g, x), snd(snd(snd(snd(snd(T)))))(x))
+}
+
+// Forgetting the action is injective on paths since each fixed set
+// carries a set of actions. This is the 1-truncation of the delooping.
+pub opaque kPaths[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G)) -> IsSet(Path(K1(A, G), X, Y)) {
+    injectiveSet[Path(K1(A, G), X, Y), Path(SetObject.{0}, fst(X), fst(Y))](fn p => path i => fst(p(i)),
+        setsGroupoid(fst(X), fst(Y)), fn p => fn q =>
+            sigmaPathExt.{1, 0}[SetObject.{0}](Actions(G), actionsSet(G), X, Y, p, q))
+}
+
+pub opaque kPathExt[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G),
+    p: Path(K1(A, G), X, Y), q: Path(K1(A, G), X, Y),
+    h: Path(Path(Type, torsorSet(G, X), torsorSet(G, Y)),
+        path i => torsorSet(G, p(i)), path i => torsorSet(G, q(i))))
+    -> Path(Path(K1(A, G), X, Y), p, q) {
+    sigmaPathExt.{1, 0}[SetObject.{0}](Actions(G), actionsSet(G), X, Y, p, q,
+        sigmaPathExt.{1, 0}[Type](IsSet, fn Z => propSet[IsSet(Z)](isSetProp(Z)), fst(X), fst(Y),
+            path i => fst(p(i)), path i => fst(q(i)), h))
+}
+
+// Across ua(e), action transport brings the argument back and sends
+// the result forward. The group parameter stays in a constant family.
+opaque actionLine[A: Type, X: Type, Y: Type](m: A -> X -> X, n: A -> Y -> Y, e: Equiv(X, Y),
+    h: (g: A) -> (x: X) -> Path(Y, fst(e)(m(g, x)), n(g, fst(e)(x))))
+    -> PathP(path i => A -> ua(e, i) -> ua(e, i), m, n) {
+    let back = backwards(ua(e))
+    toPathP(path i => A -> ua(e, i) -> ua(e, i), m, n,
+        path i => fn g => fn y => hcomp(Y, h(g, back(y), i), j => {
+            i = i0 => uaBeta(e, m(transp(refl(A), ~j, g), back(y)), ~j)
+            i = i1 => n(g, roundTripMap(e, y, j))
+        }))
+}
+
+pub def torsorPath[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G),
+    e: Equiv(torsorSet(G, X), torsorSet(G, Y)),
+    h: (g: A) -> (x: torsorSet(G, X)) -> Path(torsorSet(G, Y),
+        fst(e)(torsorAct(G, X, g, x)), torsorAct(G, Y, g, fst(e)(x))))
+    -> Path(K1(A, G), X, Y) {
+    let p = subtypePath.{1, 0}[Type](IsSet, isSetProp, fst(X), fst(Y), ua(e))
+    let m = actionLine[A, torsorSet(G, X), torsorSet(G, Y)](torsorAct(G, X), torsorAct(G, Y), e, h)
+    let laws = propLine(path i => TorsorLaws(G, ua(e, i), m(i)), snd(snd(X)), snd(snd(Y)),
+        lawsProp(G, torsorSet(G, Y), torsorIsSet(G, Y), torsorAct(G, Y)))
+    path i => (p(i), (m(i), laws(i)))
+}
+
+// Choosing a point identifies the torsor with the regular action.
+// The carrier remains transparent, so moving an element computes.
+pub def kFrame[A: Type](G: Group(A), T: K1(A, G), x: torsorSet(G, T)) -> Path(K1(A, G), kBase(G), T) {
+    torsorPath(G, kBase(G), T, orbitEquiv(G, T, x), fn g => fn h => torsorAssoc(G, T, g, h, x))
+}
+
+pub def kRead[A: Type](G: Group(A), T: K1(A, G), p: Path(K1(A, G), kBase(G), T)) -> torsorSet(G, T) {
+    transport(path i => torsorSet(G, p(i)), unit(G))
+}
+
+pub theorem kFrameBeta[A: Type](G: Group(A), T: K1(A, G), x: torsorSet(G, T))
+    -> Path(torsorSet(G, T), kRead(G, T, kFrame(G, T, x)), x) {
+    concat(uaBeta(orbitEquiv(G, T, x), unit(G)), x, torsorUnit(G, T, x))
+}
+
+pub def KLoops[A: Type](G: Group(A)) -> Type1 { Path(K1(A, G), kBase(G), kBase(G)) }
+
+pub def kLoop[A: Type](G: Group(A), x: A) -> KLoops(G) { kFrame(G, kBase(G), x) }
+
+pub opaque kUnit[A: Type](G: Group(A)) -> Path(KLoops(G), kLoop(G, unit(G)), refl(kBase(G))) {
+    let b = kBase(G)
+    let e = rightTranslation(G, unit(G))
+    kPathExt(G, b, b, kLoop(G, unit(G)), refl, typePathExt(ua(e), refl(A), fn x =>
+        path i => hcomp(A, mulUnit(G, x, i), j => {
+            i = i0 => uaBeta(e, x, ~j)
+            i = i1 => transp(refl(A), ~j, x)
+        })))
+}
+
+pub opaque kFrameEta[A: Type](G: Group(A), T: K1(A, G), p: Path(K1(A, G), kBase(G), T))
+    -> Path(Path(K1(A, G), kBase(G), T), kFrame(G, T, kRead(G, T, p)), p) {
+    decodeEncodeAt.{1, 0}[K1(A, G)](kBase(G), torsorSet(G), unit(G), kFrame(G), kUnit(G), T, p)
+}
+
+pub def kFiber[A: Type](G: Group(A), T: K1(A, G)) -> Equiv(Path(K1(A, G), kBase(G), T), torsorSet(G, T)) {
+    equiv[Path(K1(A, G), kBase(G), T), torsorSet(G, T)](kRead(G, T), kFrame(G, T),
+        kFrameEta(G, T), kFrameBeta(G, T))
+}
+
+// Elimination into propositions is the connectedness principle for
+// this large type. No resizing or choice of origins is required.
+pub theorem kConnected.{u}[A: Type](G: Group(A), P: K1(A, G) -> Type.{u},
+    s: (T: K1(A, G)) -> IsProp(P(T)), b: P(kBase(G)), T: K1(A, G)) -> P(T) {
+    truncRec.{u}[torsorSet(G, T), P(T)](fn x => transport(path i => P(kFrame(G, T, x, i)), b),
+        s(T), torsorInhabited(G, T))
+}
+
+pub theorem pointedTorsorsContr[A: Type](G: Group(A))
+    -> IsContr(Sigma(T: K1(A, G), torsorSet(G, T))) {
+    coverTotalContr.{1, 0}[K1(A, G)](kBase(G), torsorSet(G), unit(G), kFrame(G), kFrameBeta(G))
+}
