@@ -111,3 +111,40 @@ theorem turn : Path(Bool, fst(fst(action)(loopClass(Circle, base, loop)))(false)
 일치함을 보입니다. 표시를 잊으면 `coverClassForget`으로 표현의
 동시 켤레류를 얻습니다. `coverUniversal`은 표시 없는 덮개의 모든 집합값
 불변량이 이 켤레류를 통해 유일하게 분해됨을 보입니다.
+
+## 단면과 고정되는 이름
+
+단면은 기준 섬유에서 값을 하나 정합니다. 어느 루프를 따라 수송해도
+이 값은 변하지 않습니다. 거꾸로 이런 값을 x까지 연장하려면
+a에서 x로 가는 경로를 따라 수송하면 됩니다. 한 경로를 따라간 뒤
+다른 경로를 거꾸로 따라오면 루프가 되므로 두 수송의 결과는 같습니다.
+[연장 증명](../../topology/fixedsections.jhp)은 이 일치성과 각 섬유가 집합이라는
+사실을 이용해 경로의 단순한 존재만으로 값을 구합니다.
+
+`fixedSections`는 작은 연결 공간 위에서 임의의 우주에 속하는 집합족을
+다룹니다. 더 큰 바탕에서는 `sectionsAlong`에 `ConnectedInto`의 증명을
+넘겨 경로의 존재로부터 결론을 내릴 수 있는 명제의 우주를 지정합니다.
+[토서 제거자](../../topology/ksections.jhp)는 틀의 단순한 존재로부터
+이 증명을 얻습니다.
+
+[표시된 덮개](../../topology/coversections.jhp)에서는 기본군의 모든 원소가
+고정하는 이름들이 고정점입니다. 정방향 사상은 기준점에서 단면을 평가한 뒤
+그 값의 이름을 읽습니다. 역방향 사상은 고정되는 이름으로부터 단면을 만듭니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem evaluate(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    f: (x: X) -> fst(F)(x)) -> Path(A, fst(fst(coverSections(a, c, A, s, F))(f)), transport(snd(F), f(a))) {
+    refl
+}
+
+theorem extend(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s))
+    -> Equiv((x: X) -> fst(coverFromRep(a, c, A, s, k))(x),
+        Sigma(z: A, (g: Pi1(X, a)) -> Path(A, fst(fst(k)(g))(z), z))) {
+    coverFromRepSections(a, c, A, s, k)
+}
+```
+
+예를 들어 [색으로 구분한 덮개](../../tests/coversections.jhp)는 한 바퀴를 돌면
+두 이름이 서로 바뀌므로 단면이 없습니다.

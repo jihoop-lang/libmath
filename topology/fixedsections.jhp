@@ -1,0 +1,61 @@
+import "../foundations/constant.jhp" { commonValue }
+import "../foundations/cubical.jhp" { backTransport, concat, equiv, fromPathP, sym }
+import "../foundations/proposition.jhp" { IsProp, mereElim }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "cover.jhp" { transportAlongConcat }
+
+// The witness may come from paths or from a smaller type of frames.
+// Its arguments specify the universe of propositions it can eliminate into.
+pub def ConnectedInto.{u, v}[X: Type.{u}](a: X) -> Type.{max(u, v + 1)} {
+    (x: X) -> (Q: Type.{v}) -> IsProp(Q) -> (Path(X, a, x) -> Q) -> Q
+}
+
+// If every loop fixes v, any two paths to the same endpoint give
+// the same value. Return along the second path and cancel that trip.
+pub opaque invariantTransport.{u, v}[X: Type.{u}](P: X -> Type.{v}, a: X, t: P(a),
+    h: (l: Path(X, a, a)) -> Path(P(a), transport(path i => P(l(i)), t), t),
+    b: X, p: Path(X, a, b), q: Path(X, a, b))
+    -> Path(P(b), transport(path i => P(p(i)), t), transport(path i => P(q(i)), t)) {
+    let Q = path i => P(q(i))
+    let w = transport(path i => P(p(i)), t)
+    let e = transportAlongConcat.{u, v}[X, a, b](P, t, p, a, sym(q))
+    let r = concat(sym(e), t, h(concat(p, a, sym(q))))
+    concat(sym(backTransport(Q, w)), transport(Q, t), path i => transport(Q, r(i)))
+}
+
+pub def TransportFixed.{u, v}[X: Type.{u}](a: X, P: X -> Type.{v}, t: P(a)) -> Type.{max(u, v)} {
+    (p: Path(X, a, a)) -> Path(P(a), transport(path i => P(p(i)), t), t)
+}
+
+// A fixed element determines a value in each fiber, with its comparison
+// to transport along every actual path to that fiber.
+pub def fixedAlong.{u, v}[X: Type.{u}](a: X, c: ConnectedInto.{u, max(u, v)}[X](a), P: X -> Type.{v},
+    t: P(a), h: TransportFixed.{u, v}[X](a, P, t), x: X, s: IsSet(P(x)))
+    -> Sigma(z: P(x), (p: Path(X, a, x)) -> Path(P(x), z, transport(path i => P(p(i)), t))) {
+    commonValue[Path(X, a, x), P(x)](fn p => transport(path i => P(p(i)), t), s,
+        invariantTransport.{u, v}[X](P, a, t, h, x), c(x))
+}
+
+// Agreement at one point determines a section on the whole base.
+pub opaque sectionsAgree.{u, v}[X: Type.{u}](a: X, c: ConnectedInto.{u, max(u, v)}[X](a),
+    P: X -> Type.{v}, s: (x: X) -> IsSet(P(x)), f: (x: X) -> P(x), g: (x: X) -> P(x),
+    h: Path(P(a), f(a), g(a))) -> Path((x: X) -> P(x), f, g) {
+    path i => fn x => mereElim.{u, v}[Path(X, a, x), Path(P(x), f(x), g(x))](c(x), s(x, f(x), g(x)),
+        fn p => transport(path j => Path(P(p(j)), f(p(j)), g(p(j))), h), i)
+}
+
+pub def sectionsAlong.{u, v}[X: Type.{u}](a: X, c: ConnectedInto.{u, max(u, v)}[X](a),
+    P: X -> Type.{v}, s: (x: X) -> IsSet(P(x)))
+    -> Equiv((x: X) -> P(x), Sigma(t: P(a), TransportFixed.{u, v}[X](a, P, t))) {
+    let S = (x: X) -> P(x)
+    let H = TransportFixed.{u, v}[X](a, P)
+    let V = Sigma(t: P(a), H(t))
+    let read: S -> V = fn f => (f(a), fn p => fromPathP(path i => P(p(i)), f(a), f(a), path i => f(p(i))))
+    let value = fn (t: V) => fn (x: X) => fixedAlong.{u, v}[X](a, c, P, fst(t), snd(t), x, s(x))
+    let extend: V -> S = fn t => fn x => fst(value(t, x))
+    let beta = fn (t: V) => concat(snd(value(t, a))(refl), fst(t), snd(t)(refl))
+    equiv[S, V](read, extend,
+        fn f => sectionsAgree.{u, v}[X](a, c, P, s, extend(read(f)), f, beta(read(f))),
+        fn t => subtypePath.{v, max(u, v)}[P(a)](H, fn z => fn p => fn q => path i => fn l =>
+            s(a, transport(path j => P(l(j)), z), z, p(l), q(l), i), read(extend(t)), t, beta(t)))
+}

@@ -114,3 +114,41 @@ the fundamental group. When labels are forgotten, `coverClassForget`
 gives the simultaneous conjugacy class of the representation.
 `coverUniversal` shows that every set-valued invariant of unmarked
 covers factors uniquely through this class.
+
+## Sections and fixed labels
+
+A section has a value in the reference fiber. Taking that value
+around any loop returns it unchanged. Conversely, to extend such a
+value to x, transport it along a path from a to x. Two choices agree
+because one path followed by the reverse of the other is a loop.
+The [extension proof](../topology/fixedsections.jhp) uses this
+agreement and sethood to recover a value from a mere path.
+
+`fixedSections` works for sets in any universe over a small connected
+base. For larger bases, `sectionsAlong` accepts a proof of
+`ConnectedInto` specifying the universe of propositions available
+for eliminating paths. The [torsor eliminator](../topology/ksections.jhp)
+gets such a proof from the mere existence of a frame.
+
+For [marked covers](../topology/coversections.jhp) the fixed points
+are precisely the labels fixed by every element of the fundamental
+group. The forward map evaluates the section and reads the chosen
+label. The inverse constructs a section from a fixed label.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem evaluate(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    f: (x: X) -> fst(F)(x)) -> Path(A, fst(fst(coverSections(a, c, A, s, F))(f)), transport(snd(F), f(a))) {
+    refl
+}
+
+theorem extend(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s))
+    -> Equiv((x: X) -> fst(coverFromRep(a, c, A, s, k))(x),
+        Sigma(z: A, (g: Pi1(X, a)) -> Path(A, fst(fst(k)(g))(z), z))) {
+    coverFromRepSections(a, c, A, s, k)
+}
+```
+
+For example, the [color cover](../tests/coversections.jhp) has no
+section because one turn exchanges both labels.
