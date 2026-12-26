@@ -97,6 +97,59 @@ Without a marking every sheet can be the image of zero.
 paths from `CyclicCover(n)` to a model of period `m` with a sheet and
 a proof that `|n| = |m|`.
 
+## Regular covers
+
+For any connected total space with a set of sheets, a deck
+transformation is determined by its value at one sheet `r`.
+[Regularity](../topology/regularcover.jhp) means that for every pair
+of sheets over the same point, a unique transformation takes the
+first to the second. To check this, extend each loop at the base
+point to a family of equivalences whose value at `r` agrees with
+transport around the loop.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem criterion(X: Type, a: X, P: X -> Type, r: P(a), c: BasedConnected(Sigma(t: X, P(t)), (a, r)), s: IsSet(P(a)))
+    -> Equiv(RegularCover(P), (p: Path(X, a, a)) -> Sigma(e: (t: X) -> Equiv(P(t), P(t)),
+        Path(P(a), fst(e(a))(r), transport(path i => P(p(i)), r)))) {
+    regularCoverCriterion[X](a, P, r, c, s)
+}
+```
+
+Every connected circle cover passes this test. Rotate the entire
+circle along a loop and pull back the family along that rotation.
+This [loop of families](../topology/circleregular.jhp) acts on the
+reference fiber by transport. The construction preserves loop
+composition even for higher fibers. For the deck action of a
+connected cover, we never need to choose a period.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/topology/sheets.jhp" { Color }
+
+theorem motion(P: Circle -> Type1, z: Int, x: P(base))
+    -> Path(P(base), deckAt.{0, 1}[Circle](P, circleTransportDeck.{1}(P, turns(z)), base, x), turnOrbit.{1}(P, x, z)) {
+    circleTransportAt.{1}(P, turns(z), x)
+}
+
+theorem formula(P: Circle -> Type, s: IsSet(P(base)), r: P(base), c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)),
+    t: Circle, x: P(t), p: DeckLoops(P))
+    -> Path(P(t), fst(connectedCircleOrbit(P, s, r, c, t, x))(p), transport(path i => p(i, t), x)) { refl }
+
+theorem swapAt(t: Circle, x: Color(t), y: Color(t))
+    -> IsContr(Sigma(p: DeckLoops(Color), Path(Color(t), deckAt(Color, p, t, x), y))) {
+    let c = cyclicModelData(intTwo, Color, false, (cyclicTwo, refl))
+    regularDeckMoves(Color, regularCircle(Color, boolSet, false, fst(snd(c))), t, x, y)
+}
+```
+
+Connectedness of the total space matters. In the
+[constant family of pairs of bits](../tests/regularcover.jhp),
+swapping the two bits fixes `(false, false)` and moves
+`(false, true)`. The identity and this swap agree at one sheet,
+so evaluation there is not injective.
+
 ## The universal and double covers
 
 The integer cover has exact period zero. The color swap has period

@@ -97,6 +97,58 @@ theorem marked(X: Type1, a: X, F: X -> Type, r: F(a), G: X -> Type, s: G(a))
 `CyclicCover(n)`에서 주기 `m`인 타입족으로 가는 경로를 한 시트와
 `|n| = |m|`의 증명으로 분류합니다.
 
+## 정규 덮개
+
+전체 공간이 연결되어 있고 시트가 집합을 이루면 덱 변환은 한
+시트 `r`에서의 값으로 결정됩니다. [정규성](../../topology/regularcover.jhp)은
+같은 점 위의 두 시트마다 첫 시트를 둘째 시트로 보내는 덱 변환이
+유일하게 존재한다는 뜻입니다. 이를 확인하려면 기준점에서 출발하는
+각 루프를 섬유별 자기동치로 확장합니다. `r`에서의 값이 그 루프를
+따른 운반과 일치하면 충분합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem criterion(X: Type, a: X, P: X -> Type, r: P(a), c: BasedConnected(Sigma(t: X, P(t)), (a, r)), s: IsSet(P(a)))
+    -> Equiv(RegularCover(P), (p: Path(X, a, a)) -> Sigma(e: (t: X) -> Equiv(P(t), P(t)),
+        Path(P(a), fst(e(a))(r), transport(path i => P(p(i)), r)))) {
+    regularCoverCriterion[X](a, P, r, c, s)
+}
+```
+
+연결된 원 덮개는 모두 이 조건을 만족합니다. 루프를 따라 원 전체를
+회전시키고 그 회전을 따라 타입족을 당겨 옵니다. 이렇게 만든
+[타입족의 루프](../../topology/circleregular.jhp)는 기준 섬유에서
+운반으로 작용합니다. 고차 섬유에서도 이 구성은 루프의 합성을
+보존합니다. 연결된 덮개의 덱 작용을 구할 때 주기를 선택할
+필요가 없습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/topology/sheets.jhp" { Color }
+
+theorem motion(P: Circle -> Type1, z: Int, x: P(base))
+    -> Path(P(base), deckAt.{0, 1}[Circle](P, circleTransportDeck.{1}(P, turns(z)), base, x), turnOrbit.{1}(P, x, z)) {
+    circleTransportAt.{1}(P, turns(z), x)
+}
+
+theorem formula(P: Circle -> Type, s: IsSet(P(base)), r: P(base), c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)),
+    t: Circle, x: P(t), p: DeckLoops(P))
+    -> Path(P(t), fst(connectedCircleOrbit(P, s, r, c, t, x))(p), transport(path i => p(i, t), x)) { refl }
+
+theorem swapAt(t: Circle, x: Color(t), y: Color(t))
+    -> IsContr(Sigma(p: DeckLoops(Color), Path(Color(t), deckAt(Color, p, t, x), y))) {
+    let c = cyclicModelData(intTwo, Color, false, (cyclicTwo, refl))
+    regularDeckMoves(Color, regularCircle(Color, boolSet, false, fst(snd(c))), t, x, y)
+}
+```
+
+여기서 전체 공간의 연결성이 중요합니다.
+[두 비트의 쌍으로 만든 상수 타입족](../../tests/regularcover.jhp)에서
+비트를 맞바꾸면 `(false, false)`는 그대로이고 `(false, true)`는
+달라집니다. 항등 변환과 이 교환이 한 시트에서 같은 값을 가지므로
+그 시트에서의 평가는 단사가 아닙니다.
+
 ## 보편 덮개와 이중 덮개
 
 정수 덮개의 정확한 주기는 0이고 두 색을 맞바꾸는 덮개의 주기는

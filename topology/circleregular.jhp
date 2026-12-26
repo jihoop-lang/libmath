@@ -1,0 +1,40 @@
+import "../foundations/cubical.jhp" { concat, pathToEquiv }
+import "../foundations/sets.jhp" { IsSet }
+import "circle.jhp" { Circle, base }
+import "circlemaps.jhp" { rotateBase, rotateBy }
+import "fundamental.jhp" { mapLoopConcat }
+import "monodromy.jhp" { BasedConnected }
+import "regularcover.jhp" { RegularCover, regularCoverCriterion, regularDeckOrbit }
+import "universaldeck.jhp" { DeckLoops, deckAt }
+import "winding.jhp" { Loops }
+
+// Rotate the entire base along p. Pulling a family back along this
+// path gives a loop of families, including for higher fibers.
+pub def circleTransportDeck.{u}(P: Circle -> Type.{u}, p: Loops) -> DeckLoops.{0, u}[Circle](P) {
+    path i => fn t => P(fst(rotateBy(p(i)))(t))
+}
+
+pub theorem circleTransportAt.{u}(P: Circle -> Type.{u}, p: Loops, x: P(base))
+    -> Path(P(base), deckAt.{0, u}[Circle](P, circleTransportDeck.{u}(P, p), base, x),
+        transport(path i => P(p(i)), x)) {
+    path j => transport(path i => P(rotateBase(p(i), j)), x)
+}
+
+pub theorem circleTransportConcat.{u}(P: Circle -> Type.{u}, p: Loops, q: Loops)
+    -> Path(DeckLoops.{0, u}[Circle](P), circleTransportDeck.{u}(P, concat(p, base, q)),
+        concat(circleTransportDeck.{u}(P, p), P, circleTransportDeck.{u}(P, q))) {
+    mapLoopConcat.{0, u + 1}[Circle, Circle -> Type.{u}](fn x => fn t => P(fst(rotateBy(x))(t)), base, p, q)
+}
+
+// With a connected total space and a set of sheets, the rotation
+// witnesses regularity without needing an exact period.
+pub opaque regularCircle(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r))) -> RegularCover(P) {
+    let k = fn (p: Loops) => fn (t: Circle) => pathToEquiv[P(t), P(t)](path i => circleTransportDeck(P, p, i, t))
+    fst(snd(snd(regularCoverCriterion[Circle](base, P, r, c, s))))(fn p => (k(p), circleTransportAt(P, p, r)))
+}
+
+pub def connectedCircleOrbit(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)), t: Circle, x: P(t)) -> Equiv(DeckLoops(P), P(t)) {
+    regularDeckOrbit(P, regularCircle(P, s, r, c), t, x)
+}
