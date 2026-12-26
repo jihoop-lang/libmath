@@ -1,0 +1,75 @@
+import "../foundations/cubical.jhp" { equiv, pathToEquiv, sym, ua }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/reindex.jhp" { reindexSigma }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/truncation.jhp" { truncIsProp }
+import "../foundations/univalence.jhp" { uaEta, uaRight }
+import "coverclass.jhp" { classifyCovers, coverClass, coverFrames }
+import "monodromy.jhp" { BasedConnected, LoopRepresentation, MarkedTorsors, monodromy, torsorFiber }
+import "pointed.jhp" { PointedMap }
+import "representation.jhp" { monodromyEquiv }
+import "setuniverse.jhp" { permutationGroup }
+import "torsor.jhp" { K1 }
+import "unmarked.jhp" { UnmarkedFamily, forgetFamilyMark }
+import "unpointed.jhp" { FreeClasses, freeClass, unpointedMark }
+
+pub def MarkedCover(X: Type, a: X, A: Type) -> Type1 { PointedMap.{0, 1}(X, a, Type, A) }
+
+pub def CoverRepresentation(X: Type, a: X, A: Type, s: IsSet(A)) -> Type {
+    LoopRepresentation(X, a, Equiv(A, A), permutationGroup(A, s))
+}
+
+// A marking of the underlying family is exactly a frame of the
+// reference fiber, with the direction of the path reversed.
+def chosenFrame[X: Type](a: X, A: Type)
+    -> Equiv(MarkedCover(X, a, A), Sigma(F: UnmarkedFamily(X, a, A), Equiv(A, fst(F)(a)))) {
+    let U = MarkedCover(X, a, A)
+    let V = Sigma(F: UnmarkedFamily(X, a, A), Equiv(A, fst(F)(a)))
+    let f: U -> V = fn F => (forgetFamilyMark(a, A, F), pathToEquiv(sym(snd(F))))
+    let g: V -> U = fn t => (fst(fst(t)), sym(ua(snd(t))))
+    equiv[U, V](f, g, fn F => path i => (fst(F), sym(uaEta(sym(snd(F)), i))),
+        fn t => path i => ((fst(fst(t)), truncIsProp(Equiv(fst(fst(t))(a), A),
+            snd(fst(f(g(t)))), snd(fst(t)), i)), uaRight(snd(t), i)))
+}
+
+pub def markedFrames[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> MarkedTorsors(X, a, Equiv(A, A), permutationGroup(A, s)) {
+    (coverFrames(a, c, A, s, forgetFamilyMark(a, A, F)), pathToEquiv(sym(snd(F))))
+}
+
+opaque markedFrameBiInv[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> BiInv(MarkedCover(X, a, A), MarkedTorsors(X, a, Equiv(A, A), permutationGroup(A, s)), markedFrames(a, c, A, s)) {
+    let G = permutationGroup(A, s)
+    let K = K1(Equiv(A, A), G)
+    let U = UnmarkedFamily(X, a, A)
+    let V = Sigma(F: U, Equiv(A, fst(F)(a)))
+    let W = MarkedTorsors(X, a, Equiv(A, A), G)
+    let e = reindexSigma.{1, 1, 0}[U, X -> K](classifyCovers(a, c, A, s), fn f => torsorFiber(G, f, a))
+    snd(composeEquiv[MarkedCover(X, a, A), V, W](chosenFrame(a, A), e))
+}
+
+pub def coverRepresentation[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> CoverRepresentation(X, a, A, s) {
+    monodromy(a, permutationGroup(A, s), markedFrames(a, c, A, s, F))
+}
+
+opaque representationBiInv[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> BiInv(MarkedCover(X, a, A), CoverRepresentation(X, a, A, s), coverRepresentation(a, c, A, s)) {
+    let G = permutationGroup(A, s)
+    let V = MarkedTorsors(X, a, Equiv(A, A), G)
+    snd(composeEquiv[MarkedCover(X, a, A), V, CoverRepresentation(X, a, A, s)](
+        (markedFrames(a, c, A, s), markedFrameBiInv(a, c, A, s)), monodromyEquiv(a, G, c)))
+}
+
+pub def classifyMarkedCovers[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(MarkedCover(X, a, A), CoverRepresentation(X, a, A, s)) {
+    (coverRepresentation(a, c, A, s), representationBiInv(a, c, A, s))
+}
+
+pub theorem coverClassForget[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> Path(FreeClasses(a, permutationGroup(A, s)),
+        coverClass(a, c, A, s, forgetFamilyMark(a, A, F)),
+        freeClass(a, permutationGroup(A, s), coverRepresentation(a, c, A, s, F))) {
+    let M = markedFrames(a, c, A, s, F)
+    unpointedMark(a, permutationGroup(A, s), fst(M), snd(M))
+}

@@ -1,0 +1,67 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/reindex.jhp" { postcomposeEquiv, precomposeEquiv }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp, truncRec }
+import "../foundations/typecomponent.jhp" { TypeComponent }
+import "monodromy.jhp" { BasedConnected }
+import "permutationtorsor.jhp" { frameTorsor, permutationDelooping }
+import "setuniverse.jhp" { permutationGroup }
+import "torsor.jhp" { K1 }
+import "unmarked.jhp" { UnmarkedFamily, unmarkedPath }
+import "unpointed.jhp" { FreeClasses, unpointed, unpointedUniversal }
+
+// A single fiber determines the component for every other fiber.
+// The construction uses only mere paths in the base.
+pub def coverTypes[X: Type](a: X, c: BasedConnected(X, a), A: Type, F: UnmarkedFamily(X, a, A), x: X)
+    -> TypeComponent(A) {
+    let P = fn (t: X) => Trunc(Equiv(fst(F)(t), A));
+    (fst(F)(x), truncRec[Path(X, a, x), P(x)](fn p => transport(path i => P(p(i)), snd(F)),
+        truncIsProp(Equiv(fst(F)(x), A)), c(x)))
+}
+
+pub def coverComponents[X: Type](a: X, c: BasedConnected(X, a), A: Type)
+    -> Equiv(UnmarkedFamily(X, a, A), X -> TypeComponent(A)) {
+    let U = UnmarkedFamily(X, a, A)
+    let V = X -> TypeComponent(A)
+    let f = coverTypes(a, c, A)
+    let g: V -> U = fn t => (fn x => fst(t(x)), snd(t(a)))
+    equiv[U, V](f, g, fn F => unmarkedPath(a, A, g(f(F)), F, refl), fn t => path i => fn x =>
+        subtypePath.{1, 0}[Type](fn B => Trunc(Equiv(B, A)), fn B => truncIsProp(Equiv(B, A)),
+            f(g(t), x), t(x), refl, i))
+}
+
+// For a set of sheets A the frames form a family of Sym(A)-torsors.
+pub def coverFrames[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A),
+    F: UnmarkedFamily(X, a, A), x: X) -> K1(Equiv(A, A), permutationGroup(A, s)) {
+    frameTorsor(A, s, coverTypes(a, c, A, F, x))
+}
+
+opaque classifyFrames[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> BiInv(UnmarkedFamily(X, a, A), X -> K1(Equiv(A, A), permutationGroup(A, s)), coverFrames(a, c, A, s)) {
+    let K = K1(Equiv(A, A), permutationGroup(A, s))
+    snd(composeEquiv[UnmarkedFamily(X, a, A), X -> TypeComponent(A), X -> K](coverComponents(a, c, A),
+        postcomposeEquiv.{1, 1, 0}[TypeComponent(A), K](permutationDelooping(A, s), X)))
+}
+
+pub def classifyCovers[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(UnmarkedFamily(X, a, A), X -> K1(Equiv(A, A), permutationGroup(A, s))) {
+    (coverFrames(a, c, A, s), classifyFrames(a, c, A, s))
+}
+
+// Forgetting a labeling retains the simultaneous conjugacy class of
+// the resulting action, with the universal property for every set.
+pub def coverClass[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: UnmarkedFamily(X, a, A))
+    -> FreeClasses(a, permutationGroup(A, s)) {
+    unpointed(a, permutationGroup(A, s), coverFrames(a, c, A, s, F))
+}
+
+pub def coverUniversal.{u}[X: Type, B: Type.{u}](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), t: IsSet(B))
+    -> Equiv(FreeClasses(a, permutationGroup(A, s)) -> B, UnmarkedFamily(X, a, A) -> B) {
+    let G = permutationGroup(A, s)
+    let K = K1(Equiv(A, A), G)
+    let U = UnmarkedFamily(X, a, A)
+    composeEquiv[FreeClasses(a, G) -> B, (X -> K) -> B, U -> B](
+        unpointedUniversal.{u}[X, Equiv(A, A), B](a, G, c, t),
+        precomposeEquiv.{1, 1, u}[U, X -> K](classifyCovers(a, c, A, s), B))
+}

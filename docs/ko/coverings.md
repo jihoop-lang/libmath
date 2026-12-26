@@ -60,3 +60,54 @@ theorem covers : Equiv(DoubleCover, Prod(K1(Bool, fst(f2Add)), Bool)) { doubleCo
 
 theorem code(F: DoubleCover) -> Path(Bool, snd(fst(doubleCoverDelooping)(F)), coverCode(F)) { refl }
 ```
+
+## 연결된 공간 위의 덮개
+
+작은 타입 X의 점 a를 고정합니다. `BasedConnected(X, a)`는 각 x에 대해
+a에서 x로 가는 경로가 단순히 존재함을 말합니다. 집합 A를 시트의 모형으로 삼은
+[표시 없는 덮개](../../topology/coverclass.jhp)를 주려면 타입족을 정하고
+a 위의 섬유와 A 사이에 동치가 단순히 존재함을 보이면 됩니다.
+연결성 덕분에 이 조건이 모든 섬유에 성립합니다. 각 섬유의 틀을 모아
+X에서 K(Sym A, 1)로 가는 사상을 얻으며 이 대응은 공간의 동치입니다.
+
+[표시된 덮개](../../topology/coverrepresentation.jhp)에는 a 위의 섬유에서
+A로 가는 경로가 주어집니다. 이렇게 이름을 붙이면 모노드로미는
+π₁(X, a)에서 Sym A로 가는 군 준동형이 됩니다. 루프 p와 q를 차례로
+따라갈 때는 p의 순열을 적용한 뒤 q의 순열을 적용합니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem families(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(UnmarkedFamily(X, a, A), X -> K1(Equiv(A, A), permutationGroup(A, s))) {
+    classifyCovers(a, c, A, s)
+}
+
+theorem marked(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(MarkedCover(X, a, A), GroupHom(Pi1(X, a), Equiv(A, A), fundamentalGroup(X, a), permutationGroup(A, s))) {
+    classifyMarkedCovers(a, c, A, s)
+}
+```
+
+[이름에 대한 작용](../../topology/coveraction.jhp)을 직접 계산할 수도 있습니다.
+이름을 섬유의 원소로 되돌리고 루프를 따라 수송한 다음 도착한 원소의 이름을
+읽습니다. 색으로 구분한 이중 덮개에서는 한 바퀴를 돌면 false가 true가 됩니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+def action : CoverRepresentation(Circle, base, Bool, boolSet) {
+    coverRepresentation(base, circleConnected, Bool, boolSet, (Color, refl))
+}
+
+theorem turn : Path(Bool, fst(fst(action)(loopClass(Circle, base, loop)))(false), true) {
+    coverAction(base, circleConnected, Bool, boolSet, (Color, refl), loop, false)
+}
+```
+
+`coverFromRepAction`은 임의의 표현에서 만든 덮개의 수송을 계산합니다.
+두 작용이 같으면 `coverExt`로 표시된 덮개 사이의 경로를 얻습니다.
+`coverPull`은 덮개의 당김이 기본군에 유도된 사상을 앞에 합성하는 것과
+일치함을 보입니다. 표시를 잊으면 `coverClassForget`으로 표현의
+동시 켤레류를 얻습니다. `coverUniversal`은 표시 없는 덮개의 모든 집합값
+불변량이 이 켤레류를 통해 유일하게 분해됨을 보입니다.

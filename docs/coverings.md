@@ -60,3 +60,57 @@ theorem covers : Equiv(DoubleCover, Prod(K1(Bool, fst(f2Add)), Bool)) { doubleCo
 
 theorem code(F: DoubleCover) -> Path(Bool, snd(fst(doubleCoverDelooping)(F)), coverCode(F)) { refl }
 ```
+
+## Covers over a connected base
+
+Fix a point a of a small type X. A witness of `BasedConnected(X, a)`
+gives a mere path from a to each x. To specify an
+[unmarked cover](../topology/coverclass.jhp) with sheets modeled on A,
+give a family and a mere equivalence from its fiber at a to A.
+Connectedness propagates this condition to every fiber. Taking frames
+then gives a map from X to K(Sym A, 1), and this construction is an
+equivalence of spaces.
+
+A [marked cover](../topology/coverrepresentation.jhp) carries a path
+from the fiber at a to A. This choice of labels turns the monodromy
+into a homomorphism from π₁(X, a) to Sym A. A loop p followed by q
+acts by the permutation for p followed by the permutation for q.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem families(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(UnmarkedFamily(X, a, A), X -> K1(Equiv(A, A), permutationGroup(A, s))) {
+    classifyCovers(a, c, A, s)
+}
+
+theorem marked(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(MarkedCover(X, a, A), GroupHom(Pi1(X, a), Equiv(A, A), fundamentalGroup(X, a), permutationGroup(A, s))) {
+    classifyMarkedCovers(a, c, A, s)
+}
+```
+
+The [action on labels](../topology/coveraction.jhp) has a direct
+calculation. Take the label back to the fiber, transport around the
+loop, then read off the label. For the color cover a single turn sends
+false to true.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+def action : CoverRepresentation(Circle, base, Bool, boolSet) {
+    coverRepresentation(base, circleConnected, Bool, boolSet, (Color, refl))
+}
+
+theorem turn : Path(Bool, fst(fst(action)(loopClass(Circle, base, loop)))(false), true) {
+    coverAction(base, circleConnected, Bool, boolSet, (Color, refl), loop, false)
+}
+```
+
+`coverFromRepAction` computes this transport for the cover built from
+any representation. Equal actions give a path of marked covers by
+`coverExt`, and `coverPull` identifies pullback with precomposition on
+the fundamental group. When labels are forgotten, `coverClassForget`
+gives the simultaneous conjugacy class of the representation.
+`coverUniversal` shows that every set-valued invariant of unmarked
+covers factors uniquely through this class.
