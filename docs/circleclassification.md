@@ -181,3 +181,102 @@ theorem doubleNotUniversal(k: IsCyclicAt(intZero, Color, true)) -> Empty {
     intOneNotZero(path i => Above(predNat(h(~i))))
 }
 ```
+
+## Finding the period of a finite orbit
+
+Suppose the sheets inject into `Slot(n)`. Following the orbit for
+`0, 1, …, n` turns visits `n + 1` positions. Two must agree.
+The magnitude of their difference is a positive return time at most
+`n`. [firstBefore](../data/natsearch.jhp) searches indices from zero
+through `n - 1`, testing index `k` for a return after `k + 1` turns.
+
+The [first positive return](../topology/turnsearch.jhp) divides every
+signed return time. Divide by it and follow only the remainder.
+This still gives a return. A positive remainder would contradict
+minimality. The argument works separately in each orbit, even for a
+disconnected cover.
+
+When the total space is connected and there are exactly `n` sheets,
+the orbit quotient has size `n`. Thus the [exact period](../topology/finitecircle.jhp)
+is `n`. It suffices to know that some numbering exists. An empty
+fiber is impossible because every component meets the reference
+fiber.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem bound(P: Circle -> Type, r: P(base), n: Nat, e: Injection(P(base), Slot(n)))
+    -> Sigma(k: Nat, Prod(NatBefore(k, n), ExactTurnPeriod(Above(suc(k)), P, r))) {
+    boundedTurnPeriod(P, r, n, e)
+}
+
+theorem recognize(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))), r: P(base))
+    -> Equiv(MarkedCyclicModel(Above(n), P, r), BasedConnected(Sigma(t: Circle, P(t)), (base, r))) {
+    finiteCircleCriterion(n, P, h, r)
+}
+
+theorem unmarked(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))),
+    c: IsContr(SetTrunc(Sigma(t: Circle, P(t)))), m: Int)
+    -> Equiv(Path(Circle -> Type, CyclicCover(m), P), Prod(P(base), Path(Nat, absInt(m), n))) {
+    finiteCirclePaths(n, P, h, c, m)
+}
+```
+
+For the two colors we can start with a single observation. Starting
+at `true`, zero turns reach `true` and one reaches `false`.
+Connectedness and the exact period follow.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/data/slotsequiv.jhp" { twoSlots }
+import "@libmath/topology/sheets.jhp" { Color, colorSwap }
+
+theorem twoTurns : Surjective(Int, Bool, turnOrbit(Color, true)) {
+    let f = turnOrbit(Color, true)
+    let z: Path(Bool, f(intZero), true) = path i => transp(refl(Bool), i, true)
+    let u = concat3(sym(turnOrbitStep(Color, true, intZero)), transport(path i => Color(loop(i)), true),
+        path i => transport(path j => Color(loop(j)), z(i)), false, coverBeta(colorSwap, true))
+    fn b => if b { inc(FiberOf(Int, Bool, f, true), (intZero, z)) }
+        else { inc(FiberOf(Int, Bool, f, false), (intOne, u)) }
+}
+
+theorem doubleOrbit : ExactTurnPeriod(intTwo, Color, true) {
+    let n = suc(suc(zero))
+    let c = fst(snd(snd(turnConnected(Color, true))))(twoTurns)
+    let h = inc(Equiv(Slot(n), Bool), twoSlots)
+    snd(snd(finiteCircleModel(n, Color, h, true, c)))
+}
+```
+
+## The space of finite covers
+
+`FiniteCircleCovers(n)` records a family, a mere numbering of its
+reference fiber and connectedness of the total space.
+[Choosing one sheet](../topology/finitefamilies.jhp) gives a
+contractible space for each positive `n`. There are no marked covers
+at `n = 0`. By the [path family criterion](deck.md#families-represented-by-paths),
+paths from the standard cover to any cover of the same size
+correspond to its sheets.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem existence(n: Nat) -> Equiv(MarkedFiniteCircleCovers(n), Path(Nat, n, zero) -> Empty) {
+    markedFiniteCovers(n)
+}
+
+theorem read(n: Nat, h: Path(Nat, n, zero) -> Empty, C: FiniteCircleCovers(n),
+    p: Path(FiniteCircleCovers(n), standardCircleCover(n, h), C))
+    -> Path(fst(C)(base), fst(finiteCoverPaths(n, h, C))(p),
+        transport(path i => fst(p(i))(base), intMod(Above(n), intZero))) { refl }
+
+theorem loops(n: Nat, h: Path(Nat, n, zero) -> Empty)
+    -> GroupIso(FiniteCoverLoops(n, h), IntMod(Above(n)), finiteCoverLoopGroup(n, h), intModGroup(Above(n))) {
+    finiteCoverLoopIso(n, h)
+}
+```
+
+[Loops of unmarked covers](../topology/finitecoverloops.jhp) form the
+additive group of residues modulo `n` at the standard cover. In
+particular the [two-sheeted case](../tests/finitefamilies.jhp) cannot
+contract. Its two loops are distinguished by the image of sheet zero.

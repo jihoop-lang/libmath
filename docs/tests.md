@@ -206,6 +206,11 @@ reader checks transport of pointed families, both winding coordinates,
 uniqueness of the period up to sign and the sheet read from each
 path of families.
 
+For [finite covers](circleclassification.md#the-space-of-finite-covers)
+the checks include divisibility by the first positive return, the
+exclusion of zero sheets, transport after forgetting a marking and
+sethood of the path spaces.
+
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved
 goals and use `jproof proof.jcube approved.jgoals`.

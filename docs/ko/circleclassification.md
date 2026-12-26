@@ -181,3 +181,102 @@ theorem doubleNotUniversal(k: IsCyclicAt(intZero, Color, true)) -> Empty {
     intOneNotZero(path i => Above(predNat(h(~i))))
 }
 ```
+
+## 유한 궤도의 주기 구하기
+
+시트에서 `Slot(n)`으로 가는 단사가 있다고 합시다. 궤도에서
+`0, 1, …, n`바퀴를 돌 때마다 위치를 기록하면 `n + 1`개 중 두 위치는
+같습니다. 두 회전 수의 차이의 절댓값만큼 돌면 원래 시트로 돌아오고,
+그 수는 양수이며 `n` 이하입니다.
+[firstBefore](../../data/natsearch.jhp)는 0부터 `n - 1`까지의 인덱스
+`k`마다 `k + 1`바퀴를 돌았을 때 돌아오는지 검사합니다.
+
+[처음 돌아오는 양의 회전 수](../../topology/turnsearch.jhp)는
+원래 시트로 돌아오는 모든 정수 회전 수를 나눕니다. 그 수로 나누고
+나머지만큼 돌아도 원래 시트에 도착합니다. 나머지가 양수라면 처음
+돌아온다는 가정과 모순입니다. 이 논증은 연결되지 않은 덮개에서도
+각 궤도에 적용됩니다.
+
+전체 공간이 연결되어 있고 시트가 정확히 `n`개라면 궤도에 대응하는
+몫의 크기가 `n`이므로 [정확한 주기](../../topology/finitecircle.jhp)는
+`n`입니다. 번호를 매기는 방법이 존재한다는 사실만 있으면 충분합니다.
+모든 연결 성분이 기준 섬유와 만나므로 빈 섬유는 불가능합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem bound(P: Circle -> Type, r: P(base), n: Nat, e: Injection(P(base), Slot(n)))
+    -> Sigma(k: Nat, Prod(NatBefore(k, n), ExactTurnPeriod(Above(suc(k)), P, r))) {
+    boundedTurnPeriod(P, r, n, e)
+}
+
+theorem recognize(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))), r: P(base))
+    -> Equiv(MarkedCyclicModel(Above(n), P, r), BasedConnected(Sigma(t: Circle, P(t)), (base, r))) {
+    finiteCircleCriterion(n, P, h, r)
+}
+
+theorem unmarked(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))),
+    c: IsContr(SetTrunc(Sigma(t: Circle, P(t)))), m: Int)
+    -> Equiv(Path(Circle -> Type, CyclicCover(m), P), Prod(P(base), Path(Nat, absInt(m), n))) {
+    finiteCirclePaths(n, P, h, c, m)
+}
+```
+
+두 색의 경우 `true`에서 출발해 0바퀴를 돌면 `true`에, 한 바퀴를
+돌면 `false`에 도착합니다. 이 관찰로부터 연결성과 정확한 주기를
+얻습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/data/slotsequiv.jhp" { twoSlots }
+import "@libmath/topology/sheets.jhp" { Color, colorSwap }
+
+theorem twoTurns : Surjective(Int, Bool, turnOrbit(Color, true)) {
+    let f = turnOrbit(Color, true)
+    let z: Path(Bool, f(intZero), true) = path i => transp(refl(Bool), i, true)
+    let u = concat3(sym(turnOrbitStep(Color, true, intZero)), transport(path i => Color(loop(i)), true),
+        path i => transport(path j => Color(loop(j)), z(i)), false, coverBeta(colorSwap, true))
+    fn b => if b { inc(FiberOf(Int, Bool, f, true), (intZero, z)) }
+        else { inc(FiberOf(Int, Bool, f, false), (intOne, u)) }
+}
+
+theorem doubleOrbit : ExactTurnPeriod(intTwo, Color, true) {
+    let n = suc(suc(zero))
+    let c = fst(snd(snd(turnConnected(Color, true))))(twoTurns)
+    let h = inc(Equiv(Slot(n), Bool), twoSlots)
+    snd(snd(finiteCircleModel(n, Color, h, true, c)))
+}
+```
+
+## 유한 덮개의 공간
+
+`FiniteCircleCovers(n)`에는 타입족, 기준 섬유에 번호를 매길 수
+있다는 사실, 전체 공간의 연결성이 담깁니다.
+[시트 하나를 표시](../../topology/finitefamilies.jhp)하면 양의
+`n`마다 축약 가능한 공간을 얻습니다. `n = 0`이면 표시된 덮개가
+존재하지 않습니다. [경로족 판정법](deck.md#경로로-표현되는-타입족)에
+따라 표준 덮개에서 같은 크기의 임의의 덮개로 가는 경로는 그 덮개의
+시트와 대응합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem existence(n: Nat) -> Equiv(MarkedFiniteCircleCovers(n), Path(Nat, n, zero) -> Empty) {
+    markedFiniteCovers(n)
+}
+
+theorem read(n: Nat, h: Path(Nat, n, zero) -> Empty, C: FiniteCircleCovers(n),
+    p: Path(FiniteCircleCovers(n), standardCircleCover(n, h), C))
+    -> Path(fst(C)(base), fst(finiteCoverPaths(n, h, C))(p),
+        transport(path i => fst(p(i))(base), intMod(Above(n), intZero))) { refl }
+
+theorem loops(n: Nat, h: Path(Nat, n, zero) -> Empty)
+    -> GroupIso(FiniteCoverLoops(n, h), IntMod(Above(n)), finiteCoverLoopGroup(n, h), intModGroup(Above(n))) {
+    finiteCoverLoopIso(n, h)
+}
+```
+
+[표시 없는 덮개 공간에서 표준 덮개의 루프](../../topology/finitecoverloops.jhp)는
+`n`을 법으로 하는 잉여류의 덧셈군을 이룹니다. 특히
+[시트가 두 개인 경우](../../tests/finitefamilies.jhp) 이 공간은
+축약할 수 없습니다. 0번 시트의 상으로 두 루프를 구별할 수 있습니다.

@@ -68,6 +68,12 @@ $\aleph_0$. The zero cases matter. Every size to the zeroth power
 is one, including $0^0$, since there is exactly one function out of the
 empty set.
 
+The [finite cardinal module](../cardinal/finite.jhp) proves strict
+growth with `finiteLT` and recovers the number of slots from a
+cardinal equality with `finiteCardInjective`. Both remain available
+from `cardinal/finiteorder.jhp`. The [finite cover calculation](circleclassification.md#finding-the-period-of-a-finite-orbit)
+uses these results to read the period from a count of sheets.
+
 ## What equal sizes mean
 
 A `SetObject` pairs a small type with evidence that it is a set.

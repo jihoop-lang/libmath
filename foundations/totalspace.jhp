@@ -37,18 +37,29 @@ pub def realizedFiberAlong.{u, v, w}[X: Type.{u}, Y: Type.{v}](P: X -> Type.{w},
     composeEquiv[FiberOf(Y, X, f, x), T, P(x)](pathToEquiv(p), realizedFiber.{u, v, w}[X, Y](P, e, x))
 }
 
+// Abstract the two laws separately so specializing the base to a
+// space of structured families leaves the two maps computational.
+opaque centerFiberLeft.{u, v}[X: Type.{u}](P: X -> Type.{v}, c: IsContr(X), z: P(fst(c)))
+    -> Path(P(fst(c)), transport(path i => P(snd(c)(fst(c), ~i)), z), z) {
+    let a = fst(c)
+    let e = propSet[X](contrProp[X](c), a, a, snd(c)(a), refl)
+    concat(path i => transport(path j => P(e(i, ~j)), z), z, path i => transp(refl(P(a)), i, z))
+}
+
+opaque centerFiberRight.{u, v}[X: Type.{u}](P: X -> Type.{v}, c: IsContr(X), t: Sigma(x: X, P(x)))
+    -> Path(Sigma(x: X, P(x)), (fst(c), transport(path i => P(snd(c)(fst(t), ~i)), snd(t))), t) {
+    let p = snd(c)(fst(t))
+    path i => (p(i), transp(path j => P(p(i | ~j)), i, snd(t)))
+}
+
 // Over a contractible base, inclusion of the central fiber is
 // an equivalence. Keep the inclusion transparent.
 pub def centerFiber.{u, v}[X: Type.{u}](P: X -> Type.{v}, c: IsContr(X))
     -> Equiv(P(fst(c)), Sigma(x: X, P(x))) {
     let a = fst(c)
-    let p = snd(c)
     let S = Sigma(x: X, P(x))
-    let back = fn (t: S) => transport(path i => P(p(fst(t), ~i)), snd(t))
-    let e = propSet[X](contrProp[X](c), a, a, p(a), refl)
-    equiv[P(a), S](fn z => (a, z), back,
-        fn z => concat(path i => transport(path j => P(e(i, ~j)), z), z, path i => transp(refl(P(a)), i, z)),
-        fn t => path i => (p(fst(t), i), transp(path j => P(p(fst(t), i | ~j)), i, snd(t))))
+    let back = fn (t: S) => transport(path i => P(snd(c)(fst(t), ~i)), snd(t))
+    equiv[P(a), S](fn z => (a, z), back, centerFiberLeft.{u, v}[X](P, c), centerFiberRight.{u, v}[X](P, c))
 }
 
 // Over a contractible base, evaluating a section at the center

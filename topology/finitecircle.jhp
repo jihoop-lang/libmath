@@ -1,0 +1,96 @@
+import "../algebra/intdomain.jhp" { nonzeroInt }
+import "../algebra/intmod.jhp" { IntMod, intMod }
+import "../algebra/intremainders.jhp" { intModSlots }
+import "../algebra/intunits.jhp" { absInt }
+import "../cardinal/basic.jhp" { cardPath }
+import "../cardinal/finite.jhp" { finiteCardInjective, slotObject }
+import "../data/integer.jhp" { Above, Int, intZero }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, slotSet }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/empty.jhp" { Empty, emptyProp }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/sets.jhp" { injectiveSet }
+import "../foundations/settrunc.jhp" { SetTrunc }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp, truncRec }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "cycliccover.jhp" { CyclicCover }
+import "cyclicmodel.jhp" { IsCyclicAt, cyclicModel, isCyclicAtProp }
+import "cyclicperiods.jhp" { cyclicModelPeriod }
+import "cyclicrecognition.jhp" { MarkedCyclicModel, cyclicModelCriterion, cyclicModelPaths }
+import "monodromy.jhp" { BasedConnected }
+import "turnsearch.jhp" { boundedTurnPeriod }
+
+// Connectedness makes the orbit quotient the entire fiber. Comparing
+// its number of residues with the given numbering recovers the period.
+opaque countedModel(P: Circle -> Type, r: P(base), c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)),
+    n: Nat, e: Equiv(Slot(n), P(base))) -> IsCyclicAt(Above(n), P, r) {
+    let d = reverseEquiv[Slot(n), P(base)](e)
+    let inj = biInjective[P(base), Slot(n)](fst(d), snd(d))
+    let s = injectiveSet[P(base), Slot(n)](fst(d), slotSet(n), inj)
+    let k = boundedTurnPeriod(P, r, n, (fst(d), inj))
+    let u = suc(fst(k))
+    let m = Above(u)
+    let h: IsCyclicAt(m, P, r) = (s, (c, snd(snd(k))))
+    let f = cyclicModel(m, P, r, h, base)
+    let g = intModSlots(m, nonzeroInt(m, refl))
+    let b = composeEquiv[Slot(u), IntMod(m), P(base)](reverseEquiv[IntMod(m), Slot(u)](g), f)
+    let w = composeEquiv[Slot(u), P(base), Slot(n)](b, d)
+    let q = finiteCardInjective(u, n, cardPath(slotObject(u), slotObject(n), w))
+    transport(path i => IsCyclicAt(Above(q(i)), P, r), h)
+}
+
+// The numbering can be merely known. The resulting criterion is a
+// proposition, and the model on residues still computes by transport.
+pub def finiteCircleModel(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r))) -> IsCyclicAt(Above(n), P, r) {
+    truncRec[Equiv(Slot(n), P(base)), IsCyclicAt(Above(n), P, r)](countedModel(P, r, c, n),
+        isCyclicAtProp(Above(n), P, r), h)
+}
+
+pub def finiteCircleCriterion(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))), r: P(base))
+    -> Equiv(MarkedCyclicModel(Above(n), P, r), BasedConnected(Sigma(t: Circle, P(t)), (base, r))) {
+    let T = Sigma(t: Circle, P(t))
+    let M = MarkedCyclicModel(Above(n), P, r)
+    let K = IsCyclicAt(Above(n), P, r)
+    let C = BasedConnected(T, (base, r))
+    let e = propEquiv[K, C](isCyclicAtProp(Above(n), P, r),
+        fn u => fn v => path i => fn x => truncIsProp(Path(T, (base, r), x), u(x), v(x), i),
+        fn k => fst(snd(k)), finiteCircleModel(n, P, h, r))
+    composeEquiv[M, K, C](cyclicModelCriterion(Above(n), P, r), e)
+}
+
+// The unmarked statement needs no chosen sheet. For each candidate
+// image of zero it suffices to compare the number of sheets with |m|.
+pub def finiteCirclePaths(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))),
+    c: IsContr(SetTrunc(Sigma(t: Circle, P(t)))), m: Int)
+    -> Equiv(Path(Circle -> Type, CyclicCover(m), P), Prod(P(base), Path(Nat, absInt(m), n))) {
+    let T = Sigma(t: Circle, P(t))
+    let d = fn (r: P(base)) => finiteCircleModel(n, P, h, r, pathsFromComponents[T]((base, r), c))
+    let X = Path(Circle -> Type, CyclicCover(m), P)
+    let Y = Sigma(r: P(base), IsCyclicAt(m, P, r))
+    let H = Path(Nat, absInt(m), n)
+    composeEquiv[X, Y, Prod(P(base), H)](cyclicModelPaths(m, P),
+        fiberwiseSigma.{0, 0, 0}[P(base)](IsCyclicAt(m, P), fn r => H,
+            fn r => cyclicModelPeriod(Above(n), P, r, d(r), m, r)))
+}
+
+pub theorem finiteCircleAt(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))),
+    c: IsContr(SetTrunc(Sigma(t: Circle, P(t)))), m: Int, p: Path(Circle -> Type, CyclicCover(m), P))
+    -> Path(P(base), fst(fst(finiteCirclePaths(n, P, h, c, m))(p)), transport(path i => p(i, base), intMod(m, intZero))) {
+    refl
+}
+
+// An empty fiber forces the total space to be empty, even when the
+// proposed enumeration is hidden inside propositional truncation.
+pub theorem finiteCirclePositive(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))),
+    c: IsContr(SetTrunc(Sigma(t: Circle, P(t)))), p: Path(Nat, n, zero)) -> Empty {
+    let A = P(base)
+    let none = fn (r: A) => truncRec[Equiv(Slot(n), A), Empty](
+        fn e => transport(path i => Slot(p(i)), fst(snd(snd(e)))(r)), emptyProp, h)
+    truncRec[A, Empty](none, emptyProp, fiberFromComponent[Circle](base, circleConnected, P, fst(c)))
+}

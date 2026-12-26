@@ -1,0 +1,36 @@
+import "../foundations/decidable.jhp" { Decidable, proved, refuted }
+import "../foundations/disjunction.jhp" { Alternative, onLeft, onRight }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/product.jhp" { Prod }
+import "nat.jhp" { Nat, suc, zero }
+import "natorder.jhp" { NatBefore, beforeSuccessor, decideNat, natTrans, nothingBeforeZero, shortenBefore }
+
+pub def NoneBefore(P: Nat -> Type, n: Nat) -> Type { (k: Nat) -> NatBefore(k, n) -> P(k) -> Empty }
+
+pub def FirstBefore(P: Nat -> Type, n: Nat) -> Type {
+    Sigma(k: Nat, Prod(NatBefore(k, n), Prod(P(k), NoneBefore(P, k))))
+}
+
+opaque skipLast(P: Nat -> Type, n: Nat, h: NoneBefore(P, n), k: P(n) -> Empty) -> NoneBefore(P, suc(n)) {
+    fn x => fn b => fn t => match decideNat(x, n) {
+        proved(p) => k(transport(path i => P(p(i)), t))
+        refuted(q) => h(x, shortenBefore(x, n, b, q), t)
+    }
+}
+
+// Search [0,n) in order. The negative branch excludes every earlier
+// index, so a successful search certifies the least solution.
+pub def firstBefore(P: Nat -> Type, d: (k: Nat) -> Decidable(P(k)), n: Nat)
+    -> Alternative(FirstBefore(P, n), NoneBefore(P, n)) {
+    match n {
+        zero => onRight(FirstBefore(P, zero), NoneBefore(P, zero), fn k => fn b => fn t => nothingBeforeZero(k, b))
+        suc(m) with (ih) => match ih {
+            onLeft(t) => onLeft(FirstBefore(P, suc(m)), NoneBefore(P, suc(m)),
+                (fst(t), (natTrans(fst(t), m, suc(m), fst(snd(t)), beforeSuccessor(m)), snd(snd(t)))))
+            onRight(h) => match d(m) {
+                proved(p) => onLeft(FirstBefore(P, suc(m)), NoneBefore(P, suc(m)), (m, (beforeSuccessor(m), (p, h))))
+                refuted(k) => onRight(FirstBefore(P, suc(m)), NoneBefore(P, suc(m)), skipLast(P, m, h, k))
+            }
+        }
+    }
+}

@@ -1,0 +1,99 @@
+import "../algebra/intmod.jhp" { intMod }
+import "../algebra/intunits.jhp" { absInt }
+import "../data/integer.jhp" { Above, intZero }
+import "../data/nat.jhp" { Nat, zero }
+import "../data/slots.jhp" { Slot }
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/empty.jhp" { Empty, negationProp }
+import "../foundations/fibers.jhp" { isContrProp }
+import "../foundations/product.jhp" { Prod, pairProp }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/settrunc.jhp" { SetTrunc }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { componentsFromPaths, pathsFromComponents }
+import "contractiblecover.jhp" { representedBiInv }
+import "cycliccover.jhp" { CyclicCover }
+import "cyclicorbit.jhp" { CyclicTotal, cyclicConnected, cyclicOrigin }
+import "cyclicrecognition.jhp" { markedCyclicPaths }
+import "cyclicsize.jhp" { cyclicSize }
+import "finitecircle.jhp" { finiteCircleModel, finiteCirclePositive }
+
+// Keep both conditions propositional. In particular, a point of the
+// space includes no numbering of the sheets.
+pub def ConnectedSheets(n: Nat, P: Circle -> Type) -> Type {
+    Prod(Trunc(Equiv(Slot(n), P(base))), IsContr(SetTrunc(Sigma(t: Circle, P(t)))))
+}
+
+pub opaque connectedSheetsProp(n: Nat, P: Circle -> Type) -> IsProp(ConnectedSheets(n, P)) {
+    let E = Equiv(Slot(n), P(base))
+    let T = SetTrunc(Sigma(t: Circle, P(t)))
+    pairProp[Trunc(E), IsContr(T)](truncIsProp(E), isContrProp(T))
+}
+
+pub def FiniteCircleCovers(n: Nat) -> Type1 { Sigma(P: Circle -> Type, ConnectedSheets(n, P)) }
+
+pub def MarkedFiniteCircleCovers(n: Nat) -> Type1 {
+    Sigma(C: FiniteCircleCovers(n), fst(C)(base))
+}
+
+opaque standardCounted(n: Nat, h: Path(Nat, n, zero) -> Empty) -> ConnectedSheets(n, CyclicCover(Above(n))) {
+    let m = Above(n)
+    let k = cyclicSize(m, fn p => h(path i => absInt(p(i))), base)
+    let c = componentsFromPaths[CyclicTotal(m)](cyclicOrigin(m), cyclicConnected(m));
+    (k, c)
+}
+
+pub def standardCircleCover(n: Nat, h: Path(Nat, n, zero) -> Empty) -> FiniteCircleCovers(n) {
+    (CyclicCover(Above(n)), standardCounted(n, h))
+}
+
+pub def standardSheet(n: Nat, h: Path(Nat, n, zero) -> Empty) -> MarkedFiniteCircleCovers(n) {
+    (standardCircleCover(n, h), intMod(Above(n), intZero))
+}
+
+// A chosen image of zero determines the path in the total space.
+// Projecting the path of pointed families retains its marked sheet.
+pub opaque contractFiniteCovers(n: Nat, h: Path(Nat, n, zero) -> Empty)
+    -> IsContr(MarkedFiniteCircleCovers(n)) {
+    let d = standardSheet(n, h)
+    let move: (z: MarkedFiniteCircleCovers(n)) -> Path(MarkedFiniteCircleCovers(n), d, z) = fn z => {
+        let C = fst(z)
+        let P = fst(C)
+        let r = snd(z)
+        let T = Sigma(t: Circle, P(t))
+        let c = pathsFromComponents[T]((base, r), snd(snd(C)))
+        let k = finiteCircleModel(n, P, fst(snd(C)), r, c)
+        let e = markedCyclicPaths(Above(n), P, r)
+        let q = fst(snd(snd(e)))(k)
+        let p = subtypePath.{1, 0}[Circle -> Type](ConnectedSheets(n), connectedSheetsProp(n), fst(d), C,
+            path i => fst(q(i)))
+        path i => (p(i), snd(q(i)))
+    };
+    (d, move)
+}
+
+// At zero sheets there is no connected cover. At every positive
+// number the marked moduli space is contractible.
+pub def markedFiniteCovers(n: Nat) -> Equiv(MarkedFiniteCircleCovers(n), Path(Nat, n, zero) -> Empty) {
+    let A = MarkedFiniteCircleCovers(n)
+    let B = Path(Nat, n, zero) -> Empty
+    let f = fn (u: A) => finiteCirclePositive(n, fst(fst(u)), fst(snd(fst(u))), snd(snd(fst(u))))
+    propEquiv[A, B](fn u => contrProp[A](contractFiniteCovers(n, f(u)), u), negationProp(Path(Nat, n, zero)),
+        f, standardSheet(n))
+}
+
+// Forgetting the marking leaves one path for each possible image of zero.
+pub def finiteCoverPaths(n: Nat, h: Path(Nat, n, zero) -> Empty, C: FiniteCircleCovers(n))
+    -> Equiv(Path(FiniteCircleCovers(n), standardCircleCover(n, h), C), fst(C)(base)) {
+    let z = intMod(Above(n), intZero);
+    (fn p => transport(path i => fst(p(i))(base), z),
+        representedBiInv.{1, 0}[FiniteCircleCovers(n)](standardCircleCover(n, h), fn Z => fst(Z)(base), z,
+            contractFiniteCovers(n, h), C))
+}
+
+pub theorem finiteCoverTransport(n: Nat, h: Path(Nat, n, zero) -> Empty, C: FiniteCircleCovers(n),
+    p: Path(FiniteCircleCovers(n), standardCircleCover(n, h), C))
+    -> Path(fst(C)(base), fst(finiteCoverPaths(n, h, C))(p),
+        transport(path i => fst(p(i))(base), intMod(Above(n), intZero))) { refl }

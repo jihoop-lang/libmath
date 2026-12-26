@@ -80,6 +80,12 @@ theorem words(p: EightLoops)
 }
 ```
 
+이 운반 사상의 역함수 법칙만 필요하다면 `representedBiInv`를
+사용하세요. [유한 덮개](circleclassification.md#유한-덮개의-공간)에서는
+이 정리로 덮개마다 역함수의 구성을 전개하지 않고 운반을 계산할 수
+있습니다. [centerFiber](../../foundations/totalspace.jhp)의 두 역함수는
+모두 중심으로 되돌아가는 운반으로 계산됩니다.
+
 밑공간과 섬유가 같은 우주에 있으면 `classifyPathFamilies(X)`는 `X`와
 전체 공간이 축약 가능한 타입족들의 타입 사이의 동치를 줍니다.
 역함수는 중심이 놓인 밑공간의 점을 읽습니다. 각 점을 그 점에서

@@ -78,6 +78,12 @@ theorem words(p: EightLoops)
 }
 ```
 
+Use `representedBiInv` when only the inverse laws for this transport
+map are needed. [Finite covers](circleclassification.md#the-space-of-finite-covers)
+use it to keep transport computable without expanding the inverse
+construction at each cover. In [centerFiber](../foundations/totalspace.jhp)
+both inverses still compute by transporting back to the center.
+
 When the base and fibers share a universe, `classifyPathFamilies(X)`
 identifies `X` with the type of families with contractible total space.
 Its inverse reads the base point of the center. The map sending a point
