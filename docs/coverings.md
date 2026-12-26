@@ -430,3 +430,56 @@ theorem sheets(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) ->
     refl
 }
 ```
+
+## Lifting one circle map through another
+
+A [map over a base](../topology/overmaps.jhp) from `f` to `g` is a
+map `k` with a chosen homotopy from `f` to `g ∘ k`. The equivalence
+`fiberMaps` turns these data into a map on each fiber. It recovers
+`k(x)` by evaluating the family at `(x, refl)`.
+
+For circle maps of degrees `m` and `n`, [circleLifts](../topology/circlelift.jhp)
+splits the space of lifts into two independent choices.
+
+- A point of the fiber of `g` over `f(base)` records where `base` goes
+  and how its image is identified with `f(base)`.
+- A term of `LiftDegree(m, n)` gives an integer `j` and a proof of
+  `n · j = m`. The integer is exactly the degree of `k`.
+
+A lift exists precisely when `n` divides `m`. If `n ≠ 0`, fixing the
+first choice then determines the lift uniquely. [Postcomposition](../topology/liftdeck.jhp)
+by a unique deck transformation takes any lift to any other. If also
+`|m| = |n|`, every lift is an equivalence. When both degrees vanish,
+the second choice ranges over all integers.
+
+For the [standard degree maps](../topology/powerlift.jhp), the lift of
+degree `−6` through doubling that preserves the marked point computes
+to the map of degree `−3`. Forget the marking and both residues modulo
+two occur. The theorem `basedFactorCompose` identifies composition of
+marked lifts with multiplication of their signed factors.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+def minusThree : Int { Below(suc(suc(zero))) }
+def minusSix : Int { Below(suc(suc(suc(suc(suc(zero)))))) }
+def signed : LiftDegree(minusSix, intTwo) { (minusThree, refl) }
+
+theorem factor(x: Circle)
+    -> Path(Circle, fst(fst(fst(basedPowerLifts(minusSix, intTwo))(signed)))(x), circleDegreeMap(minusThree, x)) {
+    refl
+}
+
+theorem twoNonzero(p: Path(Int, intTwo, intZero)) -> Empty {
+    intOneNotZero(path i => halfInt(p(i)))
+}
+
+theorem choices : Equiv(IntMod(intTwo), PowerLift(minusSix, intTwo)) {
+    powerLifts(minusSix, intTwo, twoNonzero, signed)
+}
+
+theorem zeroDegrees : Equiv(Int, BasedPowerLift(intZero, intZero)) {
+    composeEquiv[Int, LiftDegree(intZero, intZero), BasedPowerLift(intZero, intZero)](
+        reverseEquiv(zeroLiftDegree), basedPowerLifts(intZero, intZero))
+}
+```

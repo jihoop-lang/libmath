@@ -1,0 +1,84 @@
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intsigns.jhp" { signFromMagnitude }
+import "../algebra/intunits.jhp" { absInt, powerSignedOne, signedOne }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/nat.jhp" { Nat }
+import "../data/natset.jhp" { natSet }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { equivFiberContr, isBiInvProp }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { inc }
+import "../foundations/twoofthree.jhp" { cancelSecond }
+import "circle.jhp" { Circle, base }
+import "circledeck.jhp" { CircleDeck }
+import "circlelift.jhp" { LiftDegree, circleLifts, nonzeroCircleLifts }
+import "circlemaps.jhp" { circleMapClasses, circleMapDegree }
+import "circleorientation.jhp" { circleDegreeLaws }
+import "circleover.jhp" { nonzeroMapsOver }
+import "deckorbit.jhp" { circleDeckOrbit }
+import "degreefibers.jhp" { sameMapsOver }
+import "overmaps.jhp" { MapsOver, composeMapsOver, mapOfEquivOver, mapOverAt }
+
+// Postcomposition with deck transformations reaches every lift once.
+// Both sides are classified by the image of base in g's fiber.
+pub def circleLiftOrbit(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty, k: MapsOver[Circle, Circle, Circle](f, g))
+    -> Equiv(CircleDeck(g), MapsOver[Circle, Circle, Circle](f, g)) {
+    let K = MapsOver[Circle, Circle, Circle](f, g)
+    let F = FiberOf(Circle, Circle, g, f(base))
+    let q = snd(fst(circleLifts(f, g))(k))
+    let e = nonzeroCircleLifts(f, g, h, q)
+    let o = circleDeckOrbit(g, h, f(base), mapOverAt[Circle, Circle, Circle](f, g, k, base))
+    let act = fn (u: CircleDeck(g)) => composeMapsOver[Circle, Circle, Circle, Circle](
+        f, g, g, k, mapOfEquivOver[Circle, Circle, Circle](g, g, u));
+    (act, cancelSecond[CircleDeck(g), K, F](act, fst(e), fst(o), refl, snd(e), snd(o)))
+}
+
+pub theorem circleLiftMoves(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    k: MapsOver[Circle, Circle, Circle](f, g), l: MapsOver[Circle, Circle, Circle](f, g))
+    -> IsContr(Sigma(u: CircleDeck(g), Path(MapsOver[Circle, Circle, Circle](f, g),
+        composeMapsOver[Circle, Circle, Circle, Circle](f, g, g, k, mapOfEquivOver[Circle, Circle, Circle](g, g, u)), l))) {
+    equivFiberContr[CircleDeck(g), MapsOver[Circle, Circle, Circle](f, g)](circleLiftOrbit(f, g, h, k), l)
+}
+
+// For equal nonzero absolute degrees the forgetful map itself is an
+// equivalence. In particular every endomorphism is a deck transformation.
+pub def circleLiftEquivalences(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    d: Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, g), MapsOver[Circle, Circle, Circle](f, g)) {
+    let E = EquivOver[Circle, Circle, Circle](f, g)
+    let K = MapsOver[Circle, Circle, Circle](f, g)
+    let F = FiberOf(Circle, Circle, g, f(base))
+    let m = circleMapDegree(f)
+    let n = circleMapDegree(g)
+    let s = signFromMagnitude(n, m, sym(d))
+    let q: LiftDegree(m, n) = (signedOne(fst(s)), concat(powerSignedOne(integerGroup, n, fst(s)), m, snd(s)))
+    let u = mapOfEquivOver[Circle, Circle, Circle](f, g)
+    let v = nonzeroCircleLifts(f, g, h, q)
+    let w = nonzeroMapsOver(f, g, h, d);
+    (u, cancelSecond[E, K, F](u, fst(v), fst(w), refl, snd(v), snd(w)))
+}
+
+// A criterion for the underlying map of the given lift, without
+// replacing it by the underlying map of a chosen equivalence.
+pub def circleLiftCriterion(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty, k: MapsOver[Circle, Circle, Circle](f, g))
+    -> Equiv(BiInv(Circle, Circle, fst(k)), Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g)))) {
+    let E = EquivOver[Circle, Circle, Circle](f, g)
+    let m = absInt(circleMapDegree(f))
+    let n = absInt(circleMapDegree(g))
+    let e = sameMapsOver[Circle](circleMapClasses, circleDegreeLaws, f, g)
+    let recover = fn (d: Path(Nat, m, n)) => {
+        let r = snd(snd(circleLiftEquivalences(f, g, h, d)))
+        transport(path i => BiInv(Circle, Circle, fst(snd(r)(k, i))), snd(fst(fst(r)(k))))
+    }
+    propEquiv[BiInv(Circle, Circle, fst(k)), Path(Nat, m, n)](isBiInvProp[Circle, Circle](fst(k)), natSet(m, n),
+        fn v => fst(snd(snd(e)))(inc(E, ((fst(k), v), snd(k)))), recover)
+}

@@ -1,0 +1,77 @@
+import "../foundations/cubical.jhp" { concat, equiv, pathInd, sym }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/surjection.jhp" { FiberOf }
+import "loopgroup.jhp" { concatAssoc, concatRefl, reflConcat }
+
+// A lift of f through g remembers the commuting homotopy.
+pub def MapsOver.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](f: A -> Z, g: B -> Z) -> Type.{max(u, v, w)} {
+    Sigma(k: A -> B, (a: A) -> Path(Z, f(a), g(k(a))))
+}
+
+pub def mapOfEquivOver.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g)) -> MapsOver[A, B, Z](f, g) {
+    (fst(fst(e)), snd(e))
+}
+
+pub def idMapOver.{u, v}[A: Type.{u}, Z: Type.{v}](f: A -> Z) -> MapsOver[A, A, Z](f, f) {
+    (fn a => a, fn a => refl)
+}
+
+pub def composeMapsOver.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, k: MapsOver[A, B, Z](f, g), l: MapsOver[B, C, Z](g, h))
+    -> MapsOver[A, C, Z](f, h) {
+    (fn a => fst(l)(fst(k)(a)), fn a => sym(concat(sym(snd(l)(fst(k)(a))), f(a), sym(snd(k)(a)))))
+}
+
+pub def mapOverAt.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, k: MapsOver[A, B, Z](f, g), a: A) -> FiberOf(B, Z, g, f(a)) {
+    (fst(k)(a), sym(snd(k)(a)))
+}
+
+// Recover a lift by reading the fiber map at (a, refl). Path induction
+// on the incoming fiber path shows that this determines every value.
+opaque reconstructMap.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](f: A -> Z, g: B -> Z,
+    m: (z: Z) -> FiberOf(A, Z, f, z) -> FiberOf(B, Z, g, z), a: A, t: Z, p: Path(Z, f(a), t))
+    -> Path(FiberOf(B, Z, g, t), (fst(m(f(a), (a, refl))), concat(snd(m(f(a), (a, refl))), t, p)),
+        m(t, (a, p))) {
+    let y = m(f(a), (a, refl))
+    pathInd.{w, max(v, w)}(Z, f(a), fn z => fn q =>
+        Path(FiberOf(B, Z, g, z), (fst(y), concat(snd(y), z, q)), m(z, (a, q))),
+        path i => (fst(y), concatRefl(snd(y), i)), t, p)
+}
+
+pub def fiberMaps.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](f: A -> Z, g: B -> Z)
+    -> Equiv(MapsOver[A, B, Z](f, g), (z: Z) -> FiberOf(A, Z, f, z) -> FiberOf(B, Z, g, z)) {
+    let K = MapsOver[A, B, Z](f, g)
+    let T = (z: Z) -> FiberOf(A, Z, f, z) -> FiberOf(B, Z, g, z)
+    let act: K -> T = fn k => fn z => fn x =>
+        (fst(k)(fst(x)), concat(sym(snd(k)(fst(x))), z, snd(x)))
+    let lift: T -> K = fn m =>
+        (fn a => fst(m(f(a), (a, refl))), fn a => sym(snd(m(f(a), (a, refl)))))
+    equiv[K, T](act, lift, fn k => path i => (fst(k), fn a => sym(concatRefl(sym(snd(k)(a)), i))),
+        fn m => path i => fn z => fn x => reconstructMap[A, B, Z](f, g, m, fst(x), z, snd(x), i))
+}
+
+pub theorem mapOverAtCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, k: MapsOver[A, B, Z](f, g), l: MapsOver[B, C, Z](g, h), a: A)
+    -> Path(FiberOf(C, Z, h, f(a)),
+        mapOverAt[A, C, Z](f, h, composeMapsOver[A, B, C, Z](f, g, h, k, l), a),
+        fst(fiberMaps[B, C, Z](g, h))(l, f(a), mapOverAt[A, B, Z](f, g, k, a))) {
+    refl
+}
+
+pub opaque fiberMapsCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
+    f: A -> Z, g: B -> Z, h: C -> Z, k: MapsOver[A, B, Z](f, g), l: MapsOver[B, C, Z](g, h),
+    t: Z, x: FiberOf(A, Z, f, t))
+    -> Path(FiberOf(C, Z, h, t),
+        fst(fiberMaps[A, C, Z](f, h))(composeMapsOver[A, B, C, Z](f, g, h, k, l), t, x),
+        fst(fiberMaps[B, C, Z](g, h))(l, t, fst(fiberMaps[A, B, Z](f, g))(k, t, x))) {
+    let y = fst(k)(fst(x))
+    let p = concatAssoc(sym(snd(l)(y)), f(fst(x)), sym(snd(k)(fst(x))), t, snd(x))
+    path i => (fst(l)(y), p(i))
+}
+
+pub opaque fiberMapsId.{u, v}[A: Type.{u}, Z: Type.{v}](f: A -> Z, t: Z, x: FiberOf(A, Z, f, t))
+    -> Path(FiberOf(A, Z, f, t), fst(fiberMaps[A, A, Z](f, f))(idMapOver[A, Z](f), t, x), x) {
+    path i => (fst(x), reflConcat(snd(x), i))
+}

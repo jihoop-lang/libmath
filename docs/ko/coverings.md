@@ -422,3 +422,58 @@ theorem sheets(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) ->
     refl
 }
 ```
+
+## 한 원 사상을 다른 원 사상을 따라 들어 올리기
+
+`f`에서 `g`로 가는 [기저 위 사상](../../topology/overmaps.jhp)은 사상
+`k`와 `f`에서 `g ∘ k`로 가는 호모토피로 이루어집니다. 동치
+`fiberMaps`는 이 자료를 각 섬유 사이의 사상으로 바꿉니다. 이 사상족을
+`(x, refl)`에서 평가하면 `k(x)`를 복원할 수 있습니다.
+
+차수가 각각 `m`, `n`인 원 사상에 대해
+[circleLifts](../../topology/circlelift.jhp)는 들어 올림의 공간을
+서로 독립인 두 가지 선택으로 나눕니다.
+
+- `f(base)` 위에 놓인 `g`의 섬유에서 점을 하나 고릅니다. 이 점은
+  `base`가 가는 곳과 그 상을 `f(base)`와 연결하는 경로를 기록합니다.
+- `LiftDegree(m, n)`의 항은 정수 `j`와 `n · j = m`의 증명을 줍니다.
+  이 정수는 바로 `k`의 차수입니다.
+
+들어 올림이 존재할 필요충분조건은 `n`이 `m`을 나누는 것입니다.
+`n ≠ 0`이면 이때 첫 번째 선택만으로 들어 올림이 유일하게 결정됩니다.
+임의의 두 들어 올림에 대해 첫 번째 것의 뒤에
+[합성](../../topology/liftdeck.jhp)해 두 번째 것을 얻는 덱 변환은
+정확히 하나입니다. 여기에 `|m| = |n|`도 성립하면 모든 들어 올림이
+동치입니다. 두 차수가 모두 0이면 두 번째 선택에 모든 정수가 가능합니다.
+
+[표준 차수 사상](../../topology/powerlift.jhp)에서 차수 `−6`인 사상을
+두 배 사상을 따라 기준점을 보존하며 들어 올리면 차수 `−3`인 사상으로
+계산됩니다. 기준점 조건을 잊으면 2를 법으로 하는 두 잉여류가 모두
+나타납니다. `basedFactorCompose` 정리는 기준점을 갖춘 들어 올림의
+합성이 부호 있는 인수의 곱과 대응함을 보입니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+def minusThree : Int { Below(suc(suc(zero))) }
+def minusSix : Int { Below(suc(suc(suc(suc(suc(zero)))))) }
+def signed : LiftDegree(minusSix, intTwo) { (minusThree, refl) }
+
+theorem factor(x: Circle)
+    -> Path(Circle, fst(fst(fst(basedPowerLifts(minusSix, intTwo))(signed)))(x), circleDegreeMap(minusThree, x)) {
+    refl
+}
+
+theorem twoNonzero(p: Path(Int, intTwo, intZero)) -> Empty {
+    intOneNotZero(path i => halfInt(p(i)))
+}
+
+theorem choices : Equiv(IntMod(intTwo), PowerLift(minusSix, intTwo)) {
+    powerLifts(minusSix, intTwo, twoNonzero, signed)
+}
+
+theorem zeroDegrees : Equiv(Int, BasedPowerLift(intZero, intZero)) {
+    composeEquiv[Int, LiftDegree(intZero, intZero), BasedPowerLift(intZero, intZero)](
+        reverseEquiv(zeroLiftDegree), basedPowerLifts(intZero, intZero))
+}
+```

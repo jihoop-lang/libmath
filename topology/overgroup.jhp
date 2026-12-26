@@ -9,6 +9,9 @@ import "../foundations/sets.jhp" { IsSet }
 import "../foundations/surjection.jhp" { FiberOf }
 import "basechange.jhp" { cancelPrefix, prefixEquiv }
 import "loopgroup.jhp" { concatAssoc, concatRefl, reflConcat }
+import "overmaps.jhp" {
+    composeMapsOver, fiberMaps, fiberMapsCompose, fiberMapsId, mapOfEquivOver, mapOverAt
+}
 
 pub def idEquivOver.{u, v}[X: Type.{u}, Z: Type.{v}](f: X -> Z) -> EquivOver[X, X, Z](f, f) {
     (idEquiv(X), fn x => refl)
@@ -19,8 +22,8 @@ pub def idEquivOver.{u, v}[X: Type.{u}, Z: Type.{v}](f: X -> Z) -> EquivOver[X, 
 pub def composeEquivOver.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
     f: A -> Z, g: B -> Z, h: C -> Z, e: EquivOver[A, B, Z](f, g), d: EquivOver[B, C, Z](g, h))
     -> EquivOver[A, C, Z](f, h) {
-    (composeEquiv[A, B, C](fst(e), fst(d)),
-        fn a => sym(concat(sym(snd(d)(fst(fst(e))(a))), f(a), sym(snd(e)(a)))))
+    let k = composeMapsOver[A, B, C, Z](f, g, h, mapOfEquivOver[A, B, Z](f, g, e), mapOfEquivOver[B, C, Z](g, h, d));
+    (composeEquiv[A, B, C](fst(e), fst(d)), snd(k))
 }
 
 pub def reverseEquivOver.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
@@ -41,6 +44,13 @@ pub def equivOverFiber.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
     let p = fiberwiseSigma.{u, w, w}[A](P, R, fn a => prefixEquiv(sym(snd(e)(a)), t))
     composeEquiv[FiberOf(A, Z, f, t), Sigma(a: A, R(a)), FiberOf(B, Z, g, t)](
         p, reindexSigma.{u, v, w}[A, B](fst(e), Q))
+}
+
+pub theorem equivOverFiberMap.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
+    f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g), t: Z)
+    -> Path(FiberOf(A, Z, f, t) -> FiberOf(B, Z, g, t), fst(equivOverFiber[A, B, Z](f, g, e, t)),
+        fst(fiberMaps[A, B, Z](f, g))(mapOfEquivOver[A, B, Z](f, g, e), t)) {
+    refl
 }
 
 // It suffices to extend the map and its triangle. The two inverse
@@ -119,7 +129,7 @@ pub def groupOver.{u, v}[X: Type.{u}, Z: Type.{v}](f: X -> Z, s: IsSet(EquivOver
 // At a chosen point no extra identity path is needed.
 pub def equivOverAt.{u, v, w}[A: Type.{u}, B: Type.{v}, Z: Type.{w}](
     f: A -> Z, g: B -> Z, e: EquivOver[A, B, Z](f, g), a: A) -> FiberOf(B, Z, g, f(a)) {
-    (fst(fst(e))(a), sym(snd(e)(a)))
+    mapOverAt[A, B, Z](f, g, mapOfEquivOver[A, B, Z](f, g, e), a)
 }
 
 pub theorem equivOverAtCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.{w}, Z: Type.{z}](
@@ -136,12 +146,10 @@ pub opaque equivOverFiberCompose.{u, v, w, z}[A: Type.{u}, B: Type.{v}, C: Type.
     -> Path(FiberOf(C, Z, h, t),
         fst(equivOverFiber[A, C, Z](f, h, composeEquivOver[A, B, C, Z](f, g, h, e, d), t))(x),
         fst(equivOverFiber[B, C, Z](g, h, d, t))(fst(equivOverFiber[A, B, Z](f, g, e, t))(x))) {
-    let y = fst(fst(e))(fst(x))
-    let p = concatAssoc(sym(snd(d)(y)), f(fst(x)), sym(snd(e)(fst(x))), t, snd(x))
-    path i => (fst(fst(d))(y), p(i))
+    fiberMapsCompose[A, B, C, Z](f, g, h, mapOfEquivOver[A, B, Z](f, g, e), mapOfEquivOver[B, C, Z](g, h, d), t, x)
 }
 
 pub opaque equivOverFiberId.{u, v}[A: Type.{u}, Z: Type.{v}](f: A -> Z, t: Z, x: FiberOf(A, Z, f, t))
     -> Path(FiberOf(A, Z, f, t), fst(equivOverFiber[A, A, Z](f, f, idEquivOver[A, Z](f), t))(x), x) {
-    path i => (fst(x), reflConcat(snd(x), i))
+    fiberMapsId[A, Z](f, t, x)
 }
