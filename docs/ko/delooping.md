@@ -80,3 +80,55 @@ A-토서들의 그루포이드 K에서 시작합니다. A가 아벨군이므로 
 K(A, 1)의 연결성을 사용하므로 임의 우주에 속하는 명제에 적용할 수
 있습니다. 마지막으로 `k2Paths`는 모든 경로 공간이 그루포이드임을 보여
 모든 점에서 2-절단성을 증명합니다.
+
+## 구면의 2차 코호몰로지
+
+[구면 제거자](../../topology/sphere.jhp)는 임의 우주에 속하는 타입을
+공역으로 받을 수 있습니다. 사상 S² → X는 X의 점 x 하나와 네 변이
+모두 x에 머무는 정사각형 하나로 결정됩니다. 점을 고정하면 이중 루프
+공간이 남습니다. [기점 보존 사상의 동치](../../topology/sphereuniversal.jhp)는
+극점의 상에서 x로 가는 경로를 따라 정사각형을 x로 옮겨 증명합니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem based(X: Type3, x: X)
+    -> Equiv(PointedMap.{0, 3}(Sphere, pole, X, x), DoubleLoop(X, x)) {
+    pointedSphereEquiv(x)
+}
+
+theorem sphere(A: Type, D: AbelianGroup(A))
+    -> GroupIso(SphereH2(D), A, sphereH2Group(D), fst(D)) {
+    sphereH2Iso(D)
+}
+```
+
+X = K(A, 2)이면 기점 보존 사상 공간 `SphereH2(D)` 자체가 집합입니다.
+정사각형을 붙여 사상의 덧셈을 정의합니다.
+[군 동형 증명](../../topology/sphereh2.jhp)은 H²(S², A) ≅ A를 보이면서
+이 덧셈이 A의 연산과 일치함을 확인합니다. 이 과정에서 쓰는
+[동치를 따른 군 구조의 이전](../../algebra/pullgroup.jhp)은 두 타입이
+서로 다른 우주에 있어도 적용됩니다.
+
+기점 보존 조건을 잊어도 코호몰로지류는 같습니다.
+`sphereH2Class(D, f)`는 임의의 사상 f에 값을 부여합니다.
+`sphereH2Forget`은 기점에서의 루프 공간이 연결되어 있으므로 f(pole)에서
+기점으로 가는 경로를 어느 것으로 잡아도 값이 같음을 보입니다.
+[보편 성질](../../topology/ordinaryh2.jhp)에 따르면 작은 집합 B에 값을
+갖는 모든 불변량은 A를 통해 유일하게 분해됩니다. 이렇게 하면 함수 타입
+전체의 작은 절단이 존재한다고 가정하지 않고도 보통 코호몰로지를 계산할 수
+있습니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem ordinary(A: Type, B: Type, D: AbelianGroup(A), s: IsSet(B))
+    -> Equiv(A -> B, (Sphere -> K2(A, D)) -> B) {
+    sphereH2Universal[A, B](D, s)
+}
+
+theorem integral(n: Int) -> Path(Int,
+    sphereH2Class(integerAbelian, fst(sphereH2Rep(integerAbelian, n))), n) {
+    sphereH2ClassBeta(integerAbelian, n)
+}
+```

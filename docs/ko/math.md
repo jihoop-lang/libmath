@@ -89,6 +89,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 `@libmath/classifying.jhp`를 쓰세요. [1차 코호몰로지](classifying.md#1차-코호몰로지)는
 `@libmath/firstcohomology.jhp`로 계산할 수 있습니다.
 [K(A, 2)의 구성](delooping.md)에는 `@libmath/delooping.jhp`를 쓰세요.
+[구면의 2차 코호몰로지](delooping.md#구면의-2차-코호몰로지)는 `@libmath/secondcohomology.jhp`로 계산합니다.
 `@libmath/hit.jhp`, `@libmath/families.jhp`, `@libmath/inductive.jhp`는 예제를
 귀납적 정의의 종류별로 묶습니다.
 

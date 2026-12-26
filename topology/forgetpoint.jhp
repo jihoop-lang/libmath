@@ -1,0 +1,63 @@
+import "../foundations/component.jhp" { PathWitnesses, mereSmall }
+import "../foundations/constant.jhp" { WeaklyConstant, commonValue }
+import "../foundations/cubical.jhp" { concat, equiv, pathInd, sym }
+import "../foundations/equivalence.jhp" { inverseLeft }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { IsSet }
+import "pointed.jhp" { PointedMap }
+
+pub def LoopsConnected.{v}[Y: Type.{v}](b: Y) -> Type.{max(1, v)} {
+    (P: Path(Y, b, b) -> Type) -> ((p: Path(Y, b, b)) -> IsProp(P(p))) ->
+        P(refl) -> (p: Path(Y, b, b)) -> P(p)
+}
+
+// A set-valued function on paths to b is constant when the loops at
+// b are connected. Path induction reduces an arbitrary path to a loop.
+pub opaque pathsConstant.{v}[Y: Type.{v}, A: Type](b: Y, h: LoopsConnected(b), s: IsSet(A),
+    y: Y, f: Path(Y, y, b) -> A) -> WeaklyConstant(Path(Y, y, b), A, f) {
+    let P = fn (z: Y) => fn (p: Path(Y, b, z)) => (g: Path(Y, z, b) -> A) ->
+        (q: Path(Y, z, b)) -> Path(A, g(sym(p)), g(q))
+    let d: P(b, refl) = fn g => h(fn p => Path(A, g(refl), g(p)), fn p => s(g(refl), g(p)), refl)
+    fn p => pathInd.{v, v}(Y, b, P, d, y, sym(p), f)
+}
+
+// Choose the common value of an invariant over all possible pointing
+// paths. This construction never selects a path out of mere existence.
+pub opaque forgetPoint.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type](a: X, b: Y,
+    c: PathWitnesses.{w, v}[Y](b), h: LoopsConnected(b), s: IsSet(A),
+    read: PointedMap.{u, v}(X, a, Y, b) -> A, f: X -> Y)
+    -> Sigma(z: A, (p: Path(Y, f(a), b)) -> Path(A, z, read((f, p)))) {
+    let P = Path(Y, f(a), b)
+    let value = fn (p: P) => read((f, p))
+    let k = pathsConstant[Y, A](b, h, s, f(a), value)
+    let W = fst(c(f(a)))
+    let t = fst(snd(c(f(a))))
+    let lift = snd(snd(c(f(a))))
+    let r = commonValue[W, A](fn x => value(lift(x)), s, fn x => fn y => k(lift(x), lift(y)), t);
+    (fst(r), fn p => mereSmall[W, Path(A, fst(r), value(p))](t, s(fst(r), value(p)),
+        fn x => concat(snd(r)(x), value(p), k(lift(x), p))))
+}
+
+// If the pointed mapping space is equivalent to a small set A, then
+// A also classifies all unpointed maps against every small test set.
+pub def forgetPointUniversal.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type, B: Type](a: X, b: Y,
+    c: PathWitnesses.{w, v}[Y](b), h: LoopsConnected(b), s: IsSet(A),
+    e: Equiv(PointedMap.{u, v}(X, a, Y, b), A), t: IsSet(B))
+    -> Equiv(A -> B, (X -> Y) -> B) {
+    let M = PointedMap.{u, v}(X, a, Y, b)
+    let read = forgetPoint.{u, v, w}[X, Y, A](a, b, c, h, s, fst(e))
+    let g = fst(snd(snd(e)))
+    let rep = fn (z: A) => fst(g(z))
+    let beta = fn (z: A) => concat(snd(read(rep(z)))(snd(g(z))), z, snd(snd(snd(e)))(z))
+    let eta = fn (k: (X -> Y) -> B) => fn (f: X -> Y) => {
+        let Q = Path(B, k(rep(fst(read(f)))), k(f))
+        let W = fst(c(f(a)))
+        let lift = snd(snd(c(f(a))))
+        let l = inverseLeft[M, A](fst(e), snd(e))
+        mereSmall[W, Q](fst(snd(c(f(a)))), t(k(rep(fst(read(f)))), k(f)),
+            fn x => concat(path i => k(rep(snd(read(f))(lift(x), i))), k(f),
+                path i => k(fst(l((f, lift(x)), i)))))
+    }
+    equiv[A -> B, (X -> Y) -> B](fn k => fn f => k(fst(read(f))), fn k => fn z => k(rep(z)),
+        fn k => path i => fn z => k(beta(z, i)), fn k => path i => fn f => eta(k, f, i))
+}

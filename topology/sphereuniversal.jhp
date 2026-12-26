@@ -1,0 +1,56 @@
+import "../foundations/cubical.jhp" { concat, equiv, pathInd }
+import "higher.jhp" { DoubleLoop }
+import "pointed.jhp" { PointedMap }
+import "sphere.jhp" { Sphere, pole, sphereInd, sphereRec, surface }
+
+// A map on the sphere is determined by the image of the pole and
+// the square traced out by the generating surface.
+pub def sphereImage.{u}[X: Type.{u}](f: Sphere -> X) -> DoubleLoop(X, f(pole)) {
+    path i => path j => f(surface(i, j))
+}
+
+pub def sphereEta.{u}[X: Type.{u}](f: Sphere -> X)
+    -> Path(Sphere -> X, sphereRec(f(pole), sphereImage(f)), f) {
+    let g = sphereRec(f(pole), sphereImage(f))
+    path i => fn z => sphereInd.{u}(fn t => Path(X, g(t), f(t)), refl,
+        path j => path k => refl(f(surface(j, k))), z, i)
+}
+
+pub def sphereUniversal.{u}(X: Type.{u}) -> Equiv(Sphere -> X, Sigma(x: X, DoubleLoop(X, x))) {
+    equiv[Sphere -> X, Sigma(x: X, DoubleLoop(X, x))](fn f => (f(pole), sphereImage(f)),
+        fn w => sphereRec(fst(w), snd(w)), fn f => sphereEta(f), fn w => refl)
+}
+
+// Pointed maps come with a path from f(pole) to x. Rebase the square
+// along this path before reading it as a double loop at x.
+pub def pointedSphereRead.{u}[X: Type.{u}](x: X, f: PointedMap.{0, u}(Sphere, pole, X, x))
+    -> DoubleLoop(X, x) {
+    transport(path i => DoubleLoop(X, snd(f)(i)), sphereImage(fst(f)))
+}
+
+pub def pointedSphereMap.{u}[X: Type.{u}](x: X, q: DoubleLoop(X, x)) -> PointedMap.{0, u}(Sphere, pole, X, x) {
+    (sphereRec(x, q), refl)
+}
+
+pub theorem pointedSphereBeta.{u}[X: Type.{u}](x: X, q: DoubleLoop(X, x))
+    -> Path(DoubleLoop(X, x), pointedSphereRead(x, pointedSphereMap(x, q)), q) {
+    path i => transp(refl(DoubleLoop(X, x)), i, q)
+}
+
+pub opaque pointedSphereEta.{u}[X: Type.{u}](x: X, f: PointedMap.{0, u}(Sphere, pole, X, x))
+    -> Path(PointedMap.{0, u}(Sphere, pole, X, x), pointedSphereMap(x, pointedSphereRead(x, f)), f) {
+    let g = fst(f)
+    let a = g(pole)
+    let q = sphereImage(g)
+    let P = fn (b: X) => fn (p: Path(X, a, b)) => Path(PointedMap.{0, u}(Sphere, pole, X, b),
+        pointedSphereMap(b, pointedSphereRead(b, (g, p))), (g, p))
+    let d: P(a, refl) = concat(path i => pointedSphereMap(a, pointedSphereBeta(a, q, i)),
+        (g, refl), path i => (sphereEta(g, i), refl))
+    pathInd.{u, u}(X, a, P, d, x, snd(f))
+}
+
+pub def pointedSphereEquiv.{u}[X: Type.{u}](x: X)
+    -> Equiv(PointedMap.{0, u}(Sphere, pole, X, x), DoubleLoop(X, x)) {
+    equiv[PointedMap.{0, u}(Sphere, pole, X, x), DoubleLoop(X, x)](pointedSphereRead(x), pointedSphereMap(x),
+        pointedSphereEta(x), pointedSphereBeta(x))
+}

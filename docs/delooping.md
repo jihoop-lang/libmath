@@ -82,3 +82,54 @@ basepoint to every point for proposition families in `Type2`.
 `k2LoopsConnected` works for propositions at any level, using
 `k2LoopEquiv` and connectedness of K(A, 1). Finally `k2Paths` shows
 that every path space is a groupoid, proving 2-truncation at all points.
+
+## Second cohomology of the sphere
+
+The [sphere eliminator](../topology/sphere.jhp) works with targets in
+any universe. A map S² → X is a point x of X together with a square
+whose four edges stay at x. Fixing the point leaves precisely the
+double loop space. The proof of [the pointed equivalence](../topology/sphereuniversal.jhp)
+uses the path from the image of the pole to x to move the square to x.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem based(X: Type3, x: X)
+    -> Equiv(PointedMap.{0, 3}(Sphere, pole, X, x), DoubleLoop(X, x)) {
+    pointedSphereEquiv(x)
+}
+
+theorem sphere(A: Type, D: AbelianGroup(A))
+    -> GroupIso(SphereH2(D), A, sphereH2Group(D), fst(D)) {
+    sphereH2Iso(D)
+}
+```
+
+For X = K(A, 2) the pointed mapping space `SphereH2(D)` is itself a
+set. Paste squares to add maps. The [group comparison](../topology/sphereh2.jhp)
+proves H²(S², A) ≅ A and identifies the addition with the operation of A.
+It uses [transfer of a group along an equivalence](../algebra/pullgroup.jhp),
+which works even when the two carriers lie in different universes.
+
+Forgetting the pointing gives the same cohomology classes.
+`sphereH2Class(D, f)` assigns a value to an arbitrary map f.
+`sphereH2Forget` shows that any path from f(pole) to the basepoint
+gives the same value, because the loops at the basepoint are connected.
+The [universal property](../topology/ordinaryh2.jhp) says that every
+invariant with values in a small set B factors uniquely through A.
+This states the result for ordinary cohomology without assuming
+a small truncation of the entire function type.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem ordinary(A: Type, B: Type, D: AbelianGroup(A), s: IsSet(B))
+    -> Equiv(A -> B, (Sphere -> K2(A, D)) -> B) {
+    sphereH2Universal[A, B](D, s)
+}
+
+theorem integral(n: Int) -> Path(Int,
+    sphereH2Class(integerAbelian, fst(sphereH2Rep(integerAbelian, n))), n) {
+    sphereH2ClassBeta(integerAbelian, n)
+}
+```
