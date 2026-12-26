@@ -293,6 +293,8 @@ holds for both choices of $t$.
 The [closed immersion](../closed/principal.jhp) of $V(Q)$ comes from the
 quotient by $(Q)$. Since the shear fixes the generator, it induces an
 [isomorphism on the quotient](../algebra/principaliso.jhp).
+[`hypersurfaceSchemeIso`](../closed/hypersurface.jhp) turns this
+ring isomorphism into an isomorphism of closed subschemes.
 [`quadricShearSquare`](../closed/shear.jhp) proves that restricting
 the shear and then including $V(Q)$ agrees with including it first
 and applying the ambient shear. This equality of scheme morphisms

@@ -1,5 +1,5 @@
 import "../algebra/group.jhp" { AbelianGroup, mul, unit }
-import "../algebra/grouphom.jhp" { GroupHom, homUnit }
+import "../algebra/grouphom.jhp" { GroupHom, Preserves, homUnit }
 import "../algebra/hom.jhp" { GroupIso, isoInjective }
 import "../data/nat.jhp" { Nat, suc }
 import "../data/natorder.jhp" { natIrrefl }
@@ -90,32 +90,44 @@ pub opaque firstDOnLift[X: Nat -> Type](C: Cochain(X), p: Nat, u: FirstTerm[X](C
         path i => cochainD[X](C, p, firstValue[X](C, p, lifts(~i))))
 }
 
-pub def firstDifferential[X: Nat -> Type](C: Cochain(X), p: Nat)
-    -> GroupHom(FirstTerm[X](C, p), FirstTerm[X](C, suc(p)), fst(firstGroup[X](C, p)), fst(firstGroup[X](C, suc(p)))) {
+// Keep the computation of d₁ transparent. Its additive law and
+// vanishing composite need not be expanded in every E₂ class.
+opaque firstAdditive[X: Nat -> Type](C: Cochain(X), p: Nat)
+    -> Preserves(FirstTerm[X](C, p), FirstTerm[X](C, suc(p)), fst(firstGroup[X](C, p)),
+        fst(firstGroup[X](C, suc(p))), firstD[X](C, p)) {
     let f = firstD[X](C, p)
     let a = mul[FirstTerm[X](C, p)](fst(firstGroup[X](C, p)))
     let b = mul[FirstTerm[X](C, suc(p))](fst(firstGroup[X](C, suc(p))))
     let h = fst(gradedIso[X](C, p))
     let k = fst(gradedIso[X](C, suc(p)));
-    (f, fn x => fn y => firstExt[X](C, suc(p), f(a(x, y)), b(f(x), f(y)),
+    fn x => fn y => firstExt[X](C, suc(p), f(a(x, y)), b(f(x), f(y)),
         path i => hcomp(X(suc(p)), snd(fst(snd(C))(p))(fst(h)(x), fst(h)(y), i), j => {
             i = i0 => cochainD[X](C, p, snd(h)(x, y, ~j))
             i = i1 => snd(k)(f(x), f(y), ~j)
-        })))
+        }))
+}
+
+pub def firstDifferential[X: Nat -> Type](C: Cochain(X), p: Nat)
+    -> GroupHom(FirstTerm[X](C, p), FirstTerm[X](C, suc(p)), fst(firstGroup[X](C, p)), fst(firstGroup[X](C, suc(p)))) {
+    (firstD[X](C, p), firstAdditive[X](C, p))
+}
+
+opaque firstSquare[X: Nat -> Type](C: Cochain(X), p: Nat, u: FirstTerm[X](C, p))
+    -> Path(FirstTerm[X](C, suc(suc(p))), firstD[X](C, suc(p), firstD[X](C, p, u)),
+        unit[FirstTerm[X](C, suc(suc(p)))](fst(firstGroup[X](C, suc(suc(p)))))) {
+    let G = firstGroup[X](C)
+    let f = firstD[X](C)
+    let n = suc(suc(p))
+    let A = FirstTerm[X](C, n)
+    let H = fst(G(n))
+    let h = fst(gradedIso[X](C, n))
+    let e = homUnit[A, X(n)](H, cochainGroup[X](C, n), h)
+    firstExt[X](C, n, f(suc(p), f(p, u)), unit[A](H),
+        concat(snd(snd(C))(p, firstValue[X](C, p, u)), fst(h)(unit[A](H)), sym(e)))
 }
 
 pub def firstPage[X: Nat -> Type](C: Cochain(X)) -> Cochain(FirstTerm[X](C)) {
-    let G = firstGroup[X](C)
-    let f = firstD[X](C);
-    (G, (firstDifferential[X](C), fn p => fn u => {
-        let n = suc(suc(p))
-        let A = FirstTerm[X](C, n)
-        let H = fst(G(n))
-        let h = fst(gradedIso[X](C, n))
-        let e = homUnit[A, X(n)](H, cochainGroup[X](C, n), h)
-        firstExt[X](C, n, f(suc(p), f(p, u)), unit[A](H),
-            concat(snd(snd(C))(p, firstValue[X](C, p, u)), fst(h)(unit[A](H)), sym(e)))
-    }))
+    (firstGroup[X](C), (firstDifferential[X](C), firstSquare[X](C)))
 }
 
 // Reading a representative sends d₁ to the original differential.

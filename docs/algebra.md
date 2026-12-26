@@ -89,6 +89,10 @@ proofs for composites and inverses also apply to both ring operations.
 both round-trip laws. [makeGroupIso](../algebra/hom.jhp) derives the inverse
 homomorphism law from the forward law and the two round trips.
 
+`zeroHom[A, B](G, H)` sends every element to the unit of `H`.
+[Characters](../algebra/characters.jhp) and [cochains](../cohomology/cochain.jhp)
+export the same definition, even when `A` and `B` lie in different universes.
+
 [groupCategory](../category/groupcategory.jhp) and
 [ringCategory](../category/ringcategory.jhp) both use
 [structuredCategory](../category/structured.jhp). The input

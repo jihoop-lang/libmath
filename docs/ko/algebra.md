@@ -83,6 +83,10 @@ theorem minusOne : Path(Int, inverse(integerGroup, Above(suc(zero))), Below(zero
 법칙이 들어 있습니다. [makeGroupIso](../../algebra/hom.jhp)는 순방향의
 법칙과 두 왕복 법칙으로 역함수가 준동형이라는 법칙을 유도합니다.
 
+`zeroHom[A, B](G, H)`는 모든 원소를 `H`의 항등원으로 보냅니다.
+[군의 지표](../../algebra/characters.jhp)와 [코체인](../../cohomology/cochain.jhp)
+모듈은 같은 정의를 공개합니다. `A`와 `B`가 서로 다른 우주에 있어도 됩니다.
+
 [groupCategory](../../category/groupcategory.jhp)와
 [ringCategory](../../category/ringcategory.jhp)는 모두
 [structuredCategory](../../category/structured.jhp)를 사용합니다.

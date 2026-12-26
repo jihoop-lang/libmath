@@ -286,6 +286,8 @@ $y$에는 $(2t)z$가 더해집니다.
 $V(Q)$의 [닫힌 몰입](../../closed/principal.jhp)은 $(Q)$로 몫을
 취해 얻습니다. 변환이 생성원을 고정하므로
 [몫환의 동형](../../algebra/principaliso.jhp)이 유도됩니다.
+[`hypersurfaceSchemeIso`](../../closed/hypersurface.jhp)는
+이 환 동형에서 닫힌 부분 스킴의 동형을 만듭니다.
 [`quadricShearSquare`](../../closed/shear.jhp)는 $V(Q)$에 제한한
 변환 뒤에 포함 사상을 합성하는 것과 먼저 포함한 뒤 전체 공간에서
 변환하는 것이 같음을 증명합니다. 두 스킴 사상 사이의 이 경로에는
