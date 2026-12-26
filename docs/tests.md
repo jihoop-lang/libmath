@@ -183,7 +183,10 @@ The [basepoint proofs](../topology/basechange.jhp) and
 maps on loops and transport along a row. [Signed division](../algebra/intdivision.jhp)
 checks the quotient equation and strict remainder bound. The two
 [parity comparisons](../algebra/intremainders.jhp) use uniqueness of
-division to compare the general algorithm with division by two. The
+division to compare the general algorithm with division by two.
+The [periodic function](quotients.md#periodic-functions) checks cover
+evaluation on representatives. The [fixed point checks](cyclic.md#fixed-points-of-several-turns)
+cover addition of turns and evaluation of the reconstructed map. The
 [cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
 fiber point from a finite index. The [loop computation](../topology/cyclicpaths.jhp)
 checks that transporting zero gives the translation code of a family loop.

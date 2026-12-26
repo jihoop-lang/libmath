@@ -1,4 +1,4 @@
-import "../algebra/group.jhp" { leftTranslation, mul }
+import "../algebra/group.jhp" { Group, leftTranslation, mul }
 import "../algebra/grouphom.jhp" { homUnit }
 import "../algebra/intmod.jhp" { IntMod, intModAbelian, intModGroup }
 import "../data/integer.jhp" { Int, intZero }
@@ -22,6 +22,25 @@ import "monodromy.jhp" { BasedConnected }
 import "overgroup.jhp" { equivOverAt, equivOverFiber, equivOverFiberCompose, equivOverFiberId, groupOver }
 import "torsor.jhp" { K1, TorsorLaws, makeTorsor }
 
+// A regular action at a single point determines the action at every
+// point. Keep the group and fibers abstract while changing that point.
+opaque regularOrbits.{u}[D: Type.{u}, Z: Type](b: Z, c: BasedConnected(Z, b), H: Group(D),
+    F: Z -> Type.{u}, act: (z: Z) -> F(z) -> D -> F(z), a: Z, E: Equiv(D, F(a)),
+    k: (d: D) -> Path(D -> F(a), fn w => fst(E)(mul(H, d, w)), act(a, fst(E)(d))), t: Z, x: F(t))
+    -> BiInv(D, F(t), act(t, x)) {
+    let P = fn (z: Z) => fn (y: F(z)) => BiInv(D, F(z), act(z, y))
+    let start = fn (y: F(a)) => {
+        let d = fst(snd(snd(E)))(y)
+        let q = snd(snd(snd(E)))(y)
+        let r = composeEquiv[D, D, F(a)](leftTranslation(H, d), E)
+        let h = transport(path i => BiInv(D, F(a), k(d, i)), snd(r))
+        transport(path i => P(a, q(i)), h)
+    }
+    connectedPropAt.{u}[Z](b, c, fn z => (y: F(z)) -> P(z, y),
+        fn z => fn v => fn w => path i => fn y => isBiInvProp[D, F(z)](act(z, y), v(y), w(y), i),
+        a, start, t, x)
+}
+
 // If evaluation at one point classifies all symmetries, every orbit
 // map is an equivalence. First change the point by a symmetry, then
 // extend this proposition over the connected base.
@@ -35,16 +54,7 @@ pub opaque regularDeckAction.{u}[X: Type.{u}, Z: Type](f: X -> Z, s: IsSet(Equiv
     let F = FiberOf(X, Z, f)
     let E: Equiv(D, F(f(a))) = (fn d => equivOverAt[X, X, Z](f, f, d, a), e)
     let act = fn (z: Z) => fn (y: F(z)) => fn (d: D) => fst(equivOverFiber[X, X, Z](f, f, d, z))(y)
-    let P = fn (z: Z) => fn (y: F(z)) => BiInv(D, F(z), act(z, y))
-    let start = fn (y: F(f(a))) => {
-        let d = fst(snd(e))(y)
-        let q = snd(snd(e))(y)
-        let k = composeEquiv[D, D, F(f(a))](leftTranslation(H, d), E)
-        transport(path i => P(f(a), q(i)), snd(k))
-    }
-    connectedPropAt.{u}[Z](b, c, fn z => (y: F(z)) -> P(z, y),
-        fn z => fn v => fn w => path i => fn y => isBiInvProp[D, F(z)](act(z, y), v(y), w(y), i),
-        f(a), start, t, x)
+    regularOrbits.{u}[D, Z](b, c, H, F, act, f(a), E, fn d => refl, t, x)
 }
 
 pub def circleDeckOrbit(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty,

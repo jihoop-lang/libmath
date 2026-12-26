@@ -295,6 +295,54 @@ theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x
 각 번호에서의 계산은 [순환 덮개 사이의 사상](cyclic.md#순환-덮개-사이의-사상)에
 나오는 사영과 같습니다.
 
+## 주기함수
+
+집합 `A`에 대해 `IntMod(m)`에서 `A`로 가는 사상을 주는 것은 정수 위의
+함수 `f`와 모든 `x`에 대해 `f(x + m) = f(x)`임을 보이는 증명을 주는
+것과 동치입니다. 주기가 음수여도 됩니다. 주기가 0이면 모든 함수가
+이 조건을 만족합니다.
+
+[periodicMaps](../../algebra/periodic.jhp)는 주기성을 `m`의 모든 정수배로
+확장합니다. 같은 잉여류의 두 대표는 그 차가 `m`의 정수배이므로 같은
+함숫값을 줍니다. 재귀 원리 `intModRec`은 대표에서 바로 계산되며,
+더 높은 우주의 집합에도 적용됩니다. 유일성 증명에서 쓰는
+[bySurjection](../../foundations/surjection.jhp)은 어느 우주의 명제나 받습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/algebra/parity.jhp" { oddInt, oddUp, twiceNot }
+
+theorem classify(m: Int, A: Type1, s: IsSet(A))
+    -> Equiv(IntMod(m) -> A, Sigma(f: Int -> A, (x: Int) -> Path(A, f(addInt(x, m)), f(x)))) {
+    periodicMaps.{1}(m, A, s)
+}
+
+theorem compute(m: Int, A: Type1, s: IsSet(A), f: Int -> A, h: IntPeriodic[A](m, f), x: Int)
+    -> Path(A, intModRec[A](m, s, f, h, intMod(m, x)), f(x)) { refl }
+```
+
+홀짝성은 주기가 2이므로 −2도 주기입니다. 두 잉여류에서 같은 정수
+대표를 읽으면 같은 홀짝 값을 얻습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/algebra/parity.jhp" { oddInt, oddUp, twiceNot }
+
+theorem periodTwo : IntPeriodic[Bool](intTwo, oddInt) {
+    fn x => concat3(oddUp(up(x)), !!oddInt(x), path i => !oddUp(x, i), oddInt(x), twiceNot(oddInt(x)))
+}
+
+theorem negativeTwo : IntPeriodic[Bool](Below(suc(zero)), oddInt) {
+    negativePeriod[Bool](intTwo, oddInt, periodTwo)
+}
+
+theorem parity(x: Int) -> Path(Bool, intModRec[Bool](Below(suc(zero)), boolSet, oddInt, negativeTwo,
+    intMod(Below(suc(zero)), x)), fst(intModTwo)(intMod(intTwo, x))) { refl }
+```
+
+이 재귀 원리로 [순환 덮개에서 출발하는 사상](cyclic.md#여러-바퀴의-고정점)도
+구성합니다.
+
 ## 부호 있는 정수의 나눗셈
 
 0이 아닌 정수 `d`로 `x`를 나누면 [divideInt](../../algebra/intdivision.jhp)가

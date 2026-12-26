@@ -1,0 +1,137 @@
+import "../algebra/group.jhp" { unitMul }
+import "../algebra/intgroup.jhp" { addComm, integerGroup }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModOnto }
+import "../algebra/periodic.jhp" { IntPeriodic, intModPeriodic, intModRec }
+import "../data/integer.jhp" { Int, addInt, downUp, intZero, up }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym, transportMap }
+import "../foundations/sets.jhp" { IsSet, arrowSet, isSetProp, subtypePath }
+import "../foundations/surjection.jhp" { bySurjection }
+import "circle.jhp" { Circle, base, loop }
+import "connected.jhp" { circleConnected, connectedPropAt }
+import "cover.jhp" { transportAlongConcat }
+import "cycliccover.jhp" { CyclicCover, circleFamilyMap, cyclicFollow, cyclicStep }
+import "pi1.jhp" { turnsAdd }
+import "winding.jhp" { encodeDecode, turns, turnsStep, winding }
+
+// Follow a signed number of turns from a given sheet.
+pub def turnOrbit.{u}(P: Circle -> Type.{u}, r: P(base), z: Int) -> P(base) {
+    transport(path i => P(turns(z, i)), r)
+}
+
+pub theorem turnOrbitAdd.{u}(P: Circle -> Type.{u}, r: P(base), x: Int, y: Int)
+    -> Path(P(base), turnOrbit.{u}(P, r, addInt(x, y)), turnOrbit.{u}(P, turnOrbit.{u}(P, r, x), y)) {
+    concat(path i => transport(path j => P(turnsAdd(x, y, i, j)), r), turnOrbit.{u}(P, turnOrbit.{u}(P, r, x), y),
+        transportAlongConcat.{0, u}[Circle, base, base](P, r, turns(x), base, turns(y)))
+}
+
+pub theorem turnOrbitStep.{u}(P: Circle -> Type.{u}, r: P(base), x: Int)
+    -> Path(P(base), transport(path i => P(loop(i)), turnOrbit.{u}(P, r, x)), turnOrbit.{u}(P, r, up(x))) {
+    concat3(sym(transportAlongConcat.{0, u}[Circle, base, base](P, r, turns(x), base, loop)),
+        transport(path i => P(turnsStep(up(x), i0, i)), r),
+        path i => transport(path j => P(concat(turns(downUp(x, ~i)), base, loop, j)), r),
+        turnOrbit.{u}(P, r, up(x)), path i => transport(path j => P(turnsStep(up(x), i, j)), r))
+}
+
+pub def TurnFixed.{u}(m: Int, P: Circle -> Type.{u}, r: P(base)) -> Type.{u} {
+    Path(P(base), turnOrbit.{u}(P, r, m), r)
+}
+
+pub def TurnFixedPoints.{u}(m: Int, P: Circle -> Type.{u}) -> Type.{u} {
+    Sigma(r: P(base), TurnFixed.{u}(m, P, r))
+}
+
+// Shift by m before x. Moving the fixed point x turns after that
+// shift gives the same result as moving it x turns directly.
+pub opaque turnPeriod.{u}(m: Int, P: Circle -> Type.{u}, r: P(base), h: TurnFixed.{u}(m, P, r))
+    -> IntPeriodic[P(base)](m, turnOrbit.{u}(P, r)) {
+    fn x => concat3(path i => turnOrbit.{u}(P, r, addComm(x, m, i)), turnOrbit.{u}(P, turnOrbit.{u}(P, r, m), x),
+        turnOrbitAdd.{u}(P, r, m, x), turnOrbit.{u}(P, r, x), path i => turnOrbit.{u}(P, h(i), x))
+}
+
+pub def CyclicMapTo.{u}(m: Int, P: Circle -> Type.{u}) -> Type.{u} {
+    (t: Circle) -> CyclicCover(m, t) -> P(t)
+}
+
+pub def cyclicPoint.{u}(m: Int, P: Circle -> Type.{u}, f: CyclicMapTo.{u}(m, P)) -> P(base) {
+    f(base, intMod(m, intZero))
+}
+
+// Naturality from the zero sheet determines the map on every integer label.
+pub opaque cyclicPointAt.{u}(m: Int, P: Circle -> Type.{u}, f: CyclicMapTo.{u}(m, P), x: Int)
+    -> Path(P(base), f(base, intMod(m, x)), turnOrbit.{u}(P, cyclicPoint.{u}(m, P, f), x)) {
+    let p = turns(x)
+    let z = intMod(m, intZero)
+    let q = concat3(cyclicFollow(m, p, intZero), intMod(m, winding(p)),
+        path i => intMod(m, unitMul(integerGroup, winding(p), i)),
+        intMod(m, x), path i => intMod(m, encodeDecode(x, i)))
+    let a = transportMap.{0, 0, u}[Circle](CyclicCover(m), P, f, base, base, p, z)
+    concat(path i => f(base, q(~i)), turnOrbit.{u}(P, cyclicPoint.{u}(m, P, f), x), sym(a))
+}
+
+pub opaque cyclicPointFixed.{u}(m: Int, P: Circle -> Type.{u}, f: CyclicMapTo.{u}(m, P))
+    -> TurnFixed.{u}(m, P, cyclicPoint.{u}(m, P, f)) {
+    let h = concat(path i => intMod(m, unitMul(integerGroup, m, ~i)), intMod(m, intZero), intModPeriodic(m, intZero))
+    concat(sym(cyclicPointAt.{u}(m, P, f, m)), cyclicPoint.{u}(m, P, f), path i => f(base, h(i)))
+}
+
+// The orbit descends through the quotient. Its action on an integer
+// representative computes by reduction of the quotient recursor.
+pub def cyclicExtendSheet.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)), r: P(base),
+    h: TurnFixed.{u}(m, P, r)) -> IntMod(m) -> P(base) {
+    intModRec[P(base)](m, s, turnOrbit.{u}(P, r), turnPeriod.{u}(m, P, r, h))
+}
+
+opaque cyclicExtendStep.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)), r: P(base),
+    h: TurnFixed.{u}(m, P, r), x: IntMod(m))
+    -> Path(P(base), transport(path i => P(loop(i)), cyclicExtendSheet.{u}(m, P, s, r, h, x)),
+        cyclicExtendSheet.{u}(m, P, s, r, h, transport(path i => CyclicCover(m, loop(i)), x))) {
+    let w = cyclicExtendSheet.{u}(m, P, s, r, h)
+    let f = fn (y: IntMod(m)) => transport(path i => P(loop(i)), w(y))
+    let g = fn (y: IntMod(m)) => w(transport(path i => CyclicCover(m, loop(i)), y))
+    bySurjection.{u}[Int, IntMod(m)](intMod(m), intModOnto(m), fn y => Path(P(base), f(y), g(y)),
+        fn y => s(f(y), g(y)), fn k => concat(turnOrbitStep.{u}(P, r, k), g(intMod(m, k)),
+            path i => w(cyclicStep(m, k, ~i))), x)
+}
+
+pub def cyclicExtend.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)), r: P(base), h: TurnFixed.{u}(m, P, r))
+    -> CyclicMapTo.{u}(m, P) {
+    circleFamilyMap.{0, u}(CyclicCover(m), P, cyclicExtendSheet.{u}(m, P, s, r, h), cyclicExtendStep.{u}(m, P, s, r, h))
+}
+
+pub theorem cyclicExtendAt.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)), r: P(base),
+    h: TurnFixed.{u}(m, P, r), z: Int)
+    -> Path(P(base), cyclicExtend.{u}(m, P, s, r, h, base, intMod(m, z)), turnOrbit.{u}(P, r, z)) { refl }
+
+pub theorem cyclicExtendBeta.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)), r: P(base),
+    h: TurnFixed.{u}(m, P, r)) -> Path(P(base), cyclicPoint.{u}(m, P, cyclicExtend.{u}(m, P, s, r, h)), r) {
+    path i => transp(refl(P(base)), i, r)
+}
+
+pub opaque cyclicMapToExt.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)),
+    f: CyclicMapTo.{u}(m, P), g: CyclicMapTo.{u}(m, P),
+    p: Path(P(base), cyclicPoint.{u}(m, P, f), cyclicPoint.{u}(m, P, g))) -> Path(CyclicMapTo.{u}(m, P), f, g) {
+    let F = CyclicCover(m)
+    let Q = fn (t: Circle) => Path(F(t) -> P(t), f(t), g(t))
+    let all = connectedPropAt.{u}[Circle](base, circleConnected, fn t => IsSet(P(t)),
+        fn t => isSetProp(P(t)), base, s)
+    let h = bySurjection.{u}[Int, IntMod(m)](intMod(m), intModOnto(m), fn x => Path(P(base), f(base, x), g(base, x)),
+        fn x => s(f(base, x), g(base, x)), fn k =>
+            concat3(cyclicPointAt.{u}(m, P, f, k), turnOrbit.{u}(P, cyclicPoint.{u}(m, P, g), k), path i => turnOrbit.{u}(P, p(i), k),
+                g(base, intMod(m, k)), sym(cyclicPointAt.{u}(m, P, g, k))))
+    let q = connectedPropAt.{u}[Circle](base, circleConnected, Q,
+        fn t => arrowSet.{0, u}[F(t), P(t)](all(t), f(t), g(t)), base, path i => fn x => h(x, i))
+    path i => fn t => q(t, i)
+}
+
+pub def cyclicMapsTo.{u}(m: Int, P: Circle -> Type.{u}, s: IsSet(P(base)))
+    -> Equiv(CyclicMapTo.{u}(m, P), TurnFixedPoints.{u}(m, P)) {
+    let M = CyclicMapTo.{u}(m, P)
+    let T = TurnFixedPoints.{u}(m, P)
+    let read: M -> T = fn f => (cyclicPoint.{u}(m, P, f), cyclicPointFixed.{u}(m, P, f))
+    let build = fn (q: T) => cyclicExtend.{u}(m, P, s, fst(q), snd(q))
+    let beta = fn (q: T) => cyclicExtendBeta.{u}(m, P, s, fst(q), snd(q))
+    equiv[M, T](read, build,
+        fn f => cyclicMapToExt.{u}(m, P, s, build(read(f)), f, beta(read(f))),
+        fn q => subtypePath.{u, u}[P(base)](TurnFixed.{u}(m, P), fn r => s(turnOrbit.{u}(P, r, m), r),
+            read(build(q)), q, beta(q)))
+}

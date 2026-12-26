@@ -1,21 +1,22 @@
-import "../algebra/group.jhp" { leftTranslation, mul, mulAssoc, mulUnit, unitMul }
+import "../algebra/group.jhp" { leftTranslation, mul, mulAssoc, mulUnit }
 import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup, intModOnto, intModSet }
 import "../algebra/intpower.jhp" { intOne }
 import "../algebra/intreduction.jhp" {
-    IntDivides, intDividesProp, intDividesRefl, intDividesTrans, intModDivides, intModPeriods,
+    IntDivides, intDividesProp, intDividesRefl, intDividesTrans, intModPeriods,
     reduceMod, reduceModHom, reduceModOnto
 }
 import "../data/integer.jhp" { Int, intZero }
-import "../foundations/cubical.jhp" { concat, concat3, equiv, pathToEquiv, sym, transportMap }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, pathToEquiv, sym }
 import "../foundations/equivalence.jhp" { composeEquiv }
 import "../foundations/product.jhp" { Prod, prodContrRight }
 import "../foundations/proposition.jhp" { propEquiv }
-import "../foundations/sets.jhp" { arrowSet, subtypePath }
+import "../foundations/sets.jhp" { subtypePath }
 import "../foundations/surjection.jhp" { Surjective, bySurjection, composeSurjective, sectionOnto, surjectiveProp }
 import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
 import "circle.jhp" { Circle, base, coverBeta, loop }
 import "connected.jhp" { circleConnected, connectedPropAt }
-import "cycliccover.jhp" { CyclicCover, circleFamilyMap, cyclicFollow, cyclicSet, residueRotation }
+import "cycliccover.jhp" { CyclicCover, circleFamilyMap, cyclicFollow, residueRotation }
+import "cyclicfixed.jhp" { TurnFixed, cyclicMapToExt, cyclicPointAt, cyclicPointFixed }
 import "winding.jhp" { Loops, encodeDecode, turns, winding }
 
 pub opaque cyclicShift(n: Int, p: Loops, r: IntMod(n))
@@ -48,20 +49,20 @@ pub def cyclicOffset(m: Int, n: Int, u: CyclicMap(m, n)) -> IntMod(n) { u(base, 
 // from its value at the zero label.
 pub opaque cyclicValue(m: Int, n: Int, u: CyclicMap(m, n), z: Int)
     -> Path(IntMod(n), u(base, intMod(m, z)), mul(intModGroup(n), cyclicOffset(m, n, u), intMod(n, z))) {
-    let x = intMod(m, intZero)
     let r = cyclicOffset(m, n, u)
-    let p = turns(z)
-    let q = concat(cyclicTurns(m, z, x), intMod(m, z), unitMul(intModGroup(m), intMod(m, z)))
-    let a = transportMap[Circle](CyclicCover(m), CyclicCover(n), u, base, base, p, x)
-    concat3(path i => u(base, q(~i)), transport(path i => CyclicCover(n, p(i)), r), sym(a),
-        mul(intModGroup(n), r, intMod(n, z)), cyclicTurns(n, z, r))
+    concat(cyclicPointAt(m, CyclicCover(n), u, z), mul(intModGroup(n), r, intMod(n, z)), cyclicTurns(n, z, r))
+}
+
+// Specialize the fixed point test to a cyclic target. This form
+// keeps the signed number of turns as the argument of divisibility.
+pub opaque cyclicTurnPeriod(m: Int, n: Int, r: IntMod(n))
+    -> Equiv(TurnFixed(m, CyclicCover(n), r), IntDivides(n, m)) {
+    let P = path i => Path(IntMod(n), cyclicTurns(n, m, r, i), r)
+    composeEquiv[P(i0), P(i1), IntDivides(n, m)](pathToEquiv(P), intModPeriods(n, r, m))
 }
 
 pub def cyclicDivides(m: Int, n: Int, u: CyclicMap(m, n)) -> IntDivides(n, m) {
-    let r = cyclicOffset(m, n, u)
-    let z = fst(snd(snd(intModDivides(m, m))))(intDividesRefl(m))
-    let q = concat(sym(cyclicValue(m, n, u, m)), r, path i => u(base, z(i)))
-    fst(intModPeriods(n, r, m))(q)
+    fst(cyclicTurnPeriod(m, n, cyclicOffset(m, n, u)))(cyclicPointFixed(m, CyclicCover(n), u))
 }
 
 // Reduction modulo a divisor commutes with a single turn because it
@@ -99,16 +100,7 @@ pub def cyclicMap(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n)) -> CyclicMa
 pub opaque cyclicMapExt(m: Int, n: Int, u: CyclicMap(m, n), v: CyclicMap(m, n),
     p: Path(IntMod(n), cyclicOffset(m, n, u), cyclicOffset(m, n, v)))
     -> Path(CyclicMap(m, n), u, v) {
-    let F = CyclicCover(m)
-    let G = CyclicCover(n)
-    let P = fn (t: Circle) => Path(F(t) -> G(t), u(t), v(t))
-    let start = bySurjection(intMod(m), intModOnto(m), fn x => Path(IntMod(n), u(base, x), v(base, x)),
-        fn x => intModSet(n, u(base, x), v(base, x)), fn z =>
-            concat3(cyclicValue(m, n, u, z), mul(intModGroup(n), cyclicOffset(m, n, v), intMod(n, z)),
-                path i => mul(intModGroup(n), p(i), intMod(n, z)), v(base, intMod(m, z)), sym(cyclicValue(m, n, v, z))))
-    let q = connectedPropAt[Circle](base, circleConnected, P, fn t => arrowSet[F(t), G(t)](cyclicSet(n, t), u(t), v(t)),
-        base, path i => fn x => start(x, i))
-    path i => fn t => q(t, i)
+    cyclicMapToExt(m, CyclicCover(n), intModSet(n), u, v, p)
 }
 
 // The first coordinate determines the whole map. The other coordinate

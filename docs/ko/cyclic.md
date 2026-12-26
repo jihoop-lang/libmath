@@ -213,6 +213,53 @@ theorem zeroDegrees : Equiv(Int, BasedPowerLift(intZero, intZero)) {
 }
 ```
 
+## 여러 바퀴의 고정점
+
+원 위의 타입족 `P`가 있고 `base`에서의 섬유가 집합이라고 합시다.
+`CyclicCover(m)`에서 `P`로 가는 사상은 0번 겹의 상 `r`로 결정됩니다.
+`m`바퀴를 돌면 출발한 겹으로 돌아오므로 `r`도 운반을 거쳐 자기
+자신으로 돌아와야 합니다.
+
+반대로 이 고정점이 주어지면 `r`에서 출발해 `z`바퀴를 돕니다. 도착점은
+`z`의 [주기함수](quotients.md#주기함수)이므로 잉여류 위의 함수가 됩니다.
+한 바퀴를 더 도는 연산은 이 함수와 교환합니다. 이로써 원의 귀납법에
+필요한 정사각형을 얻습니다. 따라서
+[분류의 역함수](../../topology/cyclicfixed.jhp)는 대표가 양수, 0, 음수인
+모든 경우에 운반으로 계산됩니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem classify(m: Int, P: Circle -> Type1, s: IsSet(P(base)))
+    -> Equiv((t: Circle) -> CyclicCover(m, t) -> P(t),
+        Sigma(r: P(base), Path(P(base), transport(path i => P(turns(m, i)), r), r))) {
+    cyclicMapsTo.{1}(m, P, s)
+}
+
+theorem extend(m: Int, P: Circle -> Type1, s: IsSet(P(base)), r: P(base), h: TurnFixed.{1}(m, P, r), x: Int)
+    -> Path(P(base), cyclicExtend.{1}(m, P, s, r, h, base, intMod(m, x)), transport(path i => P(turns(x, i)), r)) {
+    refl
+}
+```
+
+도착하는 쪽이 주기 `n`의 순환 덮개이면 고정점 조건은 `n`이 `m`을
+나눈다는 뜻입니다. [비교 정리](../../topology/cycliccomparison.jhp)는
+`cyclicMaps`의 두 좌표를 모두 계산으로 복원하고 두 동치 사이에 경로를
+줍니다. 특히 운반을 쓰는 일반적인 역함수와 아래의 직접적인 축소 공식이
+일치합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem sameData(m: Int, n: Int, f: CyclicMap(m, n))
+    -> Path(Prod(IntMod(n), IntDivides(n, m)), fst(cyclicMapsByTurns(m, n))(f), fst(cyclicMaps(m, n))(f)) { refl }
+
+theorem sameMaps(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n))
+    -> Path(CyclicMap(m, n), fst(snd(snd(cyclicMapsByTurns(m, n))))((r, h)), cyclicMap(m, n, h, r)) {
+    path i => fst(snd(snd(cyclicMapsComparison(m, n, i))))((r, h))
+}
+```
+
 ## 순환 덮개 사이의 사상
 
 법이 `m`인 덮개에서 법이 `n`인 덮개로 가는

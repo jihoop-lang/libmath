@@ -1,0 +1,73 @@
+import "../data/integer.jhp" { Int, addInt, down, intInd, up }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym }
+import "../foundations/quotient.jhp" { quotRec }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/surjection.jhp" { FiberOf, bySurjection }
+import "../foundations/truncation.jhp" { truncRec }
+import "cosets.jhp" { CosetRel }
+import "group.jhp" { undoInvRight }
+import "integerring.jhp" { mulInt }
+import "intgroup.jhp" { addAssoc, integerGroup, negInt }
+import "intmod.jhp" { IntMod, intMod, intModOnto, intModShift }
+import "intpower.jhp" { intOne, intPowerDown, intPowerOne, intPowerUp }
+import "intreduction.jhp" { IntDivides }
+import "subgroup.jhp" { difference, mulDifference }
+
+// Allow signed periods, including zero.
+pub def IntPeriodic.{u}[A: Type.{u}](m: Int, f: Int -> A) -> Type.{u} {
+    (x: Int) -> Path(A, f(addInt(x, m)), f(x))
+}
+
+pub opaque negativePeriod.{u}[A: Type.{u}](m: Int, f: Int -> A, h: IntPeriodic[A](m, f))
+    -> IntPeriodic[A](negInt(m), f) {
+    fn x => concat(sym(h(addInt(x, negInt(m)))), f(x), path i => f(undoInvRight(integerGroup, m, x, i)))
+}
+
+opaque extendPeriod.{u}[A: Type.{u}](f: Int -> A, x: Int, r: Int, s: Int, t: Int, e: Path(Int, t, addInt(r, s)),
+    h: IntPeriodic[A](s, f), k: Path(A, f(addInt(x, r)), f(x))) -> Path(A, f(addInt(x, t)), f(x)) {
+    concat3(path i => f(addInt(x, e(i))), f(addInt(addInt(x, r), s)), path i => f(addAssoc(x, r, s, ~i)),
+        f(x), concat(h(addInt(x, r)), f(x), k))
+}
+
+pub opaque periodicMultiple.{u}[A: Type.{u}](m: Int, f: Int -> A, h: IntPeriodic[A](m, f), x: Int, k: Int)
+    -> Path(A, f(addInt(x, mulInt(m, k))), f(x)) {
+    intInd.{u}(fn n => Path(A, f(addInt(x, mulInt(m, n))), f(x)), refl,
+        fn n => fn q => extendPeriod[A](f, x, mulInt(m, n), m, mulInt(m, up(n)), intPowerUp(integerGroup, m, n), h, q),
+        fn n => fn q => extendPeriod[A](f, x, mulInt(m, n), negInt(m), mulInt(m, down(n)), intPowerDown(integerGroup, m, n),
+            negativePeriod[A](m, f, h), q), k)
+}
+
+// If y - x is a multiple of m, periodicity gives f(x) = f(y).
+// Since A is a set, the choice of quotient can be eliminated.
+opaque periodicRespects.{u}[A: Type.{u}](m: Int, s: IsSet(A), f: Int -> A, h: IntPeriodic[A](m, f),
+    x: Int, y: Int, p: IntDivides(m, difference(integerGroup, x, y))) -> Path(A, f(x), f(y)) {
+    let d = difference(integerGroup, x, y)
+    truncRec.{u}[FiberOf(Int, Int, mulInt(m), d), Path(A, f(x), f(y))](fn q =>
+        concat3(sym(periodicMultiple[A](m, f, h, x, fst(q))), f(addInt(x, d)), path i => f(addInt(x, snd(q)(i))),
+            f(y), path i => f(mulDifference(integerGroup, x, y, i))), s(f(x), f(y)), p)
+}
+
+pub def intModRec.{u}[A: Type.{u}](m: Int, s: IsSet(A), f: Int -> A, h: IntPeriodic[A](m, f), r: IntMod(m)) -> A {
+    quotRec.{u}[Int, A](CosetRel(integerGroup, IntDivides(m)), s, f, periodicRespects[A](m, s, f, h), r)
+}
+
+pub theorem intModRecBeta.{u}[A: Type.{u}](m: Int, s: IsSet(A), f: Int -> A, h: IntPeriodic[A](m, f), x: Int)
+    -> Path(A, intModRec[A](m, s, f, h, intMod(m, x)), f(x)) { refl }
+
+pub theorem intModPeriodic(m: Int) -> IntPeriodic[IntMod(m)](m, intMod(m)) {
+    fn x => sym(concat(intModShift(m, x, intOne), intMod(m, addInt(x, m)),
+        path i => intMod(m, addInt(x, intPowerOne(integerGroup, m, i)))))
+}
+
+pub def periodicMaps.{u}(m: Int, A: Type.{u}, s: IsSet(A))
+    -> Equiv(IntMod(m) -> A, Sigma(f: Int -> A, IntPeriodic[A](m, f))) {
+    let M = IntMod(m) -> A
+    let P = IntPeriodic[A](m)
+    let V = Sigma(f: Int -> A, P(f))
+    let read: M -> V = fn g => (fn x => g(intMod(m, x)), fn x => path i => g(intModPeriodic(m, x, i)))
+    let build = fn (q: V) => intModRec[A](m, s, fst(q), snd(q))
+    equiv[M, V](read, build, fn g => path i => fn r => bySurjection.{u}[Int, IntMod(m)](intMod(m), intModOnto(m),
+        fn t => Path(A, build(read(g), t), g(t)), fn t => s(build(read(g), t), g(t)), fn x => refl, r, i),
+        fn q => subtypePath.{u, u}[Int -> A](P, fn f => fn h => fn k => path i => fn x =>
+            s(f(addInt(x, m)), f(x), h(x), k(x), i), read(build(q)), q, refl))
+}

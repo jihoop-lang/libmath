@@ -212,6 +212,55 @@ theorem zeroDegrees : Equiv(Int, BasedPowerLift(intZero, intZero)) {
 }
 ```
 
+## Fixed points of several turns
+
+Let `P` be a family over the circle whose fiber at `base` is a set.
+A map from `CyclicCover(m)` to `P` is determined by the image `r` of
+sheet zero. Following `m` turns returns to the same source sheet, so
+transport must take `r` back to itself.
+
+Conversely, given this fixed point, follow `z` turns from `r`. This
+defines a [periodic function](quotients.md#periodic-functions) of
+`z`, so it descends to a function on residues. One more turn commutes
+with the resulting function. This supplies the square needed for
+circle induction. The [inverse of the classification](../topology/cyclicfixed.jhp)
+therefore computes by transport on every positive, zero or negative
+representative.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem classify(m: Int, P: Circle -> Type1, s: IsSet(P(base)))
+    -> Equiv((t: Circle) -> CyclicCover(m, t) -> P(t),
+        Sigma(r: P(base), Path(P(base), transport(path i => P(turns(m, i)), r), r))) {
+    cyclicMapsTo.{1}(m, P, s)
+}
+
+theorem extend(m: Int, P: Circle -> Type1, s: IsSet(P(base)), r: P(base), h: TurnFixed.{1}(m, P, r), x: Int)
+    -> Path(P(base), cyclicExtend.{1}(m, P, s, r, h, base, intMod(m, x)), transport(path i => P(turns(x, i)), r)) {
+    refl
+}
+```
+
+For a cyclic target of period `n`, the fixed point condition means
+`n` divides `m`. The [comparison](../topology/cycliccomparison.jhp)
+recovers both coordinates of `cyclicMaps` by computation. It also
+identifies the two equivalences by a path. In particular the general
+inverse using transport agrees with the direct reduction formula
+below.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem sameData(m: Int, n: Int, f: CyclicMap(m, n))
+    -> Path(Prod(IntMod(n), IntDivides(n, m)), fst(cyclicMapsByTurns(m, n))(f), fst(cyclicMaps(m, n))(f)) { refl }
+
+theorem sameMaps(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n))
+    -> Path(CyclicMap(m, n), fst(snd(snd(cyclicMapsByTurns(m, n))))((r, h)), cyclicMap(m, n, h, r)) {
+    path i => fst(snd(snd(cyclicMapsComparison(m, n, i))))((r, h))
+}
+```
+
 ## Maps between cyclic covers
 
 A [map of cyclic covers](../topology/cyclicmaps.jhp) from modulus

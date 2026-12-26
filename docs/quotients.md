@@ -309,6 +309,55 @@ gives a [ring homomorphism](../algebra/principalquotient.jhp) from
 is [reduceMod](../algebra/intreduction.jhp). Its computation on labels
 is the projection in [maps between cyclic covers](cyclic.md#maps-between-cyclic-covers).
 
+## Periodic functions
+
+For a set `A`, giving a map from `IntMod(m)` to `A` is equivalent to
+giving a function `f` on integers and a proof that `f(x + m) = f(x)`
+for every `x`. The period can be negative. At period zero the condition
+holds for any function.
+
+[periodicMaps](../algebra/periodic.jhp) proves this by extending
+periodicity to every signed multiple of `m`. Two representatives of
+one residue give the same value because their difference is such a
+multiple. The recursor `intModRec` computes directly on representatives,
+including for sets in larger universes. Its uniqueness proof uses
+[bySurjection](../foundations/surjection.jhp), which accepts a
+proposition in any universe.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/algebra/parity.jhp" { oddInt, oddUp, twiceNot }
+
+theorem classify(m: Int, A: Type1, s: IsSet(A))
+    -> Equiv(IntMod(m) -> A, Sigma(f: Int -> A, (x: Int) -> Path(A, f(addInt(x, m)), f(x)))) {
+    periodicMaps.{1}(m, A, s)
+}
+
+theorem compute(m: Int, A: Type1, s: IsSet(A), f: Int -> A, h: IntPeriodic[A](m, f), x: Int)
+    -> Path(A, intModRec[A](m, s, f, h, intMod(m, x)), f(x)) { refl }
+```
+
+Parity has period 2 and hence also period −2. Both quotients read the
+same bit on an integer label.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+import "@libmath/algebra/parity.jhp" { oddInt, oddUp, twiceNot }
+
+theorem periodTwo : IntPeriodic[Bool](intTwo, oddInt) {
+    fn x => concat3(oddUp(up(x)), !!oddInt(x), path i => !oddUp(x, i), oddInt(x), twiceNot(oddInt(x)))
+}
+
+theorem negativeTwo : IntPeriodic[Bool](Below(suc(zero)), oddInt) {
+    negativePeriod[Bool](intTwo, oddInt, periodTwo)
+}
+
+theorem parity(x: Int) -> Path(Bool, intModRec[Bool](Below(suc(zero)), boolSet, oddInt, negativeTwo,
+    intMod(Below(suc(zero)), x)), fst(intModTwo)(intMod(intTwo, x))) { refl }
+```
+
+The same recursor constructs [maps out of cyclic covers](cyclic.md#fixed-points-of-several-turns).
+
 ## Signed integer division
 
 For any nonzero divisor `d`, [divideInt](../algebra/intdivision.jhp)

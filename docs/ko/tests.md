@@ -174,7 +174,10 @@ jbuild test replay replay-errors
 [정수 나눗셈](../../algebra/intdivision.jhp)에서는 몫이 만족하는 등식과
 나머지의 상한을 검사합니다. [홀짝 비교](../../algebra/intremainders.jhp)에서는
 나눗셈의 유일성으로 일반 알고리즘과 2로 나누는 알고리즘의 결과가
-일치함을 보입니다. [순환 덮개](../../topology/cyclicfinite.jhp)에서는 유한
+일치함을 보입니다.
+[주기함수](quotients.md#주기함수) 검사에서는 대표에서의 계산을,
+[고정점](cyclic.md#여러-바퀴의-고정점) 검사에서는 회전 수의 덧셈과
+고정점으로부터 복원한 사상의 값을 확인합니다. [순환 덮개](../../topology/cyclicfinite.jhp)에서는 유한
 인덱스에 해당하는 실제 섬유의 점을 확인합니다. [루프 계산](../../topology/cyclicpaths.jhp)에서는
 타입족의 루프를 따라 0을 운반하면 그 루프의 이동량을 얻는지 검사합니다.
 [경로족](deck.md)에서는 지정점을 보존하는 경로의 유일성과 출발점을
