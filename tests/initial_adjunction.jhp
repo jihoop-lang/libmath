@@ -1,0 +1,45 @@
+import "@libmath/rezk.jhp" *
+import "@libmath/foundations/empty.jhp" { Empty, absurd, emptyProp }
+import "@libmath/foundations/sets.jhp" { boolSet, propSet }
+import "@libmath/foundations/unit.jhp" { One, onePath, star }
+
+// The unique functor from sets to the terminal category has a left
+// adjoint selecting the empty set. The unit is invertible, but the
+// counit at Bool cannot have an inverse.
+def X: SetObject { (Empty, propSet[Empty](emptyProp)) }
+def Y: SetObject { (Bool, boolSet) }
+def C: Category(One) { terminalCategory }
+
+def G: Functor.{1, 0, 0, 0}[SetObject, One](allSets, C) {
+    (fn _ => star, (fn x => fn y => fn f => star, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+
+def chosen(a: One) -> UniversalArrow.{0, 0, 1, 0}[One, SetObject](C, allSets, G, a) {
+    (X, (star, fn z => {
+        let f = fn(e: Empty) => absurd(fst(z), e);
+        ((fn _ => f, fn h => path i => fn e => absurd(Path(fst(z), f(e), h(e)), e, i)),
+            (fn _ => f, onePath))
+    }))
+}
+
+def F: Functor.{0, 0, 1, 0}[One, SetObject](C, allSets) {
+    universalLeftAdjoint.{0, 0, 1, 0}[One, SetObject](C, allSets, G, chosen)
+}
+
+def s: Adjunction.{0, 0, 1, 0}[One, SetObject](C, allSets, F, G) {
+    universalAdjunction.{0, 0, 1, 0}[One, SetObject](C, allSets, G, chosen)
+}
+
+theorem initial(a: One) -> Path(SetObject, fst(F)(a), X) { refl }
+
+theorem emptyMap(z: SetObject)
+    -> Path(Empty -> fst(z), fst(fst(snd(s)))(z), fn e => absurd(fst(z), e)) { refl }
+
+theorem left: FullyFaithful.{0, 0, 1, 0}[One, SetObject](C, allSets, F) {
+    fullyFaithfulByUnit.{0, 0, 1, 0}[One, SetObject](C, allSets, F, G, s, fn a => (star, (refl, refl)))
+}
+
+theorem right(h: FullyFaithful.{1, 0, 0, 0}[SetObject, One](allSets, C, G)) -> Empty {
+    let e = fullyFaithfulCounit.{0, 0, 1, 0}[One, SetObject](C, allSets, F, G, s, h, Y)
+    fst(e)(true)
+}

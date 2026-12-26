@@ -69,6 +69,45 @@ type, but the endpoints of the path no longer agree. The
 the Boolean in the product and an invertible family that fails the
 postcomposition square.
 
+## Constructing a left adjoint from universal arrows
+
+Suppose only $G:D\to C$ is given. For each $x:C$, choose $Fx:D$ and
+$\eta_x:x\to G(Fx)$ such that every $k:x\to Gy$ factors uniquely as
+$G(h)\circ\eta_x$. This is a
+[`UniversalArrow`](../category/universalarrow.jhp).
+The factorization determines the action of $F$ on every $f:x\to x'$.
+Apply it to $\eta_{x'}\circ f$. Uniqueness then proves the functor laws.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem free[A: Type, B: Type](C: Category(A), D: Category(B), G: Functor[B, A](D, C),
+    U: (x: A) -> UniversalArrow[A, B](C, D, G, x)) -> {
+    let F = universalLeftAdjoint[A, B](C, D, G, U)
+    Adjunction[A, B](C, D, F, G)
+} { universalAdjunction[A, B](C, D, G, U) }
+```
+
+The unit at $x$ is the supplied $\eta_x$. The counit at $y$ is the
+factor of $\mathrm{id}_{Gy}$. Both formulas hold by computation.
+If $F$ and a natural unit are already available, `adjunctionByUnit`
+uses the same universal property directly.
+
+[Full faithfulness](../category/adjointcriterion.jhp) of the left
+adjoint is equivalent to invertibility of the unit. For the forward
+direction, lift $\varepsilon_{Fx}$ through $F$. The triangle identities
+and naturality make this lift the inverse of $\eta_x$.
+Dually the right adjoint is fully faithful exactly when the counit is
+invertible. `AdjointEquivalence` packages the adjunction with both
+conditions, and `adjointUnitIso` and `adjointCounitIso` recover the
+natural isomorphisms.
+
+The [unique functor from sets to the terminal category](../tests/initial_adjunction.jhp)
+illustrates the distinction. Its left adjoint selects the empty set.
+The unit is invertible, while an inverse to the counit at `Bool` would
+give a function `Bool -> Empty`. Run `jbuild test kan/arrows kan/initial`
+to check the general construction and the example.
+
 ## Recovering a monad from an adjunction
 
 For `F` left adjoint to `G`, [adjunctionMonad](../category/adjunctionmonad.jhp)

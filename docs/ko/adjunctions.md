@@ -68,6 +68,44 @@ theorem apply(h: Bool -> Bool, w: Bool)
 곱의 불리언을 뒤집는 자연변환을 단위로 쓰거나 후합성에 대한 자연성을
 만족하지 않는 가역 함수족을 쓴 경우도 거부합니다.
 
+## 보편 사상으로 왼쪽 수반 구성하기
+
+함자 $G:D\to C$만 주어졌다고 합시다. $x:C$마다 대상 $Fx:D$와
+사상 $\eta_x:x\to G(Fx)$를 택해 모든 $k:x\to Gy$가
+$G(h)\circ\eta_x$로 유일하게 분해되게 합니다. 이것이
+[`UniversalArrow`](../../category/universalarrow.jhp)입니다.
+이 성질로 각 $f:x\to x'$에 대한 $F$의 작용도 결정됩니다.
+$\eta_{x'}\circ f$를 분해해 $F(f)$를 얻고, 분해의 유일성으로
+함자 법칙을 증명합니다.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem free[A: Type, B: Type](C: Category(A), D: Category(B), G: Functor[B, A](D, C),
+    U: (x: A) -> UniversalArrow[A, B](C, D, G, x)) -> {
+    let F = universalLeftAdjoint[A, B](C, D, G, U)
+    Adjunction[A, B](C, D, F, G)
+} { universalAdjunction[A, B](C, D, G, U) }
+```
+
+$x$에서의 단위는 처음에 준 $\eta_x$입니다. $y$에서의 여단위는
+$\mathrm{id}_{Gy}$를 분해해서 얻는 사상입니다. 둘 다 직접 계산됩니다.
+$F$와 자연변환인 단위가 이미 있으면 `adjunctionByUnit`이 같은 보편 성질을
+바로 사용합니다.
+
+왼쪽 수반의 [충실충만성](../../category/adjointcriterion.jhp)은 단위의
+가역성과 동치입니다. 한 방향을 증명하려면 $\varepsilon_{Fx}$를
+$F$를 따라 올립니다. 삼각 항등식과 자연성에 의해 이 올림이 $\eta_x$의
+역 사상입니다. 쌍대적으로 오른쪽 수반이 충실충만할 필요충분조건은
+여단위가 가역이라는 것입니다. `AdjointEquivalence`는 두 조건을 모두
+만족하는 수반을 담습니다. `adjointUnitIso`와 `adjointCounitIso`로 두
+자연동형을 얻습니다.
+
+[집합의 범주에서 끝 범주로 가는 유일한 함자](../../tests/initial_adjunction.jhp)를
+생각해 봅시다. 그 왼쪽 수반은 공집합을 고릅니다. 단위는 가역이지만
+`Bool`에서 여단위의 역 사상이 존재하면 `Bool -> Empty` 함수를 얻게
+됩니다. `jbuild test kan/arrows kan/initial`로 일반 구성과 예제를 검사합니다.
+
 ## 수반에서 모나드 복원하기
 
 `F`가 `G`의 왼쪽 수반이면 [adjunctionMonad](../../category/adjunctionmonad.jhp)는

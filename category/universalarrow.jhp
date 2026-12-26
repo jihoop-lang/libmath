@@ -1,0 +1,168 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/equivalence.jhp" { BiInv, biInjective }
+import "adjunction.jhp" { AdjointUnit, Adjunction, HomAdjunction, TriangleLaws, transposeAlong }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
+import "fromhom.jhp" { counitFromHom }
+import "functor.jhp" { Functor, FunctorLaws, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "transpose.jhp" { transposePost, transposePre }
+
+// Fix the object and the proposed universal arrow. Every map x -> G(z)
+// should factor uniquely as e followed by G(h).
+pub def UniversalArrowLaw.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    x: A, y: B, e: Hom(C, x, fst(G)(y))) -> Type.{max(b, u, v)} {
+    let g = fst(G)
+    let m = mapArrow.{b, v, a, u}[B, A](D, C, G);
+    (z: B) -> BiInv(Hom(D, y, z), Hom(C, x, g(z)),
+        fn h => compose(C, x, g(y), g(z), e, m(y, z, h)))
+}
+
+pub def UniversalArrow.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C), x: A)
+    -> Type.{max(b, u, v)} {
+    Sigma(y: B, Sigma(e: Hom(C, x, fst(G)(y)), UniversalArrowLaw.{a, u, b, v}[A, B](C, D, G, x, y, e)))
+}
+
+// Given a universal arrow for each x, the image of f is forced by
+// the required naturality square at f.
+pub def universalArrowMap.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x),
+    x: A, y: A, f: Hom(C, x, y)) -> Hom(D, fst(U(x)), fst(U(y))) {
+    let t = fst(U(y))
+    let m = fst(snd(snd(snd(U(x)))(t)))
+    m(compose(C, x, y, fst(G)(t), f, fst(snd(U(y)))))
+}
+
+pub theorem universalArrowBeta.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x),
+    x: A, y: A, f: Hom(C, x, y)) -> {
+    let s = fst(U(x))
+    let t = fst(U(y))
+    let g = fst(G)
+    let k = universalArrowMap.{a, u, b, v}[A, B](C, D, G, U, x, y, f)
+    Path(Hom(C, x, g(t)), compose(C, x, g(s), g(t), fst(snd(U(x))), mapArrow.{b, v, a, u}[B, A](D, C, G, s, t, k)),
+        compose(C, x, y, g(t), f, fst(snd(U(y)))))
+} {
+    let t = fst(U(y))
+    snd(snd(snd(snd(U(x)))(t)))(compose(C, x, y, fst(G)(t), f, fst(snd(U(y)))))
+}
+
+opaque universalArrowLaws.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x))
+    -> FunctorLaws.{a, u, b, v}[A, B](C, D, fn x => fst(U(x)), universalArrowMap.{a, u, b, v}[A, B](C, D, G, U)) {
+    let p = fn(x: A) => fst(U(x))
+    let e = fn(x: A) => fst(snd(U(x)))
+    let g = fst(G)
+    let m = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let k = universalArrowMap.{a, u, b, v}[A, B](C, D, G, U)
+    let beta = universalArrowBeta.{a, u, b, v}[A, B](C, D, G, U)
+    let c = compose(C)
+    let ext = fn(x: A) => fn(y: A) =>
+        biInjective[Hom(D, p(x), p(y)), Hom(C, x, g(p(y)))](
+            fn h => c(x, g(p(x)), g(p(y)), e(x), m(p(x), p(y), h)), snd(snd(U(x)))(p(y)));
+    (fn x => {
+        let z = g(p(x))
+        let r = joinFunctorLaw(beta(x, x, catId(C, x)), e(x), idThen(C, x, z, e(x)))
+        let s = joinFunctorLaw(path i => c(x, z, z, e(x), mapId.{b, v, a, u}[B, A](D, C, G, p(x), i)),
+            e(x), thenId(C, x, z, e(x)))
+        ext(x, x, k(x, x, catId(C, x)), catId(D, p(x)), joinFunctorLaw(r, s(i0), sym(s)))
+    }, fn x => fn y => fn z => fn f => fn h => {
+        let a = g(p(x))
+        let b = g(p(y))
+        let d = g(p(z))
+        let r = k(x, y, f)
+        let s = k(y, z, h)
+        let v = m(p(y), p(z), s)
+        let w = c(x, y, z, f, h)
+        let l = joinFunctorLaw(beta(x, z, w), c(x, y, d, f, c(y, z, d, h, e(z))),
+            catAssoc(C, x, y, z, d, f, h, e(z)))
+        let q = path i => c(x, y, d, f, beta(y, z, h, ~i))
+        let u = catAssoc(C, x, a, b, d, e(x), m(p(x), p(y), r), v)
+        let n = mapCompose.{b, v, a, u}[B, A](D, C, G, p(x), p(y), p(z), r, s)
+        let law = joinFunctorLaw(u, c(x, a, d, e(x), n(i0)), path i => c(x, a, d, e(x), n(~i)))
+        let mid = catAssoc(C, x, y, b, d, f, e(y), v)
+        ext(x, z, k(x, z, w), compose(D, p(x), p(y), p(z), r, s),
+            path i => hcomp(Hom(C, x, d), c(x, b, d, beta(x, y, f, ~i), v), j => {
+                i = i0 => joinFunctorLaw(mid, l(i0), joinFunctorLaw(sym(q), l(i0), sym(l)), j)
+                i = i1 => law(j)
+            }))
+    })
+}
+
+pub def universalLeftAdjoint.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x)) -> Functor.{a, u, b, v}[A, B](C, D) {
+    (fn x => fst(U(x)), (universalArrowMap.{a, u, b, v}[A, B](C, D, G, U),
+        universalArrowLaws.{a, u, b, v}[A, B](C, D, G, U)))
+}
+
+pub def universalUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x))
+    -> AdjointUnit.{a, u, b, v}[A, B](C, D, universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U), G) {
+    (fn x => fst(snd(U(x))), universalArrowBeta.{a, u, b, v}[A, B](C, D, G, U))
+}
+
+// Supplying an already natural unit together with its pointwise
+// universal property determines the hom-equivalences.
+pub def homAdjunctionByUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    h: (x: A) -> UniversalArrowLaw.{a, u, b, v}[A, B](C, D, G, x, fst(F)(x), fst(e)(x)))
+    -> HomAdjunction.{a, u, b, v}[A, B](C, D, F, G) {
+    let t = transposeAlong.{a, u, b, v}[A, B](C, D, F, G, e);
+    (fn x => fn y => (t(x, y), h(x, y)),
+        (transposePre.{a, u, b, v}[A, B](C, D, F, G, e), transposePost.{a, u, b, v}[A, B](C, D, F, G, e)))
+}
+
+// Keep the given unit, including its computation on objects. The
+// counit at y is the chosen inverse image of the identity of G(y).
+opaque trianglesByUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    h: (x: A) -> UniversalArrowLaw.{a, u, b, v}[A, B](C, D, G, x, fst(F)(x), fst(e)(x))) -> {
+    let H = homAdjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, e, h)
+    TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e, counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H))
+} {
+    let p = fst(F)
+    let q = fst(G)
+    let H = homAdjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, e, h)
+    let d = fst(counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H))
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let beta = fn(y: B) => snd(snd(h(q(y), y)))(catId(C, q(y)));
+    (fn x => {
+        let y = p(x)
+        let z = q(y)
+        let k = fst(e)(x)
+        let r = m(x, z, k)
+        let t = fst(fst(H)(x, y))
+        let b = transposePre.{a, u, b, v}[A, B](C, D, F, G, e, x, z, y, k, d(y))
+        let u = mapId.{b, v, a, u}[B, A](D, C, G, y)
+        let l = joinFunctorLaw(b, k, joinFunctorLaw(path i => compose(C, x, z, z, k, beta(y, i)), k,
+            thenId(C, x, z, k)))
+        let s = joinFunctorLaw(path i => compose(C, x, z, z, k, u(i)), k, thenId(C, x, z, k))
+        biInjective[Hom(D, y, y), Hom(C, x, z)](t, h(x, y), compose(D, y, p(z), y, r, d(y)), catId(D, y),
+            joinFunctorLaw(l, s(i0), sym(s)))
+    }, beta)
+}
+
+pub def adjunctionByUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    h: (x: A) -> UniversalArrowLaw.{a, u, b, v}[A, B](C, D, G, x, fst(F)(x), fst(e)(x)))
+    -> Adjunction.{a, u, b, v}[A, B](C, D, F, G) {
+    let H = homAdjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, e, h);
+    (e, (counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H), trianglesByUnit.{a, u, b, v}[A, B](C, D, F, G, e, h)))
+}
+
+pub def universalAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x))
+    -> Adjunction.{a, u, b, v}[A, B](C, D, universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U), G) {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    adjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, universalUnit.{a, u, b, v}[A, B](C, D, G, U),
+        fn x => snd(snd(U(x))))
+}

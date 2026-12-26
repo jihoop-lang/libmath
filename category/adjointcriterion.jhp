@@ -1,0 +1,158 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/equivalence.jhp" { biInjective, reflectBiInv }
+import "../foundations/homotopy.jhp" { homotopicEquiv }
+import "../foundations/proposition.jhp" { propEquiv }
+import "adjunction.jhp" { Adjunction }
+import "category.jhp" { Category, Hom, catId, compose, opCategory }
+import "fullyfaithful.jhp" { fullyFaithfulProp }
+import "functor.jhp" { FullyFaithful, Functor, composeFunctor, idFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "isomorphism.jhp" { IsIso, isIsoProp, isoOpposite, postcomposeIso }
+import "naturalisomorphism.jhp" { NaturalIso, naturalIso }
+import "opposite.jhp" { oppositeFunctor }
+import "oppositeadjunction.jhp" { oppositeAdjunction }
+import "transpose.jhp" { adjunctionEquiv }
+
+pub def InvertibleUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Type.{max(a, u)} {
+    (x: A) -> IsIso(C, x, fst(G)(fst(F)(x)), fst(fst(s))(x))
+}
+
+pub def InvertibleCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Type.{max(b, v)} {
+    (y: B) -> IsIso(D, fst(F)(fst(G)(y)), y, fst(fst(snd(s)))(y))
+}
+
+// Lift the counit at F(x) along F. Faithfulness reflects the left
+// triangle, and naturality of the unit turns the right triangle into
+// the other inverse law.
+pub def fullyFaithfulUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F)) -> InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s) {
+    let p = fst(F)
+    let q = fst(G)
+    let u = fst(fst(s))
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    fn x => {
+        let y = p(x)
+        let z = q(y)
+        let d = fst(fst(snd(s)))(y)
+        let k = fst(snd(full(z, x)))(d)
+        let r = snd(snd(full(z, x)))(d)
+        let h = compose(C, x, z, x, u(x), k)
+        let law = mapCompose.{a, u, b, v}[A, B](C, D, F, x, z, x, u(x), k)
+        let id = mapId.{a, u, b, v}[A, B](C, D, F, x)
+        let left = fst(snd(snd(s)))(x)
+        let right = snd(snd(snd(s)))(y)
+        let l = path i => hcomp(Hom(D, y, y), compose(D, y, p(z), y, m(x, z, u(x)), r(i)), j => {
+            i = i0 => law(~j)
+            i = i1 => joinFunctorLaw(left, id(i0), sym(id), j)
+        })
+        let b = snd(fst(s))(z, x, k)
+        let a = path i => hcomp(Hom(C, z, z), compose(C, z, q(p(z)), z, u(z), n(p(z), y, r(i))), j => {
+            i = i0 => b(j)
+            i = i1 => right(j)
+        });
+        (k, (biInjective(m(x, x), full(x, x), h, catId(C, x), l), a))
+    }
+}
+
+// Under transposition, applying F to an arrow agrees with
+// postcomposition by the unit at its target.
+pub def fullyFaithfulByUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    h: InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s)) -> FullyFaithful.{a, u, b, v}[A, B](C, D, F) {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    fn x => fn y => {
+        let z = q(p(y))
+        let e = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s, x, p(y))
+        let t = postcomposeIso(C, x, y, z, (fst(fst(s))(y), h(y)))
+        let k = homotopicEquiv[Hom(C, x, y), Hom(C, x, z)](t, fn f => fst(e)(m(x, y, f)),
+            fn f => sym(snd(fst(s))(x, y, f)))
+        reflectBiInv[Hom(C, x, y), Hom(D, p(x), p(y)), Hom(C, x, z)](m(x, y), e, snd(k))
+    }
+}
+
+pub def adjointUnitCriterion.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Equiv(FullyFaithful.{a, u, b, v}[A, B](C, D, F), InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s)) {
+    propEquiv[FullyFaithful.{a, u, b, v}[A, B](C, D, F), InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s)](
+        fullyFaithfulProp.{a, u, b, v}[A, B](C, D, F),
+        fn h => fn k => path i => fn x =>
+            isIsoProp(C, x, fst(G)(fst(F)(x)), fst(fst(s))(x), h(x), k(x), i),
+        fullyFaithfulUnit.{a, u, b, v}[A, B](C, D, F, G, s), fullyFaithfulByUnit.{a, u, b, v}[A, B](C, D, F, G, s))
+}
+
+// The opposite adjunction exchanges the two criteria. Reversing an
+// isomorphism in this step keeps its forward arrow unchanged.
+pub def fullyFaithfulCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    full: FullyFaithful.{b, v, a, u}[B, A](D, C, G)) -> InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s) {
+    let J = oppositeFunctor.{b, v, a, u}[B, A](D, C, G)
+    let K = oppositeFunctor.{a, u, b, v}[A, B](C, D, F)
+    let t = oppositeAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
+    let r = fullyFaithfulUnit.{b, v, a, u}[B, A](opCategory(D), opCategory(C), J, K, t, fn y => fn z => full(z, y))
+    fn y => snd(isoOpposite(opCategory(D), y, fst(F)(fst(G)(y)), (fst(fst(snd(s)))(y), r(y))))
+}
+
+pub def fullyFaithfulByCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    h: InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s)) -> FullyFaithful.{b, v, a, u}[B, A](D, C, G) {
+    let J = oppositeFunctor.{b, v, a, u}[B, A](D, C, G)
+    let K = oppositeFunctor.{a, u, b, v}[A, B](C, D, F)
+    let t = oppositeAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
+    let r = fullyFaithfulByUnit.{b, v, a, u}[B, A](opCategory(D), opCategory(C), J, K, t, fn y =>
+        snd(isoOpposite(D, fst(F)(fst(G)(y)), y, (fst(fst(snd(s)))(y), h(y)))))
+    fn y => fn z => r(z, y)
+}
+
+pub def adjointCounitCriterion.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Equiv(FullyFaithful.{b, v, a, u}[B, A](D, C, G), InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s)) {
+    propEquiv[FullyFaithful.{b, v, a, u}[B, A](D, C, G), InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s)](
+        fullyFaithfulProp.{b, v, a, u}[B, A](D, C, G),
+        fn h => fn k => path i => fn y =>
+            isIsoProp(D, fst(F)(fst(G)(y)), y, fst(fst(snd(s)))(y), h(y), k(y), i),
+        fullyFaithfulCounit.{a, u, b, v}[A, B](C, D, F, G, s), fullyFaithfulByCounit.{a, u, b, v}[A, B](C, D, F, G, s))
+}
+
+pub def AdjointEquivalence.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(a, u, b, v)} {
+    Sigma(s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+        Sigma(unit: InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s),
+            InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s)))
+}
+
+pub def adjointUnitIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    d: AdjointEquivalence.{a, u, b, v}[A, B](C, D, F, G))
+    -> NaturalIso.{a, u, a, u}[A, A](C, C, idFunctor(C),
+        composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G)) {
+    let H = composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G)
+    naturalIso.{a, u, a, u}[A, A](C, C, idFunctor(C), H, fst(fst(d)), fst(snd(d)))
+}
+
+pub def adjointCounitIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    d: AdjointEquivalence.{a, u, b, v}[A, B](C, D, F, G))
+    -> NaturalIso.{b, v, b, v}[B, B](D, D,
+        composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F), idFunctor(D)) {
+    let K = composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F)
+    naturalIso.{b, v, b, v}[B, B](D, D, K, idFunctor(D), fst(snd(fst(d))), snd(snd(d)))
+}
