@@ -188,3 +188,42 @@ A가 아벨 군이면 켤레 작용은 모든 준동형을 고정합니다.
 타입족의 주기를 읽고, `periodsMark`는 어떤 표시를 택해도 결과가 같음을
 증명합니다. [사용 예제](../../tests/unpointed.jhp)에서 이 법칙과 표시를 잊을
 때 위 자유군 예제의 두 동치류가 하나가 되는 과정을 확인할 수 있습니다.
+
+## 기점과 계수 바꾸기
+
+X에서 Y로 가는 사상 f와 X의 기점 a에 대해 `pullH1`은 f(a)를 Y의
+기점으로 사용합니다. Y의 기점 b가 이미 정해졌다면
+[`pullOrdinaryH1`](../../topology/h1pullback.jhp)을 쓰세요. 복원한 타입족
+앞에 f를 합성한 뒤 a에서 주기를 읽습니다. 이 구성에는 b에서 f(a)로
+가는 경로가 필요 없습니다. 덧셈을 보존한다는 증명에서만 연결성을
+사용해 b = f(a)인 경우로 환원합니다.
+
+`pullOrdinaryHomotopy`는 호모토픽한 두 사상이 같은 준동형을 유도함을
+보입니다. `h1AlongEquiv`는 임의의 동치를 군의 동형으로 보냅니다.
+항등사상에 적용하면 기점을 바꾸는 `changeH1Base`가 나옵니다.
+
+한편 [계수군 사이의 준동형](../../topology/h1coefficients.jhp) A → B는 A의
+값을 갖는 각 주기를 B에서의 상으로 보냅니다. 항등과 합성 법칙은 준동형
+전체에 대해 성립합니다. `pullH1Coefficients`는 계수를 바꾸는 연산과
+기점을 보존하는 당김이 가환함을 보입니다. 예를 들어 정수 계수를 두 배로
+만들면 원의 생성자에 대응하는 주기도 두 배가 됩니다.
+
+```jihoop check
+import "@libmath/firstcohomology.jhp" *
+
+theorem arbitraryMap(f: Circle -> Circle, b: Circle, d: BasedConnected(Circle, b),
+    A: Type, D: AbelianGroup(A))
+    -> GroupHom(H1(b, d, D), H1(base, circleConnected, D),
+        h1Group(b, d, D), h1Group(base, circleConnected, D)) {
+    pullOrdinaryH1(f, base, b, circleConnected, d, D)
+}
+
+def double : GroupHom(Int, Int, integerGroup, integerGroup) {
+    sumHom[Int, Int](integerGroup, integerAbelian, idHom(integerGroup), idHom(integerGroup))
+}
+
+theorem twice : Path(Int, fst(fst(changeH1Coefficients(base, circleConnected, integerAbelian,
+    integerAbelian, double))(circleCharacter(integerGroup, intOne)))(circleGenerator), Above(suc(suc(zero)))) {
+    refl
+}
+```

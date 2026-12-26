@@ -190,3 +190,43 @@ cohomology for connected X. `periods` reads an unmarked family and
 `periodsMark` agrees with every choice of mark. The [client](../tests/unpointed.jhp)
 checks these laws and the change from marked to free classes in the
 example above.
+
+## Moving the basepoint and changing coefficients
+
+For a map f from X to Y with a chosen point a in X, `pullH1` uses f(a)
+as the point of Y. Use [`pullOrdinaryH1`](../topology/h1pullback.jhp)
+when Y already has a point b. It first precomposes the reconstructed
+family with f, then reads the periods at a. This construction needs no
+path from b to f(a). Only the proof of additivity uses connectivity to
+reduce to the case b = f(a).
+
+`pullOrdinaryHomotopy` proves that homotopic maps induce the same
+homomorphism. `h1AlongEquiv` sends any equivalence to a group
+isomorphism. Applying it to the identity gives `changeH1Base`.
+
+In the other direction, a [coefficient homomorphism](../topology/h1coefficients.jhp)
+A → B sends each A-valued period to its image in B. The identity and
+composition laws hold for whole homomorphisms. `pullH1Coefficients`
+proves that changing coefficients commutes with the based pullback.
+For example, doubling the integer coefficients doubles the period of
+the generator of the circle.
+
+```jihoop check
+import "@libmath/firstcohomology.jhp" *
+
+theorem arbitraryMap(f: Circle -> Circle, b: Circle, d: BasedConnected(Circle, b),
+    A: Type, D: AbelianGroup(A))
+    -> GroupHom(H1(b, d, D), H1(base, circleConnected, D),
+        h1Group(b, d, D), h1Group(base, circleConnected, D)) {
+    pullOrdinaryH1(f, base, b, circleConnected, d, D)
+}
+
+def double : GroupHom(Int, Int, integerGroup, integerGroup) {
+    sumHom[Int, Int](integerGroup, integerAbelian, idHom(integerGroup), idHom(integerGroup))
+}
+
+theorem twice : Path(Int, fst(fst(changeH1Coefficients(base, circleConnected, integerAbelian,
+    integerAbelian, double))(circleCharacter(integerGroup, intOne)))(circleGenerator), Above(suc(suc(zero)))) {
+    refl
+}
+```
