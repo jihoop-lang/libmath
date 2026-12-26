@@ -1,0 +1,55 @@
+import "../data/integer.jhp" { Int }
+import "../data/nat.jhp" { Nat }
+import "../data/natset.jhp" { natSet }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/proposition.jhp" { propEquiv }
+import "ideal.jhp" { Ideal }
+import "integerring.jhp" { integerRing, mulInt, mulIntComm }
+import "intgroup.jhp" { integerGroup }
+import "intperiod.jhp" { magnitudeDivides, mutualDivisibility }
+import "intpower.jhp" { homIntPower, intPower }
+import "intreduction.jhp" { IntDivides, intDividesRefl, intDividesTrans }
+import "intunits.jhp" { absInt }
+import "multiples.jhp" { principalIdeal, principalLeast }
+import "subgroup.jhp" { Subtype, inclusionHom, subgroupOn }
+import "subgroups.jhp" {
+    SubgroupInclusion, Subgroups, subgroupEquality, subgroupInclusionProp, subgroupPath, subgroupsSet
+}
+
+// All additive subgroups of the integers are ideals. Compute each
+// scalar multiple inside the subgroup, then project it back to Int.
+pub theorem integerSubgroupIdeal(H: Subgroups(integerGroup)) -> Ideal(integerRing, fst(H)) {
+    let T = Subtype(Int, fst(H))
+    let G = subgroupOn(integerGroup, fst(H), snd(H))
+    let j = inclusionHom(integerGroup, fst(H), snd(H));
+    (snd(H), fn r => fn x => fn h => {
+        let z = intPower(G, (x, h), r)
+        let k = homIntPower[T, Int](G, integerGroup, j, (x, h), r)
+        transport(path i => fst(H)(concat(k, mulInt(r, x), mulIntComm(x, r), i)), snd(z))
+    })
+}
+
+pub def multiplesSubgroup(m: Int) -> Subgroups(integerGroup) {
+    (IntDivides(m), fst(principalIdeal(integerRing, m)))
+}
+
+// This characterizes the generated subgroup, including the zero case.
+pub theorem multiplesInclusion(m: Int, H: Subgroups(integerGroup))
+    -> Equiv(SubgroupInclusion(integerGroup, multiplesSubgroup(m), H), fst(H)(m)) {
+    let T = SubgroupInclusion(integerGroup, multiplesSubgroup(m), H)
+    propEquiv[T, fst(H)(m)](subgroupInclusionProp(integerGroup, multiplesSubgroup(m), H), fst(snd(H))(m),
+        fn f => f(m, intDividesRefl(m)), principalLeast(integerRing, m, fst(H), integerSubgroupIdeal(H)))
+}
+
+pub theorem multiplesEquality(m: Int, n: Int)
+    -> Equiv(Path(Subgroups(integerGroup), multiplesSubgroup(m), multiplesSubgroup(n)), Path(Nat, absInt(m), absInt(n))) {
+    let H = multiplesSubgroup(m)
+    let K = multiplesSubgroup(n)
+    let L = fst(subgroupEquality(integerGroup, H, K))
+    propEquiv.{1, 0}[Path(Subgroups(integerGroup), H, K), Path(Nat, absInt(m), absInt(n))](
+        subgroupsSet(integerGroup, H, K), natSet(absInt(m), absInt(n)),
+        fn p => mutualDivisibility(m, n, snd(L(p))(n, intDividesRefl(n)), fst(L(p))(m, intDividesRefl(m))),
+        fn q => subgroupPath(integerGroup, H, K,
+            fn z => intDividesTrans(n, m, z, magnitudeDivides(n, m, sym(q))),
+            fn z => intDividesTrans(m, n, z, magnitudeDivides(m, n, q))))
+}

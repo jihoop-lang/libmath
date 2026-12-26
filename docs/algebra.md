@@ -31,6 +31,8 @@ Save one in `demo.jhp` and run `jihoop check demo.jhp`.
 
 For the quotient by a normal subgroup, G / ker f ≅ im f and the
 example ℤ/2ℤ ≅ (𝔽₂, +), see [Set truncation and quotients](quotients.md).
+For equality of subgroups and the action of ℤ/H on the sheets of a
+cover, see [Circle covers and subgroups of ℤ](circlesubgroups.md).
 For ring homomorphisms, ideals, localization and the spectrum of a ring,
 see [Algebraic geometry and schemes](geometry.md).
 

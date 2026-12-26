@@ -1,0 +1,44 @@
+import "../algebra/cosets.jhp" { CosetRel, Cosets, coset }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/subgroup.jhp" { Subgroup }
+import "../algebra/subgroups.jhp" { Subgroups }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/quotient.jhp" { quotientByMap }
+import "../foundations/sets.jhp" { IsSet }
+import "circle.jhp" { Circle, base }
+import "cyclicfixed.jhp" { TurnFixed, turnOrbit, turnPeriod }
+import "monodromy.jhp" { BasedConnected }
+import "turndifference.jhp" { turnDifference }
+import "turnpaths.jhp" { turnConnected }
+
+// The return times of a sheet form a subgroup, without a choice of
+// generator or a decision procedure for equality of sheets.
+opaque turnSubgroupLaw(P: Circle -> Type, s: IsSet(P(base)), r: P(base))
+    -> Subgroup(Int, integerGroup, fn z => TurnFixed(z, P, r)) {
+    let f = turnOrbit(P, r)
+    let h: TurnFixed(intZero, P, r) = path i => transp(refl(P(base)), i, r);
+    (fn z => s(f(z), r), (h,
+        (fn x => fn y => fn p => fn q => concat(turnPeriod(y, P, r, q, x), r, p),
+         fn x => fn p => fst(turnDifference(P, r, x, intZero))(concat(p, f(intZero), sym(h))))))
+}
+
+pub def turnSubgroup(P: Circle -> Type, s: IsSet(P(base)), r: P(base)) -> Subgroups(integerGroup) {
+    (fn z => TurnFixed(z, P, r), turnSubgroupLaw(P, s, r))
+}
+
+// The orbit map descends through exactly the relation of lying in
+// the same coset. Connectedness supplies surjectivity.
+pub theorem turnCosets(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)))
+    -> Equiv(Cosets(integerGroup, fst(turnSubgroup(P, s, r))), P(base)) {
+    let R = CosetRel(integerGroup, fst(turnSubgroup(P, s, r)))
+    quotientByMap[Int, P(base)](R, s, turnOrbit(P, r),
+        fn x => fn y => fst(snd(snd(turnDifference(P, r, x, y)))),
+        fn x => fn y => fst(turnDifference(P, r, x, y)), fst(turnConnected(P, r))(c))
+}
+
+pub theorem turnCosetsAt(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)), z: Int)
+    -> Path(P(base), fst(turnCosets(P, s, r, c))(coset(integerGroup, fst(turnSubgroup(P, s, r)), z)),
+        turnOrbit(P, r, z)) { refl }

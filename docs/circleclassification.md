@@ -9,6 +9,9 @@ form a set.
 1. Can you reach every sheet by making some signed number of turns?
 2. Are the returns to `r` exactly the multiples of your proposed period?
 
+If you have no proposed period, use the [subgroup of all return
+times](circlesubgroups.md). It determines any marked connected cover.
+
 ## Paths between sheets
 
 A path between `(base, r)` and `(base, s)` in the total space has two

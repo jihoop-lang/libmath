@@ -22,6 +22,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   deck groups, divisibility, lifts and paths of families.
 - [Recognizing cyclic covers](circleclassification.md) recovers the period
   and classifies paths to an arbitrary family.
+- [Circle covers and subgroups of ℤ](circlesubgroups.md) reconstructs a
+  marked connected cover from its return times and computes its deck group.
 - [Path families and universal covers](deck.md) recovers maps and paths of families
   by evaluating at one point.
 - [Higher inductive types](hit.md) covers cells, induction, winding numbers,

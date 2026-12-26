@@ -1,0 +1,91 @@
+import "../algebra/cosets.jhp" { CosetRel, Cosets }
+import "../algebra/descent.jhp" { preservesOn }
+import "../algebra/group.jhp" { Group }
+import "../algebra/hom.jhp" { GroupIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../data/integer.jhp" { Int, addInt }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/effective.jhp" { familyPathSet }
+import "../foundations/equivalence.jhp" { BiInv, biInjective }
+import "../foundations/quotient.jhp" { Respects, quotExt, quotRec }
+import "../foundations/sets.jhp" { IsSet, isSetProp }
+import "../foundations/twoofthree.jhp" { cancelSecond }
+import "circle.jhp" { Circle, base }
+import "circleregular.jhp" { circleTransportAt, circleTransportConcat, circleTransportDeck, connectedCircleOrbit }
+import "connected.jhp" { circleConnected, connectedPropAt }
+import "cosetcover.jhp" { cosetSheet, cosetSheetOnto, turnQuotient }
+import "cyclicfixed.jhp" { turnOrbit }
+import "loopgroup.jhp" { loopGroup }
+import "monodromy.jhp" { BasedConnected }
+import "pi1.jhp" { turnsAdd }
+import "turndifference.jhp" { turnDifference }
+import "turnsubgroup.jhp" { turnCosets, turnSubgroup }
+import "universaldeck.jhp" { DeckLoops }
+import "winding.jhp" { turns }
+
+pub opaque circleDeckSet(P: Circle -> Type, s: IsSet(P(base))) -> IsSet(DeckLoops(P)) {
+    familyPathSet[Circle](P, P, connectedPropAt[Circle](base, circleConnected, fn t => IsSet(P(t)),
+        fn t => isSetProp(P(t)), base, s))
+}
+
+pub def turnDeckGroup(P: Circle -> Type, s: IsSet(P(base))) -> Group(DeckLoops(P)) {
+    loopGroup.{1}(Circle -> Type, P, circleDeckSet(P, s))
+}
+
+pub def turnDeck(P: Circle -> Type, z: Int) -> DeckLoops(P) { circleTransportDeck(P, turns(z)) }
+
+pub theorem turnDeckAdd(P: Circle -> Type, x: Int, y: Int)
+    -> Path(DeckLoops(P), turnDeck(P, addInt(x, y)), concat(turnDeck(P, x), P, turnDeck(P, y))) {
+    concat(path i => circleTransportDeck(P, turnsAdd(x, y, i)), concat(turnDeck(P, x), P, turnDeck(P, y)),
+        circleTransportConcat(P, turns(x), turns(y)))
+}
+
+// Equal destinations at r determine equal deck transformations.
+opaque turnDeckRespects(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)))
+    -> Respects.{1}(Int, DeckLoops(P), CosetRel(integerGroup, fst(turnSubgroup(P, s, r))), turnDeck(P)) {
+    let e = connectedCircleOrbit(P, s, r, c, base, r)
+    fn x => fn y => fn p => biInjective(fst(e), snd(e), turnDeck(P, x), turnDeck(P, y),
+        concat3(circleTransportAt(P, turns(x), r), turnOrbit(P, r, y),
+            fst(snd(snd(turnDifference(P, r, x, y))))(p), fst(e)(turnDeck(P, y)), sym(circleTransportAt(P, turns(y), r))))
+}
+
+pub def cosetDeck(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)))
+    -> Cosets(integerGroup, fst(turnSubgroup(P, s, r))) -> DeckLoops(P) {
+    quotRec.{1}[Int, DeckLoops(P)](CosetRel(integerGroup, fst(turnSubgroup(P, s, r))),
+        circleDeckSet(P, s), turnDeck(P), turnDeckRespects(P, s, r, c))
+}
+
+opaque cosetDeckBiInv(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)))
+    -> BiInv.{0, 1}(Cosets(integerGroup, fst(turnSubgroup(P, s, r))), DeckLoops(P), cosetDeck(P, s, r, c)) {
+    let H = turnSubgroup(P, s, r)
+    let Q = Cosets(integerGroup, fst(H))
+    let f = cosetDeck(P, s, r, c)
+    let g = connectedCircleOrbit(P, s, r, c, base, r)
+    let h = turnCosets(P, s, r, c)
+    let k = quotExt[Int, P(base)](CosetRel(integerGroup, fst(H)), s, fst(h), fn x => fst(g)(f(x)),
+        fn z => sym(circleTransportAt(P, turns(z), r)))
+    cancelSecond.{0, 1, 0}[Q, DeckLoops(P), P(base)](f, fst(g), fst(h), k, snd(g), snd(h))
+}
+
+// The group of deck transformations is the quotient by the stabilizer.
+// Its forward map computes on each integer representative.
+pub theorem turnDeckIso(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)))
+    -> GroupIso.{0, 1}(Cosets(integerGroup, fst(turnSubgroup(P, s, r))), DeckLoops(P),
+        turnQuotient(turnSubgroup(P, s, r)), turnDeckGroup(P, s)) {
+    let H = turnSubgroup(P, s, r)
+    let Q = Cosets(integerGroup, fst(H))
+    let G = turnQuotient(H)
+    let D = turnDeckGroup(P, s)
+    let f = cosetDeck(P, s, r, c)
+    groupIsoOfEquiv.{0, 1}[Q, DeckLoops(P)](G, D, (f, cosetDeckBiInv(P, s, r, c)),
+        preservesOn.{1}[Int, Q, DeckLoops(P)](cosetSheet(H), cosetSheetOnto(H), G, D, f, turnDeckAdd(P)))
+}
+
+pub theorem turnDeckIsoAt(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)), z: Int)
+    -> Path(DeckLoops(P), fst(fst(turnDeckIso(P, s, r, c)))(cosetSheet(turnSubgroup(P, s, r), z)),
+        turnDeck(P, z)) { refl }

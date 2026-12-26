@@ -211,6 +211,10 @@ the checks include divisibility by the first positive return, the
 exclusion of zero sheets, transport after forgetting a marking and
 sethood of the path spaces.
 
+For [subgroups of ℤ](circlesubgroups.md) the reader checks closure
+under integer scaling, reconstruction of the marked cover and the
+action of each coset representative on the family.
+
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved
 goals and use `jproof proof.jcube approved.jgoals`.
