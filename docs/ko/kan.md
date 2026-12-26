@@ -98,6 +98,37 @@ theorem extend[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Cat
 [일반 정리](../../tests/kan.jhp)에서는 세 범주의 대상과 사상에 해당하는
 여섯 우주 준위를 각각 독립적으로 지정할 수 있습니다.
 
+## 단위가 가역인 경우
+
+다리 하나로 보편 성질 전체를 판정할 수 있습니다. 보편 단면 $q:P(z)$가
+주어지면 [`universalColimitCriterion`](../../category/representablecolimits.jhp)은
+여원뿔 $k$의 여극한 법칙과 $k_z(q)$의 가역성이 동치임을 보여 줍니다.
+$k$를 $Gz$에서의 여극한과 비교하면 그 비교 사상은 평가에 의해
+$k_z(q)$입니다. 역으로 이 다리의 역 사상을 이용하면 다른 모든 여원뿔로
+가는 유일한 매개 사상을 얻습니다.
+
+$F$가 충실충만하고 $d:Fz\cong y$이면 $d$는 $P_y$의 보편 단면입니다.
+제한 사상이 $f:x\to z$를 $d\circ F(f)$로 보내기 때문입니다.
+$F$의 적용과 $d$의 후합성이 모두 동치입니다. 이제 $d$로 $Fz$의 항등
+사상을 택하면 그 다리는 정확히 $\eta_z$이므로 단위가 자연동형입니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/category/fullyfaithfullan.jhp" { lanUnitIso }
+
+theorem compare[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Category(T),
+    F: Functor[A, B](C, D), G: Functor[A, T](C, E), full: FullyFaithful[A, B](C, D, F),
+    H: Functor[B, T](D, E), K: PointwiseLan[A, B, T](C, D, E, F, G, H))
+    -> NaturalIso[A, T](C, E, G, composeFunctor[A, B, T](C, D, E, F, H)) {
+    lanUnitIso[A, B, T](C, D, E, F, G, full, H, K)
+}
+```
+
+같은 도식의 [두 점별 연장](../../category/lancomparison.jhp)에 대해
+`lanComparison`은 여극한의 비교 사상들을 자연동형으로 조립합니다.
+표적이 유니밸런트이면 `lanComparisonPath`가 이 자연동형을 함자의 등식으로
+바꿉니다. $F$가 충실충만한 경우 `lanSection`은 $HF$와 $G$의 등식을 줍니다.
+
 ## 한 점에서 집합 연장하기
 
 $F$가 $D$의 대상 $d$를 고르고 $G$가 집합 $X$를 고른다고 합시다.

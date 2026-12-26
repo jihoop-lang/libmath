@@ -1,0 +1,51 @@
+import "../foundations/equivalence.jhp" { composeBiInv }
+import "category.jhp" { Category, Hom, catId }
+import "functor.jhp" { FullyFaithful, Functor, composeFunctor, mapArrow }
+import "isomorphism.jhp" { IsIso, Iso, isoIdentity, postcomposeIso }
+import "kan.jhp" { PointwiseLan, kanWeight, lanUnit }
+import "naturalisomorphism.jhp" { NaturalIso, naturalIso }
+import "representablecolimits.jhp" { UniversalElement, universalColimitCriterion }
+
+// If F is fully faithful and d : F(z) ≅ y, restriction of d along
+// an arrow is a composite of equivalences. Thus d itself represents
+// the weight at y. No equality of the objects in D is required.
+pub def kanUniversalElement.{a, u, b, w}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, w}(B),
+    F: Functor.{a, u, b, w}[A, B](C, D), full: FullyFaithful.{a, u, b, w}[A, B](C, D, F),
+    z: A, y: B, d: Iso(D, fst(F)(z), y))
+    -> UniversalElement.{a, u, w}(C, kanWeight.{a, u, b, w}[A, B](C, D, F, y), z, fst(d)) {
+    let p = fst(F)
+    fn x => {
+        let e = postcomposeIso(D, p(x), p(z), y, d)
+        composeBiInv[Hom(C, x, z), Hom(D, p(x), p(z)), Hom(D, p(x), y)](
+            mapArrow.{a, u, b, w}[A, B](C, D, F, x, z), fst(e), full(x, z), snd(e))
+    }
+}
+
+// At F(x), the universal element is the identity. Its leg is exactly
+// the component of the unit of this pointwise extension.
+pub def lanUnitAtIso.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    full: FullyFaithful.{a, u, b, w}[A, B](C, D, F),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H), x: A)
+    -> IsIso(E, fst(G)(x), fst(H)(fst(F)(x)), fst(lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K))(x)) {
+    let y = fst(F)(x)
+    let P = kanWeight.{a, u, b, w}[A, B](C, D, F, y)
+    let U = kanUniversalElement.{a, u, b, w}[A, B](C, D, F, full, x, y, isoIdentity(D, y))
+    let e = universalColimitCriterion.{a, u, c, v, w}[A, T](C, E, G, P, x, catId(D, y), U, fst(H)(y), fst(K)(y))
+    fst(e)(snd(snd(K))(y))
+}
+
+pub def lanUnitIso.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), G: Functor.{a, u, c, v}[A, T](C, E),
+    full: FullyFaithful.{a, u, b, w}[A, B](C, D, F),
+    H: Functor.{b, w, c, v}[B, T](D, E),
+    K: PointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H))
+    -> NaturalIso.{a, u, c, v}[A, T](C, E, G, composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)) {
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, K)
+    let L = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)
+    naturalIso.{a, u, c, v}[A, T](C, E, G, L, e,
+        lanUnitAtIso.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, full, H, K))
+}

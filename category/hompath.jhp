@@ -1,8 +1,8 @@
-import "../foundations/cubical.jhp" { equiv, sym }
-import "category.jhp" { Category, Hom, compose, homSet, idThen, thenId }
+import "../foundations/cubical.jhp" { equiv }
+import "category.jhp" { Category, Hom, catId, compose, homSet, idThen, thenId }
 import "functor.jhp" { joinFunctorLaw }
 import "isomorphism.jhp" { Iso }
-import "univalent.jhp" { IsUnivalent, idToIso, idToIsoRefl, isoToPath, isoToPathBeta }
+import "univalent.jhp" { IsUnivalent, idToIso, isoToPath, isoToPathBeta }
 
 // A square from f to g with specified isomorphisms on both endpoints.
 pub def HomSquare.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, a: O, b: O,
@@ -16,8 +16,9 @@ opaque constantSquare.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, f: 
     -> Equiv(Path(Hom(C, x, y), f, g),
     HomSquare(C, x, y, x, y, idToIso(C, x, x, refl), idToIso(C, y, y, refl), f, g)) {
     let H = Hom(C, x, y)
-    let l = joinFunctorLaw(path i => compose(C, x, x, y, fst(idToIsoRefl(C, x, i)), g), g, idThen(C, x, y, g))
-    let r = joinFunctorLaw(path i => compose(C, x, y, y, f, fst(idToIsoRefl(C, y, i))), f, thenId(C, x, y, f))
+    let unit = fn(z: O) => path i => transp(path _ => Hom(C, z, z), i, catId(C, z))
+    let l = joinFunctorLaw(path i => compose(C, x, x, y, unit(x, i), g), g, idThen(C, x, y, g))
+    let r = joinFunctorLaw(path i => compose(C, x, y, y, f, unit(y, i)), f, thenId(C, x, y, f))
     let P = Path(H, f, g)
     let Q = Path(H, l(i0), r(i0))
     let forward = fn(p: P) => path i => hcomp(H, p(~i), j => {
@@ -45,23 +46,30 @@ pub opaque homPathEquiv.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, a
     transport(family, constantSquare(C, x, y, f))(g)
 }
 
-// For a single moving endpoint, the square specializes to a triangle.
+// For a moving target, transport the identity along the initial
+// segment of p. Composing f with this arrow gives a path whose ends
+// are corrected by the right unit law and the given triangle.
 pub opaque homTargetPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, z: O,
     p: Path(O, y, z), f: Hom(C, x, y), g: Hom(C, x, z),
     t: Path(Hom(C, x, z), compose(C, x, y, z, f, fst(idToIso(C, y, z, p))), g))
     -> PathP(path i => Hom(C, x, p(i)), f, g) {
-    let e = homPathEquiv(C, x, y, x, z, refl, p, f, g)
-    let l = joinFunctorLaw(path i => compose(C, x, x, z, fst(idToIsoRefl(C, x, i)), g), g, idThen(C, x, z, g))
-    fst(snd(snd(e)))(joinFunctorLaw(l, t(i0), sym(t)))
+    let u = path i => transp(path j => Hom(C, y, p(i & j)), ~i, catId(C, y))
+    path i => hcomp(Hom(C, x, p(i)), compose(C, x, y, p(i), f, u(i)), j => {
+        i = i0 => thenId(C, x, y, f, j)
+        i = i1 => t(j)
+    })
 }
 
+// For a moving source use the remaining segment of p instead.
 pub opaque homSourcePath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, z: O,
     p: Path(O, x, y), f: Hom(C, x, z), g: Hom(C, y, z),
     t: Path(Hom(C, x, z), compose(C, x, y, z, fst(idToIso(C, x, y, p)), g), f))
     -> PathP(path i => Hom(C, p(i), z), f, g) {
-    let e = homPathEquiv(C, x, z, y, z, p, refl, f, g)
-    let r = joinFunctorLaw(path i => compose(C, x, z, z, f, fst(idToIsoRefl(C, z, i))), f, thenId(C, x, z, f))
-    fst(snd(snd(e)))(joinFunctorLaw(t, r(i0), sym(r)))
+    let u = path i => transp(path j => Hom(C, p(i), p(i | j)), i, catId(C, p(i)))
+    path i => hcomp(Hom(C, p(i), z), compose(C, p(i), y, z, u(i), g), j => {
+        i = i0 => t(j)
+        i = i1 => idThen(C, y, z, g, j)
+    })
 }
 
 pub opaque isoSquarePath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O, a: O, b: O,

@@ -99,6 +99,39 @@ theorem extend[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Cat
 The [general theorem](../tests/kan.jhp) allows all six object and
 hom-universe levels to vary independently.
 
+## When is the unit invertible?
+
+One leg can decide the whole universal property. Given a universal
+section $q:P(z)$, [`universalColimitCriterion`](../category/representablecolimits.jhp)
+identifies the colimit law for a cocone $k$ with invertibility of
+$k_z(q)$. To see this, compare $k$ with the colimit at $Gz$. The
+comparison map is $k_z(q)$ by evaluation. Conversely, an inverse to
+this leg gives the unique mediator to any other cocone.
+
+If $F$ is fully faithful and $d:Fz\cong y$, the section $d$ of
+$P_y$ is universal. Indeed, its restriction map sends $f:x\to z$
+to $d\circ F(f)$. Both applying $F$ and postcomposing by $d$ are
+equivalences. Take $d$ to be the identity of $Fz$. The leg at $d$
+is exactly $\eta_z$, so the unit is a natural isomorphism.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/category/fullyfaithfullan.jhp" { lanUnitIso }
+
+theorem compare[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Category(T),
+    F: Functor[A, B](C, D), G: Functor[A, T](C, E), full: FullyFaithful[A, B](C, D, F),
+    H: Functor[B, T](D, E), K: PointwiseLan[A, B, T](C, D, E, F, G, H))
+    -> NaturalIso[A, T](C, E, G, composeFunctor[A, B, T](C, D, E, F, H)) {
+    lanUnitIso[A, B, T](C, D, E, F, G, full, H, K)
+}
+```
+
+For [two pointwise extensions](../category/lancomparison.jhp) of the
+same diagram, `lanComparison` assembles the colimit comparisons into a
+natural isomorphism. In a univalent target `lanComparisonPath` turns
+it into an equality of functors, and `lanSection` identifies $HF$
+with $G$ when $F$ is fully faithful.
+
 ## Extending a set from one point
 
 Let $F$ select an object $d$ in $D$ and let $G$ select a set $X$.

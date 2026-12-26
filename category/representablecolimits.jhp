@@ -1,10 +1,14 @@
 import "../foundations/cubical.jhp" { sym }
 import "../foundations/equivalence.jhp" { BiInv, biInjective }
-import "category.jhp" { Category, Hom, catId, compose, idThen, thenId }
+import "../foundations/proposition.jhp" { propEquiv }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, idThen, opCategory, thenId }
 import "functor.jhp" { Functor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "isomorphism.jhp" { IsIso, isIsoProp, isoOpposite, postcomposeIso }
 import "presheaf.jhp" { Presheaf, restrict, restrictCompose, restrictId }
+import "univalentcolimits.jhp" { colimitIso }
 import "weighted.jhp" {
-    CoconeMediator, FactorsCocone, IsWeightedColimit, WeightedCocone, WeightedColimit, mediatorExt
+    CoconeMediator, FactorsCocone, IsWeightedColimit, WeightedCocone, WeightedColimit,
+    isWeightedColimitProp, mediatorExt
 }
 import "yoneda.jhp" { representable }
 
@@ -61,22 +65,47 @@ pub theorem coconeAtUniversal.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
     joinFunctorLaw(path i => fst(l)(x, snd(snd(U(x)))(h, ~i)), p(i1), p)
 }
 
-opaque universalFactors.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+// It suffices to verify a mediator on one universal leg.
+pub opaque factorAtUniversal.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
     C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
     P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
-    U: UniversalElement.{a, u, w}(C, P, z, q),
-    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z)),
-    id: Path(Hom(E, fst(G)(z), fst(G)(z)), fst(k)(z, q), catId(E, fst(G)(z))),
-    t: T, l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t))
-    -> FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z), t, k, l, fst(l)(z, q)) {
+    U: UniversalElement.{a, u, w}(C, P, z, q), s: T, t: T,
+    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    l: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, t), m: Hom(E, s, t),
+    r: Path(Hom(E, fst(G)(z), t), compose(E, fst(G)(z), s, t, fst(k)(z, q), m), fst(l)(z, q)))
+    -> FactorsCocone.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l, m) {
     let g = fst(G)
     let law = coconeAtUniversal.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U)
     fn x => fn h => {
-        let m = mapArrow.{a, u, c, v}[A, T](C, E, G, x, z, classifySection.{a, u, w}(C, P, z, q, U, x, h))
-        let p = joinFunctorLaw(law(g(z), k, x, h), m,
-            joinFunctorLaw(path i => compose(E, g(x), g(z), g(z), m, id(i)), m, thenId(E, g(x), g(z), m)))
-        joinFunctorLaw(path i => compose(E, g(x), g(z), t, p(i), fst(l)(z, q)), fst(l)(x, h),
-            sym(law(t, l, x, h)))
+        let f = mapArrow.{a, u, c, v}[A, T](C, E, G, x, z, classifySection.{a, u, w}(C, P, z, q, U, x, h))
+        let a = catAssoc(E, g(x), g(z), s, t, f, fst(k)(z, q), m)
+        let p = joinFunctorLaw(path i => compose(E, g(x), s, t, law(s, k, x, h, i), m), a(i1), a)
+        path i => hcomp(Hom(E, g(x), t), compose(E, g(x), g(z), t, f, r(i)), j => {
+            i = i0 => p(~j)
+            i = i1 => law(t, l, x, h, ~j)
+        })
+    }
+}
+
+def colimitByLeg.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q), s: T,
+    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s),
+    e: (t: T) -> BiInv(Hom(E, s, t), Hom(E, fst(G)(z), t), compose(E, fst(G)(z), s, t, fst(k)(z, q))))
+    -> IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, s, k) {
+    let a = fst(G)(z)
+    fn t => fn l => {
+        let m = fst(snd(e(t)))(fst(l)(z, q))
+        let r = snd(snd(e(t)))(fst(l)(z, q))
+        let b: CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l) =
+            (m, factorAtUniversal.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, s, t, k, l, m, r));
+        (b, fn n => {
+            let p = snd(n)(z, q)
+            mediatorExt.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l, b, n,
+                biInjective[Hom(E, s, t), Hom(E, a, t)](compose(E, a, s, t, fst(k)(z, q)), e(t), m, fst(n),
+                    joinFunctorLaw(r, p(i0), sym(p))))
+        })
     }
 }
 
@@ -90,13 +119,11 @@ pub def universalColimitLaw.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
     id: Path(Hom(E, fst(G)(z), fst(G)(z)), fst(k)(z, q), catId(E, fst(G)(z))))
     -> IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, fst(G)(z), k) {
     let s = fst(G)(z)
-    fn t => fn l => {
-        let b: CoconeMediator.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l) =
-            (fst(l)(z, q), universalFactors.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, k, id, t, l));
-        (b, fn m => mediatorExt.{a, u, c, v, w}[A, T](C, E, G, P, s, t, k, l, b, m,
-            joinFunctorLaw(sym(snd(m)(z, q)), fst(m),
-                joinFunctorLaw(path i => compose(E, s, s, t, id(i), fst(m)), fst(m), idThen(E, s, t, fst(m))))))
-    }
+    colimitByLeg.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, s, k, fn t => {
+        let p = fn(m: Hom(E, s, t)) =>
+            joinFunctorLaw(path i => compose(E, s, s, t, id(i), m), m, idThen(E, s, t, m));
+        ((fn m => m, p), (fn m => m, p))
+    })
 }
 
 pub def universalColimit.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
@@ -123,4 +150,24 @@ pub def representableColimit.{a, u, c, v}[A: Type.{a}, T: Type.{c}](C: Category.
     -> WeightedColimit.{a, u, c, v, u}[A, T](C, E, G, representable(C, z)) {
     universalColimit.{a, u, c, v, u}[A, T](C, E, G, representable(C, z), z, catId(C, z),
         fn x => ((fn h => h, thenId(C, x, z)), (fn h => h, thenId(C, x, z))))
+}
+
+// A cocone on a represented weight is universal precisely when its
+// leg at the universal section is an isomorphism. Both directions
+// work without univalence of the target.
+pub def universalColimitCriterion.{a, u, c, v, w}[A: Type.{a}, T: Type.{c}](
+    C: Category.{a, u}(A), E: Category.{c, v}(T), G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C), z: A, q: fst(P)(z),
+    U: UniversalElement.{a, u, w}(C, P, z, q), s: T,
+    k: WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, s))
+    -> Equiv(IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, s, k),
+        IsIso(E, fst(G)(z), s, fst(k)(z, q))) {
+    let a = fst(G)(z)
+    let f = fst(k)(z, q)
+    let K = universalColimit.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U)
+    propEquiv[IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, s, k), IsIso(E, a, s, f)](
+        isWeightedColimitProp.{a, u, c, v, w}[A, T](C, E, G, P, s, k), isIsoProp(E, a, s, f),
+        fn law => snd(colimitIso.{a, u, c, v, w}[A, T](C, E, G, P, K, (s, (k, law)))),
+        fn r => colimitByLeg.{a, u, c, v, w}[A, T](C, E, G, P, z, q, U, s, k, fn t =>
+            snd(postcomposeIso(opCategory(E), t, s, a, isoOpposite(E, a, s, (f, r))))))
 }
