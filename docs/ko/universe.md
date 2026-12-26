@@ -319,6 +319,49 @@ theorem twoPoints(f: Circle -> Circle, t: Circle)
 }
 ```
 
+## 원을 기저로 하는 동치
+
+원 위의 두 사상 `f`와 `g`에 대해
+[`circleMapsOver`](../../topology/circleover.jhp)는 각 동치 `e`와
+호모토피 `p : f ~ g ∘ e`를 다음 두 좌표로 분류합니다.
+
+- `f(base)` 위에 놓인 `g`의 섬유에서 한 점을 얻습니다.
+  이 점은 `e(base)`와 `p(base)`의 역경로로 이루어집니다.
+- `g`의 차수에 곱해서 `f`의 차수를 얻는 부호는 `e`가 방향을
+  뒤집는지 알려 줍니다.
+
+두 좌표는 모두 직접 계산됩니다. `circleFiberEquivalences`는 섬유별
+동치 족의 공간을 같은 방식으로 기술합니다. 차수의 절댓값이 같으면
+`alignCircleMaps`로 해당 섬유에서 택한 한 점으로부터 동치를
+구성할 수 있습니다. 감김수로 정한 대표 사상끼리는 `alignTurns`에서
+항상 `base`를 택할 수 있습니다.
+
+차수가 0이 아니면 부호가 하나로 결정됩니다. 이때 `nonzeroCircleDeck`은
+원을 기저로 하는 자기동치의 공간이 한 섬유와 동치임을 보입니다.
+차수가 0이면 두 부호가 모두 남습니다. 이 경우 주어진 사상과
+`f(base)`로 가는 상수 사상 사이의 호모토피를 실제로 만들 수 있으며,
+`zeroCircleSymmetries`가 자기동치 공간 전체를 `(Circle × Int) × Bool`로
+나타냅니다. 정수 좌표는 섬유의 점에 들어 있는 경로의 감김수입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, g),
+        Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))) {
+    circleMapsOver(f, g)
+}
+
+theorem reversed : EquivOver[Circle, Circle, Circle](circleDegreeMap(Below(suc(zero))), circleDegreeMap(intTwo)) {
+    alignTurns(Below(suc(zero)), intTwo, refl)
+}
+
+def k : Circle -> Circle { fn x => base }
+def e : EquivOver[Circle, Circle, Circle](k, k) { (circleReflection, fn x => sym(loop)) }
+
+theorem wind : Path(Int, snd(fst(fst(constantCircleDeck)(e))), intOne) { refl }
+```
+
 ## 이중 덮개의 대칭
 
 비트는 연결 성분을 기록합니다. 덮개에는 기준점 위의 실제 섬유도 있습니다.

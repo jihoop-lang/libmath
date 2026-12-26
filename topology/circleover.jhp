@@ -1,0 +1,200 @@
+import "../algebra/integerring.jhp" { mulInt }
+import "../algebra/intsigns.jhp" { IntSigns, SignRule, nonzeroSigns, signFromMagnitude, zeroSignsAt }
+import "../algebra/intunits.jhp" { absInt }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat, equiv, pathToEquiv, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/homotopy.jhp" { productPaths }
+import "../foundations/maps.jhp" { EquivOver, fiberClassification }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/product.jhp" { Prod, prodContrRight }
+import "../foundations/reindex.jhp" { fiberwiseSigma, reindexSigma }
+import "../foundations/surjection.jhp" { FiberOf }
+import "circle.jhp" { Circle, base }
+import "circleaut.jhp" { circleDegreeSign }
+import "circledegree.jhp" { circleMapDegreeCompose, circleMapDegreeConstant }
+import "circlemaps.jhp" { circleDegreeMap, circleDegreeMapBeta, circleMapClasses, circleMapDegree, circleMaps, windingAt }
+import "circleorientation.jhp" { circleAutomorphisms, circleDegreeLaws, reversesCircle }
+import "degreefibers.jhp" { degreePrecomposeSign }
+import "winding.jhp" { Loops, circleLoops }
+
+// A homotopy g ~ f is a path between the values at base and an
+// equality of their integer degrees. Reverse the supplied homotopy
+// so that its value at base has the orientation of a fiber.
+def splitHomotopy(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv((x: Circle) -> Path(Circle, f(x), g(x)),
+        Prod(Path(Circle, g(base), f(base)), Path(Int, circleMapDegree(g), circleMapDegree(f)))) {
+    let H = (x: Circle) -> Path(Circle, f(x), g(x))
+    let P = Path(Circle -> Circle, g, f)
+    let U = fst(circleMaps)
+    let Q = Path(Prod(Circle, Int), U(g), U(f))
+    let R = Prod(Path(Circle, g(base), f(base)), Path(Int, circleMapDegree(g), circleMapDegree(f)))
+    let h = equiv[H, P](fn u => path i => fn x => u(x, ~i), fn p => fn x => path i => p(~i, x),
+        fn u => refl, fn p => refl)
+    composeEquiv[H, Q, R](composeEquiv[H, P, Q](h, pathEquiv(circleMaps, g, f)), productPaths[Circle, Int](U(g), U(f)))
+}
+
+def overRule(f: Circle -> Circle, g: Circle -> Circle, z: Prod(Circle, Bool)) -> Type {
+    Prod(Path(Circle, g(fst(z)), f(base)), SignRule(circleMapDegree(g), circleMapDegree(f), snd(z)))
+}
+
+def overHomotopy(f: Circle -> Circle, g: Circle -> Circle, e: Equiv(Circle, Circle))
+    -> Equiv((x: Circle) -> Path(Circle, f(x), g(fst(e)(x))), overRule(f, g, fst(circleAutomorphisms)(e))) {
+    let k = fn (x: Circle) => g(fst(e)(x))
+    let H = (x: Circle) -> Path(Circle, f(x), k(x))
+    let P = Path(Circle, k(base), f(base))
+    let Q = Path(Int, circleMapDegree(k), circleMapDegree(f))
+    let R = SignRule(circleMapDegree(g), circleMapDegree(f), reversesCircle(e))
+    let d = degreePrecomposeSign[Circle](circleMapClasses, circleDegreeLaws, g, fst(e),
+        reversesCircle(e), circleDegreeSign(e))
+    composeEquiv[H, Prod(P, Q), Prod(P, R)](splitHomotopy(f, k), fiberwiseSigma[P](fn p => Q, fn p => R,
+        fn p => pathToEquiv(path i => Path(Int, d(i), circleMapDegree(f)))))
+}
+
+// The position and orientation of e now have independent constraints.
+// Together with the path at base, its position lies in a single fiber.
+pub def circleMapsOver(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, g),
+        Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))) {
+    let E = Equiv(Circle, Circle)
+    let S = Prod(Circle, Bool)
+    let H = fn (e: E) => (x: Circle) -> Path(Circle, f(x), g(fst(e)(x)))
+    let Q = overRule(f, g)
+    let R = fn (e: E) => Q(fst(circleAutomorphisms)(e))
+    let U = Sigma(e: E, H(e))
+    let V = Sigma(e: E, R(e))
+    let W = Sigma(z: S, Q(z))
+    let T = Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))
+    let collect = equiv[W, T](fn t => ((fst(fst(t)), fst(snd(t))), (snd(fst(t)), snd(snd(t)))),
+        fn t => ((fst(fst(t)), fst(snd(t))), (snd(fst(t)), snd(snd(t)))), fn t => refl, fn t => refl)
+    composeEquiv[U, W, T](composeEquiv[U, V, W](fiberwiseSigma[E](H, R, overHomotopy(f, g)),
+        reindexSigma[E, S](circleAutomorphisms, Q)), collect)
+}
+
+pub theorem circleOverPoint(f: Circle -> Circle, g: Circle -> Circle, h: EquivOver[Circle, Circle, Circle](f, g))
+    -> Path(FiberOf(Circle, Circle, g, f(base)), fst(fst(circleMapsOver(f, g))(h)),
+        (fst(fst(h))(base), sym(snd(h)(base)))) {
+    refl
+}
+
+pub theorem circleOverSign(f: Circle -> Circle, g: Circle -> Circle, h: EquivOver[Circle, Circle, Circle](f, g))
+    -> Path(Bool, fst(snd(fst(circleMapsOver(f, g))(h))), reversesCircle(fst(h))) {
+    refl
+}
+
+// Retain the full space of equivalences between the two families.
+pub def circleFiberEquivalences(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv((t: Circle) -> Equiv(FiberOf(Circle, Circle, f, t), FiberOf(Circle, Circle, g, t)),
+        Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))) {
+    let E = EquivOver[Circle, Circle, Circle](f, g)
+    let U = (t: Circle) -> Equiv(FiberOf(Circle, Circle, f, t), FiberOf(Circle, Circle, g, t))
+    let V = Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))
+    composeEquiv[U, E, V](reverseEquiv[E, U](fiberClassification[Circle, Circle, Circle](f, g)), circleMapsOver(f, g))
+}
+
+// Supplying the image of base removes the need for truncation in
+// the absolute degree test, even when both degrees vanish.
+pub def alignCircleMaps(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))), x: FiberOf(Circle, Circle, g, f(base)))
+    -> EquivOver[Circle, Circle, Circle](f, g) {
+    let w = signFromMagnitude(circleMapDegree(g), circleMapDegree(f), sym(h))
+    fst(snd(snd(circleMapsOver(f, g))))((x, w))
+}
+
+pub theorem alignCircleMapsAt(f: Circle -> Circle, g: Circle -> Circle,
+    h: Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))), x: FiberOf(Circle, Circle, g, f(base)))
+    -> Path(FiberOf(Circle, Circle, g, f(base)), fst(fst(circleMapsOver(f, g))(alignCircleMaps(f, g, h, x))), x) {
+    let w = signFromMagnitude(circleMapDegree(g), circleMapDegree(f), sym(h))
+    let p = snd(snd(snd(circleMapsOver(f, g))))((x, w))
+    path i => fst(p(i))
+}
+
+pub def alignTurns(m: Int, n: Int, h: Path(Nat, absInt(m), absInt(n)))
+    -> EquivOver[Circle, Circle, Circle](circleDegreeMap(m), circleDegreeMap(n)) {
+    let p = transport(path i => Path(Nat, absInt(circleDegreeMapBeta(m, ~i)), absInt(circleDegreeMapBeta(n, ~i))), h)
+    alignCircleMaps(circleDegreeMap(m), circleDegreeMap(n), p, (base, refl))
+}
+
+// In nonzero degree the sign is forced. Evaluating a symmetry at
+// base, together with its specified path, is already an equivalence.
+pub def nonzeroMapsOver(f: Circle -> Circle, g: Circle -> Circle, h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    d: Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, g), FiberOf(Circle, Circle, g, f(base))) {
+    let m = circleMapDegree(g)
+    let n = circleMapDegree(f)
+    let U = EquivOver[Circle, Circle, Circle](f, g)
+    let F = FiberOf(Circle, Circle, g, f(base))
+    let T = Prod(F, IntSigns(m, n))
+    composeEquiv[U, T, F](circleMapsOver(f, g), prodContrRight(F, IntSigns(m, n), nonzeroSigns(m, n, h, sym(d))))
+}
+
+pub def nonzeroCircleDeck(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, f), FiberOf(Circle, Circle, f, f(base))) {
+    nonzeroMapsOver(f, f, h, refl)
+}
+
+pub def zeroCircleDeck(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, f), Prod(FiberOf(Circle, Circle, f, f(base)), Bool)) {
+    let m = circleMapDegree(f)
+    let U = EquivOver[Circle, Circle, Circle](f, f)
+    let F = FiberOf(Circle, Circle, f, f(base))
+    let S = IntSigns(m, m)
+    composeEquiv[U, Prod(F, S), Prod(F, Bool)](circleMapsOver(f, f),
+        fiberwiseSigma[F](fn x => S, fn x => Bool, fn x => zeroSignsAt(m, h)))
+}
+
+// Factoring a constant through the constant at base computes its
+// degree without choosing a path from base to the value.
+pub theorem constantDegreeAt(t: Circle) -> Path(Int, circleMapDegree(fn x => t), intZero) {
+    let f = fn (x: Circle) => t
+    concat(circleMapDegreeCompose(f, fn x => base), intZero,
+        path i => mulInt(circleMapDegree(f), circleMapDegreeConstant(i)))
+}
+
+// The image of base supplies a canonical constant in this component.
+pub def zeroCircleNormal(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero))
+    -> Path(Circle -> Circle, f, fn x => f(base)) {
+    let g = fn (x: Circle) => f(base)
+    let p = concat(h, circleMapDegree(g), sym(constantDegreeAt(f(base))))
+    fst(snd(snd(pathEquiv(circleMaps, f, g))))(path i => (f(base), p(i)))
+}
+
+pub def zeroCircleFiber(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero), t: Circle)
+    -> Equiv(FiberOf(Circle, Circle, f, t), Prod(Circle, Path(Circle, f(base), t))) {
+    let p = zeroCircleNormal(f, h)
+    fiberwiseSigma[Circle](fn x => Path(Circle, f(x), t), fn x => Path(Circle, f(base), t),
+        fn x => pathToEquiv(path i => Path(Circle, p(i, x), t)))
+}
+
+def splitZeroDeck(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero),
+    e: Equiv(FiberOf(Circle, Circle, f, f(base)), Prod(Circle, Int)))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, f), Prod(Prod(Circle, Int), Bool)) {
+    let U = EquivOver[Circle, Circle, Circle](f, f)
+    let F = FiberOf(Circle, Circle, f, f(base))
+    let G = Prod(Circle, Int)
+    composeEquiv[U, Prod(F, Bool), Prod(G, Bool)](zeroCircleDeck(f, h), reindexSigma[F, G](e, fn y => Bool))
+}
+
+pub def zeroCircleSymmetries(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, f), Prod(Prod(Circle, Int), Bool)) {
+    let F = FiberOf(Circle, Circle, f, f(base))
+    let L = Path(Circle, f(base), f(base))
+    let e = fiberwiseSigma[Circle](fn x => L, fn x => Int, fn x => windingAt(f(base)))
+    splitZeroDeck(f, h, composeEquiv[F, Prod(Circle, L), Prod(Circle, Int)](zeroCircleFiber(f, h, f(base)), e))
+}
+
+// For the constant at base both the sign and the winding of the
+// supplied homotopy can be read directly.
+pub def constantCircleDeck
+    : Equiv(EquivOver[Circle, Circle, Circle](fn x => base, fn x => base), Prod(Prod(Circle, Int), Bool)) {
+    let e = fiberwiseSigma[Circle](fn x => Loops, fn x => Int, fn x => circleLoops)
+    splitZeroDeck(fn x => base, circleMapDegreeConstant, e)
+}
+
+pub theorem constantCircleDeckBeta(h: EquivOver[Circle, Circle, Circle](fn x => base, fn x => base))
+    -> Path(Prod(Prod(Circle, Int), Bool), fst(constantCircleDeck)(h),
+        ((fst(fst(h))(base), fst(circleLoops)(sym(snd(h)(base)))), reversesCircle(fst(h)))) {
+    refl
+}

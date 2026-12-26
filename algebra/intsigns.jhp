@@ -1,6 +1,7 @@
 import "../data/integer.jhp" { Above, Below, Int, intZero }
 import "../data/intset.jhp" { intSet }
 import "../data/nat.jhp" { Nat, predNat, suc, zero }
+import "../foundations/contractible.jhp" { IsContr }
 import "../foundations/cubical.jhp" { concat, equiv, sym }
 import "../foundations/decidable.jhp" { boolApart }
 import "../foundations/empty.jhp" { Empty, absurd }
@@ -11,8 +12,10 @@ import "intunits.jhp" { absInt, intNegative, negAbove }
 
 // Keep track of the sign taking m to n. At zero the signs remain
 // distinct, while for nonzero m the choice is unique if it exists.
+pub def SignRule(m: Int, n: Int, b: Bool) -> Type { Path(Int, if b { negInt(m) } else { m }, n) }
+
 pub def IntSigns(m: Int, n: Int) -> Type {
-    Sigma(b: Bool, Path(Int, if b { negInt(m) } else { m }, n))
+    Sigma(b: Bool, SignRule(m, n, b))
 }
 
 pub def signFromMagnitude(m: Int) -> (n: Int) -> Path(Nat, absInt(m), absInt(n)) -> IntSigns(m, n) {
@@ -60,12 +63,26 @@ pub opaque intSignsProp(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty) -> Is
         signUnique(m, n, h, fst(x), fst(y), snd(x), snd(y)))
 }
 
-pub def zeroSigns : Equiv(IntSigns(intZero, intZero), Bool) {
-    let f = fn (b: Bool) => if b { negInt(intZero) } else { intZero }
-    let z = fn (b: Bool) => Path(Int, f(b), intZero)
-    let h: (b: Bool) -> z(b) = fn b => if b { refl } else { refl }
-    let T = IntSigns(intZero, intZero)
+pub def nonzeroSigns(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty,
+    d: Path(Nat, absInt(m), absInt(n))) -> IsContr(IntSigns(m, n)) {
+    let w = signFromMagnitude(m, n, d);
+    (w, intSignsProp(m, n, h, w))
+}
+
+// Keep the sign projection computational even when the equality
+// to zero was established by an opaque proof.
+def bothSigns(m: Int, p: Path(Int, negInt(m), m)) -> Equiv(IntSigns(m, m), Bool) {
+    let f = fn (b: Bool) => if b { negInt(m) } else { m }
+    let z = fn (b: Bool) => Path(Int, f(b), m)
+    let h: (b: Bool) -> z(b) = fn b => if b { p } else { refl }
+    let T = IntSigns(m, m)
     let back: Bool -> T = fn b => (b, h(b))
-    equiv[T, Bool](fn t => fst(t), back, fn t => subtypePath[Bool](z, fn b => intSet(f(b), intZero),
+    equiv[T, Bool](fn t => fst(t), back, fn t => subtypePath[Bool](z, fn b => intSet(f(b), m),
         back(fst(t)), t, refl), fn b => refl)
+}
+
+pub def zeroSigns : Equiv(IntSigns(intZero, intZero), Bool) { bothSigns(intZero, refl) }
+
+pub def zeroSignsAt(m: Int, h: Path(Int, m, intZero)) -> Equiv(IntSigns(m, m), Bool) {
+    bothSigns(m, concat(path i => negInt(h(i)), m, sym(h)))
 }

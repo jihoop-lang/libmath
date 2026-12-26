@@ -319,6 +319,49 @@ theorem twoPoints(f: Circle -> Circle, t: Circle)
 }
 ```
 
+## Equivalences over the circle
+
+For circle maps `f` and `g`, [`circleMapsOver`](../topology/circleover.jhp)
+keeps each equivalence `e` and its homotopy `p : f ~ g ∘ e`.
+The classification has two coordinates.
+
+- A point of the fiber of `g` over `f(base)` records `e(base)` and
+  the reverse of `p(base)`.
+- A sign takes the degree of `g` to that of `f`. It records whether
+  `e` reverses orientation.
+
+Both projections compute directly. The same description of the space
+of fiberwise equivalences is `circleFiberEquivalences`. With equal
+absolute degrees, `alignCircleMaps` constructs an equivalence from a
+chosen point of the fiber. For the winding representatives,
+`alignTurns` can always choose `base`.
+
+In nonzero degree the sign is forced, so `nonzeroCircleDeck` identifies
+the space of self-equivalences over the circle with one fiber.
+In degree zero the two signs survive. A map of degree zero admits an
+explicit homotopy to the constant at `f(base)`, and
+`zeroCircleSymmetries` gives the full space `(Circle × Int) × Bool`.
+The integer records the winding of the path in the fiber.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem compare(f: Circle -> Circle, g: Circle -> Circle)
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, g),
+        Prod(FiberOf(Circle, Circle, g, f(base)), IntSigns(circleMapDegree(g), circleMapDegree(f)))) {
+    circleMapsOver(f, g)
+}
+
+theorem reversed : EquivOver[Circle, Circle, Circle](circleDegreeMap(Below(suc(zero))), circleDegreeMap(intTwo)) {
+    alignTurns(Below(suc(zero)), intTwo, refl)
+}
+
+def k : Circle -> Circle { fn x => base }
+def e : EquivOver[Circle, Circle, Circle](k, k) { (circleReflection, fn x => sym(loop)) }
+
+theorem wind : Path(Int, snd(fst(fst(constantCircleDeck)(e))), intOne) { refl }
+```
+
 ## Symmetries of double covers
 
 The bit records the connected component. A cover also has a concrete
