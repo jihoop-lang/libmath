@@ -72,6 +72,35 @@ cp tests/CheckUa.agda out/agda/
 (cd out/agda && agda --no-libraries --ignore-interfaces CheckUa.agda)
 ```
 
+## Inverses across universes
+
+A map between different universe levels can still be an equivalence.
+The [fiber argument](../foundations/reindex.jhp) proves that its
+inverse data form a proposition without forming a path between its
+source and target types.
+
+```jihoop check
+import "@libmath/foundations/equivalence.jhp" { BiInv, reflectBiInv }
+import "@libmath/foundations/proposition.jhp" { IsProp }
+import "@libmath/foundations/reindex.jhp" { isBiInvProp }
+
+theorem unique(A: Type, B: Type1, f: A -> B) -> IsProp(BiInv(A, B, f)) {
+    isBiInvProp.{0, 1}[A, B](f)
+}
+
+theorem cancel(A: Type1, B: Type, C: Type2, f: A -> B, e: Equiv(B, C),
+    h: BiInv(A, C, fn x => fst(e)(f(x)))) -> BiInv(A, B, f) {
+    reflectBiInv[A, B, C](f, e, h)
+}
+```
+
+`equivFiberContr` contracts each fiber of an equivalence by reindexing
+the singleton of paths ending at a point. For an equivalence f, the left
+and right inverse witnesses are the fibers over the identity of
+`precomposeEquiv` and `postcomposeEquiv`. These witnesses can use
+different inverse functions. [reflectBiInv](../foundations/equivalence.jhp)
+uses each witness separately when cancelling an equivalence after f.
+
 ## Structure identity
 
 A point of `Structured(S)` pairs a carrier `A` with a structure in

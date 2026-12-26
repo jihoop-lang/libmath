@@ -1,5 +1,8 @@
-import "cubical.jhp" { backwards, concat, equiv, transportBack }
-import "equivalence.jhp" { inverseLeft }
+import "contractible.jhp" { IsContr, contrProp }
+import "cubical.jhp" { backwards, concat, equiv, sym, transportBack }
+import "equivalence.jhp" { BiInv, biInjective, inverseLeft }
+import "proposition.jhp" { IsProp }
+import "surjection.jhp" { FiberOf }
 
 // A path of pairs is a path of first projections together with a path
 // of second projections over that particular path.
@@ -69,4 +72,58 @@ pub def reindexSigma.{u, v, w}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), P: B ->
     let right = liftSectionLaw.{u, v, w}[A, B](f, g, r, P)
     equiv.{max(u, w), max(v, w)}[X, Y](forward, back,
         fn t => sectionLeft[X, Y](forward, back, right, t, liftOnto.{u, v, w}[A, B](f, g, l, r, P, t)), right)
+}
+
+// Reindex the singleton over y. This proof does not use a path of
+// universes, so A and B may live at different levels.
+pub opaque equivFiberContr.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), y: B)
+    -> IsContr(FiberOf(A, B, fst(e), y)) {
+    let F = FiberOf(A, B, fst(e), y)
+    let S = Sigma(z: B, Path(B, z, y))
+    let E = reindexSigma.{u, v, v}[A, B](e, fn z => Path(B, z, y))
+    let c: F = (fst(snd(snd(e)))(y), snd(snd(snd(e)))(y))
+    let shrink: (z: S) -> Path(S, z, (y, refl)) = fn z => path i => (snd(z)(i), path j => snd(z)(i | j));
+    (c, fn t => biInjective[F, S](fst(E), snd(E), c, t,
+        concat(shrink(fst(E)(c)), fst(E)(t), sym(shrink(fst(E)(t))))))
+}
+
+pub def precomposeEquiv.{u, v, w}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), C: Type.{w})
+    -> Equiv(B -> C, A -> C) {
+    let f = fst(e)
+    let g = fst(snd(snd(e)))
+    equiv[B -> C, A -> C](fn h => fn a => h(f(a)), fn k => fn b => k(g(b)),
+        fn h => path i => fn b => h(snd(snd(snd(e)))(b, i)),
+        fn k => path i => fn a => k(inverseLeft(f, snd(e), a, i)))
+}
+
+pub def postcomposeEquiv.{u, v, w}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), C: Type.{w})
+    -> Equiv(C -> A, C -> B) {
+    let f = fst(e)
+    let g = fst(snd(snd(e)))
+    equiv[C -> A, C -> B](fn h => fn c => f(h(c)), fn k => fn c => g(k(c)),
+        fn h => path i => fn c => inverseLeft(f, snd(e), h(c), i),
+        fn k => path i => fn c => snd(snd(snd(e)))(k(c), i))
+}
+
+// Turn pointwise equality into a path of functions for the fiber
+// calculation, and unpack it again at the two ends.
+opaque functionFiberProp.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B -> B))
+    -> IsProp(Sigma(a: A, (x: B) -> Path(B, fst(e)(a, x), x))) {
+    let F = FiberOf(A, B -> B, fst(e), fn x => x)
+    let s = contrProp[F](equivFiberContr[A, B -> B](e, fn x => x))
+    fn p => fn q => {
+        let r = s((fst(p), path i => fn x => snd(p)(x, i)), (fst(q), path i => fn x => snd(q)(x, i)))
+        path i => (fst(r(i)), fn x => path j => snd(r(i))(j, x))
+    }
+}
+
+// Left and right inverses are fibers over the identity of pre- and
+// postcomposition. Both are contractible as soon as one witness exists.
+pub opaque isBiInvProp.{u, v}[A: Type.{u}, B: Type.{v}](f: A -> B) -> IsProp(BiInv(A, B, f)) {
+    fn p => fn q => {
+        let e: Equiv(A, B) = (f, p)
+        let l = functionFiberProp[B -> A, A](precomposeEquiv.{u, v, u}[A, B](e, A))
+        let r = functionFiberProp[B -> A, B](postcomposeEquiv.{u, v, v}[A, B](e, B))
+        path i => (l(fst(p), fst(q), i), r(snd(p), snd(q), i))
+    }
 }

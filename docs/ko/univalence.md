@@ -68,6 +68,34 @@ cp tests/CheckUa.agda out/agda/
 (cd out/agda && agda --no-libraries --ignore-interfaces CheckUa.agda)
 ```
 
+## 우주 단계가 다른 타입 사이의 역함수
+
+서로 다른 우주 단계의 타입 사이에도 동치가 있을 수 있습니다.
+[섬유를 이용한 논증](../../foundations/reindex.jhp)은 정의역과 공역 사이의
+경로를 만들지 않고도 역함수 자료가 명제임을 증명합니다.
+
+```jihoop check
+import "@libmath/foundations/equivalence.jhp" { BiInv, reflectBiInv }
+import "@libmath/foundations/proposition.jhp" { IsProp }
+import "@libmath/foundations/reindex.jhp" { isBiInvProp }
+
+theorem unique(A: Type, B: Type1, f: A -> B) -> IsProp(BiInv(A, B, f)) {
+    isBiInvProp.{0, 1}[A, B](f)
+}
+
+theorem cancel(A: Type1, B: Type, C: Type2, f: A -> B, e: Equiv(B, C),
+    h: BiInv(A, C, fn x => fst(e)(f(x)))) -> BiInv(A, B, f) {
+    reflectBiInv[A, B, C](f, e, h)
+}
+```
+
+`equivFiberContr`는 한 점에서 끝나는 경로들의 싱글턴을 다시 색인하여
+동치의 각 섬유를 수축합니다. 동치 f의 왼쪽 역함수와 오른쪽 역함수에
+대한 증거는 각각 `precomposeEquiv`와 `postcomposeEquiv`의 항등함수 위
+섬유입니다. 두 증거가 서로 다른 역함수를 사용해도 됩니다.
+[reflectBiInv](../../foundations/equivalence.jhp)는 f 뒤에 합성한 동치를
+소거할 때 각 증거를 따로 사용합니다.
+
 ## 구조 동일성
 
 `Structured(S)`의 원소는 바탕 타입 `A`와 `S(A)`의 구조를 짝지은 것입니다.
