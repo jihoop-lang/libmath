@@ -60,26 +60,46 @@ pub def monadAlgebraPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
     path i => (p(i), (q(i), laws(i)))
 }
 
-pub def algebraIsoPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
-    U: IsUnivalent(C), X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), d: Iso(eilenbergMoore(C, M), X, Y))
-    -> Path(MonadAlgebra(C, M), X, Y) {
+// The square determines a path over a fixed carrier path. Keep
+// this proposition general in C, M and the square when computing the carrier.
+opaque actionOverIso.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    U: IsUnivalent(C), X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M),
+    e: Iso(C, fst(X), fst(Y)), r: PreservesAction(C, M, X, Y, fst(e))) -> {
+    let p = isoToPath(C, U, fst(X), fst(Y), e)
+    PathP(path i => MonadAction(C, M, p(i)), snd(X), snd(Y))
+} {
     let x = fst(X)
     let y = fst(Y)
     let t = monadObj(C, M)
     let a = algebraAction(C, M, X)
     let b = algebraAction(C, M, Y)
-    let e = mapIso.{max(o, h), h, o, h}[MonadAlgebra(C, M), O](eilenbergMoore(C, M), C,
-        eilenbergMooreForget(C, M), X, Y, d)
     let p = isoToPath(C, U, x, y, e)
     let beta = isoToPathBeta(C, U, x, y, e)
     let m = mapIso.{o, h, o, h}[O, O](C, C, fst(M), x, y)
     let q = joinFunctorLaw(sym(mapIdToIso.{o, h, o, h}[O, O](C, C, fst(M), x, y, p)), m(e), path i => m(beta(i)))
-    let square = path i => hcomp(Hom(C, t(x), y), snd(fst(d))(~i), j => {
+    let square = path i => hcomp(Hom(C, t(x), y), r(~i), j => {
         i = i0 => compose(C, t(x), t(y), y, fst(q(~j)), b)
         i = i1 => compose(C, t(x), x, y, a, fst(beta(~j)))
     })
     let h1 = homPathEquiv(C, t(x), x, t(y), y, path i => t(p(i)), p, a, b)
-    monadAlgebraPath(C, M, X, Y, p, fst(snd(snd(h1)))(square))
+    path i => snd(monadAlgebraPath(C, M, X, Y, p, fst(snd(snd(h1)))(square), i))
+}
+
+// Build the path directly from a carrier isomorphism and its action
+// square. No inverse algebra map or triangle proofs are needed.
+pub def algebraSquarePath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    U: IsUnivalent(C), X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M),
+    e: Iso(C, fst(X), fst(Y)), r: PreservesAction(C, M, X, Y, fst(e))) -> Path(MonadAlgebra(C, M), X, Y) {
+    let p = isoToPath(C, U, fst(X), fst(Y), e)
+    path i => (p(i), actionOverIso(C, M, U, X, Y, e, r, i))
+}
+
+pub def algebraIsoPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    U: IsUnivalent(C), X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), d: Iso(eilenbergMoore(C, M), X, Y))
+    -> Path(MonadAlgebra(C, M), X, Y) {
+    let e = mapIso.{max(o, h), h, o, h}[MonadAlgebra(C, M), O](eilenbergMoore(C, M), C,
+        eilenbergMooreForget(C, M), X, Y, d)
+    algebraSquarePath(C, M, U, X, Y, e, snd(fst(d)))
 }
 
 pub def eilenbergMooreUnivalent.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),

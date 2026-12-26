@@ -242,6 +242,53 @@ theorem full : FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](
 `W`가 비어 있으면 두 불리언 상수 함수에서 같은 대수 사상을 얻습니다.
 [반례](../../tests/state_comparison.jhp)에서 이 사실을 증명합니다.
 
+### 어떤 대수를 상태 평가로 나타낼 수 있나요?
+
+모든 상태 대수에 [표현](../../category/stateclassification.jhp)이 있습니다.
+$X$에서의 작용을 $a$라 두고 $p_w(x) = a(\lambda v.\,(w,x))$라 씁니다.
+두 번 쓰면 두 번째 값이 남으므로 곱셈 법칙에서 $p_v(p_w(x)) = p_w(x)$를
+얻습니다. 모든 $p_w$가 고정하는 $x$의 집합을 $Y$라 합시다.
+$X$와 $W \to Y$ 사이에는 다음 두 함수가 있습니다.
+
+* `stateObserve`는 $x$를 $w \mapsto p_w(x)$로 보냅니다.
+* `stateAssemble`은 각 $h(w)$의 기저 원소를 취해 $h$를
+  $a(\lambda w.\,(w,h(w)))$로 보냅니다.
+
+두 함수가 서로 역임은 곱셈 법칙과 단위 법칙으로 보입니다.
+`stateRepresentation`은 대수 동형을 줍니다.
+[algebraSquarePath](../../category/univalentalgebras.jhp)는 기저 동형과
+작용의 가환 사각형으로 대수 사이의 경로를 직접 만듭니다.
+`stateRepresentationTransport`는 여기서 얻은 기저 집합의 경로를 따라
+원소를 운반하면 `stateObserve`를 적용한 결과가 나옴을 보입니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def A : MonadAlgebra(allSets, stateMonad(bit)) { stateAlgebra(bit, bit) }
+
+theorem observe(h: Bool -> Bool, v: Bool, w: Bool)
+    -> Path(Bool, fst(stateObserve(bit, A, h, v))(w), h(v)) { refl }
+
+theorem assemble(h: Bool -> Bool) -> Path(Bool -> Bool,
+    stateAssemble(bit, A, fn v => stateConstant(bit, bit, h(v))), h) { refl }
+```
+
+이 표현은 $W$가 비어 있어도 성립합니다. $w_0$를 하나 고르면 모든 쓰기에
+고정되는 함수를 $w_0$에서 평가하여 `stateAlgebra(W, Y)`의 매개변수 $Y$를
+복원할 수 있습니다. 따라서 `stateClassification(W, w₀)`는 집합의 타입과
+상태 대수의 타입 사이의 동치입니다.
+
+작은 $W$에 대해서는 [두 판정 정리](../../category/stateinhabited.jhp)로
+필요충분조건을 얻습니다. `stateComparisonCriterion`은 원소가 존재한다는
+명제 `Trunc(fst(W))`와 비교 함자의 충실충만성이 동치임을 보입니다.
+`stateObjectCriterion`은 같은 명제가 대상 함수의 가역성과 동치임을
+보입니다. 두 역방향 증명에 공통으로 쓰는 매개변수는 $Y = \lVert W \rVert$입니다.
+함수 $w \mapsto |w|$는 모든 쓰기에 고정됩니다. 대상 함수의 역을 쓰면 이
+고정점에서 $Y$의 원소를 복원합니다. 충실충만성을 쓰면 입력과 무관하게
+이 함수를 돌려주는 대수 사상에서 `Bool`을 $Y$로 보내는 함수를 얻습니다.
+
 ### 대수 사이의 경로
 
 `C`가 유니밸런트 범주이면 [대수 범주](../../category/univalentalgebras.jhp)도

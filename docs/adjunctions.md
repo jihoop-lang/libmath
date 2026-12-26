@@ -246,6 +246,53 @@ Given an algebra map `m : (W → X) → (W → Y)`, recover a function
 on every `h`. For empty `W`, the two constant Boolean maps induce equal
 algebra maps, as the [counterexample](../tests/state_comparison.jhp) proves.
 
+### Which algebras come from state evaluation?
+
+Every state algebra admits a [representation](../category/stateclassification.jhp).
+Let $a$ be its action on $X$. Write $p_w(x) = a(\lambda v.\,(w,x))$.
+The multiplication law implies $p_v(p_w(x)) = p_w(x)$, since the
+second write wins. Let $Y$ consist of those $x$ fixed by every $p_w$.
+The two maps between $X$ and $W \to Y$ are
+
+* `stateObserve`, which sends $x$ to $w \mapsto p_w(x)$, and
+* `stateAssemble`, which sends $h$ to $a(\lambda w.\,(w,h(w)))$ after
+  taking the underlying element of each $h(w)$.
+
+The inverse laws use multiplication and the unit. `stateRepresentation`
+gives the algebra isomorphism. [algebraSquarePath](../category/univalentalgebras.jhp)
+takes a carrier isomorphism and a commuting action square directly to a
+path of algebras. `stateRepresentationTransport` computes transport
+along the resulting carrier path as `stateObserve`.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def A : MonadAlgebra(allSets, stateMonad(bit)) { stateAlgebra(bit, bit) }
+
+theorem observe(h: Bool -> Bool, v: Bool, w: Bool)
+    -> Path(Bool, fst(stateObserve(bit, A, h, v))(w), h(v)) { refl }
+
+theorem assemble(h: Bool -> Bool) -> Path(Bool -> Bool,
+    stateAssemble(bit, A, fn v => stateConstant(bit, bit, h(v))), h) { refl }
+```
+
+This representation also works for empty $W$. A chosen $w_0$ lets us
+recover the original parameter of `stateAlgebra(W, Y)` by evaluating
+each fixed function at $w_0$. Hence `stateClassification(W, w₀)`
+is an equivalence between the type of sets and the type of state algebras.
+
+For small $W$, [two criteria](../category/stateinhabited.jhp) give
+the exact hypothesis. `stateComparisonCriterion` identifies mere
+inhabitation `Trunc(fst(W))` with full faithfulness.
+`stateObjectCriterion` identifies it with invertibility of the object map.
+Both converses use the same test parameter $Y = \lVert W \rVert$.
+The function $w \mapsto |w|$ is fixed by all writes. The object inverse
+recovers an element of $Y$ from that invariant. Full faithfulness
+instead lifts the algebra map that returns this function on every
+input, producing a function from `Bool` to $Y$.
+
 ### Paths of algebras
 
 If `C` is univalent, so is [its category of algebras](../category/univalentalgebras.jhp).
