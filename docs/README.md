@@ -49,8 +49,9 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   transformation from its value at the identity and proves that the
   Yoneda embedding is fully faithful.
 - [Monads and Kleisli composition](monad.md) derives the laws of `bind`
-  and builds a Writer monad from any monoid. Recover a monad from its
-  adjunction and classify the adjunctions between products and exponentials.
+  and builds a Writer monad from any monoid.
+- [Adjunctions and monad algebras](adjunctions.md) recovers a monad from
+  two adjunctions and classifies the adjunctions between products and exponentials.
 - [Algebraic geometry and schemes](geometry.md) builds the Zariski
   spectrum, local rings, the structure sheaf, affine charts and morphisms.
 - [Recovering affine coordinates](affine.md) recovers functions on
@@ -102,6 +103,7 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 | [derived.jhp](../examples/derived.jhp) | The differential and homotopy classes of a derived self-intersection |
 | [yoneda.jhp](../examples/yoneda.jhp) | Reconstructing the states of two lamps for every wiring |
 | [state.jhp](../examples/state.jhp) | Storing and restoring a lamp's state with the State monad |
+| [writer_algebra.jhp](../examples/writer_algebra.jhp) | Applying or ignoring the same log in two Writer algebras |
 | [monad.jhp](../examples/monad.jhp) | Combining lamp commands in order with the Writer monad |
 | [rose.jhp](../examples/rose.jhp) | Folding a list of child trees at each node |
 | [context.jhp](../examples/context.jhp) | Interpreting a function whose result type depends on its input |

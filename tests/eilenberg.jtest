@@ -1,0 +1,70 @@
+group eilenberg "Monad algebras and their free and forgetful functors" {
+    before { use client }
+    each { exec "${jihoop}" "check" "--offline" "${source}" expect }
+    case algebras "Read the unit and multiplication axioms of every monad action" "category/eilenbergmoore.jhp"
+        stdout "" stderr ""
+    case free "Extend a map on generators uniquely to a map of monad algebras" "category/freealgebra.jhp"
+        stdout "" stderr ""
+    case recovery "Recover a monad as the composite of free algebra and forgetful functors" "category/eilenbergrecovery.jhp"
+        stdout "" stderr ""
+    case levels "Compute the arrows and multiplication along recovery with independent universes" "tests/eilenberg_moore.jhp"
+        stdout "" stderr ""
+    case writer "Compare the trivial and regular actions of the Writer log monoid" "examples/writer_algebra.jhp"
+        stdout "" stderr ""
+}
+
+group eilenberg-errors "Reject invalid monad actions and algebra morphisms" {
+    before { use client }
+    test unit "An algebra cannot change the generator of a pure computation" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+def bit : SetObject { (Bool, boolSet) }
+def bad : MonadAlgebra(allSets, identityMonad(allSets)) {
+    (bit, (fn b => !b, (refl, refl)))
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test multiplication "Forcing the lamp on cannot interpret a log of two flips" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/algebra/f2.jhp" { f2Add }
+import "@libmath/algebra/monoid.jhp" { Monoid }
+import "@libmath/foundations/sets.jhp" { boolSet }
+def flips : Monoid(Bool) { fst(fst(f2Add)) }
+def bad : MonadAlgebra(writerCategory[Bool, Bool](flips, boolSet), writerMonad[Bool, Bool](flips, boolSet)) {
+    writerActionAlgebra[Bool, Bool](flips, boolSet, fn log => fn lamp => if log { true } else { lamp },
+        fn x => refl, fn u => fn v => fn x => refl)
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test square "The identity on generators does not take the trivial action to the regular action" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/algebra/f2.jhp" { f2Add }
+import "@libmath/algebra/monoid.jhp" { Monoid, monoidSet }
+def flips : Monoid(Bool) { fst(fst(f2Add)) }
+def bad : MonadAlgebraMap(writerCategory[Bool, Bool](flips, monoidSet(flips)),
+    writerMonad[Bool, Bool](flips, monoidSet(flips)), writerDiscard[Bool, Bool](flips, monoidSet(flips)),
+    writerRegular(flips)) { (fn x => x, refl) }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+}
+
+group eilenberg-replay "Recheck the Eilenberg–Moore construction with matching Jihoop and jproof" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case algebras "Verify both equations of every monad action" "category/eilenbergmoore.jhp"
+        stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+    case free "Check restriction of a free extension and uniqueness from the same generators" "category/freealgebra.jhp"
+        stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+    case recovery "Identify the entire induced monad with the initial monad" "category/eilenbergrecovery.jhp"
+        stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
+    case levels "Recompute free extensions and project the recovery path at mixed levels" "tests/eilenberg_moore.jhp"
+        stdout "checked cubical theorems: 6\nmatched expected cubical goals\n" stderr ""
+    case writer "Check the two evaluations on open Boolean inputs" "examples/writer_algebra.jhp"
+        stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+}

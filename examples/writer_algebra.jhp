@@ -1,0 +1,42 @@
+import "@std/io.jhp" { print, println }
+import "@libmath/algebra/f2.jhp" { f2Add, xor2 }
+import "@libmath/algebra/monoid.jhp" { Monoid, monoidSet }
+import "@libmath/category/category.jhp" { Category }
+import "@libmath/category/eilenbergmoore.jhp" { MonadAlgebra }
+import "@libmath/category/freealgebra.jhp" { freeAlgebraLift }
+import "@libmath/category/monad.jhp" { Monad }
+import "@libmath/category/writer.jhp" { writerCategory, writerMonad }
+import "@libmath/category/writeralgebra.jhp" { writerDiscard, writerRegular }
+import "@libmath/data/nat.jhp" { Nat, zero }
+
+// A true log records a flip. Both maps extend the identity on
+// generators, with different choices of target algebra.
+def flips : Monoid(Bool) { fst(fst(f2Add)) }
+def C : Category(Nat) { writerCategory[Bool, Bool](flips, monoidSet(flips)) }
+def M : Monad(C) { writerMonad[Bool, Bool](flips, monoidSet(flips)) }
+def ignore : MonadAlgebra(C, M) { writerDiscard[Bool, Bool](flips, monoidSet(flips)) }
+def apply : MonadAlgebra(C, M) { writerRegular(flips) }
+
+def discard(log: Bool, lamp: Bool) -> Bool {
+    fst(freeAlgebraLift(C, M, zero, ignore, fn x => x))((log, lamp))
+}
+
+def execute(log: Bool, lamp: Bool) -> Bool {
+    fst(freeAlgebraLift(C, M, zero, apply, fn x => x))((log, lamp))
+}
+
+theorem keeps(log: Bool, lamp: Bool) -> Path(Bool, discard(log, lamp), lamp) { refl }
+theorem acts(log: Bool, lamp: Bool) -> Path(Bool, execute(log, lamp), xor2(log, lamp)) { refl }
+
+fn row(label: *u8, lamp: bool) {
+    print(label)
+    if lamp { println("on") } else { println("off") }
+}
+
+fn main(argc: i64) {
+    let lamp = argc > 1
+    row("initial         ", lamp)
+    row("ignore flip     ", discard(true, lamp))
+    row("apply flip      ", execute(true, lamp))
+    row("apply two flips ", execute(xor2(true, true), lamp))
+}

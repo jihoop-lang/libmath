@@ -1,0 +1,99 @@
+import "../foundations/equivalence.jhp" { inverseAlong }
+import "adjunction.jhp" { AdjointCounit, Adjunction }
+import "category.jhp" { Category, Hom, catId, compose }
+import "eilenbergmoore.jhp" {
+    MonadAlgebra, MonadAlgebraMap, algebraAction, algebraMapExt, algebraMultiplication, algebraUnit,
+    eilenbergMoore, eilenbergMooreForget
+}
+import "functor.jhp" { Functor, mapCompose, mapId }
+import "monad.jhp" {
+    Monad, eta, monadAssoc, monadLeftUnit, monadMap, monadMultiplication, monadObj, monadRightUnit, monadUnit, mu
+}
+import "transpose.jhp" { adjunctionEquiv }
+
+// The monad's multiplication is the action on each free algebra.
+pub def freeMonadAlgebra.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C), x: O)
+    -> MonadAlgebra(C, M) {
+    (monadObj(C, M, x), (mu(C, M, x), (monadLeftUnit(C, M, x), monadAssoc(C, M, x))))
+}
+
+pub def freeAlgebraMap.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, y: O, f: Hom(C, x, y)) -> MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, x), freeMonadAlgebra(C, M, y)) {
+    (monadMap(C, M, x, y, f), snd(monadMultiplication(C, M))(x, y, f))
+}
+
+pub def eilenbergMooreFree.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Functor.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M)) {
+    let E = eilenbergMoore(C, M)
+    let a = freeMonadAlgebra(C, M)
+    let m = freeAlgebraMap(C, M)
+    let ext = algebraMapExt(C, M);
+    (a, (m, (fn x => ext(a(x), a(x), m(x, x, catId(C, x)), catId(E, a(x)), mapId.{o, h, o, h}[O, O](C, C, fst(M), x)),
+        fn x => fn y => fn z => fn f => fn g =>
+            ext(a(x), a(z), m(x, z, compose(C, x, y, z, f, g)),
+                compose(E, a(x), a(y), a(z), m(x, y, f), m(y, z, g)),
+                mapCompose.{o, h, o, h}[O, O](C, C, fst(M), x, y, z, f, g)))))
+}
+
+// Evaluation is an algebra map by the multiplication law. Its
+// naturality at an algebra map is precisely the action square.
+pub def freeAlgebraEvaluation.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M)) -> MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, fst(X)), X) {
+    (algebraAction(C, M, X), algebraMultiplication(C, M, X))
+}
+
+pub def freeAlgebraCounit.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> AdjointCounit.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M),
+        eilenbergMooreFree(C, M), eilenbergMooreForget(C, M)) {
+    let E = eilenbergMoore(C, M)
+    let a = freeMonadAlgebra(C, M)
+    let k = compose(E)
+    let d = freeAlgebraEvaluation(C, M);
+    (d, fn X => fn Y => fn f => algebraMapExt(C, M, a(fst(X)), Y,
+        k(a(fst(X)), X, Y, d(X), f),
+        k(a(fst(X)), a(fst(Y)), Y, freeAlgebraMap(C, M, fst(X), fst(Y), fst(f)), d(Y)), snd(f)))
+}
+
+pub def eilenbergMooreAdjunction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Adjunction.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M),
+        eilenbergMooreFree(C, M), eilenbergMooreForget(C, M)) {
+    let E = eilenbergMoore(C, M)
+    let a = freeMonadAlgebra(C, M)
+    let t = monadObj(C, M)
+    let d = freeAlgebraCounit(C, M)
+    let left = fn (x: O) => algebraMapExt(C, M, a(x), a(x),
+        compose(E, a(x), a(t(x)), a(x), freeAlgebraMap(C, M, x, t(x), eta(C, M, x)), fst(d)(a(x))),
+        catId(E, a(x)), monadRightUnit(C, M, x));
+    (monadUnit(C, M), (d, (left, algebraUnit(C, M))))
+}
+
+// Restrict a map to generators by precomposing with eta. The
+// inverse extends f by T(f) followed by the target action.
+pub def freeAlgebraEquiv.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, Y: MonadAlgebra(C, M))
+    -> Equiv(MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, x), Y), Hom(C, x, fst(Y))) {
+    adjunctionEquiv.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M),
+        eilenbergMooreFree(C, M), eilenbergMooreForget(C, M),
+        eilenbergMooreAdjunction(C, M), x, Y)
+}
+
+pub def freeAlgebraLift.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, Y: MonadAlgebra(C, M), f: Hom(C, x, fst(Y)))
+    -> MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, x), Y) {
+    fst(fst(snd(freeAlgebraEquiv(C, M, x, Y))))(f)
+}
+
+pub theorem freeAlgebraBeta.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, Y: MonadAlgebra(C, M), f: Hom(C, x, fst(Y)))
+    -> Path(Hom(C, x, fst(Y)), compose(C, x, monadObj(C, M, x), fst(Y),
+        eta(C, M, x), fst(freeAlgebraLift(C, M, x, Y, f))), f) {
+    snd(snd(snd(freeAlgebraEquiv(C, M, x, Y))))(f)
+}
+
+pub theorem freeAlgebraUnique.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, Y: MonadAlgebra(C, M), f: Hom(C, x, fst(Y)),
+    g: MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, x), Y),
+    p: Path(Hom(C, x, fst(Y)), f, compose(C, x, monadObj(C, M, x), fst(Y), eta(C, M, x), fst(g))))
+    -> Path(MonadAlgebraMap(C, M, freeMonadAlgebra(C, M, x), Y), freeAlgebraLift(C, M, x, Y, f), g) {
+    inverseAlong(freeAlgebraEquiv(C, M, x, Y), g, f, p)
+}

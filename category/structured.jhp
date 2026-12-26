@@ -1,6 +1,31 @@
 import "../foundations/proposition.jhp" { IsProp }
-import "../foundations/sets.jhp" { IsSet, arrowSet, subtypePath, subtypeSet }
-import "category.jhp" { Category, Composition, makeCategory }
+import "../foundations/sets.jhp" { IsSet, subtypePath, subtypeSet }
+import "category.jhp" {
+    Category, Composition, Hom, catAssoc, catId, compose, homSet, idThen, makeCategory, setCategory, thenId
+}
+
+// Add a proposition to each hom-set of a base category, indexing
+// the objects by their underlying objects in the base category.
+pub def structuredOver.{o, h, u}[O: Type.{o}, X: Type.{u}](C: Category.{o, h}(O), base: X -> O,
+    P: (x: X) -> (y: X) -> Hom(C, base(x), base(y)) -> Type.{h},
+    prop: (x: X) -> (y: X) -> (f: Hom(C, base(x), base(y))) -> IsProp(P(x, y, f)),
+    identity: (x: X) -> P(x, x, catId(C, base(x))),
+    closed: (x: X) -> (y: X) -> (z: X) -> (f: Sigma(a: Hom(C, base(x), base(y)), P(x, y, a))) ->
+        (g: Sigma(b: Hom(C, base(y), base(z)), P(y, z, b))) ->
+        P(x, z, compose(C, base(x), base(y), base(z), fst(f), fst(g)))) -> Category.{u, h}(X) {
+    let H = fn (x: X) => fn (y: X) => Sigma(f: Hom(C, base(x), base(y)), P(x, y, f))
+    let id: (x: X) -> H(x, x) = fn x => (catId(C, base(x)), identity(x))
+    let c: Composition.{u, h}[X](H) = fn x => fn y => fn z => fn f => fn g =>
+        (compose(C, base(x), base(y), base(z), fst(f), fst(g)), closed(x, y, z, f, g))
+    let ext = fn (x: X) => fn (y: X) => subtypePath.{h, h}[Hom(C, base(x), base(y))](P(x, y), prop(x, y))
+    makeCategory.{u, h}[X](H, id, c,
+        fn x => fn y => subtypeSet.{h, h}[Hom(C, base(x), base(y))](P(x, y), prop(x, y), homSet(C, base(x), base(y))),
+        (fn x => fn y => fn f => ext(x, y, c(x, x, y, id(x), f), f, idThen(C, base(x), base(y), fst(f))),
+        (fn x => fn y => fn f => ext(x, y, c(x, y, y, f, id(y)), f, thenId(C, base(x), base(y), fst(f))),
+         fn w => fn x => fn y => fn z => fn f => fn g => fn k =>
+            ext(w, z, c(w, y, z, c(w, x, y, f, g), k), c(w, x, z, f, c(x, y, z, g, k)),
+                catAssoc(C, base(w), base(x), base(y), base(z), fst(f), fst(g), fst(k))))))
+}
 
 // Structure-preserving maps form a category whenever the preservation
 // law is a proposition closed under identities and composition.
@@ -11,15 +36,5 @@ pub def structuredCategory.{o, u}[O: Type.{o}](A: O -> Type.{u}, s: (x: O) -> Is
     closed: (x: O) -> (y: O) -> (z: O) -> (f: Sigma(h: A(x) -> A(y), P(x, y, h))) ->
         (g: Sigma(h: A(y) -> A(z), P(y, z, h))) -> P(x, z, fn a => fst(g)(fst(f)(a))))
     -> Category.{o, u}(O) {
-    let H = fn (x: O) => fn (y: O) => Sigma(f: A(x) -> A(y), P(x, y, f))
-    let id: (x: O) -> H(x, x) = fn x => (fn a => a, identity(x))
-    let c: Composition.{o, u}[O](H) = fn x => fn y => fn z => fn f => fn g =>
-        (fn a => fst(g)(fst(f)(a)), closed(x, y, z, f, g))
-    let ext = fn (x: O) => fn (y: O) => subtypePath.{u, u}[A(x) -> A(y)](P(x, y), prop(x, y))
-    makeCategory.{o, u}[O](H, id, c,
-        fn x => fn y => subtypeSet.{u, u}[A(x) -> A(y)](P(x, y), prop(x, y), arrowSet[A(x), A(y)](s(y))),
-        (fn x => fn y => fn f => ext(x, y, c(x, x, y, id(x), f), f, refl),
-        (fn x => fn y => fn f => ext(x, y, c(x, y, y, f, id(y)), f, refl),
-         fn w => fn x => fn y => fn z => fn f => fn g => fn h =>
-            ext(w, z, c(w, y, z, c(w, x, y, f, g), h), c(w, x, z, f, c(x, y, z, g, h)), refl))))
+    structuredOver.{o, u, o}[O, O](setCategory.{o, u}[O](A, s), fn x => x, P, prop, identity, closed)
 }

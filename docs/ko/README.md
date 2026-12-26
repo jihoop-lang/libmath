@@ -44,8 +44,9 @@
 - [범주와 요네다 보조정리](yoneda.md)에서는 항등사상에서의 값으로 자연변환을
   복원하고 요네다 매장이 충실충만함을 증명합니다.
 - [모나드와 클라이슬리 합성](monad.md)에서는 `bind`의 법칙을 이끌어 내고 임의의
-  모노이드로 Writer 모나드를 만듭니다. 수반에서 모나드를 복원하고 곱 함자와
-  지수 함자 사이의 수반을 분류합니다.
+  모노이드로 Writer 모나드를 만듭니다.
+- [수반과 모나드 대수](adjunctions.md)에서는 두 수반에서 같은 모나드를
+  복원하고 곱 함자와 지수 함자 사이의 수반을 분류합니다.
 - [대수기하학과 스킴](geometry.md)에서는 자리스키 스펙트럼, 국소환, 구조층, 아핀
   차트와 사상을 구성합니다.
 - [아핀 좌표 복원하기](affine.md)에서는 기본 열린집합의 함수를 복원하고
@@ -96,6 +97,7 @@
 | [derived.jhp](../../examples/derived.jhp) | 유도 자기교차의 미분과 호모토피류 |
 | [yoneda.jhp](../../examples/yoneda.jhp) | 모든 배선에서 두 전등의 상태 복원하기 |
 | [state.jhp](../../examples/state.jhp) | 상태 모나드로 전등의 상태를 저장하고 복원하기 |
+| [writer_algebra.jhp](../../examples/writer_algebra.jhp) | 두 Writer 대수에서 같은 로그를 적용하거나 무시하기 |
 | [monad.jhp](../../examples/monad.jhp) | Writer 모나드로 전등 명령을 순서대로 합치기 |
 | [rose.jhp](../../examples/rose.jhp) | 각 노드에서 자식 트리의 리스트 접기 |
 | [context.jhp](../../examples/context.jhp) | 입력에 따라 결과 타입이 달라지는 함수 해석하기 |

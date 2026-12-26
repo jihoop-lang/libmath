@@ -1,0 +1,115 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, homSet, idThen, thenId }
+import "functor.jhp" { Functor, joinFunctorLaw, mapCompose, mapId }
+import "monad.jhp" { Monad, eta, monadMap, monadObj, mu }
+import "structured.jhp" { structuredOver }
+
+// An action a : T(x) -> x removes a unit and gives the same answer
+// whether two layers are evaluated one at a time or multiplied first.
+pub def MonadAlgebraLaws.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, a: Hom(C, monadObj(C, M, x), x)) -> Type.{h} {
+    let t = monadObj(C, M)
+    Sigma(unit: Path(Hom(C, x, x), compose(C, x, t(x), x, eta(C, M, x), a), catId(C, x)),
+        Path(Hom(C, t(t(x)), x), compose(C, t(t(x)), t(x), x, mu(C, M, x), a),
+            compose(C, t(t(x)), t(x), x, monadMap(C, M, t(x), x, a), a)))
+}
+
+pub def MonadAction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C), x: O) -> Type.{h} {
+    Sigma(a: Hom(C, monadObj(C, M, x), x), MonadAlgebraLaws(C, M, x, a))
+}
+
+pub def MonadAlgebra.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C)) -> Type.{max(o, h)} {
+    Sigma(x: O, MonadAction(C, M, x))
+}
+
+pub def algebraAction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M)) -> Hom(C, monadObj(C, M, fst(X)), fst(X)) { fst(snd(X)) }
+
+pub theorem algebraUnit.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M)) -> {
+    let x = fst(X)
+    Path(Hom(C, x, x), compose(C, x, monadObj(C, M, x), x, eta(C, M, x), algebraAction(C, M, X)), catId(C, x))
+} { fst(snd(snd(X))) }
+
+pub theorem algebraMultiplication.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M)) -> {
+    let x = fst(X)
+    let t = monadObj(C, M)
+    let a = algebraAction(C, M, X)
+    Path(Hom(C, t(t(x)), x), compose(C, t(t(x)), t(x), x, mu(C, M, x), a),
+        compose(C, t(t(x)), t(x), x, monadMap(C, M, t(x), x, a), a))
+} { snd(snd(snd(X))) }
+
+pub def PreservesAction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), f: Hom(C, fst(X), fst(Y))) -> Type.{h} {
+    let x = fst(X)
+    let y = fst(Y)
+    let t = monadObj(C, M)
+    Path(Hom(C, t(x), y), compose(C, t(x), x, y, algebraAction(C, M, X), f),
+        compose(C, t(x), t(y), y, monadMap(C, M, x, y, f), algebraAction(C, M, Y)))
+}
+
+pub def MonadAlgebraMap.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M)) -> Type.{h} {
+    Sigma(f: Hom(C, fst(X), fst(Y)), PreservesAction(C, M, X, Y, f))
+}
+
+opaque preservesActionProp.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), f: Hom(C, fst(X), fst(Y))) -> IsProp(PreservesAction(C, M, X, Y, f)) {
+    fn p => fn q => homSet(C, monadObj(C, M, fst(X)), fst(Y), p(i0), p(i1), p, q)
+}
+
+pub opaque algebraMapExt.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), f: MonadAlgebraMap(C, M, X, Y), g: MonadAlgebraMap(C, M, X, Y),
+    p: Path(Hom(C, fst(X), fst(Y)), fst(f), fst(g))) -> Path(MonadAlgebraMap(C, M, X, Y), f, g) {
+    subtypePath.{h, h}[Hom(C, fst(X), fst(Y))](PreservesAction(C, M, X, Y), preservesActionProp(C, M, X, Y), f, g, p)
+}
+
+opaque identityAction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M)) -> PreservesAction(C, M, X, X, catId(C, fst(X))) {
+    let x = fst(X)
+    let y = monadObj(C, M, x)
+    let a = algebraAction(C, M, X)
+    let p = path i => compose(C, y, y, x, mapId.{o, h, o, h}[O, O](C, C, fst(M), x, i), a)
+    joinFunctorLaw(thenId(C, y, x, a), p(i0), sym(joinFunctorLaw(p, a, idThen(C, y, x, a))))
+}
+
+// Paste the two action squares and use preservation of composition
+// to replace the top edge by the image of the composite.
+opaque composeAction.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), Z: MonadAlgebra(C, M),
+    f: MonadAlgebraMap(C, M, X, Y), g: MonadAlgebraMap(C, M, Y, Z))
+    -> PreservesAction(C, M, X, Z, compose(C, fst(X), fst(Y), fst(Z), fst(f), fst(g))) {
+    let x = fst(X)
+    let y = fst(Y)
+    let z = fst(Z)
+    let t = monadObj(C, M)
+    let a = algebraAction(C, M)
+    let u = monadMap(C, M, x, y, fst(f))
+    let v = monadMap(C, M, y, z, fst(g))
+    let p = path i => hcomp(Hom(C, t(x), z), catAssoc(C, t(x), t(y), y, z, u, a(Y), fst(g), i), j => {
+        i = i0 => compose(C, t(x), y, z, snd(f)(~j), fst(g))
+        i = i1 => compose(C, t(x), t(y), z, u, snd(g)(j))
+    })
+    let q = path i => hcomp(Hom(C, t(x), z), p(i), j => {
+        i = i0 => catAssoc(C, t(x), x, y, z, a(X), fst(f), fst(g), j)
+        i = i1 => catAssoc(C, t(x), t(y), t(z), z, u, v, a(Z), ~j)
+    })
+    let m = mapCompose.{o, h, o, h}[O, O](C, C, fst(M), x, y, z, fst(f), fst(g))
+    let r = path i => compose(C, t(x), t(z), z, m(~i), a(Z))
+    joinFunctorLaw(q, r(i1), r)
+}
+
+pub def eilenbergMoore.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Category.{max(o, h), h}(MonadAlgebra(C, M)) {
+    structuredOver.{o, h, max(o, h)}[O, MonadAlgebra(C, M)](C, fn X => fst(X),
+        PreservesAction(C, M), preservesActionProp(C, M), identityAction(C, M), composeAction(C, M))
+}
+
+pub def eilenbergMooreForget.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C))
+    -> Functor.{max(o, h), h, o, h}[MonadAlgebra(C, M), O](eilenbergMoore(C, M), C) {
+    (fn X => fst(X), (fn X => fn Y => fn f => fst(f),
+        (fn X => refl, fn X => fn Y => fn Z => fn f => fn g => refl)))
+}
