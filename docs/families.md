@@ -63,6 +63,28 @@ other local hypotheses. Use `return` for more complicated cases. The
 [vector library](../data/vector.jhp) contains both forms, including a
 `vecHead` operation whose argument must have length `suc(n)`.
 
+## Mapping twice
+
+`vecMapCompose` turns two successive maps into one. Both endpoints have
+length `n`. In the step for a nonempty vector, the induction hypothesis
+has the length of the tail. Applying `vcons` along that path restores the
+original length.
+
+```jihoop check
+import "@libmath/data/nat.jhp" { Nat }
+import "@libmath/data/vector.jhp" { Vec, vecMap, vecMapCompose }
+
+theorem twice[n: Nat](xs: Vec(Bool, n), f: Bool -> Bool)
+    -> Path(Vec(Bool, n), vecMap(vecMap(xs, Bool, f), Bool, f), vecMap(xs, Bool, fn x => f(f(x)))) {
+    vecMapCompose(xs, f, f)
+}
+```
+
+For an [ordinary list](../data/list.jhp), `listMapCompose` is an instance
+of `listFoldMap`. The latter absorbs a map into the step of a right fold.
+Its result can live in a higher universe, for example when the fold
+[builds a function type](../tests/families.jhp).
+
 ## Simultaneous induction
 
 The [kernel guide](https://jihoop-lang.github.io/jihoop/docs/families/#simultaneous-induction) shows how

@@ -59,6 +59,28 @@ theorem lengthLaw[A: Type, n: Nat](xs: Vec(A, n)) -> Path(Nat, size(xs), n) {
 [벡터 라이브러리](../../data/vector.jhp)에 두 가지 형식이 모두 있으며
 인자의 길이가 꼭 `suc(n)`이어야 하는 `vecHead` 연산도 있습니다.
 
+## 사상을 두 번 적용하기
+
+`vecMapCompose`는 벡터에 사상을 두 번 적용한 결과와 합성한 사상을
+한 번 적용한 결과를 잇습니다. 양 끝점의 길이는 `n`입니다. 비어 있지
+않은 벡터에서는 귀납 가설의 길이가 꼬리의 길이입니다. 그 경로 위에서
+`vcons`를 적용하면 원래 길이가 됩니다.
+
+```jihoop check
+import "@libmath/data/nat.jhp" { Nat }
+import "@libmath/data/vector.jhp" { Vec, vecMap, vecMapCompose }
+
+theorem twice[n: Nat](xs: Vec(Bool, n), f: Bool -> Bool)
+    -> Path(Vec(Bool, n), vecMap(vecMap(xs, Bool, f), Bool, f), vecMap(xs, Bool, fn x => f(f(x)))) {
+    vecMapCompose(xs, f, f)
+}
+```
+
+[일반 리스트](../../data/list.jhp)의 `listMapCompose`는 `listFoldMap`의
+특수한 경우입니다. `listFoldMap`은 원소에 적용할 함수를 오른쪽 접기의
+각 단계에 합칩니다. [함수 타입을 만드는 예제](../../tests/families.jhp)처럼
+결과가 더 높은 우주에 있어도 됩니다.
+
 ## 동시 귀납법
 
 [커널의 동시 귀납법](https://jihoop-lang.github.io/jihoop/docs/ko/families/#동시-귀납법)에서 서로 재귀적으로
