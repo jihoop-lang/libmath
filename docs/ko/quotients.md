@@ -162,6 +162,14 @@ theorem samePoints(A: Type, a: A)
 동치로 올립니다. 집합 위의 관계가 동등성을 함의하면 `quotientTrivial`로
 원래 집합을 복원합니다. 관계의 증거가 유일할 필요는 없습니다.
 
+집합 `B`로 가는 전사 `f : A → B`가 있고 `R(x,y)`와 두 상이 같다는
+조건이 서로를 함의하면 `B`는 그 관계에 의한 몫과 동치입니다.
+[`quotientByMap`](../../foundations/quotient.jhp)은 `x`의 동치류를
+`f(x)`로 직접 계산합니다. 제1동형정리에서 바탕 타입의 동치도 이
+정리를 사용합니다. `B`에 고차 경로가 있을 때는
+[`quotientComponents`](../../foundations/effective.jhp)가 `R(x,y)`를
+`Trunc(Path(B, f(x), f(y)))`와 비교하여 `SetTrunc(B)`를 몫으로 나타냅니다.
+
 ## 몫군
 
 [quotgroup.jhp](../../algebra/quotgroup.jhp)의 `Stable(A, G, R)`은 `R`의
@@ -257,6 +265,28 @@ $G/\ker f \cong \operatorname{im} f$를 증명합니다. 상에 속한다는 것
 절단으로 정의합니다. [대각선 테스트](../../tests/firstiso.jhp)는 b를 𝔽₂의 덧셈군
 두 개의 곱에서 (b, b)로 보냅니다. (true, false)가 상에 속하지 않음을 증명하고
 상과의 동형을 검사합니다.
+
+## 부호 있는 정수의 잉여류
+
+[`IntMod(d)`](../../algebra/intmod.jhp)는 정수 덧셈군을 `d`를 곱하는
+사상의 상으로 나눈 몫입니다. 바탕 타입은 계산으로
+`PrincipalQuotient(integerRing, d)`와 일치합니다. 대표원에 `d`의
+임의의 정수배를 더해도 동치류는 보존됩니다. 법이 0이면 정수와
+동치이고, 1이면 축약 가능하며, 2이면 `Bool`과의 동치가 홀짝을
+계산합니다. 이 잉여류는 [원 사상의 섬유](coverings.md#감김수의-잉여류)를
+표시하는 데에도 쓰입니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem shift(d: Int, x: Int, k: Int)
+    -> Path(IntMod(d), intMod(d, x), intMod(d, addInt(x, mulInt(d, k)))) {
+    intModShift(d, x, k)
+}
+
+theorem zeroModulus(x: Int) -> Path(Int, fst(intModZero)(intMod(intZero, x)), x) { refl }
+theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x)) { refl }
+```
 
 ## 2를 법으로 하는 정수
 

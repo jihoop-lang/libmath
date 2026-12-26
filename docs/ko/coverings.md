@@ -308,3 +308,41 @@ def covers(n: Int, t: Circle) -> Bool {
 theorem minusThree(t: Circle) -> Path(Bool, covers(Below(suc(suc(zero))), t), true) { refl }
 theorem zeroDegree(t: Circle) -> Path(Bool, covers(intZero, t), false) { refl }
 ```
+
+## 감김수의 잉여류
+
+연결 공간 `X`에 점 `a`를 고르고 사상 `f : X → Circle`을 생각합시다.
+`f(a)` 위의 섬유에는 정수 `m`마다 `(a, turnsAt(f(a), m))`이라는
+점이 있습니다. 모든 연결 성분은 이런 점을 포함합니다.
+[번호가 `m`과 `n`인 점 사이의 경로](../../topology/fibercosets.jhp)는
+상을 취했을 때 `n − m`번 감기는 `a`에서의 루프와 대응합니다. 주어진
+경로를 뒤집어 `X`로 사영하면 이 루프를 얻습니다. 따라서
+`fiberCosets`는 섬유의 연결 성분들을 `X`의 루프에 감김수를 대응시키는
+사상의 상에 대한 잉여류로 나타냅니다.
+
+차수가 `d`인 원의 자기 사상에서는
+[연결 성분](../../topology/circleclasses.jhp)이
+[`d`를 법으로 하는 정수의 잉여류](quotients.md#부호-있는-정수의-잉여류)와
+동치입니다. `d = 0`이면 각 정수에 원 하나씩이 대응합니다.
+`d ≠ 0`이면 잉여류가 섬유의 점 자체를 분류합니다. 같은 잉여류로
+`circleDeckMod`를 통해 덱 변환의 공간도 나타낼 수 있습니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem components(f: Circle -> Circle)
+    -> Equiv(IntMod(circleMapDegree(f)), SetTrunc(FiberOf(Circle, Circle, f, f(base)))) {
+    circleFiberClasses(f)
+}
+
+theorem sheets(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), FiberOf(Circle, Circle, circleDegreeMap(d), base)) {
+    circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h)
+}
+
+theorem label(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, m: Int)
+    -> Path(FiberOf(Circle, Circle, f, f(base)), fst(circleFiberMod(f, h))(intMod(circleMapDegree(f), m)),
+        (base, turnsAt(f(base), m))) {
+    refl
+}
+```

@@ -1,0 +1,82 @@
+import "../algebra/integerring.jhp" { mulInt }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intmod.jhp" { IntMod, intMod }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/maps.jhp" { EquivOver }
+import "../foundations/settrunc.jhp" { SetTrunc, inc0, setTruncEquiv }
+import "../foundations/surjection.jhp" { FiberOf }
+import "circle.jhp" { Circle, base }
+import "circlecriterion.jhp" { circleFiberSet, windingMapLoop }
+import "circlemaps.jhp" { circleMapDegree }
+import "circleover.jhp" { nonzeroCircleDeck }
+import "connected.jhp" { circleConnected }
+import "fibercosets.jhp" { fiberCosetsBy, fiberEntry, fiberEntryEquation, turnsAt }
+import "winding.jhp" { circleLoops, winding }
+
+// The distinguished fiber has one canonical integer label for each
+// number of turns. Paths between labels solve a signed equation.
+pub def circleEntryPaths(f: Circle -> Circle, m: Int, n: Int)
+    -> Equiv(Path(FiberOf(Circle, Circle, f, f(base)), fiberEntry(f, base, m), fiberEntry(f, base, n)),
+        FiberOf(Int, Int, mulInt(circleMapDegree(f)), difference(integerGroup, m, n))) {
+    fiberEntryEquation[Circle, Int](f, base, circleLoops, mulInt(circleMapDegree(f)), windingMapLoop(f), m, n)
+}
+
+// This description of components includes degree zero.
+pub def circleFiberClassesAt(f: Circle -> Circle, d: Int, p: Path(Int, circleMapDegree(f), d))
+    -> Equiv(IntMod(d), SetTrunc(FiberOf(Circle, Circle, f, f(base)))) {
+    fiberCosetsBy[Circle, Int](f, base, circleConnected, circleLoops, mulInt(d), fn q =>
+        concat(windingMapLoop(f, q), mulInt(d, winding(q)), path i => mulInt(p(i), winding(q))))
+}
+
+pub def circleFiberClasses(f: Circle -> Circle)
+    -> Equiv(IntMod(circleMapDegree(f)), SetTrunc(FiberOf(Circle, Circle, f, f(base)))) {
+    circleFiberClassesAt(f, circleMapDegree(f), refl)
+}
+
+pub theorem circleFiberClassBeta(f: Circle -> Circle, n: Int)
+    -> Path(SetTrunc(FiberOf(Circle, Circle, f, f(base))),
+        fst(circleFiberClasses(f))(intMod(circleMapDegree(f), n)),
+        inc0(FiberOf(Circle, Circle, f, f(base)), (base, turnsAt(f(base), n)))) {
+    refl
+}
+
+// For nonzero degree the fiber itself is a set. The classification
+// of components now computes the actual fiber.
+pub def circleFiberAtDegree(f: Circle -> Circle, d: Int, p: Path(Int, circleMapDegree(f), d), h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), FiberOf(Circle, Circle, f, f(base))) {
+    let F = FiberOf(Circle, Circle, f, f(base))
+    let s = circleFiberSet(f, fn q => h(concat(path i => p(~i), intZero, q)), f(base))
+    composeEquiv[IntMod(d), SetTrunc(F), F](circleFiberClassesAt(f, d, p), setTruncEquiv[F](s))
+}
+
+pub def circleFiberMod(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> Equiv(IntMod(circleMapDegree(f)), FiberOf(Circle, Circle, f, f(base))) {
+    circleFiberAtDegree(f, circleMapDegree(f), refl, h)
+}
+
+pub theorem circleFiberModBeta(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, n: Int)
+    -> Path(FiberOf(Circle, Circle, f, f(base)), fst(circleFiberMod(f, h))(intMod(circleMapDegree(f), n)),
+        (base, turnsAt(f(base), n))) {
+    refl
+}
+
+// Evaluation of deck transformations is an equivalence in nonzero
+// degree, giving the same residues as labels for all symmetries.
+pub def circleDeckMod(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> Equiv(IntMod(circleMapDegree(f)), EquivOver[Circle, Circle, Circle](f, f)) {
+    let F = FiberOf(Circle, Circle, f, f(base))
+    let U = EquivOver[Circle, Circle, Circle](f, f)
+    composeEquiv[IntMod(circleMapDegree(f)), F, U](circleFiberMod(f, h),
+        reverseEquiv[U, F](nonzeroCircleDeck(f, h)))
+}
+
+pub theorem circleDeckModBeta(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, n: Int)
+    -> Path(FiberOf(Circle, Circle, f, f(base)),
+        fst(nonzeroCircleDeck(f, h))(fst(circleDeckMod(f, h))(intMod(circleMapDegree(f), n))),
+        (base, turnsAt(f(base), n))) {
+    snd(snd(snd(nonzeroCircleDeck(f, h))))(fiberEntry(f, base, n))
+}

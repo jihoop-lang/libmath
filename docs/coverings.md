@@ -316,3 +316,40 @@ def covers(n: Int, t: Circle) -> Bool {
 theorem minusThree(t: Circle) -> Path(Bool, covers(Below(suc(suc(zero))), t), true) { refl }
 theorem zeroDegree(t: Circle) -> Path(Bool, covers(intZero, t), false) { refl }
 ```
+
+## Winding cosets
+
+Let `f : X → Circle` start from a connected space with a chosen point
+`a`. The fiber at `f(a)` contains one entry `(a, turnsAt(f(a), m))`
+for each integer `m`. Every component contains such an entry.
+A [path between entries](../topology/fibercosets.jhp) numbered `m` and
+`n` corresponds to a loop at `a` whose image winds `n − m` times.
+The loop comes from reversing the given path and projecting to `X`.
+Thus `fiberCosets` identifies the components with cosets of the image
+of the winding map on loops of `X`.
+
+For a circle self-map of degree `d`, [the components](../topology/circleclasses.jhp)
+are [integer residues modulo d](quotients.md#signed-integer-residues).
+At `d = 0` there is one circle for each integer. For
+`d ≠ 0` the residues classify the points themselves. The same residues
+index the space of deck transformations via `circleDeckMod`.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem components(f: Circle -> Circle)
+    -> Equiv(IntMod(circleMapDegree(f)), SetTrunc(FiberOf(Circle, Circle, f, f(base)))) {
+    circleFiberClasses(f)
+}
+
+theorem sheets(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), FiberOf(Circle, Circle, circleDegreeMap(d), base)) {
+    circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h)
+}
+
+theorem label(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, m: Int)
+    -> Path(FiberOf(Circle, Circle, f, f(base)), fst(circleFiberMod(f, h))(intMod(circleMapDegree(f), m)),
+        (base, turnsAt(f(base), m))) {
+    refl
+}
+```

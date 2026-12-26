@@ -1,0 +1,107 @@
+import "../data/integer.jhp" { Int, addInt, intZero }
+import "../data/intset.jhp" { intSet }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, concat3, idEquiv, sym }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/quotient.jhp" { classOnto, quotMapEquiv, quotientSet, quotientTrivial }
+import "../foundations/sets.jhp" { IsSet, boolSet }
+import "../foundations/surjection.jhp" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhp" { Trunc, inc, truncRec }
+import "cosets.jhp" { CosetRel, Cosets, coset, cosetGroup, cosetPath }
+import "f2.jhp" { f2Add }
+import "group.jhp" { Group, mul, mulUnit }
+import "grouphom.jhp" { GroupHom }
+import "halves.jhp" { Even, evenHalf, isDoubleEven }
+import "hom.jhp" { isoEquiv }
+import "image.jhp" { InImage, imageSubgroup }
+import "integerring.jhp" { mulInt, mulIntComm, oneMulInt, twoMulInt }
+import "intgroup.jhp" { integerAbelian, integerGroup }
+import "intpower.jhp" { intOne, intPowerHom, intTwo }
+import "modtwo.jhp" { ModTwo, modTwoGroup, modTwoIso }
+import "parity.jhp" { oddInt }
+import "subgroup.jhp" { abelianNormal, difference, differenceUnique, mulDifference }
+
+// The additive cosets of the image of multiplication by n. This
+// carrier is definitionally the principal quotient of the integer ring.
+pub def IntMod(n: Int) -> Type { Cosets(integerGroup, InImage[Int, Int](mulInt(n))) }
+
+pub def intMod(n: Int, m: Int) -> IntMod(n) { coset(integerGroup, InImage[Int, Int](mulInt(n)), m) }
+
+pub def intModSet(n: Int) -> IsSet(IntMod(n)) {
+    quotientSet(Int, CosetRel(integerGroup, InImage[Int, Int](mulInt(n))))
+}
+
+pub def intModOnto(n: Int) -> Surjective(Int, IntMod(n), intMod(n)) {
+    classOnto(Int, CosetRel(integerGroup, InImage[Int, Int](mulInt(n))))
+}
+
+pub def intModPath(n: Int, x: Int, y: Int)
+    -> Equiv(Path(IntMod(n), intMod(n, x), intMod(n, y)), Trunc(FiberOf(Int, Int, mulInt(n), difference(integerGroup, x, y)))) {
+    let S = imageSubgroup[Int, Int](integerGroup, integerGroup, intPowerHom(integerGroup, n))
+    cosetPath(integerGroup, InImage[Int, Int](mulInt(n)), S, x, y)
+}
+
+pub def intModGroup(n: Int) -> Group(IntMod(n)) {
+    let P = InImage[Int, Int](mulInt(n))
+    let S = imageSubgroup[Int, Int](integerGroup, integerGroup, intPowerHom(integerGroup, n))
+    cosetGroup(integerGroup, P, abelianNormal(integerAbelian, P, S))
+}
+
+pub def intModHom(n: Int) -> GroupHom(Int, IntMod(n), integerGroup, intModGroup(n)) {
+    (intMod(n), fn x => fn y => refl)
+}
+
+pub theorem intModAdd(n: Int, x: Int, y: Int)
+    -> Path(IntMod(n), mul(intModGroup(n), intMod(n, x), intMod(n, y)), intMod(n, addInt(x, y))) {
+    refl
+}
+
+// Moving by any signed multiple of n leaves a residue unchanged.
+pub theorem intModShift(n: Int, x: Int, k: Int)
+    -> Path(IntMod(n), intMod(n, x), intMod(n, addInt(x, mulInt(n, k)))) {
+    let y = addInt(x, mulInt(n, k))
+    let d = difference(integerGroup, x, y)
+    let p = differenceUnique(integerGroup, x, y, mulInt(n, k), refl)
+    fst(snd(snd(intModPath(n, x, y))))(inc(FiberOf(Int, Int, mulInt(n), d), (k, p)))
+}
+
+// At modulus zero only equal integers are related.
+pub def intModZero : Equiv(IntMod(intZero), Int) {
+    let R = CosetRel(integerGroup, InImage[Int, Int](mulInt(intZero)))
+    quotientTrivial[Int](R, intSet, fn x => fn y => {
+        let d = difference(integerGroup, x, y)
+        truncRec[FiberOf(Int, Int, mulInt(intZero), d), Path(Int, x, y)](fn t => {
+            let p = concat(sym(mulIntComm(intZero, fst(t))), d, snd(t))
+            concat3(sym(mulUnit(integerGroup, x)), addInt(x, d), path i => addInt(x, p(i)),
+                y, mulDifference(integerGroup, x, y))
+        }, intSet(x, y))
+    })
+}
+
+pub def intModOne : IsContr(IntMod(intOne)) {
+    let T = IntMod(intOne)
+    let k = intMod(intOne)
+    let x = k(intZero)
+    let P = fn (z: T) => Path(T, x, z);
+    (x, bySurjection(k, intModOnto(intOne), P, intModSet(intOne, x), fn y => {
+        let d = difference(integerGroup, intZero, y)
+        fst(snd(snd(intModPath(intOne, intZero, y))))(inc(FiberOf(Int, Int, mulInt(intOne), d), (d, oneMulInt(d))))
+    }))
+}
+
+// Relate the general modulus-two quotient to the parity algorithm.
+pub def intModTwo : Equiv(IntMod(intTwo), Bool) {
+    let R = CosetRel(integerGroup, InImage[Int, Int](mulInt(intTwo)))
+    let S = CosetRel(integerGroup, Even)
+    let U = fn (d: Int) => FiberOf(Int, Int, mulInt(intTwo), d)
+    let get = fn (d: Int) => truncRec[U(d), Even(d)](fn t =>
+        isDoubleEven(d, (fst(t), concat(sym(twoMulInt(fst(t))), d, snd(t)))), boolSet(oddInt(d), false))
+    let put = fn (d: Int) => fn (w: Even(d)) => {
+        let t = evenHalf(d, w)
+        inc(U(d), (fst(t), concat(twoMulInt(fst(t)), d, snd(t))))
+    }
+    let e = quotMapEquiv[Int, Int](R, S, idEquiv(Int),
+        fn x => fn y => get(difference(integerGroup, x, y)),
+        fn x => fn y => put(difference(integerGroup, x, y)))
+    composeEquiv[IntMod(intTwo), ModTwo, Bool](e, isoEquiv[ModTwo, Bool, modTwoGroup, fst(f2Add)](modTwoIso))
+}

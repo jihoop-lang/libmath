@@ -3,8 +3,8 @@ import "equivalence.jhp" { inverseLeft }
 import "proposition.jhp" { IsProp, propLine }
 import "sets.jhp" { IsSet, arrowSet, overSet, propSet }
 import "settrunc.jhp" { SetTrunc, inc0, setTruncExt, setTruncRec, truncIsSet }
-import "surjection.jhp" { FiberOf, Surjective }
-import "truncation.jhp" { Trunc, inc, truncIsProp }
+import "surjection.jhp" { FiberOf, Injective, Surjective, byPairs, fiberProp }
+import "truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
 
 // The set quotient of an arbitrary small relation. Each witness of R
 // gives a path. The last constructor identifies all parallel paths.
@@ -101,6 +101,32 @@ pub theorem classOnto(A: Type, R: A -> A -> Type)
     let F = FiberOf(A, Quotient(A, R), classOf(A, R))
     quotProp[A](R, fn x => Trunc(F(x)), fn x => truncIsProp(F(x)),
         fn a => inc(F(classOf(A, R, a)), (a, refl)))
+}
+
+// Classes are separated as soon as equal images imply related inputs.
+pub opaque quotientInjective[A: Type, B: Type](R: A -> A -> Type,
+    f: Quotient(A, R) -> B,
+    h: (a: A) -> (b: A) -> Path(B, f(classOf(A, R, a)), f(classOf(A, R, b))) -> R(a, b))
+    -> Injective(Quotient(A, R), B, f) {
+    let Q = Quotient(A, R)
+    byPairs(classOf(A, R), classOnto(A, R),
+        fn x => fn y => Path(B, f(x), f(y)) -> Path(Q, x, y),
+        fn x => fn y => fn u => fn v => path i => fn p => quotientSet(A, R, x, y, u(p), v(p), i),
+        fn a => fn b => fn p => relate(A, R, a, b, h(a, b, p)))
+}
+
+// A surjection to a set presents that set as a quotient when the
+// relation captures equality of images in both directions. The
+// inverse needs no choice since its fibers are propositions.
+pub def quotientByMap[A: Type, B: Type](R: A -> A -> Type, s: IsSet(B), f: A -> B,
+    respects: Respects(A, B, R, f), reflects: (x: A) -> (y: A) -> Path(B, f(x), f(y)) -> R(x, y),
+    onto: Surjective(A, B, f)) -> Equiv(Quotient(A, R), B) {
+    let Q = Quotient(A, R)
+    let g = quotRec[A, B](R, s, f, respects)
+    let inj = quotientInjective[A, B](R, g, reflects)
+    let pre = fn (b: B) => truncRec[FiberOf(A, B, f, b), FiberOf(Q, B, g, b)](
+        fn t => (classOf(A, R, fst(t)), snd(t)), fiberProp[Q, B](g, s, inj, b), onto(b))
+    equiv[Q, B](g, fn b => fst(pre(b)), fn x => inj(fst(pre(g(x))), x, snd(pre(g(x)))), fn b => snd(pre(b)))
 }
 
 pub opaque quotMapId(A: Type, R: A -> A -> Type)

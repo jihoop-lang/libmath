@@ -170,6 +170,14 @@ the relations. If a relation on a set already implies equality,
 `quotientTrivial` recovers the original set. The latter needs no
 uniqueness of relation witnesses.
 
+A surjection `f : A → B` onto a set presents `B` as a quotient
+whenever `R(x,y)` and equality of the images imply each other.
+[`quotientByMap`](../foundations/quotient.jhp) sends the class of `x`
+to `f(x)` by computation. This also supplies the underlying equivalence
+in the first isomorphism theorem. If `B` has higher paths,
+[`quotientComponents`](../foundations/effective.jhp) compares `R(x,y)`
+with `Trunc(Path(B, f(x), f(y)))` and presents `SetTrunc(B)`.
+
 ## Quotient groups
 
 In [quotgroup.jhp](../algebra/quotgroup.jhp), `Stable(A, G, R)` packages
@@ -271,6 +279,28 @@ truncation of the fiber. The [diagonal test](../tests/firstiso.jhp)
 takes b to (b, b) in the product of two copies of the additive group of
 𝔽₂. It proves that (true, false) is outside the image and checks the
 isomorphism with the image.
+
+## Signed integer residues
+
+[`IntMod(d)`](../algebra/intmod.jhp) is the quotient of the additive
+integers by the image of multiplication by `d`. Its carrier agrees
+by computation with `PrincipalQuotient(integerRing, d)`. Shifting a
+representative by any signed multiple of `d` preserves its class.
+At modulus zero the quotient is equivalent to the integers, at one
+it is contractible, and at two its comparison with `Bool` computes
+parity. The same classes [label the fibers of a circle map](coverings.md#winding-cosets).
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem shift(d: Int, x: Int, k: Int)
+    -> Path(IntMod(d), intMod(d, x), intMod(d, addInt(x, mulInt(d, k)))) {
+    intModShift(d, x, k)
+}
+
+theorem zeroModulus(x: Int) -> Path(Int, fst(intModZero)(intMod(intZero, x)), x) { refl }
+theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x)) { refl }
+```
 
 ## Integers modulo two
 
