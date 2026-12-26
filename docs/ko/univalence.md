@@ -102,6 +102,21 @@ theorem cancel(A: Type1, B: Type, C: Type2, f: A -> B, e: Equiv(B, C),
 [큐비컬 예제](../../tests/cubical.jhp)는 서로 다른 세 우주 단계에서
 두 공식을 모두 검사합니다.
 
+동치의 정방향 함수를 각 점에서 같은 값을 갖는 함수로 바꿀 때
+[`homotopicEquiv`](../../foundations/homotopy.jhp)는 두 역함수를 그대로
+유지합니다. 각 점에서의 경로를 기존 역함수 법칙과 이어서 새 법칙을 증명합니다.
+덕분에 그 경로가 불투명해도 역함수를 계산할 수 있습니다.
+
+```jihoop check
+import "@libmath/foundations/homotopy.jhp" { homotopicEquiv }
+
+theorem sameInverse.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), f: A -> B,
+    p: (x: A) -> Path(B, fst(e)(x), f(x)), y: B) -> {
+    let d = homotopicEquiv[A, B](e, f, p)
+    Path(A, fst(snd(snd(d)))(y), fst(snd(snd(e)))(y))
+} { refl }
+```
+
 ## 구조 동일성
 
 `Structured(S)`의 원소는 바탕 타입 `A`와 `S(A)`의 구조를 짝지은 것입니다.

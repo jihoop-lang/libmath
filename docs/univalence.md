@@ -107,6 +107,22 @@ proofs of the inverse laws are opaque so using these functions avoids
 normalizing the composition squares. The [cubical client](../tests/cubical.jhp)
 checks both formulas with three different universe levels.
 
+When replacing the forward map by a pointwise equal function,
+[`homotopicEquiv`](../foundations/homotopy.jhp) keeps both inverse
+functions unchanged. The two inverse laws follow by concatenating
+the pointwise paths with the old laws. This lets the inverse keep
+computing even when the pointwise paths are opaque.
+
+```jihoop check
+import "@libmath/foundations/homotopy.jhp" { homotopicEquiv }
+
+theorem sameInverse.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), f: A -> B,
+    p: (x: A) -> Path(B, fst(e)(x), f(x)), y: B) -> {
+    let d = homotopicEquiv[A, B](e, f, p)
+    Path(A, fst(snd(snd(d)))(y), fst(snd(snd(e)))(y))
+} { refl }
+```
+
 ## Structure identity
 
 A point of `Structured(S)` pairs a carrier `A` with a structure in
