@@ -1,0 +1,73 @@
+import "@libmath/algebra/group.jhp" { inverse, mul }
+import "@libmath/category.jhp" *
+import "@libmath/foundations/cubical.jhp" { concat, equiv }
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/product.jhp" { Prod, prodSet }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { flipColorTwice }
+
+// The loop group can live a universe above the automorphisms.
+theorem loopProduct.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O,
+    p: Path(O, x, x), q: Path(O, x, x))
+    -> Path(Iso(C, x, x), idToIso(C, x, x, concat(p, x, q)),
+        isoCompose(C, x, x, x, idToIso(C, x, x, p), idToIso(C, x, x, q))) {
+    snd(fst(objectLoopIso(C, U, x)))(p, q)
+}
+
+theorem inverseProduct.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O,
+    d: Iso(C, x, x), e: Iso(C, x, x)) -> {
+    let p = isoToPath(C, U, x, x)
+    Path(Path(O, x, x), p(isoCompose(C, x, x, x, d, e)), concat(p(d), x, p(e)))
+} {
+    snd(fst(snd(objectLoopIso(C, U, x))))(d, e)
+}
+
+// Evaluation at the identity is the inverse group homomorphism.
+theorem evaluateProduct.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O,
+    d: Iso(allPresheaves.{o, h, h}(C), representable(C, x), representable(C, x)),
+    e: Iso(allPresheaves.{o, h, h}(C), representable(C, x), representable(C, x))) -> {
+    let D = allPresheaves.{o, h, h}(C)
+    let y = representable(C, x)
+    let read = fst(snd(snd(yonedaIso(C, x, x))))
+    Path(Iso(C, x, x), read(isoCompose(D, y, y, y, d, e)), isoCompose(C, x, x, x, read(d), read(e)))
+} {
+    let E = fullyFaithfulAut.{o, h, max(o, h+1), max(o, h)}[O, Presheaf.{o, h, h}(C)](
+        C, allPresheaves.{o, h, h}(C), yonedaFunctor(C), yonedaFunctorFullyFaithful(C), x)
+    snd(fst(snd(E)))(d, e)
+}
+
+def Bits: Type { Prod(Bool, Bool) }
+def X: SetObject { (Bits, prodSet(boolSet, boolSet)) }
+def G: Type { Iso(allSets, X, X) }
+def swap: G {
+    let f: Bits -> Bits = fn a => (snd(a), fst(a))
+    equivSetIso(X, X, equiv[Bits, Bits](f, f, fn a => refl, fn a => refl))
+}
+def toggle: G {
+    let f: Bits -> Bits = fn a => (!fst(a), snd(a))
+    let law: (a: Bits) -> Path(Bits, f(f(a)), a) = fn a => path i => (flipColorTwice(fst(a), i), snd(a))
+    equivSetIso(X, X, equiv[Bits, Bits](f, f, law, law))
+}
+def multiply: G -> G -> G { mul(automorphismGroup(allSets, X)) }
+def loop: G -> Path(SetObject, X, X) { fst(fst(snd(objectLoopIso(allSets, allSetsUnivalent, X)))) }
+def act(p: Path(SetObject, X, X), a: Bits) -> Bits { transport(path i => fst(p(i)), a) }
+
+theorem order(a: Bits) -> Path(Bits, fst(multiply(swap, toggle))(a), (!snd(a), fst(a))) { refl }
+theorem undo(a: Bits) -> Path(Bits,
+    fst(inverse(automorphismGroup(allSets, X), multiply(swap, toggle)))(a), (snd(a), !fst(a))) { refl }
+theorem coordinates(a: Bits) -> Path(Bits, act(loop(multiply(toggle, swap)), a), (snd(a), !fst(a))) { refl }
+
+theorem concatenation(a: Bits) -> Path(Bits, act(concat(loop(swap), X, loop(toggle)), a), (!snd(a), fst(a))) {
+    path i => act(inverseProduct(allSets, allSetsUnivalent, X, swap, toggle, ~i), a)
+}
+
+theorem noncommuting(p: Path(Path(SetObject, X, X),
+    concat(loop(toggle), X, loop(swap)), concat(loop(swap), X, loop(toggle)))) -> Empty {
+    let a: Bits = (false, false)
+    let start = inverseProduct(allSets, allSetsUnivalent, X, toggle, swap)
+    boolApart(false, path i => hcomp(Bool, fst(act(p(i), a)), j => {
+        i = i0 => fst(act(start(~j), a))
+        i = i1 => fst(concatenation(a, j))
+    }))
+}

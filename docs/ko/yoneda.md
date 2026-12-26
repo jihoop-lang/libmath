@@ -241,6 +241,39 @@ theorem recover[O: Type](C: Category(O), x: O, y: O,
 `coreFunctor`는 임의의 함자를 양쪽 범주의 가역 사상에 제한합니다.
 [양방향 계산과 불리언 교환 예제](../../tests/category_iso.jhp)도 참조하세요.
 
+### 자기동형과 루프의 곱
+
+대상 `x`의 [자기 사상](../../category/automorphisms.jhp)은 모노이드
+`endomorphismMonoid(C, x)`를 이룹니다. 같은 구성을 가역 사상만 남긴
+범주에 적용하면 자기동형군 `automorphismGroup(C, x)`를 얻습니다.
+곱은 왼쪽 인자부터 적용합니다. 임의의 함자는 군 준동형 `automorphismMap`을
+유도하고, 충실충만 함자에 대해서는 `fullyFaithfulAut`가 이를 군 동형으로
+만듭니다. 요네다 함자의 경우 역함수는 `yonedaIso`와 마찬가지로
+자연 자기동형을 항등 사상에서 평가합니다.
+
+유니밸런트 범주에서는 `x`에서 출발해 `x`로 돌아오는 경로가 이미 집합을
+이룹니다. 군 동형 `objectLoopIso(C, U, x)`는 `objectLoopGroup(C, U, x)`의
+경로 이어 붙이기를 자기동형의 합성으로 보내고, 그 역함수는 `isoToPath`로
+계산됩니다. 양방향 곱 법칙은 경로의 양 끝점이 달라도 성립합니다.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, IsUnivalent, Iso, isoCompose, isoToPath, isoToPathCompose }
+import "@libmath/foundations/cubical.jhp" { concat }
+
+theorem join[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, z: O,
+    d: Iso(C, x, y), e: Iso(C, y, z))
+    -> Path(Path(O, x, z), isoToPath(C, U, x, z, isoCompose(C, x, y, z, d, e)),
+        concat(isoToPath(C, U, x, y, d), z, isoToPath(C, U, y, z, e))) {
+    isoToPathCompose(C, U, x, y, z, d, e)
+}
+```
+
+[불리언 쌍](../../tests/automorphisms.jhp)에서 두 비트를 교환하고 첫 비트를
+뒤집으면 $(a,b)$가 $(\neg b,a)$로 갑니다. 반대 순서로 적용한 결과는
+$(b,\neg a)$입니다. 따라서 $(0,0)$을 운반해 두 루프를 구별할 수 있습니다.
+같은 버전의 `jihoop`과 `jproof`로 `jbuild test categorical-replay/automorphisms`를
+실행하면 이 증명을 독립적으로 확인할 수 있습니다.
+
 ### 표현 가능 전층 사이의 경로
 
 두 유니밸런트 범주 사이의 충실충만 함자 $F$를 대상의 경로에 적용하면

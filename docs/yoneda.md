@@ -242,6 +242,39 @@ as its hom type. Every such arrow is invertible by `coreInverse`.
 `forgetCore` sends it to its forward map, and `coreFunctor` restricts
 any functor to the cores. See [the two directions and a Boolean swap](../tests/category_iso.jhp).
 
+### Products of automorphisms and loops
+
+[Endomorphisms](../category/automorphisms.jhp) of an object form the
+monoid `endomorphismMonoid(C, x)`. Taking the same construction in the
+core gives `automorphismGroup(C, x)`. Multiplication applies the left
+factor first. Any functor induces a group homomorphism `automorphismMap`.
+For a fully faithful functor, `fullyFaithfulAut` makes this a group
+isomorphism. For Yoneda its inverse evaluates a natural automorphism
+at the identity, just as `yonedaIso` does.
+
+In a univalent category the paths from `x` to itself already form a set.
+The group isomorphism `objectLoopIso(C, U, x)` sends concatenation in
+`objectLoopGroup(C, U, x)` to composition. Its inverse computes by
+`isoToPath`. The product laws also hold for different endpoints.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, IsUnivalent, Iso, isoCompose, isoToPath, isoToPathCompose }
+import "@libmath/foundations/cubical.jhp" { concat }
+
+theorem join[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, z: O,
+    d: Iso(C, x, y), e: Iso(C, y, z))
+    -> Path(Path(O, x, z), isoToPath(C, U, x, z, isoCompose(C, x, y, z, d, e)),
+        concat(isoToPath(C, U, x, y, d), z, isoToPath(C, U, y, z, e))) {
+    isoToPathCompose(C, U, x, y, z, d, e)
+}
+```
+
+For [pairs of Booleans](../tests/automorphisms.jhp), swapping the two
+bits and then toggling the first sends $(a,b)$ to $(\neg b,a)$. Reversing
+the order gives $(b,\neg a)$. Transport of $(0,0)$ distinguishes the
+two loops. Run `jbuild test categorical-replay/automorphisms` with
+matching versions of `jihoop` and `jproof` to check the proof independently.
+
 ### Paths between representables
 
 For a fully faithful functor $F$ between univalent categories,
