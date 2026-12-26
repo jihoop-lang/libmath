@@ -136,6 +136,10 @@ the argument from the extended environment breaks the codomain in the
 beta law. In [World](../topology/world.jhp), a path over the loop
 exchanges two states. Fixing the far endpoint to the original state
 breaks the boundary of the interpretation.
+The [set laws](../foundations/sets.jhp) and the
+[comparison of sheets and colors](../topology/sheets.jhp) use opaque
+lemmas. The exported declarations include each used lemma's body.
+The reader checks it once, then keeps the lemma opaque.
 The [mapping client](../tests/map_induction.jhp) proves both composition laws
 using `induction xs` and `simp`. It also maps a vector along a path between
 lengths. Reversing the index path puts the vector in the wrong starting
