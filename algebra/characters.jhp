@@ -1,0 +1,59 @@
+import "../foundations/cubical.jhp" { sym }
+import "abelianlaws.jhp" { AbelianLaws, abelianFromLaws }
+import "additivemaps.jhp" { negateHom, sumHom }
+import "group.jhp" { AbelianGroup, Group, invMul, mul, mulAssoc, unit, unitMul }
+import "grouphom.jhp" { GroupHom, composeHom, groupHomSet, homExt }
+import "hom.jhp" { GroupIso, groupIsoOfEquiv, precomposeGroupIso }
+
+// Homomorphisms into an abelian group have pointwise operations.
+// The source group need not be commutative.
+pub def zeroHom.{u, v}[A: Type.{u}, B: Type.{v}](G: Group(A), H: Group(B)) -> GroupHom(A, B, G, H) {
+    (fn x => unit(H), fn x => fn y => sym(unitMul(H, unit(H))))
+}
+
+opaque characterLaws.{u, v}[A: Type.{u}, B: Type.{v}](G: Group(A), D: AbelianGroup(B))
+    -> AbelianLaws(GroupHom(A, B, G, fst(D)), zeroHom[A, B](G, fst(D)), negateHom[A, B](G, D), sumHom[A, B](G, D)) {
+    let H = fst(D)
+    let add = sumHom[A, B](G, D)
+    let z = zeroHom[A, B](G, H)
+    let neg = negateHom[A, B](G, D)
+    let e = homExt[A, B](G, H);
+    (groupHomSet[A, B](G, H),
+        (fn f => fn g => fn h => e(add(add(f, g), h), add(f, add(g, h)),
+            fn x => mulAssoc(H, fst(f)(x), fst(g)(x), fst(h)(x))),
+        (fn f => fn g => e(add(f, g), add(g, f), fn x => snd(D)(fst(f)(x), fst(g)(x))),
+        (fn f => e(add(z, f), f, fn x => unitMul(H, fst(f)(x))),
+         fn f => e(add(neg(f), f), z, fn x => invMul(H, fst(f)(x)))))))
+}
+
+pub def homAbelian.{u, v}[A: Type.{u}, B: Type.{v}](G: Group(A), D: AbelianGroup(B))
+    -> AbelianGroup(GroupHom(A, B, G, fst(D))) {
+    abelianFromLaws[GroupHom(A, B, G, fst(D))](zeroHom[A, B](G, fst(D)), negateHom[A, B](G, D),
+        sumHom[A, B](G, D), characterLaws[A, B](G, D))
+}
+
+pub def homGroup.{u, v}[A: Type.{u}, B: Type.{v}](G: Group(A), D: AbelianGroup(B))
+    -> Group(GroupHom(A, B, G, fst(D))) {
+    fst(homAbelian[A, B](G, D))
+}
+
+pub def evaluateHom.{u, v}[A: Type.{u}, B: Type.{v}](G: Group(A), D: AbelianGroup(B), x: A)
+    -> GroupHom(GroupHom(A, B, G, fst(D)), B, homGroup[A, B](G, D), fst(D)) {
+    (fn h => fst(h)(x), fn h => fn k => refl)
+}
+
+pub def homPrecompose.{u, v, w}[A: Type.{u}, B: Type.{v}, C: Type.{w}](G: Group(A), H: Group(B),
+    D: AbelianGroup(C), h: GroupHom(A, B, G, H))
+    -> GroupHom(GroupHom(B, C, H, fst(D)), GroupHom(A, C, G, fst(D)), homGroup[B, C](H, D), homGroup[A, C](G, D)) {
+    let pre = composeHom[A, B, C](G, H, fst(D), h)
+    let op = mul(homGroup[A, C](G, D));
+    (pre, fn f => fn g => homExt[A, C](G, fst(D), pre(sumHom[B, C](H, D, f, g)), op(pre(f), pre(g)), fn x => refl))
+}
+
+pub def homPreIso.{u, v, w}[A: Type.{u}, B: Type.{v}, C: Type.{w}](G: Group(A), H: Group(B),
+    D: AbelianGroup(C), e: GroupIso(A, B, G, H))
+    -> GroupIso(GroupHom(B, C, H, fst(D)), GroupHom(A, C, G, fst(D)), homGroup[B, C](H, D), homGroup[A, C](G, D)) {
+    groupIsoOfEquiv[GroupHom(B, C, H, fst(D)), GroupHom(A, C, G, fst(D))](
+        homGroup[B, C](H, D), homGroup[A, C](G, D), precomposeGroupIso[A, B, C](G, H, fst(D), e),
+        snd(homPrecompose[A, B, C](G, H, D, fst(e))))
+}

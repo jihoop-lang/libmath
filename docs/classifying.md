@@ -89,3 +89,54 @@ regular cover for every group. More generally, `classifyPresentation`
 identifies pointed maps from the presentation complex of G into K(H, 1)
 with homomorphisms G → H. See the [public client](../tests/monodromy.jhp)
 for both inverse laws and naturality.
+
+## First cohomology
+
+For a small abelian group A, [`H1(a, c, D)`](../topology/h1.jhp) models
+the reduced first cohomology of a connected pointed type (X, a).
+Here `c` witnesses connectivity and `D` supplies the group structure on A.
+The equivalence `h1Classes` takes a pointed map X → K(A, 1) to the
+homomorphism that records its periods on loops. These homomorphisms form
+an [abelian group](../algebra/characters.jhp) under pointwise addition.
+The domain group π₁(X, a) can be nonabelian.
+
+The [circle eliminator](../topology/circle.jhp) accepts a target in any
+universe. For the circle, `turnFamily` takes values in K(A, 1) in
+`Type1`. Its monodromy `circleCharacter` has the chosen period on the
+positive generator. Reversing the loop changes its sign.
+
+```jihoop check
+import "@libmath/firstcohomology.jhp" *
+
+def step : H1(base, circleConnected, integerAbelian) {
+    circleCharacter(integerGroup, intOne)
+}
+
+theorem reverse : Path(Int, fst(step)(loopClass(Circle, base, sym(loop))), Below(zero)) {
+    refl
+}
+
+theorem periods : Path(Prod(Int, Int),
+    fst(fst(torusH1Iso(integerAbelian)))(extendSquare(integerAbelian,
+        eightHom(integerGroup, intOne, Below(zero)))), (intOne, Below(zero))) {
+    refl
+}
+```
+
+The [computations](../topology/h1spaces.jhp) give isomorphisms of groups.
+
+| Source X | H¹(X; A) | Proof |
+| --- | --- | --- |
+| Circle | A | `circleH1Iso` |
+| Two-sphere | 0 | `sphereH1Iso` |
+| Figure eight | A × A | `eightH1Iso` |
+| Torus | A × A | `torusH1Iso` |
+| Presentation complex of G | Hom(G, A) | `complexH1Iso` |
+
+`pullH1` precomposes a character with π₁(f). The proofs `pullH1Id` and
+`pullH1Compose` give the contravariant functor laws. `h1ClassesNatural`
+identifies this pullback with precomposition of pointed maps.
+For the [map attaching a square](eight.md), `attachH1Iso` proves that the
+pullback itself is an isomorphism. The square makes the two generators
+commute, a relation their images in A already satisfy. The inverse
+`extendSquare` computes the two signed periods in the example.

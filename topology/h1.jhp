@@ -1,0 +1,75 @@
+import "../algebra/characters.jhp" { homAbelian, homGroup, homPrecompose }
+import "../algebra/group.jhp" { AbelianGroup, Group }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homExt, idHom }
+import "fundamental.jhp" { Pi1, fundamentalGroup, pi1Compose, pi1Hom, pi1Id }
+import "monodromy.jhp" { BasedConnected, LoopRepresentation }
+import "pointed.jhp" { PointedMap, classifyPointed, markFamily, monodromyNatural, precomposePointed }
+import "torsor.jhp" { K1, kBase }
+
+// For a connected pointed type the space of pointed maps to K(A,1)
+// is a set. Loop representations give a small model for reduced H^1.
+// The connectivity hypothesis ensures all components are accounted for.
+pub def H1[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A)) -> Type {
+    LoopRepresentation(X, a, A, fst(D))
+}
+
+pub def h1Classes[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> Equiv(PointedMap.{0, 1}(X, a, K1(A, fst(D)), kBase(fst(D))), H1(a, c, D)) {
+    classifyPointed(a, fst(D), c)
+}
+
+pub def h1Abelian[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> AbelianGroup(H1(a, c, D)) {
+    homAbelian[Pi1(X, a), A](fundamentalGroup(X, a), D)
+}
+
+pub def h1Group[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> Group(H1(a, c, D)) {
+    homGroup[Pi1(X, a), A](fundamentalGroup(X, a), D)
+}
+
+pub def pullH1[X: Type, Y: Type, A: Type](f: X -> Y, a: X, c: BasedConnected(X, a), d: BasedConnected(Y, f(a)),
+    D: AbelianGroup(A)) -> GroupHom(H1(f(a), d, D), H1(a, c, D), h1Group(f(a), d, D), h1Group(a, c, D)) {
+    homPrecompose[Pi1(X, a), Pi1(Y, f(a)), A](fundamentalGroup(X, a), fundamentalGroup(Y, f(a)), D, pi1Hom(f, a))
+}
+
+pub opaque h1ClassesNatural[X: Type, Y: Type, A: Type](f: X -> Y, a: X,
+    c: BasedConnected(X, a), d: BasedConnected(Y, f(a)), D: AbelianGroup(A),
+    F: PointedMap.{0, 1}(Y, f(a), K1(A, fst(D)), kBase(fst(D))))
+    -> Path(H1(a, c, D),
+        fst(h1Classes(a, c, D))(precomposePointed.{0, 0, 1}[X, Y, K1(A, fst(D))](f, a, kBase(fst(D)), F)),
+        fst(pullH1(f, a, c, d, D))(fst(h1Classes(f(a), d, D))(F))) {
+    monodromyNatural(f, a, fst(D), markFamily(f(a), fst(D), F))
+}
+
+// Contravariance includes the homomorphism laws. No equality of
+// connectivity proofs is required.
+pub opaque pullH1Id[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> Path(GroupHom(H1(a, c, D), H1(a, c, D), h1Group(a, c, D), h1Group(a, c, D)),
+        pullH1[X, X, A](fn x => x, a, c, c, D), idHom(h1Group(a, c, D))) {
+    let H = H1(a, c, D)
+    let G = h1Group(a, c, D)
+    let F = pullH1[X, X, A](fn x => x, a, c, c, D)
+    homExt[H, H](G, G, F, idHom(G), fn z =>
+        homExt[Pi1(X, a), A](fundamentalGroup(X, a), fst(D), fst(F)(z), z,
+            fn p => path i => fst(z)(fst(pi1Id(X, a, i))(p))))
+}
+
+pub opaque pullH1Compose[X: Type, Y: Type, Z: Type, A: Type](f: X -> Y, g: Y -> Z, a: X,
+    c: BasedConnected(X, a), d: BasedConnected(Y, f(a)), e: BasedConnected(Z, g(f(a))), D: AbelianGroup(A))
+    -> Path(GroupHom(H1(g(f(a)), e, D), H1(a, c, D), h1Group(g(f(a)), e, D), h1Group(a, c, D)),
+        pullH1[X, Z, A](fn x => g(f(x)), a, c, e, D),
+        composeHom[H1(g(f(a)), e, D), H1(f(a), d, D), H1(a, c, D)](
+            h1Group(g(f(a)), e, D), h1Group(f(a), d, D), h1Group(a, c, D),
+            pullH1(g, f(a), d, e, D), pullH1(f, a, c, d, D))) {
+    let b = f(a)
+    let t = g(b)
+    let G = h1Group(a, c, D)
+    let K = h1Group(t, e, D)
+    let F = pullH1[X, Z, A](fn x => g(f(x)), a, c, e, D)
+    let L = composeHom[H1(t, e, D), H1(b, d, D), H1(a, c, D)](K, h1Group(b, d, D), G,
+        pullH1(g, b, d, e, D), pullH1(f, a, c, d, D))
+    homExt[H1(t, e, D), H1(a, c, D)](K, G, F, L, fn z =>
+        homExt[Pi1(X, a), A](fundamentalGroup(X, a), fst(D), fst(F)(z), fst(L)(z),
+            fn p => path i => fst(z)(fst(pi1Compose(f, g, a, i))(p))))
+}

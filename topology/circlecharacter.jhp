@@ -1,0 +1,59 @@
+import "../algebra/group.jhp" { Group, unit }
+import "../algebra/grouphom.jhp" { composeHom, homExt }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { equiv }
+import "abelianization.jhp" { integerHomExt }
+import "circle.jhp" { Circle, base, circleRec, loop }
+import "classifier.jhp" { readTranslation }
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass }
+import "loopgroup.jhp" { reflConcat }
+import "monodromy.jhp" { LoopRepresentation, MarkedTorsors, monodromy }
+import "torusproduct.jhp" { circleFundamental }
+import "torsor.jhp" { K1, kBase, kLoop }
+
+pub def circleGenerator : Pi1(Circle, base) { loopClass(Circle, base, loop) }
+
+// The circle eliminator lands one universe higher. One turn in this
+// family translates the regular torsor on the right by x.
+pub def turnFamily[A: Type](G: Group(A), x: A) -> MarkedTorsors(Circle, base, A, G) {
+    (circleRec.{1}[K1(A, G)](kBase(G), kLoop(G, x)), unit(G))
+}
+
+pub def circleCharacter[A: Type](G: Group(A), x: A) -> LoopRepresentation(Circle, base, A, G) {
+    monodromy(base, G, turnFamily(G, x))
+}
+
+pub opaque circleRead[A: Type](G: Group(A), x: A)
+    -> Path(A, fst(circleCharacter(G, x))(circleGenerator), x) {
+    readTranslation(G, x)
+}
+
+// Convert arbitrary loops to integer powers, then compare the images
+// of one. No commutativity assumption on the target is needed.
+pub opaque circleHomExt[A: Type](G: Group(A), f: LoopRepresentation(Circle, base, A, G),
+    g: LoopRepresentation(Circle, base, A, G), p: Path(A, fst(f)(circleGenerator), fst(g)(circleGenerator)))
+    -> Path(LoopRepresentation(Circle, base, A, G), f, g) {
+    let L = Pi1(Circle, base)
+    let C = fundamentalGroup(Circle, base)
+    let w = circleFundamental
+    let byTurns = composeHom[Int, L, A](integerGroup, C, G, fst(snd(w)))
+    let b = path i => loopClass(Circle, base, reflConcat(loop, i))
+    let one = path i => hcomp(A, p(i), j => {
+        i = i0 => fst(f)(b(~j))
+        i = i1 => fst(g)(b(~j))
+    })
+    let e = integerHomExt(G, byTurns(f), byTurns(g), one)
+    let left = fst(snd(snd(w)))
+    homExt[L, A](C, G, f, g, fn z =>
+        path i => hcomp(A, e(fst(fst(w))(z), i), j => {
+            i = i0 => fst(f)(left(z, j))
+            i = i1 => fst(g)(left(z, j))
+        }))
+}
+
+pub def circleUniversal[A: Type](G: Group(A)) -> Equiv(LoopRepresentation(Circle, base, A, G), A) {
+    let read = fn (h: LoopRepresentation(Circle, base, A, G)) => fst(h)(circleGenerator)
+    equiv[LoopRepresentation(Circle, base, A, G), A](read, circleCharacter(G),
+        fn h => circleHomExt(G, circleCharacter(G, read(h)), h, circleRead(G, read(h))), circleRead(G))
+}

@@ -88,3 +88,55 @@ theorem changeChart : Path(Word, pathTransition(b, freeGroup, fst(complexPi1Iso(
 G의 표시 복합체에서 K(H, 1)로 가는 기점 보존 사상을 준동형 G → H와
 동일시합니다. [사용 예제](../../tests/monodromy.jhp)에서 두 역함수
 법칙과 자연성을 확인할 수 있습니다.
+
+## 1차 코호몰로지
+
+작은 아벨 군 A에 대해 [`H1(a, c, D)`](../../topology/h1.jhp)는 연결된
+기점 공간 (X, a)의 1차 축소 코호몰로지를 나타냅니다. `c`는 연결성의
+증명이고 `D`는 A의 아벨 군 구조입니다. 동치 `h1Classes`는 기점을
+보존하는 사상 X → K(A, 1)을 각 루프의 주기를 기록하는 준동형으로
+보냅니다. 이 준동형들은 점별 덧셈에 대해
+[아벨 군](../../algebra/characters.jhp)을 이룹니다. 정의역인 기본군
+π₁(X, a)는 비가환이어도 됩니다.
+
+[원의 제거자](../../topology/circle.jhp)는 어느 우주에 속한 타입이든
+공역으로 받을 수 있습니다. `turnFamily`는 원에서 `Type1`에 속하는
+K(A, 1)로 가는 사상을 사용합니다. 그 모노드로미 `circleCharacter`는
+양의 방향 생성자에서 지정한 주기를 가지며, 루프를 뒤집으면 주기의
+부호도 바뀝니다.
+
+```jihoop check
+import "@libmath/firstcohomology.jhp" *
+
+def step : H1(base, circleConnected, integerAbelian) {
+    circleCharacter(integerGroup, intOne)
+}
+
+theorem reverse : Path(Int, fst(step)(loopClass(Circle, base, sym(loop))), Below(zero)) {
+    refl
+}
+
+theorem periods : Path(Prod(Int, Int),
+    fst(fst(torusH1Iso(integerAbelian)))(extendSquare(integerAbelian,
+        eightHom(integerGroup, intOne, Below(zero)))), (intOne, Below(zero))) {
+    refl
+}
+```
+
+다음 [계산](../../topology/h1spaces.jhp)은 모두 군의 동형을 줍니다.
+
+| 공간 X | H¹(X; A) | 증명 |
+| --- | --- | --- |
+| 원 | A | `circleH1Iso` |
+| 2차원 구면 | 0 | `sphereH1Iso` |
+| 8자 공간 | A × A | `eightH1Iso` |
+| 토러스 | A × A | `torusH1Iso` |
+| G의 표시 복합체 | Hom(G, A) | `complexH1Iso` |
+
+`pullH1`은 준동형 앞에 π₁(f)를 합성합니다. `pullH1Id`와
+`pullH1Compose`는 반변 함자 법칙을 증명합니다. `h1ClassesNatural`은
+이 당김이 기점을 보존하는 사상 앞에 f를 합성하는 것과 일치함을
+보입니다. [정사각형을 붙이는 사상](eight.md)에 대해서는 `attachH1Iso`가
+당김 자체가 동형임을 증명합니다. 정사각형을 붙이면 두 생성자가 가환하게
+되는데, A에서 두 생성자의 상은 이미 가환하기 때문입니다. 위 예제는
+역사상 `extendSquare`로 서로 다른 부호의 두 주기를 계산합니다.
