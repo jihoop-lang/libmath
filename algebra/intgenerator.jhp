@@ -1,0 +1,116 @@
+import "../data/integer.jhp" { Above, Below, Int, intZero }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/natorder.jhp" { beforeSuccessor }
+import "../data/natsearch.jhp" { firstBefore }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/decidable.jhp" { Decidable, decisionProp, proved, refuted }
+import "../foundations/disjunction.jhp" { onLeft, onRight }
+import "../foundations/empty.jhp" { Empty, absurd, emptyProp }
+import "../foundations/product.jhp" { Prod, pairProp }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "firstmultiple.jhp" { firstMemberDivides, positiveMember }
+import "intdecide.jhp" { decideIntDivides }
+import "intdomain.jhp" { nonzeroInt }
+import "intgroup.jhp" { integerGroup }
+import "intperiod.jhp" { zeroIntDivides }
+import "intreduction.jhp" { intDividesRefl }
+import "intsubgroups.jhp" { multiplesEquality, multiplesInclusion, multiplesSubgroup }
+import "subgroups.jhp" { Subgroups, subgroupPath, subgroupsSet }
+
+pub def IntegerGenerator(H: Subgroups(integerGroup)) -> Type1 {
+    Sigma(n: Nat, Path(Subgroups(integerGroup), H, multiplesSubgroup(Above(n))))
+}
+
+// The nonnegative generator, when it exists, is unique.
+pub opaque integerGeneratorProp(H: Subgroups(integerGroup)) -> IsProp(IntegerGenerator(H)) {
+    let M = fn (n: Nat) => multiplesSubgroup(Above(n))
+    let P = fn (n: Nat) => Path(Subgroups(integerGroup), H, M(n))
+    fn u => fn v => subtypePath.{0, 1}[Nat](P, fn n => subgroupsSet(integerGroup, H, M(n)), u, v,
+        fst(multiplesEquality(Above(fst(u)), Above(fst(v))))(concat(sym(snd(u)), M(fst(v)), snd(v))))
+}
+
+pub def DecidesMembers(H: Subgroups(integerGroup)) -> Type { (z: Int) -> Decidable(fst(H)(z)) }
+
+pub def HasPositiveMember(H: Subgroups(integerGroup)) -> Type {
+    Trunc(Sigma(k: Nat, positiveMember(H, k)))
+}
+
+pub def decideMembers(H: Subgroups(integerGroup), g: IntegerGenerator(H)) -> DecidesMembers(H) {
+    transport(path i => DecidesMembers(snd(g)(~i)), decideIntDivides(Above(fst(g))))
+}
+
+def positiveMultiple(n: Nat) -> Decidable(HasPositiveMember(multiplesSubgroup(Above(n)))) {
+    match n {
+        zero => {
+            let H = multiplesSubgroup(intZero)
+            let A = Sigma(k: Nat, positiveMember(H, k))
+            refuted(Trunc(A), fn t => truncRec[A, Empty](fn u => {
+                let m = Above(suc(fst(u)))
+                nonzeroInt(m, refl, fst(zeroIntDivides(m))(snd(u)))
+            }, emptyProp, t))
+        }
+        suc(k) => {
+            let H = multiplesSubgroup(Above(suc(k)))
+            let A = Sigma(i: Nat, positiveMember(H, i))
+            proved(Trunc(A), inc(A, (k, intDividesRefl(Above(suc(k))))))
+        }
+    }
+}
+
+pub def decidePositiveMember(H: Subgroups(integerGroup), g: IntegerGenerator(H))
+    -> Decidable(HasPositiveMember(H)) {
+    transport(path i => Decidable(HasPositiveMember(snd(g)(~i))), positiveMultiple(fst(g)))
+}
+
+opaque noPositiveMember(H: Subgroups(integerGroup), h: HasPositiveMember(H) -> Empty, z: Int)
+    -> fst(H)(z) -> Path(Int, z, intZero) {
+    let A = Sigma(k: Nat, positiveMember(H, k))
+    match z {
+        Above(n) => match n {
+            zero => fn p => refl
+            suc(k) => fn p => absurd(Path(Int, Above(suc(k)), intZero), h(inc(A, (k, p))))
+        }
+        Below(k) => fn p => absurd(Path(Int, Below(k), intZero),
+            h(inc(A, (k, snd(snd(snd(snd(H))))(Below(k), p)))))
+    }
+}
+
+def boundedGenerator(H: Subgroups(integerGroup), d: DecidesMembers(H), n: Nat, p: positiveMember(H, n))
+    -> IntegerGenerator(H) {
+    match firstBefore(positiveMember(H), fn k => d(Above(suc(k))), suc(n)) {
+        onLeft(t) => {
+            let k = fst(t)
+            let m = Above(suc(k))
+            let a = fst(snd(snd(t)))
+            let b = snd(snd(snd(t)));
+            (suc(k), subgroupPath(integerGroup, H, multiplesSubgroup(m), firstMemberDivides(H, k, a, b),
+                fst(snd(snd(multiplesInclusion(m, H))))(a)))
+        }
+        onRight(no) => absurd(IntegerGenerator(H), no(n, beforeSuccessor(n), p))
+    }
+}
+
+pub def findIntegerGenerator(H: Subgroups(integerGroup), d: DecidesMembers(H), e: Decidable(HasPositiveMember(H)))
+    -> IntegerGenerator(H) {
+    match e {
+        proved(t) => truncRec.{1}[Sigma(k: Nat, positiveMember(H, k)), IntegerGenerator(H)](
+            fn u => boundedGenerator(H, d, fst(u), snd(u)), integerGeneratorProp(H), t)
+        refuted(no) => (zero, subgroupPath(integerGroup, H, multiplesSubgroup(intZero),
+            fn z => fn p => fst(snd(snd(zeroIntDivides(z))))(noPositiveMember(H, no, z, p)),
+            fst(snd(snd(multiplesInclusion(intZero, H))))(fst(snd(snd(H))))))
+    }
+}
+
+// Deciding each membership question and the single existence
+// question suffices. The truncated positive witness never escapes.
+pub theorem integerGeneratorCriterion(H: Subgroups(integerGroup))
+    -> Equiv(IntegerGenerator(H), Prod(DecidesMembers(H), Decidable(HasPositiveMember(H)))) {
+    let A = DecidesMembers(H)
+    let B = Decidable(HasPositiveMember(H))
+    let s: IsProp(A) = fn f => fn g => path i => fn z => decisionProp(fst(snd(H))(z), f(z), g(z), i)
+    let t = decisionProp(truncIsProp(Sigma(k: Nat, positiveMember(H, k))))
+    propEquiv.{1, 0}[IntegerGenerator(H), Prod(A, B)](integerGeneratorProp(H), pairProp[A, B](s, t),
+        fn u => (decideMembers(H, u), decidePositiveMember(H, u)), fn v => findIntegerGenerator(H, fst(v), snd(v)))
+}

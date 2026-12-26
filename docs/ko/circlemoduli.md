@@ -29,6 +29,8 @@ theorem sheets(C: ConnectedCircleCovers)
 그래서 [circleStabilizer](../../topology/circlestabilizer.jhp)에는
 시트가 존재한다는 사실만 있으면 됩니다. 가장 작은 양의 주기를
 몰라도 부분군을 구할 수 있습니다.
+이 부분군이 음이 아닌 생성원을 갖는 조건은
+[주기와 배중률](circleperiod.md)에서 살펴봅니다.
 
 두 덮개가 같은 성분에 속할 필요충분조건은 안정자가 같은 것입니다.
 집합에 값을 갖는 모든 불변량은 안정자를 거쳐 유일하게 분해됩니다.

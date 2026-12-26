@@ -218,7 +218,10 @@ the original set, its own proper initial segments would give a bounded
 increasing map from its well-order to itself. [The proof](../cardinal/hartogs.jhp)
 rules this out and proves minimality.
 
-`ExcludedMiddle` decides small propositions. Given it,
+[`ExcludedMiddle`](../foundations/decidable.jhp) decides small
+propositions. [Bernstein's module](../cardinal/bernstein.jhp) also
+exports this hypothesis. The [period theorem](circleperiod.md) gives
+an equivalent statement about covers. Given excluded middle,
 `cardSuccLT` proves strict growth on well-orderable inputs, and
 `cardSuccLeast` gives the least well-orderable size that does not inject
 into the input. `cardSuccGap` rules out any intermediate cardinal.

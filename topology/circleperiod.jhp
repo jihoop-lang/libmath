@@ -1,0 +1,78 @@
+import "../algebra/intgenerator.jhp" { IntegerGenerator, integerGeneratorProp }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intsubgroups.jhp" { multiplesSubgroup }
+import "../algebra/subgroups.jhp" { Subgroups, subgroupsSet }
+import "../data/integer.jhp" { Above, Int }
+import "../data/nat.jhp" { Nat }
+import "../foundations/component.jhp" { Mere, mereProp }
+import "../foundations/cubical.jhp" { concat3, sym }
+import "../foundations/proposition.jhp" { IsProp, propEquiv, propOfEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/sets.jhp" { subtypePath }
+import "circle.jhp" { Circle }
+import "circleclassification.jhp" { ConnectedCircleCovers, IsConnectedCircleCover, connectedCircleCoverProp }
+import "circlecomponents.jhp" { cosetRepresentative, cosetRepresentativeAt, sameCircleCover }
+import "circlestabilizer.jhp" { circleStabilizer }
+import "cycliccover.jhp" { CyclicCover }
+
+opaque coverFromFamily(C: ConnectedCircleCovers, D: ConnectedCircleCovers,
+    u: Mere(Path(Circle -> Type, fst(C), fst(D))))
+    -> Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D)) {
+    let A = Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D))
+    let s = subgroupsSet(integerGroup, circleStabilizer(C), circleStabilizer(D))
+    u(A, s, fn p => {
+        let e = subtypePath.{1, 0}[Circle -> Type](IsConnectedCircleCover, connectedCircleCoverProp, C, D, p)
+        path i => circleStabilizer(e(i))
+    })
+}
+
+opaque familyFromCover(C: ConnectedCircleCovers, D: ConnectedCircleCovers,
+    p: Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D)))
+    -> Mere(Path(Circle -> Type, fst(C), fst(D))) {
+    fn P => fn t => fn f => fst(sameCircleCover(C, D))(p, P, t, fn q => f(path i => fst(q(i))))
+}
+
+opaque familyAt(C: ConnectedCircleCovers, H: Subgroups(integerGroup),
+    h: Path(Subgroups(integerGroup), circleStabilizer(C), H), K: Subgroups(integerGroup))
+    -> Equiv(Path(Subgroups(integerGroup), H, K),
+        Mere(Path(Circle -> Type, fst(C), fst(cosetRepresentative(K))))) {
+    let R = cosetRepresentative(K)
+    let A = Path(Subgroups(integerGroup), H, K)
+    let B = Path(Circle -> Type, fst(C), fst(R))
+    let s = subgroupsSet(integerGroup, H, K)
+    let q = cosetRepresentativeAt(K)
+    propEquiv.{1, 2}[A, Mere(B)](s, mereProp(B),
+        fn a => familyFromCover(C, R, concat3(h, K, a, circleStabilizer(R), sym(q))),
+        fn u => concat3(sym(h), circleStabilizer(R), coverFromFamily(C, R, u), K, q))
+}
+
+// The subgroup test for a specified modulus requires no decision
+// procedure. Forgetting the marking leaves only a mere path.
+pub theorem circleCyclicAt(C: ConnectedCircleCovers, m: Int)
+    -> Equiv(Path(Subgroups(integerGroup), circleStabilizer(C), multiplesSubgroup(m)),
+        Mere(Path(Circle -> Type, fst(C), CyclicCover(m)))) {
+    familyAt(C, circleStabilizer(C), refl, multiplesSubgroup(m))
+}
+
+// The period is nonnegative. Zero denotes the universal cover.
+pub def CirclePeriod(C: ConnectedCircleCovers) -> Type2 {
+    Sigma(n: Nat, Mere(Path(Circle -> Type, fst(C), CyclicCover(Above(n)))))
+}
+
+pub def circlePeriodAt(C: ConnectedCircleCovers, H: Subgroups(integerGroup),
+    h: Path(Subgroups(integerGroup), circleStabilizer(C), H))
+    -> Equiv(IntegerGenerator(H), CirclePeriod(C)) {
+    let P = fn (n: Nat) => Path(Subgroups(integerGroup), H, multiplesSubgroup(Above(n)))
+    let Q = fn (n: Nat) => Mere(Path(Circle -> Type, fst(C), CyclicCover(Above(n))))
+    fiberwiseSigma.{0, 1, 2}[Nat](P, Q, fn n => familyAt(C, H, h, multiplesSubgroup(Above(n))))
+}
+
+pub theorem circlePeriodGenerator(C: ConnectedCircleCovers)
+    -> Equiv(IntegerGenerator(circleStabilizer(C)), CirclePeriod(C)) {
+    circlePeriodAt(C, circleStabilizer(C), refl)
+}
+
+pub opaque circlePeriodProp(C: ConnectedCircleCovers) -> IsProp(CirclePeriod(C)) {
+    propOfEquiv.{1, 2}[IntegerGenerator(circleStabilizer(C)), CirclePeriod(C)](
+        circlePeriodGenerator(C), integerGeneratorProp(circleStabilizer(C)))
+}

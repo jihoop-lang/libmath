@@ -216,7 +216,10 @@ $\mathfrak c^2=\mathfrak c$와 $\mathfrak c^{\aleph_0}=\mathfrak c$를
 [하르톡스 증명](../../cardinal/hartogs.jhp)은 이게 불가능함을 보이고
 최소성까지 증명합니다.
 
-`ExcludedMiddle`은 작은 명제에 대한 배중률입니다. 이 가정 아래
+[`ExcludedMiddle`](../../foundations/decidable.jhp)은 작은 명제에 대한
+배중률입니다. [베른슈타인 모듈](../../cardinal/bernstein.jhp)에서도 이
+가정을 내보냅니다. [주기 정리](circleperiod.md)는 이 가정과 동치인
+덮개에 대한 명제를 제시합니다. 배중률을 가정하면
 `cardSuccLT`는 정렬 가능한 기수에서 다음 기수가 더 큼을 증명합니다.
 `cardSuccLeast`는 원래 집합으로 가는 단사가 없는 정렬 가능한 기수 가운데
 다음 기수가 최소임을 보입니다. `cardSuccGap`은 그 사이에 어떤 기수도

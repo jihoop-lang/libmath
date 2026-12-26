@@ -29,6 +29,8 @@ reachable from the first, and integer turns commute. Consequently
 [circleStabilizer](../topology/circlestabilizer.jhp) needs only the
 mere existence of a sheet. It returns a subgroup even when no least
 positive return time is known.
+See [periods and excluded middle](circleperiod.md) for the conditions
+under which this subgroup has a nonnegative generator.
 
 Two covers lie in the same component exactly when their stabilizers
 are equal. Any invariant with values in a set factors uniquely through

@@ -221,6 +221,9 @@ action of each coset representative on the family.
 For [unmarked covers](circlemoduli.md) it also checks that the stabilizer
 determines the component, that the sheets carry the quotient action and
 that each positive sheet count gives K(ℤ/nℤ, 1).
+The [period tests](circleperiod.md) recover the generator 2 from
+the witness 6, replay the equivalence with excluded middle and
+compute the periods of both conditional covers.
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved

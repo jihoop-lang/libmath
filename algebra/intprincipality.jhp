@@ -1,0 +1,84 @@
+import "../data/integer.jhp" { Int, addInt, intZero }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/natorder.jhp" { nothingBeforeZero }
+import "../foundations/decidable.jhp" {
+    Decidable, ExcludedMiddle, decisionProp, excludedMiddleProp, mapDecision, proved, refuted
+}
+import "../foundations/empty.jhp" { Empty, absurd }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/truncation.jhp" { truncIsProp }
+import "firstmultiple.jhp" { firstMemberDivides, positiveMember }
+import "intdomain.jhp" { decideIntZero, nonzeroInt }
+import "intgenerator.jhp" { HasPositiveMember, IntegerGenerator, decideMembers, findIntegerGenerator, integerGeneratorProp }
+import "intgroup.jhp" { integerGroup, negInt }
+import "intperiod.jhp" { zeroIntDivides }
+import "intpower.jhp" { intOne }
+import "intsubgroups.jhp" { multiplesSubgroup }
+import "subgroup.jhp" { Subgroup }
+import "subgroups.jhp" { Subgroups, subgroupPath }
+
+// Every nonzero member yields P. Deciding whether a proposed
+// summand is zero proves closure without deciding P.
+def truthMember(P: Type, z: Int) -> Type { (Path(Int, z, intZero) -> Empty) -> P }
+
+opaque truthSubgroupLaws(P: Type, s: IsProp(P)) -> Subgroup(Int, integerGroup, truthMember(P)) {
+    (fn z => fn p => fn q => path i => fn d => s(p(d), q(d), i),
+    (fn d => absurd(P, d(refl)),
+    (fn x => fn y => fn p => fn q => fn d => match decideIntZero(x) {
+        proved(e) => q(fn f => d(path i => addInt(e(i), f(i))))
+        refuted(n) => p(n)
+    }, fn x => fn p => fn d => p(fn e => d(path i => negInt(e(i)))))))
+}
+
+pub def truthSubgroup(P: Type, s: IsProp(P)) -> Subgroups(integerGroup) {
+    (truthMember(P), truthSubgroupLaws(P, s))
+}
+
+pub theorem truthAtOne(P: Type, s: IsProp(P)) -> Equiv(fst(truthSubgroup(P, s))(intOne), P) {
+    propEquiv[truthMember(P, intOne), P](fst(truthSubgroupLaws(P, s))(intOne), s,
+        fn f => f(nonzeroInt(intOne, refl)), fn p => fn d => p)
+}
+
+def fromDecision(P: Type, s: IsProp(P), d: Decidable(P)) -> IntegerGenerator(truthSubgroup(P, s)) {
+    let H = truthSubgroup(P, s)
+    match d {
+        proved(p) => (suc(zero), subgroupPath(integerGroup, H, multiplesSubgroup(intOne),
+            firstMemberDivides(H, zero, fn u => p, fn k => fn b => fn h => nothingBeforeZero(k, b)),
+            fn z => fn h => fn u => p))
+        refuted(n) => (zero, subgroupPath(integerGroup, H, multiplesSubgroup(intZero),
+            fn z => fn f => fst(snd(snd(zeroIntDivides(z))))(match decideIntZero(z) {
+                proved(e) => e
+                refuted(k) => absurd(Path(Int, z, intZero), n(f(k)))
+            }), fn z => fn h => fn d => absurd(P, d(fst(zeroIntDivides(z))(h)))))
+    }
+}
+
+// The generator of the conditional subgroup is 1 when P holds
+// and 0 when P is false. A generator in turn decides membership at 1.
+pub theorem truthGenerator(P: Type, s: IsProp(P)) -> Equiv(IntegerGenerator(truthSubgroup(P, s)), Decidable(P)) {
+    let H = truthSubgroup(P, s)
+    let e = truthAtOne(P, s)
+    propEquiv.{1, 0}[IntegerGenerator(H), Decidable(P)](integerGeneratorProp(H), decisionProp[P](s),
+        fn g => mapDecision[fst(H)(intOne), P](fst(e), fst(snd(snd(e))), decideMembers(H, g, intOne)),
+        fromDecision(P, s))
+}
+
+pub def IntegerPrincipality : Type1 { (H: Subgroups(integerGroup)) -> IntegerGenerator(H) }
+
+pub opaque integerPrincipalityProp : IsProp(IntegerPrincipality) {
+    fn f => fn g => path i => fn H => integerGeneratorProp(H, f(H), g(H), i)
+}
+
+opaque generatorsFromMiddle(em: ExcludedMiddle) -> IntegerPrincipality {
+    fn H => findIntegerGenerator(H, fn z => em(fst(H)(z), fst(snd(H))(z)),
+        em(HasPositiveMember(H), truncIsProp(Sigma(k: Nat, positiveMember(H, k)))))
+}
+
+opaque middleFromGenerators(g: IntegerPrincipality) -> ExcludedMiddle {
+    fn P => fn s => fst(truthGenerator(P, s))(g(truthSubgroup(P, s)))
+}
+
+pub theorem integerPrincipality : Equiv(ExcludedMiddle, IntegerPrincipality) {
+    propEquiv.{1, 1}[ExcludedMiddle, IntegerPrincipality](excludedMiddleProp, integerPrincipalityProp,
+        generatorsFromMiddle, middleFromGenerators)
+}

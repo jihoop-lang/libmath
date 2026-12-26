@@ -126,6 +126,8 @@ theorem representative(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
 됩니다. 0은 보편 덮개를 주며 −2와 2가 생성하는 부분군은 같습니다.
 `mℤ`가 `nℤ`에 포함될 조건은 `n`이 `m`을 나누는 것이므로 포함과 나눗셈의
 방향은 반대입니다.
+술어로 부분군을 지정했을 때도 [생성원 판정법](circleperiod.md#생성원-찾기)을
+적용할 수 있습니다.
 
 ```jihoop check
 import "@libmath/deck.jhp" *

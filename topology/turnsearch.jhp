@@ -1,42 +1,33 @@
-import "../algebra/intdivision.jhp" { differenceBound, divideInt }
-import "../algebra/intdomain.jhp" { absZeroInt, nonzeroInt }
+import "../algebra/firstmultiple.jhp" { belowFirstMember, firstMemberDivides }
+import "../algebra/intdivision.jhp" { differenceBound }
+import "../algebra/intdomain.jhp" { absZeroInt }
 import "../algebra/intgroup.jhp" { integerGroup }
-import "../algebra/intmod.jhp" { intMod }
 import "../algebra/intperiod.jhp" { magnitudeDivides }
-import "../algebra/intreduction.jhp" { IntDivides, intModDivides }
-import "../algebra/intremainders.jhp" { divisionResidue }
 import "../algebra/intunits.jhp" { absInt }
 import "../algebra/subgroup.jhp" { difference, mulDifference }
 import "../cardinal/finite.jhp" { pigeonhole }
 import "../cardinal/order.jhp" { Injection }
-import "../data/integer.jhp" { Above, Int, addInt, intZero }
-import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/integer.jhp" { Above, addInt }
+import "../data/nat.jhp" { Nat, suc }
 import "../data/natorder.jhp" { NatBefore }
 import "../data/natsearch.jhp" { FirstBefore, NoneBefore, firstBefore }
 import "../data/slotindex.jhp" { decideSlot, natOfSlot, slotBelow, slotIndexInjective }
 import "../data/slots.jhp" { Slot }
-import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/cubical.jhp" { concat }
 import "../foundations/decidable.jhp" { decidableSet, decideBy }
 import "../foundations/disjunction.jhp" { onLeft, onRight }
 import "../foundations/empty.jhp" { Empty, absurd }
 import "../foundations/product.jhp" { Prod }
 import "../foundations/sets.jhp" { IsSet }
 import "circle.jhp" { Circle, base }
-import "cyclicfixed.jhp" { TurnFixed, cyclicExtendSheet, turnOrbit }
+import "cyclicfixed.jhp" { TurnFixed, turnOrbit }
 import "exactturn.jhp" { ExactTurnPeriod, turnMultiple }
 import "turndifference.jhp" { turnDifference }
+import "turnsubgroup.jhp" { turnSubgroup }
 
 // Search the positive return times 1,...,n by indexing them at 0,...,n-1.
 def returnsAfter(P: Circle -> Type, r: P(base), k: Nat) -> Type {
     TurnFixed(Above(suc(k)), P, r)
-}
-
-opaque earlyReturn(P: Circle -> Type, r: P(base), n: Nat, h: NoneBefore(returnsAfter(P, r), n),
-    k: Nat) -> NatBefore(k, suc(n)) -> TurnFixed(Above(k), P, r) -> Path(Nat, k, zero) {
-    match k {
-        zero => fn b => fn p => refl
-        suc(m) => fn b => fn p => absurd(Path(Nat, suc(m), zero), h(m, b, p))
-    }
 }
 
 // Without an early return, the first n+1 destinations are distinct.
@@ -54,7 +45,7 @@ opaque mustReturn(P: Circle -> Type, s: IsSet(P(base)), r: P(base), n: Nat, e: I
         let b = differenceBound(m, t(i), t(j), slotBelow(m, i), slotBelow(m, j))
         let w = fst(turnDifference(P, r, x, y))(p)
         let u = turnMultiple(z, P, s, r, w, Above(absInt(z)), magnitudeDivides(z, Above(absInt(z)), refl))
-        let v = absZeroInt(z, earlyReturn(P, r, n, h, absInt(z), b, u))
+        let v = absZeroInt(z, belowFirstMember(turnSubgroup(P, s, r), n, h, absInt(z), b, u))
         let q = concat(path k => addInt(x, v(~k)), y, mulDifference(integerGroup, x, y))
         slotIndexInjective(m, i, j, path k => absInt(q(k)))
     }
@@ -64,17 +55,7 @@ opaque mustReturn(P: Circle -> Type, s: IsSet(P(base)), r: P(base), n: Nat, e: I
 pub theorem firstTurnExact(P: Circle -> Type, s: IsSet(P(base)), r: P(base), n: Nat,
     h: TurnFixed(Above(suc(n)), P, r), k: (x: Nat) -> NatBefore(x, n) -> TurnFixed(Above(suc(x)), P, r) -> Empty)
     -> ExactTurnPeriod(Above(suc(n)), P, r) {
-    let m = Above(suc(n))
-    let f = cyclicExtendSheet(m, P, s, r, h)
-    let divides: (z: Int) -> TurnFixed(z, P, r) -> IntDivides(m, z) = fn z => fn p => {
-        let u = divideInt(m, nonzeroInt(m, refl), z)
-        let b = fst(snd(u))
-        let q = divisionResidue(m, z, u)
-        let w = concat(path i => f(q(i)), r, p)
-        let v = earlyReturn(P, r, n, k, fst(b), snd(b), w)
-        fst(intModDivides(m, z))(concat(sym(q), intMod(m, intZero), path i => intMod(m, Above(v(i)))))
-    };
-    (h, divides)
+    (h, firstMemberDivides(turnSubgroup(P, s, r), n, h, k))
 }
 
 // Even for a disconnected cover an injection into n slots bounds
