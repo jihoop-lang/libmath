@@ -1,0 +1,51 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet }
+import "../algebra/grouphom.jhp" { GroupHom }
+import "../foundations/cubical.jhp" { concat3 }
+import "../foundations/truncation.jhp" { truncRec }
+import "connected.jhp" { byConnected }
+import "h1.jhp" { H1, h1Group }
+import "h1coefficients.jhp" { changeH1Coefficients, pullH1Coefficients }
+import "h1pullback.jhp" { pullPeriods, pullPeriodsBased }
+import "kmap.jhp" { kMap, kMapPoint }
+import "kmonodromy.jhp" { monodromyMap }
+import "monodromy.jhp" { BasedConnected, monodromy, torsorFiber }
+import "ordinaryh1.jhp" { periods, periodsMark }
+import "torsor.jhp" { K1, torsorInhabited }
+
+// Extension along k represents the change of coefficients on H^1.
+pub opaque periodsMap[X: Type, A: Type, B: Type](a: X, c: BasedConnected(X, a),
+    D: AbelianGroup(A), E: AbelianGroup(B), k: GroupHom(A, B, fst(D), fst(E)), F: X -> K1(A, fst(D)))
+    -> Path(H1(a, c, E), periods(a, c, E, fn x => kMap(fst(D), fst(E), k, F(x))),
+        fst(changeH1Coefficients(a, c, D, E, k))(periods(a, c, D, F))) {
+    let G = fst(D)
+    let H = fst(E)
+    let p = fst(changeH1Coefficients(a, c, D, E, k))
+    let L = fn (x: X) => kMap(G, H, k, F(x))
+    let source = periods(a, c, E, L)
+    let target = p(periods(a, c, D, F))
+    truncRec[torsorFiber(G, F, a), Path(H1(a, c, E), source, target)](fn u =>
+        concat3(periodsMark(a, c, E, L, kMapPoint(G, H, k, F(a), u)), p(monodromy(a, G, (F, u))),
+            monodromyMap(a, G, H, k, (F, u)), target, path i => p(periodsMark(a, c, D, F, u, ~i))),
+        groupSet(h1Group(a, c, E), source, target), torsorInhabited(G, F(a)))
+}
+
+// Coefficient changes commute with every pullback, including
+// those along maps that move the basepoint.
+pub opaque pullOrdinaryCoefficients[X: Type, Y: Type, A: Type, B: Type](f: X -> Y, a: X, b: Y,
+    c: BasedConnected(X, a), d: BasedConnected(Y, b), D: AbelianGroup(A), E: AbelianGroup(B),
+    k: GroupHom(A, B, fst(D), fst(E)), h: H1(b, d, D))
+    -> Path(H1(a, c, E), fst(changeH1Coefficients(a, c, D, E, k))(pullPeriods(f, a, b, c, d, D, h)),
+        pullPeriods(f, a, b, c, d, E, fst(changeH1Coefficients(b, d, D, E, k))(h))) {
+    let p = fst(changeH1Coefficients(a, c, D, E, k))
+    let q = fn (y: Y) => fn (t: BasedConnected(Y, y)) => fst(changeH1Coefficients(y, t, D, E, k))
+    let P = fn (y: Y) => (t: BasedConnected(Y, y)) -> (z: H1(y, t, D)) ->
+        Path(H1(a, c, E), p(pullPeriods(f, a, y, c, t, D, z)), pullPeriods(f, a, y, c, t, E, q(y, t, z)))
+    let base: P(f(a)) = fn t => fn z =>
+        path i => hcomp(H1(a, c, E), fst(pullH1Coefficients(f, a, c, t, D, E, k, i))(z), j => {
+            i = i0 => p(pullPeriodsBased(f, a, c, t, D, z, ~j))
+            i = i1 => pullPeriodsBased(f, a, c, t, E, q(f(a), t, z), ~j)
+        })
+    let x = p(pullPeriods(f, a, b, c, d, D, h))
+    let y = pullPeriods(f, a, b, c, d, E, q(b, d, h))
+    byConnected[Y, Path(H1(a, c, E), x, y)](b, d, P, f(a), base, groupSet(h1Group(a, c, E), x, y), fn t => t(d, h))
+}

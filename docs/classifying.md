@@ -230,3 +230,48 @@ theorem twice : Path(Int, fst(fst(changeH1Coefficients(base, circleConnected, in
     refl
 }
 ```
+
+## Extending a torsor along a homomorphism
+
+A group homomorphism k from G to H gives a pointed map K(G, 1) → K(H, 1).
+The [construction](../topology/kmap.jhp) uses every point of a G-torsor
+as a coordinate chart. The transition from u to v is k(d), where d is
+the unique group element with d · v = u. For the regular torsor,
+d = u · v⁻¹. Taking u = ab and v = b therefore cancels the final b.
+
+`kMapPoint` sends a mark on the original torsor to the corresponding mark
+on the extension. By [transport naturality](../foundations/cubical.jhp),
+lifting a mark along a path commutes with applying this map. The square
+below witnesses the effect on loops. Its vertical sides are the canonical
+loop for k(g) and the image of the loop for g. Both horizontal sides
+are the frame of the new mark.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+def coord : Word {
+    fst(kMapPoint(freeGroup, freeGroup, idHom(freeGroup), kBase(freeGroup),
+        mulWord(generatorA, generatorB)))(generatorB)
+}
+
+theorem cancelLast : Path(Word, coord, generatorA) { wordExt(coord, generatorA, refl) }
+
+theorem square(A: Type, B: Type, G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), g: A)
+    -> PathP(path i => Path(K1(B, H), kLoop(H, fst(k)(g), i), kMap(G, H, k, kLoop(G, g, i))),
+        sym(snd(kMapPointed(G, H, k))), sym(snd(kMapPointed(G, H, k)))) {
+    kMapSquare(G, H, k, g)
+}
+```
+
+[Every equivariant map of torsors](../topology/equivariant.jhp) for
+the same group is invertible. Applying this to evaluation on the
+original charts yields [`kMapCompose`](../topology/kfunctor.jhp).
+The proofs `mapMarkedId` and `mapMarkedCompose` include the marks.
+
+For an arbitrary family, [`monodromyMap`](../topology/kmonodromy.jhp)
+postcomposes the monodromy homomorphism with k and
+[`unpointedMap`](../topology/kclasses.jhp) does the same on conjugacy
+classes. For abelian groups, [`periodsMap`](../topology/h1kmap.jhp)
+identifies this operation with the change of coefficients on H¹.
+`pullOrdinaryCoefficients` proves that it commutes with pullback even
+when the map moves the basepoint. See the [client](../tests/kfunctor.jhp).

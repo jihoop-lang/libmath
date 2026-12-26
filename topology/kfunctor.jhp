@@ -1,0 +1,82 @@
+import "../algebra/group.jhp" { Group, mul }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homExt, idHom }
+import "../algebra/hom.jhp" { GroupIso }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym }
+import "coordinates.jhp" { coordsExt }
+import "equivariant.jhp" { Equivariant, equivariantLine, equivariantPath }
+import "kmap.jhp" { kMap, kMapAction, kMapDiff, kMapPoint, mapTransition }
+import "torsor.jhp" { K1, torsorAct, torsorSet }
+
+pub def kMapId[A: Type](G: Group(A), T: K1(A, G)) -> Path(K1(A, G), kMap(G, G, idHom(G), T), T) {
+    let k = idHom(G)
+    sym(equivariantPath(G, T, kMap(G, G, k, T), kMapPoint(G, G, k, T), kMapAction(G, G, k, T)))
+}
+
+pub opaque kMapIdPoint[A: Type](G: Group(A), T: K1(A, G), x: torsorSet(G, T))
+    -> PathP(path i => torsorSet(G, kMapId(G, T, i)), kMapPoint(G, G, idHom(G), T, x), x) {
+    let k = idHom(G)
+    let f = kMapPoint(G, G, k, T)
+    path i => equivariantLine(G, T, kMap(G, G, k, T), f, kMapAction(G, G, k, T), x, f(x), refl, ~i)
+}
+
+// A point after two extensions is a function on the first extension.
+// Evaluate this function on the images of the original charts.
+pub def flattenKMap[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), L: Group(C),
+    k: GroupHom(A, B, G, H), l: GroupHom(B, C, H, L), T: K1(A, G),
+    z: torsorSet(L, kMap(H, L, l, kMap(G, H, k, T))))
+    -> torsorSet(L, kMap(G, L, composeHom[A, B, C](G, H, L, k, l), T)) {
+    let f = kMapPoint(G, H, k, T)
+    let t = mapTransition(G, L, composeHom[A, B, C](G, H, L, k, l), T)
+    let read = fn (x: torsorSet(G, T)) => fst(z)(f(x));
+    (read, fn x => fn y => concat(snd(z)(f(x), f(y)), mul(L, read(x), t(x, y)),
+        path i => mul(L, read(x), fst(l)(kMapDiff(G, H, k, T, y, x, i)))))
+}
+
+opaque flattenAct[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), L: Group(C),
+    k: GroupHom(A, B, G, H), l: GroupHom(B, C, H, L), T: K1(A, G))
+    -> Equivariant(L, kMap(H, L, l, kMap(G, H, k, T)), kMap(G, L, composeHom[A, B, C](G, H, L, k, l), T),
+        flattenKMap(G, H, L, k, l, T)) {
+    let r = composeHom[A, B, C](G, H, L, k, l)
+    let X = kMap(H, L, l, kMap(G, H, k, T))
+    let Y = kMap(G, L, r, T)
+    let f = flattenKMap(G, H, L, k, l, T)
+    fn g => fn x => coordsExt(L, mapTransition(G, L, r, T), f(torsorAct(L, X, g, x)), torsorAct(L, Y, g, f(x)),
+        fn u => refl)
+}
+
+pub def kMapCompose[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), L: Group(C),
+    k: GroupHom(A, B, G, H), l: GroupHom(B, C, H, L), T: K1(A, G))
+    -> Path(K1(C, L), kMap(H, L, l, kMap(G, H, k, T)), kMap(G, L, composeHom[A, B, C](G, H, L, k, l), T)) {
+    equivariantPath(L, kMap(H, L, l, kMap(G, H, k, T)), kMap(G, L, composeHom[A, B, C](G, H, L, k, l), T),
+        flattenKMap(G, H, L, k, l, T), flattenAct(G, H, L, k, l, T))
+}
+
+pub opaque kMapComposePoint[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), L: Group(C),
+    k: GroupHom(A, B, G, H), l: GroupHom(B, C, H, L), T: K1(A, G), u: torsorSet(G, T))
+    -> PathP(path i => torsorSet(L, kMapCompose(G, H, L, k, l, T, i)),
+        kMapPoint(H, L, l, kMap(G, H, k, T), kMapPoint(G, H, k, T, u)),
+        kMapPoint(G, L, composeHom[A, B, C](G, H, L, k, l), T, u)) {
+    let r = composeHom[A, B, C](G, H, L, k, l)
+    let U = kMap(G, H, k, T)
+    let x = kMapPoint(H, L, l, U, kMapPoint(G, H, k, T, u))
+    let y = kMapPoint(G, L, r, T, u)
+    let f = flattenKMap(G, H, L, k, l, T)
+    equivariantLine(L, kMap(H, L, l, U), kMap(G, L, r, T), f, flattenAct(G, H, L, k, l, T), x, y,
+        coordsExt(L, mapTransition(G, L, r, T), f(x), y, fn v => path i => fst(l)(kMapDiff(G, H, k, T, v, u, i))))
+}
+
+opaque mapLeft[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), l: GroupHom(B, A, H, G),
+    h: (x: A) -> Path(A, fst(l)(fst(k)(x)), x), T: K1(A, G))
+    -> Path(K1(A, G), kMap(H, G, l, kMap(G, H, k, T)), T) {
+    let p = homExt[A, A](G, G, composeHom[A, B, A](G, H, G, k, l), idHom(G), h)
+    concat3(kMapCompose(G, H, G, k, l, T), kMap(G, G, idHom(G), T),
+        path i => kMap(G, G, p(i), T), T, kMapId(G, T))
+}
+
+pub def kMapIso[A: Type, B: Type](G: Group(A), H: Group(B), e: GroupIso(A, B, G, H))
+    -> Equiv(K1(A, G), K1(B, H)) {
+    let k = fst(e)
+    let l = fst(snd(e))
+    equiv[K1(A, G), K1(B, H)](kMap(G, H, k), kMap(H, G, l), mapLeft(G, H, k, l, fst(snd(snd(e)))),
+        mapLeft(H, G, l, k, snd(snd(snd(e)))))
+}

@@ -227,3 +227,46 @@ theorem twice : Path(Int, fst(fst(changeH1Coefficients(base, circleConnected, in
     refl
 }
 ```
+
+## 준동형을 따라 토서 확장하기
+
+G에서 H로 가는 군 준동형 k는 기점을 보존하는 사상 K(G, 1) → K(H, 1)을
+유도합니다. [구성](../../topology/kmap.jhp)에는 G-토서의 모든 점을 좌표
+차트로 사용합니다. u에서 v로 바꿀 때의 전이값은 k(d)이며, d는
+d · v = u를 만족하는 유일한 군 원소입니다. 정규 토서에서는 d = u · v⁻¹
+이므로 u = ab, v = b를 대입하면 마지막 b가 소거됩니다.
+
+`kMapPoint`는 원래 토서의 표시를 확장한 토서의 표시로 보냅니다.
+[수송의 자연성](../../foundations/cubical.jhp)에 의해 경로를 따라 표시를
+올리는 연산과 이 사상을 적용하는 연산은 가환합니다. 다음 정사각형이
+루프에 미치는 작용을 보여 줍니다. 두 세로변은 k(g)의 표준 루프와
+g의 루프의 상이고, 두 가로변은 새 표시가 정하는 프레임입니다.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+def coord : Word {
+    fst(kMapPoint(freeGroup, freeGroup, idHom(freeGroup), kBase(freeGroup),
+        mulWord(generatorA, generatorB)))(generatorB)
+}
+
+theorem cancelLast : Path(Word, coord, generatorA) { wordExt(coord, generatorA, refl) }
+
+theorem square(A: Type, B: Type, G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), g: A)
+    -> PathP(path i => Path(K1(B, H), kLoop(H, fst(k)(g), i), kMap(G, H, k, kLoop(G, g, i))),
+        sym(snd(kMapPointed(G, H, k))), sym(snd(kMapPointed(G, H, k)))) {
+    kMapSquare(G, H, k, g)
+}
+```
+
+같은 군이 작용하는 [토서 사이의 등변 사상](../../topology/equivariant.jhp)은
+모두 가역입니다. 이 사실을 원래 차트에서의 값매김에 적용하면
+[`kMapCompose`](../../topology/kfunctor.jhp)를 얻습니다. `mapMarkedId`와
+`mapMarkedCompose`는 표시까지 포함해서 항등과 합성 법칙을 증명합니다.
+
+임의의 타입족에 대해 [`monodromyMap`](../../topology/kmonodromy.jhp)은
+모노드로미 준동형 뒤에 k를 합성하고, [`unpointedMap`](../../topology/kclasses.jhp)은
+켤레류에서 같은 연산을 합니다. 아벨 군에서는 [`periodsMap`](../../topology/h1kmap.jhp)이
+이 연산을 H¹의 계수 변경과 동일시합니다. `pullOrdinaryCoefficients`는
+기점이 바뀔 때도 계수 변경과 당김이 가환함을 보입니다.
+[사용 예제](../../tests/kfunctor.jhp)에서 확인할 수 있습니다.

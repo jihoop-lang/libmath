@@ -1,0 +1,104 @@
+import "../algebra/group.jhp" { Group, groupSet, unit }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom, homExt, idHom }
+import "../foundations/cubical.jhp" { concat, concat3, sym, transportMap, uaBeta }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/settrunc.jhp" { setTruncExt }
+import "classifier.jhp" { readTranslation }
+import "cover.jhp" { coverSquare }
+import "fundamental.jhp" { Pi1, fundamentalGroup }
+import "kfunctor.jhp" { kMapCompose, kMapComposePoint, kMapId, kMapIdPoint }
+import "kmap.jhp" { kMap, kMapDiff, kMapPoint }
+import "monodromy.jhp" { LoopRepresentation, MarkedTorsors, diffAct, monodromy, torsorDiff }
+import "torsor.jhp" { K1, kBase, kFiber, kFrame, kFrameBeta, kLoop, kRead, orbitEquiv, torsorAct, torsorSet }
+
+// Follow a path of torsors and lift a point, either before or after
+// extension of the structure group.
+pub opaque kMapTransport[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H),
+    T: K1(A, G), U: K1(A, G), p: Path(K1(A, G), T, U), u: torsorSet(G, T))
+    -> Path(torsorSet(H, kMap(G, H, k, U)),
+        transport(path i => torsorSet(H, kMap(G, H, k, p(i))), kMapPoint(G, H, k, T, u)),
+        kMapPoint(G, H, k, U, transport(path i => torsorSet(G, p(i)), u))) {
+    transportMap.{1, 0, 0}[K1(A, G)](torsorSet(G), fn X => torsorSet(H, kMap(G, H, k, X)),
+        kMapPoint(G, H, k), T, U, p, u)
+}
+
+pub def readAt[A: Type](G: Group(A), T: K1(A, G), u: torsorSet(G, T), p: Path(K1(A, G), T, T)) -> A {
+    torsorDiff(G, T, u, transport(path i => torsorSet(G, p(i)), u))
+}
+
+pub opaque kMapRead[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H),
+    T: K1(A, G), u: torsorSet(G, T), p: Path(K1(A, G), T, T))
+    -> Path(B, readAt(H, kMap(G, H, k, T), kMapPoint(G, H, k, T, u), path i => kMap(G, H, k, p(i))),
+        fst(k)(readAt(G, T, u, p))) {
+    let s = kMap(G, H, k, T)
+    let x = kMapPoint(G, H, k, T, u)
+    let v = transport(path i => torsorSet(G, p(i)), u)
+    concat(path i => torsorDiff(H, s, x, kMapTransport(G, H, k, T, T, p, u, i)),
+        fst(k)(readAt(G, T, u, p)), kMapDiff(G, H, k, T, u, v))
+}
+
+// The image of the canonical loop for g reads as k(g) with respect
+// to the image of the canonical mark.
+pub opaque kMapGenerator[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), g: A)
+    -> Path(B, readAt(H, kMap(G, H, k, kBase(G)), kMapPoint(G, H, k, kBase(G), unit(G)),
+        path i => kMap(G, H, k, kLoop(G, g, i))), fst(k)(g)) {
+    concat(kMapRead(G, H, k, kBase(G), unit(G), kLoop(G, g)), fst(k)(g), path i => fst(k)(readTranslation(G, g, i)))
+}
+
+pub def mapMarked[X: Type, A: Type, B: Type](a: X, G: Group(A), H: Group(B),
+    k: GroupHom(A, B, G, H), M: MarkedTorsors(X, a, A, G)) -> MarkedTorsors(X, a, B, H) {
+    (fn x => kMap(G, H, k, fst(M)(x)), kMapPoint(G, H, k, fst(M)(a), snd(M)))
+}
+
+// Postcomposing a family by kMap postcomposes its entire monodromy
+// homomorphism by k. This holds for arbitrary groups and spaces.
+pub opaque monodromyMap[X: Type, A: Type, B: Type](a: X, G: Group(A), H: Group(B),
+    k: GroupHom(A, B, G, H), M: MarkedTorsors(X, a, A, G))
+    -> Path(LoopRepresentation(X, a, B, H), monodromy(a, H, mapMarked(a, G, H, k, M)),
+        composeHom[Pi1(X, a), A, B](fundamentalGroup(X, a), G, H, monodromy(a, G, M), k)) {
+    let P = fundamentalGroup(X, a)
+    let h = monodromy(a, H, mapMarked(a, G, H, k, M))
+    let g = composeHom[Pi1(X, a), A, B](P, G, H, monodromy(a, G, M), k)
+    let e = setTruncExt[Path(X, a, a), B](groupSet(H), fst(h), fst(g),
+        fn p => kMapRead(G, H, k, fst(M)(a), snd(M), path i => fst(M)(p(i))))
+    homExt[Pi1(X, a), B](P, H, h, g, fn z => path i => e(i, z))
+}
+
+// Reading a loop as g gives a square of actual paths. The vertical
+// sides are the canonical loop for g and the given loop at T.
+pub opaque frameSquare[A: Type](G: Group(A), T: K1(A, G), u: torsorSet(G, T), p: Path(K1(A, G), T, T),
+    g: A, h: Path(A, readAt(G, T, u, p), g))
+    -> PathP(path i => Path(K1(A, G), kLoop(G, g, i), p(i)), kFrame(G, T, u), kFrame(G, T, u)) {
+    let q = kFrame(G, T, u)
+    let v = transport(path i => torsorSet(G, p(i)), u)
+    let w = torsorAct(G, T, g, u)
+    let b = kBase(G)
+    let l = path i => transport(path j => torsorSet(G, p(j)), kFrameBeta(G, T, u, i))
+    let m = concat(sym(diffAct(G, T, u, v)), w, path i => torsorAct(G, T, h(i), u))
+    let r = concat(path i => transport(path j => torsorSet(G, q(j)), kFrameBeta(G, b, g, i)), w,
+        uaBeta(orbitEquiv(G, T, u), g))
+    let e = kFiber(G, T)
+    coverSquare.{1, 0}[K1(A, G)](torsorSet(G), b, T, unit(G), biInjective(fst(e), snd(e)), q,
+        b, kLoop(G, g), T, p, q, concat3(l, w, m, transport(path i => torsorSet(G, q(i)), kRead(G, b, kLoop(G, g))), sym(r)))
+}
+
+pub opaque kMapSquare[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), g: A)
+    -> PathP(path i => Path(K1(B, H), kLoop(H, fst(k)(g), i), kMap(G, H, k, kLoop(G, g, i))),
+        kFrame(H, kMap(G, H, k, kBase(G)), kMapPoint(G, H, k, kBase(G), unit(G))),
+        kFrame(H, kMap(G, H, k, kBase(G)), kMapPoint(G, H, k, kBase(G), unit(G)))) {
+    frameSquare(H, kMap(G, H, k, kBase(G)), kMapPoint(G, H, k, kBase(G), unit(G)),
+        path i => kMap(G, H, k, kLoop(G, g, i)), fst(k)(g), kMapGenerator(G, H, k, g))
+}
+
+pub opaque mapMarkedId[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G))
+    -> Path(MarkedTorsors(X, a, A, G), mapMarked(a, G, G, idHom(G), M), M) {
+    path i => (fn x => kMapId(G, fst(M)(x), i), kMapIdPoint(G, fst(M)(a), snd(M), i))
+}
+
+pub opaque mapMarkedCompose[X: Type, A: Type, B: Type, C: Type](a: X, G: Group(A), H: Group(B), L: Group(C),
+    k: GroupHom(A, B, G, H), l: GroupHom(B, C, H, L), M: MarkedTorsors(X, a, A, G))
+    -> Path(MarkedTorsors(X, a, C, L), mapMarked(a, H, L, l, mapMarked(a, G, H, k, M)),
+        mapMarked(a, G, L, composeHom[A, B, C](G, H, L, k, l), M)) {
+    path i => (fn x => kMapCompose(G, H, L, k, l, fst(M)(x), i),
+        kMapComposePoint(G, H, L, k, l, fst(M)(a), snd(M), i))
+}
