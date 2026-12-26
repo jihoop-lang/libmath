@@ -45,6 +45,22 @@ It descends the predicate of being merely connected to `x` into the set
 of propositions. The same module provides `setPathSet`, which uses
 univalence to show that paths of types into a set form a set.
 
+For families of sets, [SetObject](../foundations/sets.jhp) pairs a type
+with evidence that it is a set. The category of sets uses the same pairs.
+`setsGroupoid` applies the preceding result to the carriers, since the
+proof component is a proposition. Thus paths between sets form a set
+at every universe level.
+
+```jihoop check
+import "@libmath/category/category.jhp" { SetObject }
+import "@libmath/foundations/effective.jhp" { setsGroupoid }
+import "@libmath/foundations/sets.jhp" { IsSet }
+
+theorem large(X: SetObject.{1}, Y: SetObject.{1}) -> IsSet(Path(SetObject.{1}, X, Y)) {
+    setsGroupoid.{1}(X, Y)
+}
+```
+
 ## Recursive path fields
 
 A constructor can take paths between its earlier direct recursive

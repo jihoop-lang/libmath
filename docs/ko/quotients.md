@@ -44,6 +44,22 @@ theorem collapseLoop(x: SetTrunc(Bool), p: Path(SetTrunc(Bool), x, x))
 내려서 증명합니다. 같은 모듈의 `setPathSet`은 유니밸런스를 사용해 집합을
 끝점으로 하는 타입의 경로들이 집합을 이룬다는 것을 보입니다.
 
+집합의 타입족에 쓰는 [SetObject](../../foundations/sets.jhp)는 타입과 그
+타입이 집합이라는 증명을 한 쌍으로 묶습니다. 집합의 범주에서도 같은
+쌍을 씁니다. 증명 성분이 명제이므로 `setsGroupoid`는 앞의 결과를 바탕
+타입에 적용합니다. 따라서 어느 우주 단계에서나 집합 사이의 경로들이
+집합을 이룹니다.
+
+```jihoop check
+import "@libmath/category/category.jhp" { SetObject }
+import "@libmath/foundations/effective.jhp" { setsGroupoid }
+import "@libmath/foundations/sets.jhp" { IsSet }
+
+theorem large(X: SetObject.{1}, Y: SetObject.{1}) -> IsSet(Path(SetObject.{1}, X, Y)) {
+    setsGroupoid.{1}(X, Y)
+}
+```
+
 ## 재귀 경로 필드
 
 생성자는 앞에 나온 직접 재귀 필드 사이의 경로를 받을 수 있습니다. 다음 예제에서는
