@@ -172,6 +172,20 @@ theorem compare[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Ca
 표적이 유니밸런트이면 `lanComparisonPath`가 이 자연동형을 함자의 등식으로
 바꿉니다. $F$가 충실충만한 경우 `lanSection`은 $HF$와 $G$의 등식을 줍니다.
 
+## 연장 함자의 충실충만성
+
+선택한 각 연장의 단위가 가역이면 연장 함자 자체가
+[충실충만합니다](../../category/kanfaithful.jhp). 도식 $G,J$ 사이에서
+수반에 따라 $L(G)\to L(J)$를 옮기면 $G\to L(J)F$를 얻습니다. 이 사상
+뒤에 $\eta_J^{-1}$를 합성하면 원래 자연변환 $G\to J$가 복원됩니다.
+
+`lanFullyFaithful`에는 Kan 연장의 모임과 각 단위가 가역이라는 증명을
+줍니다. 충실충만한 $F$를 따른 점별 연장에서는 `pointwiseInvertibleUnit`이
+이 증명을 줍니다. 전합성까지 충실충만하면 [여단위 판정법](adjunctions.md)으로
+나머지 역 사상을 얻습니다. `pointwiseAdjointEquivalence`는 연장 함자
+$L$과 수반 동치 $L\dashv F^*$를 함께 돌려줍니다.
+[Rezk 완비화](rezk.md)는 두 조건을 모두 만족합니다.
+
 ## 한 점에서 집합 연장하기
 
 $F$가 $D$의 대상 $d$를 고르고 $G$가 집합 $X$를 고른다고 합시다.

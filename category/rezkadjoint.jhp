@@ -1,0 +1,68 @@
+import "adjointcriterion.jhp" { AdjointEquivalence }
+import "category.jhp" { Category, Hom, catId, compose, thenId }
+import "functor.jhp" { Functor, Transformation, joinFunctorLaw, mapArrow, mapId }
+import "functorcategory.jhp" { functorCategory }
+import "isomorphism.jhp" { Iso, isoLeft }
+import "kanaction.jhp" { lanTransformation }
+import "precomposition.jhp" { precomposition }
+import "presheaf.jhp" { Presheaf, allPresheaves }
+import "rezk.jhp" { Rezk, rezkCompletion, rezkEssentiallySurjective, rezkFullyFaithful, rezkUnit }
+import "rezkbeta.jhp" { rezkPresented }
+import "rezkuniversal.jhp" { rezkExtend }
+import "univalent.jhp" { IsUnivalent }
+import "weakadjoint.jhp" { weakAdjointEquivalence }
+import "weaklan.jhp" { weakLanValues }
+import "yoneda.jhp" { representable }
+
+// The left adjoint and both inverse transformations belong to a
+// single adjoint equivalence with the actual restriction functor.
+pub def rezkAdjointEquivalence.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E)) -> {
+    let D = rezkCompletion(C)
+    let S = Functor.{0, 0, c, v}[A, T](C, E)
+    let R = Functor.{1, 0, c, v}[Rezk(C), T](D, E)
+    let X = functorCategory.{0, 0, c, v}[A, T](C, E)
+    let Y = functorCategory.{1, 0, c, v}[Rezk(C), T](D, E)
+    let P = precomposition.{0, 0, 1, 0, c, v}[A, Rezk(C), T](C, D, E, rezkUnit(C))
+    Sigma(L: Functor.{max(c, v), v, max(1, c, v), max(1, v)}[S, R](X, Y),
+        AdjointEquivalence.{max(c, v), v, max(1, c, v), max(1, v)}[S, R](X, Y, L, P))
+} {
+    weakAdjointEquivalence.{0, 1, c, v}[A, Rezk(C), T](C, rezkCompletion(C), E, rezkUnit(C),
+        rezkFullyFaithful(C), rezkEssentiallySurjective(C), W)
+}
+
+// Map an arbitrary transformation between diagrams on C. Its
+// endpoints need no previous lifts to the completion.
+pub def rezkExtendTransformation.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E), G: Functor.{0, 0, c, v}[A, T](C, E), J: Functor.{0, 0, c, v}[A, T](C, E),
+    t: Transformation.{0, 0, c, v}[A, T](C, E, G, J))
+    -> Transformation.{1, 0, c, v}[Rezk(C), T](rezkCompletion(C), E,
+        rezkExtend.{c, v}[A, T](C, E, W, G), rezkExtend.{c, v}[A, T](C, E, W, J)) {
+    let D = rezkCompletion(C)
+    let V = weakLanValues.{0, 1, c, v}[A, Rezk(C), T](C, D, E, rezkUnit(C),
+        rezkFullyFaithful(C), rezkEssentiallySurjective(C), W)
+    lanTransformation.{0, 0, 1, 0, c, v}[A, Rezk(C), T](C, D, E, rezkUnit(C), V, G, J, t)
+}
+
+// In the presentation by d at x, the lifted transformation acts
+// as t(x). The endomorphism represented by d followed by its inverse
+// is the identity at x.
+pub theorem rezkExtendTransformationAt.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E), G: Functor.{0, 0, c, v}[A, T](C, E), J: Functor.{0, 0, c, v}[A, T](C, E),
+    t: Transformation.{0, 0, c, v}[A, T](C, E, G, J), x: A, P: Presheaf(C),
+    d: Iso(allPresheaves(C), representable(C, x), P)) -> {
+    let y = rezkPresented(C, x, P, d)
+    let n = rezkExtendTransformation.{c, v}[A, T](C, E, W, G, J, t)
+    Path(Hom(E, fst(G)(x), fst(J)(x)), fst(n)(y), fst(t)(x))
+} {
+    let a = fst(G)(x)
+    let b = fst(J)(x)
+    let m = mapArrow.{0, 0, c, v}[A, T](C, E, J, x, x)
+    let q = mapId.{0, 0, c, v}[A, T](C, E, J, x)
+    let f = path i => fst(isoLeft(allPresheaves(C), representable(C, x), P, d, i))(x, catId(C, x))
+    let h = fst(t)(x)
+    let c = compose(E, a, b, b)
+    let s = joinFunctorLaw(path i => m(f(i)), catId(E, b), q)
+    let p = path i => c(c(h, q(i)), s(i))
+    joinFunctorLaw(p, h, joinFunctorLaw(thenId(E, a, b, c(h, catId(E, b))), h, thenId(E, a, b, h)))
+}

@@ -130,6 +130,52 @@ $$
 함자의 연장이 불가능하다는 사실도 증명합니다. 그런 연장이 있다면 두 라벨의
 상을 잇는 경로에서 원래 라벨들을 잇는 경로를 얻게 됩니다.
 
+## 연장과 제한의 수반 동치
+
+입력에 따라 다음 연산을 고릅니다.
+
+- 도식 $G:C\to E$가 있으면 `rezkUniversal`로 두 함자 타입 사이를
+  오갑니다. 역함수는 `rezkExtend`입니다.
+- $H,L$이 이미 $\widehat C$ 위에 정의되어 있으면 `rezkTransformations`의
+  역함수로 $t:HJ\to LJ$를 $H\to L$로 올립니다. 표적 $E$는 임의의 범주입니다.
+- $C$ 위의 두 도식 사이에 $t:G\to K$가 있고 표적 $E$가 유니밸런트이면
+  `rezkExtendTransformation`이 두 도식과 사상을 함께 연장합니다.
+  표현 $d:Y(x)\cong P$를 주면 연장된 자연변환의 성분은 $t_x$입니다.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem component[A: Type, T: Type](C: Category(A), E: Category(T), W: IsUnivalent(E),
+    G: Functor[A, T](C, E), K: Functor[A, T](C, E), t: Transformation[A, T](C, E, G, K),
+    x: A, P: Presheaf(C), d: Iso(allPresheaves(C), representable(C, x), P)) -> {
+    let n = rezkExtendTransformation[A, T](C, E, W, G, K, t)
+    let y = rezkPresented(C, x, P, d)
+    Path(Hom(E, fst(G)(x), fst(K)(x)), fst(n)(y), fst(t)(x))
+} {
+    rezkExtendTransformationAt[A, T](C, E, W, G, K, t, x, P, d)
+}
+```
+
+마지막 연산은 하나의 함자 $L$의 사상 작용입니다. 위 예제에서
+`w = rezkAdjointEquivalence[A, T](C, E, W)`를 취합니다.
+`fst(w)`는 $L$이고 `snd(w)`는 [수반 동치](../../category/rezkadjoint.jhp)
+$L\dashv J^*$입니다. 단위와 여단위는 모두 가역이고 삼각 항등식을 만족합니다.
+표현 $d:Y(x)\cong P$와 $H:\widehat C\to E$에 대한
+[성분 계산](../../tests/rezk_components.jhp)은 다음과 같습니다.
+
+$$
+\eta_{G,x}=\mathrm{id}_{Gx},\qquad
+\varepsilon_{H,P}=H(d),\qquad
+\varepsilon^{-1}_{H,P}=H(d^{-1}).
+$$
+
+[두 라벨 예제](../../tests/rezk_map.jhp)에서 $G$는 모든 불리언 함수를
+유지하고, $K$는 `true` 라벨에서만 부정으로 좌표를 바꿉니다.
+자연변환 $G\to K$는 `false`에서 항등으로, `true`에서 부정으로 작용합니다.
+`Bool` 위의 항등 함수로 같은 전층 $Y(\mathrm{true})$를 두 라벨에서 각각
+표현하면 두 성분이 달라집니다. 두 표현 사이에서 $K$의 연장도 부정으로
+좌표를 바꾸므로 자연성이 성립합니다.
+
 ## 대표 대상을 고르지 않아도 되는 이유
 
 [일반 정리](../../category/weakextension.jhp)는 충실충만하고 본질적으로 전사인
@@ -147,6 +193,10 @@ $D$의 사상 타입이 작아야 합니다. $C$와 $D$의 유니밸런스는 �
    [자연변환의 제한](../../category/weakrestriction.jhp)에는 $E$의 유니밸런스가
    필요 없습니다. $E$가 유니밸런트이면 두 점별 연장을 비교해 나머지 역함수
    법칙 $H=L$을 얻습니다.
+
+같은 가정으로 [`weakAdjointEquivalence`](../../category/weakadjoint.jhp)를
+얻습니다. 2단계에서 [Kan 수반](kan.md)의 단위가 가역이고, 3단계에서
+제한 함자가 충실충만하므로 여단위도 가역입니다.
 
 ## 표현을 주고 계산하기
 

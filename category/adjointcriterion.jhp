@@ -6,11 +6,12 @@ import "adjunction.jhp" { Adjunction }
 import "category.jhp" { Category, Hom, catId, compose, opCategory }
 import "fullyfaithful.jhp" { fullyFaithfulProp }
 import "functor.jhp" { FullyFaithful, Functor, composeFunctor, idFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId }
-import "isomorphism.jhp" { IsIso, isIsoProp, isoOpposite, postcomposeIso }
+import "isomorphism.jhp" { InverseLaws, IsIso, isIsoProp, isoOpposite, postcomposeIso }
 import "naturalisomorphism.jhp" { NaturalIso, naturalIso }
 import "opposite.jhp" { oppositeFunctor }
 import "oppositeadjunction.jhp" { oppositeAdjunction }
 import "transpose.jhp" { adjunctionEquiv }
+import "universalarrow.jhp" { UniversalArrow, universalAdjunction, universalLeftAdjoint }
 
 pub def InvertibleUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
@@ -94,15 +95,35 @@ pub def adjointUnitCriterion.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
 
 // The opposite adjunction exchanges the two criteria. Reversing an
 // isomorphism in this step keeps its forward arrow unchanged.
-pub def fullyFaithfulCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+opaque counitInverseLaws.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
     G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
-    full: FullyFaithful.{b, v, a, u}[B, A](D, C, G)) -> InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s) {
+    full: FullyFaithful.{b, v, a, u}[B, A](D, C, G),
+    y: B) -> {
+    let x = fst(G)(y)
+    let z = fst(F)(x)
+    let k = fst(snd(full(y, z)))(fst(fst(s))(x))
+    InverseLaws(D, z, y, fst(fst(snd(s)))(y), k)
+} {
     let J = oppositeFunctor.{b, v, a, u}[B, A](D, C, G)
     let K = oppositeFunctor.{a, u, b, v}[A, B](C, D, F)
     let t = oppositeAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
     let r = fullyFaithfulUnit.{b, v, a, u}[B, A](opCategory(D), opCategory(C), J, K, t, fn y => fn z => full(z, y))
-    fn y => snd(isoOpposite(opCategory(D), y, fst(F)(fst(G)(y)), (fst(fst(snd(s)))(y), r(y))))
+    snd(snd(isoOpposite(opCategory(D), y, fst(F)(fst(G)(y)), (fst(fst(snd(s)))(y), r(y)))))
+}
+
+// Lift the unit along the right adjoint. Its inverse laws are the
+// two paths verified in the opposite categories above.
+pub def fullyFaithfulCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    full: FullyFaithful.{b, v, a, u}[B, A](D, C, G)) -> InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s) {
+    fn y => {
+        let x = fst(G)(y)
+        let z = fst(F)(x)
+        let k = fst(snd(full(y, z)))(fst(fst(s))(x));
+        (k, counitInverseLaws.{a, u, b, v}[A, B](C, D, F, G, s, full, y))
+    }
 }
 
 pub def fullyFaithfulByCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
@@ -135,6 +156,20 @@ pub def AdjointEquivalence.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     Sigma(s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
         Sigma(unit: InvertibleUnit.{a, u, b, v}[A, B](C, D, F, G, s),
             InvertibleCounit.{a, u, b, v}[A, B](C, D, F, G, s)))
+}
+
+// If the universal arrows are invertible, a fully faithful right
+// adjoint upgrades the same unit and counit to an adjoint equivalence.
+pub def universalAdjointEquivalence.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x),
+    r: (x: A) -> IsIso(C, x, fst(G)(fst(U(x))), fst(snd(U(x)))),
+    h: FullyFaithful.{b, v, a, u}[B, A](D, C, G)) ->
+    Sigma(F: Functor.{a, u, b, v}[A, B](C, D), AdjointEquivalence.{a, u, b, v}[A, B](C, D, F, G)) {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    let s = universalAdjunction.{a, u, b, v}[A, B](C, D, G, U)
+    let t = fullyFaithfulCounit.{a, u, b, v}[A, B](C, D, F, G, s, h);
+    (F, (s, (r, t)))
 }
 
 pub def adjointUnitIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](

@@ -175,6 +175,22 @@ natural isomorphism. In a univalent target `lanComparisonPath` turns
 it into an equality of functors, and `lanSection` identifies $HF$
 with $G$ when $F$ is fully faithful.
 
+## Extending fully faithfully
+
+When every chosen extension has invertible unit, the extension functor
+itself is [fully faithful](../category/kanfaithful.jhp). For any diagrams
+$G,J$, transposition identifies a map $L(G)\to L(J)$ with a map
+$G\to L(J)F$. Composing the latter with $\eta_J^{-1}$ recovers the
+original transformation $G\to J$.
+
+Use `lanFullyFaithful` with a family of Kan extensions and a proof that
+each unit is invertible. For pointwise extensions along a fully faithful
+$F$, `pointwiseInvertibleUnit` supplies that proof. If precomposition
+is also fully faithful, the [counit criterion](adjunctions.md) gives
+the remaining inverse. The result `pointwiseAdjointEquivalence` returns
+the extension functor and the adjoint equivalence with $F^*$. The
+[Rezk completion](rezk.md) supplies both hypotheses.
+
 ## Extending a set from one point
 
 Let $F$ select an object $d$ in $D$ and let $G$ select a set $X$.

@@ -1,0 +1,53 @@
+import "@libmath/rezk.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { flipColorTwice }
+
+// Two presentations of one presheaf, related by the identity on Bool.
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def X: SetObject { (Bool, boolSet) }
+def P: Presheaf(C) { representable(C, true) }
+def d: Iso(C, false, true) { (fn b => b, (fn b => b, (refl, refl))) }
+def other: Rezk(C) { rezkPresented(C, false, P, fst(yonedaIso(C, false, true))(d)) }
+
+// G forgets the labels. J changes coordinates only at the true label.
+def G: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn f => f, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+def change(x: Bool, b: Bool) -> Bool { if x { !b } else { b } }
+def undo(x: Bool, b: Bool) -> Path(Bool, change(x, change(x, b)), b) {
+    if x { flipColorTwice(b) } else { refl }
+}
+def J: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn f => fn b => change(y, f(change(x, b))),
+        (fn x => path i => fn b => undo(x, b, i),
+         fn x => fn y => fn z => fn f => fn g => path i => fn b =>
+            change(z, g(undo(y, f(change(x, b)), ~i))))))
+}
+def t: Transformation.{0, 0, 1, 0}[Bool, SetObject](C, allSets, G, J) {
+    (change, fn x => fn y => fn f => path i => fn b => change(y, f(undo(x, b, i))))
+}
+
+def act(y: Rezk(C)) -> {
+    let p = rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent)
+    fst(fst(p(G))(y)) -> fst(fst(p(J))(y))
+} {
+    let s = rezkExtendTransformation.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G, J, t)
+    fst(s)(y)
+}
+
+theorem original(b: Bool) -> Path(Bool, act(fst(rezkUnit(C))(true), b), !b) {
+    let e = isoIdentity(allPresheaves(C), P)
+    let q = rezkExtendTransformationAt.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G, J, t, true, P, e)
+    path i => q(i, b)
+}
+theorem changed(b: Bool) -> Path(Bool, act(other, b), b) { refl }
+
+// Naturality explains the two results. On the identity of the common
+// presheaf, the extension of J changes coordinates as well.
+theorem compare(b: Bool) -> {
+    let y = fst(rezkUnit(C))(true)
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](rezkCompletion(C), allSets)
+    let p = rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent)
+    Sigma(left: Path(Bool, m(p(G), y, other, idNat(C, P), b), b),
+        Path(Bool, m(p(J), y, other, idNat(C, P), b), !b))
+} { (refl, refl) }

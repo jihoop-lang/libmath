@@ -134,6 +134,54 @@ The [same example](../tests/rezk_extension.jhp) proves that extending
 the identity functor into that target is impossible. It would turn a
 path between the images of the labels back into a path between the labels.
 
+## Extension and restriction as an adjoint equivalence
+
+Choose the operation according to your input.
+
+- For a diagram $G:C\to E$, use `rezkUniversal` to move between the two
+  types of functors. Its inverse is `rezkExtend`.
+- For $t:HJ\to LJ$ with $H,L$ already defined on $\widehat C$, the
+  inverse of `rezkTransformations` lifts $t$ to $H\to L$ for any $E$.
+- For $t:G\to K$ between diagrams on $C$ and a univalent target $E$,
+  `rezkExtendTransformation` extends both diagrams and the map.
+  Given a presentation $d:Y(x)\cong P$, the resulting component is $t_x$.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem component[A: Type, T: Type](C: Category(A), E: Category(T), W: IsUnivalent(E),
+    G: Functor[A, T](C, E), K: Functor[A, T](C, E), t: Transformation[A, T](C, E, G, K),
+    x: A, P: Presheaf(C), d: Iso(allPresheaves(C), representable(C, x), P)) -> {
+    let n = rezkExtendTransformation[A, T](C, E, W, G, K, t)
+    let y = rezkPresented(C, x, P, d)
+    Path(Hom(E, fst(G)(x), fst(K)(x)), fst(n)(y), fst(t)(x))
+} {
+    rezkExtendTransformationAt[A, T](C, E, W, G, K, t, x, P, d)
+}
+```
+
+The last operation is the action of a single functor $L$. With
+`w = rezkAdjointEquivalence[A, T](C, E, W)` in the example above,
+`fst(w)` is $L$ and `snd(w)` gives an
+[adjoint equivalence](../category/rezkadjoint.jhp) $L\dashv J^*$.
+Both natural transformations are invertible and satisfy the triangle
+identities. For a presentation $d:Y(x)\cong P$ and $H:\widehat C\to E$,
+the [component calculations](../tests/rezk_components.jhp) give
+
+$$
+\eta_{G,x}=\mathrm{id}_{Gx},\qquad
+\varepsilon_{H,P}=H(d),\qquad
+\varepsilon^{-1}_{H,P}=H(d^{-1}).
+$$
+
+In the [two-label example](../tests/rezk_map.jhp), $G$ keeps all Boolean
+functions. $K$ changes coordinates by negation at the `true` label.
+The transformation $G\to K$ acts by the identity at `false` and by
+negation at `true`. Present the same presheaf $Y(\mathrm{true})$ by
+each label using the identity on `Bool`. The two components differ.
+Naturality holds because the extension of $K$ changes coordinates by
+negation between these presentations.
+
 ## Why no choice is required
 
 The [general theorem](../category/weakextension.jhp) works for any
@@ -153,6 +201,10 @@ with no univalence assumption on either $C$ or $D$.
    Therefore [restriction of transformations](../category/weakrestriction.jhp)
    works even without univalence of $E$. For univalent $E$ the comparison
    of the two pointwise extensions gives the other inverse law $H=L$.
+
+The same hypotheses give [`weakAdjointEquivalence`](../category/weakadjoint.jhp).
+Step 2 makes the unit of the [Kan adjunction](kan.md) invertible.
+Step 3 makes restriction fully faithful, so the counit is invertible too.
 
 ## Computing with a presentation
 
