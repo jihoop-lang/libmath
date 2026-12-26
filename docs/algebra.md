@@ -508,6 +508,60 @@ In [𝔽₂](../algebra/f2.jhp) zero is `false`, one is `true`, addition is XOR
 and multiplication is AND. Passing `false` in place of `true` in
 `oneOverOne` fails because `trueNonzero` proves the wrong proposition.
 
+## Proving identities by reflection
+
+For any commutative ring, [`ringProof`](../algebra/reflection.jhp)
+proves identities such as $(a+b)(a-b)=a^2-b^2$. Give it the two
+expressions and an assignment of values to variable indices.
+`valueCons(a, fn _ => b)` assigns $a$ to index zero and $b$ to every
+later index. The final `refl` checks a path between two lists computed
+from the expressions. The conclusion is a path in the original ring.
+
+```jihoop check
+import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { CommRing, plus, ringNeg, ringOne, times }
+import "@libmath/data/nat.jhp" { suc, zero }
+
+def x : RingExpr { rVar(zero) }
+def y : RingExpr { rVar(suc(zero)) }
+def z : RingExpr { rVar(suc(suc(zero))) }
+
+theorem difference[A: Type](C: CommRing(A), a: A, b: A) ->
+    Path(A, times(fst(C), plus(fst(C), a, b), plus(fst(C), a, ringNeg(fst(C), b))),
+        plus(fst(C), times(fst(C), a, a), ringNeg(fst(C), times(fst(C), b, b)))) {
+    ringProof(C, valueCons(a, fn _ => b), rMul(rAdd(x, y), rSub(x, y)),
+        rSub(rMul(x, x), rMul(y, y)), refl)
+}
+
+theorem sameInverse[A: Type](C: CommRing(A), a: A, b: A, c: A,
+    p: Path(A, times(fst(C), a, b), ringOne(fst(C))),
+    q: Path(A, times(fst(C), b, c), ringOne(fst(C)))) -> Path(A, a, c) {
+    let v = valueCons(a, valueCons(b, fn _ => c))
+    let equations = rJoin(rScale(z, rMul(x, y), rOne), rScale(rNeg(x), rMul(y, z), rOne))
+    ringProofUsing(C, v, x, z, equations, (p, q), refl)
+}
+```
+
+The second proof uses the hypotheses $ab=1$ and $bc=1$.
+`rScale` specifies each multiplier and equation. `rJoin` pairs the
+premises in the same order as the proofs `(p, q)`. In this case
+`ringProofUsing` checks $a-c=c(ab-1)-a(bc-1)$ and then cancels the
+weighted terms using those proofs.
+
+[The expansion](../algebra/ringnormal.jhp) represents each expression
+as a positive sum minus a negative sum. A monomial is a sorted list of
+variable indices. Repetitions record powers. Repeated monomials record
+coefficients. For $P-N=Q-M$, `RingCertificate` compares the lists for
+$P+M$ and $Q+N$. The proof of `ringEvalBalance` justifies every step
+using the ring laws. The checker needs no equality test on elements
+and uses no fixed-width coefficients.
+
+Use `rZero`, `rOne` and `rPow(e, n)` for constants and natural powers.
+Expansion can grow exponentially in products of sums. Relations that
+hold only in a particular ring need explicit premises, such as
+$x+x=0$ in characteristic two. The [checked examples](../tests/ring_reflection.jhp)
+also cover higher universes, substitutions and ring maps.
+
 ## Paths of commutative rings
 
 A `RingObject.{u}` bundles a carrier in universe `u` with a commutative

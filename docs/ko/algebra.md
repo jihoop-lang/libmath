@@ -486,6 +486,59 @@ theorem double(x: Bool) -> Path(Bool, plus(fieldRing(F2), x, x), false) {
 곱셈은 AND입니다. `oneOverOne`에서 `true` 대신 `false`를 전달하면 `trueNonzero`가
 다른 명제를 증명하므로 실패합니다.
 
+## 식을 정규화해 항등식 증명하기
+
+[`ringProof`](../../algebra/reflection.jhp)는 임의의 가환환에서
+$(a+b)(a-b)=a^2-b^2$ 같은 항등식을 증명합니다. 양변의 식과 변수의
+번호를 값에 대응시키는 함수를 넘기면 됩니다. `valueCons(a, fn _ => b)`는
+0번 변수에 $a$를, 이후의 모든 변수에 $b$를 배정합니다. 마지막 `refl`은
+두 식에서 계산한 리스트 사이의 경로를 검사합니다. 결론은 원래 환의
+원소 사이의 경로입니다.
+
+```jihoop check
+import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { CommRing, plus, ringNeg, ringOne, times }
+import "@libmath/data/nat.jhp" { suc, zero }
+
+def x : RingExpr { rVar(zero) }
+def y : RingExpr { rVar(suc(zero)) }
+def z : RingExpr { rVar(suc(suc(zero))) }
+
+theorem difference[A: Type](C: CommRing(A), a: A, b: A) ->
+    Path(A, times(fst(C), plus(fst(C), a, b), plus(fst(C), a, ringNeg(fst(C), b))),
+        plus(fst(C), times(fst(C), a, a), ringNeg(fst(C), times(fst(C), b, b)))) {
+    ringProof(C, valueCons(a, fn _ => b), rMul(rAdd(x, y), rSub(x, y)),
+        rSub(rMul(x, x), rMul(y, y)), refl)
+}
+
+theorem sameInverse[A: Type](C: CommRing(A), a: A, b: A, c: A,
+    p: Path(A, times(fst(C), a, b), ringOne(fst(C))),
+    q: Path(A, times(fst(C), b, c), ringOne(fst(C)))) -> Path(A, a, c) {
+    let v = valueCons(a, valueCons(b, fn _ => c))
+    let equations = rJoin(rScale(z, rMul(x, y), rOne), rScale(rNeg(x), rMul(y, z), rOne))
+    ringProofUsing(C, v, x, z, equations, (p, q), refl)
+}
+```
+
+두 번째 증명은 가정 $ab=1$과 $bc=1$을 씁니다. `rScale`에 각 식에
+곱할 인수와 식의 양변을 지정합니다. `rJoin`은 증명 쌍 `(p, q)`와 같은
+순서로 식을 묶습니다. 이 예에서 `ringProofUsing`은
+$a-c=c(ab-1)-a(bc-1)$을 검사한 뒤 두 증명으로 오른쪽 항들을 소거합니다.
+
+[식의 전개](../../algebra/ringnormal.jhp)는 각 식을 양의 부분과 음의 부분이라는
+두 합의 차로 나타냅니다. 단항식은 변수 번호를 정렬한 리스트입니다.
+같은 번호가 반복된 횟수가 지수이고 같은 단항식이 반복된 횟수가 계수입니다.
+$P-N=Q-M$을 보이기 위해 `RingCertificate`는 $P+M$과 $Q+N$에 해당하는
+리스트를 비교합니다. `ringEvalBalance`는 전개의 각 단계가 환 법칙을
+따름을 증명합니다. 원소의 동등성을 판정할 필요가 없고 계수를 저장하는
+비트 수에도 제한이 없습니다.
+
+상수와 자연수 거듭제곱에는 `rZero`, `rOne`, `rPow(e, n)`을 씁니다.
+합 여러 개를 곱한 식을 전개하면 항의 수가 지수적으로 늘 수 있습니다.
+표수가 2인 환에서의 $x+x=0$처럼 특정 환에서만 성립하는 식은 가정으로
+주어야 합니다. [검사 예제](../../tests/ring_reflection.jhp)에는 더 높은
+우주, 식의 대입과 환 준동형도 나옵니다.
+
 ## 가환환 사이의 경로
 
 `RingObject.{u}`는 우주 `u`의 바탕 타입과 곱셈 항등원이 있는 가환환 구조를

@@ -1,0 +1,87 @@
+import "../data/list.jhp" { List, foldRight }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../foundations/cubical.jhp" { concat }
+import "ring.jhp" { CommRing, plus, ringNeg, ringOne, ringZero, times }
+import "ringhom.jhp" { RingHom, mapAdd, mapMul, mapNeg, mapOne, mapZero }
+
+// This syntax has no path constructors. Normalization inspects every
+// operation before evaluating in the chosen commutative ring.
+pub hit RingExpr {
+    rZero: RingExpr
+    rOne: RingExpr
+    rVar(k: Nat): RingExpr
+    rNeg(e: RingExpr): RingExpr
+    rAdd(e: RingExpr, f: RingExpr): RingExpr
+    rMul(e: RingExpr, f: RingExpr): RingExpr
+}
+
+pub def rSub(e: RingExpr, f: RingExpr) -> RingExpr { rAdd(e, rNeg(f)) }
+
+pub def rPow(e: RingExpr, n: Nat) -> RingExpr {
+    match n { zero => rOne, suc(_) with (p) => rMul(e, p) }
+}
+
+pub def valueCons.{u}[A: Type.{u}](x: A, rest: Nat -> A, i: Nat) -> A {
+    match i { zero => x, suc(k) => rest(k) }
+}
+
+// The caller chooses the interpretation of every index past the list.
+pub def ringValues[A: Type](fallback: A, xs: List(A)) -> Nat -> A {
+    foldRight(xs, Nat -> A, fn x => valueCons(x), fn _ => fallback)
+}
+
+pub def ringEval.{u}[A: Type.{u}](C: CommRing(A), values: Nat -> A, e: RingExpr) -> A {
+    let R = fst(C)
+    match e {
+        rZero => ringZero(R)
+        rOne => ringOne(R)
+        rVar(k) => values(k)
+        rNeg(_) with (a) => ringNeg(R, a)
+        rAdd(_, _) with (a, b) => plus(R, a, b)
+        rMul(_, _) with (a, b) => times(R, a, b)
+    }
+}
+
+// Substituting expressions for variables composes coordinate changes.
+pub def substituteRing(s: Nat -> RingExpr, e: RingExpr) -> RingExpr {
+    match e {
+        rZero => rZero
+        rOne => rOne
+        rVar(k) => s(k)
+        rNeg(_) with (a) => rNeg(a)
+        rAdd(_, _) with (a, b) => rAdd(a, b)
+        rMul(_, _) with (a, b) => rMul(a, b)
+    }
+}
+
+pub opaque ringEvalSubstitute.{u}[A: Type.{u}](C: CommRing(A), values: Nat -> A,
+    s: Nat -> RingExpr, e: RingExpr) -> Path(A, ringEval(C, values, substituteRing(s, e)),
+    ringEval(C, fn k => ringEval(C, values, s(k)), e)) {
+    let R = fst(C)
+    match e {
+        rZero => refl
+        rOne => refl
+        rVar(_) => refl
+        rNeg(_) with (a) => path i => ringNeg(R, a(i))
+        rAdd(_, _) with (a, b) => path i => plus(R, a(i), b(i))
+        rMul(_, _) with (a, b) => path i => times(R, a(i), b(i))
+    }
+}
+
+pub opaque ringEvalMap.{u, v}[A: Type.{u}, B: Type.{v}](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), values: Nat -> A, e: RingExpr)
+    -> Path(B, fst(h)(ringEval(C, values, e)), ringEval(D, fn k => fst(h)(values(k)), e)) {
+    let R = fst(D)
+    let eval = ringEval(C, values)
+    match e {
+        rZero => mapZero[A, B](C, D, h)
+        rOne => mapOne[A, B](C, D, h)
+        rVar(_) => refl
+        rNeg(f) with (a) => concat(mapNeg[A, B](C, D, h, eval(f)),
+            ringNeg(R, a(i1)), path i => ringNeg(R, a(i)))
+        rAdd(f, g) with (a, b) => concat(mapAdd[A, B](C, D, h, eval(f), eval(g)),
+            plus(R, a(i1), b(i1)), path i => plus(R, a(i), b(i)))
+        rMul(f, g) with (a, b) => concat(mapMul[A, B](C, D, h, eval(f), eval(g)),
+            times(R, a(i1), b(i1)), path i => times(R, a(i), b(i)))
+    }
+}

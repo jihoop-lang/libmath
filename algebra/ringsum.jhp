@@ -1,0 +1,73 @@
+import "../data/list.jhp" { cons, nil }
+import "../data/nat.jhp" { Nat }
+import "../data/natorder.jhp" { natLess }
+import "../foundations/cubical.jhp" { concat, sym }
+import "listproduct.jhp" { foldProduct, insertAllProduct }
+import "ring.jhp" {
+    CommRing, additive, distribLeft, distribRight, multiplicative, plus, times, timesZero, zeroTimes
+}
+import "ringnormal.jhp" {
+    RingMonomial, RingSum, addSums, monomialBefore, multiplyMonomials, multiplySums, scaleSum
+}
+
+pub def monomialValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, m: RingMonomial) -> A {
+    foldProduct.{u}[Nat, A](multiplicative(fst(C)), v, m)
+}
+
+pub def sumValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, p: RingSum) -> A {
+    foldProduct.{u}[RingMonomial, A](fst(additive(fst(C))), monomialValue(C, v), p)
+}
+
+pub opaque monomialProductValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, x: RingMonomial, y: RingMonomial)
+    -> Path(A, monomialValue(C, v, multiplyMonomials(x, y)),
+    times(fst(C), monomialValue(C, v, x), monomialValue(C, v, y))) {
+    insertAllProduct.{u}[Nat, A](multiplicative(fst(C)), snd(C), v, natLess, x, y)
+}
+
+pub opaque addSumsValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, p: RingSum, q: RingSum)
+    -> Path(A, sumValue(C, v, addSums(p, q)), plus(fst(C), sumValue(C, v, p), sumValue(C, v, q))) {
+    let R = fst(C)
+    insertAllProduct.{u}[RingMonomial, A](fst(additive(R)), snd(fst(R)), monomialValue(C, v), monomialBefore, p, q)
+}
+
+opaque scaleValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, x: RingMonomial, p: RingSum)
+    -> Path(A, sumValue(C, v, scaleSum(x, p)), times(fst(C), monomialValue(C, v, x), sumValue(C, v, p))) {
+    let R = fst(C)
+    let a = monomialValue(C, v, x)
+    match p {
+        nil => sym(timesZero(R, a))
+        cons(y, ys) with (ih) => {
+            let b = monomialValue(C, v, y)
+            let c = sumValue(C, v, ys)
+            concat(path i => plus(R, monomialProductValue(C, v, x, y, i), ih(i)),
+                times(R, a, plus(R, b, c)), sym(distribLeft(R, a, b, c)))
+        }
+    }
+}
+
+pub opaque multiplySumsValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, p: RingSum, q: RingSum)
+    -> Path(A, sumValue(C, v, multiplySums(p, q)), times(fst(C), sumValue(C, v, p), sumValue(C, v, q))) {
+    let R = fst(C)
+    let a = sumValue(C, v, q)
+    match p {
+        nil => sym(zeroTimes(R, a))
+        cons(x, xs) with (ih) => {
+            let b = monomialValue(C, v, x)
+            let c = sumValue(C, v, xs)
+            let target = times(R, plus(R, b, c), a)
+            concat(addSumsValue(C, v, scaleSum(x, q), multiplySums(xs, q)), target,
+                concat(path i => plus(R, scaleValue(C, v, x, q, i), ih(i)), target, sym(distribRight(R, a, b, c))))
+        }
+    }
+}
+
+// Each half of a signed expansion collects two products of formal sums.
+pub opaque pairProductsValue.{u}[A: Type.{u}](C: CommRing(A), v: Nat -> A, p: RingSum, q: RingSum,
+    r: RingSum, s: RingSum) -> Path(A, sumValue(C, v, addSums(multiplySums(p, q), multiplySums(r, s))),
+    plus(fst(C), times(fst(C), sumValue(C, v, p), sumValue(C, v, q)),
+        times(fst(C), sumValue(C, v, r), sumValue(C, v, s)))) {
+    let a = multiplySumsValue(C, v, p, q)
+    let b = multiplySumsValue(C, v, r, s)
+    concat(addSumsValue(C, v, multiplySums(p, q), multiplySums(r, s)),
+        plus(fst(C), a(i1), b(i1)), path i => plus(fst(C), a(i), b(i)))
+}

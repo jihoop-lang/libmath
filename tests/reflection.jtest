@@ -1,0 +1,56 @@
+group reflection "Checked polynomial identities over arbitrary commutative rings" {
+    before {
+        use client
+    }
+    test general "Normalize signs, powers, multiplicities, substitutions and weighted assumptions across universes" {
+        exec "${jihoop}" "check" "--offline" "tests/ring_reflection.jhp" stdout "" stderr ""
+    }
+    test coefficient "Reject a binomial square missing a copy of its mixed term" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { suc, zero }
+def x : RingExpr { rVar(zero) }
+def y : RingExpr { rVar(suc(zero)) }
+def sq(e: RingExpr) -> RingExpr { rMul(e, e) }
+theorem bad : RingCertificate(sq(rAdd(x, y)), rAdd(sq(x), rAdd(rMul(x, y), sq(y)))) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test labels "Keep the indices of formal variables distinct" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { suc, zero }
+theorem bad : RingCertificate(rVar(zero), rVar(suc(zero))) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test characteristic "Require evidence for the characteristic even at a particular Boolean ring" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { plus }
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad(b: Bool) -> Path(Bool, plus(fst(f2CommRing), b, b), false) {
+    ringProof(f2CommRing, fn _ => b, rAdd(x, x), rZero, refl)
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test multiplier "Reject a weighted equation with the sign reversed" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad : RingCertificateUsing(x, rOne, rScale(rNeg(rOne), x, rOne)) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test premise "Reject a certificate supplied with evidence for a different equation" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { CommRing, ringZero }
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad[A: Type](C: CommRing(A), a: A, b: A, p: Path(A, a, b)) -> Path(A, a, ringZero(fst(C))) {
+    ringProofUsing(C, fn _ => a, x, rZero, rScale(rOne, x, rZero), p, refl)
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "first difference at endpoint i1"
+    }
+}

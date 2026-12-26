@@ -1,0 +1,66 @@
+import "../data/list.jhp" { List, cons, insertAll, listMap, nil }
+import "../data/nat.jhp" { Nat }
+import "../data/natorder.jhp" { natLess }
+import "ringexpr.jhp" { RingExpr, rAdd, rMul, rNeg, rOne, rVar, rZero }
+
+// Repeated variables record exponents and repeated monomials record
+// coefficients. The empty product is one and the empty sum is zero.
+pub def RingMonomial: Type { List(Nat) }
+pub def RingSum: Type { List(RingMonomial) }
+pub def RingExpansion: Type { Sigma(positive: RingSum, RingSum) }
+
+pub def monomialBefore(xs: RingMonomial) -> RingMonomial -> Bool {
+    match xs {
+        nil => fn ys => match ys { nil => false, cons(_, _) => true }
+        cons(x, _) with (less) => fn ys => match ys {
+            nil => false
+            cons(y, zs) => if natLess(x, y) { true } else { if natLess(y, x) { false } else { less(zs) } }
+        }
+    }
+}
+
+pub def multiplyMonomials(x: RingMonomial, y: RingMonomial) -> RingMonomial {
+    insertAll(natLess, x, y)
+}
+
+pub def addSums(p: RingSum, q: RingSum) -> RingSum { insertAll(monomialBefore, p, q) }
+
+pub def scaleSum(x: RingMonomial, p: RingSum) -> RingSum {
+    listMap(p, RingMonomial, multiplyMonomials(x))
+}
+
+pub def multiplySums(p: RingSum, q: RingSum) -> RingSum {
+    match p {
+        nil => nil(RingMonomial)
+        cons(x, _) with (rest) => addSums(scaleSum(x, q), rest)
+    }
+}
+
+pub def addExpansions(p: RingExpansion, q: RingExpansion) -> RingExpansion {
+    (addSums(fst(p), fst(q)), addSums(snd(p), snd(q)))
+}
+
+pub def multiplyExpansions(p: RingExpansion, q: RingExpansion) -> RingExpansion {
+    (addSums(multiplySums(fst(p), fst(q)), multiplySums(snd(p), snd(q))),
+        addSums(multiplySums(fst(p), snd(q)), multiplySums(snd(p), fst(q))))
+}
+
+pub def expandRing(e: RingExpr) -> RingExpansion {
+    let z = nil(RingMonomial)
+    match e {
+        rZero => (z, z)
+        rOne => (cons(RingMonomial, nil(Nat), z), z)
+        rVar(k) => (cons(RingMonomial, cons(Nat, k, nil(Nat)), z), z)
+        rNeg(_) with (p) => (snd(p), fst(p))
+        rAdd(_, _) with (p, q) => addExpansions(p, q)
+        rMul(_, _) with (p, q) => multiplyExpansions(p, q)
+    }
+}
+
+// Move each negative part to the other side. Equality of the resulting
+// lists is the entire certificate and is usually witnessed by refl.
+pub def RingCertificate(e: RingExpr, f: RingExpr) -> Type {
+    let p = expandRing(e)
+    let q = expandRing(f)
+    Path(RingSum, addSums(fst(p), snd(q)), addSums(fst(q), snd(p)))
+}

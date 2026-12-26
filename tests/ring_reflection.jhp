@@ -1,0 +1,70 @@
+import "@libmath/algebra/f2.jhp" { characteristicTwo, f2CommRing }
+import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { CommRing, plus, ringNeg, ringOne, ringZero, times }
+import "@libmath/algebra/ringhom.jhp" { RingHom }
+import "@libmath/data/list.jhp" { cons, nil }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+
+def x: RingExpr { rVar(zero) }
+def y: RingExpr { rVar(suc(zero)) }
+def z: RingExpr { rVar(suc(suc(zero))) }
+def square(e: RingExpr) -> RingExpr { rMul(e, e) }
+
+// Read the equality as an ordinary ring identity in any universe.
+theorem differenceOfSquares.{u}[A: Type.{u}](C: CommRing(A), a: A, b: A) ->
+    Path(A, times(fst(C), plus(fst(C), a, b), plus(fst(C), a, ringNeg(fst(C), b))),
+    plus(fst(C), times(fst(C), a, a), ringNeg(fst(C), times(fst(C), b, b)))) {
+    let values = valueCons(a, fn _ => b)
+    ringProof(C, values, rMul(rAdd(x, y), rSub(x, y)), rSub(square(x), square(y)), refl)
+}
+
+theorem unitAndSigns[A: Type](C: CommRing(A), a: A) ->
+    Path(A, plus(fst(C), times(fst(C), ringNeg(fst(C), a), ringNeg(fst(C), ringOne(fst(C)))), ringZero(fst(C))), a) {
+    ringProof(C, fn _ => a, rAdd(rMul(rNeg(x), rNeg(rOne)), rZero), x, refl)
+}
+
+theorem repeated[A: Type](C: CommRing(A), a: A, b: A) ->
+    Path(A, times(fst(C), plus(fst(C), a, b), plus(fst(C), a, b)),
+    plus(fst(C), plus(fst(C), times(fst(C), a, a), plus(fst(C), times(fst(C), a, b), times(fst(C), a, b))),
+        times(fst(C), b, b))) {
+    let v = ringValues(ringZero(fst(C)), cons(A, a, cons(A, b, nil(A))))
+    let middle = rAdd(rMul(x, y), rMul(x, y))
+    ringProof(C, v, square(rAdd(x, y)), rAdd(rAdd(square(x), middle), square(y)), refl)
+}
+
+theorem zeroExponent: RingCertificate(rPow(x, zero), rOne) { refl }
+theorem characteristic(b: Bool) -> Path(Bool, plus(fst(f2CommRing), b, b), false) {
+    ringProofUsing(f2CommRing, fn _ => b, rAdd(x, x), rZero,
+        rScale(rOne, rAdd(x, x), rZero), characteristicTwo(b), refl)
+}
+theorem reorder: RingCertificate(rMul(rMul(x, z), y), rMul(y, rMul(z, x))) { refl }
+theorem constantTerm: RingCertificate(rAdd(rAdd(x, rOne), y), rAdd(y, rAdd(x, rOne))) { refl }
+theorem cube: RingCertificate(
+    rPow(rSub(x, y), suc(suc(suc(zero)))),
+    rMul(rSub(x, y), rSub(rAdd(square(x), square(y)), rAdd(rMul(x, y), rMul(y, x))))) { refl }
+
+// z(xy - 1) - x(yz - 1) = x - z. Both hypotheses are necessary.
+theorem sameInverse.{u}[A: Type.{u}](C: CommRing(A), a: A, b: A, c: A,
+    p: Path(A, times(fst(C), a, b), ringOne(fst(C))), q: Path(A, times(fst(C), b, c), ringOne(fst(C))))
+    -> Path(A, a, c) {
+    let v = valueCons(a, valueCons(b, fn _ => c))
+    let uses = rJoin(rScale(z, rMul(x, y), rOne), rScale(rNeg(x), rMul(y, z), rOne))
+    ringProofUsing(C, v, x, z, uses, (p, q), refl)
+}
+
+theorem squareZero.{u}[A: Type.{u}](C: CommRing(A), a: A, p: Path(A, times(fst(C), a, a), ringZero(fst(C))))
+    -> Path(A, times(fst(C), plus(fst(C), ringOne(fst(C)), a), plus(fst(C), ringOne(fst(C)), ringNeg(fst(C), a))),
+    ringOne(fst(C))) {
+    ringProofUsing(C, fn _ => a, rMul(rAdd(rOne, x), rSub(rOne, x)), rOne, rScale(rNeg(rOne), square(x), rZero), p, refl)
+}
+
+theorem substitution.{u, v}[A: Type.{u}, B: Type.{v}](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D),
+    values: Nat -> A, s: Nat -> RingExpr, e: RingExpr)
+    -> Path(B, fst(h)(ringEval(C, values, substituteRing(s, e))),
+    ringEval(D, fn k => fst(h)(ringEval(C, values, s(k))), e)) {
+    let q = ringEvalMap[A, B](C, D, h, fn k => ringEval(C, values, s(k)), e)
+    path i => hcomp(B, q(i), j => {
+            i = i0 => fst(h)(ringEvalSubstitute(C, values, s, e, ~j))
+            i = i1 => q(i1)
+        })
+}
