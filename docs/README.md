@@ -50,6 +50,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 - [Categories and the Yoneda lemma](yoneda.md) reconstructs a natural
   transformation from its value at the identity and proves that the
   Yoneda embedding is fully faithful.
+- [Rezk completion](rezk.md) turns isomorphisms into paths while
+  retaining the different actions of those paths on sections.
 - [Monads and Kleisli composition](monad.md) derives the laws of `bind`
   and builds a Writer monad from any monoid.
 - [Adjunctions and monad algebras](adjunctions.md) recovers a monad from

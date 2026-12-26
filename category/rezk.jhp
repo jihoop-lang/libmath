@@ -1,0 +1,62 @@
+import "../foundations/equivalence.jhp" { BiInv }
+import "category.jhp" { Category, Hom, compose }
+import "essential.jhp" {
+    EssentialImage, EssentiallySurjective, essentialFactor, essentialImageCategory, essentialImageOnto,
+    essentialImagePaths, essentialImageUnivalent, weakEquivalenceCriterion
+}
+import "functor.jhp" { FullyFaithful, Functor }
+import "isomorphism.jhp" { Iso }
+import "presheaf.jhp" { Presheaf, allPresheaves }
+import "univalent.jhp" { IsUnivalent }
+import "univalentpresheaves.jhp" { allPresheavesUnivalent, presheafIsoAction }
+import "yoneda.jhp" { representable, yonedaFunctor, yonedaFunctorFullyFaithful, yonedaIso }
+
+// Objects are presheaves that are merely representable. The witness is
+// a proposition and contributes no choice of a representing object.
+pub def Rezk[A: Type](C: Category(A)) -> Type1 {
+    EssentialImage.{1}[A, Presheaf(C)](allPresheaves(C), representable(C))
+}
+
+pub def rezkCompletion[A: Type](C: Category(A)) -> Category.{1, 0}(Rezk(C)) {
+    essentialImageCategory.{1}[A, Presheaf(C)](allPresheaves(C), representable(C))
+}
+
+pub def rezkUnit[A: Type](C: Category(A)) -> Functor.{0, 0, 1, 0}[A, Rezk(C)](C, rezkCompletion(C)) {
+    essentialFactor.{0, 1}[A, Presheaf(C)](C, allPresheaves(C), yonedaFunctor(C))
+}
+
+pub def rezkUnivalent[A: Type](C: Category(A)) -> IsUnivalent(rezkCompletion(C)) {
+    essentialImageUnivalent.{1}[A, Presheaf(C)](allPresheaves(C), allPresheavesUnivalent(C), representable(C))
+}
+
+pub theorem rezkFullyFaithful[A: Type](C: Category(A))
+    -> FullyFaithful.{0, 0, 1, 0}[A, Rezk(C)](C, rezkCompletion(C), rezkUnit(C)) {
+    yonedaFunctorFullyFaithful(C)
+}
+
+pub theorem rezkEssentiallySurjective[A: Type](C: Category(A))
+    -> EssentiallySurjective.{1}[A, Rezk(C)](rezkCompletion(C), fst(rezkUnit(C))) {
+    essentialImageOnto.{1}[A, Presheaf(C)](allPresheaves(C), representable(C))
+}
+
+// The unit is an equivalence of object types precisely when C was
+// already univalent. This can fail even for two isomorphic objects.
+pub def rezkCriterion[A: Type](C: Category(A))
+    -> Equiv(IsUnivalent(C), BiInv(A, Rezk(C), fst(rezkUnit(C)))) {
+    weakEquivalenceCriterion.{0, 1}[A, Rezk(C)](C, rezkCompletion(C), rezkUnivalent(C),
+        rezkUnit(C), rezkFullyFaithful(C), rezkEssentiallySurjective(C))
+}
+
+// The path space between represented objects remembers every
+// isomorphism, even when the original objects had no path between them.
+pub def rezkPaths[A: Type](C: Category(A), x: A, y: A)
+    -> Equiv(Iso(C, x, y), Path(Rezk(C), fst(rezkUnit(C))(x), fst(rezkUnit(C))(y))) {
+    essentialImagePaths.{0, 1}[A, Presheaf(C)](C, allPresheaves(C), allPresheavesUnivalent(C),
+        yonedaFunctor(C), yonedaFunctorFullyFaithful(C), x, y)
+}
+
+pub theorem rezkPathAction[A: Type](C: Category(A), x: A, y: A, d: Iso(C, x, y), z: A, h: Hom(C, z, x))
+    -> Path(Hom(C, z, y), transport(path i => fst(fst(fst(rezkPaths(C, x, y))(d, i)))(z), h),
+        compose(C, z, x, y, h, fst(d))) {
+    presheafIsoAction(C, representable(C, x), representable(C, y), fst(yonedaIso(C, x, y))(d), z, h)
+}

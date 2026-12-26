@@ -1,0 +1,52 @@
+group rezk "Essential images and the Rezk completion of a small category" {
+    before { use client }
+    each { exec "${jihoop}" "check" "--offline" "${source}" expect }
+    case image "Compare paths in an essential image with isomorphisms and identify object equivalences"
+        "category/essential.jhp" stdout "" stderr ""
+    case unit "Embed a small category fully faithfully into its merely representable presheaves"
+        "category/rezk.jhp" stdout "" stderr ""
+    case complete "Recover the object inverse by computation when the source is univalent"
+        "tests/rezk.jhp" stdout "" stderr ""
+    case labels "Connect duplicate objects by two paths that act differently on sections"
+        "tests/rezk_labels.jhp" stdout "" stderr ""
+}
+
+group rezk-errors "Reject unjustified choices and object identifications" {
+    before { use client }
+    test choice "Reject extraction of an arbitrary representing object from truncated evidence" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+
+theorem bad[A: Type](C: Category(A), P: Rezk(C))
+    -> IsoFiber.{1}[A, Presheaf(C)](allPresheaves(C), representable(C), fst(P)) { snd(P) }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "cubical type mismatch"
+    }
+    test constant "Reject the identity action along the path of a Boolean swap" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def swap: Iso(C, false, true) { equivSetIso((Bool, boolSet), (Bool, boolSet), colorSwap) }
+def p: Path(Rezk(C), fst(rezkUnit(C))(false), fst(rezkUnit(C))(true)) { fst(rezkPaths(C, false, true))(swap) }
+theorem bad: Path(Bool, transport(path i => fst(fst(p(i)))(false), fn x => x)(true), true) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (false != true)"
+    }
+}
+
+group rezk-replay "Check the completion with matching Jihoop and standalone jproof" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" args status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" args status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case image "Check the general essential image and the criterion for equivalence on objects"
+        "category/essential.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
+    case unit "Check full faithfulness, essential surjectivity and transport by postcomposition"
+        "category/rezk.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case complete "Verify univalence of the completion of every small category"
+        "tests/rezk.jhp" "--theorem" "complete" stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
+    case labels "Check distinct path actions and the obstruction to an inverse on labels"
+        "tests/rezk_labels.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
+}

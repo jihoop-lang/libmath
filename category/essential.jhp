@@ -1,0 +1,114 @@
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv, reverseEquiv }
+import "../foundations/fiberpaths.jhp" { embeddingFiberProp }
+import "../foundations/fibers.jhp" { biInvFromFibers }
+import "../foundations/pathequiv.jhp" { pathBiInv }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "category.jhp" { Category }
+import "embedding.jhp" { fullyFaithfulPaths, reflectUnivalence }
+import "full.jhp" { fullSubcategory, fullSubcategoryUnivalent }
+import "fullyfaithful.jhp" { fullyFaithfulIso }
+import "functor.jhp" { FullyFaithful, Functor }
+import "isomorphism.jhp" { Iso, isoIdentity }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence, isUnivalentProp, isoToPath }
+
+// A small source and small hom-types in D keep this type small,
+// even if the objects of D live in a larger universe.
+pub def IsoFiber.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B, y: B) -> Type {
+    Sigma(x: A, Iso(D, f(x), y))
+}
+
+pub def EssentiallySurjective.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B) -> Type.{b} {
+    (y: B) -> Trunc(IsoFiber.{b}[A, B](D, f, y))
+}
+
+pub theorem essentiallySurjectiveProp.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B)
+    -> IsProp(EssentiallySurjective.{b}[A, B](D, f)) {
+    fn h => fn k => path i => fn y => truncIsProp(IsoFiber.{b}[A, B](D, f, y), h(y), k(y), i)
+}
+
+pub def EssentialImage.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B) -> Type.{b} {
+    Sigma(y: B, Trunc(IsoFiber.{b}[A, B](D, f, y)))
+}
+
+pub def essentialImageCategory.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B)
+    -> Category.{b, 0}(EssentialImage.{b}[A, B](D, f)) {
+    fullSubcategory.{b, 0, 0}[B](D, fn y => Trunc(IsoFiber.{b}[A, B](D, f, y)))
+}
+
+pub def essentialImageUnivalent.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), V: IsUnivalent(D), f: A -> B)
+    -> IsUnivalent(essentialImageCategory.{b}[A, B](D, f)) {
+    let R = IsoFiber.{b}[A, B](D, f)
+    fullSubcategoryUnivalent.{b, 0, 0}[B](D, V, fn y => Trunc(R(y)), fn y => truncIsProp(R(y)))
+}
+
+pub def toEssentialImage.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B, x: A)
+    -> EssentialImage.{b}[A, B](D, f) {
+    (f(x), inc(IsoFiber.{b}[A, B](D, f, f(x)), (x, isoIdentity(D, f(x)))))
+}
+
+// Only the object map changes. Full faithfulness is inherited directly.
+pub def essentialFactor.{u, b}[A: Type, B: Type.{b}](C: Category.{0, u}(A), D: Category.{b, 0}(B),
+    F: Functor.{0, u, b, 0}[A, B](C, D))
+    -> Functor.{0, u, b, 0}[A, EssentialImage.{b}[A, B](D, fst(F))](
+        C, essentialImageCategory.{b}[A, B](D, fst(F))) {
+    (toEssentialImage.{b}[A, B](D, fst(F)), snd(F))
+}
+
+pub theorem essentialFactorFullyFaithful.{u, b}[A: Type, B: Type.{b}](C: Category.{0, u}(A),
+    D: Category.{b, 0}(B), F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F))
+    -> FullyFaithful.{0, u, b, 0}[A, EssentialImage.{b}[A, B](D, fst(F))](
+        C, essentialImageCategory.{b}[A, B](D, fst(F)), essentialFactor.{u, b}[A, B](C, D, F)) {
+    full
+}
+
+pub theorem essentialImageOnto.{b}[A: Type, B: Type.{b}](D: Category.{b, 0}(B), f: A -> B)
+    -> EssentiallySurjective.{b}[A, EssentialImage.{b}[A, B](D, f)](
+        essentialImageCategory.{b}[A, B](D, f), toEssentialImage.{b}[A, B](D, f)) {
+    fn y => snd(y)
+}
+
+// Every isomorphism of source objects induces a path in the essential
+// image, regardless of whether the source is univalent.
+pub theorem essentialImagePaths.{u, b}[A: Type, B: Type.{b}](C: Category.{0, u}(A), D: Category.{b, 0}(B),
+    V: IsUnivalent(D), F: Functor.{0, u, b, 0}[A, B](C, D),
+    full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F), x: A, y: A) -> {
+    let j = toEssentialImage.{b}[A, B](D, fst(F))
+    Equiv(Iso(C, x, y), Path(EssentialImage.{b}[A, B](D, fst(F)), j(x), j(y)))
+} {
+    let j = toEssentialImage.{b}[A, B](D, fst(F))
+    let E = essentialImageCategory.{b}[A, B](D, fst(F))
+    let W = essentialImageUnivalent.{b}[A, B](D, V, fst(F))
+    let I = Iso(D, fst(F)(x), fst(F)(y))
+    let P = Path(EssentialImage.{b}[A, B](D, fst(F)), j(x), j(y))
+    composeEquiv[Iso(C, x, y), I, P](fullyFaithfulIso.{0, u, b, 0}[A, B](C, D, F, full, x, y),
+        reverseEquiv[P, I](categoryUnivalence(E, W, j(x), j(y))))
+}
+
+// In a univalent source, the object map of a fully faithful functor
+// into a univalent target has propositional fibers. Only at this point
+// can one extract actual preimages from mere essential surjectivity.
+pub def weakEquivalenceObjects.{u, b}[A: Type, B: Type.{b}](C: Category.{0, u}(A), D: Category.{b, 0}(B),
+    U: IsUnivalent(C), V: IsUnivalent(D), F: Functor.{0, u, b, 0}[A, B](C, D),
+    full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F), onto: EssentiallySurjective.{b}[A, B](D, fst(F)))
+    -> BiInv(A, B, fst(F)) {
+    let f = fst(F)
+    let h = embeddingFiberProp[A, B](f,
+        fn x => fn y => snd(fullyFaithfulPaths.{0, u, b, 0}[A, B](C, D, U, V, F, full, x, y)))
+    biInvFromFibers[A, B](f, fn y => {
+        let r = truncRec.{b}[IsoFiber.{b}[A, B](D, f, y), FiberOf(A, B, f, y)](
+            fn t => (fst(t), isoToPath(D, V, f(fst(t)), y, snd(t))), h(y), onto(y));
+        (r, h(y, r))
+    })
+}
+
+pub theorem weakEquivalenceCriterion.{u, b}[A: Type, B: Type.{b}](C: Category.{0, u}(A), D: Category.{b, 0}(B),
+    V: IsUnivalent(D), F: Functor.{0, u, b, 0}[A, B](C, D),
+    full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F), onto: EssentiallySurjective.{b}[A, B](D, fst(F)))
+    -> Equiv(IsUnivalent(C), BiInv(A, B, fst(F))) {
+    propEquiv[IsUnivalent(C), BiInv(A, B, fst(F))](isUnivalentProp(C), isBiInvProp[A, B](fst(F)),
+        fn U => weakEquivalenceObjects.{u, b}[A, B](C, D, U, V, F, full, onto),
+        fn h => reflectUnivalence.{0, u, b, 0}[A, B](C, D, V, F, full, pathBiInv[A, B]((fst(F), h))))
+}
