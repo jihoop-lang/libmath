@@ -31,6 +31,32 @@ More generally, a map from `F` to `P` over `X` is a section of
 from its value at the center. This gives `totalEvaluation` for any
 target family.
 
+## Maps from the fibers of a function
+
+Given `f : X -> Y` and a family `P` over `Y`, evaluate a map out
+of each fiber at `(x, refl)`. This gives a section of `P` pulled back
+along `f`. To go back, take `(x, p)` in the fiber at `y` and transport
+the value at `x` along `p`. [mapsFromFibers](../topology/fibersections.jhp)
+applies `pathYoneda` separately at each `x`.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem atPoint(X: Type, Y: Type1, f: X -> Y, P: Y -> Type1, g: (y: Y) -> FiberOf(X, Y, f, y) -> P(y), x: X)
+    -> Path(P(f(x)), fst(mapsFromFibers.{0, 1, 1}[X, Y](f, P))(g, x), g(f(x), (x, refl))) { refl }
+
+theorem atFiber(X: Type, Y: Type1, f: X -> Y, P: Y -> Type1, h: (x: X) -> P(f(x)), y: Y, t: FiberOf(X, Y, f, y))
+    -> Path(P(y), fst(snd(snd(mapsFromFibers.{0, 1, 1}[X, Y](f, P))))(h, y, t),
+        transport(path i => P(snd(t)(i)), h(fst(t)))) {
+    mapsFromFibersBeta.{0, 1, 1}[X, Y](f, P, h, y, t)
+}
+```
+
+If the source family models the fibers up to equivalence,
+`mapsFromFiberModelAt` identifies the value at every point mapping to
+`(x, refl)`. The [cyclic cover calculation](cyclic.md#higher-fibers)
+uses this rule for the sheet labelled zero.
+
 ## Families represented by paths
 
 Fix a point `z` of `F(a)`. The [path family criterion](../topology/pathfamilies.jhp)

@@ -1,0 +1,80 @@
+import "../algebra/intmod.jhp" { intMod }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/contractible.jhp" { IsContr, contrProp }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/univalence.jhp" { equivExt }
+import "circle.jhp" { Circle, base }
+import "circlemaps.jhp" { circleDegreeMap }
+import "circleuniversal.jhp" { circleTransportSections }
+import "contractiblecover.jhp" { totalEvaluation }
+import "cycliccases.jhp" { cyclicZeroTotal }
+import "cycliccover.jhp" { CyclicCover, cyclicFibers }
+import "cyclicfixed.jhp" { CyclicMapTo, TurnFixed, TurnFixedPoints, cyclicMapsTo, cyclicPoint, turnOrbit }
+import "cyclicorbit.jhp" { CyclicTotal, cyclicOrigin }
+import "fibercosets.jhp" { turnsAtBaseZero }
+import "fibersections.jhp" { mapsFromFiberModel, mapsFromFiberModelAt }
+import "zerofixed.jhp" { forgetZeroFixed }
+
+// Keep the inverse laws for the degree map abstract when a client
+// specializes the period. Evaluation only needs the image of zero.
+opaque degreeFiberModel(m: Int, h: Path(Int, m, intZero) -> Empty)
+    -> Sigma(e: (t: Circle) -> Equiv(CyclicCover(m, t), FiberOf(Circle, Circle, circleDegreeMap(m), t)),
+        Path(FiberOf(Circle, Circle, circleDegreeMap(m), base), fst(e(base))(intMod(m, intZero)), (base, refl))) {
+    (cyclicFibers(m, h), path i => (base, turnsAtBaseZero(i)))
+}
+
+// For m nonzero the cyclic cover models the fibers of the degree m
+// map. Pull back the target along that map and retain the full lift
+// of its generating loop, including all higher paths in the fiber.
+pub def cyclicMapsHigher.{u}(m: Int, h: Path(Int, m, intZero) -> Empty, P: Circle -> Type.{u})
+    -> Equiv(CyclicMapTo.{u}(m, P), TurnFixedPoints.{u}(m, P)) {
+    let f = circleDegreeMap(m)
+    let M = CyclicMapTo.{u}(m, P)
+    let K = TurnFixedPoints.{u}(m, P)
+    let S = (x: Circle) -> P(f(x))
+    composeEquiv[M, S, K](mapsFromFiberModel.{0, 0, 0, u}[Circle, Circle](f, CyclicCover(m), fst(degreeFiberModel(m, h)), P),
+        circleTransportSections.{u}(fn t => P(f(t))))
+}
+
+pub theorem cyclicMapsHigherAt.{u}(m: Int, h: Path(Int, m, intZero) -> Empty, P: Circle -> Type.{u},
+    g: CyclicMapTo.{u}(m, P)) -> Path(P(base), fst(fst(cyclicMapsHigher.{u}(m, h, P))(g)), cyclicPoint.{u}(m, P, g)) {
+    mapsFromFiberModelAt.{0, 0, 0, u}[Circle, Circle](circleDegreeMap(m), CyclicCover(m), fst(degreeFiberModel(m, h)),
+        P, g, base, intMod(m, intZero), snd(degreeFiberModel(m, h)))
+}
+
+pub theorem cyclicHigherAgreement.{u}(m: Int, h: Path(Int, m, intZero) -> Empty, P: Circle -> Type.{u}, s: IsSet(P(base)))
+    -> Path(Equiv(CyclicMapTo.{u}(m, P), TurnFixedPoints.{u}(m, P)), cyclicMapsHigher.{u}(m, h, P), cyclicMapsTo.{u}(m, P, s)) {
+    let d = cyclicMapsHigher.{u}(m, h, P)
+    let e = cyclicMapsTo.{u}(m, P, s)
+    equivExt[CyclicMapTo.{u}(m, P), TurnFixedPoints.{u}(m, P)](d, e, fn g =>
+        subtypePath.{u, u}[P(base)](TurnFixed.{u}(m, P), fn r => s(turnOrbit.{u}(P, r, m), r), fst(d)(g), fst(e)(g),
+            cyclicMapsHigherAt.{u}(m, h, P, g)))
+}
+
+opaque fromCyclicOrigin(x: CyclicTotal(intZero)) -> Path(CyclicTotal(intZero), cyclicOrigin(intZero), x) {
+    contrProp[CyclicTotal(intZero)](cyclicZeroTotal, cyclicOrigin(intZero), x)
+}
+
+// At zero the source total space contracts, so evaluation at its
+// origin suffices without choosing any loop.
+pub def cyclicMapsZero.{u}(P: Circle -> Type.{u}) -> Equiv(CyclicMapTo.{u}(intZero, P), P(base)) {
+    let b = cyclicOrigin(intZero)
+    let k: IsContr(CyclicTotal(intZero)) = (b, fromCyclicOrigin)
+    totalEvaluation.{0, 0, u}[Circle](CyclicCover(intZero), P, k)
+}
+
+pub theorem cyclicMapsZeroAt.{u}(P: Circle -> Type.{u}, g: CyclicMapTo.{u}(intZero, P))
+    -> Path(P(base), fst(cyclicMapsZero.{u}(P))(g), cyclicPoint.{u}(intZero, P, g)) { refl }
+
+pub theorem cyclicZeroAgreement.{u}(P: Circle -> Type.{u}, s: IsSet(P(base))) -> Path(
+    Equiv(CyclicMapTo.{u}(intZero, P), P(base)),
+    composeEquiv[CyclicMapTo.{u}(intZero, P), TurnFixedPoints.{u}(intZero, P), P(base)](
+        cyclicMapsTo.{u}(intZero, P, s), forgetZeroFixed.{u}(P, s)), cyclicMapsZero.{u}(P)) {
+    let M = CyclicMapTo.{u}(intZero, P)
+    let D = TurnFixedPoints.{u}(intZero, P)
+    let e = composeEquiv[M, D, P(base)](cyclicMapsTo.{u}(intZero, P, s), forgetZeroFixed.{u}(P, s))
+    equivExt[M, P(base)](e, cyclicMapsZero.{u}(P), fn g => refl)
+}

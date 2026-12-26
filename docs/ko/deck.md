@@ -31,6 +31,34 @@ theorem extend(X: Type, a: X, P: X -> Type1, z: P(a), b: X, p: Path(X, a, b))
 단면을 복원합니다. 이로부터 임의의 도착 타입족에 대해
 `totalEvaluation`을 얻습니다.
 
+## 함수의 섬유에서 나가는 사상
+
+`f : X -> Y`와 `Y` 위의 타입족 `P`가 있다고 합시다. 각 섬유에서
+나가는 사상에 `(x, refl)`을 넣으면 `f`를 따라 당겨 온 `P`의 단면을
+얻습니다. 거꾸로 `y` 위의 섬유에 속한 `(x, p)`에서 값을 구하려면
+`x`에서의 값을 `p`를 따라 운반합니다.
+[mapsFromFibers](../../topology/fibersections.jhp)는 각 `x`에서
+`pathYoneda`를 적용해 이 동치를 증명합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem atPoint(X: Type, Y: Type1, f: X -> Y, P: Y -> Type1, g: (y: Y) -> FiberOf(X, Y, f, y) -> P(y), x: X)
+    -> Path(P(f(x)), fst(mapsFromFibers.{0, 1, 1}[X, Y](f, P))(g, x), g(f(x), (x, refl))) { refl }
+
+theorem atFiber(X: Type, Y: Type1, f: X -> Y, P: Y -> Type1, h: (x: X) -> P(f(x)), y: Y, t: FiberOf(X, Y, f, y))
+    -> Path(P(y), fst(snd(snd(mapsFromFibers.{0, 1, 1}[X, Y](f, P))))(h, y, t),
+        transport(path i => P(snd(t)(i)), h(fst(t)))) {
+    mapsFromFibersBeta.{0, 1, 1}[X, Y](f, P, h, y, t)
+}
+```
+
+정의역의 각 섬유가 `f`의 섬유와 동치인 경우도 있습니다.
+`mapsFromFiberModelAt`은 그 동치로 `(x, refl)`에 대응하는 점에서
+원래 사상의 값을 돌려받는다는 정리입니다.
+[순환 덮개의 계산](cyclic.md#고차-섬유)에서 이 정리를 번호가 0인
+시트에 적용합니다.
+
 ## 경로로 표현되는 타입족
 
 `F(a)`의 한 점 `z`를 고릅니다.

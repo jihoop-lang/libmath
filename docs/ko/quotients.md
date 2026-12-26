@@ -37,6 +37,17 @@ theorem collapseLoop(x: SetTrunc(Bool), p: Path(SetTrunc(Bool), x, x))
 `setTruncRec`로 확장합니다. `A` 자체가 집합이면 `setTruncEquiv`가 `SetTrunc(A)`와
 `A`의 동치를 보입니다.
 
+동치는 연결 성분 사이의 동치를 유도합니다. `setTruncMapEquiv`는
+왼쪽 역함수와 오른쪽 역함수의 법칙을 따로 올립니다. 대표원에서는
+원래 사상을 적용한 결과가 바로 계산됩니다.
+
+```jihoop check
+import "@libmath/foundations/settrunc.jhp" *
+
+theorem component(A: Type, B: Type, e: Equiv(A, B), x: A)
+    -> Path(SetTrunc(B), fst(setTruncMapEquiv[A, B](e))(inc0(A, x)), inc0(B, fst(e)(x))) { refl }
+```
+
 반대로 두 동치류가 같으면 대표원에 대해 무엇을 알 수 있을까요?
 [setTruncPath](../../foundations/effective.jhp)는
 `Path(SetTrunc(A), inc0(A, x), inc0(A, y))`와 `Trunc(Path(A, x, y))`의

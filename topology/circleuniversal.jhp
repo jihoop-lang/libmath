@@ -22,6 +22,18 @@ pub def circleSections.{u}(P: Circle -> Type.{u})
     equiv[CircleData.{u}(P), S](build, read, fn d => refl, eta)
 }
 
+// A section is a point together with an actual equality after one
+// turn. Retaining the equality also handles fibers with higher paths.
+pub def circleTransportSections.{u}(P: Circle -> Type.{u}) -> Equiv((x: Circle) -> P(x),
+    Sigma(r: P(base), Path(P(base), transport(path i => P(loop(i)), r), r))) {
+    let D = CircleData.{u}(P)
+    let S = (x: Circle) -> P(x)
+    let F = fn (r: P(base)) => PathP(path i => P(loop(i)), r, r)
+    let G = fn (r: P(base)) => Path(P(base), transport(path i => P(loop(i)), r), r)
+    composeEquiv[S, D, Sigma(r: P(base), G(r))](reverseEquiv[D, S](circleSections.{u}(P)),
+        fiberwiseSigma.{u, u, u}[P(base)](F, G, fn r => pathOverEquiv(path i => P(loop(i)), r, r)))
+}
+
 pub def freeLoops.{u}(Y: Type.{u}) -> Equiv(Sigma(y: Y, Path(Y, y, y)), Circle -> Y) {
     circleSections.{u}(fn t => Y)
 }
@@ -59,10 +71,9 @@ pub def circleFixedPoints.{u}[X: Type.{u}](e: Equiv(X, X))
     -> Equiv((t: Circle) -> circleCover(e, t), Sigma(x: X, Path(X, fst(e)(x), x))) {
     let P = circleCover(e)
     let U = (t: Circle) -> P(t)
-    let F = fn (x: X) => PathP(ua(e), x, x)
+    let F = fn (x: X) => Path(X, transport(ua(e), x), x)
     let G = fn (x: X) => Path(X, fst(e)(x), x)
-    let d = fn (x: X) => composeEquiv[F(x), Path(X, transport(ua(e), x), x), G(x)](
-        pathOverEquiv(ua(e), x, x), pathToEquiv(path i => Path(X, uaBeta(e, x, i), x)))
-    composeEquiv[U, CircleData.{u}(P), Sigma(x: X, G(x))](
-        reverseEquiv[CircleData.{u}(P), U](circleSections.{u}(P)), fiberwiseSigma.{u, u, u}[X](F, G, d))
+    let d = fn (x: X) => pathToEquiv(path i => Path(X, uaBeta(e, x, i), x))
+    composeEquiv[U, Sigma(x: X, F(x)), Sigma(x: X, G(x))](
+        circleTransportSections.{u}(P), fiberwiseSigma.{u, u, u}[X](F, G, d))
 }

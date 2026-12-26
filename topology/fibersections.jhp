@@ -1,0 +1,43 @@
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/reindex.jhp" { fiberwisePi, precomposeEquiv }
+import "../foundations/surjection.jhp" { FiberOf }
+import "contractiblecover.jhp" { pathYoneda }
+
+// A map from the fibers of f into P is a section of P pulled back
+// along f. Evaluation uses the point (x,refl) of the fiber over f(x).
+pub def mapsFromFibers.{u, v, w}[X: Type.{u}, Y: Type.{v}](f: X -> Y, P: Y -> Type.{w})
+    -> Equiv((y: Y) -> FiberOf(X, Y, f, y) -> P(y), (x: X) -> P(f(x))) {
+    let M = (y: Y) -> FiberOf(X, Y, f, y) -> P(y)
+    let S = fn (x: X) => (y: Y) -> Path(Y, f(x), y) -> P(y)
+    let T = (x: X) -> S(x)
+    let N = (x: X) -> P(f(x))
+    let e = equiv[M, T](fn g => fn x => fn y => fn p => g(y, (x, p)), fn h => fn y => fn t => h(fst(t), y, snd(t)),
+        fn g => refl, fn h => refl)
+    composeEquiv[M, T, N](e, fiberwisePi.{u, max(v, w), w}[X](S, fn x => P(f(x)), fn x => pathYoneda.{v, w}[Y](f(x), P)))
+}
+
+pub theorem mapsFromFibersBeta.{u, v, w}[X: Type.{u}, Y: Type.{v}](f: X -> Y, P: Y -> Type.{w},
+    h: (x: X) -> P(f(x)), y: Y, t: FiberOf(X, Y, f, y)) -> Path(P(y),
+        fst(snd(snd(mapsFromFibers.{u, v, w}[X, Y](f, P))))(h, y, t), transport(path i => P(snd(t)(i)), h(fst(t)))) { refl }
+
+// Replace the fibers by any equivalent family before evaluating.
+pub def mapsFromFiberModel.{u, v, w, a}[X: Type.{u}, Y: Type.{v}](f: X -> Y, F: Y -> Type.{w},
+    e: (y: Y) -> Equiv(F(y), FiberOf(X, Y, f, y)), P: Y -> Type.{a})
+    -> Equiv((y: Y) -> F(y) -> P(y), (x: X) -> P(f(x))) {
+    let M = fn (y: Y) => F(y) -> P(y)
+    let N = fn (y: Y) => FiberOf(X, Y, f, y) -> P(y)
+    let d = fiberwisePi.{v, max(u, v, a), max(w, a)}[Y](N, M, fn y =>
+        precomposeEquiv.{w, max(u, v), a}[F(y), FiberOf(X, Y, f, y)](e(y), P(y)))
+    composeEquiv[(y: Y) -> M(y), (y: Y) -> N(y), (x: X) -> P(f(x))](
+        reverseEquiv(d), mapsFromFibers.{u, v, a}[X, Y](f, P))
+}
+
+pub theorem mapsFromFiberModelAt.{u, v, w, a}[X: Type.{u}, Y: Type.{v}](f: X -> Y, F: Y -> Type.{w},
+    e: (y: Y) -> Equiv(F(y), FiberOf(X, Y, f, y)), P: Y -> Type.{a}, g: (y: Y) -> F(y) -> P(y), x: X, z: F(f(x)),
+    p: Path(FiberOf(X, Y, f, f(x)), fst(e(f(x)))(z), (x, refl))) -> Path(P(f(x)),
+        fst(mapsFromFiberModel.{u, v, w, a}[X, Y](f, F, e, P))(g, x), g(f(x), z)) {
+    let k = e(f(x))
+    let d = fst(snd(snd(k)))
+    concat(path i => g(f(x), d(p(~i))), g(f(x), z), path i => g(f(x), inverseLeft(fst(k), snd(k), z, i)))
+}

@@ -192,6 +192,11 @@ fiber point from a finite index. The [loop computation](../topology/cyclicpaths.
 checks that transporting zero gives the translation code of a family loop.
 For [path families](deck.md) the checks include uniqueness of marked
 paths and reversal when moving the source.
+The [fiber map proofs](deck.md#maps-from-the-fibers-of-a-function)
+check evaluation and transport. At [period zero](cyclic.md#higher-fibers)
+the checks recover the extra loop, prove the exact condition for
+forgetting it and distinguish the components for a constant circle.
+
 The [deck transformation proofs](deck.md#the-order-of-deck-transformations)
 include the prefix law, composition of integer shifts and the two
 noncommuting shifts on the figure eight.

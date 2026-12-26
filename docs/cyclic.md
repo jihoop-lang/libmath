@@ -261,6 +261,59 @@ theorem sameMaps(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n))
 }
 ```
 
+## Higher fibers
+
+If `m` is nonzero, the same fixed point description works for **any**
+family `P`, including one whose fibers have nontrivial loops.
+The degree `m` map has fibers equivalent to `CyclicCover(m)`. A
+[map from those fibers](deck.md#maps-from-the-fibers-of-a-function)
+is a section of `P` pulled back along that map. Circle induction gives
+a point and a path witnessing its return after `m` turns. The path is
+part of the answer.
+
+At period zero the cyclic cover is universal. Its total space
+contracts, so evaluating at its origin gives just a point of
+`P(base)`. Both [equivalences](../topology/cyclichigher.jhp) agree
+with the earlier calculation for sets, after forgetting the path at
+zero.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem arbitrary(m: Int, h: Path(Int, m, intZero) -> Empty, P: Circle -> Type1)
+    -> Equiv(CyclicMapTo.{1}(m, P), TurnFixedPoints.{1}(m, P)) {
+    cyclicMapsHigher.{1}(m, h, P)
+}
+
+theorem universal(P: Circle -> Type1) -> Equiv(CyclicMapTo.{1}(intZero, P), P(base)) {
+    cyclicMapsZero.{1}(P)
+}
+```
+
+The fiber of the [forgetful map](../topology/zerofixed.jhp) at `r`
+is the loop space of `P(base)` at `r`. Thus forgetting the path at
+zero is an equivalence exactly when `P(base)` is a set.
+
+Take the [constant circle](../topology/cyclicconstants.jhp) as target.
+For nonzero `m`, `cyclicCircleClasses` classifies the components of
+the mapping space by integers. At zero there is a single component.
+The [fixed point space](../topology/fixedcircle.jhp) still has one
+component for each integer, so no equivalence can identify the two
+spaces.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem oneComponent : IsContr(SetTrunc(CyclicMapTo(intZero, fn t => Circle))) { cyclicZeroClasses }
+
+theorem manyComponents : Equiv(SetTrunc(TurnFixedPoints(intZero, fn t => Circle)), Int) {
+    fixedCircleClasses(intZero)
+}
+
+theorem impossible : Equiv(CyclicMapTo(intZero, fn t => Circle), TurnFixedPoints(intZero, fn t => Circle))
+    -> Empty { noZeroFixedClassification }
+```
+
 ## Maps between cyclic covers
 
 A [map of cyclic covers](../topology/cyclicmaps.jhp) from modulus

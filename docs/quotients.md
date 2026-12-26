@@ -38,6 +38,17 @@ forward map restricts to representatives. The inverse extends by
 `setTruncRec`. When `A` itself is a set, `setTruncEquiv` exhibits
 `SetTrunc(A)` and `A` as equivalent.
 
+An equivalence induces an equivalence on components.
+`setTruncMapEquiv` lifts the left and right inverse laws separately.
+On representatives it applies the original map by computation.
+
+```jihoop check
+import "@libmath/foundations/settrunc.jhp" *
+
+theorem component(A: Type, B: Type, e: Equiv(A, B), x: A)
+    -> Path(SetTrunc(B), fst(setTruncMapEquiv[A, B](e))(inc0(A, x)), inc0(B, fst(e)(x))) { refl }
+```
+
 Conversely, what does equality of two classes say about their
 representatives? [setTruncPath](../foundations/effective.jhp) identifies
 `Path(SetTrunc(A), inc0(A, x), inc0(A, y))` with `Trunc(Path(A, x, y))`.

@@ -260,6 +260,59 @@ theorem sameMaps(m: Int, n: Int, h: IntDivides(n, m), r: IntMod(n))
 }
 ```
 
+## 고차 섬유
+
+`m`이 0이 아니면 섬유에 비자명한 루프가 있어도 **모든** 타입족
+`P`에 같은 고정점 분류를 쓸 수 있습니다. 차수가 `m`인 원 사상의
+각 섬유가 `CyclicCover(m)`과 동치이기 때문입니다.
+[그 섬유에서 나가는 사상](deck.md#함수의-섬유에서-나가는-사상)은
+원 사상을 따라 당겨 온 `P`의 단면에 해당합니다. 원 귀납법을 쓰면
+한 점과 `m`바퀴 뒤에 그 점으로 돌아오는 경로를 얻습니다.
+어느 경로로 돌아오는지도 분류에 포함합니다.
+
+주기가 0이면 순환 덮개는 보편 덮개입니다. 전체 공간이 축약
+가능하므로 원점에서 값을 읽으면 `P(base)`의 한 점만 남습니다.
+섬유가 집합인 경우 [두 동치](../../topology/cyclichigher.jhp)는
+앞서 얻은 결과와 일치합니다. 주기가 0일 때는 고정점의 경로를
+잊은 뒤 비교합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem arbitrary(m: Int, h: Path(Int, m, intZero) -> Empty, P: Circle -> Type1)
+    -> Equiv(CyclicMapTo.{1}(m, P), TurnFixedPoints.{1}(m, P)) {
+    cyclicMapsHigher.{1}(m, h, P)
+}
+
+theorem universal(P: Circle -> Type1) -> Equiv(CyclicMapTo.{1}(intZero, P), P(base)) {
+    cyclicMapsZero.{1}(P)
+}
+```
+
+주기가 0인 고정점에서 [경로를 잊는 사상](../../topology/zerofixed.jhp)의
+`r` 위 섬유는 `P(base)`의 점 `r`에서의 루프 공간입니다. 따라서
+이 사상이 동치일 필요충분조건은 `P(base)`가 집합이라는 것입니다.
+
+목표 타입족이 [상수 원](../../topology/cyclicconstants.jhp)인 경우를
+봅시다. 주기가 0이 아니면 `cyclicCircleClasses`가 사상 공간의 연결
+성분을 정수로 분류합니다. 주기가 0이면 연결 성분이 하나뿐입니다.
+[고정점 공간](../../topology/fixedcircle.jhp)에는 여전히 정수마다
+연결 성분이 하나씩 있으므로 두 공간 사이에는 동치가 존재하지
+않습니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem oneComponent : IsContr(SetTrunc(CyclicMapTo(intZero, fn t => Circle))) { cyclicZeroClasses }
+
+theorem manyComponents : Equiv(SetTrunc(TurnFixedPoints(intZero, fn t => Circle)), Int) {
+    fixedCircleClasses(intZero)
+}
+
+theorem impossible : Equiv(CyclicMapTo(intZero, fn t => Circle), TurnFixedPoints(intZero, fn t => Circle))
+    -> Empty { noZeroFixedClassification }
+```
+
 ## 순환 덮개 사이의 사상
 
 법이 `m`인 덮개에서 법이 `n`인 덮개로 가는

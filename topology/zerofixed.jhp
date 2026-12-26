@@ -1,0 +1,53 @@
+import "../data/integer.jhp" { intZero }
+import "../foundations/contractible.jhp" { contrProp }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv, reverseEquiv }
+import "../foundations/fibers.jhp" { contrAlong }
+import "../foundations/pathover.jhp" { pathOverEquiv }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { equivFiberContr, isBiInvProp }
+import "../foundations/sets.jhp" { IsSet, isSetProp, setFromLoops, subtypePath }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/totalspace.jhp" { projectionFiber }
+import "circle.jhp" { Circle, base }
+import "cyclicfixed.jhp" { TurnFixed, TurnFixedPoints, turnOrbit }
+
+// At zero turns the extra equality is exactly a loop at the chosen
+// point. Its space can have higher paths.
+pub theorem zeroFixedFiber.{u}(P: Circle -> Type.{u}, r: P(base))
+    -> Equiv(FiberOf(TurnFixedPoints.{u}(intZero, P), P(base), fn t => fst(t), r), Path(P(base), r, r)) {
+    let A = P(base)
+    let D = TurnFixedPoints.{u}(intZero, P)
+    let F = FiberOf(D, A, fn t => fst(t), r)
+    let W = TurnFixed.{u}(intZero, P, r)
+    let L = Path(A, r, r)
+    composeEquiv[F, W, L](projectionFiber.{u, u}[A](TurnFixed.{u}(intZero, P), r),
+        reverseEquiv[L, W](pathOverEquiv(refl(A), r, r)))
+}
+
+pub def forgetZeroFixed.{u}(P: Circle -> Type.{u}, s: IsSet(P(base)))
+    -> Equiv(TurnFixedPoints.{u}(intZero, P), P(base)) {
+    let A = P(base)
+    let D = TurnFixedPoints.{u}(intZero, P)
+    let k: A -> D = fn r => (r, path i => transp(refl(A), i, r))
+    equiv[D, A](fn t => fst(t), k,
+        fn t => subtypePath.{u, u}[A](TurnFixed.{u}(intZero, P), fn r => s(turnOrbit.{u}(P, r, intZero), r),
+            k(fst(t)), t, refl), fn r => refl)
+}
+
+// Forgetting the equality after zero turns is an equivalence precisely
+// for a set. Each fiber of that projection is a loop space.
+pub theorem zeroFixedCriterion.{u}(P: Circle -> Type.{u})
+    -> Equiv(BiInv(TurnFixedPoints.{u}(intZero, P), P(base), fn t => fst(t)), IsSet(P(base))) {
+    let A = P(base)
+    let D = TurnFixedPoints.{u}(intZero, P)
+    let k = fn (t: D) => fst(t)
+    let B = BiInv(D, A, k)
+    let get = fn (b: B) => setFromLoops(A, fn r => {
+        let F = FiberOf(D, A, k, r)
+        let L = Path(A, r, r)
+        let c = contrAlong(reverseEquiv[F, L](zeroFixedFiber.{u}(P, r)), equivFiberContr[D, A]((k, b), r))
+        fn p => contrProp[L](c, refl(r), p)
+    })
+    propEquiv[B, IsSet(A)](isBiInvProp[D, A](k), isSetProp(A), get, fn s => snd(forgetZeroFixed.{u}(P, s)))
+}
