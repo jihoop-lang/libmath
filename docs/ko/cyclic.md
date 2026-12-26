@@ -295,3 +295,35 @@ theorem ontoDoubling : Path(Bool, verdict(decideCyclicMap(intZero, intTwo)), tru
 가산 무한임을, `cyclicZeroMaps`는 그 자기 사상이 정수 평행이동임을
 보입니다. 차수가 모두 0인 거듭제곱 사상 사이에서 `decidePowerLift`는
 가능한 모든 정수 차수 중 0을 고릅니다.
+
+## 순환 덮개 사이의 동형
+
+양방향으로 사상이 있으면 `m | n`과 `n | m`을 모두 얻습니다.
+이는 0인 경우까지 포함해 [절댓값의 일치와 동치](../../algebra/intperiod.jhp)입니다.
+두 주기의 절댓값이 같을 때 같은 정수를 양쪽 잉여류로 보내면 서로
+역인 두 함수가 됩니다. 이 함수들은 원을 한 바퀴 도는 작용과 가환합니다.
+
+[cyclicIsomorphisms](../../topology/cycliciso.jhp)는 절댓값의 일치와
+0번 장의 상으로 각 섬유에서 동치인 사상들을 분류합니다. 주기의
+절댓값이 같으면 모든 사상이 가역입니다. 예를 들어 주기가 −2와 2인
+덮개 사이의 동형은 두 개입니다. `decideCyclicIso`가 고르는 동형은
+정수 번호를 보존합니다. 주기 4에서 2로 가는 사상은 0번 장과 2번 장을
+같은 장으로 보내므로 가역일 수 없습니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem classify(m: Int, n: Int)
+    -> Equiv(CyclicIso(m, n), Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))) {
+    cyclicIsomorphisms(m, n)
+}
+
+def minusTwo : Int { Below(suc(zero)) }
+
+theorem changePeriodSign(z: Int) -> Path(IntMod(intTwo),
+    fst(verdictTrue(decideCyclicIso(minusTwo, intTwo), refl, base))(intMod(minusTwo, z)),
+    intMod(intTwo, z)) { refl }
+
+theorem everyMap(u: CyclicMap(minusTwo, intTwo))
+    -> Path(Bool, verdict(decideCyclicInvertible(minusTwo, intTwo, u)), true) { refl }
+```

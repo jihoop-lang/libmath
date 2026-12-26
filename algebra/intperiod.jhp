@@ -1,0 +1,74 @@
+import "../data/integer.jhp" { Int, intZero }
+import "../data/intset.jhp" { intSet }
+import "../data/nat.jhp" { Nat }
+import "../data/natorder.jhp" { NatBefore, natConnected, nothingBeforeZero }
+import "../data/natset.jhp" { natSet }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/surjection.jhp" { FiberOf, bySurjection }
+import "../foundations/truncation.jhp" { inc, truncRec }
+import "integerring.jhp" { mulInt, mulIntComm }
+import "intgroup.jhp" { integerGroup }
+import "intmod.jhp" { IntMod, intMod, intModOnto, intModSet }
+import "intreduction.jhp" { IntDivides, intDividesProp, reduceMod }
+import "intremainders.jhp" { smallMultiple }
+import "intsigns.jhp" { signFromMagnitude }
+import "intunits.jhp" { absInt, powerSignedOne, signedOne }
+
+// Period zero describes the universal cover. Its only multiple is zero.
+pub def zeroIntDivides(m: Int) -> Equiv(IntDivides(intZero, m), Path(Int, m, intZero)) {
+    let P = Path(Int, m, intZero)
+    let F = FiberOf(Int, Int, mulInt(intZero), m)
+    let s = intSet(m, intZero)
+    propEquiv[IntDivides(intZero, m), P](intDividesProp(intZero, m), s,
+        truncRec[F, P](fn q => concat(sym(snd(q)), intZero, mulIntComm(intZero, fst(q))), s),
+        fn p => inc(F, (intZero, sym(p))))
+}
+
+// A strict inequality together with n | m forces m to vanish.
+// If also m | n then n is zero, contradicting the strict inequality.
+opaque noSmallerPeriod(m: Int, n: Int, p: IntDivides(m, n), q: IntDivides(n, m),
+    h: NatBefore(absInt(m), absInt(n))) -> Empty {
+    let z = smallMultiple(n, m, h, q)
+    let w = fst(zeroIntDivides(n))(transport(path i => IntDivides(z(i), n), p))
+    nothingBeforeZero(absInt(m), transport(path i => NatBefore(absInt(m), absInt(w(i))), h))
+}
+
+pub opaque mutualDivisibility(m: Int, n: Int, p: IntDivides(m, n), q: IntDivides(n, m))
+    -> Path(Nat, absInt(m), absInt(n)) {
+    natConnected(absInt(m), absInt(n), noSmallerPeriod(m, n, p, q), noSmallerPeriod(n, m, q, p))
+}
+
+// At equal magnitudes the factor can always be chosen to be a sign,
+// even if both periods vanish.
+pub def magnitudeDivides(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))) -> IntDivides(m, n) {
+    let b = signFromMagnitude(m, n, p)
+    let t = concat(powerSignedOne(integerGroup, m, fst(b)), n, snd(b))
+    inc(FiberOf(Int, Int, mulInt(m), n), (signedOne(fst(b)), t))
+}
+
+pub def sameIntPeriod(m: Int, n: Int)
+    -> Equiv(Prod(IntDivides(m, n), IntDivides(n, m)), Path(Nat, absInt(m), absInt(n))) {
+    let D = Prod(IntDivides(m, n), IntDivides(n, m))
+    let P = Path(Nat, absInt(m), absInt(n))
+    propEquiv[D, P](fn x => fn y => path i =>
+        (intDividesProp(m, n, fst(x), fst(y), i), intDividesProp(n, m, snd(x), snd(y), i)),
+        natSet(absInt(m), absInt(n)), fn t => mutualDivisibility(m, n, fst(t), snd(t)),
+        fn p => (magnitudeDivides(m, n, p), magnitudeDivides(n, m, sym(p))))
+}
+
+opaque reduceRound(m: Int, n: Int, p: IntDivides(n, m), q: IntDivides(m, n), x: IntMod(m))
+    -> Path(IntMod(m), reduceMod(n, m, q, reduceMod(m, n, p, x)), x) {
+    let f = fn (r: IntMod(m)) => reduceMod(n, m, q, reduceMod(m, n, p, r))
+    bySurjection(intMod(m), intModOnto(m), fn r => Path(IntMod(m), f(r), r),
+        fn r => intModSet(m, f(r), r), fn z => refl, x)
+}
+
+// Switching signs preserves every representative in both directions.
+pub def reduceModEquiv(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))) -> Equiv(IntMod(m), IntMod(n)) {
+    let h = magnitudeDivides(n, m, sym(p))
+    let k = magnitudeDivides(m, n, p)
+    equiv[IntMod(m), IntMod(n)](reduceMod(m, n, h), reduceMod(n, m, k), reduceRound(m, n, h, k), reduceRound(n, m, k, h))
+}

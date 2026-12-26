@@ -1,0 +1,110 @@
+import "../algebra/group.jhp" { leftTranslation, mulAssoc, mulUnit }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup, intModSet }
+import "../algebra/intperiod.jhp" { mutualDivisibility, reduceModEquiv }
+import "../algebra/intpower.jhp" { intOne }
+import "../algebra/intunits.jhp" { absInt }
+import "../data/integer.jhp" { Int }
+import "../data/nat.jhp" { Nat }
+import "../data/natorder.jhp" { decideNat }
+import "../data/natset.jhp" { natSet }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/decidable.jhp" { Decidable, mapDecision }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/product.jhp" { Prod, prodContrRight }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/univalence.jhp" { equivExt }
+import "circle.jhp" { Circle }
+import "cycliccases.jhp" { cyclicLabels }
+import "cycliccover.jhp" { CyclicCover, residueRotation }
+import "cyclicmaps.jhp" { CyclicMap, cyclicDivides, cyclicMapExt, cyclicOffset }
+
+// Fiberwise equivalences remember the image of the zero sheet.
+pub def CyclicIso(m: Int, n: Int) -> Type { (t: Circle) -> Equiv(CyclicCover(m, t), CyclicCover(n, t)) }
+
+pub def cyclicIsoMap(m: Int, n: Int, e: CyclicIso(m, n)) -> CyclicMap(m, n) { fn t => fst(e(t)) }
+
+pub def cyclicIsoOffset(m: Int, n: Int, e: CyclicIso(m, n)) -> IntMod(n) {
+    cyclicOffset(m, n, cyclicIsoMap(m, n, e))
+}
+
+pub opaque cyclicIsoMagnitude(m: Int, n: Int, e: CyclicIso(m, n)) -> Path(Nat, absInt(m), absInt(n)) {
+    let back: CyclicMap(n, m) = fn t => fst(snd(snd(e(t))))
+    mutualDivisibility(m, n, cyclicDivides(n, m, back), cyclicDivides(m, n, cyclicIsoMap(m, n, e)))
+}
+
+pub opaque cyclicIsoExt(m: Int, n: Int, e: CyclicIso(m, n), f: CyclicIso(m, n),
+    p: Path(IntMod(n), cyclicIsoOffset(m, n, e), cyclicIsoOffset(m, n, f))) -> Path(CyclicIso(m, n), e, f) {
+    let w = cyclicMapExt(m, n, cyclicIsoMap(m, n, e), cyclicIsoMap(m, n, f), p)
+    path i => fn t => equivExt(e(t), f(t), fn x => path j => w(j, t, x), i)
+}
+
+// Reduction preserves each integer label, so it commutes with adding
+// one around the generating loop. The inverse also preserves labels.
+pub def cyclicProjectionIso(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))) -> CyclicIso(m, n) {
+    cyclicLabels(m, IntMod(n), intModSet(n), residueRotation(n), reduceModEquiv(m, n, p), fn z => refl)
+}
+
+// Adding r on the left commutes with adding one on the right.
+pub def cyclicIso(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n)), r: IntMod(n)) -> CyclicIso(m, n) {
+    let G = intModGroup(n)
+    let e = composeEquiv[IntMod(m), IntMod(n), IntMod(n)](reduceModEquiv(m, n, p), leftTranslation(G, r))
+    cyclicLabels(m, IntMod(n), intModSet(n), residueRotation(n), e, fn z => mulAssoc(G, r, intMod(n, z), intMod(n, intOne)))
+}
+
+// Equality of magnitudes is a proposition. Only the offset distinguishes
+// the isomorphisms with those fixed source and target periods.
+pub def cyclicIsomorphisms(m: Int, n: Int)
+    -> Equiv(CyclicIso(m, n), Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))) {
+    let K = CyclicIso(m, n)
+    let P = Path(Nat, absInt(m), absInt(n))
+    let Q = Prod(IntMod(n), P)
+    let read: K -> Q = fn e => (cyclicIsoOffset(m, n, e), cyclicIsoMagnitude(m, n, e))
+    let build = fn (q: Q) => cyclicIso(m, n, snd(q), fst(q))
+    let back = fn (q: Q) => mulUnit(intModGroup(n), fst(q))
+    equiv[K, Q](read, build, fn e => cyclicIsoExt(m, n, build(read(e)), e, back(read(e))),
+        fn q => subtypePath[IntMod(n)](fn r => P, fn r => natSet(absInt(m), absInt(n)), read(build(q)), q, back(q)))
+}
+
+pub def cyclicIsosWhen(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))) -> Equiv(CyclicIso(m, n), IntMod(n)) {
+    let P = Path(Nat, absInt(m), absInt(n))
+    composeEquiv[CyclicIso(m, n), Prod(IntMod(n), P), IntMod(n)](cyclicIsomorphisms(m, n),
+        prodContrRight(IntMod(n), P, (p, natSet(absInt(m), absInt(n), p))))
+}
+
+pub def decideCyclicIso(m: Int, n: Int) -> Decidable(CyclicIso(m, n)) {
+    mapDecision[Path(Nat, absInt(m), absInt(n)), CyclicIso(m, n)](
+        cyclicProjectionIso(m, n), cyclicIsoMagnitude(m, n), decideNat(absInt(m), absInt(n)))
+}
+
+pub def CyclicInvertible(m: Int, n: Int, u: CyclicMap(m, n)) -> Type {
+    (t: Circle) -> BiInv(CyclicCover(m, t), CyclicCover(n, t), u(t))
+}
+
+// At equal magnitudes every map is invertible. Recover an inverse by
+// comparing with reduction followed by translation through u's offset.
+pub opaque cyclicInvertible(m: Int, n: Int, u: CyclicMap(m, n), p: Path(Nat, absInt(m), absInt(n)))
+    -> CyclicInvertible(m, n, u) {
+    let r = cyclicOffset(m, n, u)
+    let e = cyclicIso(m, n, p, r)
+    let f = cyclicIsoMap(m, n, e)
+    let w = cyclicMapExt(m, n, f, u, mulUnit(intModGroup(n), r))
+    transport(path i => CyclicInvertible(m, n, w(i)), fn t => snd(e(t)))
+}
+
+pub def cyclicMapCriterion(m: Int, n: Int, u: CyclicMap(m, n))
+    -> Equiv(CyclicInvertible(m, n, u), Path(Nat, absInt(m), absInt(n))) {
+    let F = CyclicCover(m)
+    let G = CyclicCover(n)
+    let P = Path(Nat, absInt(m), absInt(n))
+    propEquiv[CyclicInvertible(m, n, u), P](
+        fn p => fn q => path i => fn t => isBiInvProp[F(t), G(t)](u(t), p(t), q(t), i),
+        natSet(absInt(m), absInt(n)), fn p => cyclicIsoMagnitude(m, n, fn t => (u(t), p(t))), cyclicInvertible(m, n, u))
+}
+
+pub def decideCyclicInvertible(m: Int, n: Int, u: CyclicMap(m, n)) -> Decidable(CyclicInvertible(m, n, u)) {
+    let e = cyclicMapCriterion(m, n, u)
+    mapDecision[Path(Nat, absInt(m), absInt(n)), CyclicInvertible(m, n, u)](
+        fst(snd(snd(e))), fst(e), decideNat(absInt(m), absInt(n)))
+}

@@ -294,3 +294,36 @@ The universal cover has countably many sheets by `cyclicZeroSize` and
 its self-maps are the integer translations by `cyclicZeroMaps`.
 For the two degree-zero power maps, `decidePowerLift` chooses degree
 zero among all the possible integer degrees.
+
+## Isomorphisms of cyclic covers
+
+A map in each direction gives both divisibilities `m | n` and `n | m`.
+This is [equivalent to equality of absolute values](../algebra/intperiod.jhp),
+including at zero. When the periods agree in magnitude, reducing the
+same integer in either quotient gives mutually inverse functions.
+These functions commute with a turn around the circle.
+
+[cyclicIsomorphisms](../topology/cycliciso.jhp) classifies fiberwise
+equivalences by this equality and the image of the zero sheet. Every
+map between covers of equal absolute period is invertible. For example,
+the covers of periods −2 and 2 admit two isomorphisms. The one chosen
+by `decideCyclicIso` preserves integer labels. From period 4 to period 2
+there is a map, but it sends both 0 and 2 to the same sheet.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem classify(m: Int, n: Int)
+    -> Equiv(CyclicIso(m, n), Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))) {
+    cyclicIsomorphisms(m, n)
+}
+
+def minusTwo : Int { Below(suc(zero)) }
+
+theorem changePeriodSign(z: Int) -> Path(IntMod(intTwo),
+    fst(verdictTrue(decideCyclicIso(minusTwo, intTwo), refl, base))(intMod(minusTwo, z)),
+    intMod(intTwo, z)) { refl }
+
+theorem everyMap(u: CyclicMap(minusTwo, intTwo))
+    -> Path(Bool, verdict(decideCyclicInvertible(minusTwo, intTwo, u)), true) { refl }
+```
