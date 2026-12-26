@@ -679,6 +679,9 @@ $A$의 바탕 $R$-모듈을 $B$로 스칼라 확장한 것입니다.
 쌍선형성에 따라 모듈 전체의 곱셈이 결정됩니다.
 
 환과 두 구조 사상은 `tensorRing`, `tensorLeft`, `tensorRight`로 얻습니다.
+스칼라 사상에서 $b$의 상은 $b\otimes 1$로 계산됩니다. 한 증명에서
+세 성분이 모두 필요하면 [테스트](../../tests/tensorring.jhp)의 `pureProduct`처럼
+`algebraTensor[R, A, B](K, C, D, h, k)`를 한 번만 바인딩하세요.
 `tensorPushout`의 [보편 성질](../../algebra/generatedpushout.jhp)은 임의의
 다른 가환 사각형으로 가는 사상과 두 삼각형의 가환성, 사상의 유일성을 줍니다.
 보편 성질만 사용하는 증명에는 `ringTensors`가 고정된 밑환 위의

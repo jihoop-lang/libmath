@@ -704,7 +704,10 @@ The equation $(1\otimes a)(1\otimes a')=1\otimes(aa')$ computes on
 generators. Bilinearity then determines the product on the whole module.
 
 Use `tensorRing`, `tensorLeft` and `tensorRight` for the ring and its
-two structure maps. The [universal property](../algebra/generatedpushout.jhp)
+two structure maps. The scalar map sends $b$ to $b\otimes 1$ by
+computation. When a proof needs all three projections, bind
+`algebraTensor[R, A, B](K, C, D, h, k)` once as in `pureProduct` in the
+[tests](../tests/tensorring.jhp). The [universal property](../algebra/generatedpushout.jhp)
 in `tensorPushout` gives the map into any other commuting square,
 both triangle laws and uniqueness. For arguments using only this
 property, `ringTensors` supplies a [choice of tensor products](../algebra/pushout.jhp)
