@@ -1,0 +1,56 @@
+import "../algebra/group.jhp" { Group, unit }
+import "../foundations/constant.jhp" { factorConstant }
+import "../foundations/cubical.jhp" { backTransport, concat, equiv, fromPathP, sym }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "cover.jhp" { transportAlongConcat }
+import "torsor.jhp" { K1, KLoops, kBase, kConnected, kFrame, torsorInhabited, torsorSet }
+
+// If every loop fixes v, any two paths to the same endpoint give
+// the same value. Return along the second path and cancel that trip.
+pub opaque invariantTransport.{u, v}[X: Type.{u}](P: X -> Type.{v}, a: X, t: P(a),
+    h: (l: Path(X, a, a)) -> Path(P(a), transport(path i => P(l(i)), t), t),
+    b: X, p: Path(X, a, b), q: Path(X, a, b))
+    -> Path(P(b), transport(path i => P(p(i)), t), transport(path i => P(q(i)), t)) {
+    let Q = path i => P(q(i))
+    let w = transport(path i => P(p(i)), t)
+    let e = transportAlongConcat.{u, v}[X, a, b](P, t, p, a, sym(q))
+    let r = concat(sym(e), t, h(concat(p, a, sym(q))))
+    concat(sym(backTransport(Q, w)), transport(Q, t), path i => transport(Q, r(i)))
+}
+
+pub def KFixed.{v}[A: Type](G: Group(A), P: K1(A, G) -> Type.{v}) -> Type.{max(1, v)} {
+    Sigma(t: P(kBase(G)), (l: KLoops(G)) -> Path(P(kBase(G)), transport(path i => P(l(i)), t), t))
+}
+
+// Every frame at T is a path from the regular torsor. Propositional
+// truncation supplies the common transported value without a frame.
+pub def kElimSet.{v}[A: Type](G: Group(A), P: K1(A, G) -> Type.{v}, s: (T: K1(A, G)) -> IsSet(P(T)),
+    t: P(kBase(G)), h: (l: KLoops(G)) -> Path(P(kBase(G)), transport(path i => P(l(i)), t), t),
+    T: K1(A, G)) -> P(T) {
+    let read = fn (u: torsorSet(G, T)) => transport(path i => P(kFrame(G, T, u, i)), t)
+    fst(factorConstant.{v}[torsorSet(G, T), P(T)](read, s(T),
+        fn u => fn w => invariantTransport.{1, v}[K1(A, G)](P, kBase(G), t, h, T, kFrame(G, T, u), kFrame(G, T, w)),
+        torsorInhabited(G, T)))
+}
+
+pub opaque kElimSetBeta.{v}[A: Type](G: Group(A), P: K1(A, G) -> Type.{v}, s: (T: K1(A, G)) -> IsSet(P(T)),
+    t: P(kBase(G)), h: (l: KLoops(G)) -> Path(P(kBase(G)), transport(path i => P(l(i)), t), t))
+    -> Path(P(kBase(G)), kElimSet.{v}[A](G, P, s, t, h, kBase(G)), t) {
+    h(kFrame(G, kBase(G), unit(G)))
+}
+
+pub def kSections.{v}[A: Type](G: Group(A), P: K1(A, G) -> Type.{v}, s: (T: K1(A, G)) -> IsSet(P(T)))
+    -> Equiv((T: K1(A, G)) -> P(T), KFixed.{v}[A](G, P)) {
+    let b = kBase(G)
+    let S = (T: K1(A, G)) -> P(T)
+    let H = fn (x: P(b)) => (l: KLoops(G)) -> Path(P(b), transport(path i => P(l(i)), x), x)
+    let read: S -> KFixed.{v}[A](G, P) = fn f => (f(b), fn l =>
+        fromPathP(path i => P(l(i)), f(b), f(b), path i => f(l(i))))
+    let extend = fn (t: KFixed.{v}[A](G, P)) => kElimSet.{v}[A](G, P, s, fst(t), snd(t))
+    let beta = fn (t: KFixed.{v}[A](G, P)) => kElimSetBeta.{v}[A](G, P, s, fst(t), snd(t))
+    equiv[S, KFixed.{v}[A](G, P)](read, extend,
+        fn f => path i => fn T => kConnected.{v}[A](G, fn U => Path(P(U), extend(read(f), U), f(U)),
+            fn U => s(U, extend(read(f), U), f(U)), beta(read(f)), T, i),
+        fn t => subtypePath.{v, max(1, v)}[P(b)](H, fn x => fn p => fn q => path i => fn l =>
+            s(b, transport(path j => P(l(j)), x), x, p(l), q(l), i), read(extend(t)), t, beta(t)))
+}

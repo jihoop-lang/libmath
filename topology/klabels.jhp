@@ -1,0 +1,68 @@
+import "../algebra/group.jhp" { AbelianGroup, mul, mulUnit, unit }
+import "../foundations/cubical.jhp" { concat, concat3, sym, uaBeta }
+import "equivariant.jhp" { Equivariant, equivariantBiInv, equivariantPath }
+import "ksections.jhp" { kElimSet }
+import "looplabels.jhp" { LabeledType, labeledPathAt }
+import "torsor.jhp" {
+    K1, KLoops, kBase, kFrameEta, kLoop, kPaths, kRead, torsorAct, torsorAssoc
+}
+
+// For an abelian group, translation by g on every torsor is
+// equivariant. This is the step that requires commutativity.
+pub opaque translateEquivariant[A: Type](D: AbelianGroup(A), T: K1(A, fst(D)), g: A)
+    -> Equivariant(fst(D), T, T, torsorAct(fst(D), T, g)) {
+    let G = fst(D)
+    let act = torsorAct(G, T)
+    fn h => fn x => concat3(sym(torsorAssoc(G, T, g, h, x)), act(mul(G, h, g), x),
+        path i => act(snd(D)(g, h, i), x), act(h, act(g, x)), torsorAssoc(G, T, h, g, x))
+}
+
+pub def kLabel[A: Type](D: AbelianGroup(A), T: K1(A, fst(D)), g: A)
+    -> Path(K1(A, fst(D)), T, T) {
+    equivariantPath(fst(D), T, T, torsorAct(fst(D), T, g), translateEquivariant(D, T, g))
+}
+
+pub def labeledK1[A: Type](D: AbelianGroup(A)) -> LabeledType.{0, 1}(A) {
+    (K1(A, fst(D)), kLabel(D))
+}
+
+pub opaque kLabelRead[A: Type](D: AbelianGroup(A), g: A)
+    -> Path(A, kRead(fst(D), kBase(fst(D)), kLabel(D, kBase(fst(D)), g)), g) {
+    let G = fst(D)
+    let b = kBase(G)
+    let e: Equiv(A, A) = (mul(G, g), equivariantBiInv(G, b, b, mul(G, g), translateEquivariant(D, b, g)))
+    concat(uaBeta(e, unit(G)), g, mulUnit(G, g))
+}
+
+// Every loop at the regular torsor is labeled.
+pub opaque kLabelComplete[A: Type](D: AbelianGroup(A), l: KLoops(fst(D)))
+    -> Path(KLoops(fst(D)), kLabel(D, kBase(fst(D)), kRead(fst(D), kBase(fst(D)), l)), l) {
+    let G = fst(D)
+    let b = kBase(G)
+    let g = kRead(G, b, l)
+    let p = kLabel(D, b, g)
+    concat3(sym(kFrameEta(G, b, p)), kLoop(G, g), path i => kLoop(G, kLabelRead(D, g, i)), l, kFrameEta(G, b, l))
+}
+
+pub def LabelLoops[A: Type](D: AbelianGroup(A)) -> Type2 {
+    Path(LabeledType.{0, 1}(A), labeledK1(D), labeledK1(D))
+}
+
+pub def labelAction[A: Type](D: AbelianGroup(A), p: LabelLoops(D), T: K1(A, fst(D))) -> K1(A, fst(D)) {
+    transport(path i => fst(p(i)), T)
+}
+
+pub def labelValue[A: Type](D: AbelianGroup(A), p: LabelLoops(D)) -> K1(A, fst(D)) {
+    labelAction(D, p, kBase(fst(D)))
+}
+
+// A path between the two values extends to every torsor because the
+// comparison is invariant under all labels. Univalence then identifies
+// the original paths of labeled types.
+pub opaque labelInjective[A: Type](D: AbelianGroup(A), p: LabelLoops(D), q: LabelLoops(D),
+    r: Path(K1(A, fst(D)), labelValue(D, p), labelValue(D, q))) -> Path(LabelLoops(D), p, q) {
+    let G = fst(D)
+    let X = labeledK1(D)
+    labeledPathAt.{0, 1}[A](X, X, kPaths(G), kBase(G), kRead(G, kBase(G)), kLabelComplete(D),
+        kElimSet.{1}[A](G), p, q, r)
+}

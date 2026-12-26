@@ -1,0 +1,112 @@
+import "../foundations/cubical.jhp" { fromPathP, pathInd, ua, uaBeta }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { IsSet, arrowSet, piSet, sigmaPathExtAt }
+import "../foundations/univalence.jhp" { typePathExt }
+
+// A label a specifies a loop at every point. The family is dependent,
+// so the loops already move coherently when the point moves.
+pub def LoopLabels.{u, v}(A: Type.{u}, X: Type.{v}) -> Type.{max(u, v)} {
+    (x: X) -> A -> Path(X, x, x)
+}
+
+pub def LabeledType.{u, v}(A: Type.{u}) -> Type.{max(u, v + 1)} {
+    Sigma(X: Type.{v}, LoopLabels.{u, v}(A, X))
+}
+
+pub def PreservesLabels.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A), f: fst(X) -> fst(Y))
+    -> Type.{max(u, v)} {
+    (x: fst(X)) -> (a: A) -> Path(Path(fst(Y), f(x), f(x)), path i => f(snd(X)(x, a, i)), snd(Y)(f(x), a))
+}
+
+pub opaque loopLabelsSet.{u, v}(A: Type.{u}, X: Type.{v}, s: (x: X) -> IsSet(Path(X, x, x)))
+    -> IsSet(LoopLabels.{u, v}(A, X)) {
+    piSet.{v, max(u, v)}[X](fn x => A -> Path(X, x, x), fn x => arrowSet[A, Path(X, x, x)](s(x)))
+}
+
+pub opaque preservesLabelsProp.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A),
+    s: (y: fst(Y)) -> IsSet(Path(fst(Y), y, y)), f: fst(X) -> fst(Y))
+    -> IsProp(PreservesLabels.{u, v}[A](X, Y, f)) {
+    fn h => fn k => path i => fn x => fn a =>
+        s(f(x), path j => f(snd(X)(x, a, j)), snd(Y)(f(x), a), h(x, a), k(x, a), i)
+}
+
+// The carrier transport along any path of labeled types preserves
+// each loop, even when transport at reflexivity is only propositional.
+pub opaque labelsNatural.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A),
+    p: Path(LabeledType.{u, v}(A), X, Y))
+    -> PreservesLabels.{u, v}[A](X, Y, fn x => transport(path i => fst(p(i)), x)) {
+    let P = fn (U: LabeledType.{u, v}(A)) => fn (q: Path(LabeledType.{u, v}(A), X, U)) =>
+        PreservesLabels.{u, v}[A](X, U, fn x => transport(path i => fst(q(i)), x))
+    let e = transport(path i => PreservesLabels.{u, v}[A](X, X, fn x => transp(refl(fst(X)), ~i, x)),
+        fn x => fn a => refl)
+    pathInd.{max(u, v + 1), max(u, v)}(LabeledType.{u, v}(A), X, P, e, Y, p)
+}
+
+// Conversely, preservation gives the dependent part of a path.
+opaque liftLabels.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: Type.{v}, p: Path(Type.{v}, fst(X), Y),
+    L: LoopLabels.{u, v}(A, Y),
+    h: PreservesLabels.{u, v}[A](X, (Y, L), fn x => transport(p, x)))
+    -> PathP(path i => LoopLabels.{u, v}(A, p(i)), snd(X), L) {
+    let P = fn (Z: Type.{v}) => fn (q: Path(Type.{v}, fst(X), Z)) =>
+        (W: LoopLabels.{u, v}(A, Z)) -> PreservesLabels.{u, v}[A](X, (Z, W), fn x => transport(q, x)) ->
+            PathP(path i => LoopLabels.{u, v}(A, q(i)), snd(X), W)
+    let e: P(fst(X), refl) = fn W => fn k => {
+        let m = transport(path i => PreservesLabels.{u, v}[A](X, (fst(X), W), fn x => transp(refl(fst(X)), i, x)), k)
+        path i => fn x => fn a => m(x, a, i)
+    }
+    pathInd.{v + 1, max(u, v)}(Type.{v}, fst(X), P, e, Y, p, L, h)
+}
+
+pub def labeledPath.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A), e: Equiv(fst(X), fst(Y)),
+    h: PreservesLabels.{u, v}[A](X, Y, fst(e))) -> Path(LabeledType.{u, v}(A), X, Y) {
+    let k = transport(path i => PreservesLabels.{u, v}[A](X, Y, fn x => uaBeta(e, x, ~i)), h)
+    let p = ua(e)
+    let q = liftLabels.{u, v}[A](X, fst(Y), p, snd(Y), k)
+    path i => (p(i), q(i))
+}
+
+// A comparison f(x) = g(x) between two label-preserving maps is
+// invariant under every labeled loop at x. The initial square is
+// the target label along the comparison itself.
+pub opaque labelsFixed.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A),
+    f: fst(X) -> fst(Y), g: fst(X) -> fst(Y), h: PreservesLabels.{u, v}[A](X, Y, f),
+    k: PreservesLabels.{u, v}[A](X, Y, g), x: fst(X), r: Path(fst(Y), f(x), g(x)), a: A,
+    l: Path(fst(X), x, x), p: Path(Path(fst(X), x, x), snd(X)(x, a), l))
+    -> Path(Path(fst(Y), f(x), g(x)), transport(path i => Path(fst(Y), f(l(i)), g(l(i))), r), r) {
+    let P = fn (z: fst(X)) => Path(fst(Y), f(z), g(z))
+    let square = transport(path t => PathP(path i => Path(fst(Y), h(x, a, ~t, i), k(x, a, ~t, i)), r, r),
+        path i => path j => snd(Y)(r(j), a, i))
+    transport(path t => Path(P(x), transport(path i => P(p(t, i)), r), r),
+        fromPathP(path i => P(snd(X)(x, a, i)), r, r, square))
+}
+
+// For groupoids, preserving labels is a proposition. A comparison
+// of the underlying functions therefore detects equality of paths.
+pub opaque labeledPathExt.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A),
+    s: (y: fst(Y)) -> IsSet(Path(fst(Y), y, y)), p: Path(LabeledType.{u, v}(A), X, Y),
+    q: Path(LabeledType.{u, v}(A), X, Y),
+    h: (x: fst(X)) -> Path(fst(Y), transport(path i => fst(p(i)), x), transport(path i => fst(q(i)), x)))
+    -> Path(Path(LabeledType.{u, v}(A), X, Y), p, q) {
+    sigmaPathExtAt.{v + 1, max(u, v)}[Type.{v}](LoopLabels.{u, v}(A), X, Y, loopLabelsSet.{u, v}(A, fst(Y), s),
+        p, q, typePathExt(path i => fst(p(i)), path i => fst(q(i)), h))
+}
+
+// A comparison at one point suffices if every loop there has a
+// label and loop-invariant elements of sets extend over the source.
+pub opaque labeledPathAt.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), Y: LabeledType.{u, v}(A),
+    s: (y: fst(Y)) -> (z: fst(Y)) -> IsSet(Path(fst(Y), y, z)), x: fst(X),
+    read: Path(fst(X), x, x) -> A,
+    complete: (l: Path(fst(X), x, x)) -> Path(Path(fst(X), x, x), snd(X)(x, read(l)), l),
+    extend: (P: fst(X) -> Type.{v}) -> ((t: fst(X)) -> IsSet(P(t))) -> (a: P(x)) ->
+        ((l: Path(fst(X), x, x)) -> Path(P(x), transport(path i => P(l(i)), a), a)) -> (t: fst(X)) -> P(t),
+    p: Path(LabeledType.{u, v}(A), X, Y), q: Path(LabeledType.{u, v}(A), X, Y),
+    r: Path(fst(Y), transport(path i => fst(p(i)), x), transport(path i => fst(q(i)), x)))
+    -> Path(Path(LabeledType.{u, v}(A), X, Y), p, q) {
+    let f = fn (t: fst(X)) => transport(path i => fst(p(i)), t)
+    let g = fn (t: fst(X)) => transport(path i => fst(q(i)), t)
+    let P = fn (t: fst(X)) => Path(fst(Y), f(t), g(t))
+    let h = labelsNatural.{u, v}[A](X, Y, p)
+    let k = labelsNatural.{u, v}[A](X, Y, q)
+    let fixed = fn (l: Path(fst(X), x, x)) => labelsFixed.{u, v}[A](X, Y, f, g, h, k, x, r, read(l), l, complete(l))
+    labeledPathExt.{u, v}[A](X, Y, fn y => s(y, y), p, q, extend(P, fn t => s(f(t), g(t)), r, fixed))
+}

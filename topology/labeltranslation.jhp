@@ -1,0 +1,61 @@
+import "../algebra/group.jhp" { AbelianGroup }
+import "../foundations/cubical.jhp" { concat, equiv, fromPathP, idEquiv, sym, toPathP, ua, uaBeta }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/truncation.jhp" { truncRec }
+import "klabels.jhp" { LabelLoops, labelInjective, labelValue, labeledK1 }
+import "looplabels.jhp" { LabeledType, PreservesLabels, labeledPath, preservesLabelsProp }
+import "torsor.jhp" { K1, kBase, kFrame, kPaths, torsorInhabited, torsorSet }
+import "torsorhom.jhp" { idTorsorHom }
+import "translation.jhp" { evaluateTranslation, translateTorsor }
+
+// A mark on T makes translation the identity. Any propositional
+// property of the identity therefore holds even without a mark.
+opaque translationProperty[A: Type](D: AbelianGroup(A), T: K1(A, fst(D)),
+    P: (K1(A, fst(D)) -> K1(A, fst(D))) -> Type1, s: IsProp(P(translateTorsor(D, T))), e: P(fn x => x))
+    -> P(translateTorsor(D, T)) {
+    let G = fst(D)
+    truncRec.{1}[torsorSet(G, T), P(translateTorsor(D, T))](
+        fn u => transport(path i => P(evaluateTranslation(D, T, u, ~i)), e), s, torsorInhabited(G, T))
+}
+
+pub def translationEquiv[A: Type](D: AbelianGroup(A), T: K1(A, fst(D)))
+    -> Equiv(K1(A, fst(D)), K1(A, fst(D))) {
+    let K = K1(A, fst(D))
+    let f = translateTorsor(D, T);
+    (f, translationProperty(D, T, BiInv(K, K), isBiInvProp[K, K](f), snd(idEquiv(K))))
+}
+
+opaque returnUa.{u}[X: Type.{u}, Y: Type.{u}](e: Equiv(X, Y), x: X, y: Y, p: Path(Y, y, fst(e)(x)))
+    -> Path(X, transport(sym(ua(e)), y), x) {
+    let r = toPathP(ua(e), x, y, concat(uaBeta(e, x), y, sym(p)))
+    fromPathP(sym(ua(e)), y, x, path i => r(~i))
+}
+
+opaque labeledReturn.{u, v}[A: Type.{u}](X: LabeledType.{u, v}(A), e: Equiv(fst(X), fst(X)),
+    h: PreservesLabels.{u, v}[A](X, X, fst(e)), x: fst(X), y: fst(X), p: Path(fst(X), y, fst(e)(x)))
+    -> Sigma(q: Path(LabeledType.{u, v}(A), X, X), Path(fst(X), transport(path i => fst(q(i)), y), x)) {
+    (sym(labeledPath.{u, v}[A](X, X, e, h)), returnUa(e, x, y, p))
+}
+
+// The inverse path sends the regular torsor to T, since Hom(T,T)
+// contains the identity. It preserves all loop labels.
+pub def labelFrame[A: Type](D: AbelianGroup(A), T: K1(A, fst(D)))
+    -> Sigma(q: LabelLoops(D), Path(K1(A, fst(D)), labelValue(D, q), T)) {
+    let G = fst(D)
+    let X = labeledK1(D)
+    let h = translationProperty(D, T, PreservesLabels.{0, 1}[A](X, X),
+        preservesLabelsProp.{0, 1}[A](X, X, fn Y => kPaths(G, Y, Y), translateTorsor(D, T)),
+        fn Y => fn g => refl)
+    labeledReturn.{0, 1}[A](X, translationEquiv(D, T), h, T, kBase(G),
+        kFrame(G, translateTorsor(D, T, T), idTorsorHom(G, T)))
+}
+
+// Evaluation at the regular torsor identifies all loops of the
+// labeled groupoid with torsors, including their higher paths.
+pub def labelDelooping[A: Type](D: AbelianGroup(A)) -> Equiv(LabelLoops(D), K1(A, fst(D))) {
+    equiv[LabelLoops(D), K1(A, fst(D))](labelValue(D), fn T => fst(labelFrame(D, T)),
+        fn p => labelInjective(D, fst(labelFrame(D, labelValue(D, p))), p, snd(labelFrame(D, labelValue(D, p)))),
+        fn T => snd(labelFrame(D, T)))
+}

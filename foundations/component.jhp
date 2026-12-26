@@ -1,0 +1,69 @@
+import "pathequiv.jhp" { IsGroupoid, groupoidAlong, isGroupoidProp }
+import "equivalence.jhp" { BiInv, composeBiInv }
+import "proposition.jhp" { IsProp }
+import "sets.jhp" { subtypePath, subtypePathEquiv }
+
+// A large type may lack a small truncation. Record only its
+// elimination into propositions at the original universe level.
+// The witness itself lives one level higher.
+pub def Mere.{u}(X: Type.{u}) -> Type.{u + 1} {
+    (P: Type.{u}) -> IsProp(P) -> (X -> P) -> P
+}
+
+pub def merely.{u}[X: Type.{u}](x: X) -> Mere(X) { fn P => fn s => fn f => f(x) }
+
+pub opaque mereProp.{u}(X: Type.{u}) -> IsProp(Mere(X)) {
+    fn p => fn q => path i => fn P => fn s => fn f => s(p(P, s, f), q(P, s, f), i)
+}
+
+pub def Component.{u}[X: Type.{u}](x: X) -> Type.{u + 1} {
+    Sigma(y: X, Mere(Path(X, x, y)))
+}
+
+pub def componentBase.{u}[X: Type.{u}](x: X) -> Component(x) {
+    (x, merely[Path(X, x, x)](refl))
+}
+
+pub def componentPaths.{u}[X: Type.{u}](x: X, y: Component(x), z: Component(x))
+    -> Equiv(Path(Component(x), y, z), Path(X, fst(y), fst(z))) {
+    subtypePathEquiv.{u, u + 1}[X](fn t => Mere(Path(X, x, t)), fn t => mereProp(Path(X, x, t)), y, z)
+}
+
+pub def componentElim.{u}[X: Type.{u}](x: X, P: Component(x) -> Type.{u},
+    s: (y: Component(x)) -> IsProp(P(y)), d: P(componentBase(x)), y: Component(x)) -> P(y) {
+    let lift = subtypePath.{u, u + 1}[X](fn t => Mere(Path(X, x, t)), fn t => mereProp(Path(X, x, t)),
+        componentBase(x), y)
+    snd(y)(P(y), s(y), fn p => transport(path i => P(lift(p, i)), d))
+}
+
+// Transfer elimination into propositions along a pointed equivalence.
+pub opaque connectedAlong.{u, v, w}[X: Type.{u}, Y: Type.{v}](e: Equiv(X, Y), x: X, y: Y,
+    p: Path(Y, fst(e)(x), y),
+    connected: (Q: Y -> Type.{w}) -> ((z: Y) -> IsProp(Q(z))) -> Q(y) -> (z: Y) -> Q(z),
+    P: X -> Type.{w}, s: (z: X) -> IsProp(P(z)), d: P(x), z: X) -> P(z) {
+    let g = fst(fst(snd(e)))
+    let l = snd(fst(snd(e)))
+    let b = transport(path i => P(l(x, ~i)), d)
+    let u = connected(fn t => P(g(t)), fn t => s(g(t)), transport(path i => P(g(p(i))), b), fst(e)(z))
+    transport(path i => P(l(z, i)), u)
+}
+
+// It suffices to check the loops of the center. Eliminate the two
+// endpoints in turn, keeping each proposition in the original universe.
+pub opaque componentTwoType.{u}[X: Type.{u}](x: X, s: IsGroupoid(Path(X, x, x)), y: Component(x), z: Component(x))
+    -> IsGroupoid(Path(Component(x), y, z)) {
+    let t = componentElim(x, fn a => IsGroupoid(Path(X, x, fst(a))),
+        fn a => isGroupoidProp(Path(X, x, fst(a))), s, z)
+    let h = componentElim(x, fn a => IsGroupoid(Path(X, fst(a), fst(z))),
+        fn a => isGroupoidProp(Path(X, fst(a), fst(z))), t, y)
+    groupoidAlong(componentPaths(x, y, z), h)
+}
+
+// Transfer a computation of the ambient loops. Expose the action
+// on loops independently of the two inverse proofs.
+pub opaque componentLoopBiInv.{u, v}[X: Type.{u}, Y: Type.{v}](x: X, e: Equiv(Path(X, x, x), Y))
+    -> BiInv(Path(Component(x), componentBase(x), componentBase(x)), Y, fn p => fst(e)(path i => fst(p(i)))) {
+    let L = Path(Component(x), componentBase(x), componentBase(x))
+    let c = componentPaths(x, componentBase(x), componentBase(x))
+    composeBiInv[L, Path(X, x, x), Y](fst(c), fst(e), snd(c), snd(e))
+}

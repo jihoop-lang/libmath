@@ -38,6 +38,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   decides equality of loops and computes the map to the torus.
 - [Monodromy](classifying.md) classifies pointed maps into K(G, 1)
   by homomorphisms from the fundamental group and computes first cohomology.
+- [Second delooping](delooping.md) constructs K(A, 2) for an abelian group
+  and recovers the group from squares with constant edges.
 - [Categories and the Yoneda lemma](yoneda.md) reconstructs a natural
   transformation from its value at the identity and proves that the
   Yoneda embedding is fully faithful.

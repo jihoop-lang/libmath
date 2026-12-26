@@ -92,6 +92,7 @@ and their computations. Use `@libmath/classifying.jhp` for
 [presentation complexes and group torsors](algebra.md#the-classifying-space-of-a-group)
 and [classification by monodromy](classifying.md). Use
 `@libmath/firstcohomology.jhp` to compute [first cohomology](classifying.md#first-cohomology).
+Use `@libmath/delooping.jhp` for [the construction of K(A, 2)](delooping.md).
 The collections `@libmath/hit.jhp`,
 `@libmath/families.jhp` and `@libmath/inductive.jhp` group examples
 by the type of inductive definition they use.
