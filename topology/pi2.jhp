@@ -1,0 +1,93 @@
+import "../algebra/group.jhp" { Group }
+import "../algebra/grouphom.jhp" { GroupHom, homInverse }
+import "../algebra/grouppath.jhp" { Groups, groupPath }
+import "../algebra/hom.jhp" { GroupIso, composeIso, isoInjective, makeGroupIso, reverseIso }
+import "../algebra/intgroup.jhp" { integerGroup, negInt }
+import "../data/integer.jhp" { Int, addInt }
+import "../data/intset.jhp" { intSet }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/effective.jhp" { setTruncPath }
+import "../foundations/settrunc.jhp" { setTruncExt, setTruncRec, truncIsSet }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp, truncRec }
+import "circle.jhp" { Circle, base }
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass, mapLoopConcat }
+import "hopf.jhp" {
+    SphereLoops, SphereSquares, boundarySuspended, hopfBoundary, meridian, sphereDegree, sphereTurns, suspendLoop
+}
+import "hopfcode.jhp" { suspendedBoundary }
+import "pi1.jhp" { circlePi1, circlePi1Iso, loopsSet }
+import "sphere.jhp" { Sphere, pole }
+import "winding.jhp" { Loops }
+
+// The second homotopy group is the fundamental group of the based loop
+// space. Its elements are classes of squares with a fixed boundary.
+pub def Pi2(A: Type, a: A) -> Type { Pi1(Path(A, a, a), refl(a)) }
+
+pub def squareClass(A: Type, a: A, p: Path(Path(A, a, a), refl(a), refl(a))) -> Pi2(A, a) {
+    loopClass(Path(A, a, a), refl(a), p)
+}
+
+pub def secondGroup(A: Type, a: A) -> Group(Pi2(A, a)) {
+    fundamentalGroup(Path(A, a, a), refl(a))
+}
+
+pub def spherePi2 : Group(Pi2(Sphere, pole)) { secondGroup(Sphere, pole) }
+
+// Suspension respects concatenation by functoriality of meridian.
+// The Hopf boundary descends to classes because circle loops form a
+// set. The two homotopies provide inverse laws in opposite directions.
+pub def suspensionIso : GroupIso(Loops, Pi2(Sphere, pole), circlePi1, spherePi2) {
+    let Q = Pi2(Sphere, pole)
+    let c = squareClass(Sphere, pole)
+    let h: GroupHom(Loops, Q, circlePi1, spherePi2) = (fn p => c(suspendLoop(p)),
+        fn p => fn q => path i => c(mapLoopConcat[Circle, SphereLoops](meridian, base, p, q, i)))
+    let back = setTruncRec[SphereSquares, Loops](hopfBoundary, loopsSet)
+    let fixes = setTruncExt[SphereSquares, Q](truncIsSet(SphereSquares),
+        fn x => fst(h)(back(x)), fn x => x, suspendedBoundary)
+    makeGroupIso[Loops, Q](circlePi1, spherePi2, h, back, boundarySuspended, fn x => path i => fixes(i, x))
+}
+
+pub def spherePi2Iso : GroupIso(Pi2(Sphere, pole), Int, spherePi2, integerGroup) {
+    composeIso[Pi2(Sphere, pole), Loops, Int](spherePi2, circlePi1, integerGroup,
+        reverseIso[Loops, Pi2(Sphere, pole)](circlePi1, spherePi2, suspensionIso), circlePi1Iso)
+}
+
+pub def classDegree : Pi2(Sphere, pole) -> Int { fst(fst(spherePi2Iso)) }
+
+pub theorem classDegreeBeta(p: SphereSquares)
+    -> Path(Int, classDegree(squareClass(Sphere, pole, p)), sphereDegree(p)) { refl }
+
+pub theorem sphereNormalForm(p: SphereSquares) -> Path(Pi2(Sphere, pole),
+    squareClass(Sphere, pole, sphereTurns(sphereDegree(p))), squareClass(Sphere, pole, p)) {
+    fst(snd(snd(spherePi2Iso)))(squareClass(Sphere, pole, p))
+}
+
+pub theorem degreeConcat(p: SphereSquares, q: SphereSquares)
+    -> Path(Int, sphereDegree(concat(p, refl(pole), q)), addInt(sphereDegree(p), sphereDegree(q))) {
+    snd(fst(spherePi2Iso))(squareClass(Sphere, pole, p), squareClass(Sphere, pole, q))
+}
+
+pub theorem degreeReverse(p: SphereSquares) -> Path(Int, sphereDegree(sym(p)), negInt(sphereDegree(p))) {
+    homInverse[Pi2(Sphere, pole), Int](spherePi2, integerGroup, fst(spherePi2Iso), squareClass(Sphere, pole, p))
+}
+
+// Equality of degrees characterizes mere homotopy relative to the
+// boundary. There is no choice of a particular homotopy in this law.
+pub theorem sameDegree(p: SphereSquares, q: SphereSquares)
+    -> Equiv(Path(Int, sphereDegree(p), sphereDegree(q)), Trunc(Path(SphereSquares, p, q))) {
+    let E = Path(Int, sphereDegree(p), sphereDegree(q))
+    let D = Path(SphereSquares, p, q)
+    let c = squareClass(Sphere, pole)
+    let h = intSet(sphereDegree(p), sphereDegree(q))
+    let get = fn (e: E) => fst(setTruncPath(SphereSquares, p, q))(
+        isoInjective[Pi2(Sphere, pole), Int, spherePi2, integerGroup](spherePi2Iso, c(p), c(q), e))
+    let put = truncRec[D, E](fn r => path i => sphereDegree(r(i)), h)
+    equiv[E, Trunc(D)](get, put, fn e => h(put(get(e)), e), fn r => truncIsProp(D, get(put(r)), r))
+}
+
+pub theorem sphereGroupPath : Path(Groups, (Pi2(Sphere, pole), spherePi2), (Int, integerGroup)) {
+    groupPath[Pi2(Sphere, pole), Int](spherePi2, integerGroup, spherePi2Iso)
+}
+
+pub theorem sphereGroupBeta(p: SphereSquares) -> Path(Int,
+    transport(path i => fst(sphereGroupPath(i)), squareClass(Sphere, pole, p)), sphereDegree(p)) { refl }

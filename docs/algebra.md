@@ -292,6 +292,47 @@ of S². [CheckFundamental.agda](../tests/CheckFundamental.agda) checks
 the group construction, induced maps, products and the sphere argument
 independently.
 
+## The second homotopy group of the sphere
+
+The next group detects the generating square. In
+[pi2.jhp](../topology/pi2.jhp), `Pi2(A, a)` is the fundamental group of
+the loop space based at the constant loop. Its elements are classes of
+squares with a fixed boundary. For the sphere, the [Hopf family](hit.md#lift-a-square-through-the-hopf-family)
+assigns each such square an integer degree. This gives **π₂(S²) ≅ ℤ**.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem classify : GroupIso(Pi2(Sphere, pole), Int, spherePi2, integerGroup) {
+    spherePi2Iso
+}
+
+theorem twiceAround : Path(Int, sphereDegree(concat(surface, refl(pole), surface)),
+    Above(suc(suc(zero)))) {
+    concat(degreeConcat(surface, surface), Above(suc(suc(zero))),
+        path i => addInt(degreeSurface(i), degreeSurface(i)))
+}
+
+theorem sameClass(p: SphereSquares, q: SphereSquares, h: Path(Int, sphereDegree(p), sphereDegree(q)))
+    -> Trunc(Path(SphereSquares, p, q)) { fst(sameDegree(p, q))(h) }
+```
+
+`boundarySuspended` recovers a circle loop from its suspension. For
+the inverse law, [hopfcode.jhp](../topology/hopfcode.jhp) compares a
+sphere loop with a meridian using the set of homotopy classes of paths
+between them. Moving both around the generating square preserves this
+set. At the basepoints both move by the same turn, and translation
+identifies the diagonal sets. The compatibility condition is a
+proposition, so connectedness extends it to every pair. Transporting
+the constant class along each row now gives `suspendedBoundary`.
+
+`degreeReverse` changes the sign when the first axis is reversed.
+`sphereNormalForm` recovers a representative from the degree up to
+equality of classes. The last example uses propositional truncation
+because the degree determines whether a homotopy exists without
+selecting one. The [public client](../tests/pi2.jhp) also checks that
+transport along the path of groups computes the degree.
+
 ## A nonabelian fundamental group
 
 The [figure eight](eight.md) has two loops meeting at a point.

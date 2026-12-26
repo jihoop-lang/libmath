@@ -37,6 +37,13 @@ theorem collapseLoop(x: SetTrunc(Bool), p: Path(SetTrunc(Bool), x, x))
 `setTruncRec`로 확장합니다. `A` 자체가 집합이면 `setTruncEquiv`가 `SetTrunc(A)`와
 `A`의 동치를 보입니다.
 
+반대로 두 동치류가 같으면 대표원에 대해 무엇을 알 수 있을까요?
+[setTruncPath](../../foundations/effective.jhp)는
+`Path(SetTrunc(A), inc0(A, x), inc0(A, y))`와 `Trunc(Path(A, x, y))`의
+동치를 줍니다. `x`에서 출발하는 경로가 존재한다는 술어를 명제들의 집합으로
+내려서 증명합니다. 같은 모듈의 `setPathSet`은 유니밸런스를 사용해 집합을
+끝점으로 하는 타입의 경로들이 집합을 이룬다는 것을 보입니다.
+
 ## 재귀 경로 필드
 
 생성자는 앞에 나온 직접 재귀 필드 사이의 경로를 받을 수 있습니다. 다음 예제에서는

@@ -38,6 +38,13 @@ forward map restricts to representatives. The inverse extends by
 `setTruncRec`. When `A` itself is a set, `setTruncEquiv` exhibits
 `SetTrunc(A)` and `A` as equivalent.
 
+Conversely, what does equality of two classes say about their
+representatives? [setTruncPath](../foundations/effective.jhp) identifies
+`Path(SetTrunc(A), inc0(A, x), inc0(A, y))` with `Trunc(Path(A, x, y))`.
+It descends the predicate of being merely connected to `x` into the set
+of propositions. The same module provides `setPathSet`, which uses
+univalence to show that paths of types into a set form a set.
+
 ## Recursive path fields
 
 A constructor can take paths between its earlier direct recursive

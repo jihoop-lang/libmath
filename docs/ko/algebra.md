@@ -279,6 +279,46 @@ theorem allClasses(t: Pi1(Sphere, pole))
 [CheckFundamental.agda](../../tests/CheckFundamental.agda)는 군의 구성, 유도 사상,
 곱과 구면에 관한 논증을 독립적으로 검사합니다.
 
+## 구면의 이차 호모토피군
+
+다음 차원의 군에서는 생성 정사각형을 검출할 수 있습니다.
+[pi2.jhp](../../topology/pi2.jhp)의 `Pi2(A, a)`는 상수 루프를 기점으로 삼은
+루프 공간의 기본군입니다. 원소는 경계를 고정한 정사각형의 동치류입니다.
+구면에서는 [호프 타입족](hit.md#호프-타입족을-따라-정사각형-들어-올리기)이
+각 정사각형에 정수 차수를 부여합니다. 이 사상으로 **π₂(S²) ≅ ℤ**를 얻습니다.
+
+```jihoop check
+import "@libmath/topology.jhp" *
+
+theorem classify : GroupIso(Pi2(Sphere, pole), Int, spherePi2, integerGroup) {
+    spherePi2Iso
+}
+
+theorem twiceAround : Path(Int, sphereDegree(concat(surface, refl(pole), surface)),
+    Above(suc(suc(zero)))) {
+    concat(degreeConcat(surface, surface), Above(suc(suc(zero))),
+        path i => addInt(degreeSurface(i), degreeSurface(i)))
+}
+
+theorem sameClass(p: SphereSquares, q: SphereSquares, h: Path(Int, sphereDegree(p), sphereDegree(q)))
+    -> Trunc(Path(SphereSquares, p, q)) { fst(sameDegree(p, q))(h) }
+```
+
+`boundarySuspended`는 원 위 루프를 현수한 뒤 경계 사상으로 원래 루프를
+복원합니다. 반대 방향의 법칙을 증명하기 위해
+[hopfcode.jhp](../../topology/hopfcode.jhp)는 구면 위 루프와 자오선을 잇는
+경로들의 호모토피 동치류 집합을 구성합니다. 양쪽을 생성 정사각형을 따라 함께
+옮겨도 이 집합은 보존됩니다. 두 기점에서는 양쪽이 같은 한 바퀴만큼 움직이고,
+평행 이동으로 대각선상의 집합들을 서로 식별할 수 있습니다. 이 호환 조건은
+명제이므로 연결성을 이용해 모든 쌍으로 확장합니다. 이제 상수 동치류를 각 행을
+따라 운반하면 `suspendedBoundary`가 나옵니다.
+
+`degreeReverse`는 첫째 축을 뒤집으면 차수의 부호가 바뀐다고 말합니다.
+`sphereNormalForm`은 차수로부터 같은 동치류의 대표원을 복원합니다. 마지막 예제에
+명제 절단이 등장하는 이유는 차수로 호모토피의 존재 여부를 알 수 있어도 특정
+호모토피를 택할 수는 없기 때문입니다. [사용 예제](../../tests/pi2.jhp)는 군의
+경로를 따라 운반한 결과가 차수로 계산된다는 사실도 검사합니다.
+
 ## 아벨군이 아닌 기본군
 
 [8자 공간](eight.md)에는 한 점에서 만나는 루프 두 개가 있습니다. 기본군은 두
