@@ -211,3 +211,32 @@ theorem readBack(z: Int) -> Path(Bool, fst(yonedaEval(C, Z, representable(C, Bit
 두 역법칙과 자연성, 충실충만성을 독립적으로 증명합니다.
 [독립 검사](tests.md#독립적인-수학-검증)에서 실행 명령과
 비교 범위를 확인할 수 있습니다.
+
+## 표현 가능 전층 사이의 동형
+
+`Y(x)`와 `Y(y)`가 자연동형이라고 합시다. 정방향 자연변환을 `x`의 항등 사상에서,
+역방향 자연변환을 `y`의 항등 사상에서 평가하면 서로 역인 두 사상을 얻습니다.
+`yonedaIso(C, x, y)`는 이 구성과 양쪽에서 각각 뒤에 합성하는 역구성을
+하나의 동치로 묶습니다.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, Hom, Iso, allPresheaves, catId, representable, yonedaIso }
+
+theorem recover[O: Type](C: Category(O), x: O, y: O,
+    d: Iso(allPresheaves(C), representable(C, x), representable(C, y)))
+    -> Path(Hom(C, x, y), fst(fst(snd(snd(yonedaIso(C, x, y))))(d)), fst(fst(d))(x, catId(C, x))) {
+    refl
+}
+```
+
+이 논증은 모든 충실충만 함자에 적용됩니다. `reflectIso`는 충만성을 이용해
+두 사상을 원래 범주로 옮기고, 충실성을 이용해 두 역법칙을 증명합니다.
+`fullyFaithfulIso`에서 두 왕복이 항등임을 보일 때는 정방향 사상만 비교하면
+충분합니다. `catIsoExt`는 역의 유일성과 각 사상 타입이 집합이라는 사실로
+이를 증명합니다.
+
+`coreCategory(C)`는 `C`의 대상을 모두 유지하고 사상 타입으로
+`Iso(C, x, y)`를 씁니다. `coreInverse`는 이 범주에서 모든 사상에 역이
+있음을 증명합니다. `forgetCore`는 각 동형을 정방향 사상으로 보내고,
+`coreFunctor`는 임의의 함자를 양쪽 범주의 가역 사상에 제한합니다.
+[양방향 계산과 불리언 교환 예제](../../tests/category_iso.jhp)도 참조하세요.

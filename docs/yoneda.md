@@ -213,3 +213,31 @@ this homomorphism. [CheckYoneda.agda](../tests/CheckYoneda.agda) proves
 the two inverse laws, naturality and full faithfulness independently
 in safe Cubical Agda. See [independent checks](tests.md#independent-mathematical-checks)
 for the command and the limits of this comparison.
+
+## Isomorphic representables
+
+Suppose `Y(x)` and `Y(y)` are naturally isomorphic. Evaluate the forward
+transformation at the identity of `x` and the backward one at the identity
+of `y`. These two arrows are inverse. The equivalence `yonedaIso(C, x, y)`
+packages this construction and its inverse, postcomposition in each direction.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, Hom, Iso, allPresheaves, catId, representable, yonedaIso }
+
+theorem recover[O: Type](C: Category(O), x: O, y: O,
+    d: Iso(allPresheaves(C), representable(C, x), representable(C, y)))
+    -> Path(Hom(C, x, y), fst(fst(snd(snd(yonedaIso(C, x, y))))(d)), fst(fst(d))(x, catId(C, x))) {
+    refl
+}
+```
+
+The argument works for every fully faithful functor. `reflectIso` lifts
+the two arrows using fullness. Faithfulness then reflects their two
+inverse laws. In `fullyFaithfulIso`, the round trips follow from equality
+of the forward arrows alone. The proof `catIsoExt` uses uniqueness of the
+inverse and the fact that every hom type is a set.
+
+`coreCategory(C)` keeps all the objects of `C` and takes `Iso(C, x, y)`
+as its hom type. Every such arrow is invertible by `coreInverse`.
+`forgetCore` sends it to its forward map, and `coreFunctor` restricts
+any functor to the cores. See [the two directions and a Boolean swap](../tests/category_iso.jhp).

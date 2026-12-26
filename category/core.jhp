@@ -1,0 +1,49 @@
+import "category.jhp" { Category, catAssoc, idThen, makeCategory, thenId }
+import "fullyfaithful.jhp" { fullyFaithfulIso, mapIso }
+import "functor.jhp" { FullyFaithful, Functor, mapCompose, mapId }
+import "isomorphism.jhp" {
+    IsIso, Iso, catIsoExt, inverseIso, isoCompose, isoIdentity, isoLeft, isoRight, isoSet
+}
+
+// The core retains every object and exactly the invertible arrows.
+pub def coreCategory.{o, h}[O: Type.{o}](C: Category.{o, h}(O)) -> Category.{o, h}(O) {
+    let c = isoCompose(C)
+    let id = isoIdentity(C)
+    makeCategory.{o, h}[O](Iso(C), id, c, isoSet(C),
+        (fn x => fn y => fn f => catIsoExt(C, x, y, c(x, x, y, id(x), f), f, idThen(C, x, y, fst(f))),
+            (fn x => fn y => fn f => catIsoExt(C, x, y, c(x, y, y, f, id(y)), f, thenId(C, x, y, fst(f))),
+                fn w => fn x => fn y => fn z => fn f => fn g => fn k =>
+                catIsoExt(C, w, z, c(w, y, z, c(w, x, y, f, g), k), c(w, x, z, f, c(x, y, z, g, k)),
+                    catAssoc(C, w, x, y, z, fst(f), fst(g), fst(k))))))
+}
+
+pub def coreInverse.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y))
+    -> IsIso(coreCategory(C), x, y, d) {
+    let e = inverseIso(C, x, y, d);
+    (e, (catIsoExt(C, x, x, isoCompose(C, x, y, x, d, e), isoIdentity(C, x), isoLeft(C, x, y, d)),
+            catIsoExt(C, y, y, isoCompose(C, y, x, y, e, d), isoIdentity(C, y), isoRight(C, x, y, d))))
+}
+
+pub def forgetCore.{o, h}[O: Type.{o}](C: Category.{o, h}(O))
+    -> Functor.{o, h, o, h}[O, O](coreCategory(C), C) {
+    (fn x => x, (fn x => fn y => fn d => fst(d),
+            (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+
+pub def coreFunctor.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D))
+    -> Functor.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D)) {
+    let p = fst(F)
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F);
+    (p, (m, (fn x => catIsoExt(D, p(x), p(x), m(x, x, isoIdentity(C, x)), isoIdentity(D, p(x)),
+                    mapId.{a, u, b, v}[A, B](C, D, F, x)),
+                fn x => fn y => fn z => fn f => fn g => catIsoExt(D, p(x), p(z), m(x, z, isoCompose(C, x, y, z, f, g)),
+                    isoCompose(D, p(x), p(y), p(z), m(x, y, f), m(y, z, g)),
+                    mapCompose.{a, u, b, v}[A, B](C, D, F, x, y, z, fst(f), fst(g))))))
+}
+
+pub theorem fullyFaithfulCore.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), full: FullyFaithful.{a, u, b, v}[A, B](C, D, F))
+    -> FullyFaithful.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D), coreFunctor.{a, u, b, v}[A, B](C, D, F)) {
+    fn x => fn y => snd(fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y))
+}
