@@ -352,3 +352,45 @@ theorem productAut : Equiv(Path(UnmarkedCircleBundle, P, P), Prod(Circle, Bool))
     zeroBundleLoops(productBundle, productBundleClass)
 }
 ```
+
+## 타입족의 고차 경로
+
+(X, a)에서 (Y, g(a))로 가는 점을 보존하는 사상들이 집합을 이룬다고
+합시다. 그러면 f에서 g로 가는 임의의 두 호모토피 사이의 경로 공간에서
+[a에 대입하는 연산](../../topology/evaluation.jhp)은 동치입니다.
+역방향에서는 먼저 두 호모토피를 점을 보존하는 사상의 공간으로 들어 올립니다.
+표지를 고정하면 집합 조건에 의해 추가로 필요한 일관성의 증명은 유일합니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem squares(X: Type, Y: Type1, a: X, f: X -> Y, s: IsSet(PointedMap.{0, 1}(X, a, Y, f(a))))
+    -> Equiv(DoubleLoop(X -> Y, f), DoubleLoop(Y, f(a))) {
+    evaluationSquares.{0, 1}[X, Y](a, f, s)
+}
+```
+
+구면 위에서 섬유가 1-타입인 표지 없는 타입족을 생각해 봅시다.
+이때는 중심의 계산으로부터 집합 조건이 따라옵니다.
+[타입족들의 정사각형](../../topology/familyhigher.jhp)에 극점을 대입하면
+타입들의 정사각형이 됩니다. 이 연산은 2차 호모토피 군을 실제 극점 섬유의
+호모토피 중심과 동일시합니다. 3차 이상의 루프 공간은 모두 축약 가능합니다.
+
+따라서 [원다발](../../topology/bundlehigher.jhp)의 모든 연결 성분에서
+2차 호모토피 군은 ℤ입니다. 표지를 정하면 부호가 결정됩니다.
+정사각형에 대응하는 정수는 그 정사각형에 극점을 대입하여 만든 타입족의
+분류값입니다. 표지를 반사하면 이 정수의 부호가 바뀝니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem second(F: CircleBundle)
+    -> GroupIso(DoubleLoop(UnmarkedCircleBundle, forgetBundleMark(F)), Int, bundlePi2(forgetBundleMark(F)), integerGroup) {
+    bundlePi2Iso(F)
+}
+
+theorem read(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle), q: DoubleLoop(UnmarkedCircleBundle, F))
+    -> Path(Int, fst(fst(bundlePi2At(F, p)))(q), circleBundleClass(bundleAtPole(F, p, q))) {
+    refl
+}
+```

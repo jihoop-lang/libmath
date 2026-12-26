@@ -1,0 +1,107 @@
+import "../algebra/group.jhp" { Group }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhp" { integerGroup, negInt }
+import "../data/integer.jhp" { Int }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, pathToEquiv, transportMap }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/pathequiv.jhp" { IsGroupoid }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/sets.jhp" { IsSet, injectiveSet, piSet }
+import "bundlemark.jhp" { circleBundleChange }
+import "bundlepaths.jhp" { UnmarkedCircleBundle, forgetBundleMark }
+import "circle.jhp" { Circle }
+import "circleaut.jhp" { circleLoopSign }
+import "circlebundle.jhp" { CircleBundle, circleBundleClass }
+import "circlecenter.jhp" { circleGroupoid, circleUniverseGroup, circleUniversePi2Iso }
+import "familyhigher.jhp" { familyHigherContr, familySquareGroup, familySquareIso, fiberGroupoid }
+import "higher.jhp" { DoubleLoop, iteratedLoops }
+import "sphere.jhp" { Sphere, pole, sphereRec }
+import "spherefamily.jhp" { SphereFamily, sphereFamilies }
+import "universecenter.jhp" {
+    HomotopyCenter, UniverseSquares, centerGroup, universeCenterIso, universeSquareGroup
+}
+import "unmarked.jhp" { UnmarkedFamily }
+
+// A marked family is a coherent choice of loops on the fiber. For
+// groupoid fibers those loops are sets, so marked families form a set.
+pub opaque sphereFamiliesSet.{u}(A: Type.{u}, h: IsGroupoid(A)) -> IsSet(SphereFamily(A)) {
+    let e = sphereFamilies(A)
+    injectiveSet[SphereFamily(A), HomotopyCenter(A)](fst(e),
+        piSet.{u, u}[A](fn x => Path(A, x, x), fn x => h(x, x)), biInjective(fst(e), snd(e)))
+}
+
+// For an unmarked family evaluate the square at the pole. The answer
+// is intrinsic to the actual pole fiber and needs no orientation.
+pub def sphereFamilyCenter(A: Type, h: IsGroupoid(A), F: UnmarkedFamily(Sphere, pole, A))
+    -> GroupIso(DoubleLoop(UnmarkedFamily(Sphere, pole, A), F), HomotopyCenter(fst(F)(pole)),
+        familySquareGroup(pole, A, h, sphereFamiliesSet(A, h), F),
+        centerGroup(fst(F)(pole), fiberGroupoid(pole, A, h, F))) {
+    let U = UnmarkedFamily(Sphere, pole, A)
+    let B = fst(F)(pole)
+    let t = fiberGroupoid(pole, A, h, F)
+    let s = sphereFamiliesSet(A, h)
+    composeIso[DoubleLoop(U, F), UniverseSquares(B), HomotopyCenter(B)](
+        familySquareGroup(pole, A, h, s, F), universeSquareGroup(B, t), centerGroup(B, t),
+        familySquareIso(pole, A, h, s, F), universeCenterIso(B, t))
+}
+
+pub theorem sphereFamilyHigher(A: Type, h: IsGroupoid(A), F: UnmarkedFamily(Sphere, pole, A), n: Nat)
+    -> IsContr(fst(iteratedLoops.{1}(UnmarkedFamily(Sphere, pole, A), F, suc(suc(suc(n)))))) {
+    familyHigherContr(pole, A, h, sphereFamiliesSet(A, h), F, n)
+}
+
+// Transport of universe squares preserves pasting. The two fibers
+// can have independently supplied proofs of the groupoid condition.
+pub def squareGroupChange.{u}[A: Type.{u}, B: Type.{u}](p: Path(Type.{u}, A, B), s: IsGroupoid(A), t: IsGroupoid(B))
+    -> GroupIso(UniverseSquares(A), UniverseSquares(B), universeSquareGroup(A, s), universeSquareGroup(B, t)) {
+    let U = UniverseSquares.{u}
+    let P = fn (X: Type.{u}) => Prod(U(X), U(X))
+    let f = fn (X: Type.{u}) => fn (z: P(X)) => concat(fst(z), refl(X), snd(z))
+    groupIsoOfEquiv[U(A), U(B)](universeSquareGroup(A, s), universeSquareGroup(B, t),
+        pathToEquiv(path i => U(p(i))), fn x => fn y => transportMap.{u + 1, u + 1, u + 1}[Type.{u}](
+            P, U, f, A, B, p, (x, y)))
+}
+
+pub def bundlePi2(F: UnmarkedCircleBundle) -> Group(DoubleLoop(UnmarkedCircleBundle, F)) {
+    familySquareGroup(pole, Circle, circleGroupoid, sphereFamiliesSet(Circle, circleGroupoid), F)
+}
+
+// The marking supplies the orientation for the integer comparison.
+pub def bundlePi2At(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle))
+    -> GroupIso(DoubleLoop(UnmarkedCircleBundle, F), Int, bundlePi2(F), integerGroup) {
+    let B = fst(F)(pole)
+    let t = fiberGroupoid(pole, Circle, circleGroupoid, F)
+    let H = universeSquareGroup(B, t)
+    let e = familySquareIso(pole, Circle, circleGroupoid, sphereFamiliesSet(Circle, circleGroupoid), F)
+    let k = composeIso[UniverseSquares(B), UniverseSquares(Circle), Int](H, circleUniverseGroup, integerGroup,
+        squareGroupChange(p, t, circleGroupoid), circleUniversePi2Iso)
+    composeIso[DoubleLoop(UnmarkedCircleBundle, F), UniverseSquares(B), Int](bundlePi2(F), H, integerGroup, e, k)
+}
+
+pub def bundlePi2Iso(F: CircleBundle)
+    -> GroupIso(DoubleLoop(UnmarkedCircleBundle, forgetBundleMark(F)), Int, bundlePi2(forgetBundleMark(F)), integerGroup) {
+    bundlePi2At(forgetBundleMark(F), snd(F))
+}
+
+// A square of bundles evaluated at the pole is itself a square of
+// types. Its integer is exactly the class of the resulting bundle.
+pub def bundleAtPole(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle),
+    q: DoubleLoop(UnmarkedCircleBundle, F)) -> CircleBundle {
+    (sphereRec(fst(F)(pole), path i => path j => fst(q(i, j))(pole)), p)
+}
+
+pub theorem bundlePi2Beta(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle),
+    q: DoubleLoop(UnmarkedCircleBundle, F))
+    -> Path(Int, fst(fst(bundlePi2At(F, p)))(q), circleBundleClass(bundleAtPole(F, p, q))) {
+    refl
+}
+
+pub theorem bundlePi2Sign(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle),
+    r: Path(Type, Circle, Circle), q: DoubleLoop(UnmarkedCircleBundle, F))
+    -> Path(Int, fst(fst(bundlePi2At(F, concat(p, Circle, r))))(q), if circleLoopSign(r) {
+        negInt(fst(fst(bundlePi2At(F, p)))(q))
+    } else { fst(fst(bundlePi2At(F, p)))(q) }) {
+    circleBundleChange(r, bundleAtPole(F, p, q))
+}

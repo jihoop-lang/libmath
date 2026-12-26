@@ -1,0 +1,48 @@
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/sets.jhp" { IsSet, subtypePathEquiv }
+import "../foundations/totalspace.jhp" { projectionPaths }
+import "higher.jhp" { DoubleLoop }
+import "pointed.jhp" { PointedMap }
+
+// The initial lift obtained by moving the constant final path
+// backwards along p is p itself, up to the extent of the transport.
+opaque recoverPath.{v}[Y: Type.{v}, x: Y, y: Y](p: Path(Y, x, y))
+    -> Path(Path(Y, x, y), transport(path i => Path(Y, p(~i), y), refl(y)), p) {
+    path t => transp(path i => Path(Y, p(~(t | i)), y), t, path j => p(~t | j))
+}
+
+// When pointed maps form a set, any two lifts with the same pointing
+// agree uniquely. Thus higher paths of maps are detected by evaluation.
+opaque evaluationBiInv.{u, v}[X: Type.{u}, Y: Type.{v}](a: X, f: X -> Y, g: X -> Y,
+    s: IsSet(PointedMap.{u, v}(X, a, Y, g(a))), p: Path(X -> Y, f, g), q: Path(X -> Y, f, g))
+    -> BiInv(Path(Path(X -> Y, f, g), p, q),
+        Path(Path(Y, f(a), g(a)), path i => p(i, a), path i => q(i, a)),
+        fn h => path t => path i => h(t, i, a)) {
+    let M = PointedMap.{u, v}(X, a, Y, g(a))
+    let P = fn (h: X -> Y) => Path(Y, h(a), g(a))
+    let t: M = (g, refl)
+    let Q = fn (r: P(f)) => Path(M, (f, r), t)
+    let U = Sigma(r: P(f), Q(r))
+    let V = Path(X -> Y, f, g)
+    let e = reverseEquiv[U, V](projectionPaths.{max(u, v), v}[X -> Y](P, f, t))
+    let x = fst(e)(p)
+    let y = fst(e)(q)
+    let d = composeEquiv[Path(V, p, q), Path(U, x, y), Path(P(f), fst(x), fst(y))](pathEquiv(e, p, q),
+        subtypePathEquiv.{v, max(u, v)}[P(f)](Q, fn r => s((f, r), t), x, y))
+    let k = fn (r: V) => recoverPath(path i => r(i, a))
+    transport(path j => BiInv(Path(V, p, q), Path(P(f), k(p, j), k(q, j)),
+        fn h => path i => k(h(i), j)), snd(d))
+}
+
+pub def evaluationPaths.{u, v}[X: Type.{u}, Y: Type.{v}](a: X, f: X -> Y, g: X -> Y,
+    s: IsSet(PointedMap.{u, v}(X, a, Y, g(a))), p: Path(X -> Y, f, g), q: Path(X -> Y, f, g))
+    -> Equiv(Path(Path(X -> Y, f, g), p, q),
+        Path(Path(Y, f(a), g(a)), path i => p(i, a), path i => q(i, a))) {
+    (fn h => path t => path i => h(t, i, a), evaluationBiInv.{u, v}[X, Y](a, f, g, s, p, q))
+}
+
+pub def evaluationSquares.{u, v}[X: Type.{u}, Y: Type.{v}](a: X, f: X -> Y,
+    s: IsSet(PointedMap.{u, v}(X, a, Y, f(a)))) -> Equiv(DoubleLoop(X -> Y, f), DoubleLoop(Y, f(a))) {
+    evaluationPaths.{u, v}[X, Y](a, f, f, s, refl, refl)
+}

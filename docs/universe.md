@@ -353,3 +353,45 @@ theorem productAut : Equiv(Path(UnmarkedCircleBundle, P, P), Prod(Circle, Bool))
     zeroBundleLoops(productBundle, productBundleClass)
 }
 ```
+
+## Higher paths of families
+
+Suppose pointed maps from (X, a) to (Y, g(a)) form a set.
+[Evaluation at a](../topology/evaluation.jhp) then gives an equivalence
+on the paths between any two homotopies from f to g. The inverse
+first lifts the homotopies to pointed maps. Once the pointing is fixed,
+the set hypothesis makes the extra coherence unique.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem squares(X: Type, Y: Type1, a: X, f: X -> Y, s: IsSet(PointedMap.{0, 1}(X, a, Y, f(a))))
+    -> Equiv(DoubleLoop(X -> Y, f), DoubleLoop(Y, f(a))) {
+    evaluationSquares.{0, 1}[X, Y](a, f, s)
+}
+```
+
+For an unmarked family with groupoid fibers on the sphere, the set
+hypothesis follows from the center computation. [Evaluate a square of
+families](../topology/familyhigher.jhp) at the pole to get a square of
+types. This identifies the second homotopy group with the homotopy
+center of the actual pole fiber. All higher loop spaces contract.
+
+For [circle bundles](../topology/bundlehigher.jhp) every component
+therefore has second homotopy group ℤ. A marking chooses the sign.
+The integer of a square is the class of the family obtained by evaluating
+the square at the pole. Reflecting the marking negates this integer.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem second(F: CircleBundle)
+    -> GroupIso(DoubleLoop(UnmarkedCircleBundle, forgetBundleMark(F)), Int, bundlePi2(forgetBundleMark(F)), integerGroup) {
+    bundlePi2Iso(F)
+}
+
+theorem read(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle), q: DoubleLoop(UnmarkedCircleBundle, F))
+    -> Path(Int, fst(fst(bundlePi2At(F, p)))(q), circleBundleClass(bundleAtPole(F, p, q))) {
+    refl
+}
+```
