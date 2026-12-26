@@ -1,0 +1,81 @@
+import "adjunction.jhp" { Adjunction }
+import "adjunctionmonad.jhp" { adjunctionMonad }
+import "algebracomparison.jhp" { eilenbergMooreComparison }
+import "category.jhp" { Category, Hom }
+import "eilenbergmoore.jhp" {
+    MonadAlgebra, MonadAlgebraMap, algebraMapExt, eilenbergMoore, eilenbergMooreForget
+}
+import "freealgebra.jhp" { eilenbergMooreAdjunction, eilenbergMooreFree, freeAlgebraLift, freeMonadAlgebra }
+import "functor.jhp" { FullyFaithful, Functor, composeFunctor, mapArrow }
+import "functorpath.jhp" { functorPath }
+import "kleisli.jhp" { bind, kleisli }
+import "kleislicomparison.jhp" { comparisonBind, kleisliComparison, kleisliComparisonFullyFaithful }
+import "monad.jhp" { Monad, monadObj }
+
+// Apply the comparison to the free algebra adjunction. Its induced
+// monad computes the same objects and arrows as M, so this functor
+// starts directly in the original Kleisli category.
+pub def freeAlgebraEmbedding.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C)) -> {
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    Functor.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](K, E)
+} {
+    kleisliComparison.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M),
+        eilenbergMooreFree(C, M), eilenbergMooreForget(C, M), eilenbergMooreAdjunction(C, M))
+}
+
+pub theorem freeAlgebraFullyFaithful.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C)) -> {
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    FullyFaithful.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](K, E, freeAlgebraEmbedding(C, M))
+} {
+    kleisliComparisonFullyFaithful.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](C, eilenbergMoore(C, M),
+        eilenbergMooreFree(C, M), eilenbergMooreForget(C, M), eilenbergMooreAdjunction(C, M))
+}
+
+// A Kleisli arrow determines the unique map of free algebras with
+// those values on generators, and the underlying arrow is bind.
+pub theorem freeAlgebraEmbeddingMap.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, y: O, f: Hom(C, x, monadObj(C, M, y))) -> {
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    let a = freeMonadAlgebra(C, M)
+    let m = mapArrow.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](K, E, freeAlgebraEmbedding(C, M))
+    Path(MonadAlgebraMap(C, M, a(x), a(y)), m(x, y, f), freeAlgebraLift(C, M, x, a(y), f))
+} { refl }
+
+pub theorem freeAlgebraEmbeddingBind.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, y: O, f: Hom(C, x, monadObj(C, M, y))) -> {
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    let t = monadObj(C, M)
+    let m = mapArrow.{o, h, max(o, h), h}[O, MonadAlgebra(C, M)](K, E, freeAlgebraEmbedding(C, M))
+    Path(Hom(C, t(x), t(y)), fst(m(x, y, f)), bind(C, M, x, y, f))
+} { refl }
+
+// Both comparisons of any adjunction compose to the embedding into
+// free algebras. This equality is a path of functors.
+pub theorem comparisonTriangle.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    let L = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let R = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, max(a, u), u}[A, B, MonadAlgebra(C, M)](K, D, E, L, R)
+    Path(Functor.{a, u, max(a, u), u}[A, MonadAlgebra(C, M)](K, E), p, freeAlgebraEmbedding(C, M))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let E = eilenbergMoore(C, M)
+    let L = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let R = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, max(a, u), u}[A, B, MonadAlgebra(C, M)](K, D, E, L, R)
+    let a = freeMonadAlgebra(C, M)
+    let m = mapArrow.{a, u, max(a, u), u}[A, MonadAlgebra(C, M)](K, E, p)
+    let n = freeAlgebraLift(C, M)
+    functorPath.{a, u, max(a, u), u}[A, MonadAlgebra(C, M)](K, E, p, freeAlgebraEmbedding(C, M),
+        fn x => refl, fn x => fn y => fn f => algebraMapExt(C, M, a(x), a(y), m(x, y, f), n(x, a(y), f),
+            comparisonBind.{a, u, b, v}[A, B](C, D, F, G, s, x, y, f)))
+}

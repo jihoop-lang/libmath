@@ -263,6 +263,82 @@ transports `h` to `fn w => !h(w)`. Negating the input instead would
 read a different state. The [negative tests](../tests/eilenberg.jtest)
 reject that map as an algebra morphism.
 
+## Kleisli arrows as maps of free algebras
+
+A Kleisli arrow $f : x \to M y$ gives a map between the free algebras
+on $x$ and $y$. Its underlying arrow is `bind(C, M, x, y, f)`. Restricting
+it to the generators recovers $f$, so every map between these algebras
+comes from a unique Kleisli arrow.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem embedding[O: Type](C: Category(O), M: Monad(C)) ->
+    FullyFaithful[O, MonadAlgebra(C, M)](
+        kleisli(C, M), eilenbergMoore(C, M), freeAlgebraEmbedding(C, M)) {
+    freeAlgebraFullyFaithful(C, M)
+}
+```
+
+Given $F \dashv G$ with $M = GF$, the
+[Kleisli comparison](../category/kleislicomparison.jhp)
+$L : \mathrm{Kl}(M) \to D$ sends $x$ to $Fx$ and $f$ to
+$\varepsilon_{Fy} \circ F(f)$. This is exactly the inverse transpose,
+which explains why $L$ is fully faithful.
+
+* `kleisliComparisonFree` identifies $L \circ \text{kleisliFree}$ with $F$.
+* `kleisliComparisonForget` identifies $G \circ L$ with `kleisliForget`.
+* [kleisliFactor](../category/kleisliadjunction.jhp) writes $f$ as a
+  pure lift followed by the Kleisli counit at $y$. Once the object map
+  is fixed to $F$, the images of these two kinds of arrows determine
+  $L$ uniquely by `kleisliComparisonUnique`.
+
+Now follow $L$ by the comparison $K : D \to C^M$ from the previous
+section. [comparisonTriangle](../category/kleisliembedding.jhp)
+gives a path of functors from $K \circ L$ to `freeAlgebraEmbedding`.
+On objects the path is constant. On arrows it records how applying
+$G$ to the inverse transpose gives `bind`.
+
+### When is the Kleisli category univalent?
+
+The free Kleisli functor leaves objects unchanged. If `C` is univalent,
+[the criterion](../category/univalentkleisli.jhp) says that
+$\mathrm{Kl}(M)$ is univalent precisely when each Kleisli isomorphism
+comes from a unique isomorphism in `C` by pure lifting.
+`identityKleisliUnivalent` proves this for the identity monad.
+
+For Boolean state, `exchange` is its own inverse. Every pure lift
+preserves the incoming state. With input `true` and state `false`,
+`exchange` writes `true`. The path `p` below would identify a pure
+lift with `swap`, giving a path from `false` to `true`.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def M : Monad(allSets) { stateMonad(bit) }
+def K : Category.{1, 0}(SetObject) { kleisli(allSets, M) }
+def exchange : Hom(K, bit, bit) { fn next => fn old => (next, old) }
+def swap : Iso(K, bit, bit) { (exchange, (exchange, (refl, refl))) }
+
+theorem notUnivalent : IsUnivalent(K) -> Empty {
+    fn U => {
+        let lifts = fst(kleisliUnivalenceCriterion(allSets, M, allSetsUnivalent))(U)
+        let p = snd(snd(lifts(bit, bit)))(swap)
+        boolApart(false, path i => fst(fst(p(i))(true, false)))
+    }
+}
+```
+
+In the algebra category, the image of `swap` yields a loop of the free
+algebra on `bit`. [Transport along its carrier path](../tests/kleisli_swap.jhp)
+sends a computation `h` to `fn w => (snd(h(w)), fst(h(w)))`. The
+constant computation returning `(false, true)` moves, so the loop
+differs from `refl`.
+
 ## How unique is an adjoint?
 
 Suppose `G` and `J` are both right adjoint to `F`. Transpose the counit

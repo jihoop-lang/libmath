@@ -1,0 +1,178 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/equivalence.jhp" { biInjective, reverseEquiv }
+import "adjunction.jhp" { Adjunction, untransposeAlong }
+import "adjunctionmonad.jhp" { adjunctionMonad }
+import "category.jhp" { Category, Hom, catId, compose, idThen }
+import "functor.jhp" { FullyFaithful, Functor, FunctorOn, composeFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "functorpath.jhp" { functorPath }
+import "kleisli.jhp" { bind, kleisli }
+import "kleisliadjunction.jhp" { kleisliFactor, kleisliForget, kleisliFree, kleisliLift }
+import "transpose.jhp" { adjunctionEquiv, transposePost }
+
+// For M = GF, applying G to the inverse transpose of f gives its
+// Kleisli extension. This is the functoriality of G on F(f) then epsilon.
+pub opaque comparisonBind.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A, y: A, f: Hom(C, x, fst(G)(fst(F)(y)))) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = fst(F)
+    let k = untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)), x, p(y), f)
+    Path(Hom(C, fst(G)(p(x)), fst(G)(p(y))), mapArrow.{b, v, a, u}[B, A](D, C, G, p(x), p(y), k), bind(C, M, x, y, f))
+} {
+    let p = fst(F)
+    let ty = fst(G)(p(y))
+    mapCompose.{b, v, a, u}[B, A](D, C, G, p(x), p(ty), p(y),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, ty, f), fst(fst(snd(s)))(p(y)))
+}
+
+// Compare both composites after transposing them. Naturality in the
+// target turns the composite in D into Kleisli composition in C.
+opaque comparisonCompose.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A, y: A, z: A, f: Hom(C, x, fst(G)(fst(F)(y))), g: Hom(C, y, fst(G)(fst(F)(z)))) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let p = fst(F)
+    let r = untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)))
+    Path(Hom(D, p(x), p(z)), r(x, p(z), compose(K, x, y, z, f, g)),
+        compose(D, p(x), p(y), p(z), r(x, p(y), f), r(y, p(z), g)))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let p = fst(F)
+    let q = fst(G)
+    let r = untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)))
+    let u1 = r(x, p(y), f)
+    let u2 = r(y, p(z), g)
+    let h = compose(K, x, y, z, f, g)
+    let k = compose(D, p(x), p(y), p(z), u1, u2)
+    let e = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s)
+    let a1 = e(x, p(z))
+    let a2 = snd(snd(snd(e(x, p(y)))))(f)
+    let b1 = transposePost.{a, u, b, v}[A, B](C, D, F, G, fst(s), x, p(y), p(z), u1, u2)
+    let b2 = comparisonBind.{a, u, b, v}[A, B](C, D, F, G, s, y, z, g)
+    let c = path i => compose(C, x, q(p(y)), q(p(z)), a2(i), b2(i))
+    let l = joinFunctorLaw(b1, h, c)
+    biInjective(fst(a1), snd(a1), r(x, p(z), h), k,
+        joinFunctorLaw(snd(snd(snd(a1)))(h), fst(a1)(k), sym(l)))
+}
+
+pub def kleisliComparison.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let K = kleisli(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s))
+    Functor.{a, u, b, v}[A, B](K, D)
+} {
+    let p = fst(F)
+    let r = untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)));
+    (p, (fn x => fn y => r(x, p(y)), (fst(snd(snd(s))), comparisonCompose.{a, u, b, v}[A, B](C, D, F, G, s))))
+}
+
+pub theorem kleisliComparisonFullyFaithful.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let K = kleisli(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s))
+    FullyFaithful.{a, u, b, v}[A, B](K, D, kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s))
+} {
+    fn x => fn y => snd(reverseEquiv(adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s, x, fst(F)(y))))
+}
+
+pub opaque comparisonPure.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A, y: A, f: Hom(C, x, y)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let k = mapArrow.{a, u, b, v}[A, B](K, D, kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s))
+    Path(Hom(D, fst(F)(x), fst(F)(y)), k(x, y, kleisliLift(C, M, x, y, f)), mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f))
+} {
+    let y1 = fst(F)(y)
+    let g = mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f)
+    let e = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s, x, y1)
+    let r = untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)), x, y1)
+    joinFunctorLaw(path i => r(snd(fst(s))(x, y, f, ~i)), g, snd(fst(snd(e)))(g))
+}
+
+// The Kleisli counit at y is the identity of T(y) in the base.
+pub opaque comparisonCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), y: A) -> {
+    let K = kleisli(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s))
+    let ty = fst(G)(fst(F)(y))
+    let k = mapArrow.{a, u, b, v}[A, B](K, D, kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s))
+    Path(Hom(D, fst(F)(ty), fst(F)(y)), k(ty, y, catId(C, ty)), fst(fst(snd(s)))(fst(F)(y)))
+} {
+    let p = fst(F)
+    let ty = fst(G)(p(y))
+    let d = fst(fst(snd(s)))(p(y))
+    let m = mapId.{a, u, b, v}[A, B](C, D, F, ty)
+    joinFunctorLaw(path i => compose(D, p(ty), p(ty), p(y), m(i), d), d, idThen(D, p(ty), p(y), d))
+}
+
+pub theorem kleisliComparisonFree.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let H = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, a, u, b, v}[A, A, B](C, K, D, kleisliFree(C, M), H)
+    Path(Functor.{a, u, b, v}[A, B](C, D), p, F)
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let H = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, a, u, b, v}[A, A, B](C, K, D, kleisliFree(C, M), H)
+    functorPath.{a, u, b, v}[A, B](C, D, p, F, fn x => refl, comparisonPure.{a, u, b, v}[A, B](C, D, F, G, s))
+}
+
+pub theorem kleisliComparisonForget.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let H = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, a, u}[A, B, A](K, D, C, H, G)
+    Path(Functor.{a, u, a, u}[A, A](K, C), p, kleisliForget(C, M))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let H = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, a, u}[A, B, A](K, D, C, H, G)
+    functorPath.{a, u, a, u}[A, A](K, C, p, kleisliForget(C, M), fn x => refl,
+        comparisonBind.{a, u, b, v}[A, B](C, D, F, G, s))
+}
+
+// With the object map fixed, the images of pure lifts and counits
+// determine the entire functor out of the Kleisli category.
+pub theorem kleisliComparisonUnique.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    H: FunctorOn.{a, u, b, v}[A, B](kleisli(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)), D, fst(F)),
+    pure: (x: A) -> (y: A) -> (f: Hom(C, x, y)) -> Path(Hom(D, fst(F)(x), fst(F)(y)),
+        fst(H)(x, y, kleisliLift(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s), x, y, f)),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f)),
+    counit: (y: A) -> {
+        let z = fst(F)(y)
+        let ty = fst(G)(z)
+        Path(Hom(D, fst(F)(ty), z), fst(H)(ty, y, catId(C, ty)), fst(fst(snd(s)))(z))
+    }) -> {
+    let K = kleisli(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s))
+    Path(Functor.{a, u, b, v}[A, B](K, D), (fst(F), H), kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let K = kleisli(C, M)
+    let L: Functor.{a, u, b, v}[A, B](K, D) = (fst(F), H)
+    let p = fst(F)
+    let q = mapCompose.{a, u, b, v}[A, B](K, D, L)
+    let k = kleisliComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    functorPath.{a, u, b, v}[A, B](K, D, L, k, fn x => refl, fn x => fn y => fn f => {
+        let t = fst(G)(p(y))
+        let h = q(x, t, y, kleisliLift(C, M, x, t, f), catId(C, t))
+        path i => hcomp(Hom(D, p(x), p(y)), h(i), j => {
+            i = i0 => fst(H)(x, y, kleisliFactor(C, M, x, y, f, j))
+            i = i1 => compose(D, p(x), p(t), p(y), pure(x, t, f, j), counit(y, j))
+        })
+    })
+}

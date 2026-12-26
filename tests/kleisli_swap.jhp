@@ -1,0 +1,52 @@
+import "@libmath/category.jhp" *
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def M : Monad(allSets) { stateMonad(bit) }
+def K : Category.{1, 0}(SetObject) { kleisli(allSets, M) }
+def exchange : Hom(K, bit, bit) { fn x => fn old => (x, old) }
+
+// Exchanging the result and the state twice restores both.
+def swap : Iso(K, bit, bit) { (exchange, (exchange, (refl, refl))) }
+
+// Every pure lift preserves the incoming state. Exchange writes the
+// input, so it cannot come from an isomorphism of the carrier.
+theorem impure : KleisliIsoLifts(allSets, M) -> Empty {
+    fn lifts => {
+        let p = snd(snd(lifts(bit, bit)))(swap)
+        boolApart(false, path i => fst(fst(p(i))(true, false)))
+    }
+}
+
+theorem notUnivalent : IsUnivalent(K) -> Empty {
+    fn U => impure(fst(kleisliUnivalenceCriterion(allSets, M, allSetsUnivalent))(U))
+}
+
+// In the univalent category of algebras the image of swap gives a
+// genuine loop of the free algebra.
+def E : Category.{1, 0}(MonadAlgebra(allSets, M)) { eilenbergMoore(allSets, M) }
+def X : MonadAlgebra(allSets, M) { freeMonadAlgebra(allSets, M, bit) }
+def d : Iso(E, X, X) {
+    mapIso.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](K, E, freeAlgebraEmbedding(allSets, M),
+        bit, bit, swap)
+}
+def Computation : Type { Bool -> Prod(Bool, Bool) }
+def loop : Path(Type, Computation, Computation) {
+    path i => fst(fst(algebraIsoPath(allSets, M, allSetsUnivalent, X, X, d, i)))
+}
+
+theorem transportSwap(h: Computation)
+    -> Path(Computation, transport(loop, h), fn w => (snd(h(w)), fst(h(w)))) {
+    setAlgebraTransport(M, X, X, d, h)
+}
+
+theorem moves : Path(Path(Type, Computation, Computation), loop, refl) -> Empty {
+    let h: Computation = fn w => (false, true)
+    fn p => boolApart(true, path i => hcomp(Bool, fst(transport(p(i), h)(false)), j => {
+        i = i0 => fst(transportSwap(h, j, false))
+        i = i1 => fst(transp(path _ => Computation, j, h)(false))
+    }))
+}

@@ -259,6 +259,81 @@ theorem full : FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](
 [실패 예제](../../tests/eilenberg.jtest)에서는 이 함수를 대수 사상으로 쓰는
 시도를 거부합니다.
 
+## 자유 대수 사이의 사상으로 보는 클라이슬리 사상
+
+클라이슬리 사상 $f : x \to M y$는 $x$와 $y$ 위의 자유 대수 사이의 사상을
+정합니다. 그 기저 사상이 `bind(C, M, x, y, f)`입니다. 이 사상을 생성원에
+제한하면 $f$를 복원합니다. 따라서 두 자유 대수 사이의 각 사상은 유일한
+클라이슬리 사상에서 옵니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem embedding[O: Type](C: Category(O), M: Monad(C)) ->
+    FullyFaithful[O, MonadAlgebra(C, M)](
+        kleisli(C, M), eilenbergMoore(C, M), freeAlgebraEmbedding(C, M)) {
+    freeAlgebraFullyFaithful(C, M)
+}
+```
+
+$F \dashv G$이고 $M = GF$라고 합시다.
+[클라이슬리 비교 함자](../../category/kleislicomparison.jhp)
+$L : \mathrm{Kl}(M) \to D$는 $x$를 $Fx$로 보내고 $f$를
+$\varepsilon_{Fy} \circ F(f)$로 보냅니다. 사상에 적용한 연산이 바로
+역전치이므로 $L$은 충실충만 함자입니다.
+
+* `kleisliComparisonFree`는 $L \circ \text{kleisliFree}$가 $F$와 같음을 보입니다.
+* `kleisliComparisonForget`은 $G \circ L$이 `kleisliForget`과 같음을 보입니다.
+* [kleisliFactor](../../category/kleisliadjunction.jhp)는 $f$를 순수하게
+  올린 사상과 $y$에서의 클라이슬리 여단위의 합성으로 나타냅니다.
+  대상에 대한 작용을 $F$로 고정하면 이 두 종류의 사상을 어디로 보내는지에
+  따라 $L$이 유일하게 결정됩니다. `kleisliComparisonUnique`가 이를 증명합니다.
+
+이제 $L$에 앞 절의 비교 함자 $K : D \to C^M$를 합성합니다.
+[comparisonTriangle](../../category/kleisliembedding.jhp)은 $K \circ L$에서
+`freeAlgebraEmbedding`으로 가는 함자 사이의 경로를 줍니다. 대상에서
+이 경로는 상수입니다. 사상에서는 역전치에 $G$를 적용하면 `bind`가 된다는
+사실을 나타냅니다.
+
+### 클라이슬리 범주는 언제 유니밸런트 범주인가요?
+
+클라이슬리 자유 함자는 대상을 그대로 둡니다. `C`가 유니밸런트 범주일 때
+[판정 정리](../../category/univalentkleisli.jhp)는 모든 클라이슬리 동형을
+`C`의 유일한 동형에서 순수하게 올릴 수 있다는 조건과 $\mathrm{Kl}(M)$이
+유니밸런트 범주라는 조건이 동치임을 보입니다. 항등 모나드는 이 조건을
+만족합니다. `identityKleisliUnivalent`가 그 증명입니다.
+
+불리언 상태에서는 `exchange`가 자기 자신의 역입니다. 순수하게 올린 사상은
+입력 상태를 그대로 보존합니다. 입력이 `true`이고 상태가 `false`일 때
+`exchange`는 `true`를 기록합니다. 아래의 경로 `p`는 순수하게 올린 동형과
+`swap`을 잇기 때문에 `false`에서 `true`로 가는 경로를 주어 모순입니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def M : Monad(allSets) { stateMonad(bit) }
+def K : Category.{1, 0}(SetObject) { kleisli(allSets, M) }
+def exchange : Hom(K, bit, bit) { fn next => fn old => (next, old) }
+def swap : Iso(K, bit, bit) { (exchange, (exchange, (refl, refl))) }
+
+theorem notUnivalent : IsUnivalent(K) -> Empty {
+    fn U => {
+        let lifts = fst(kleisliUnivalenceCriterion(allSets, M, allSetsUnivalent))(U)
+        let p = snd(snd(lifts(bit, bit)))(swap)
+        boolApart(false, path i => fst(fst(p(i))(true, false)))
+    }
+}
+```
+
+대수 범주에서 `swap`의 상은 `bit` 위의 자유 대수에 루프를 만듭니다.
+[기저 집합의 경로를 따른 운반](../../tests/kleisli_swap.jhp)은 계산 `h`를
+`fn w => (snd(h(w)), fst(h(w)))`로 보냅니다. 항상 `(false, true)`를
+돌려주는 계산의 값이 달라지므로 이 루프는 `refl`과 다릅니다.
+
 ## 수반은 어떤 의미에서 유일한가요?
 
 `G`와 `J`가 모두 `F`의 오른쪽 수반이라고 합시다. `G`의 여단위
