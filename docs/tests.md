@@ -130,6 +130,11 @@ jbuild test replay replay-errors
 
 The [replay tests](../tests/replay.jtest) check natural number induction,
 lists, vectors, path laws, truncation, the circle, the torus and the sphere.
+The [rose tree proofs](../data/rose.jhp) start at a tree or at its
+list of children. The [nested client](../tests/rose.jhp) also changes
+the container to a vector, nests a list twice and constructs children
+on the boundary of a path. Selecting the tree motive for a forest
+is rejected even when the two traversals have the same methods.
 For [typed syntax](../data/context.jhp), the reader reconstructs the
 interpretations of contexts, types and terms in one induction. Removing
 the argument from the extended environment breaks the codomain in the
