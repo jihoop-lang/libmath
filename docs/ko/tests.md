@@ -107,6 +107,28 @@ AArch64에서는 ELF, Apple Silicon에서는 Mach-O, Windows x64에서는 PE32+
 최대 13개까지 생성합니다. [예제 증명](../../tests/inductive.jhp)은 움직이는
 인덱스, 매개변수 운반과 중첩 재귀도 시험합니다.
 
+## 큐비컬 증명 파일 다시 검사하기
+
+고차 귀납 증명을 내보낼 수 있는 Jihoop 소스에서 컴파일러와 `jproof`를
+같은 리비전으로 빌드합니다. libmath 루트에서 다음 두 선택 검사 그룹을
+실행하세요.
+
+```sh
+jbuild -C ../jihoop build
+jbuild -C ../jihoop build jproof
+export JIHOOP="$PWD/../jihoop/out/jihoop"
+export PATH="$PWD/../jihoop/out:$PATH"
+jbuild test replay replay-errors
+```
+
+[재검사 예제](../../tests/replay.jtest)는 자연수 귀납법, 경로 법칙, 절단,
+원, 토러스, 구면을 다룹니다. [토러스](../../topology/torus.jhp)에서는
+독립 검사기가 정사각형의 네 변과 단일가성에 쓰인 양쪽 왕복 법칙을
+확인합니다. 두 축을 바꾸면 꼭짓점이 일치해도 검사에 실패합니다.
+여기서는 내보내기 동작을 확인하려고 `.jgoals` 파일도 함께 생성합니다.
+앞서 검토한 명제를 고정하려면 승인한 목표 파일을 보관하고
+`jproof proof.jcube approved.jgoals`를 실행하세요.
+
 ## 독립적인 수학 검증
 
 선택적인 번역 검사를 할 때는 Agda 2.8.0을 `PATH`에 두거나 `AGDA`로 실행 파일 경로를 지정하세요.

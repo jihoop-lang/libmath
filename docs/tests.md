@@ -114,6 +114,29 @@ up to thirteen families indexed by earlier members of a single block.
 [The example proofs](../tests/inductive.jhp) also test moving indices,
 parameter transport and nested recursion.
 
+## Replay the cubical proof files
+
+With a Jihoop checkout supporting higher inductive proof export, build
+the compiler and `jproof` from the same revision. From the libmath root,
+run the two optional groups with the matching tools.
+
+```sh
+jbuild -C ../jihoop build
+jbuild -C ../jihoop build jproof
+export JIHOOP="$PWD/../jihoop/out/jihoop"
+export PATH="$PWD/../jihoop/out:$PATH"
+jbuild test replay replay-errors
+```
+
+The [replay tests](../tests/replay.jtest) check natural number induction,
+path laws, truncation, the circle, the torus and the sphere. For the
+[torus](../topology/torus.jhp), the independent reader checks the four
+edges of the square and both round trips used by univalence. Swapping
+the axes preserves the corners but fails that check. The generated
+`.jgoals` data in these tests checks the export workflow. To bind a
+proof to a previously reviewed statement, keep the approved goals and
+use `jproof proof.jcube approved.jgoals`.
+
 ## Independent mathematical checks
 
 Run the optional translations with Agda 2.8.0 on `PATH`, or set

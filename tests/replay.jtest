@@ -1,0 +1,36 @@
+group replay "Check cubical proofs with Jihoop and the matching standalone jproof" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case naturals "Apply induction to the successor case of addition" "data/nat.jhp"
+        stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case paths "Replay dependent induction, transport and open boxes" "foundations/cubical.jhp"
+        stdout "checked cubical theorems: 13\nmatched expected cubical goals\n" stderr ""
+    case truncation "Recover the path between recursive images of a truncation" "foundations/truncation.jhp"
+        stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+    case circle "Check both circle elimination and the action of a cover" "topology/circle.jhp"
+        stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+    case torus "Check both round trips and the path identifying the torus with two circles" "topology/torus.jhp"
+        stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case sphere "Recover the based square after classifying the sphere map" "topology/sphereuniversal.jhp"
+        stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
+}
+
+group replay-errors "Reject changes to an inductive method or reviewed statement" optional {
+    test tile "Exchanging the axes of the square preserves the corners but changes the edges" {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "topology/torus.jhp"
+        script `let before = read_text(args[0])
+let after = before.replace("pair at ctor 1 1 d 1 at ctor 1 1 d 0", "pair at ctor 1 1 d 0 at ctor 1 1 d 1")
+assert(before != after)
+write_text(args[0], after)` "${tmp}/proof"
+        exec "jproof" "${tmp}/proof" status 1 diagnostic "inductive method disagrees on face"
+    }
+    test selection "A valid subset cannot replace a reviewed list of three torus theorems" {
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "topology/torus.jhp"
+        exec "${jihoop}" "check" "--offline" "--theorem" "joinSplit" "--cubical-proof" "${tmp}/proof" "topology/torus.jhp"
+        exec "jproof" "${tmp}/proof" status 0 contains "checked cubical theorems: 1"
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" status 1 diagnostic "do not match expected goals"
+    }
+}
