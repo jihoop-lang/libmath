@@ -1,0 +1,103 @@
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/sets.jhp" { sigmaPathExt, subtypePath }
+import "category.jhp" { Category, Hom, catAssoc, compose, homSet, idThen, thenId }
+import "embedding.jhp" { mapIdToIso }
+import "fullyfaithful.jhp" { mapIso }
+import "hompath.jhp" { homPathEquiv }
+import "isomorphism.jhp" { Iso, catIsoExt, isoBackward, isoLeft, isoRight }
+import "slice.jhp" { SliceMap, SliceObject, sliceCategory, sliceCompose, sliceForget, sliceId, sliceMapExt }
+import "univalent.jhp" { IsUnivalent, idToIso, idToIsoRefl, isoToPath, isoToPathBeta, isoToPathEta }
+
+// An isomorphism of domains which takes one structure map to the other.
+pub def IsoOver.{o, h}[O: Type.{o}](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b))
+    -> Type.{h} {
+    Sigma(d: Iso(C, fst(x), fst(y)), Path(Hom(C, fst(x), b),
+            compose(C, fst(x), fst(y), b, fst(d), snd(y)), snd(x)))
+}
+
+// The inverse automatically respects the structure maps. First replace
+// the map out of x by its factorization through y, then cancel the two
+// domain maps using the inverse law at y.
+opaque backwardOver.{o, h}[O: Type.{o}](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b),
+    d: IsoOver(C, b, x, y)) -> Path(Hom(C, fst(y), b), compose(C, fst(y), fst(x), b,
+        isoBackward(C, fst(x), fst(y), fst(d)), snd(x)), snd(y)) {
+    let X = fst(x)
+    let Y = fst(y)
+    let f = fst(fst(d))
+    let g = isoBackward(C, X, Y, fst(d))
+    let triangle = path i => compose(C, Y, X, b, g, snd(d)(~i))
+    let cancel = path i => compose(C, Y, Y, b, isoRight(C, X, Y, fst(d), i), snd(y))
+    concat(triangle, snd(y), concat(sym(catAssoc(C, Y, X, Y, b, g, f, snd(y))), snd(y),
+            concat(cancel, snd(y), idThen(C, Y, b, snd(y)))))
+}
+
+pub def sliceIso.{o, h}[O: Type.{o}](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b),
+    d: IsoOver(C, b, x, y)) -> Iso(sliceCategory(C, b), x, y) {
+    let f: SliceMap(C, b, x, y) = (fst(fst(d)), snd(d))
+    let g: SliceMap(C, b, y, x) = (isoBackward(C, fst(x), fst(y), fst(d)), backwardOver(C, b, x, y, d))
+    let ext = sliceMapExt(C, b)
+    let c = sliceCompose(C, b);
+    (f, (g, (ext(x, x, c(x, y, x, f, g), sliceId(C, b, x), isoLeft(C, fst(x), fst(y), fst(d))),
+                ext(y, y, c(y, x, y, g, f), sliceId(C, b, y), isoRight(C, fst(x), fst(y), fst(d))))))
+}
+
+pub def sliceIsoEquiv.{o, h}[O: Type.{o}](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b))
+    -> Equiv(IsoOver(C, b, x, y), Iso(sliceCategory(C, b), x, y)) {
+    let S = sliceCategory(C, b)
+    let I = Iso(C, fst(x), fst(y))
+    let k = fn(d: I) => compose(C, fst(x), fst(y), b, fst(d), snd(y))
+    let f = sliceIso(C, b, x, y)
+    let m = mapIso.{max(o, h), h, o, h}[SliceObject(C, b), O](S, C, sliceForget(C, b), x, y)
+    let g: Iso(S, x, y) -> IsoOver(C, b, x, y) = fn d => (m(d), snd(fst(d)))
+    equiv[IsoOver(C, b, x, y), Iso(S, x, y)](f, g,
+        fn d => subtypePath.{h, h}[I](fn t => Path(Hom(C, fst(x), b), k(t), snd(x)),
+            fn t => homSet(C, fst(x), b, k(t), snd(x)), g(f(d)), d,
+            catIsoExt(C, fst(x), fst(y), m(f(d)), fst(d), refl)),
+        fn d => catIsoExt(S, x, y, f(g(d)), d, refl))
+}
+
+// The codomain stays fixed. The dependent path of structure maps is
+// obtained from the commuting triangle and the right identity law.
+opaque overLine.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), b: O,
+    x: SliceObject(C, b), y: SliceObject(C, b), d: IsoOver(C, b, x, y))
+    -> PathP(path i => Hom(C, isoToPath(C, U, fst(x), fst(y), fst(d), i), b), snd(x), snd(y)) {
+    let X = fst(x)
+    let Y = fst(y)
+    let p = isoToPath(C, U, X, Y, fst(d))
+    let e = homPathEquiv(C, X, b, Y, b, p, refl, snd(x), snd(y))
+    let l = concat(path i => compose(C, X, Y, b, fst(isoToPathBeta(C, U, X, Y, fst(d), i)), snd(y)), snd(x), snd(d))
+    let r = concat(path i => compose(C, X, b, b, snd(x), fst(idToIsoRefl(C, b, i))), snd(x), thenId(C, X, b, snd(x)))
+    fst(snd(snd(e)))(concat(l, r(i0), sym(r)))
+}
+
+pub def sliceIsoPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), b: O,
+    x: SliceObject(C, b), y: SliceObject(C, b), d: Iso(sliceCategory(C, b), x, y))
+    -> Path(SliceObject(C, b), x, y) {
+    let a = fst(snd(snd(sliceIsoEquiv(C, b, x, y))))(d)
+    path i => (isoToPath(C, U, fst(x), fst(y), fst(a), i), overLine(C, U, b, x, y, a, i))
+}
+
+pub def sliceUnivalent.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), b: O)
+    -> IsUnivalent(sliceCategory(C, b)) {
+    let A = SliceObject(C, b)
+    let S = sliceCategory(C, b)
+    let F = sliceForget(C, b)
+    let m = mapIso.{max(o, h), h, o, h}[A, O](S, C, F)
+    let natural = mapIdToIso.{max(o, h), h, o, h}[A, O](S, C, F)
+    fn x => fn y => {
+        let X = fst(x)
+        let Y = fst(y)
+        let f = idToIso(S, x, y)
+        let g = sliceIsoPath(C, U, b, x, y)
+        let left = fn(p: Path(A, x, y)) => {
+            let q = path i => fst(p(i))
+            let e = concat(path i => isoToPath(C, U, X, Y, natural(x, y, p, i)), q, isoToPathEta(C, U, X, Y, q))
+            sigmaPathExt.{o, h}[O](fn a => Hom(C, a, b), fn a => homSet(C, a, b), x, y, g(f(p)), p, e)
+        }
+        let right = fn(d: Iso(S, x, y)) => {
+            let e = concat(natural(x, y, g(d)), m(x, y, d), isoToPathBeta(C, U, X, Y, m(x, y, d)))
+            catIsoExt(S, x, y, f(g(d)), d, sliceMapExt(C, b, x, y, fst(f(g(d))), fst(d), path i => fst(e(i))))
+        };
+        ((g, left), (g, right))
+    }
+}

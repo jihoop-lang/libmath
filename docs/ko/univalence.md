@@ -147,6 +147,11 @@ theorem swapsOther : Path(Bool, transport(path i => fst(structurePath(Point, off
 돌려줍니다. 역함수 `isoToPath`에는 두 법칙 `isoToPathBeta`와
 `isoToPathEta`가 따릅니다.
 
+정방향 사상은 사상 타입에서의 운반으로 계산합니다. `idToIsoTransport`는
+동형 전체가 항등동형을 운반한 결과와 같음을 보입니다. 역의 증명은
+불투명하게 두어 큰 전층 범주를 검사할 때 두 삼각형 증명의 정규화를
+생략할 수 있습니다.
+
 예를 들어 정수 덧셈군의 각 원소를 역원으로 보내는 동형은 군의 루프를
 줍니다. 이 루프를 따라 1을 운반하면 −1이 됩니다.
 
@@ -188,3 +193,17 @@ theorem signChange : Path(Int, transport(path i => fst(sign(i)), up(intZero)), d
 이를 [요네다 보조정리](yoneda.md#표현-가능-전층-사이의-동형)와 결합한
 `yonedaObjectIso`는 대상 사이의 경로와 표현 가능 전층 사이의 자연동형이
 동치임을 보입니다.
+
+### 밑대상을 고정한 대상 사이의 경로
+
+$b$ 위의 [슬라이스 범주](../../category/univalentslice.jhp)에서 대상은
+사상 $f : X \to b$입니다. 이를 $g : Y \to b$와 동형으로 연결하려면
+동형 $d : X \cong Y$와 가환 삼각형 $g \circ d = f$를 주면 됩니다.
+역동형의 삼각형은 소거 법칙으로 얻습니다. `sliceIsoEquiv`는 이 정보가
+슬라이스 범주의 동형과 동치임을 증명합니다.
+
+원래 범주가 유니밸런트 범주이면 `sliceUnivalent`로 이 동형을 $b$ 위의
+대상 사이의 경로로 바꿀 수 있습니다. [술어 예제](../../tests/slice_univalence.jhp)는
+같은 밑대상 `Bool` 위에서 항등 함수와 부정을 비교합니다. 정의역의 두 값을
+바꾸면 `false`를 `true`로 운반하는 경로를 얻습니다. 정의역에서 항등
+함수를 쓰면 삼각형이 가환하지 않습니다.

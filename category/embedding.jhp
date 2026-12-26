@@ -1,0 +1,66 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { BiInv, composeBiInv, composeEquiv }
+import "../foundations/twoofthree.jhp" { cancelSecond }
+import "category.jhp" { Category }
+import "fullyfaithful.jhp" { fullyFaithfulIso, mapIso }
+import "functor.jhp" { FullyFaithful, Functor, mapId }
+import "isomorphism.jhp" { Iso, catIsoExt, isoIdentity }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence, idToIso, idToIsoRefl }
+
+// Transport of the identity commutes with every functor. Shrink the
+// object path to its source to reduce the comparison to preservation of
+// the identity arrow. No univalence is needed for this naturality law.
+pub opaque mapIdToIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), x: A, y: A, p: Path(A, x, y))
+    -> Path(Iso(D, fst(F)(x), fst(F)(y)),
+    mapIso.{a, u, b, v}[A, B](C, D, F, x, y, idToIso(C, x, y, p)),
+    idToIso(D, fst(F)(x), fst(F)(y), path i => fst(F)(p(i)))) {
+    let f = fst(F)
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F, x)
+    let unit = catIsoExt(D, f(x), f(x), m(x, isoIdentity(C, x)), isoIdentity(D, f(x)),
+        mapId.{a, u, b, v}[A, B](C, D, F, x))
+    let base = concat(path i => m(x, idToIsoRefl(C, x, i)), isoIdentity(D, f(x)), unit)
+    transport(path j => Path(Iso(D, f(x), f(p(j))),
+            m(p(j), idToIso(C, x, p(j), path i => p(i & j))),
+            idToIso(D, f(x), f(p(j)), path i => f(p(i & j)))),
+        concat(base, idToIso(D, f(x), f(x), refl), sym(idToIsoRefl(D, f(x)))))
+}
+
+// In univalent categories the action of a fully faithful functor on
+// paths is itself an equivalence. Its inverse reflects the isomorphism
+// of the target path and then uses univalence in the source.
+pub def fullyFaithfulPaths.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    U: IsUnivalent(C), V: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F), x: A, y: A)
+    -> Equiv(Path(A, x, y), Path(B, fst(F)(x), fst(F)(y))) {
+    let f = fst(F)
+    let P = Path(A, x, y)
+    let Q = Path(B, f(x), f(y))
+    let I = Iso(D, f(x), f(y))
+    let e = composeEquiv[P, Iso(C, x, y), I](categoryUnivalence(C, U, x, y),
+        fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y))
+    let action = fn(p: P) => path i => f(p(i))
+    let same = path i => fn(p: P) => mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, y, p, i);
+    (action, cancelSecond[P, Q, I](action, idToIso(D, f(x), f(y)), fst(e), same, V(f(x), f(y)), snd(e)))
+}
+
+// Conversely a fully faithful functor into a univalent category reflects
+// univalence when its object map induces equivalences on paths.
+pub def reflectUnivalence.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    V: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    lift: (x: A) -> (y: A) -> BiInv(Path(A, x, y), Path(B, fst(F)(x), fst(F)(y)),
+        fn p => path i => fst(F)(p(i)))) -> IsUnivalent(C) {
+    let f = fst(F)
+    fn x => fn y => {
+        let P = Path(A, x, y)
+        let Q = Path(B, f(x), f(y))
+        let I = Iso(D, f(x), f(y))
+        let action = fn(p: P) => path i => f(p(i))
+        let h = idToIso(D, f(x), f(y))
+        let w = composeBiInv[P, Q, I](action, h, lift(x, y), V(f(x), f(y)))
+        let e = fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y)
+        let same = path i => fn(p: P) => mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, y, p, ~i)
+        cancelSecond[P, Iso(C, x, y), I](idToIso(C, x, y), fst(e), fn p => h(action(p)), same, snd(e), w)
+    }
+}

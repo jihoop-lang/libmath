@@ -242,6 +242,38 @@ as its hom type. Every such arrow is invertible by `coreInverse`.
 `forgetCore` sends it to its forward map, and `coreFunctor` restricts
 any functor to the cores. See [the two directions and a Boolean swap](../tests/category_iso.jhp).
 
+### Paths between representables
+
+For a fully faithful functor $F$ between univalent categories,
+[`fullyFaithfulPaths`](../category/embedding.jhp) proves that applying $F$
+to a path of objects gives an equivalence on path types. Its inverse
+reads the isomorphism of the target path, reflects it along $F$, and
+uses univalence in the source. The comparison `mapIdToIso` shows that
+this inverse works for the usual path action $p \mapsto F \circ p$.
+
+The [category of presheaves](../category/univalentpresheaves.jhp) is
+univalent on any base. The functor `setValuedFunctor` repackages each
+presheaf as a functor to sets. It preserves all natural transformations
+and identifies the paths of the two presentations. Thus
+`reflectUnivalence` transfers univalence of the functor category to
+presheaves. Applying the first result to Yoneda gives an equivalence
+between paths in a univalent category and paths of its representables.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, IsUnivalent, Presheaf, representable, yonedaPaths }
+
+theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O, x, y))
+    -> Path(Path(Presheaf(C), representable(C, x), representable(C, y)),
+        fst(yonedaPaths(C, U, x, y))(p), path i => representable(C, p(i))) {
+    refl
+}
+```
+
+In [the Boolean example](../tests/yoneda_paths.jhp), negation induces
+a loop of the presheaf represented by `Bool`. Transporting a section
+$f : X \to \mathsf{Bool}$ along the loop gives $x \mapsto \neg f(x)$
+by `presheafIsoAction`.
+
 ### Restricting the objects
 
 [`fullSubcategory(C, P)`](../category/full.jhp) takes pairs $(x,p)$ with

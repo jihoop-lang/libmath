@@ -241,6 +241,37 @@ theorem recover[O: Type](C: Category(O), x: O, y: O,
 `coreFunctor`는 임의의 함자를 양쪽 범주의 가역 사상에 제한합니다.
 [양방향 계산과 불리언 교환 예제](../../tests/category_iso.jhp)도 참조하세요.
 
+### 표현 가능 전층 사이의 경로
+
+두 유니밸런트 범주 사이의 충실충만 함자 $F$를 대상의 경로에 적용하면
+두 경로 타입 사이의 동치를 얻습니다.
+[`fullyFaithfulPaths`](../../category/embedding.jhp)의 역함수는 목표 범주의
+경로에서 동형을 읽고, $F$를 거슬러 올라가 동형을 복원한 뒤 원래 범주의
+유니밸런스를 적용합니다. `mapIdToIso`는 이 역함수가 보통의 경로 작용
+$p \mapsto F \circ p$에 대해 성립함을 증명합니다.
+
+[전층 범주](../../category/univalentpresheaves.jhp)는 밑범주에 관계없이
+유니밸런트 범주입니다. `setValuedFunctor`는 각 전층을 집합 값을 갖는
+함자로 바꿉니다. 이 변환은 모든 자연변환을 보존하고 두 표현에서의
+경로를 서로 대응시킵니다. 따라서 `reflectUnivalence`로 함자 범주의
+유니밸런스를 전층 범주로 옮길 수 있습니다. 이제 요네다 함자에 첫 번째
+결과를 적용하면 유니밸런트 범주에서 대상 사이의 경로와 그 대상들이
+표현하는 전층 사이의 경로가 동치입니다.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, IsUnivalent, Presheaf, representable, yonedaPaths }
+
+theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O, x, y))
+    -> Path(Path(Presheaf(C), representable(C, x), representable(C, y)),
+        fst(yonedaPaths(C, U, x, y))(p), path i => representable(C, p(i))) {
+    refl
+}
+```
+
+[불리언 예제](../../tests/yoneda_paths.jhp)에서 부정은 `Bool`이 표현하는
+전층의 루프를 유도합니다. `presheafIsoAction`에 따라 이 루프를 따라
+단면 $f : X \to \mathsf{Bool}$을 운반하면 $x \mapsto \neg f(x)$를 얻습니다.
+
 ### 대상에 조건 부과하기
 
 [`fullSubcategory(C, P)`](../../category/full.jhp)는 $p : P(x)$를 갖춘

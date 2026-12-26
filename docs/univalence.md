@@ -153,6 +153,11 @@ means that this map is an equivalence for every pair of objects.
 `categoryUnivalence` returns that equivalence. Its inverse `isoToPath`
 comes with the two laws `isoToPathBeta` and `isoToPathEta`.
 
+The forward arrow computes by transport in the hom type.
+`idToIsoTransport` identifies the whole isomorphism with transport of
+the identity isomorphism. The inverse witness stays opaque so checking a
+large presheaf category can skip normalizing both triangle proofs.
+
 For instance, inversion of the additive group of integers gives a loop
 of groups. Transporting 1 around the loop produces −1.
 
@@ -194,3 +199,18 @@ set by two distinct labels can give a category that fails univalence.
 it with [Yoneda](yoneda.md#isomorphic-representables) gives
 `yonedaObjectIso`, an equivalence between object paths and natural
 isomorphisms of representables.
+
+### Objects over a fixed base
+
+In the [slice category](../category/univalentslice.jhp) over $b$, objects
+are arrows $f : X \to b$. To identify $f$ with $g : Y \to b$ by an
+isomorphism, give an isomorphism $d : X \cong Y$ and a commuting triangle
+$g \circ d = f$. The inverse triangle follows by cancellation.
+`sliceIsoEquiv` proves that these data exactly describe isomorphisms
+in the slice.
+
+If the original category is univalent, `sliceUnivalent` converts this
+isomorphism into a path of objects over $b$. The [predicate example](../tests/slice_univalence.jhp)
+compares the identity and negation on `Bool` over the same base. Swapping
+their domains gives a path that carries `false` to `true`. Using the
+identity on the domains would violate the triangle.
