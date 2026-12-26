@@ -1,0 +1,51 @@
+import "../foundations/cubical.jhp" { equiv, uaBeta }
+import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft }
+import "../foundations/sets.jhp" { IsSet, isSetProp }
+import "../foundations/structure.jhp" { propertyIdentity }
+import "../foundations/univalence.jhp" { equivExt }
+import "category.jhp" { SetObject, allSets }
+import "isomorphism.jhp" { Iso, catIsoExt, isoBackward, isoIdentity, isoLeft, isoRight }
+import "univalent.jhp" { IsUnivalent, isoToPath, univalentBy }
+
+// An equivalence may present two different inverse functions. Use the
+// retraction for both triangles, recovering its other law by injectivity.
+pub def equivSetIso.{u}(X: SetObject.{u}, Y: SetObject.{u}, e: Equiv(fst(X), fst(Y)))
+    -> Iso(allSets.{u}, X, Y) {
+    (fst(e), (fst(snd(snd(e))), (path i => fn x => inverseLeft(fst(e), snd(e), x, i),
+                path i => fn y => snd(snd(snd(e)))(y, i))))
+}
+
+pub def setIsoEquiv.{u}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y))
+    -> Equiv(fst(X), fst(Y)) {
+    equiv[fst(X), fst(Y)](fst(d), isoBackward(allSets.{u}, X, Y, d),
+        fn x => path i => isoLeft(allSets.{u}, X, Y, d, i)(x),
+        fn y => path i => isoRight(allSets.{u}, X, Y, d, i)(y))
+}
+
+pub def setEquivIso.{u}(X: SetObject.{u}, Y: SetObject.{u})
+    -> Equiv(Equiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)) {
+    let f = equivSetIso.{u}(X, Y)
+    let g = setIsoEquiv.{u}(X, Y)
+    equiv[Equiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)](f, g,
+        fn e => equivExt(g(f(e)), e, fn x => refl),
+        fn d => catIsoExt(allSets.{u}, X, Y, f(g(d)), d, refl))
+}
+
+def setPaths.{u}(X: SetObject.{u}, Y: SetObject.{u})
+    -> Equiv(Path(SetObject.{u}, X, Y), Iso(allSets.{u}, X, Y)) {
+    composeEquiv[Path(SetObject.{u}, X, Y), Equiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)](
+        propertyIdentity.{u, u}(IsSet.{u}, isSetProp.{u}, X, Y), setEquivIso.{u}(X, Y))
+}
+
+pub def allSetsUnivalent.{u}: IsUnivalent(allSets.{u}) {
+    univalentBy(allSets.{u}, setPaths.{u}, fn X => catIsoExt(allSets.{u}, X, X,
+            fst(setPaths.{u}(X, X))(refl), isoIdentity(allSets.{u}, X),
+            path i => fn x => transp(path _ => fst(X), i, x)))
+}
+
+// Transport of elements along the categorical path computes by ua.
+pub theorem setIsoAction.{u}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y), x: fst(X))
+    -> Path(fst(Y), transport(path i => fst(isoToPath(allSets.{u}, allSetsUnivalent.{u}, X, Y, d, i)), x),
+    fst(d)(x)) {
+    uaBeta(setIsoEquiv.{u}(X, Y, d), x)
+}

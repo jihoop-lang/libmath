@@ -130,6 +130,8 @@ theorem oneTurnIsOdd : Path(Bool, fst(loopParity)(loop), true) { refl }
 | 선형 동형 | [algebra/moduleiso](../../algebra/moduleiso.jhp) | 유도 아핀의 호모토피 가군에 주는 좌표 |
 | 연산과 법칙으로 만든 가환환 | [algebra/commlaws](../../algebra/commlaws.jhp) | 국소화와 단면환 |
 | 구조를 보존하는 사상의 범주 | [category/structured](../../category/structured.jhp) | 군과 환 |
+| [구조 동일성](univalence.md#구조-동일성) | [foundations/structure](../../foundations/structure.jhp) | 구조의 의존 경로가 주어진 동치 |
+| [유니밸런트 범주](univalence.md#유니밸런트-범주) | [category/univalent](../../category/univalent.jhp) | 집합과 군 사이의 경로, 가역 사상의 범주와 반대 범주 |
 | 환의 도표 | [category/ringcategory](../../category/ringcategory.jhp) | 단체환과 단면의 제한 |
 
 하나의 정의를 여러 [우주 수준](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#우주-매개변수)에서 쓸 수 있습니다. 예를

@@ -1,0 +1,62 @@
+import "@libmath/algebra/grouppath.jhp" { Groups }
+import "@libmath/algebra/hom.jhp" { inversionIso }
+import "@libmath/algebra/intgroup.jhp" { integerAbelian, integerGroup }
+import "@libmath/category.jhp" *
+import "@libmath/data/integer.jhp" { Int, down, intZero, up }
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/sets.jhp" { IsSet, boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def flags: SetObject { (Bool, boolSet) }
+def swap: Iso(allSets, flags, flags) { equivSetIso(flags, flags, colorSwap) }
+def swapLoop: Path(SetObject, flags, flags) {
+    isoToPath(allSets, allSetsUnivalent, flags, flags, swap)
+}
+
+theorem swaps: Path(Bool, transport(path i => fst(swapLoop(i)), true), false) { refl }
+
+// The loop is genuinely nontrivial, even though paths between sets
+// form a set. Transport would identify false and true if it were refl.
+theorem nontrivial(p: Path(Path(SetObject, flags, flags), swapLoop, refl(flags))) -> Empty {
+    boolApart(false, path j => transport(path i => fst(p(j, i)), true))
+}
+
+theorem recoversSwap: Path(Iso(allSets, flags, flags), idToIso(allSets, flags, flags, swapLoop), swap) {
+    isoToPathBeta(allSets, allSetsUnivalent, flags, flags, swap)
+}
+
+// Two different labels for the very same set give an example of a
+// category which is not univalent.
+def repeated: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+theorem distinctLabels(U: IsUnivalent(repeated)) -> Empty {
+    let d: Iso(repeated, false, true) = (fn x => x, (fn x => x, (refl, refl)))
+    boolApart(false, isoToPath(repeated, U, false, true, d))
+}
+
+def integers: Groups { (Int, integerGroup) }
+def negate: Iso(allGroups, integers, integers) {
+    groupIsoToCat(integers, integers, inversionIso(integerAbelian))
+}
+def sign: Path(Groups, integers, integers) {
+    isoToPath(allGroups, allGroupsUnivalent, integers, integers, negate)
+}
+theorem signChange: Path(Int, transport(path i => fst(sign(i)), up(intZero)), down(intZero)) {
+    groupIsoAction(integers, integers, negate, up(intZero))
+}
+
+// Test both the object and hom universe shifts independently of the
+// concrete small examples above.
+theorem largeGroups(X: Groups.{1}, Y: Groups.{1}) -> IsSet(Path(Groups.{1}, X, Y)) {
+    objectPathSet(allGroups.{1}, allGroupsUnivalent.{1}, X, Y)
+}
+
+theorem coreOpposite.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C))
+    -> IsUnivalent(coreCategory(opCategory(C))) {
+    coreUnivalent(opCategory(C), oppositeUnivalent(C, U))
+}
+
+theorem viaYoneda[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O,
+    d: Iso(allPresheaves(C), representable(C, x), representable(C, y)))
+    -> Path(Path(O, x, y), fst(snd(snd(yonedaObjectIso(C, U, x, y))))(d),
+    isoToPath(C, U, x, y, fst(snd(snd(yonedaIso(C, x, y))))(d))) { refl }

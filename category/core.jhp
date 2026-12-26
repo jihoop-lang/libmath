@@ -1,9 +1,12 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { composeEquiv }
 import "category.jhp" { Category, catAssoc, idThen, makeCategory, thenId }
 import "fullyfaithful.jhp" { fullyFaithfulIso, mapIso }
 import "functor.jhp" { FullyFaithful, Functor, mapCompose, mapId }
 import "isomorphism.jhp" {
     IsIso, Iso, catIsoExt, inverseIso, isoCompose, isoIdentity, isoLeft, isoRight, isoSet
 }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence, idToIsoRefl, univalentBy }
 
 // The core retains every object and exactly the invertible arrows.
 pub def coreCategory.{o, h}[O: Type.{o}](C: Category.{o, h}(O)) -> Category.{o, h}(O) {
@@ -46,4 +49,20 @@ pub theorem fullyFaithfulCore.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category
     F: Functor.{a, u, b, v}[A, B](C, D), full: FullyFaithful.{a, u, b, v}[A, B](C, D, F))
     -> FullyFaithful.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D), coreFunctor.{a, u, b, v}[A, B](C, D, F)) {
     fn x => fn y => snd(fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y))
+}
+
+pub def coreIsos.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O)
+    -> Equiv(Iso(C, x, y), Iso(coreCategory(C), x, y)) {
+    let D = coreCategory(C)
+    let f: Iso(C, x, y) -> Iso(D, x, y) = fn d => (d, coreInverse(C, x, y, d))
+    equiv[Iso(C, x, y), Iso(D, x, y)](f, fn e => fst(e),
+        fn d => refl, fn e => catIsoExt(D, x, y, f(fst(e)), e, refl))
+}
+
+pub def coreUnivalent.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C))
+    -> IsUnivalent(coreCategory(C)) {
+    let D = coreCategory(C)
+    let E = fn(x: O) => fn(y: O) => composeEquiv[Path(O, x, y), Iso(C, x, y), Iso(D, x, y)](
+        categoryUnivalence(C, U, x, y), coreIsos(C, x, y))
+    univalentBy(D, E, fn x => catIsoExt(D, x, x, fst(E(x, x))(refl), isoIdentity(D, x), idToIsoRefl(C, x)))
 }

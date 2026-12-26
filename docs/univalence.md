@@ -106,5 +106,56 @@ paths of types to equivalences. The carrier and structure can live in
 different universes. The structure can have higher paths. For example,
 [the circle test](../tests/structure_identity.jhp) recovers a winding of
 one from a bundled loop whose carrier equivalence is the identity.
+`pathStructure` extracts both components from an arbitrary path.
 When every `S(A)` is a proposition, `propertyIdentity` simplifies the
 answer to an equivalence of the carriers alone.
+
+## Univalent categories
+
+In any category `C`, `idToIso(C, x, y, p)` transports the identity of `x`
+along an object path `p` from `x` to `y`. A witness `U : IsUnivalent(C)`
+means that this map is an equivalence for every pair of objects.
+`categoryUnivalence` returns that equivalence. Its inverse `isoToPath`
+comes with the two laws `isoToPathBeta` and `isoToPathEta`.
+
+For instance, inversion of the additive group of integers gives a loop
+of groups. Transporting 1 around the loop produces −1.
+
+```jihoop check
+import "@libmath/algebra/grouppath.jhp" { Groups }
+import "@libmath/algebra/hom.jhp" { inversionIso }
+import "@libmath/algebra/intgroup.jhp" { integerAbelian, integerGroup }
+import "@libmath/category.jhp" { Iso, allGroups, allGroupsUnivalent, groupIsoAction, groupIsoToCat, isoToPath }
+import "@libmath/data/integer.jhp" { Int, down, intZero, up }
+
+def integers : Groups { (Int, integerGroup) }
+def negate : Iso(allGroups, integers, integers) {
+    groupIsoToCat(integers, integers, inversionIso(integerAbelian))
+}
+def sign : Path(Groups, integers, integers) {
+    isoToPath(allGroups, allGroupsUnivalent, integers, integers, negate)
+}
+theorem signChange : Path(Int, transport(path i => fst(sign(i)), up(intZero)), down(intZero)) {
+    groupIsoAction(integers, integers, negate, up(intZero))
+}
+```
+
+`allSetsUnivalent.{u}` and `allGroupsUnivalent.{u}` apply to the
+categories of all sets and groups with carriers in universe `u`.
+The first uses `propertyIdentity` for sethood. The second uses
+[group univalence](algebra.md#paths-of-groups). In each case
+`univalentBy` proves the result for the canonical map by checking
+that the concrete path equivalence sends reflexivity to the identity.
+The inverse retains its computation rule, `setIsoAction` or `groupIsoAction`.
+
+Object paths in a univalent category form sets by `objectPathSet`, so
+two paths agree as soon as their induced forward arrows agree
+(`objectPathExt`). Automorphisms can still give distinct loops. The
+[Boolean test](../tests/univalent_categories.jhp) proves that the swap
+loop differs from reflexivity. It also proves that indexing the same
+set by two distinct labels can give a category that fails univalence.
+
+`coreUnivalent` and `oppositeUnivalent` preserve univalence. Combining
+it with [Yoneda](yoneda.md#isomorphic-representables) gives
+`yonedaObjectIso`, an equivalence between object paths and natural
+isomorphisms of representables.

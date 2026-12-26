@@ -130,8 +130,10 @@ proves the forward homomorphism law.
 
 ## Paths of groups
 
-`Groups` pairs a small type with a group structure on it. The library
-proves [group univalence](../algebra/grouppath.jhp) for any two such pairs.
+`Groups.{u}` pairs a type in universe `u` with a group structure on it.
+`Groups` uses level zero. The library proves [group univalence](../algebra/grouppath.jhp)
+for any two such pairs at the same level. [The category of groups](univalence.md#univalent-categories)
+uses the same construction to turn categorical isomorphisms into paths.
 The forward map `pathIso` transports elements along the path of carriers.
 The inverse `groupPath` uses `ua` on the underlying equivalence and
 the homomorphism law to identify the transported multiplication. The

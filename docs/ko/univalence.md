@@ -100,6 +100,57 @@ theorem swapsOther : Path(Bool, transport(path i => fst(structurePath(Point, off
 `reindexSigma`로 바탕 타입 사이의 경로를 동치로 바꿉니다. 바탕 타입과
 구조가 서로 다른 우주에 있어도 되고, 구조에 고차 경로가 있어도 됩니다.
 예를 들어 [원 테스트](../../tests/structure_identity.jhp)는 바탕 타입의 동치가
-항등인 묶음의 루프에서 감김수 1을 복원합니다. 모든 `S(A)`가 명제라면
+항등인 묶음의 루프에서 감김수 1을 복원합니다. `pathStructure`는 임의의
+경로에서 두 성분을 모두 추출합니다. 모든 `S(A)`가 명제라면
 `propertyIdentity`를 써서 바탕 타입 사이의 동치만으로 경로를 나타낼 수
 있습니다.
+
+## 유니밸런트 범주
+
+임의의 범주 `C`에서 `idToIso(C, x, y, p)`는 `x`에서 `y`로 가는 대상의 경로
+`p`를 따라 `x`의 항등사상을 운반합니다. `U : IsUnivalent(C)`는 모든 대상
+쌍에서 이 사상이 동치임을 뜻합니다. `categoryUnivalence`는 그 동치를
+돌려줍니다. 역함수 `isoToPath`에는 두 법칙 `isoToPathBeta`와
+`isoToPathEta`가 따릅니다.
+
+예를 들어 정수 덧셈군의 각 원소를 역원으로 보내는 동형은 군의 루프를
+줍니다. 이 루프를 따라 1을 운반하면 −1이 됩니다.
+
+```jihoop check
+import "@libmath/algebra/grouppath.jhp" { Groups }
+import "@libmath/algebra/hom.jhp" { inversionIso }
+import "@libmath/algebra/intgroup.jhp" { integerAbelian, integerGroup }
+import "@libmath/category.jhp" { Iso, allGroups, allGroupsUnivalent, groupIsoAction, groupIsoToCat, isoToPath }
+import "@libmath/data/integer.jhp" { Int, down, intZero, up }
+
+def integers : Groups { (Int, integerGroup) }
+def negate : Iso(allGroups, integers, integers) {
+    groupIsoToCat(integers, integers, inversionIso(integerAbelian))
+}
+def sign : Path(Groups, integers, integers) {
+    isoToPath(allGroups, allGroupsUnivalent, integers, integers, negate)
+}
+theorem signChange : Path(Int, transport(path i => fst(sign(i)), up(intZero)), down(intZero)) {
+    groupIsoAction(integers, integers, negate, up(intZero))
+}
+```
+
+`allSetsUnivalent.{u}`와 `allGroupsUnivalent.{u}`는 바탕 타입이 우주 `u`에
+속하는 모든 집합의 범주와 모든 군의 범주에 각각 적용됩니다. 전자는 집합임을
+나타내는 명제에 `propertyIdentity`를 적용하고, 후자는
+[군의 유니밸런스](algebra.md#군-사이의-경로)를 씁니다. 두 경우 모두
+`univalentBy`는 구체적인 동치가 반사 경로를 항등사상으로 보냄을 확인하여
+표준 사상에 대한 결과를 증명합니다. 역함수의 계산 규칙은 각각
+`setIsoAction`과 `groupIsoAction`입니다.
+
+`objectPathSet`에 따르면 유니밸런트 범주의 두 대상 사이의 경로는 집합을
+이룹니다. 두 경로가 유도하는 정방향 사상이 같으면 두 경로도 같습니다
+(`objectPathExt`). 자기동형은 서로 다른 루프를 줄 수 있습니다.
+[불리언 테스트](../../tests/univalent_categories.jhp)는 두 값을 맞바꾸는
+루프가 반사 경로와 다름을 증명합니다. 또 같은 집합에 서로 다른 두 이름표를
+붙이면 유니밸런스가 성립하지 않는 범주를 얻을 수 있음도 증명합니다.
+
+`coreUnivalent`와 `oppositeUnivalent`는 유니밸런스를 보존합니다.
+이를 [요네다 보조정리](yoneda.md#표현-가능-전층-사이의-동형)와 결합한
+`yonedaObjectIso`는 대상 사이의 경로와 표현 가능 전층 사이의 자연동형이
+동치임을 보입니다.

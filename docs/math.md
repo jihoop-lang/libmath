@@ -136,6 +136,8 @@ and [intset.jhp](../data/intset.jhp) follow the same split.
 | Linear isomorphisms | [algebra/moduleiso](../algebra/moduleiso.jhp) | Coordinates on the homotopy modules of derived affines |
 | A commutative ring from operations and laws | [algebra/commlaws](../algebra/commlaws.jhp) | Localization and rings of sections |
 | A category of structure-preserving maps | [category/structured](../category/structured.jhp) | Groups and rings |
+| [Structure identity](univalence.md#structure-identity) | [foundations/structure](../foundations/structure.jhp) | Equivalences with a dependent path of structures |
+| [Univalent categories](univalence.md#univalent-categories) | [category/univalent](../category/univalent.jhp) | Paths of sets and groups, cores and opposite categories |
 | A diagram of rings | [category/ringcategory](../category/ringcategory.jhp) | Simplicial rings and restriction of sections |
 
 The same definitions work at different [universe levels](https://jihoop-lang.github.io/jihoop/docs/cubical/#universe-parameters).

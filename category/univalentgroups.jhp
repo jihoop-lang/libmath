@@ -1,0 +1,69 @@
+import "../algebra/grouphom.jhp" { composeHom, homExt, idHom }
+import "../algebra/grouppath.jhp" { Groups, groupPathBeta, groupUnivalence }
+import "../algebra/hom.jhp" { GroupIso, isoExt }
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "category.jhp" { Category }
+import "groupcategory.jhp" { groupCategory }
+import "isomorphism.jhp" { Iso, catIsoExt, isoBackward, isoIdentity, isoLeft, isoRight }
+import "univalent.jhp" { IsUnivalent, isoToPath, univalentBy }
+
+pub def allGroups.{u}: Category.{u + 1, u}(Groups.{u}) {
+    groupCategory.{u + 1, u}[Groups.{u}](fn X => fst(X), fn X => snd(X))
+}
+
+// Convert pointwise inverse laws into equalities of homomorphisms.
+// Both maps, including the witnesses that they preserve multiplication,
+// are carried across unchanged.
+pub def groupIsoToCat.{u}(X: Groups.{u}, Y: Groups.{u},
+    d: GroupIso(fst(X), fst(Y), snd(X), snd(Y))) -> Iso(allGroups.{u}, X, Y) {
+    let G = snd(X)
+    let H = snd(Y)
+    let f = fst(d)
+    let g = fst(snd(d))
+    let l = composeHom[fst(X), fst(Y), fst(X)](G, H, G, f, g)
+    let r = composeHom[fst(Y), fst(X), fst(Y)](H, G, H, g, f);
+    (f, (g, (homExt[fst(X), fst(X)](G, G, l, idHom(G), fst(snd(snd(d)))),
+                homExt[fst(Y), fst(Y)](H, H, r, idHom(H), snd(snd(snd(d)))))))
+}
+
+pub def catToGroupIso.{u}(X: Groups.{u}, Y: Groups.{u}, d: Iso(allGroups.{u}, X, Y))
+    -> GroupIso(fst(X), fst(Y), snd(X), snd(Y)) {
+    (fst(d), (isoBackward(allGroups.{u}, X, Y, d),
+            (fn x => path i => fst(isoLeft(allGroups.{u}, X, Y, d, i))(x),
+                fn y => path i => fst(isoRight(allGroups.{u}, X, Y, d, i))(y))))
+}
+
+pub def groupIsoComparison.{u}(X: Groups.{u}, Y: Groups.{u})
+    -> Equiv(GroupIso(fst(X), fst(Y), snd(X), snd(Y)), Iso(allGroups.{u}, X, Y)) {
+    let f = groupIsoToCat.{u}(X, Y)
+    let g = catToGroupIso.{u}(X, Y)
+    equiv[GroupIso(fst(X), fst(Y), snd(X), snd(Y)), Iso(allGroups.{u}, X, Y)](f, g,
+        fn e => isoExt[fst(X), fst(Y)](snd(X), snd(Y), g(f(e)), e, fn x => refl, fn y => refl),
+        fn d => catIsoExt(allGroups.{u}, X, Y, f(g(d)), d, refl))
+}
+
+def groupPaths.{u}(X: Groups.{u}, Y: Groups.{u})
+    -> Equiv(Path(Groups.{u}, X, Y), Iso(allGroups.{u}, X, Y)) {
+    let I = GroupIso(fst(X), fst(Y), snd(X), snd(Y))
+    composeEquiv[Path(Groups.{u}, X, Y), I, Iso(allGroups.{u}, X, Y)](
+        groupUnivalence[fst(X), fst(Y)](snd(X), snd(Y)), groupIsoComparison.{u}(X, Y))
+}
+
+opaque groupsUnit.{u}(X: Groups.{u})
+    -> Path(Iso(allGroups.{u}, X, X), fst(groupPaths.{u}(X, X))(refl), isoIdentity(allGroups.{u}, X)) {
+    let d = fst(groupPaths.{u}(X, X))(refl)
+    catIsoExt(allGroups.{u}, X, X, d, isoIdentity(allGroups.{u}, X),
+        homExt[fst(X), fst(X)](snd(X), snd(X), fst(d), idHom(snd(X)),
+            fn x => path i => transp(path _ => fst(X), i, x)))
+}
+
+pub def allGroupsUnivalent.{u}: IsUnivalent(allGroups.{u}) {
+    univalentBy(allGroups.{u}, groupPaths.{u}, groupsUnit.{u})
+}
+
+pub theorem groupIsoAction.{u}(X: Groups.{u}, Y: Groups.{u}, d: Iso(allGroups.{u}, X, Y), x: fst(X))
+    -> Path(fst(Y), transport(path i => fst(isoToPath(allGroups.{u}, allGroupsUnivalent.{u}, X, Y, d, i)), x),
+    fst(fst(d))(x)) {
+    groupPathBeta[fst(X), fst(Y)](snd(X), snd(Y), catToGroupIso.{u}(X, Y, d), x)
+}
