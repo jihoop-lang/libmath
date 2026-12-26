@@ -192,6 +192,46 @@ $A$-valued points of affine space over a base ring with tuples in $A$.
 For example, the affine line has [four values](../tests/affinemapspoints.jhp)
 over $\mathbb F_2\times\mathbb F_2$. Each projection reads one bit.
 
+### Paths of coordinate rings
+
+Let $R$ and $S$ be rings equipped with recovery. A witness of
+`RecoversGlobals` is unique up to a path, even though the global
+sections live one universe above the carrier. Thus the full subcategory
+of such rings inherits univalence. Full faithfulness of the spectrum
+functor now gives [`recoveredSpecPaths`](../affine/univalence.jhp).
+
+$$
+(R = S) \simeq \operatorname{Iso}(\operatorname{Spec} S, \operatorname{Spec} R)
+$$
+
+The left side includes the recovery witnesses. Given an isomorphism on
+the right, `recoveredSpecAction` identifies transport of each coordinate
+along the resulting path with pullback of its global section.
+
+For $R = \mathbb F_2 \times \mathbb F_2$, [`twoGlobalRecovery`](../geometry/twosections.jhp)
+reads the two coordinates separately. The only ring automorphisms are
+the identity and the exchange of factors. Hence the image of the first
+point determines the **entire scheme automorphism** in this example.
+
+```jihoop check
+import "@libmath/affine/twoautomorphisms.jhp" { twoPointAutomorphisms }
+import "@libmath/geometry/isomorphism.jhp" { SchemeIso }
+import "@libmath/geometry/twopoints.jhp" { sideOf, twoPoint }
+import "@libmath/geometry/twosections.jhp" { twoScheme }
+
+def Aut : Type1 { SchemeIso(twoScheme, twoScheme) }
+
+theorem classify(d: Aut) -> Path(Aut,
+    fst(twoPointAutomorphisms)(sideOf(fst(fst(d))(twoPoint(false)))), d) {
+    snd(snd(snd(twoPointAutomorphisms)))(d)
+}
+```
+
+The Boolean selects the identity for `false` and the exchange for
+`true`. [`twoPointAction`](../affine/twoautomorphisms.jhp) computes the
+image of either point. The [coordinate calculation](../tests/affine_univalence.jhp)
+takes the exchange back to a loop and transports $(a,b)$ to $(b,a)$.
+
 ## Equations define a closed subscheme
 
 Given a ring $A$ and an ideal $I$, the quotient map induces a closed immersion

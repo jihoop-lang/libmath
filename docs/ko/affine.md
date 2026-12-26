@@ -180,10 +180,50 @@ def readMaps[A: Type, B: Type](C: CommRing(A), D: CommRing(B), c: RecoversGlobal
 양쪽 모두에서 좌표를 복원할 수 있으면 [`affineMapIsoCriterion`](../../affine/mapsiso.jhp)으로
 주어진 사상이 동형인지 판정할 수 있습니다. 복원 자료가 있는 환들의
 범주에서는 [`recoveredSpecFullyFaithful`](../../affine/mapsfunctor.jhp)이
-반변 함자의 충만충실성을 증명합니다. [밑환을 고정한 경우](../../affine/mapspoints.jhp)
+반변 함자의 충실충만성을 증명합니다. [밑환을 고정한 경우](../../affine/mapspoints.jhp)
 아핀 공간의 $A$값 점은 $A$의 원소를 좌표로 갖는 튜플입니다. 예를 들어
 $\mathbb F_2\times\mathbb F_2$에서 아핀 직선의 값은
 [네 개](../../tests/affinemapspoints.jhp)이며 두 사영은 각각 한 비트를 읽습니다.
+
+### 좌표환 사이의 경로
+
+좌표를 복원할 수 있는 두 환 $R$과 $S$를 잡습니다. 전역 단면의 우주가
+환의 원소보다 한 단계 높아도 `RecoversGlobals`의 두 증명은 경로로
+이어집니다. 따라서 이런 환들의 충만 부분범주는 환 범주의 유니밸런스을
+물려받습니다. 스펙트럼 함자의 충실충만성을 적용하면
+[`recoveredSpecPaths`](../../affine/univalence.jhp)를 얻습니다.
+
+$$
+(R = S) \simeq \operatorname{Iso}(\operatorname{Spec} S, \operatorname{Spec} R)
+$$
+
+왼쪽 경로에는 좌표 복원 증명도 포함됩니다. 오른쪽의 동형을 경로로
+바꾼 다음 이 경로를 따라 좌표를 운반하면 전역 단면을 당겨온 결과와
+같습니다. 이 등식을 `recoveredSpecAction`이 증명합니다.
+
+$R = \mathbb F_2 \times \mathbb F_2$에서는
+[`twoGlobalRecovery`](../../geometry/twosections.jhp)가 두 좌표를 따로
+읽습니다. 이 환의 자기동형은 항등과 두 인수의 교환뿐입니다. 따라서
+이 예에서는 첫 번째 점의 상만 알면 **스킴 자기동형 전체**가 결정됩니다.
+
+```jihoop check
+import "@libmath/affine/twoautomorphisms.jhp" { twoPointAutomorphisms }
+import "@libmath/geometry/isomorphism.jhp" { SchemeIso }
+import "@libmath/geometry/twopoints.jhp" { sideOf, twoPoint }
+import "@libmath/geometry/twosections.jhp" { twoScheme }
+
+def Aut : Type1 { SchemeIso(twoScheme, twoScheme) }
+
+theorem classify(d: Aut) -> Path(Aut,
+    fst(twoPointAutomorphisms)(sideOf(fst(fst(d))(twoPoint(false)))), d) {
+    snd(snd(snd(twoPointAutomorphisms)))(d)
+}
+```
+
+불리언 값이 `false`이면 항등을, `true`이면 교환을 고릅니다.
+[`twoPointAction`](../../affine/twoautomorphisms.jhp)은 각 점의 상을
+계산합니다. [좌표 계산 예제](../../tests/affine_univalence.jhp)에서는
+교환을 루프로 바꾸고 $(a,b)$를 운반해 $(b,a)$를 얻습니다.
 
 ## 방정식으로 닫힌 부분스킴 정의하기
 

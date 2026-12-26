@@ -1,14 +1,16 @@
-import "@libmath/affine/maps.jhp" { RecoversGlobals, affineMapsEquiv, readAffineMap }
-import "@libmath/affine/mapsfunctor.jhp" { RecoveredRing, recoveredSpecFullyFaithful }
-import "@libmath/affine/mapsiso.jhp" { affineIsoEquiv, affineMapIsoCriterion, affineMapReflectsIso }
+import "@libmath/affine/maps.jhp" { affineMapsEquiv, readAffineMap }
+import "@libmath/affine/mapsfunctor.jhp" { recoveredSpecFullyFaithful }
+import "@libmath/affine/mapsiso.jhp" { affineIsoEquiv, affineMapIso, affineMapIsoCriterion, affineMapReflectsIso }
 import "@libmath/affine/mapsrecovery.jhp" { affineMapsFromRadical }
 import "@libmath/affine/recovery.jhp" { RadicalDetection }
+import "@libmath/affine/twoautomorphisms.jhp" { twoPointAction, twoPointPermutation, twoRecovered }
 import "@libmath/algebra/f2.jhp" { trueNonzero }
 import "@libmath/algebra/f2pair.jhp" { exchangeFactors, flipPair }
 import "@libmath/algebra/localring.jhp" { IsLocal, IsUnit }
 import "@libmath/algebra/ring.jhp" { CommRing }
 import "@libmath/algebra/ringequiv.jhp" { RingEquiv }
 import "@libmath/algebra/ringhom.jhp" { RingHom }
+import "@libmath/category/isomorphism.jhp" { catIsoExt }
 import "@libmath/foundations/disjunction.jhp" { orRec }
 import "@libmath/foundations/empty.jhp" { Empty, emptyProp }
 import "@libmath/foundations/equivalence.jhp" { BiInv, biInjective }
@@ -16,8 +18,9 @@ import "@libmath/geometry/affine.jhp" { affineSpace }
 import "@libmath/geometry/affinemap.jhp" { affineMap }
 import "@libmath/geometry/isomorphism.jhp" { IsSchemeIso, SchemeIso }
 import "@libmath/geometry/morphism.jhp" { LRMorphism }
-import "@libmath/geometry/twopoints.jhp" { F2Pair, idempotent, onSide, sameSide, twoPoint, twoRing, twoSpec }
-import "@libmath/geometry/twosections.jhp" { readGlobal, recoverSection, twoScheme }
+import "@libmath/geometry/schemecategory.jhp" { schemeCategory }
+import "@libmath/geometry/twopoints.jhp" { F2Pair, idempotent, twoPoint, twoRing, twoSpec }
+import "@libmath/geometry/twosections.jhp" { twoGlobalRecovery, twoScheme }
 
 // The orthogonal idempotents add to one but neither is a unit.
 theorem productNotLocal(c: IsLocal(twoRing)) -> Empty {
@@ -28,20 +31,14 @@ theorem productNotLocal(c: IsLocal(twoRing)) -> Empty {
         fn t => trueNonzero(path i => fst(snd(t)(~i))), snd(c)(x, y, ((true, true), refl)))
 }
 
-def productRecovery : RecoversGlobals(twoRing) {
-    ((readGlobal, fn a => refl), (readGlobal, recoverSection))
-}
-
-def productObject : RecoveredRing { ((F2Pair, twoRing), productRecovery) }
-
 theorem productFullyFaithful : BiInv(RingHom(F2Pair, F2Pair, twoRing, twoRing),
     LRMorphism(affineSpace(twoRing), affineSpace(twoRing)), affineMap[F2Pair, F2Pair](twoRing, twoRing)) {
-    recoveredSpecFullyFaithful(productObject, productObject)
+    recoveredSpecFullyFaithful(twoRecovered, twoRecovered)
 }
 
 theorem arbitraryTarget[B: Type](D: CommRing(B)) -> Equiv(RingHom(B, F2Pair, D, twoRing),
     LRMorphism(affineSpace(twoRing), affineSpace(D))) {
-    affineMapsEquiv[B, F2Pair](D, twoRing, productRecovery)
+    affineMapsEquiv[B, F2Pair](D, twoRing, twoGlobalRecovery)
 }
 
 theorem fromDetection[A: Type](C: CommRing(A), h: RadicalDetection(C))
@@ -50,15 +47,20 @@ theorem fromDetection[A: Type](C: CommRing(A), h: RadicalDetection(C))
 }
 
 def productIsos : Equiv(RingEquiv(F2Pair, F2Pair, twoRing, twoRing), SchemeIso(twoScheme, twoScheme)) {
-    affineIsoEquiv[F2Pair, F2Pair](twoRing, twoRing, productRecovery, productRecovery)
+    affineIsoEquiv[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery)
 }
 
-def exchangePoints : SchemeIso(twoScheme, twoScheme) { fst(productIsos)(exchangeFactors) }
+def exchangePoints : SchemeIso(twoScheme, twoScheme) { affineMapIso[F2Pair, F2Pair](twoRing, twoRing, exchangeFactors) }
+
+// The original ring equivalence construction agrees with the
+// isomorphism recovered by full faithfulness, including both inverses.
+theorem exchangeAgreement : Path(SchemeIso(twoScheme, twoScheme), exchangePoints, twoPointPermutation(true)) {
+    catIsoExt(schemeCategory, twoScheme, twoScheme, exchangePoints, twoPointPermutation(true), refl)
+}
 
 theorem exchangeOnPoints(b: Bool)
     -> Path(twoSpec, twoPoint(!b), fst(fst(exchangePoints))(twoPoint(b))) {
-    if b { onSide(fst(fst(exchangePoints))(twoPoint(true)), false, sameSide(true)) }
-    else { onSide(fst(fst(exchangePoints))(twoPoint(false)), true, sameSide(false)) }
+    twoPointAction(true, b)
 }
 
 // Inverting the correspondence recovers the transposition, including
@@ -69,13 +71,13 @@ theorem exchangeRecovered : Path(RingEquiv(F2Pair, F2Pair, twoRing, twoRing),
 }
 
 theorem recoveredCoordinates(x: F2Pair) -> Path(F2Pair,
-    fst(readAffineMap[F2Pair, F2Pair](twoRing, twoRing, productRecovery, fst(exchangePoints)))(x), flipPair(x)) {
+    fst(readAffineMap[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, fst(exchangePoints)))(x), flipPair(x)) {
     path i => fst(fst(exchangeRecovered(i)))(x)
 }
 
 theorem exchangeIsIso : IsSchemeIso(twoScheme, twoScheme,
     affineMap[F2Pair, F2Pair](twoRing, twoRing, fst(exchangeFactors))) {
-    fst(affineMapIsoCriterion[F2Pair, F2Pair](twoRing, twoRing, productRecovery, productRecovery,
+    fst(affineMapIsoCriterion[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery,
         fst(exchangeFactors)))(snd(exchangeFactors))
 }
 
@@ -87,7 +89,7 @@ def copyFirst : RingHom(F2Pair, F2Pair, twoRing, twoRing) {
 
 theorem copyNotIso(t: IsSchemeIso(twoScheme, twoScheme, affineMap[F2Pair, F2Pair](twoRing, twoRing, copyFirst)))
     -> Empty {
-    let b = affineMapReflectsIso[F2Pair, F2Pair](twoRing, twoRing, productRecovery, productRecovery, copyFirst, t)
+    let b = affineMapReflectsIso[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery, copyFirst, t)
     let e = biInjective[F2Pair, F2Pair](fst(copyFirst), b, idempotent(true), (false, false), refl)
     trueNonzero(path i => snd(e(i)))
 }

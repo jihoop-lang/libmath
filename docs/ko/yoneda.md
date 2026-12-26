@@ -241,6 +241,22 @@ theorem recover[O: Type](C: Category(O), x: O, y: O,
 `coreFunctor`는 임의의 함자를 양쪽 범주의 가역 사상에 제한합니다.
 [양방향 계산과 불리언 교환 예제](../../tests/category_iso.jhp)도 참조하세요.
 
+### 대상에 조건 부과하기
+
+[`fullSubcategory(C, P)`](../../category/full.jhp)는 $p : P(x)$를 갖춘
+쌍 $(x,p)$를 대상으로 삼고 그 사이의 모든 사상을 유지합니다. 포함
+함자는 각 사상 타입에서 항등으로 작용하므로 `fullInclusionFullyFaithful`을
+얻습니다. 각 $P(x)$가 명제이면 `subtypePathEquiv`로 대상 사이의 경로에서
+쌍 사이의 경로도 복원할 수 있습니다. 따라서 `fullSubcategoryUnivalent`는
+$C$의 유니밸런스을 이 부분범주로 올립니다.
+[원소가 있는 집합](../../tests/univalent_categories.jhp) 예제는 경로의
+양 끝에서 서로 다른 원소로 존재를 증명합니다.
+
+[스펙트럼](affine.md#좌표환-사이의-경로)처럼 반변 함자를 다룰 때는
+`isoOppositeEquiv`로 $x$에서 $y$로 가는 동형을 반대 범주에서 $y$에서
+$x$로 가는 동형으로 볼 수 있습니다. 양 끝의 순서를 유지하려면
+`oppositeIsos`로 먼저 역동형을 취합니다.
+
 ## 함자 사이의 경로
 
 `functorCategory(C, D)`의 대상은 함자이고 사상은 자연변환입니다.

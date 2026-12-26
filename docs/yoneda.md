@@ -242,6 +242,22 @@ as its hom type. Every such arrow is invertible by `coreInverse`.
 `forgetCore` sends it to its forward map, and `coreFunctor` restricts
 any functor to the cores. See [the two directions and a Boolean swap](../tests/category_iso.jhp).
 
+### Restricting the objects
+
+[`fullSubcategory(C, P)`](../category/full.jhp) takes pairs $(x,p)$ with
+$p : P(x)$ as objects and keeps all arrows between them.
+`fullInclusionFullyFaithful` follows because the inclusion acts by the
+identity on each hom type. When each $P(x)$ is a proposition,
+`subtypePathEquiv` also recovers paths of pairs from paths of objects.
+Consequently `fullSubcategoryUnivalent` lifts univalence of $C$.
+[Inhabited sets](../tests/univalent_categories.jhp) give an example in
+which the two witnesses at the ends of the lifted path differ.
+
+For a contravariant functor such as [the spectrum](affine.md#paths-of-coordinate-rings),
+`isoOppositeEquiv` views an isomorphism from $x$ to $y$ as one from $y$
+to $x$ in the opposite category. To keep the endpoints in their original
+order, `oppositeIsos` takes the inverse first.
+
 ## Paths of functors
 
 The objects of `functorCategory(C, D)` are functors, and its arrows are

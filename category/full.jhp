@@ -1,0 +1,62 @@
+import "../foundations/cubical.jhp" { idEquiv }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath, subtypePathEquiv }
+import "category.jhp" { Category, Hom, catAssoc, catId, compose, homSet, idThen, makeCategory, thenId }
+import "functor.jhp" { FullyFaithful, Functor }
+import "isomorphism.jhp" { Iso }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence, idToIso, idToIsoRefl, isoToPath, univalentBy }
+
+// Keep every arrow between the selected objects. No closure witnesses
+// are needed for identities or composition.
+pub def fullSubcategory.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), P: O -> Type.{v})
+    -> Category.{max(o, v), h}(Sigma(x: O, P(x))) {
+    makeCategory.{max(o, v), h}[Sigma(x: O, P(x))](fn x => fn y => Hom(C, fst(x), fst(y)),
+        fn x => catId(C, fst(x)),
+        fn x => fn y => fn z => compose(C, fst(x), fst(y), fst(z)),
+        fn x => fn y => homSet(C, fst(x), fst(y)),
+        (fn x => fn y => idThen(C, fst(x), fst(y)),
+            (fn x => fn y => thenId(C, fst(x), fst(y)),
+                fn w => fn x => fn y => fn z => catAssoc(C, fst(w), fst(x), fst(y), fst(z)))))
+}
+
+pub def fullInclusion.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), P: O -> Type.{v})
+    -> Functor.{max(o, v), h, o, h}[Sigma(x: O, P(x)), O](fullSubcategory.{o, h, v}[O](C, P), C) {
+    (fn x => fst(x), (fn x => fn y => fn f => f,
+            (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+
+pub theorem fullInclusionFullyFaithful.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), P: O -> Type.{v})
+    -> FullyFaithful.{max(o, v), h, o, h}[Sigma(x: O, P(x)), O](
+    fullSubcategory.{o, h, v}[O](C, P), C, fullInclusion.{o, h, v}[O](C, P)) {
+    fn x => fn y => snd(idEquiv(Hom(C, fst(x), fst(y))))
+}
+
+def restrictedPath.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C),
+    P: O -> Type.{v}, prop: (x: O) -> IsProp(P(x)), x: Sigma(a: O, P(a)), y: Sigma(a: O, P(a)),
+    d: Iso(C, fst(x), fst(y))) -> Path(Sigma(a: O, P(a)), x, y) {
+    subtypePath.{o, v}[O](P, prop, x, y, isoToPath(C, U, fst(x), fst(y), d))
+}
+
+opaque restrictedLaws.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C),
+    P: O -> Type.{v}, prop: (x: O) -> IsProp(P(x)), x: Sigma(a: O, P(a)), y: Sigma(a: O, P(a)))
+    -> Sigma(left: (p: Path(Sigma(a: O, P(a)), x, y)) -> Path(Path(Sigma(a: O, P(a)), x, y),
+        restrictedPath.{o, h, v}[O](C, U, P, prop, x, y, idToIso(fullSubcategory.{o, h, v}[O](C, P), x, y, p)), p),
+    (d: Iso(C, fst(x), fst(y))) -> Path(Iso(C, fst(x), fst(y)),
+        idToIso(fullSubcategory.{o, h, v}[O](C, P), x, y, restrictedPath.{o, h, v}[O](C, U, P, prop, x, y, d)), d)) {
+    let A = Sigma(a: O, P(a))
+    let D = fullSubcategory.{o, h, v}[O](C, P)
+    let E = fn(z: A) => fn(w: A) => composeEquiv[Path(A, z, w), Path(O, fst(z), fst(w)), Iso(D, z, w)](
+        subtypePathEquiv.{o, v}[O](P, prop, z, w), categoryUnivalence(C, U, fst(z), fst(w)))
+    let b = univalentBy(D, E, fn z => idToIsoRefl(C, fst(z)), x, y);
+    (snd(fst(b)), snd(snd(b)))
+}
+
+// If membership is a property, projecting a path forgets only proof
+// data. The inverse still computes on the underlying object.
+pub def fullSubcategoryUnivalent.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C),
+    P: O -> Type.{v}, prop: (x: O) -> IsProp(P(x))) -> IsUnivalent(fullSubcategory.{o, h, v}[O](C, P)) {
+    let back = restrictedPath.{o, h, v}[O](C, U, P, prop)
+    let laws = restrictedLaws.{o, h, v}[O](C, U, P, prop)
+    fn x => fn y => ((back(x, y), fst(laws(x, y))), (back(x, y), snd(laws(x, y))))
+}
