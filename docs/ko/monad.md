@@ -333,3 +333,49 @@ $(w,h) \mapsto h(\neg w)$로 바꿉니다. 각 삼각형에서 입력을 두 번
 경로를 첫 번째 성분에 사영해 지수 함자의 루프를 얻습니다. 이 루프를 `Bool`에서
 평가한 경로를 따라 `h`를 운반하면 `fn w => h(!w)`가 됩니다. 항등 함수를
 운반한 뒤 `false`에 적용하면 이 루프가 상수 경로와 다름을 알 수 있습니다.
+
+## 수반 구조 분류하기
+
+기준이 되는 수반 $F \dashv G$를 고정합니다. 임의의 `J`에 대해 앞에서
+구한 자연동형으로 다음 [동치](../../category/adjunctioniso.jhp)를 얻습니다.
+
+$$
+\mathrm{Adjunction}(F,J) \simeq \mathrm{NaturalIso}(G,J).
+$$
+
+역함수는 각 전치 뒤에 주어진 자연동형의 성분을 합성합니다. 이 동치로
+두 함자를 고정한 수반 구조의 타입이 집합이라는 `adjunctionSet`을 증명합니다.
+`C`가 유니밸런트 범주이면 `adjunctionPaths`는 수반 구조와 함자 범주에서
+`G`에서 `J`로 가는 경로가 동치임을 보입니다.
+
+집합 범주에서 `F = W × -`와 `J = V → -`를 택합시다. 반대 범주에
+[요네다 보조정리](yoneda.md)를 적용하면 `W → -`에서 `V → -`로 가는
+모든 자연동형은 유일한 동치 `e : V ≃ W`를 앞에 합성하는 방식으로 작용합니다.
+이로써 [productAdjunctions](../../category/exponentialisos.jhp)가 두 함자 사이의
+모든 수반 구조를 분류합니다. `productAdjunctionBy`로 만든 구조에서 단위는
+`e(v)`와 `x`를 짝짓고 여단위는 `e⁻¹(w)`에서 함숫값을 구합니다. 임의의 수반
+구조에서 `productAdjunctionRead`는 아무 `x`에나 단위를 적용한 뒤 첫 좌표를
+읽어 `e(v)`를 복원합니다.
+
+`W = V = Bool`일 때는 정확히 두 가지 선택이 있습니다. 순열을 `false`에
+적용한 결과로 두 선택을 구별합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/equivalence.jhp" { composeEquiv }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/boolaut.jhp" { boolPermutation, boolPermutations }
+
+def bit : SetObject { (Bool, boolSet) }
+def choices : Equiv(ProductAdjunction(bit, bit), Bool) {
+    composeEquiv[ProductAdjunction(bit, bit), Equiv(Bool, Bool), Bool](
+        productAdjunctions(bit, bit), boolPermutations)
+}
+
+theorem usual : Path(Bool, fst(choices)(exponentialAdjunction(bit)), false) { refl }
+theorem flip : Path(Bool, fst(choices)(productAdjunctionBy(bit, bit, boolPermutation(true))), true) { refl }
+```
+
+[매개변수 테스트](../../tests/product_adjunctions.jhp)에서는 두 원소 집합의
+서로 다른 표현 사이에 수반을 구성하고, `W = One`이고 `V = Bool`일 때
+수반이 존재하지 않음을 증명합니다.

@@ -346,3 +346,49 @@ are distinct. When the right adjoint may vary, the path of pairs
 projects to a loop of the exponential functor. Evaluating this loop
 at `Bool` sends `h` to `fn w => h(!w)` by transport. Apply it to the
 identity at `false` to distinguish the loop from reflexivity.
+
+## Classifying the choices
+
+Fix a reference adjunction $F \dashv G$. For any `J`, the comparison
+above extends to an [equivalence](../category/adjunctioniso.jhp)
+
+$$
+\mathrm{Adjunction}(F,J) \simeq \mathrm{NaturalIso}(G,J).
+$$
+
+The inverse postcomposes each transpose with the given isomorphism.
+This proves `adjunctionSet` for every fixed pair of functors. If `C`
+is univalent, `adjunctionPaths` identifies the choices with paths from
+`G` to `J` in the functor category.
+
+Take `F = W × -` and `J = V → -` on sets. By [Yoneda](yoneda.md) applied
+to the opposite category, every natural isomorphism from `W → -` to
+`V → -` acts by precomposition with a unique equivalence `e : V ≃ W`.
+Consequently [productAdjunctions](../category/exponentialisos.jhp)
+classifies all adjunctions between these two functors. In the structure
+built by `productAdjunctionBy`, the unit pairs `e(v)` with `x` and the
+counit evaluates at `e⁻¹(w)`. For any structure, `productAdjunctionRead`
+recovers `e(v)` as the first coordinate of the unit applied to any `x`.
+
+For `W = V = Bool` there are exactly two choices. Evaluate the
+permutation at `false` to distinguish them.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/equivalence.jhp" { composeEquiv }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/boolaut.jhp" { boolPermutation, boolPermutations }
+
+def bit : SetObject { (Bool, boolSet) }
+def choices : Equiv(ProductAdjunction(bit, bit), Bool) {
+    composeEquiv[ProductAdjunction(bit, bit), Equiv(Bool, Bool), Bool](
+        productAdjunctions(bit, bit), boolPermutations)
+}
+
+theorem usual : Path(Bool, fst(choices)(exponentialAdjunction(bit)), false) { refl }
+theorem flip : Path(Bool, fst(choices)(productAdjunctionBy(bit, bit, boolPermutation(true))), true) { refl }
+```
+
+The [parameter tests](../tests/product_adjunctions.jhp) also construct
+a choice for two different presentations of a two-element set and rule
+out a choice for `W = One` and `V = Bool`.

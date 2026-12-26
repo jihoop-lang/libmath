@@ -1,0 +1,153 @@
+import "../foundations/cubical.jhp" { equiv, sym }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/sets.jhp" { IsSet, injectiveSet }
+import "adjunction.jhp" { Adjunction, HomAdjunction, transposeAlong }
+import "adjunctionpath.jhp" { adjunctionPresentations, homAdjunctionExt }
+import "category.jhp" { Category, Hom, catAssoc, compose, idThen }
+import "fromhom.jhp" { homToAdjunction, transposeByUnit }
+import "functor.jhp" { Functor, joinFunctorLaw, mapArrow, transformationExt }
+import "functorcategory.jhp" { functorCategory }
+import "isomorphism.jhp" { catIsoExt, isoSet, postcomposeIso }
+import "naturalisomorphism.jhp" { NaturalIso, naturalIsoAt }
+import "rightadjoint.jhp" { rightAdjointIso, rightAdjointMap }
+import "transpose.jhp" { adjunctionEquiv, adjunctionToHom, transposePost, transposePre }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence }
+import "univalentfunctors.jhp" { functorCategoryUnivalent }
+
+// Postcompose every transpose with a component of the isomorphism.
+// Naturality in the target uses its commuting square.
+pub def changeRightAdjoint.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), d: NaturalIso.{b, v, a, u}[B, A](D, C, G, J))
+    -> HomAdjunction.{a, u, b, v}[A, B](C, D, F, J) {
+    let g = fst(G)
+    let k = fst(J)
+    let m = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, J)
+    let e = naturalIsoAt.{b, v, a, u}[B, A](D, C, G, J, d)
+    let c = fst(fst(d))
+    let a = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s)
+    let t = transposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(s))
+    let pre = transposePre.{a, u, b, v}[A, B](C, D, F, G, fst(s))
+    let post = transposePost.{a, u, b, v}[A, B](C, D, F, G, fst(s));
+    (fn x => fn y => composeEquiv[Hom(D, fst(F)(x), y), Hom(C, x, g(y)), Hom(C, x, k(y))](
+        a(x, y), postcomposeIso(C, x, g(y), k(y), e(y))),
+        (fn w => fn x => fn y => fn f => fn h => {
+            let p = path i => compose(C, w, g(y), k(y), pre(w, x, y, f, h, i), c(y))
+            let q = catAssoc(C, w, x, g(y), k(y), f, t(x, y, h), c(y))
+            joinFunctorLaw(p, q(i1), q)
+        }, fn x => fn y => fn z => fn h => fn f => {
+            let r = t(x, y, h)
+            let u1 = catAssoc(C, x, g(y), g(z), k(z), r, m(y, z, f), c(z))
+            let u2 = catAssoc(C, x, g(y), k(y), k(z), r, c(y), n(y, z, f))
+            let p = path i => compose(C, x, g(z), k(z), post(x, y, z, h, f, i), c(z))
+            let q = path i => hcomp(Hom(C, x, k(z)), compose(C, x, g(y), k(z), r, snd(fst(d))(y, z, f, ~i)), j => {
+                i = i0 => u1(~j)
+                i = i1 => u2(~j)
+            })
+            joinFunctorLaw(p, q(i1), q)
+        }))
+}
+
+// Applying the comparison to the old transpose of h gives its new
+// transpose. Precomposition by the old transpose reduces the claim to
+// the inverse law for the old adjunction.
+pub opaque rightAdjointTranspose.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J),
+    x: A, y: B, h: Hom(D, fst(F)(x), y))
+    -> Path(Hom(C, x, fst(J)(y)),
+        compose(C, x, fst(G)(y), fst(J)(y),
+            transposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(s), x, y, h),
+            rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)),
+        transposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(t), x, y, h)) {
+    let a = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, s, x, y)
+    let p = transposePre.{a, u, b, v}[A, B](C, D, F, J, fst(t), x, fst(G)(y), y,
+        fst(a)(h), fst(fst(snd(s)))(y))
+    let m = transposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(t), x, y)
+    joinFunctorLaw(sym(p), m(h), path i => m(snd(fst(snd(a)))(h, i)))
+}
+
+opaque recoverAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J))
+    -> Path(Adjunction.{a, u, b, v}[A, B](C, D, F, J),
+        homToAdjunction.{a, u, b, v}[A, B](C, D, F, J,
+            changeRightAdjoint.{a, u, b, v}[A, B](C, D, F, G, J, s,
+                rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, t))), t) {
+    let e = adjunctionPresentations.{a, u, b, v}[A, B](C, D, F, J)
+    let d = rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, t)
+    let h = changeRightAdjoint.{a, u, b, v}[A, B](C, D, F, G, J, s, d)
+    let p = homAdjunctionExt.{a, u, b, v}[A, B](C, D, F, J, h, adjunctionToHom.{a, u, b, v}[A, B](C, D, F, J, t),
+        rightAdjointTranspose.{a, u, b, v}[A, B](C, D, F, G, J, s, t))
+    joinFunctorLaw(path i => homToAdjunction.{a, u, b, v}[A, B](C, D, F, J, p(i)), t, snd(fst(snd(e)))(t))
+}
+
+// The first counit transposes to an identity. Postcomposing it
+// with d recovers the chosen isomorphism component by component.
+opaque recoverComparison.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), d: NaturalIso.{b, v, a, u}[B, A](D, C, G, J))
+    -> Path(NaturalIso.{b, v, a, u}[B, A](D, C, G, J),
+        rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, homToAdjunction.{a, u, b, v}[A, B](C, D, F, J,
+            changeRightAdjoint.{a, u, b, v}[A, B](C, D, F, G, J, s, d))), d) {
+    let h = changeRightAdjoint.{a, u, b, v}[A, B](C, D, F, G, J, s, d)
+    let t = homToAdjunction.{a, u, b, v}[A, B](C, D, F, J, h)
+    let l = rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, t)
+    let p = transformationExt.{b, v, a, u}[B, A](D, C, G, J, fst(l), fst(d), fn y => {
+        let x = fst(G)(y)
+        let z = fst(J)(y)
+        let f = fst(fst(d))(y)
+        let k = transposeByUnit.{a, u, b, v}[A, B](C, D, F, J, h, x, y, fst(fst(snd(s)))(y))
+        let r = path i => compose(C, x, x, z, snd(snd(snd(s)))(y, i), f)
+        joinFunctorLaw(k, f, joinFunctorLaw(r, f, idThen(C, x, z, f)))
+    })
+    catIsoExt(functorCategory.{b, v, a, u}[B, A](D, C), G, J, l, d, p)
+}
+
+// With F left adjoint to G, all adjunction structures F -| J are
+// classified by natural isomorphisms G -> J, without univalence.
+pub def adjunctionIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Equiv(Adjunction.{a, u, b, v}[A, B](C, D, F, J), NaturalIso.{b, v, a, u}[B, A](D, C, G, J)) {
+    let f = rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s)
+    let g = changeRightAdjoint.{a, u, b, v}[A, B](C, D, F, G, J, s)
+    equiv[Adjunction.{a, u, b, v}[A, B](C, D, F, J), NaturalIso.{b, v, a, u}[B, A](D, C, G, J)](
+        f, fn d => homToAdjunction.{a, u, b, v}[A, B](C, D, F, J, g(d)),
+        recoverAdjunction.{a, u, b, v}[A, B](C, D, F, G, J, s), recoverComparison.{a, u, b, v}[A, B](C, D, F, G, J, s))
+}
+
+// The first endpoint of a path gives the base adjunction needed
+// to identify the space of choices with a set of isomorphisms.
+pub opaque adjunctionSet.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> IsSet(Adjunction.{a, u, b, v}[A, B](C, D, F, G)) {
+    let P = Adjunction.{a, u, b, v}[A, B](C, D, F, G)
+    let Q = NaturalIso.{b, v, a, u}[B, A](D, C, G, G)
+    let h = isoSet(functorCategory.{b, v, a, u}[B, A](D, C), G, G)
+    fn s => fn t => {
+        let e = adjunctionIso.{a, u, b, v}[A, B](C, D, F, G, G, s)
+        injectiveSet[P, Q](fst(e), h, biInjective(fst(e), snd(e)), s, t)
+    }
+}
+
+// In a univalent source the forward map computes the projection of
+// rightAdjointPath to the functor category.
+pub def adjunctionPaths.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), U: IsUnivalent(C))
+    -> Equiv(Adjunction.{a, u, b, v}[A, B](C, D, F, J), Path(Functor.{b, v, a, u}[B, A](D, C), G, J)) {
+    let E = functorCategory.{b, v, a, u}[B, A](D, C)
+    let V = functorCategoryUnivalent.{b, v, a, u}[B, A](D, C, U)
+    let P = Path(Functor.{b, v, a, u}[B, A](D, C), G, J)
+    composeEquiv[Adjunction.{a, u, b, v}[A, B](C, D, F, J), NaturalIso.{b, v, a, u}[B, A](D, C, G, J), P](
+        adjunctionIso.{a, u, b, v}[A, B](C, D, F, G, J, s), reverseEquiv(categoryUnivalence(E, V, G, J)))
+}
