@@ -308,3 +308,47 @@ theorem multiply(F: UnmarkedCircleBundle, g: Sphere -> Sphere)
     bundleMagnitudePull(F, g)
 }
 ```
+
+## 다발의 경로와 자기동치
+
+두 다발에 모두 표지가 주어졌을 때,
+[표지를 잊은 뒤의 전체 경로 공간](../../topology/bundlepaths.jhp)은
+두 좌표로 표현됩니다. 첫째는 원 위의 점이고 둘째는
+[한 정수 분류값을 다른 값으로 보내는 부호](../../algebra/intsigns.jhp)입니다.
+특히 두 표지가 모두 주어지면 `alignCircleBundles`는 절댓값이 같다는
+증명에서 실제 경로를 만듭니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem coordinates(F: CircleBundle, G: CircleBundle)
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)),
+        Prod(Circle, IntSigns(circleBundleClass(F), circleBundleClass(G)))) {
+    circleBundlePaths(F, G)
+}
+```
+
+[경로를 들어 올리는 동치](../../foundations/totalspace.jhp)로 마지막 표지를
+고정한 채 처음 표지를 바꿀 수 있습니다. 이때 필요한
+[표지 변경](../../topology/familypaths.jhp)은 타입의 루프입니다.
+두 좌표는 각각 `bundlePathPosition`과 `bundlePathSign`으로 계산합니다.
+
+분류값이 0이 아닌 다발의 자기동치는 방향을 보존해야 합니다.
+분류값이 0이면 두 부호가 모두 가능합니다. 따라서 구면 위에서
+호프 다발의 자기동치 공간은 원 하나이고 곱 다발의 자기동치 공간은
+원 두 개입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+def H : UnmarkedCircleBundle { forgetBundleMark(hopfBundle) }
+def P : UnmarkedCircleBundle { forgetBundleMark(productBundle) }
+
+theorem hopfAut : Equiv(Path(UnmarkedCircleBundle, H, H), Circle) {
+    nonzeroBundleLoops(hopfBundle, fn p => intOneNotZero(concat(sym(hopfBundleClass), intZero, p)))
+}
+
+theorem productAut : Equiv(Path(UnmarkedCircleBundle, P, P), Prod(Circle, Bool)) {
+    zeroBundleLoops(productBundle, productBundleClass)
+}
+```

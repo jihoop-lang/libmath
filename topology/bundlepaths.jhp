@@ -1,0 +1,126 @@
+import "../algebra/intgroup.jhp" { negInt }
+import "../algebra/intsigns.jhp" { IntSigns, intSignsProp, signFromMagnitude, zeroSigns }
+import "../algebra/intunits.jhp" { absInt }
+import "../data/integer.jhp" { Int, intZero }
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat, equiv, pathToEquiv, sym }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { fiberwiseSigma, reindexSigma }
+import "bundlemark.jhp" { circleBundleChange }
+import "circle.jhp" { Circle, base }
+import "circleaut.jhp" { circleLoopSign, circleUniverseLoops }
+import "circlebundle.jhp" { CircleBundle, circleBundleClass, circleBundles }
+import "familychange.jhp" { changeSphereMark }
+import "familypaths.jhp" { unmarkedFamilyPaths }
+import "sphere.jhp" { Sphere, pole }
+import "unmarked.jhp" { UnmarkedFamily, forgetFamilyMark }
+
+// The fiber over the pole is merely equivalent to the circle. We no
+// longer have a choice of orientation with which to measure the class.
+pub def UnmarkedCircleBundle : Type1 { UnmarkedFamily(Sphere, pole, Circle) }
+
+pub def forgetBundleMark(F: CircleBundle) -> UnmarkedCircleBundle { forgetFamilyMark(pole, Circle, F) }
+
+def SignRule(m: Int, n: Int, b: Bool) -> Type { Path(Int, if b { negInt(m) } else { m }, n) }
+
+// An alternative marking determines the possible pointed paths. Read
+// the latter as equality of integer classes, including the sign change.
+opaque pathOverMark(F: CircleBundle, G: CircleBundle, p: Path(Type, Circle, Circle))
+    -> Equiv(Path(CircleBundle, changeSphereMark(p, F), G),
+        SignRule(circleBundleClass(F), circleBundleClass(G), circleLoopSign(p))) {
+    let H = changeSphereMark(p, F)
+    let m = circleBundleClass(F)
+    let n = circleBundleClass(G)
+    composeEquiv[Path(CircleBundle, H, G), Path(Int, circleBundleClass(H), n), SignRule(m, n, circleLoopSign(p))](
+        pathEquiv(circleBundles, H, G), pathToEquiv(path i => Path(Int, circleBundleChange(p, F, i), n)))
+}
+
+// Express the loop of types by its position on the circle and its
+// sign. The constraint is independent of the position.
+def splitPosition(m: Int, n: Int)
+    -> Equiv(Sigma(p: Path(Type, Circle, Circle), SignRule(m, n, circleLoopSign(p))),
+        Prod(Circle, IntSigns(m, n))) {
+    let U = Path(Type, Circle, Circle)
+    let V = Prod(Circle, Bool)
+    let Q = fn (z: V) => SignRule(m, n, snd(z))
+    let S = Sigma(z: V, Q(z))
+    let T = Prod(Circle, IntSigns(m, n))
+    let e = equiv[S, T](fn w => (fst(fst(w)), (snd(fst(w)), snd(w))),
+        fn t => ((fst(t), fst(snd(t))), snd(snd(t))), fn w => refl, fn t => refl)
+    composeEquiv[Sigma(p: U, SignRule(m, n, circleLoopSign(p))), S, T](
+        reindexSigma.{1, 0, 0}[U, V](circleUniverseLoops, Q), e)
+}
+
+pub def circleBundlePaths(F: CircleBundle, G: CircleBundle)
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)),
+        Prod(Circle, IntSigns(circleBundleClass(F), circleBundleClass(G)))) {
+    let U = Path(Type, Circle, Circle)
+    let V = Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G))
+    let m = circleBundleClass(F)
+    let n = circleBundleClass(G)
+    let P = fn (p: U) => Path(CircleBundle, changeSphereMark(p, F), G)
+    let Q = fn (p: U) => SignRule(m, n, circleLoopSign(p))
+    let e = composeEquiv[V, Sigma(p: U, P(p)), Sigma(p: U, Q(p))](unmarkedFamilyPaths(pole, Circle, F, G),
+        fiberwiseSigma.{1, 1, 0}[U](P, Q, pathOverMark(F, G)))
+    composeEquiv[V, Sigma(p: U, Q(p)), Prod(Circle, IntSigns(m, n))](e, splitPosition(m, n))
+}
+
+pub def alignCircleBundles(F: CircleBundle, G: CircleBundle,
+    h: Path(Nat, absInt(circleBundleClass(F)), absInt(circleBundleClass(G))))
+    -> Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)) {
+    let s = signFromMagnitude(circleBundleClass(F), circleBundleClass(G), h)
+    fst(snd(snd(circleBundlePaths(F, G))))((base, s))
+}
+
+// If the common magnitude is positive only one sign is possible.
+// The remaining path data is exactly one point of the circle.
+pub def nonzeroBundlePaths(F: CircleBundle, G: CircleBundle, h: Path(Int, circleBundleClass(F), intZero) -> Empty,
+    d: Path(Nat, absInt(circleBundleClass(F)), absInt(circleBundleClass(G))))
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)), Circle) {
+    let m = circleBundleClass(F)
+    let n = circleBundleClass(G)
+    let T = Prod(Circle, IntSigns(m, n))
+    let w = signFromMagnitude(m, n, d)
+    let e = equiv[T, Circle](fn t => fst(t), fn x => (x, w),
+        fn t => path i => (fst(t), intSignsProp(m, n, h, w, snd(t), i)), fn x => refl)
+    composeEquiv[Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)), T, Circle](
+        circleBundlePaths(F, G), e)
+}
+
+pub def nonzeroBundleLoops(F: CircleBundle, h: Path(Int, circleBundleClass(F), intZero) -> Empty)
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(F)), Circle) {
+    nonzeroBundlePaths(F, F, h, refl)
+}
+
+// In class zero a reflection is a second possible sign. Rotations
+// give a full circle of automorphisms for each sign.
+pub def zeroBundleLoops(F: CircleBundle, h: Path(Int, circleBundleClass(F), intZero))
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(F)), Prod(Circle, Bool)) {
+    let U = Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(F))
+    let V = path i => Prod(Circle, IntSigns(h(i), h(i)))
+    let e = composeEquiv[U, V(i0), V(i1)](circleBundlePaths(F, F), pathToEquiv(V))
+    composeEquiv[U, V(i1), Prod(Circle, Bool)](e,
+        fiberwiseSigma[Circle](fn x => IntSigns(intZero, intZero), fn x => Bool, fn x => zeroSigns))
+}
+
+// Recover the relative marking by bringing the target marking back
+// along the given path of families. Both coordinates compute directly.
+pub def bundlePathMark(F: CircleBundle, G: CircleBundle,
+    q: Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G))) -> Path(Type, Circle, Circle) {
+    concat(sym(snd(F)), Circle, transport(path i => Path(Type, fst(q(~i))(pole), Circle), snd(G)))
+}
+
+pub theorem bundlePathPosition(F: CircleBundle, G: CircleBundle,
+    q: Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)))
+    -> Path(Circle, fst(fst(circleBundlePaths(F, G))(q)), transport(bundlePathMark(F, G, q), base)) {
+    refl
+}
+
+pub theorem bundlePathSign(F: CircleBundle, G: CircleBundle,
+    q: Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)))
+    -> Path(Bool, fst(snd(fst(circleBundlePaths(F, G))(q))), circleLoopSign(bundlePathMark(F, G, q))) {
+    refl
+}

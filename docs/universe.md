@@ -310,3 +310,46 @@ theorem multiply(F: UnmarkedCircleBundle, g: Sphere -> Sphere)
     bundleMagnitudePull(F, g)
 }
 ```
+
+## Paths and automorphisms of bundles
+
+Given markings on both bundles, the full [space of paths after forgetting
+the markings](../topology/bundlepaths.jhp) has two coordinates. The first
+is a point of the circle. The second is [a sign taking one integer class to
+the other](../algebra/intsigns.jhp). In particular, `alignCircleBundles`
+constructs an actual path from equality of absolute values when both
+markings are supplied.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem coordinates(F: CircleBundle, G: CircleBundle)
+    -> Equiv(Path(UnmarkedCircleBundle, forgetBundleMark(F), forgetBundleMark(G)),
+        Prod(Circle, IntSigns(circleBundleClass(F), circleBundleClass(G)))) {
+    circleBundlePaths(F, G)
+}
+```
+
+The [path lifting equivalence](../foundations/totalspace.jhp) lets the
+initial marking vary while keeping the final one fixed. The resulting
+[change of marking](../topology/familypaths.jhp) is a loop of types.
+Its two coordinates compute by `bundlePathPosition` and `bundlePathSign`.
+
+For an automorphism of a bundle of nonzero class, the sign must preserve
+orientation. At class zero either sign works. Thus the Hopf bundle has a
+circle of automorphisms over the sphere, and the product has two circles.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+def H : UnmarkedCircleBundle { forgetBundleMark(hopfBundle) }
+def P : UnmarkedCircleBundle { forgetBundleMark(productBundle) }
+
+theorem hopfAut : Equiv(Path(UnmarkedCircleBundle, H, H), Circle) {
+    nonzeroBundleLoops(hopfBundle, fn p => intOneNotZero(concat(sym(hopfBundleClass), intZero, p)))
+}
+
+theorem productAut : Equiv(Path(UnmarkedCircleBundle, P, P), Prod(Circle, Bool)) {
+    zeroBundleLoops(productBundle, productBundleClass)
+}
+```

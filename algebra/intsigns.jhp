@@ -1,0 +1,71 @@
+import "../data/integer.jhp" { Above, Below, Int, intZero }
+import "../data/intset.jhp" { intSet }
+import "../data/nat.jhp" { Nat, predNat, suc, zero }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { Empty, absurd }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { subtypePath }
+import "intgroup.jhp" { negInt }
+import "intunits.jhp" { absInt, intNegative, negAbove }
+
+// Keep track of the sign taking m to n. At zero the signs remain
+// distinct, while for nonzero m the choice is unique if it exists.
+pub def IntSigns(m: Int, n: Int) -> Type {
+    Sigma(b: Bool, Path(Int, if b { negInt(m) } else { m }, n))
+}
+
+pub def signFromMagnitude(m: Int) -> (n: Int) -> Path(Nat, absInt(m), absInt(n)) -> IntSigns(m, n) {
+    match m {
+        Above(k) => fn n => match n {
+            Above(l) => fn p => (false, path i => Above(p(i)))
+            Below(l) => fn p =>
+                (true, concat(path i => negInt(Above(p(i))), Below(l), negAbove(l)))
+        }
+        Below(k) => fn n => match n {
+            Above(l) => fn p => (true, path i => Above(p(i)))
+            Below(l) => fn p => (false, path i => Below(predNat(p(i))))
+        }
+    }
+}
+
+pub theorem negIntFixed(m: Int) -> Path(Int, negInt(m), m) -> Path(Int, m, intZero) {
+    match m {
+        Above(k) => match k {
+            zero => fn p => refl
+            suc(n) => fn p => absurd(Path(Int, Above(suc(n)), intZero),
+                boolApart(true, path i => intNegative(concat(sym(negAbove(n)), Above(suc(n)), p, i))))
+        }
+        Below(k) => fn p => absurd(Path(Int, Below(k), intZero), boolApart(false, path i => intNegative(p(i))))
+    }
+}
+
+opaque signUnique(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, a: Bool, b: Bool)
+    -> Path(Int, if a { negInt(m) } else { m }, n) ->
+        Path(Int, if b { negInt(m) } else { m }, n) -> Path(Bool, a, b) {
+    if a {
+        if b { fn p => fn q => refl } else {
+            fn p => fn q => absurd(Path(Bool, true, false), h(negIntFixed(m, concat(p, m, sym(q)))))
+        }
+    } else {
+        if b {
+            fn p => fn q => absurd(Path(Bool, false, true), h(negIntFixed(m, concat(q, m, sym(p)))))
+        } else { fn p => fn q => refl }
+    }
+}
+
+pub opaque intSignsProp(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty) -> IsProp(IntSigns(m, n)) {
+    let f = fn (b: Bool) => if b { negInt(m) } else { m }
+    fn x => fn y => subtypePath[Bool](fn b => Path(Int, f(b), n), fn b => intSet(f(b), n), x, y,
+        signUnique(m, n, h, fst(x), fst(y), snd(x), snd(y)))
+}
+
+pub def zeroSigns : Equiv(IntSigns(intZero, intZero), Bool) {
+    let f = fn (b: Bool) => if b { negInt(intZero) } else { intZero }
+    let z = fn (b: Bool) => Path(Int, f(b), intZero)
+    let h: (b: Bool) -> z(b) = fn b => if b { refl } else { refl }
+    let T = IntSigns(intZero, intZero)
+    let back: Bool -> T = fn b => (b, h(b))
+    equiv[T, Bool](fn t => fst(t), back, fn t => subtypePath[Bool](z, fn b => intSet(f(b), intZero),
+        back(fst(t)), t, refl), fn b => refl)
+}

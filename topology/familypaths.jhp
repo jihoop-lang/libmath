@@ -1,0 +1,37 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/reindex.jhp" { reindexSigma }
+import "../foundations/sets.jhp" { subtypePathEquiv }
+import "../foundations/totalspace.jhp" { projectionPaths }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp }
+import "basechange.jhp" { prefixEquiv }
+import "pointed.jhp" { PointedMap }
+import "unmarked.jhp" { UnmarkedFamily, forgetFamilyMark }
+
+// A path of maps need not respect the supplied pointings. Record
+// exactly the loop at b needed to turn it into a pointed path.
+pub def pointingPaths.{u, v}[X: Type.{u}, Y: Type.{v}](a: X, b: Y,
+    F: PointedMap.{u, v}(X, a, Y, b), G: PointedMap.{u, v}(X, a, Y, b))
+    -> Equiv(Sigma(p: Path(Y, b, b), Path(PointedMap.{u, v}(X, a, Y, b), (fst(F), concat(snd(F), b, p)), G)),
+        Path(X -> Y, fst(F), fst(G))) {
+    let P = fn (f: X -> Y) => Path(Y, f(a), b)
+    let Q = fn (q: P(fst(F))) => Path(PointedMap.{u, v}(X, a, Y, b), (fst(F), q), G)
+    let L = Path(Y, b, b)
+    let M = P(fst(F))
+    let e = prefixEquiv(snd(F), b)
+    composeEquiv[Sigma(p: L, Q(fst(e)(p))), Sigma(m: M, Q(m)), Path(X -> Y, fst(F), fst(G))](
+        reindexSigma.{v, v, max(u, v)}[L, M](e, Q), projectionPaths.{max(u, v), v}[X -> Y](P, fst(F), G))
+}
+
+// Remembering only existence of a marking adds no extra path data.
+pub def unmarkedFamilyPaths[X: Type](a: X, A: Type, F: PointedMap.{0, 1}(X, a, Type, A),
+    G: PointedMap.{0, 1}(X, a, Type, A))
+    -> Equiv(Path(UnmarkedFamily(X, a, A), forgetFamilyMark(a, A, F), forgetFamilyMark(a, A, G)),
+        Sigma(p: Path(Type, A, A), Path(PointedMap.{0, 1}(X, a, Type, A), (fst(F), concat(snd(F), A, p)), G))) {
+    let U = Path(UnmarkedFamily(X, a, A), forgetFamilyMark(a, A, F), forgetFamilyMark(a, A, G))
+    let V = Path(X -> Type, fst(F), fst(G))
+    let T = Sigma(p: Path(Type, A, A), Path(PointedMap.{0, 1}(X, a, Type, A), (fst(F), concat(snd(F), A, p)), G))
+    composeEquiv[U, V, T](subtypePathEquiv.{1, 0}[X -> Type](fn f => Trunc(Equiv(f(a), A)),
+        fn f => truncIsProp(Equiv(f(a), A)), forgetFamilyMark(a, A, F), forgetFamilyMark(a, A, G)),
+        reverseEquiv[T, V](pointingPaths.{0, 1}[X, Type](a, A, F, G)))
+}
