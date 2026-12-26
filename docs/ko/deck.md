@@ -97,6 +97,11 @@ theorem unique(n: Int)
 ## 덱 변환을 합성하는 순서
 
 타입족의 루프 `p`는 `deckAt(F, p, a, x)`로 각 섬유에 작용합니다.
+`deckAtRefl`과 `deckAtInverse`는 각각 항등 변환과 역변환의 작용을
+나타냅니다. `deckAtConcat`은 두 변환을 진행 순서대로 적용하고
+`deckAtAlong`은 각 변환이 밑공간의 경로를 따른 운반과 교환함을
+보입니다. 네 법칙은 모든 타입족에 적용됩니다.
+
 전체 공간이 축약 가능하면 [universalDeckLoops](../../topology/universaldeck.jhp)는
 `p`를 밑공간의 루프로 해독합니다. 지정한 장에서 이 루프를 들어 올리면
 `p`로 이동한 장에 도착합니다. 이렇게 두 루프 공간 전체의 동치를 얻습니다.
@@ -141,6 +146,21 @@ theorem move(n: Int, x: Int)
 theorem moveTwice(n: Int, m: Int)
     -> Path(IntegerDeck, integerShift(addInt(n, m)), concat(integerShift(n), Cover, integerShift(m))) {
     integerShiftAdd(n, m)
+}
+```
+
+주기 0의 순환 덮개에서는 [cyclicZeroDeckIso](../../topology/cyclictranslations.jhp)가
+잉여류로 기술한 덱 군을 정수 이동군과 연결합니다. 좌표를 바꾸기
+전과 후에 같은 이동을 적용할 수 있습니다. 이 등식은 원 위의 모든
+점에서 성립합니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem integers(p: CyclicLoops(intZero), t: Circle, x: CyclicCover(intZero, t))
+    -> Path(Cover(t), fst(cyclicZero(t))(transport(path i => p(i, t), x)),
+        deckAt(Cover, fst(fst(cyclicZeroDeckIso))(p), t, fst(cyclicZero(t))(x))) {
+    cyclicZeroDeckAction(p, t, x)
 }
 ```
 

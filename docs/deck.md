@@ -97,6 +97,11 @@ for translation by a residue at an arbitrary period.
 ## The order of deck transformations
 
 A loop `p` of a family acts on each fiber by `deckAt(F, p, a, x)`.
+For any family, `deckAtRefl` and `deckAtInverse` give the identity and
+inverse laws. The law `deckAtConcat` applies two transformations in
+traversal order. The action commutes with transport along paths in
+the base by `deckAtAlong`.
+
 When the total space contracts, [universalDeckLoops](../topology/universaldeck.jhp)
 decodes `p` as the loop in the base that reaches the same sheet from
 a chosen starting point. This is an equivalence of the full loop spaces.
@@ -141,6 +146,21 @@ theorem move(n: Int, x: Int)
 theorem moveTwice(n: Int, m: Int)
     -> Path(IntegerDeck, integerShift(addInt(n, m)), concat(integerShift(n), Cover, integerShift(m))) {
     integerShiftAdd(n, m)
+}
+```
+
+At period zero, [cyclicZeroDeckIso](../topology/cyclictranslations.jhp)
+identifies the deck group in residue coordinates with the group of
+integer shifts. Converting coordinates before or after the shift
+gives the same result over every point of the circle.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem integers(p: CyclicLoops(intZero), t: Circle, x: CyclicCover(intZero, t))
+    -> Path(Cover(t), fst(cyclicZero(t))(transport(path i => p(i, t), x)),
+        deckAt(Cover, fst(fst(cyclicZeroDeckIso))(p), t, fst(cyclicZero(t))(x))) {
+    cyclicZeroDeckAction(p, t, x)
 }
 ```
 

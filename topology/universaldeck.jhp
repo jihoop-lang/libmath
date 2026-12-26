@@ -1,5 +1,5 @@
 import "../foundations/contractible.jhp" { IsContr }
-import "../foundations/cubical.jhp" { concat, concat3, sym, transportMap }
+import "../foundations/cubical.jhp" { concat, concat3, sym, transportBack, transportMap }
 import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
 import "contractiblecover.jhp" { representedFamily, universalFamilyPaths }
 import "cover.jhp" { transportAlongConcat }
@@ -12,6 +12,30 @@ pub def DeckLoops.{u, v}[X: Type.{u}](F: X -> Type.{v}) -> Type.{max(u, v + 1)} 
 
 pub def deckAt.{u, v}[X: Type.{u}](F: X -> Type.{v}, p: DeckLoops.{u, v}[X](F), a: X, x: F(a)) -> F(a) {
     transport(path i => p(i, a), x)
+}
+
+pub theorem deckAtRefl.{u, v}[X: Type.{u}](F: X -> Type.{v}, a: X, x: F(a))
+    -> Path(F(a), deckAt.{u, v}[X](F, refl(F), a, x), x) {
+    path i => transp(refl(F(a)), i, x)
+}
+
+pub theorem deckAtConcat.{u, v}[X: Type.{u}](F: X -> Type.{v}, p: DeckLoops.{u, v}[X](F),
+    q: DeckLoops.{u, v}[X](F), a: X, x: F(a))
+    -> Path(F(a), deckAt.{u, v}[X](F, concat(p, F, q), a, x),
+        deckAt.{u, v}[X](F, q, a, deckAt.{u, v}[X](F, p, a, x))) {
+    transportAlongConcat.{max(u, v + 1), v}[X -> Type.{v}, F, F](fn P => P(a), x, p, F, q)
+}
+
+pub theorem deckAtInverse.{u, v}[X: Type.{u}](F: X -> Type.{v}, p: DeckLoops.{u, v}[X](F), a: X, x: F(a))
+    -> Path(F(a), deckAt.{u, v}[X](F, sym(p), a, deckAt.{u, v}[X](F, p, a, x)), x) {
+    transportBack(path i => p(i, a), x)
+}
+
+pub theorem deckAtAlong.{u, v}[X: Type.{u}](F: X -> Type.{v}, p: DeckLoops.{u, v}[X](F),
+    a: X, b: X, r: Path(X, a, b), x: F(a))
+    -> Path(F(b), deckAt.{u, v}[X](F, p, b, transport(path i => F(r(i)), x)),
+        transport(path i => F(r(i)), deckAt.{u, v}[X](F, p, a, x))) {
+    sym(transportMap.{u, v, v}[X](F, F, deckAt.{u, v}[X](F, p), a, b, r, x))
 }
 
 pub def loopTransport.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a), r: Path(X, a, a)) -> F(a) {
@@ -35,9 +59,8 @@ pub theorem deckPrefix.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
     h: Path(F(a), loopTransport.{u, v}[X](a, F, z, s), deckAt.{u, v}[X](F, p, a, z)), r: Path(X, a, a))
     -> Path(F(a), deckAt.{u, v}[X](F, p, a, loopTransport.{u, v}[X](a, F, z, r)),
         loopTransport.{u, v}[X](a, F, z, concat(s, a, r))) {
-    let f = deckAt.{u, v}[X](F, p)
     let E = loopTransport.{u, v}[X](a, F, z)
-    concat3(sym(transportMap.{u, v, v}[X](F, F, f, a, a, r, z)),
+    concat3(deckAtAlong.{u, v}[X](F, p, a, a, r, z),
         loopTransport.{u, v}[X](a, F, E(s), r), path i => loopTransport.{u, v}[X](a, F, h(~i), r),
         E(concat(s, a, r)), sym(transportAlongConcat.{u, v}[X, a, a](F, z, s, a, r)))
 }
@@ -50,7 +73,7 @@ pub theorem deckComposition.{u, v}[X: Type.{u}](a: X, F: X -> Type.{v}, z: F(a),
     -> Path(F(a), deckAt.{u, v}[X](F, concat(p, F, q), a, z), loopTransport.{u, v}[X](a, F, z, concat(s, a, r))) {
     let E = loopTransport.{u, v}[X](a, F, z)
     let f = deckAt.{u, v}[X](F, q, a)
-    concat3(transportAlongConcat.{max(u, v + 1), v}[X -> Type.{v}, F, F](fn P => P(a), z, p, F, q),
+    concat3(deckAtConcat.{u, v}[X](F, p, q, a, z),
         f(E(r)), path i => f(h(~i)), E(concat(s, a, r)), deckPrefix.{u, v}[X](a, F, z, q, s, k, r))
 }
 
