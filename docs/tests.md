@@ -129,7 +129,11 @@ jbuild test replay replay-errors
 ```
 
 The [replay tests](../tests/replay.jtest) check natural number induction,
-path laws, truncation, the circle, the torus and the sphere. For the
+lists, vectors, path laws, truncation, the circle, the torus and the sphere.
+The [mapping client](../tests/map_induction.jhp) proves both composition laws
+using `induction xs` and `simp`. It also maps a vector along a path between
+lengths. Reversing the index path puts the vector in the wrong starting
+fiber, which fails independently of the tactics used. For the
 [torus](../topology/torus.jhp), the independent reader checks the four
 edges of the square and both round trips used by univalence. Swapping
 the axes preserves the corners but fails that check. The generated
