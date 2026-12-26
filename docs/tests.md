@@ -66,7 +66,7 @@ run `jbuild test imports/second imports/hodgetransgression`.
 ## Generated proofs and cross-compilation
 
 Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the
-absolute path of the native Jihoop 0.16.1 compiler to override the playground's
+absolute path of the native Jihoop 0.18.0 compiler to override the playground's
 Linux toolchain. If the compiler is on `PATH`, use
 `export JIHOOP="$(command -v jihoop)"` on Linux or macOS and
 `$env:JIHOOP = (Get-Command jihoop.exe).Source` in Windows PowerShell.
@@ -144,9 +144,8 @@ parameter transport and nested recursion.
 
 ## Replay the cubical proof files
 
-With a Jihoop checkout supporting higher inductive proof export, build
-the compiler and `jproof` from the same revision. From the libmath root,
-run the two optional groups with the matching tools.
+Build the compiler and `jproof` from the same Jihoop 0.18.0 checkout.
+From the libmath root, run the two optional groups with the matching tools.
 
 ```sh
 jbuild -C ../jihoop build

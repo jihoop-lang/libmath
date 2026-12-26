@@ -108,13 +108,11 @@ dependent paths into sets are propositions. See [the tests](../tests/settrunc.jh
 for a contraction of the truncated circle and an unrelated type that
 stores a loop in a point constructor.
 
-On the [pinned compiler](../site/builder/jihoop.lock), recursive path
-fields require one unindexed family at its
-declared parameters. Both endpoints must be earlier direct recursive
-fields of the same constructor. Arbitrary functions, higher paths as
-recursive arguments, and containers with recursive path fields are
-outside this rule. Ordinary higher cells can still have arbitrary
-dimension within the [checker limits](https://jihoop-lang.github.io/jihoop/docs/cubical/#scope-and-trust).
+Jihoop 0.18.0 also accepts [recursive squares and paths between different fibers](https://jihoop-lang.github.io/jihoop/docs/hit/#recursive-paths-and-squares).
+Each open face must reduce to an earlier direct recursive field, possibly
+applied to branch arguments or dimensions. The family keeps its parameters
+and universe levels. A function that takes a recursive path as input and
+returns a Boolean would violate strict positivity.
 
 See the [Cubical Agda definition of set truncation](https://agda.github.io/cubical/Cubical.HITs.SetTruncation.Base.html)
 and [the independent checks](../tests/CheckSetTrunc.agda) for the

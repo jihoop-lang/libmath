@@ -105,12 +105,10 @@ def mapOut[A: Type, B: Type](f: A -> B, s: IsSet(B), t: SetTrunc(A)) -> B {
 [테스트](../../tests/settrunc.jhp)에는 절단한 원의 수축과 점 생성자에 루프를
 저장하는 별개의 타입이 있습니다.
 
-[고정한 컴파일러](../../site/builder/jihoop.lock)에서는 재귀 경로 필드에 인덱스 없는
-단일 타입족을 선언 당시의 매개변수에 적용한
-경우만 허용합니다. 양 끝점은 모두 같은 생성자에 앞서 나온 직접 재귀 필드여야
-합니다. 임의의 함수, 재귀 인자로 받는 고차 경로, 재귀 경로 필드가 있는 컨테이너는
-이 규칙의 범위 밖입니다. 일반 고차 셀은 [검사기 한도](https://jihoop-lang.github.io/jihoop/docs/ko/cubical/#적용-범위와-신뢰)
-안에서 여전히 임의의 차원을 가질 수 있습니다.
+Jihoop 0.18.0에서는 [재귀 정사각형과 서로 다른 올 사이의 경로](https://jihoop-lang.github.io/jihoop/docs/ko/hit/#재귀-경로와-정사각형)도 허용합니다.
+열린 면은 각각 앞선 직접 재귀 필드나 그 필드에 가지 인자나 차원을 적용한 값으로
+계산되어야 합니다. 타입족의 매개변수와 우주 수준은 유지해야 합니다.
+재귀 경로를 입력으로 받아 불리언을 반환하는 함수는 엄격한 양성 조건을 어깁니다.
 
 구성과 귀납 원리는
 [Cubical Agda의 집합 절단 정의](https://agda.github.io/cubical/Cubical.HITs.SetTruncation.Base.html)와

@@ -62,7 +62,7 @@ jbuild test
 
 ## 생성한 증명과 교차 컴파일
 
-jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.16.1
+jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.18.0
 컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
 컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
 Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
@@ -136,9 +136,8 @@ Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=b
 
 ## 큐비컬 증명 파일 다시 검사하기
 
-고차 귀납 증명을 내보낼 수 있는 Jihoop 소스에서 컴파일러와 `jproof`를
-같은 리비전으로 빌드합니다. libmath 루트에서 다음 두 선택 검사 그룹을
-실행하세요.
+Jihoop 0.18.0의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
+libmath 루트에서 다음 두 선택 검사 그룹을 실행하세요.
 
 ```sh
 jbuild -C ../jihoop build

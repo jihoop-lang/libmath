@@ -645,7 +645,7 @@ certificates to construct a scheme automorphism.
 
 ### Letting the compiler construct the certificate
 
-On a Jihoop build with `ring C`, add
+With Jihoop 0.18.0, add
 `import "@libmath/algebra/ringsolver.jhp" { ringSolver }` to the previous
 example. Replace the body of `difference` with `by { ring C }`. The
 [adapter](../algebra/ringsolver.jhp) lets the compiler recognize the
@@ -661,10 +661,9 @@ The adapter applies `ringProofUsing` to the actual proof terms.
 With the import renamed to `S`, select it with `ring C via S`.
 
 The [tactic examples](../tests/ring_tactic.jhp) also prove invariance of
-the quadric using `ring shearRing(K)`. To run them in this checkout,
-use `JIHOOP=/path/to/jihoop jbuild test ring-tactic`. The pinned
-compiler checks the adapter and the explicit proofs above. It predates
-this tactic syntax.
+the quadric using `ring shearRing(K)`. Run `jbuild test ring-tactic` to
+check the proofs and see the compiler reject a false multiplier and
+an equation that mixes two ring structures on the same type.
 
 ## Paths of commutative rings
 

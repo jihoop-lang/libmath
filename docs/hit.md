@@ -202,18 +202,17 @@ fundamental group.
 
 ## Computation and scope
 
-The examples here work with the [pinned compiler](../site/builder/jihoop.lock).
-The Jihoop development tree has additional examples of universe-polymorphic
-declarations in `examples/large_families.jhp` and higher recursive fields
-in `examples/higher_fields.jhp` outside these limits.
+The [pinned compiler](../site/builder/jihoop.lock) checks these examples.
+See Jihoop's examples of [universe-polymorphic declarations](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/large_families.jhp)
+and [higher recursive fields](https://github.com/jihoop-lang/jihoop/blob/v0.18.0/examples/higher_fields.jhp).
 
-- On the pinned compiler, declarations live in `Type`. Constructor fields are small. Each
+- A family defaults to `Type`. Each field must fit in the declared universe. Each
   constructor returns the declared family at its original parameters,
   possibly under nested `Path` and `PathP` types. Fields may depend on
   earlier nonrecursive fields. A direct recursive field can use the
   family or a member of its [mutual block](families.md) at new indices.
   [Nested recursion](nested.md) also supports fields like
-  `List(Tree(A))`. In a single unindexed type, a
+  `List(Tree(A))`. A
   [recursive path field](quotients.md#recursive-path-fields) can connect
   two earlier direct inputs. The checker accepts up to 128 constructors per group.
 - A boundary can use earlier constructors, recursive inputs, formal

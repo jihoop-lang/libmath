@@ -622,7 +622,7 @@ $P-N=Q-M$을 보이기 위해 `RingCertificate`는 $P+M$과 $Q+N$에 해당하�
 
 ### 컴파일러로 증서 구성하기
 
-`ring C`를 지원하는 Jihoop에서 위 예제에
+Jihoop 0.18.0에서 위 예제에
 `import "@libmath/algebra/ringsolver.jhp" { ringSolver }`를 추가하세요.
 `difference`의 본문은 `by { ring C }`로 바꿀 수 있습니다.
 [어댑터](../../algebra/ringsolver.jhp)를 통해 컴파일러는 `C`의 연산을
@@ -637,10 +637,9 @@ $P-N=Q-M$을 보이기 위해 `RingCertificate`는 $P+M$과 $Q+N$에 해당하�
 `ring C via S`로 선택합니다.
 
 [전술 예제](../../tests/ring_tactic.jhp)에는 `ring shearRing(K)`로
-이차곡면의 불변성을 증명하는 경우도 있습니다. 저장소에서
-`JIHOOP=/path/to/jihoop jbuild test ring-tactic`으로 검사하세요.
-저장소에 고정된 컴파일러는 이 구문이 도입되기 전 버전이며 어댑터와
-위의 명시적 증명을 검사합니다.
+이차곡면의 불변성을 증명하는 경우도 있습니다. `jbuild test ring-tactic`을
+실행하면 이 증명들을 검사하고, 잘못된 계수나 같은 타입 위의 서로 다른
+두 환 구조를 섞은 등식을 컴파일러가 거부하는지도 확인합니다.
 
 ## 가환환 사이의 경로
 
