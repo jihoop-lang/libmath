@@ -133,6 +133,68 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## 토러스의 2차 코호몰로지
+
+기준점을 보존하는 사상 T² → Y에 대해 [토러스 제거자](../../topology/torusuniversal.jhp)는
+두 루프와 그 루프들을 변으로 갖는 정사각형을 기록합니다. ΩY가 연결되고
+Ω²Y가 집합이면 [`torusSplitting`](../../topology/torustile.jhp)에 의해
+기준점을 보존하는 사상들의 공간 전체가 ΩY × ΩY × Ω²Y와 동치입니다.
+
+정사각형을 독립적으로 고를 수 있는 이유를 보려면 먼저 한 변의 루프를 닫힌
+경로를 따라 움직여 보세요. 에크만–힐튼 정리의 증명에 쓰인 정사각형으로
+타일이 제자리로 돌아오는 정육면체를 구성합니다. 두 좌표를 바꾸면 다른
+변에도 같은 증명이 적용됩니다. 따라서 모노드로미가 자명하고,
+[임의의 두 변으로 운반한 결과](../../topology/trivialization.jhp)는
+그 변들에 이르는 경로에 의존하지 않습니다.
+
+Y = K(A, 2)이면 두 루프 공간은 각각 연결되어 있고 정사각형은 A의 원소
+하나를 결정합니다. 이로써 H²(T², A) ≅ A를 얻습니다. 기준점을 보존하는
+사상들의 공간이 집합일 필요충분조건은 A가 자명군인 것입니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem split(A: Type, D: AbelianGroup(A))
+    -> Equiv(Prod(TorusEdges(k2Base(D)), K2Squares(D)), TorusMaps(D)) {
+    torusFactors(D)
+}
+
+theorem integralMaps(s: IsSet(TorusMaps(integerAbelian))) -> Empty {
+    intOneNotZero(fst(torusMapsSetCriterion(integerAbelian))(s, intOne, intZero))
+}
+
+theorem classes(A: Type, D: AbelianGroup(A), B: Type, s: IsSet(B))
+    -> Equiv(A -> B, (Torus -> K2(A, D)) -> B) {
+    torusH2Universal[A, B](D, s)
+}
+```
+
+[`torusH2Read`](../../topology/torush2.jhp)는 기준점을 보존하는 사상의 류를 읽습니다.
+`sameTorusH2`에 따르면 두 값이 같다는 것은 두 사상 사이에 기준점을 보존하는
+호모토피가 단순히 존재한다는 것과 동치입니다. 임의의 사상에는
+[`torusH2Class`](../../topology/torusordinary.jhp)를 적용합니다. 기준점에
+이르는 경로를 어떻게 골라도 같은 류를 얻습니다. 위 정리에 따라 작은 집합
+B에 값을 갖는 모든 불변량은 이 류를 통해 유일하게 분해됩니다.
+
+[두 원을 한 점으로 축약](../../topology/toruscollapse.jhp)하면 타일을 생성
+정사각형으로 보내는 사상 T² → S²를 얻습니다. 이 사상을 따른 당김은
+군 동형 `collapseH2Iso`입니다. [두 축을 교환](../../topology/torusmaps.jhp)하면
+정사각형이 전치되어 류의 부호가 바뀝니다. [`transposeInverse`](../../topology/squaretranspose.jhp)는
+절단하기 전의 모든 이중 루프에 대해 이 성질을 증명합니다.
+[감김수 공식](../../topology/torusdegree.jhp) `torusH2Wind`에 따르면
+두 원을 각각 m번, n번 감는 사상의 당김은 mn배입니다. 0과 음의 감김수도 포함합니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+def integral : Torus -> K2(Int, integerAbelian) { fst(torusH2Rep(integerAbelian, intOne)) }
+
+theorem reversed : Path(Int, torusH2Class(integerAbelian, fn t => integral(swapTorus(t))), Below(zero)) {
+    concat(torusH2Swap(integerAbelian, integral), Below(zero),
+        path i => negInt(torusH2ClassBeta(integerAbelian, intOne, i)))
+}
+```
+
 ## 현수의 2차 코호몰로지
 
 기준점이 있는 타입 (X, x)에 대해 기준점을 보존하는 사상 ΣX → Y를 주는 것은

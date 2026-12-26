@@ -1,0 +1,58 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet, mul }
+import "../algebra/hom.jhp" { GroupIso, makeGroupIso }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "k2.jhp" { K2 }
+import "ordinaryh2.jhp" { sphereH2Class, sphereH2Forget, sphereH2Universal }
+import "sphere.jhp" { Sphere, pole, surface }
+import "sphereh2.jhp" { SphereH2, sphereH2Beta, sphereH2Eta, sphereH2Group, sphereH2Iso, sphereH2Read, sphereH2Rep }
+import "torus.jhp" { Torus }
+import "torush2.jhp" { torusH2Rep }
+import "torusordinary.jhp" { torusH2Class, torusH2ClassBeta }
+import "torusuniversal.jhp" { torusInd, torusRec }
+
+// Collapse both circles of the 1-skeleton. The tile remains the
+// generating square, with the same order of coordinates.
+pub def collapseTorus : Torus -> Sphere { torusRec(pole, refl, refl, surface) }
+
+pub theorem collapseRep[A: Type](D: AbelianGroup(A), x: A)
+    -> Path(Torus -> K2(A, D), fn t => fst(sphereH2Rep(D, x))(collapseTorus(t)), fst(torusH2Rep(D, x))) {
+    let f = fst(sphereH2Rep(D, x))
+    let g = fst(torusH2Rep(D, x))
+    path k => fn z => torusInd.{3}(fn t => Path(K2(A, D), f(collapseTorus(t)), g(t)),
+        refl, path i => refl, path j => refl, path i => path j => refl, z, k)
+}
+
+// Evaluate the pulled-back class on sphere representatives. The
+// universal property of sphere classes extends this to every map.
+pub opaque torusH2Collapse[A: Type](D: AbelianGroup(A), f: Sphere -> K2(A, D))
+    -> Path(A, torusH2Class(D, fn t => f(collapseTorus(t))), sphereH2Class(D, f)) {
+    let e = sphereH2Universal[A, A](D, groupSet(fst(D)))
+    let g = fn (h: Sphere -> K2(A, D)) => torusH2Class(D, fn t => h(collapseTorus(t)))
+    let x = sphereH2Class(D, f)
+    concat3(path i => snd(snd(snd(e)))(g, ~i, f), torusH2Class(D, fst(torusH2Rep(D, x))),
+        path i => torusH2Class(D, collapseRep(D, x, i)), x, torusH2ClassBeta(D, x))
+}
+
+pub def collapseClass[A: Type](D: AbelianGroup(A), f: SphereH2(D)) -> A {
+    torusH2Class(D, fn t => fst(f)(collapseTorus(t)))
+}
+
+pub theorem collapseClassBeta[A: Type](D: AbelianGroup(A), f: SphereH2(D))
+    -> Path(A, collapseClass(D, f), sphereH2Read(D, f)) {
+    concat(torusH2Collapse(D, fst(f)), sphereH2Read(D, f), sphereH2Forget(D, f))
+}
+
+// The actual pullback map, with image in the small class model A,
+// preserves addition and is invertible.
+pub def collapseH2Iso[A: Type](D: AbelianGroup(A)) -> GroupIso(SphereH2(D), A, sphereH2Group(D), fst(D)) {
+    let H = sphereH2Group(D)
+    let G = fst(D)
+    let e = sphereH2Iso(D)
+    let p = collapseClassBeta(D)
+    let h = fn (f: SphereH2(D)) => fn (g: SphereH2(D)) =>
+        concat3(p(mul(H, f, g)), mul(G, sphereH2Read(D, f), sphereH2Read(D, g)), snd(fst(e))(f, g),
+            mul(G, collapseClass(D, f), collapseClass(D, g)), path i => mul(G, p(f, ~i), p(g, ~i)))
+    makeGroupIso[SphereH2(D), A](H, G, (collapseClass(D), h), sphereH2Rep(D),
+        fn f => concat(path i => sphereH2Rep(D, p(f, i)), f, sphereH2Eta(D, f)),
+        fn x => concat(p(sphereH2Rep(D, x)), x, sphereH2Beta(D, x)))
+}

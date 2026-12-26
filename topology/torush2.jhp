@@ -1,0 +1,104 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet }
+import "../foundations/component.jhp" { Mere, mereProp, merely }
+import "../foundations/cubical.jhp" { concat3, equiv, sym }
+import "../foundations/equivalence.jhp" { biInjective, inverseLeft, reverseEquiv }
+import "../foundations/product.jhp" { Prod, prodSet }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/reflection.jhp" { componentEquality, componentUniversal }
+import "../foundations/sets.jhp" { IsSet, injectiveSet, isPropProp, isSetProp }
+import "k2.jhp" { K2, K2Loops, k2Base, k2LoopsConnected }
+import "k2group.jhp" { K2Squares, k2Read, k2ReadBeta, k2Square, k2SquareEta, k2SquaresSet }
+import "pointed.jhp" { PointedMap }
+import "torus.jhp" { Torus, origin }
+import "torustile.jhp" { torusSplitting, torusSplittingBeta }
+import "torusuniversal.jhp" { TorusEdges, constantEdges, torusRec }
+import "trivialization.jhp" { ConnectedAt, pairConnected }
+
+pub opaque k2LoopPaths[A: Type](D: AbelianGroup(A)) -> ConnectedAt[K2Loops(D)](refl) {
+    let L = K2Loops(D)
+    k2LoopsConnected.{4}[A](D, fn p => Mere(Path(L, refl, p)), fn p => mereProp(Path(L, refl, p)),
+        merely[Path(L, refl, refl)](refl))
+}
+
+// Each directed edge contributes a copy of ΩK(A,2), and the tile
+// contributes a square. Only the square affects the component.
+pub def TorusMaps[A: Type](D: AbelianGroup(A)) -> Type3 {
+    PointedMap.{0, 3}(Torus, origin, K2(A, D), k2Base(D))
+}
+
+pub def torusFactors[A: Type](D: AbelianGroup(A))
+    -> Equiv(Prod(TorusEdges(k2Base(D)), K2Squares(D)), TorusMaps(D)) {
+    torusSplitting(k2Base(D), k2LoopPaths(D), k2SquaresSet(D))
+}
+
+pub def torusH2Read[A: Type](D: AbelianGroup(A), f: TorusMaps(D)) -> A {
+    k2Read(D, snd(fst(snd(snd(torusFactors(D))))(f)))
+}
+
+pub def torusH2Rep[A: Type](D: AbelianGroup(A), x: A) -> TorusMaps(D) {
+    (torusRec(k2Base(D), refl, refl, k2Square(D, x)), refl)
+}
+
+pub opaque torusH2Beta[A: Type](D: AbelianGroup(A), x: A)
+    -> Path(A, torusH2Read(D, torusH2Rep(D, x)), x) {
+    let V = Prod(TorusEdges(k2Base(D)), K2Squares(D))
+    let e = torusFactors(D)
+    let g = fst(snd(snd(e)))
+    let z: V = (constantEdges(k2Base(D)), k2Square(D, x))
+    let p = torusSplittingBeta(k2Base(D), k2LoopPaths(D), k2SquaresSet(D), k2Square(D, x))
+    let q = inverseLeft[V, TorusMaps(D)](fst(e), snd(e), z)
+    concat3(path i => k2Read(D, snd(g(p(~i)))), k2Read(D, k2Square(D, x)),
+        path i => k2Read(D, snd(q(i))), x, k2ReadBeta(D, x))
+}
+
+// Contract the two edges only inside the elimination into a
+// proposition. A global choice of contractions is unnecessary.
+pub opaque torusH2Eta[A: Type](D: AbelianGroup(A), f: TorusMaps(D))
+    -> Mere(Path(TorusMaps(D), torusH2Rep(D, torusH2Read(D, f)), f)) {
+    let L = K2Loops(D)
+    let e = torusFactors(D)
+    let v = fst(snd(snd(e)))(f)
+    let x = k2Read(D, snd(v))
+    let c = pairConnected[L, L](refl, refl, k2LoopPaths(D), k2LoopPaths(D))
+    let p = torusSplittingBeta(k2Base(D), k2LoopPaths(D), k2SquaresSet(D), k2Square(D, x))
+    fn P => fn h => fn k => c(fst(v), P, h, fn r => k(concat3(sym(p), fst(e)(v),
+        path i => fst(e)((r(i), k2SquareEta(D, snd(v), i))), f, snd(snd(snd(e)))(f))))
+}
+
+pub def sameTorusH2[A: Type](D: AbelianGroup(A), f: TorusMaps(D), g: TorusMaps(D))
+    -> Equiv(Path(A, torusH2Read(D, f), torusH2Read(D, g)), Mere(Path(TorusMaps(D), f, g))) {
+    componentEquality[TorusMaps(D), A](torusH2Read(D), torusH2Rep(D), torusH2Eta(D), groupSet(fst(D)), f, g)
+}
+
+pub def torusH2Pointed[A: Type, B: Type](D: AbelianGroup(A), t: IsSet(B))
+    -> Equiv(A -> B, TorusMaps(D) -> B) {
+    componentUniversal[TorusMaps(D), A, B](torusH2Read(D), torusH2Rep(D), torusH2Beta(D), torusH2Eta(D), t)
+}
+
+// The pointed mapping space itself is a set exactly for trivial
+// coefficients. In the other cases already one edge has higher paths.
+pub opaque torusMapsSetCriterion[A: Type](D: AbelianGroup(A)) -> Equiv(IsSet(TorusMaps(D)), IsProp(A)) {
+    let L = K2Loops(D)
+    let E = TorusEdges(k2Base(D))
+    let S = K2Squares(D)
+    let V = Prod(E, S)
+    let M = TorusMaps(D)
+    let e = torusFactors(D)
+    let r = reverseEquiv[V, M](e)
+    let get = fn (s: IsSet(M)) => {
+        let t = injectiveSet[V, M](fst(e), s, biInjective(fst(e), snd(e)))
+        let u = injectiveSet[L, V](fn p => ((p, refl), refl), t, fn x => fn y => fn q => path i => fst(fst(q(i))))
+        fn (x: A) => fn (y: A) => concat3(sym(k2ReadBeta(D, x)), k2Read(D, k2Square(D, y)),
+            path i => k2Read(D, u(refl, refl, k2Square(D, x), k2Square(D, y), i)), y, k2ReadBeta(D, y))
+    }
+    let put = fn (h: IsProp(A)) => {
+        let q: IsProp(S) = fn p => fn r => concat3(sym(k2SquareEta(D, p)), k2Square(D, k2Read(D, r)),
+            path i => k2Square(D, h(k2Read(D, p), k2Read(D, r), i)), r, k2SquareEta(D, r))
+        let p = fn (x: L) => fn (y: L) => IsProp(Path(L, x, y))
+        let v = fn (x: L) => fn (y: L) => isPropProp(Path(L, x, y))
+        let t = k2LoopsConnected.{3}[A](D, p(refl), v(refl), q)
+        let u: IsSet(L) = fn x => fn y => k2LoopsConnected.{3}[A](D, fn z => p(z, y), fn z => v(z, y), t(y), x)
+        injectiveSet[M, V](fst(r), prodSet[E, S](prodSet[L, L](u, u), k2SquaresSet(D)), biInjective(fst(r), snd(r)))
+    }
+    equiv[IsSet(M), IsProp(A)](get, put, fn s => isSetProp(M, put(get(s)), s), fn h => isPropProp(A, get(put(h)), h))
+}

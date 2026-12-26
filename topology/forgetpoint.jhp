@@ -1,4 +1,4 @@
-import "../foundations/component.jhp" { PathWitnesses, mereSmall }
+import "../foundations/component.jhp" { Mere, PathWitnesses, mereSmall, merely }
 import "../foundations/constant.jhp" { WeaklyConstant, commonValue }
 import "../foundations/cubical.jhp" { concat, equiv, pathInd, sym }
 import "../foundations/equivalence.jhp" { inverseLeft }
@@ -38,6 +38,35 @@ pub opaque forgetPoint.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type](a: X, b: Y,
         fn x => concat(snd(r)(x), value(p), k(lift(x), p))))
 }
 
+// A class map on pointed maps descends even if the pointed mapping
+// space has higher paths. Only a mere path back to a representative
+// is needed, since the target of the invariant is a set.
+pub def forgetComponents.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type, B: Type](a: X, b: Y,
+    c: PathWitnesses.{w, v}[Y](b), h: LoopsConnected(b), s: IsSet(A),
+    classify: PointedMap.{u, v}(X, a, Y, b) -> A, g: A -> PointedMap.{u, v}(X, a, Y, b),
+    r: (z: A) -> Path(A, classify(g(z)), z),
+    l: (f: PointedMap.{u, v}(X, a, Y, b)) -> Mere(Path(PointedMap.{u, v}(X, a, Y, b), g(classify(f)), f)), t: IsSet(B))
+    -> Equiv(A -> B, (X -> Y) -> B) {
+    let M = PointedMap.{u, v}(X, a, Y, b)
+    let read = forgetPoint.{u, v, w}[X, Y, A](a, b, c, h, s, classify)
+    let rep = fn (z: A) => fst(g(z))
+    let beta = fn (z: A) => concat(snd(read(rep(z)))(snd(g(z))), z, r(z))
+    let eta = fn (k: (X -> Y) -> B) => fn (f: X -> Y) => {
+        let Q = Path(B, k(rep(fst(read(f)))), k(f))
+        let W = fst(c(f(a)))
+        let lift = snd(snd(c(f(a))))
+        mereSmall[W, Q](fst(snd(c(f(a)))), t(k(rep(fst(read(f)))), k(f)), fn x => {
+            let m: M = (f, lift(x))
+            let v = k(rep(classify(m)))
+            let p = mereSmall[Path(M, g(classify(m)), m), Path(B, v, k(f))](l(m), t(v, k(f)),
+                fn q => path i => k(fst(q(i))))
+            concat(path i => k(rep(snd(read(f))(lift(x), i))), k(f), p)
+        })
+    }
+    equiv[A -> B, (X -> Y) -> B](fn k => fn f => k(fst(read(f))), fn k => fn z => k(rep(z)),
+        fn k => path i => fn z => k(beta(z, i)), fn k => path i => fn f => eta(k, f, i))
+}
+
 // If the pointed mapping space is equivalent to a small set A, then
 // A also classifies all unpointed maps against every small test set.
 pub def forgetPointUniversal.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type, B: Type](a: X, b: Y,
@@ -45,19 +74,7 @@ pub def forgetPointUniversal.{u, v, w}[X: Type.{u}, Y: Type.{v}, A: Type, B: Typ
     e: Equiv(PointedMap.{u, v}(X, a, Y, b), A), t: IsSet(B))
     -> Equiv(A -> B, (X -> Y) -> B) {
     let M = PointedMap.{u, v}(X, a, Y, b)
-    let read = forgetPoint.{u, v, w}[X, Y, A](a, b, c, h, s, fst(e))
     let g = fst(snd(snd(e)))
-    let rep = fn (z: A) => fst(g(z))
-    let beta = fn (z: A) => concat(snd(read(rep(z)))(snd(g(z))), z, snd(snd(snd(e)))(z))
-    let eta = fn (k: (X -> Y) -> B) => fn (f: X -> Y) => {
-        let Q = Path(B, k(rep(fst(read(f)))), k(f))
-        let W = fst(c(f(a)))
-        let lift = snd(snd(c(f(a))))
-        let l = inverseLeft[M, A](fst(e), snd(e))
-        mereSmall[W, Q](fst(snd(c(f(a)))), t(k(rep(fst(read(f)))), k(f)),
-            fn x => concat(path i => k(rep(snd(read(f))(lift(x), i))), k(f),
-                path i => k(fst(l((f, lift(x)), i)))))
-    }
-    equiv[A -> B, (X -> Y) -> B](fn k => fn f => k(fst(read(f))), fn k => fn z => k(rep(z)),
-        fn k => path i => fn z => k(beta(z, i)), fn k => path i => fn f => eta(k, f, i))
+    forgetComponents.{u, v, w}[X, Y, A, B](a, b, c, h, s, fst(e), g, snd(snd(snd(e))),
+        fn f => merely[Path(M, g(fst(e)(f)), f)](inverseLeft[M, A](fst(e), snd(e), f)), t)
 }

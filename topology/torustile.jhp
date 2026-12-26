@@ -1,0 +1,70 @@
+import "../foundations/cubical.jhp" { concat, concat3, fromPathP }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/sets.jhp" { IsSet }
+import "cover.jhp" { transportAlongConcat }
+import "higher.jhp" { DoubleLoop, loopInterchange, tileDiagonal }
+import "pointed.jhp" { PointedMap }
+import "torus.jhp" { Torus, origin }
+import "torusuniversal.jhp" {
+    TorusCells, TorusEdges, TorusTile, constantEdges, pointedTorusEquiv, torusRec
+}
+import "trivialization.jhp" { ConnectedAt, TrivialMonodromy, pairConnected, trivializeBeta, trivializeTotal }
+
+// Split a loop in a product into the two coordinate loops. A family
+// with trivial monodromy along both axes has trivial monodromy.
+pub opaque pairMonodromy.{u}[X: Type.{u}, Y: Type.{u}](a: X, b: Y, P: Prod(X, Y) -> Type.{u},
+    h: TrivialMonodromy[X](fn x => P((x, b)), a), k: TrivialMonodromy[Y](fn y => P((a, y)), b))
+    -> TrivialMonodromy[Prod(X, Y)](P, (a, b)) {
+    let T = Prod(X, Y)
+    let z: T = (a, b)
+    fn p => fn t => {
+        let x = path i => fst(p(i))
+        let y = path j => snd(p(j))
+        let r: Path(T, z, z) = path i => (x(i), b)
+        let s: Path(T, z, z) = path j => (a, y(j))
+        let d = tileDiagonal[T, z](r, s, path i => path j => (x(i), y(j)))
+        let v = path j => P(s(j))
+        let w = transport(v, transport(path i => P(r(i)), t))
+        concat3(path i => transport(path j => P(d(~i, j)), t),
+            w, transportAlongConcat.{u, u}[T, z, z](P, t, r, z, s),
+            t, concat(path i => transport(v, h(x, t, i)), t, k(y, t)))
+    }
+}
+
+// Moving the latitude around a double loop gives the interchange
+// square in the loop space. For longitude transpose the two tile
+// coordinates, use the same square, then transpose back.
+pub opaque tileMonodromy.{u}[Y: Type.{u}](b: Y)
+    -> TrivialMonodromy[TorusEdges(b)](TorusTile(b), constantEdges(b)) {
+    let L = Path(Y, b, b)
+    let P = TorusTile(b)
+    let h: TrivialMonodromy[L](fn x => P((x, refl)), refl) = fn p => fn t => {
+        let r = loopInterchange[Y, b](p, path i => path j => t(j, i))
+        fromPathP(path i => P((p(i), refl)), t, t, path i => path j => path k => r(i, k, j))
+    }
+    let k: TrivialMonodromy[L](fn y => P((refl, y)), refl) = fn q => fn t =>
+        fromPathP(path i => P((refl, q(i))), t, t, loopInterchange[Y, b](q, t))
+    pairMonodromy[L, L](refl, refl, P, h, k)
+}
+
+// For a simply connected 2-type, a pointed map from the torus
+// consists of two loops and an independent based square.
+pub def torusSplitting.{u}[Y: Type.{u}](b: Y, c: ConnectedAt[Path(Y, b, b)](refl), s: IsSet(DoubleLoop(Y, b)))
+    -> Equiv(Prod(TorusEdges(b), DoubleLoop(Y, b)), PointedMap.{0, u}(Torus, origin, Y, b)) {
+    let L = Path(Y, b, b)
+    let d = pairConnected[L, L](refl, refl, c, c)
+    let e = trivializeTotal[TorusEdges(b)](TorusTile(b), constantEdges(b), d, s, tileMonodromy(b))
+    composeEquiv[Prod(TorusEdges(b), DoubleLoop(Y, b)), TorusCells(b), PointedMap.{0, u}(Torus, origin, Y, b)](
+        e, pointedTorusEquiv(b))
+}
+
+pub theorem torusSplittingBeta.{u}[Y: Type.{u}](b: Y, c: ConnectedAt[Path(Y, b, b)](refl),
+    s: IsSet(DoubleLoop(Y, b)), t: DoubleLoop(Y, b))
+    -> Path(PointedMap.{0, u}(Torus, origin, Y, b),
+        fst(torusSplitting(b, c, s))((constantEdges(b), t)), (torusRec(b, refl, refl, t), refl)) {
+    let L = Path(Y, b, b)
+    let d = pairConnected[L, L](refl, refl, c, c)
+    let p = trivializeBeta[TorusEdges(b)](TorusTile(b), constantEdges(b), d, s, tileMonodromy(b), t)
+    path i => fst(pointedTorusEquiv(b))(p(i))
+}

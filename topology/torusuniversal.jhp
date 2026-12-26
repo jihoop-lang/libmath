@@ -1,0 +1,81 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { reindexSigma }
+import "../foundations/totalspace.jhp" { projectionFiber }
+import "pointed.jhp" { PointedMap }
+import "torus.jhp" { Torus, lat, lon, origin, tile }
+
+pub def torusRec.{u}[Y: Type.{u}](b: Y, p: Path(Y, b, b), q: Path(Y, b, b),
+    s: PathP(path i => Path(Y, p(i), p(i)), q, q), t: Torus) -> Y {
+    match t {
+        origin => b
+        lon(i) => p(i)
+        lat(j) => q(j)
+        tile(i, j) => s(i, j)
+    }
+}
+
+pub def torusInd.{u}(P: Torus -> Type.{u}, b: P(origin),
+    p: PathP(path i => P(lon(i)), b, b), q: PathP(path j => P(lat(j)), b, b),
+    s: PathP(path i => PathP(path j => P(tile(i, j)), p(i), p(i)), q, q), t: Torus) -> P(t) {
+    match t {
+        origin => b
+        lon(i) => p(i)
+        lat(j) => q(j)
+        tile(i, j) => s(i, j)
+    }
+}
+
+pub def TorusEdges.{u}[Y: Type.{u}](b: Y) -> Type.{u} {
+    Prod(Path(Y, b, b), Path(Y, b, b))
+}
+
+pub def constantEdges.{u}[Y: Type.{u}](b: Y) -> TorusEdges(b) { (refl, refl) }
+
+pub def TorusTile.{u}[Y: Type.{u}](b: Y, e: TorusEdges(b)) -> Type.{u} {
+    PathP(path i => Path(Y, fst(e)(i), fst(e)(i)), snd(e), snd(e))
+}
+
+pub def TorusCells.{u}[Y: Type.{u}](b: Y) -> Type.{u} {
+    Sigma(e: TorusEdges(b), TorusTile(b, e))
+}
+
+pub def tileMap.{u}[Y: Type.{u}](b: Y, d: TorusCells(b)) -> Torus -> Y {
+    torusRec(b, fst(fst(d)), snd(fst(d)), snd(d))
+}
+
+pub def tileData.{u}[Y: Type.{u}](f: Torus -> Y) -> TorusCells(f(origin)) {
+    ((path i => f(lon(i)), path j => f(lat(j))), path i => path j => f(tile(i, j)))
+}
+
+pub theorem torusEta.{u}[Y: Type.{u}](f: Torus -> Y)
+    -> Path(Torus -> Y, tileMap(f(origin), tileData(f)), f) {
+    let g = tileMap(f(origin), tileData(f))
+    path k => fn z => torusInd.{u}(fn t => Path(Y, g(t), f(t)), refl,
+        path i => refl, path j => refl, path i => path j => refl, z, k)
+}
+
+// A map is its value at the vertex together with a square whose
+// opposite edges coincide, including both specified edge loops.
+pub def torusUniversal.{u}(Y: Type.{u}) -> Equiv(Sigma(b: Y, TorusCells(b)), Torus -> Y) {
+    let T = Sigma(b: Y, TorusCells(b))
+    equiv[T, Torus -> Y](fn d => tileMap(fst(d), snd(d)), fn f => (f(origin), tileData(f)),
+        fn d => refl, fn f => torusEta(f))
+}
+
+// Passing to the fiber of evaluation at the origin fixes the vertex.
+pub def pointedTorusEquiv.{u}[Y: Type.{u}](b: Y)
+    -> Equiv(TorusCells(b), PointedMap.{0, u}(Torus, origin, Y, b)) {
+    let T = Sigma(y: Y, TorusCells(y))
+    let F = Sigma(d: T, Path(Y, fst(d), b))
+    let M = PointedMap.{0, u}(Torus, origin, Y, b)
+    let fix = reverseEquiv[F, TorusCells(b)](projectionFiber.{u, u}[Y](fn y => TorusCells(y), b))
+    let lift = reindexSigma.{u, u, u}[T, Torus -> Y](torusUniversal.{u}(Y), fn f => Path(Y, f(origin), b))
+    composeEquiv[TorusCells(b), F, M](fix, lift)
+}
+
+pub theorem pointedTileBeta.{u}[Y: Type.{u}](b: Y, d: TorusCells(b))
+    -> Path(TorusTile(b, fst(d)), path i => path j => fst(fst(pointedTorusEquiv(b))(d))(tile(i, j)), snd(d)) {
+    refl
+}

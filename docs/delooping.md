@@ -134,6 +134,69 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## Second cohomology of the torus
+
+For a pointed map T² → Y, the [torus eliminator](../topology/torusuniversal.jhp)
+records two loops and a square bounded by them. Suppose ΩY is connected
+and Ω²Y is a set. Then [`torusSplitting`](../topology/torustile.jhp) identifies
+the entire pointed mapping space with ΩY × ΩY × Ω²Y.
+
+To see why the square can vary independently, first move one edge loop
+around a closed path. The square used to prove Eckmann–Hilton gives
+a cube returning the tile to its starting value. Transposing the cube
+handles the other edge. This proves trivial monodromy, so
+[transport to any pair of edges](../topology/trivialization.jhp) is
+independent of the paths to those edges.
+
+For Y = K(A, 2) the two loop factors are connected and the square gives
+a single element of A. This computes H²(T², A) ≅ A. The pointed mapping
+space is a set exactly when A is trivial.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem split(A: Type, D: AbelianGroup(A))
+    -> Equiv(Prod(TorusEdges(k2Base(D)), K2Squares(D)), TorusMaps(D)) {
+    torusFactors(D)
+}
+
+theorem integralMaps(s: IsSet(TorusMaps(integerAbelian))) -> Empty {
+    intOneNotZero(fst(torusMapsSetCriterion(integerAbelian))(s, intOne, intZero))
+}
+
+theorem classes(A: Type, D: AbelianGroup(A), B: Type, s: IsSet(B))
+    -> Equiv(A -> B, (Torus -> K2(A, D)) -> B) {
+    torusH2Universal[A, B](D, s)
+}
+```
+
+[`torusH2Read`](../topology/torush2.jhp) reads a pointed map's class.
+By `sameTorusH2`, two values agree exactly when the pointed maps are
+merely homotopic. For arbitrary maps [`torusH2Class`](../topology/torusordinary.jhp)
+uses the same class independently of a choice of pointing.
+The theorem above gives unique factorization through this class
+for any invariant with values in a small set B.
+
+[Collapsing the two circles](../topology/toruscollapse.jhp) gives a map
+T² → S² carrying the tile to the generating square. Pullback along it
+is the group isomorphism `collapseH2Iso`. [Exchanging axes](../topology/torusmaps.jhp)
+transposes the square and hence negates the class. The proof
+[`transposeInverse`](../topology/squaretranspose.jhp) works for every
+double loop before truncation. The [winding formula](../topology/torusdegree.jhp)
+`torusH2Wind` says that wrapping the two circles m and n times acts
+by multiplication by mn, including zero and negative windings.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+def integral : Torus -> K2(Int, integerAbelian) { fst(torusH2Rep(integerAbelian, intOne)) }
+
+theorem reversed : Path(Int, torusH2Class(integerAbelian, fn t => integral(swapTorus(t))), Below(zero)) {
+    concat(torusH2Swap(integerAbelian, integral), Below(zero),
+        path i => negInt(torusH2ClassBeta(integerAbelian, intOne, i)))
+}
+```
+
 ## Second cohomology of suspensions
 
 For a pointed type (X, x), a pointed map ΣX → Y amounts to a pointed map

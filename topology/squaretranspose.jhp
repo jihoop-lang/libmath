@@ -1,0 +1,46 @@
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "higher.jhp" { DoubleLoop }
+
+pub def transposeSquare.{u}[X: Type.{u}, b: X](p: DoubleLoop(X, b)) -> DoubleLoop(X, b) {
+    path i => path j => p(j, i)
+}
+
+// Turn a square through a quarter turn. First sweep the triangle
+// below the antidiagonal, then the one above it. Both orders of
+// sweeping meet along the same path k ↦ p(~k, k).
+pub opaque quarterTurn.{u}[X: Type.{u}, b: X](p: DoubleLoop(X, b))
+    -> Path(DoubleLoop(X, b), p, path i => path k => p(~k, i)) {
+    let L = Path(X, b, b)
+    let o = refl(b)
+    let d = path k => p(~k, k)
+    let a = path i => path k => p(i & ~k, k)
+    let c = path i => path k => p(~k, i & k)
+    let u = path i => path k => p(~k | i, k)
+    let v = path i => path k => p(~k, k | i)
+    let lower: Path(Path(L, o, d), a, c) =
+        concat(path t => path i => path k => p(i & ~k, (i | ~t) & k), c,
+            path t => path i => path k => p((i | t) & ~k, i & k))
+    let upper: Path(Path(L, d, o), u, v) =
+        concat(path t => path i => path k => p(~k | i, k | (i & t)), v,
+            path t => path i => path k => p(~k | (i & ~t), k | i))
+    let first: Path(DoubleLoop(X, b), concat(a, o, u), p) =
+        path t => path i => hcomp(L, path k => p(i & (~k | t), k), j => {
+            i = i0 => o
+            i = i1 => path k => p(~k | t | j, k)
+            t = i1 => p(i)
+        })
+    let last: Path(DoubleLoop(X, b), concat(c, o, v), path i => path k => p(~k, i)) =
+        path t => path i => hcomp(L, path k => p(~k, i & (k | t)), j => {
+            i = i0 => o
+            i = i1 => path k => p(~k, k | t | j)
+            t = i1 => path k => p(~k, i)
+        })
+    concat3(sym(first), concat(c, o, v), path t => concat(lower(t), o, upper(t)),
+        path i => path k => p(~k, i), last)
+}
+
+// Transposing a square reverses its class, already before truncation.
+pub theorem transposeInverse.{u}[X: Type.{u}, b: X](p: DoubleLoop(X, b))
+    -> Path(DoubleLoop(X, b), transposeSquare[X, b](p), sym(p)) {
+    path t => path i => path j => quarterTurn[X, b](p, t, j, i)
+}
