@@ -1,0 +1,87 @@
+import "../foundations/cubical.jhp" { concat3, equiv }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { Empty, absurd }
+import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/sets.jhp" { boolSet }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/univalence.jhp" { uaId }
+import "boolaut.jhp" { boolPermutations }
+import "circle.jhp" { Circle, base, circleInd }
+import "circleuniversal.jhp" { CircleFamily, circleFamilies, circleFixedPoints }
+import "sheets.jhp" { Color, Sheet, colorSwap, dye, sheetPath }
+
+// The two marked double covers are the constant family and the
+// connected cover with one transposition as monodromy.
+pub def doubleCovers : Equiv(Bool, CircleFamily(Bool)) {
+    composeEquiv[Bool, Equiv(Bool, Bool), CircleFamily(Bool)](
+        reverseEquiv[Equiv(Bool, Bool), Bool](boolPermutations), circleFamilies(Bool))
+}
+
+pub def doubleCoverCode : CircleFamily(Bool) -> Bool { fst(snd(snd(doubleCovers))) }
+
+pub theorem doubleCoverCodeBeta(b: Bool) -> Path(Bool, doubleCoverCode(fst(doubleCovers)(b)), b) {
+    inverseLeft[Bool, CircleFamily(Bool)](fst(doubleCovers), snd(doubleCovers), b)
+}
+
+pub theorem doubleCoverCodeEta(F: CircleFamily(Bool))
+    -> Path(CircleFamily(Bool), fst(doubleCovers)(doubleCoverCode(F)), F) {
+    snd(snd(snd(doubleCovers)))(F)
+}
+
+pub theorem doubleCoverSwap : Path(CircleFamily(Bool), fst(doubleCovers)(true), (Color, refl)) {
+    path i => (fn x => circleInd.{1}(fn t => Path(Type, fst(fst(doubleCovers)(true))(t), Color(t)),
+        refl, path j => refl, x, i), refl)
+}
+
+pub theorem doubleCoverTrivial : Path(CircleFamily(Bool), fst(doubleCovers)(false), (fn x => Bool, refl)) {
+    let h = fn (x: Circle) => circleInd.{1}(fn t =>
+        Path(Type, fst(fst(doubleCovers)(false))(t), Bool), refl, path j => path i => uaId(Bool, i, j), x)
+    path i => (fn x => h(x, i), refl)
+}
+
+pub def sheetFamily : CircleFamily(Bool) { (Sheet, sheetPath(base)) }
+
+pub theorem sheetFamilyCode : Path(Bool, doubleCoverCode(sheetFamily), true) {
+    let p: Path(CircleFamily(Bool), sheetFamily, (Color, refl)) =
+        path i => (fn t => sheetPath(t, i), path j => sheetPath(base, i | j))
+    concat3(path i => doubleCoverCode(p(i)), doubleCoverCode(fst(doubleCovers)(true)),
+        path i => doubleCoverCode(doubleCoverSwap(~i)), true, doubleCoverCodeBeta(true))
+}
+
+pub theorem colorNoSection(s: (x: Circle) -> Color(x)) -> Empty {
+    let z = fst(circleFixedPoints(colorSwap))(s)
+    boolApart(fst(z), path i => snd(z)(~i))
+}
+
+pub theorem sheetNoSection(s: (x: Circle) -> Sheet(x)) -> Empty {
+    colorNoSection(fn x => dye(s(x)))
+}
+
+pub def FamilySections(F: CircleFamily(Bool)) -> Type { (t: Circle) -> fst(F)(t) }
+
+opaque representativeSections(b: Bool)
+    -> Equiv(Trunc(FamilySections(fst(doubleCovers)(b))), Path(Bool, b, false)) {
+    let T = fn (v: Bool) => Trunc(FamilySections(fst(doubleCovers)(v)))
+    let P = fn (v: Bool) => Path(Bool, v, false)
+    if b {
+        let g = fn (f: FamilySections(fst(doubleCovers)(true))) => colorNoSection(
+            transport(path i => FamilySections(doubleCoverSwap(i)), f))
+        let u = truncRec[FamilySections(fst(doubleCovers)(true)), P(true)](fn f => absurd(P(true), g(f)),
+            boolSet(true, false))
+        let v = fn (p: P(true)) => absurd(T(true), boolApart(true, p))
+        equiv[T(true), P(true)](u, v, fn t => truncIsProp(FamilySections(fst(doubleCovers)(true)), v(u(t)), t),
+            fn p => boolSet(true, false, u(v(p)), p))
+    } else {
+        let s = transport(path i => FamilySections(doubleCoverTrivial(~i)), fn x => false)
+        let t = inc(FamilySections(fst(doubleCovers)(false)), s)
+        equiv[T(false), P(false)](fn u => refl, fn p => t,
+            fn u => truncIsProp(FamilySections(fst(doubleCovers)(false)), t, u), fn p => boolSet(false, false, refl, p))
+    }
+}
+
+// A section exists exactly when the transposition bit vanishes.
+pub theorem doubleCoverSection(F: CircleFamily(Bool))
+    -> Equiv(Trunc(FamilySections(F)), Path(Bool, doubleCoverCode(F), false)) {
+    transport(path i => Equiv(Trunc(FamilySections(doubleCoverCodeEta(F, i))), Path(Bool, doubleCoverCode(F), false)),
+        representativeSections(doubleCoverCode(F)))
+}

@@ -1,0 +1,44 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intpower.jhp" { integerHomExt }
+import "../algebra/parity.jhp" { oddInt, parityHom }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat, concat3, pathToEquiv, transportMap }
+import "../foundations/sets.jhp" { boolSet }
+import "boolaut.jhp" { boolAction, boolLoopCode, boolLoopIso }
+import "circle.jhp" { Circle, base, loop }
+import "fundamental.jhp" { mapLoop, mapLoopConcat }
+import "loopgroup.jhp" { reflConcat }
+import "pi1.jhp" { circlePi1, circlePi1Iso }
+import "setuniverse.jhp" { universeLoopGroup }
+import "sheets.jhp" { Color, Sheet, dye, sheetEquiv }
+import "winding.jhp" { Loops, decodeEncode, turns, winding }
+
+// The transposition is the image of one turn. Both sides are
+// homomorphisms on the integers, so this determines all turns.
+pub opaque colorTurns(n: Int)
+    -> Path(Bool, boolLoopCode(path i => Color(turns(n, i))), oddInt(n)) {
+    let U = Path(Type, Bool, Bool)
+    let G = universeLoopGroup(Bool, boolSet)
+    let h: GroupHom(Loops, U, circlePi1, G) = (mapLoop[Circle, Type](Color, base), mapLoopConcat[Circle, Type](Color, base))
+    let g = composeHom[Loops, U, Bool](circlePi1, G, fst(f2Add), h, fst(boolLoopIso))
+    let f = composeHom[Int, Loops, Bool](integerGroup, circlePi1, fst(f2Add), fst(snd(circlePi1Iso)), g)
+    integerHomExt(fst(f2Add), f, parityHom, path i => fst(g)(reflConcat(loop, i)), n)
+}
+
+pub theorem colorTransport(p: Loops, b: Bool)
+    -> Path(Bool, transport(path i => Color(p(i)), b), xor2(b, oddInt(winding(p)))) {
+    let e = pathToEquiv(path i => Color(p(i)))
+    concat3(boolAction(e, b), xor2(b, boolLoopCode(path i => Color(turns(winding(p), i)))),
+        path i => xor2(b, boolLoopCode(path j => Color(decodeEncode(base, p, ~i, j)))),
+        xor2(b, oddInt(winding(p))), path i => xor2(b, colorTurns(winding(p), i)))
+}
+
+// Carry the same formula across the equivalence of the indexed
+// higher inductive cover with the family obtained by gluing Bool.
+pub theorem sheetTransport(p: Loops, z: Sheet(base))
+    -> Path(Bool, dye(transport(path i => Sheet(p(i)), z)), xor2(dye(z), oddInt(winding(p)))) {
+    let u = transportMap.{0, 0, 0}[Circle](Sheet, Color, fn x => fst(sheetEquiv(x)), base, base, p, z)
+    concat(path i => u(~i), xor2(dye(z), oddInt(winding(p))), colorTransport(p, dye(z)))
+}

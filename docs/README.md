@@ -15,6 +15,7 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
 ## Foundations and types
 
 - [Proving univalence](univalence.md) relates equivalences between types to paths in a universe.
+- [Loops in the universe](universe.md) computes permutations and classifies double covers.
 - [Higher inductive types](hit.md) covers cells, induction, winding numbers,
   and the equivalence between a torus and a pair of circles.
 - [Mutual and indexed families](families.md) covers simultaneous induction,

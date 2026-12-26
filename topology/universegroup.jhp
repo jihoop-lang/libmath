@@ -1,11 +1,12 @@
 import "../algebra/descent.jhp" { groupOn }
-import "../algebra/group.jhp" { Group, mul, unit }
+import "../algebra/group.jhp" { Group, groupSet, mul, unit }
+import "../algebra/hom.jhp" { GroupIso, groupIsoOfEquiv }
 import "../foundations/cubical.jhp" { concat, idEquiv, pathToEquiv, ua }
 import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft, reverseEquiv }
 import "../foundations/reindex.jhp" { precomposeEquiv }
 import "../foundations/sets.jhp" { IsSet }
 import "../foundations/settrunc.jhp" {
-    SetTrunc, inc0, inc0Onto, setTruncMap, setTruncRec2, setTruncUniversal, truncIsSet
+    SetTrunc, inc0, inc0Onto, setTruncExt2, setTruncMap, setTruncRec2, setTruncUniversal, truncIsSet
 }
 import "../foundations/univalence.jhp" { equivExt, uaRight, univalence }
 import "cover.jhp" { transportAlongConcat }
@@ -58,11 +59,38 @@ pub theorem universeClassRefl(X: Type)
         fn x => path j => transp(refl(X), j, x), i))
 }
 
+pub theorem pathToEquivConcat.{u}[X: Type.{u}, Y: Type.{u}, Z: Type.{u}](
+    p: Path(Type.{u}, X, Y), q: Path(Type.{u}, Y, Z))
+    -> Path(Equiv(X, Z), pathToEquiv(concat(p, Z, q)), composeEquiv[X, Y, Z](pathToEquiv(p), pathToEquiv(q))) {
+    let a = pathToEquiv(concat(p, Z, q))
+    let b = composeEquiv[X, Y, Z](pathToEquiv(p), pathToEquiv(q))
+    equivExt(a, b, fn x => transportAlongConcat.{u + 1, u}[Type.{u}, X, Y](fn A => A, x, p, Z, q))
+}
+
 pub theorem universeClassConcat(X: Type, p: Path(Type, X, X), q: Path(Type, X, X))
     -> Path(UniversePi1(X), universeClass(X, concat(p, X, q)),
         mul(universeGroup(X), universeClass(X, p), universeClass(X, q))) {
-    let a = pathToEquiv(concat(p, X, q))
-    let b = composeEquiv(pathToEquiv(p), pathToEquiv(q))
-    path i => inc0(Equiv(X, X), equivExt(a, b, fn x =>
-        transportAlongConcat.{1, 0}[Type, X, X](fn Y => Y, x, p, X, q), i))
+    path i => inc0(Equiv(X, X), pathToEquivConcat(p, q, i))
+}
+
+// To compute the fundamental group at X it suffices to check
+// multiplication on representatives, in the order of traversal.
+pub def universeGroupIso[A: Type](X: Type, G: Group(A), e: Equiv(UniversePi1(X), A),
+    h: (p: Equiv(X, X)) -> (q: Equiv(X, X)) ->
+        Path(A, fst(e)(inc0(Equiv(X, X), composeEquiv(p, q))),
+            mul(G, fst(e)(inc0(Equiv(X, X), p)), fst(e)(inc0(Equiv(X, X), q)))))
+    -> GroupIso(UniversePi1(X), A, universeGroup(X), G) {
+    let E = Equiv(X, X)
+    let H = universeGroup(X)
+    let r = fst(e)
+    let p = setTruncExt2[E, E, A](groupSet(G), fn x => fn y => r(mul(H, x, y)),
+        fn x => fn y => mul(G, r(x), r(y)), h)
+    groupIsoOfEquiv[UniversePi1(X), A](H, G, e, fn x => fn y => path i => p(i, x, y))
+}
+
+pub def universeInvariants.{v}[A: Type, B: Type.{v}](X: Type, e: Equiv(UniversePi1(X), A), s: IsSet(B))
+    -> Equiv(A -> B, Path(Type, X, X) -> B) {
+    let U = UniversePi1(X)
+    composeEquiv[A -> B, U -> B, Path(Type, X, X) -> B](
+        precomposeEquiv.{0, 0, v}[U, A](e, B), universeUniversal.{v}[B](X, s))
 }

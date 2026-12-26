@@ -95,6 +95,7 @@ and [classification by monodromy](classifying.md). Use
 Use `@libmath/delooping.jhp` for [the construction of K(A, 2)](delooping.md).
 Use `@libmath/secondcohomology.jhp` for [H² of the sphere](delooping.md#second-cohomology-of-the-sphere) and [the torus](delooping.md#second-cohomology-of-the-torus).
 Use `@libmath/suspension.jhp` for [H² of suspensions](delooping.md#second-cohomology-of-suspensions).
+Use `@libmath/universe.jhp` for [universe loops and double covers](universe.md).
 The collections `@libmath/hit.jhp`,
 `@libmath/families.jhp` and `@libmath/inductive.jhp` group examples
 by the type of inductive definition they use.

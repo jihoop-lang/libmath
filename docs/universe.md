@@ -1,0 +1,112 @@
+# Loops in the universe
+
+A loop `p : Path(Type, Bool, Bool)` transports each Boolean to a Boolean.
+Try transporting `false`. Its image tells us whether the loop preserves
+both elements or exchanges them. The [public module](../universe.jhp)
+proves that this one observation determines the entire loop.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem classify : Equiv(Path(Type, Bool, Bool), Bool) { boolUniverseLoops }
+
+theorem swap : Path(Bool, boolLoopCode(ua(colorSwap)), true) { refl }
+
+theorem twice : Path(Path(Type, Bool, Bool), concat(ua(colorSwap), Bool, ua(colorSwap)), refl(Bool)) {
+    boolSwapTwice
+}
+
+theorem distinct(p: Path(Path(Type, Bool, Bool), ua(colorSwap), refl(Bool))) -> Empty {
+    boolApart(true, path i => boolLoopCode(p(i)))
+}
+```
+
+[Univalence](univalence.md) identifies these loops with permutations.
+Injectivity forces the image of `true` to be the other element.
+[`boolLoopNormalize`](../topology/boolaut.jhp) recovers each loop from
+the bit, and `boolLoopConcat` computes concatenation by exclusive OR.
+
+## Permutations of a set
+
+[The group comparison](../topology/setuniverse.jhp) works at any universe
+level. The product applies the first permutation first. Since X is a set,
+its self-equivalences form a set, and every iterated loop space of
+the universe at X from dimension two onward contracts.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem permutations(X: Type1, s: IsSet(X))
+    -> GroupIso(Path(Type1, X, X), Equiv(X, X), universeLoopGroup(X, s), permutationGroup(X, s)) {
+    universeLoopIso(X, s)
+}
+
+theorem higher(X: Type, s: IsSet(X), n: Nat)
+    -> IsContr(fst(iteratedLoops.{1}(Type, X, suc(suc(n))))) {
+    setUniverseHigher(X, s, n)
+}
+```
+
+For any small X, [`UniversePi1(X)`](../topology/universegroup.jhp) takes
+the components of its self-equivalences. `setUniverseIso` recovers
+permutations when X is a set. At the [2-sphere](delooping.md#loops-in-the-universe)
+the components give the two orientations.
+
+## Families on a circle
+
+A marked family on the circle comes with a path identifying its fiber at
+`base` with X. The [circle eliminator](../topology/circleuniversal.jhp)
+gives an equivalence with self-equivalences of X. For a section, choose
+a point of X and a path from its image back to itself. The proof uses
+[`pathOverEquiv`](../foundations/pathover.jhp) to rewrite the lift around
+the circle as a path in the final fiber.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem marked(X: Type) -> Equiv(Equiv(X, X), CircleFamily(X)) { circleFamilies(X) }
+
+theorem fixed(X: Type, e: Equiv(X, X))
+    -> Equiv((t: Circle) -> circleCover(e, t), Sigma(x: X, Path(X, fst(e)(x), x))) {
+    circleFixedPoints(e)
+}
+```
+
+The [two double covers](../topology/doublecover.jhp) have codes
+`false` for the constant family and `true` for the transposition.
+The indexed family [`Sheet`](../topology/sheets.jhp) realizes the second
+case. A section would choose a fixed point of the transposition.
+[Following any loop](../topology/sheetparity.jhp) exchanges the sheets
+exactly when its winding number is odd, including negative windings.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem indexed : Path(Bool, doubleCoverCode((Sheet, sheetPath(base))), true) { sheetFamilyCode }
+
+theorem impossible(s: (x: Circle) -> Sheet(x)) -> Empty { sheetNoSection(s) }
+
+theorem transportSheet(p: Loops, z: Sheet(base))
+    -> Path(Bool, dye(transport(path i => Sheet(p(i)), z)), xor2(dye(z), oddInt(winding(p)))) {
+    sheetTransport(p, z)
+}
+```
+
+An [unmarked double cover](../topology/ordinarycover.jhp) records only
+that the fiber at `base` is merely equivalent to `Bool`. Existence of
+a section distinguishes the two codes independently of the marking.
+`sameDoubleCover` identifies equality of codes with mere equality of
+covers. Every set-valued invariant factors uniquely through the bit.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem hasSection(F: DoubleCover)
+    -> Equiv(Trunc((t: Circle) -> fst(F)(t)), Path(Bool, coverCode(F), false)) {
+    coverSection(F)
+}
+
+theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) {
+    doubleCoverUniversal.{1}[B](h)
+}
+```

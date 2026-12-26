@@ -1,0 +1,91 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../foundations/cubical.jhp" { concat, equiv, idEquiv, ua }
+import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/empty.jhp" { Empty, absurd }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv }
+import "../foundations/sets.jhp" { boolSet }
+import "../foundations/univalence.jhp" { equivExt, univalence }
+import "setuniverse.jhp" { permutationGroup, setUniverseIso, universeLoopGroup, universeLoopIso }
+import "sheets.jhp" { colorSwap }
+import "universegroup.jhp" { UniversePi1, universeGroup }
+
+opaque opposite(a: Bool, b: Bool) -> (Path(Bool, a, b) -> Empty) -> Path(Bool, b, !a) {
+    if a {
+        if b { fn h => absurd(Path(Bool, true, false), h(refl)) } else { fn h => refl }
+    } else {
+        if b { fn h => refl } else { fn h => absurd(Path(Bool, false, true), h(refl)) }
+    }
+}
+
+// Evaluation at false determines the entire permutation, since the
+// image of true is forced to be the other element.
+pub def boolPermutation(b: Bool) -> Equiv(Bool, Bool) {
+    if b { colorSwap } else { idEquiv(Bool) }
+}
+
+pub def boolCode(e: Equiv(Bool, Bool)) -> Bool { fst(e)(false) }
+
+pub theorem boolCodeBeta(b: Bool) -> Path(Bool, boolCode(boolPermutation(b)), b) {
+    if b { refl } else { refl }
+}
+
+pub theorem boolAction(e: Equiv(Bool, Bool), x: Bool) -> Path(Bool, fst(e)(x), xor2(x, boolCode(e))) {
+    if x {
+        opposite(fst(e)(false), fst(e)(true), fn p => boolApart(false, biInjective(fst(e), snd(e), false, true, p)))
+    } else { refl }
+}
+
+pub theorem boolCodeEta(e: Equiv(Bool, Bool)) -> Path(Equiv(Bool, Bool), boolPermutation(boolCode(e)), e) {
+    let d = boolPermutation(boolCode(e))
+    equivExt(d, e, fn x => path i => hcomp(Bool, xor2(x, boolCodeBeta(boolCode(e), i)), j => {
+        i = i0 => boolAction(d, x, ~j)
+        i = i1 => boolAction(e, x, ~j)
+    }))
+}
+
+pub def boolPermutations : Equiv(Equiv(Bool, Bool), Bool) {
+    equiv[Equiv(Bool, Bool), Bool](boolCode, boolPermutation, boolCodeEta, boolCodeBeta)
+}
+
+pub def boolPermutationIso : GroupIso(Equiv(Bool, Bool), Bool, permutationGroup(Bool, boolSet), fst(f2Add)) {
+    groupIsoOfEquiv[Equiv(Bool, Bool), Bool](permutationGroup(Bool, boolSet), fst(f2Add), boolPermutations,
+        fn e => fn f => boolAction(f, boolCode(e)))
+}
+
+pub def boolAutIso : GroupIso(UniversePi1(Bool), Bool, universeGroup(Bool), fst(f2Add)) {
+    composeIso[UniversePi1(Bool), Equiv(Bool, Bool), Bool](universeGroup(Bool), permutationGroup(Bool, boolSet),
+        fst(f2Add), setUniverseIso(Bool, boolSet), boolPermutationIso)
+}
+
+// No truncation is needed at Bool. Transport false along the loop.
+pub def boolUniverseLoops : Equiv(Path(Type, Bool, Bool), Bool) {
+    composeEquiv[Path(Type, Bool, Bool), Equiv(Bool, Bool), Bool](univalence(Bool, Bool), boolPermutations)
+}
+
+pub def boolLoopIso : GroupIso(Path(Type, Bool, Bool), Bool, universeLoopGroup(Bool, boolSet), fst(f2Add)) {
+    composeIso[Path(Type, Bool, Bool), Equiv(Bool, Bool), Bool](universeLoopGroup(Bool, boolSet),
+        permutationGroup(Bool, boolSet), fst(f2Add), universeLoopIso(Bool, boolSet), boolPermutationIso)
+}
+
+pub def boolLoopCode(p: Path(Type, Bool, Bool)) -> Bool { transport(p, false) }
+
+pub theorem boolLoopConcat(p: Path(Type, Bool, Bool), q: Path(Type, Bool, Bool))
+    -> Path(Bool, boolLoopCode(concat(p, Bool, q)), xor2(boolLoopCode(p), boolLoopCode(q))) {
+    snd(fst(boolLoopIso))(p, q)
+}
+
+pub theorem boolLoopSwap : Path(Bool, boolLoopCode(ua(colorSwap)), true) { refl }
+pub theorem boolLoopId : Path(Bool, boolLoopCode(refl), false) { refl }
+
+pub theorem boolLoopNormalize(p: Path(Type, Bool, Bool))
+    -> Path(Path(Type, Bool, Bool), ua(boolPermutation(boolLoopCode(p))), p) {
+    let e = univalence(Bool, Bool)
+    concat(path i => ua(boolCodeEta(fst(e)(p), i)), p, snd(fst(snd(e)))(p))
+}
+
+pub theorem boolSwapTwice : Path(Path(Type, Bool, Bool), concat(ua(colorSwap), Bool, ua(colorSwap)), refl(Bool)) {
+    let p = ua(colorSwap)
+    biInjective[Path(Type, Bool, Bool), Bool](fst(boolUniverseLoops), snd(boolUniverseLoops),
+        concat(p, Bool, p), refl, boolLoopConcat(p, p))
+}
