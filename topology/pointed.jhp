@@ -1,0 +1,71 @@
+import "../algebra/group.jhp" { Group, groupSet }
+import "../algebra/grouphom.jhp" { composeHom, groupHomSet, homExt }
+import "../foundations/cubical.jhp" { equiv, sym }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv }
+import "../foundations/sets.jhp" { IsSet, injectiveSet }
+import "../foundations/settrunc.jhp" { setTruncExt }
+import "fundamental.jhp" { Pi1, fundamentalGroup, pi1Hom }
+import "monodromy.jhp" { BasedConnected, LoopRepresentation, MarkedTorsors, monodromy }
+import "representation.jhp" { monodromyEquiv }
+import "torsor.jhp" { K1, kBase, kFrame, kFrameBeta, kFrameEta, kRead }
+
+pub def PointedMap.{u, v}(X: Type.{u}, x: X, Y: Type.{v}, y: Y) -> Type.{max(u, v)} {
+    Sigma(f: X -> Y, Path(Y, f(x), y))
+}
+
+// A path from F(a) to the regular torsor is exactly a choice of origin
+// in the fiber over a. This works for arbitrary X.
+pub def markFamily[X: Type, A: Type](a: X, G: Group(A), f: PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)))
+    -> MarkedTorsors(X, a, A, G) {
+    (fst(f), kRead(G, fst(f)(a), sym(snd(f))))
+}
+
+pub def pointFamily[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G))
+    -> PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)) {
+    (fst(M), sym(kFrame(G, fst(M)(a), snd(M))))
+}
+
+pub def pointedTorsors[X: Type, A: Type](a: X, G: Group(A))
+    -> Equiv(PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)), MarkedTorsors(X, a, A, G)) {
+    equiv[PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)), MarkedTorsors(X, a, A, G)](markFamily(a, G), pointFamily(a, G),
+        fn f => path i => (fst(f), sym(kFrameEta(G, fst(f)(a), sym(snd(f)), i))),
+        fn M => path i => (fst(M), kFrameBeta(G, fst(M)(a), snd(M), i)))
+}
+
+// Classify the entire space of pointed maps. In particular it is
+// small up to equivalence and already a set for connected sources.
+pub def classifyPointed[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a))
+    -> Equiv(PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)), LoopRepresentation(X, a, A, G)) {
+    composeEquiv[PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)), MarkedTorsors(X, a, A, G), LoopRepresentation(X, a, A, G)](
+        pointedTorsors(a, G), monodromyEquiv(a, G, c))
+}
+
+pub opaque pointedMapsSet[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a))
+    -> IsSet(PointedMap.{0, 1}(X, a, K1(A, G), kBase(G))) {
+    let e = classifyPointed(a, G, c)
+    injectiveSet[PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)), LoopRepresentation(X, a, A, G)](
+        fst(e), groupHomSet[Pi1(X, a), A](fundamentalGroup(X, a), G), biInjective(fst(e), snd(e)))
+}
+
+pub def pullMarked[X: Type, Y: Type, A: Type](f: X -> Y, a: X, G: Group(A), M: MarkedTorsors(Y, f(a), A, G))
+    -> MarkedTorsors(X, a, A, G) {
+    (fn x => fst(M)(f(x)), snd(M))
+}
+
+pub def pullRep[X: Type, Y: Type, A: Type](f: X -> Y, a: X, G: Group(A),
+    h: LoopRepresentation(Y, f(a), A, G)) -> LoopRepresentation(X, a, A, G) {
+    composeHom[Pi1(X, a), Pi1(Y, f(a)), A](fundamentalGroup(X, a), fundamentalGroup(Y, f(a)), G,
+        pi1Hom(f, a), h)
+}
+
+// Pulling back a family precomposes its monodromy with the induced
+// homomorphism. Compare on actual loops, then descend to their classes.
+pub opaque monodromyNatural[X: Type, Y: Type, A: Type](f: X -> Y, a: X, G: Group(A),
+    M: MarkedTorsors(Y, f(a), A, G))
+    -> Path(LoopRepresentation(X, a, A, G), monodromy(a, G, pullMarked(f, a, G, M)),
+        pullRep(f, a, G, monodromy(f(a), G, M))) {
+    let h = monodromy(a, G, pullMarked(f, a, G, M))
+    let k = pullRep(f, a, G, monodromy(f(a), G, M))
+    let p = setTruncExt[Path(X, a, a), A](groupSet(G), fst(h), fst(k), fn r => refl)
+    homExt[Pi1(X, a), A](fundamentalGroup(X, a), G, h, k, fn z => path i => p(i, z))
+}

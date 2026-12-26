@@ -1,0 +1,47 @@
+import "../algebra/group.jhp" { Group, mulUnit, unit, unitMul }
+import "../algebra/grouphom.jhp" { GroupHom, homExt }
+import "../algebra/hom.jhp" { precomposeGroupIso }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "connected.jhp" { complexPathConnected }
+import "delooping.jhp" { classifyComplex, kLoopAction }
+import "monodromy.jhp" { LoopRepresentation, MarkedTorsors, diffUnique, liftOrigin, monodromy }
+import "pointed.jhp" { PointedMap, classifyPointed }
+import "presentation.jhp" { ComplexPi1, GroupComplex, complexClass, complexGroup, groupLoop, groupPoint }
+import "presentationcover.jhp" { complexPi1Iso }
+import "torsor.jhp" { K1, kBase }
+
+// The canonical marking at the unit reads a generator as itself.
+pub def regularMarked[A: Type](G: Group(A))
+    -> MarkedTorsors(GroupComplex(A, G), groupPoint(A, G), A, G) {
+    (classifyComplex(G), unit(G))
+}
+
+pub opaque regularLoop[A: Type](G: Group(A), x: A)
+    -> Path(A, fst(monodromy(groupPoint(A, G), G, regularMarked(G)))(complexClass(G, x)), x) {
+    let b = groupPoint(A, G)
+    let v = liftOrigin(G, classifyComplex(G), b, unit(G), b, groupLoop(A, G, x))
+    diffUnique(G, kBase(G), unit(G), v, x,
+        concat(mulUnit(G, x), v, sym(concat(kLoopAction(G, unit(G), x), x, unitMul(G, x)))))
+}
+
+// The two computations of the fundamental group coincide, including
+// their multiplication laws.
+pub opaque regularMonodromy[A: Type](G: Group(A)) -> Path(
+    LoopRepresentation(GroupComplex(A, G), groupPoint(A, G), A, G),
+    monodromy(groupPoint(A, G), G, regularMarked(G)), fst(complexPi1Iso(G))) {
+    let e = complexPi1Iso(G)
+    let h = monodromy(groupPoint(A, G), G, regularMarked(G))
+    homExt[ComplexPi1(G), A](complexGroup(G), G, h, fst(e), fn z =>
+        concat(path i => fst(h)(fst(snd(snd(e)))(z, ~i)), fst(fst(e))(z), regularLoop(G, fst(fst(e))(z))))
+}
+
+pub def classifyPresentation[A: Type, B: Type](G: Group(A), H: Group(B))
+    -> Equiv(PointedMap.{0, 1}(GroupComplex(A, G), groupPoint(A, G), K1(B, H), kBase(H)),
+        GroupHom(A, B, G, H)) {
+    let X = GroupComplex(A, G)
+    let a = groupPoint(A, G)
+    let e = precomposeGroupIso[ComplexPi1(G), A, B](complexGroup(G), G, H, complexPi1Iso(G))
+    composeEquiv[PointedMap.{0, 1}(X, a, K1(B, H), kBase(H)), LoopRepresentation(X, a, B, H), GroupHom(A, B, G, H)](
+        classifyPointed(a, H, complexPathConnected(G)), reverseEquiv(e))
+}

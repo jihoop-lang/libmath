@@ -1,0 +1,149 @@
+import "../algebra/group.jhp" { Group, groupSet, mul }
+import "../algebra/grouphom.jhp" { homExt }
+import "../foundations/cubical.jhp" { concat, equiv, fromPathP, sym, toPathP, ua, uaBeta }
+import "../foundations/equivalence.jhp" { BiInv, reflectBiInv, reverseEquiv }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/settrunc.jhp" { setTruncExt }
+import "../foundations/truncation.jhp" { truncRec }
+import "coordinates.jhp" {
+    TorsorCoordinates, TransitionLaws, chartOrigin, coordinateTorsor, coordsExt, evaluateChart, shiftCoords
+}
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass }
+import "loopgroup.jhp" { concatRefl }
+import "monodromy.jhp" {
+    BasedConnected, LoopRepresentation, MarkedTorsors, compareLifts, composeActions, diffAct, diffUnique,
+    liftOrigin, monodromy, pathTransition, torsorDiff, torsorFiber, transitionCompose, transitionSelf
+}
+import "torsor.jhp" { K1, orbitEquiv, torsorAct, torsorPath, torsorSet }
+
+// For h : pi1(X,a) -> G, use every path from a to x as a chart at x.
+// Its changes of coordinates are the values of h on the return loops.
+def changes[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G), x: X)
+    -> TransitionLaws(G, pathTransition(a, G, h, x)) {
+    (transitionSelf(a, G, h, x), transitionCompose(a, G, h, x))
+}
+
+pub def familyFromRep[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G), x: X) -> K1(A, G) {
+    coordinateTorsor(G, pathTransition(a, G, h, x), changes(a, G, h, x), c(x))
+}
+
+def origin[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G), x: X)
+    -> Path(X, a, x) -> TorsorCoordinates(G, pathTransition(a, G, h, x)) {
+    chartOrigin(G, pathTransition(a, G, h, x), changes(a, G, h, x))
+}
+
+pub def markedFromRep[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G)) -> MarkedTorsors(X, a, A, G) {
+    (familyFromRep(a, G, c, h), origin(a, G, h, a, refl))
+}
+
+// The path p itself is a continuous choice of chart along its prefixes.
+opaque liftInFamily[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G), x: X, p: Path(X, a, x))
+    -> Path(TorsorCoordinates(G, pathTransition(a, G, h, x)),
+        liftOrigin(G, familyFromRep(a, G, c, h), a, origin(a, G, h, a, refl), x, p), origin(a, G, h, x, p)) {
+    fromPathP(path i => TorsorCoordinates(G, pathTransition(a, G, h, p(i))),
+        origin(a, G, h, a, refl), origin(a, G, h, x, p),
+        path i => origin(a, G, h, p(i), path j => p(i & j)))
+}
+
+opaque onLoop[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G), p: Path(X, a, a))
+    -> Path(A, fst(monodromy(a, G, markedFromRep(a, G, c, h)))(loopClass(X, a, p)), fst(h)(loopClass(X, a, p))) {
+    let F = familyFromRep(a, G, c, h)
+    let o = origin(a, G, h, a)
+    let t = pathTransition(a, G, h, a)
+    let g = fst(h)(loopClass(X, a, p))
+    let u = liftOrigin(G, F, a, o(refl), a, p)
+    let v = shiftCoords(G, t, g, o(refl))
+    let e = coordsExt(G, t, v, o(p), fn q =>
+        concat(path i => mul(G, fst(h)(loopClass(X, a, concatRefl(p, ~i))), t(refl, q)),
+            t(p, q), sym(transitionCompose(a, G, h, a, p, refl, q))))
+    diffUnique(G, F(a), o(refl), u, g, concat(e, u, sym(liftInFamily(a, G, c, h, a, p))))
+}
+
+pub opaque monodromyFamily[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G))
+    -> Path(LoopRepresentation(X, a, A, G), monodromy(a, G, markedFromRep(a, G, c, h)), h) {
+    let m = monodromy(a, G, markedFromRep(a, G, c, h))
+    let e = setTruncExt[Path(X, a, a), A](groupSet(G), fst(m), fst(h), onLoop(a, G, c, h))
+    homExt[Pi1(X, a), A](fundamentalGroup(X, a), G, m, h, fn x => path i => e(i, x))
+}
+
+// For a marked family M, a point v has coordinate g along p exactly
+// when g takes the lift of the mark along p to v.
+def coordinatesOf[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G),
+    x: X, v: torsorFiber(G, fst(M), x))
+    -> TorsorCoordinates(G, pathTransition(a, G, monodromy(a, G, M), x)) {
+    let T = fst(M)(x)
+    let u = liftOrigin(G, fst(M), a, snd(M), x)
+    let d = fn (p: Path(X, a, x)) => torsorDiff(G, T, u(p), v)
+    let t = pathTransition(a, G, monodromy(a, G, M), x);
+    (d, fn p => fn q => diffUnique(G, T, u(q), v, mul(G, d(p), t(p, q)),
+        composeActions(G, T, u(q), u(p), v, d(p), t(p, q), diffAct(G, T, u(p), v),
+            compareLifts(a, G, M, x, p, q))))
+}
+
+opaque coordinatesAct[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G),
+    x: X, g: A, v: torsorFiber(G, fst(M), x))
+    -> Path(TorsorCoordinates(G, pathTransition(a, G, monodromy(a, G, M), x)),
+        coordinatesOf(a, G, M, x, torsorAct(G, fst(M)(x), g, v)),
+        shiftCoords(G, pathTransition(a, G, monodromy(a, G, M), x), g, coordinatesOf(a, G, M, x, v))) {
+    let T = fst(M)(x)
+    let t = pathTransition(a, G, monodromy(a, G, M), x)
+    let u = liftOrigin(G, fst(M), a, snd(M), x)
+    let w = torsorAct(G, T, g, v)
+    let f = coordinatesOf(a, G, M, x)
+    coordsExt(G, t, f(w), shiftCoords(G, t, g, f(v)), fn p =>
+        diffUnique(G, T, u(p), w, mul(G, g, fst(f(v))(p)),
+            composeActions(G, T, u(p), v, w, g, fst(f(v))(p), refl, diffAct(G, T, u(p), v))))
+}
+
+// In a single chart the map is the inverse of the orbit equivalence.
+// Being invertible is a proposition, so mere existence of a path is enough.
+opaque coordinatesInvertible[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    M: MarkedTorsors(X, a, A, G), x: X)
+    -> BiInv(torsorFiber(G, fst(M), x), TorsorCoordinates(G, pathTransition(a, G, monodromy(a, G, M), x)),
+        coordinatesOf(a, G, M, x)) {
+    let T = fst(M)(x)
+    let U = torsorSet(G, T)
+    let h = monodromy(a, G, M)
+    let t = pathTransition(a, G, h, x)
+    let V = TorsorCoordinates(G, t)
+    let f = coordinatesOf(a, G, M, x)
+    truncRec[Path(X, a, x), BiInv(U, V, f)](fn p =>
+        reflectBiInv[U, V, A](f, evaluateChart(G, t, changes(a, G, h, x), p),
+            snd(reverseEquiv(orbitEquiv(G, T, liftOrigin(G, fst(M), a, snd(M), x, p))))),
+        isBiInvProp[U, V](f), c(x))
+}
+
+opaque coordinatesMark[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G))
+    -> Path(TorsorCoordinates(G, pathTransition(a, G, monodromy(a, G, M), a)),
+        coordinatesOf(a, G, M, a, snd(M)), origin(a, G, monodromy(a, G, M), a, refl)) {
+    let T = fst(M)(a)
+    let v = snd(M)
+    let h = monodromy(a, G, M)
+    let t = pathTransition(a, G, h, a)
+    coordsExt(G, t, coordinatesOf(a, G, M, a, v), origin(a, G, h, a, refl), fn q =>
+        diffUnique(G, T, liftOrigin(G, fst(M), a, v, a, q), v, t(refl, q),
+            concat(compareLifts(a, G, M, a, refl, q), v, path i => transp(refl(torsorSet(G, T)), i, v))))
+}
+
+pub opaque familyMonodromy[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a),
+    M: MarkedTorsors(X, a, A, G))
+    -> Path(MarkedTorsors(X, a, A, G), markedFromRep(a, G, c, monodromy(a, G, M)), M) {
+    let N = markedFromRep(a, G, c, monodromy(a, G, M))
+    let e: (x: X) -> Equiv(torsorFiber(G, fst(M), x), torsorFiber(G, fst(N), x)) =
+        fn x => (coordinatesOf(a, G, M, x), coordinatesInvertible(a, G, c, M, x))
+    let f = fn (x: X) => torsorPath(G, fst(M)(x), fst(N)(x), e(x), coordinatesAct(a, G, M, x))
+    let v = toPathP(ua(e(a)), snd(M), snd(N),
+        concat(uaBeta(e(a), snd(M)), snd(N), coordinatesMark(a, G, M)))
+    path i => (fn x => f(x, ~i), v(~i))
+}
+
+pub def monodromyEquiv[X: Type, A: Type](a: X, G: Group(A), c: BasedConnected(X, a))
+    -> Equiv(MarkedTorsors(X, a, A, G), LoopRepresentation(X, a, A, G)) {
+    equiv[MarkedTorsors(X, a, A, G), LoopRepresentation(X, a, A, G)](monodromy(a, G),
+        markedFromRep(a, G, c), familyMonodromy(a, G, c), monodromyFamily(a, G, c))
+}

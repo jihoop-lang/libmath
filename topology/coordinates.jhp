@@ -1,0 +1,78 @@
+import "../algebra/group.jhp" { Group, groupSet, mul, mulAssoc, mulUnit, rightTranslation, unit, unitMul }
+import "../foundations/cubical.jhp" { concat, equiv, sym }
+import "../foundations/equivalence.jhp" { BiInv, reflectBiInv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/sets.jhp" { IsSet, arrowSet, subtypePath, subtypeSet }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "torsor.jhp" { K1, TorsorLaws, makeTorsor }
+
+// A point is described in every chart p. To change from p to q,
+// multiply on the right by t(p,q). This leaves a left action by G.
+pub def CoordinateLaw[P: Type, A: Type](G: Group(A), t: P -> P -> A, f: P -> A) -> Type {
+    (p: P) -> (q: P) -> Path(A, f(q), mul(G, f(p), t(p, q)))
+}
+
+pub def TorsorCoordinates[P: Type, A: Type](G: Group(A), t: P -> P -> A) -> Type {
+    Sigma(f: P -> A, CoordinateLaw(G, t, f))
+}
+
+opaque lawProp[P: Type, A: Type](G: Group(A), t: P -> P -> A, f: P -> A) -> IsProp(CoordinateLaw(G, t, f)) {
+    fn h => fn k => path i => fn p => fn q => groupSet(G, f(q), mul(G, f(p), t(p, q)), h(p, q), k(p, q), i)
+}
+
+opaque coordsSet[P: Type, A: Type](G: Group(A), t: P -> P -> A) -> IsSet(TorsorCoordinates(G, t)) {
+    subtypeSet[P -> A](CoordinateLaw(G, t), lawProp(G, t), arrowSet[P, A](groupSet(G)))
+}
+
+pub opaque coordsExt[P: Type, A: Type](G: Group(A), t: P -> P -> A, f: TorsorCoordinates(G, t), g: TorsorCoordinates(G, t),
+    h: (p: P) -> Path(A, fst(f)(p), fst(g)(p))) -> Path(TorsorCoordinates(G, t), f, g) {
+    subtypePath[P -> A](CoordinateLaw(G, t), lawProp(G, t), f, g, path i => fn p => h(p, i))
+}
+
+pub def shiftCoords[P: Type, A: Type](G: Group(A), t: P -> P -> A, g: A, f: TorsorCoordinates(G, t))
+    -> TorsorCoordinates(G, t) {
+    (fn p => mul(G, g, fst(f)(p)), fn p => fn q => concat(path i => mul(G, g, snd(f)(p, q, i)),
+        mul(G, mul(G, g, fst(f)(p)), t(p, q)), sym(mulAssoc(G, g, fst(f)(p), t(p, q)))))
+}
+
+pub def TransitionLaws[P: Type, A: Type](G: Group(A), t: P -> P -> A) -> Type {
+    Sigma(id: (p: P) -> Path(A, t(p, p), unit(G)),
+        (p: P) -> (q: P) -> (r: P) -> Path(A, t(p, r), mul(G, t(p, q), t(q, r))))
+}
+
+pub def chartOrigin[P: Type, A: Type](G: Group(A), t: P -> P -> A, h: TransitionLaws(G, t), p: P)
+    -> TorsorCoordinates(G, t) {
+    (t(p), snd(h)(p))
+}
+
+// Once a chart p is chosen, evaluation there recovers the whole point.
+pub def evaluateChart[P: Type, A: Type](G: Group(A), t: P -> P -> A, h: TransitionLaws(G, t), p: P)
+    -> Equiv(TorsorCoordinates(G, t), A) {
+    let read = fn (f: TorsorCoordinates(G, t)) => fst(f)(p)
+    let write = fn (g: A) => shiftCoords(G, t, g, chartOrigin(G, t, h, p))
+    equiv[TorsorCoordinates(G, t), A](read, write,
+        fn f => coordsExt(G, t, write(read(f)), f, fn q => sym(snd(f)(p, q))),
+        fn g => concat(path i => mul(G, g, fst(h)(p, i)), g, mulUnit(G, g)))
+}
+
+opaque coordinateLaws[P: Type, A: Type](G: Group(A), t: P -> P -> A, h: TransitionLaws(G, t), c: Trunc(P))
+    -> TorsorLaws(G, TorsorCoordinates(G, t), shiftCoords(G, t)) {
+    let D = TorsorCoordinates(G, t)
+    let act = shiftCoords(G, t)
+    let orbit = fn (f: D) => fn (a: A) => act(a, f);
+    (truncRec[P, Trunc(D)](fn p => inc(D, chartOrigin(G, t, h, p)), truncIsProp(D), c),
+        (fn f => coordsExt(G, t, act(unit(G), f), f, fn p => unitMul(G, fst(f)(p))),
+        (fn a => fn b => fn f => coordsExt(G, t, act(mul(G, a, b), f), act(a, act(b, f)),
+            fn p => mulAssoc(G, a, b, fst(f)(p))),
+         fn f => truncRec[P, BiInv(A, D, orbit(f))](fn p =>
+            reflectBiInv[A, D, A](orbit(f), evaluateChart(G, t, h, p), snd(rightTranslation(G, fst(f)(p)))),
+            isBiInvProp[A, D](orbit(f)), c))))
+}
+
+// Only mere existence of a chart is used. Neither the carrier nor its
+// action depends on a choice of p.
+pub def coordinateTorsor[P: Type, A: Type](G: Group(A), t: P -> P -> A, h: TransitionLaws(G, t), c: Trunc(P))
+    -> K1(A, G) {
+    makeTorsor(G, TorsorCoordinates(G, t), coordsSet(G, t), shiftCoords(G, t), coordinateLaws(G, t, h, c))
+}

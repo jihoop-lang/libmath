@@ -36,6 +36,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   of two elements.
 - [The figure eight](eight.md) derives its free fundamental group,
   decides equality of loops and computes the map to the torus.
+- [Monodromy](classifying.md) classifies pointed maps into K(G, 1)
+  by homomorphisms from the fundamental group.
 - [Categories and the Yoneda lemma](yoneda.md) reconstructs a natural
   transformation from its value at the identity and proves that the
   Yoneda embedding is fully faithful.

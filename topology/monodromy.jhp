@@ -1,0 +1,139 @@
+import "../algebra/descent.jhp" { preservesOn }
+import "../algebra/group.jhp" { Group, groupSet, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, homUnit }
+import "../foundations/cubical.jhp" { backTransport, backwards, cancelBack, concat, concatSym, pathInd, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/settrunc.jhp" { inc0Onto, setTruncRec }
+import "../foundations/truncation.jhp" { Trunc }
+import "cover.jhp" { transportAlongConcat }
+import "fundamental.jhp" { Pi1, fundamentalGroup, loopClass }
+import "loopgroup.jhp" { concatAssoc }
+import "torsor.jhp" { K1, orbitEquiv, torsorAct, torsorAssoc, torsorSet }
+
+// The unique group element carrying u to v.
+pub def torsorDiff[A: Type](G: Group(A), T: K1(A, G), u: torsorSet(G, T), v: torsorSet(G, T)) -> A {
+    fst(snd(snd(orbitEquiv(G, T, u))))(v)
+}
+
+pub theorem diffAct[A: Type](G: Group(A), T: K1(A, G), u: torsorSet(G, T), v: torsorSet(G, T))
+    -> Path(torsorSet(G, T), torsorAct(G, T, torsorDiff(G, T, u, v), u), v) {
+    snd(snd(snd(orbitEquiv(G, T, u))))(v)
+}
+
+pub opaque diffUnique[A: Type](G: Group(A), T: K1(A, G), u: torsorSet(G, T), v: torsorSet(G, T),
+    g: A, h: Path(torsorSet(G, T), torsorAct(G, T, g, u), v))
+    -> Path(A, torsorDiff(G, T, u, v), g) {
+    let e = orbitEquiv(G, T, u)
+    biInjective(fst(e), snd(e), torsorDiff(G, T, u, v), g, concat(diffAct(G, T, u, v), fst(e)(g), sym(h)))
+}
+
+pub opaque composeActions[A: Type](G: Group(A), T: K1(A, G),
+    u: torsorSet(G, T), v: torsorSet(G, T), w: torsorSet(G, T), g: A, h: A,
+    p: Path(torsorSet(G, T), torsorAct(G, T, g, v), w), q: Path(torsorSet(G, T), torsorAct(G, T, h, u), v))
+    -> Path(torsorSet(G, T), torsorAct(G, T, mul(G, g, h), u), w) {
+    path i => hcomp(torsorSet(G, T), torsorAct(G, T, g, q(i)), j => {
+        i = i0 => torsorAssoc(G, T, g, h, u, ~j)
+        i = i1 => p(j)
+    })
+}
+
+pub def BasedConnected(X: Type, a: X) -> Type { (x: X) -> Trunc(Path(X, a, x)) }
+
+pub def MarkedTorsors(X: Type, a: X, A: Type, G: Group(A)) -> Type1 {
+    Sigma(F: X -> K1(A, G), torsorSet(G, F(a)))
+}
+
+pub def LoopRepresentation(X: Type, a: X, A: Type, G: Group(A)) -> Type {
+    GroupHom(Pi1(X, a), A, fundamentalGroup(X, a), G)
+}
+
+pub def torsorFiber[X: Type, A: Type](G: Group(A), F: X -> K1(A, G), x: X) -> Type {
+    torsorSet(G, F(x))
+}
+
+pub def liftOrigin[X: Type, A: Type](G: Group(A), F: X -> K1(A, G), x: X, u: torsorFiber(G, F, x),
+    y: X, p: Path(X, x, y)) -> torsorFiber(G, F, y) {
+    transport(path i => torsorFiber(G, F, p(i)), u)
+}
+
+// Parallel transport preserves the left action.
+opaque moveAction[X: Type, A: Type](G: Group(A), F: X -> K1(A, G), x: X,
+    u: torsorFiber(G, F, x), v: torsorFiber(G, F, x), g: A,
+    h: Path(torsorFiber(G, F, x), torsorAct(G, F(x), g, u), v), y: X, p: Path(X, x, y))
+    -> Path(torsorFiber(G, F, y), torsorAct(G, F(y), g, liftOrigin(G, F, x, u, y, p)),
+        liftOrigin(G, F, x, v, y, p)) {
+    let T = torsorFiber(G, F, x)
+    pathInd(X, x, fn z => fn q => Path(torsorFiber(G, F, z),
+        torsorAct(G, F(z), g, liftOrigin(G, F, x, u, z, q)), liftOrigin(G, F, x, v, z, q)),
+        path i => hcomp(T, h(i), j => {
+            i = i0 => torsorAct(G, F(x), g, transp(refl(T), ~j, u))
+            i = i1 => transp(refl(T), ~j, v)
+        }), y, p)
+}
+
+pub def readMonodromy[X: Type, A: Type](G: Group(A), F: X -> K1(A, G), a: X,
+    u: torsorFiber(G, F, a), p: Path(X, a, a)) -> A {
+    torsorDiff(G, F(a), u, liftOrigin(G, F, a, u, a, p))
+}
+
+opaque readMul[X: Type, A: Type](G: Group(A), F: X -> K1(A, G), a: X,
+    u: torsorFiber(G, F, a), p: Path(X, a, a), q: Path(X, a, a))
+    -> Path(A, readMonodromy(G, F, a, u, concat(p, a, q)),
+        mul(G, readMonodromy(G, F, a, u, p), readMonodromy(G, F, a, u, q))) {
+    let t = liftOrigin(G, F, a, u, a)
+    let read = readMonodromy(G, F, a, u)
+    let w = t(concat(p, a, q))
+    let along = moveAction(G, F, a, u, t(p), read(p), diffAct(G, F(a), u, t(p)), a, q)
+    let step = concat(along, w, sym(transportAlongConcat[X, a, a](torsorFiber(G, F), u, p, a, q)))
+    diffUnique(G, F(a), u, w, mul(G, read(p), read(q)),
+        composeActions(G, F(a), u, t(q), w, read(p), read(q), step, diffAct(G, F(a), u, t(q))))
+}
+
+pub def monodromy[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G))
+    -> LoopRepresentation(X, a, A, G) {
+    let L = Path(X, a, a)
+    let read = setTruncRec[L, A](readMonodromy(G, fst(M), a, snd(M)), groupSet(G));
+    (read, preservesOn[L, Pi1(X, a), A](loopClass(X, a), inc0Onto(L), fundamentalGroup(X, a),
+        G, read, readMul(G, fst(M), a, snd(M))))
+}
+
+// Compare two paths to the same endpoint by walking out along p and
+// back along q. These are transition functions for a representation.
+pub def pathTransition[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G),
+    x: X, p: Path(X, a, x), q: Path(X, a, x)) -> A {
+    fst(h)(loopClass(X, a, concat(p, a, sym(q))))
+}
+
+pub opaque transitionSelf[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G),
+    x: X, p: Path(X, a, x)) -> Path(A, pathTransition(a, G, h, x, p, p), unit(G)) {
+    concat(path i => fst(h)(loopClass(X, a, concatSym(p, i))), unit(G),
+        homUnit[Pi1(X, a), A](fundamentalGroup(X, a), G, h))
+}
+
+pub opaque transitionCompose[X: Type, A: Type](a: X, G: Group(A), h: LoopRepresentation(X, a, A, G),
+    x: X, p: Path(X, a, x), q: Path(X, a, x), r: Path(X, a, x))
+    -> Path(A, pathTransition(a, G, h, x, p, r),
+        mul(G, pathTransition(a, G, h, x, p, q), pathTransition(a, G, h, x, q, r))) {
+    let c = loopClass(X, a)
+    let pq = concat(p, a, sym(q))
+    let qr = concat(q, a, sym(r))
+    let e = concat(path i => concat(cancelBack(p, a, q, ~i), a, sym(r)),
+        concat(pq, a, qr), concatAssoc(pq, x, q, a, sym(r)))
+    concat(path i => fst(h)(c(e(i))), mul(G, fst(h)(c(pq)), fst(h)(c(qr))), snd(h)(c(pq), c(qr)))
+}
+
+pub opaque compareLifts[X: Type, A: Type](a: X, G: Group(A), M: MarkedTorsors(X, a, A, G),
+    x: X, p: Path(X, a, x), q: Path(X, a, x))
+    -> Path(torsorFiber(G, fst(M), x), torsorAct(G, fst(M)(x),
+        pathTransition(a, G, monodromy(a, G, M), x, p, q), liftOrigin(G, fst(M), a, snd(M), x, q)),
+        liftOrigin(G, fst(M), a, snd(M), x, p)) {
+    let F = fst(M)
+    let u = snd(M)
+    let t = liftOrigin(G, F, a, u, x)
+    let g = pathTransition(a, G, monodromy(a, G, M), x, p, q)
+    let line = path i => torsorFiber(G, F, q(i))
+    let v = backwards(line, t(p))
+    let e = concat(diffAct(G, F(a), u, liftOrigin(G, F, a, u, a, concat(p, a, sym(q)))), v,
+        transportAlongConcat[X, a, x](torsorFiber(G, F), u, p, a, sym(q)))
+    concat(moveAction(G, F, a, u, v, g, e, x, q), t(p), backTransport(line, t(p)))
+}

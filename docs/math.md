@@ -89,7 +89,8 @@ ring homomorphisms, modules, split square-zero extensions, ideals,
 quotient rings and localization. The geometry collection
 `@libmath/geometry.jhp` re-exports these names. Use `@libmath/topology.jhp` for fundamental groups
 and their computations. Use `@libmath/classifying.jhp` for
-[presentation complexes and group torsors](algebra.md#the-classifying-space-of-a-group).
+[presentation complexes and group torsors](algebra.md#the-classifying-space-of-a-group)
+and [classification by monodromy](classifying.md).
 The collections `@libmath/hit.jhp`,
 `@libmath/families.jhp` and `@libmath/inductive.jhp` group examples
 by the type of inductive definition they use.

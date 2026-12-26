@@ -1,0 +1,91 @@
+# Classifying pointed maps by monodromy
+
+Fix a small group G and a connected pointed type (X, a). A pointed map
+from X to [K(G, 1)](algebra.md#the-classifying-space-of-a-group) amounts
+to a family of G-torsors on X with one chosen element in the fiber at a.
+The [classification theorem](../topology/pointed.jhp) identifies this
+entire space with the set of homomorphisms π₁(X, a) → G. The theorem
+also applies to nonabelian groups.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+theorem classify(X: Type, a: X, c: BasedConnected(X, a), A: Type, G: Group(A))
+    -> Equiv(PointedMap.{0, 1}(X, a, K1(A, G), kBase(G)),
+        GroupHom(Pi1(X, a), A, fundamentalGroup(X, a), G)) {
+    classifyPointed(a, G, c)
+}
+
+theorem torusMaps(A: Type, G: Group(A))
+    -> IsSet(PointedMap.{0, 1}(Torus, origin, K1(A, G), kBase(G))) {
+    pointedMapsSet(origin, G, torusConnected)
+}
+```
+
+`BasedConnected(X, a)` asks for `Trunc(Path(X, a, x))` at each x. Thus
+we need no simultaneous choice of paths from a. The [connectedness
+lemmas](../topology/connected.jhp) convert this hypothesis to and from
+contractibility of `SetTrunc(X)`. The circle, sphere, torus, figure eight
+and presentation complex all have proofs in that module.
+
+## Read a loop
+
+Let u be the chosen element at a. Transport u around a loop p and find
+the unique g carrying u to the result under the left action. That g is
+the [monodromy](../topology/monodromy.jhp) of p. Transport commutes with
+the action, so traversing p and then q gives the product in the same
+order. Since G is a set, this calculation descends to loop classes.
+`monodromyNatural` proves that pulling back the family along f
+precomposes the homomorphism with π₁(f).
+
+## Reconstruct a family
+
+Starting with a homomorphism h, use a path p from a to x as a coordinate
+chart at x. The change from p to q is given by
+
+```text
+t(p, q) = h([p · q⁻¹])
+f(q)    = f(p) · t(p, q)
+```
+
+An element of the fiber is a [compatible assignment](../topology/coordinates.jhp)
+f to all these charts. Left multiplication acts on assignments because
+changes of coordinates multiply on the right. The group laws give
+t(p, p) = 1 and t(p, r) = t(p, q) · t(q, r). Evaluation at any chart
+is an equivalence with G. Mere existence of a chart suffices to prove
+that this makes the fiber a torsor.
+
+[markedFromRep](../topology/representation.jhp) marks the assignment
+given by the constant path at a. Prefixes of a loop provide a lift of
+this mark. Reading its endpoint recovers h. Conversely, for a given
+family, the coordinate of v in chart p is the unique group element
+taking the lifted mark along p to v. These coordinates give an
+equivariant equivalence in each fiber, preserving the mark. The inverse
+laws compare the full marked families and the full homomorphisms.
+
+## Check the order in a free group
+
+In the [presentation complex](algebra.md#realizing-a-group-as-a-fundamental-group),
+the canonical marking sends each generator to itself. The following
+calculation checks the traversal order and the inverse on the return path.
+
+```jihoop check
+import "@libmath/classifying.jhp" *
+
+def b : GroupComplex(Word, freeGroup) { groupPoint(Word, freeGroup) }
+def read : ComplexPi1(freeGroup) -> Word {
+    fst(monodromy(b, freeGroup, regularMarked(freeGroup)))
+}
+
+theorem word : Path(Word, read(complexClass(freeGroup, mulWord(generatorA, generatorB))),
+    mulWord(generatorA, generatorB)) { refl }
+
+theorem changeChart : Path(Word, pathTransition(b, freeGroup, fst(complexPi1Iso(freeGroup)),
+    b, refl, groupLoop(Word, freeGroup, generatorA)), inverseWord(generatorA)) { refl }
+```
+
+[regularMonodromy](../topology/classifier.jhp) proves agreement with the
+regular cover for every group. More generally, `classifyPresentation`
+identifies pointed maps from the presentation complex of G into K(H, 1)
+with homomorphisms G → H. See the [public client](../tests/monodromy.jhp)
+for both inverse laws and naturality.
