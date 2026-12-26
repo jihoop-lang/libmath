@@ -130,6 +130,12 @@ jbuild test replay replay-errors
 
 The [replay tests](../tests/replay.jtest) check natural number induction,
 lists, vectors, path laws, truncation, the circle, the torus and the sphere.
+For [typed syntax](../data/context.jhp), the reader reconstructs the
+interpretations of contexts, types and terms in one induction. Removing
+the argument from the extended environment breaks the codomain in the
+beta law. In [World](../topology/world.jhp), a path over the loop
+exchanges two states. Fixing the far endpoint to the original state
+breaks the boundary of the interpretation.
 The [mapping client](../tests/map_induction.jhp) proves both composition laws
 using `induction xs` and `simp`. It also maps a vector along a path between
 lengths. Reversing the index path puts the vector in the wrong starting
