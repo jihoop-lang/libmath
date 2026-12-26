@@ -292,3 +292,44 @@ theorem flipAfterWrite(next: Bool, old: Bool)
 `jihoop run examples/state.jhp`와 `jihoop run examples/state.jhp -- on`을
 실행해 보세요. 두 경우 모두 뒤집은 직후에는 전등이 꺼집니다. 마지막 행은
 `exchange`를 두 번 실행해서 처음 상태로 되돌립니다.
+
+## 수반은 어떤 의미에서 유일한가요?
+
+`G`와 `J`가 모두 `F`의 오른쪽 수반이라고 합시다. `G`의 여단위
+$\varepsilon^G_y : FGy \to y$를 `J`와의 수반으로 전치하면
+$\alpha_y : Gy \to Jy$를 얻습니다. 이 사상은
+$\varepsilon^J_y \circ F(\alpha_y) = \varepsilon^G_y$를 만족하는
+유일한 사상입니다. 이 성분들은 [자연동형](../../category/rightadjoint.jhp)을
+이룹니다. 두 수반의 역할을 바꾸면 역동형을 얻습니다.
+
+`C`가 [유니밸런트 범주](univalence.md#유니밸런트-범주)이면 이 자연동형은
+쌍 $(G, F \dashv G)$의 타입에서 경로를 만듭니다. 앞의 식으로 여단위 사이의
+종속 경로를 얻고, $\alpha_{Fx} \circ \eta^G_x = \eta^J_x$로 단위 사이의
+종속 경로를 얻습니다. [rightAdjointProp](../../category/univalentadjunctions.jhp)은
+두 경로를 사용해 쌍이 같음을 증명합니다. [사상의 방향을 뒤집으면](../../category/oppositeadjunction.jhp)
+왼쪽 수반에 대한 쌍대 명제도 얻습니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/proposition.jhp" { IsProp }
+
+theorem oneRight[A: Type, B: Type](C: Category(A), D: Category(B), U: IsUnivalent(C),
+    F: Functor[A, B](C, D)) -> IsProp(RightAdjoint[A, B](C, D, F)) {
+    rightAdjointProp[A, B](C, D, U, F)
+}
+
+theorem oneLeft[A: Type, B: Type](C: Category(A), D: Category(B), V: IsUnivalent(D),
+    G: Functor[B, A](D, C)) -> IsProp(LeftAdjoint[A, B](C, D, G)) {
+    leftAdjointProp[A, B](C, D, V, G)
+}
+```
+
+두 함자를 모두 고정하면 어떻게 될까요? `Bool × -`와 `Bool → -`를 봅시다.
+[입력을 뒤집는 예](../../tests/adjoint_swap.jhp)에서는 단위를
+$x \mapsto (w \mapsto (\neg w, x))$로, 여단위를
+$(w,h) \mapsto h(\neg w)$로 바꿉니다. 각 삼각형에서 입력을 두 번
+뒤집으므로 삼각 항등식이 성립합니다. 두 단위는 `false`에서 값이 다르므로
+서로 다른 수반 구조를 얻습니다. 오른쪽 수반이 변할 수 있으면 두 쌍을 잇는
+경로를 첫 번째 성분에 사영해 지수 함자의 루프를 얻습니다. 이 루프를 `Bool`에서
+평가한 경로를 따라 `h`를 운반하면 `fn w => h(!w)`가 됩니다. 항등 함수를
+운반한 뒤 `false`에 적용하면 이 루프가 상수 경로와 다름을 알 수 있습니다.

@@ -1,0 +1,103 @@
+import "../foundations/proposition.jhp" { IsProp }
+import "adjunction.jhp" { Adjunction }
+import "adjunctionpath.jhp" { adjunctionPath }
+import "category.jhp" { Category, Hom, compose, opCategory }
+import "embedding.jhp" { mapIdToIso }
+import "functor.jhp" { Functor, joinFunctorLaw, mapArrow }
+import "hompath.jhp" { homSourcePath, homTargetPath }
+import "naturalisomorphism.jhp" { naturalIsoAt }
+import "opposite.jhp" { oppositeFunctor }
+import "oppositeadjunction.jhp" { oppositeAdjunction }
+import "rightadjoint.jhp" { rightAdjointCounit, rightAdjointIso, rightAdjointMap, rightAdjointUnit }
+import "univalent.jhp" { IsUnivalent, idToIso, isoToPathBeta, oppositeUnivalent }
+import "univalentfunctors.jhp" { naturalIsoPath }
+
+// The varying functor is part of the type. The adjunction data on a
+// fixed pair of functors need not form a proposition.
+pub def RightAdjoint.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D))
+    -> Type.{max(a, u, b, v)} {
+    Sigma(G: Functor.{b, v, a, u}[B, A](D, C), Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+}
+
+pub def LeftAdjoint.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(a, u, b, v)} {
+    Sigma(F: Functor.{a, u, b, v}[A, B](C, D), Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+}
+
+// The path of functors induced by the comparison isomorphism also
+// identifies the units and counits, including their laws.
+pub def rightAdjointPath.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), U: IsUnivalent(C))
+    -> Path(RightAdjoint.{a, u, b, v}[A, B](C, D, F), (G, s), (J, t)) {
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let d = rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, t)
+    let p = naturalIsoPath.{b, v, a, u}[B, A](D, C, U, G, J, d)
+    let component = naturalIsoAt.{b, v, a, u}[B, A](D, C, G, J, d)
+    let beta = fn (y: B) => isoToPathBeta(C, U, fst(G)(y), fst(J)(y), component(y))
+    let a1 = fn (x: A) => {
+        let y = fst(F)(x)
+        let q = path i => fst(p(i))(y)
+        let e = fst(fst(s))(x)
+        let f = fst(fst(t))(x)
+        let k = path i => compose(C, x, fst(G)(y), fst(J)(y), e, fst(beta(y, i)))
+        homTargetPath(C, x, fst(G)(y), fst(J)(y), q, e, f,
+            joinFunctorLaw(k, f, rightAdjointUnit.{a, u, b, v}[A, B](C, D, F, G, J, s, t, x)))
+    }
+    let b1 = fn (y: B) => {
+        let x = fst(G)(y)
+        let z = fst(J)(y)
+        let q = path i => fst(p(i))(y)
+        let e = fst(fst(snd(s)))(y)
+        let f = fst(fst(snd(t)))(y)
+        let k = mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, z, q)
+        let h = joinFunctorLaw(path i => fst(k(~i)), m(x, z, fst(component(y))),
+            path i => m(x, z, fst(beta(y, i))))
+        let r = path i => compose(D, fst(F)(x), fst(F)(z), y, h(i), f)
+        homSourcePath(D, fst(F)(x), fst(F)(z), y, path i => fst(F)(q(i)), e, f,
+            joinFunctorLaw(r, e, rightAdjointCounit.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)))
+    }
+    let pathData = adjunctionPath.{a, u, b, v}[A, B](C, D, F, G, F, J, refl, p, s, t, a1, b1)
+    path i => (p(i), pathData(i))
+}
+
+pub def rightAdjointProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), U: IsUnivalent(C),
+    F: Functor.{a, u, b, v}[A, B](C, D)) -> IsProp(RightAdjoint.{a, u, b, v}[A, B](C, D, F)) {
+    fn r => fn l => rightAdjointPath.{a, u, b, v}[A, B](C, D, F, fst(r), fst(l), snd(r), snd(l), U)
+}
+
+// Apply right adjoint uniqueness to G opposite. Taking opposites
+// again restores both functors and the chosen adjunctions.
+pub def leftAdjointProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), U: IsUnivalent(D),
+    G: Functor.{b, v, a, u}[B, A](D, C)) -> IsProp(LeftAdjoint.{a, u, b, v}[A, B](C, D, G)) {
+    let g = oppositeFunctor.{b, v, a, u}[B, A](D, C, G)
+    let dual: LeftAdjoint.{a, u, b, v}[A, B](C, D, G) ->
+        RightAdjoint.{b, v, a, u}[B, A](opCategory(D), opCategory(C), g) = fn l =>
+        (oppositeFunctor.{a, u, b, v}[A, B](C, D, fst(l)), oppositeAdjunction.{a, u, b, v}[A, B](C, D, fst(l), G, snd(l)))
+    let unique = rightAdjointProp.{b, v, a, u}[B, A](opCategory(D), opCategory(C), oppositeUnivalent(D, U), g)
+    fn l => fn r => {
+        let p = unique(dual(l), dual(r))
+        path i => (oppositeFunctor.{a, u, b, v}[A, B](opCategory(C), opCategory(D), fst(p(i))),
+            oppositeAdjunction.{b, v, a, u}[B, A](opCategory(D), opCategory(C), g, fst(p(i)), snd(p(i))))
+    }
+}
+
+// Read the component of the comparison back from the path of objects.
+pub theorem rightAdjointPathBeta.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), U: IsUnivalent(C), y: B) -> {
+    let p = rightAdjointPath.{a, u, b, v}[A, B](C, D, F, G, J, s, t, U)
+    Path(Hom(C, fst(G)(y), fst(J)(y)),
+        fst(idToIso(C, fst(G)(y), fst(J)(y), path i => fst(fst(p(i)))(y))),
+        rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y))
+} {
+    let d = rightAdjointIso.{a, u, b, v}[A, B](C, D, F, G, J, s, t)
+    let c = naturalIsoAt.{b, v, a, u}[B, A](D, C, G, J, d, y)
+    path i => fst(isoToPathBeta(C, U, fst(G)(y), fst(J)(y), c, i))
+}

@@ -1,0 +1,55 @@
+import "@libmath/category.jhp" *
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/proposition.jhp" { IsProp }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def F : Endofunctor(allSets) { productFunctor(bit) }
+def G : Endofunctor(allSets) { exponentialFunctor(bit) }
+def Choices : Type1 { Adjunction.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F, G) }
+def usual : Choices { exponentialAdjunction(bit) }
+def undo(x: Bool) -> Path(Bool, !!x, x) { if x { refl } else { refl } }
+
+// Change the unit and the counit together. Each triangle now flips twice.
+def swapped : Choices {
+    ((fn X => fn x => fn w => (!w, x), fn X => fn Y => fn f => refl),
+        ((fn Y => fn p => snd(p)(!fst(p)), fn X => fn Y => fn f => refl),
+            (fn X => path i => fn p => (undo(fst(p), i), snd(p)),
+             fn Y => path i => fn h => fn w => h(undo(w, i)))))
+}
+
+// A path in the fiber over G would identify false with true.
+theorem fixed : IsProp(Choices) -> Empty {
+    fn same => boolApart(false, path i => fst(fst(fst(same(usual, swapped, i)))(bit, true, false)))
+}
+
+def comparison : NaturalIso.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, G, G) {
+    rightAdjointIso.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F, G, G, usual, swapped)
+}
+
+theorem action(h: Bool -> Bool, b: Bool) -> Path(Bool, fst(fst(comparison))(bit, h, b), h(!b)) { refl }
+
+// The path of pairs instead carries a nontrivial loop of right adjoints.
+def Right : Type1 { RightAdjoint.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F) }
+def move : Path(Right, (G, usual), (G, swapped)) {
+    rightAdjointProp.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, allSetsUnivalent, F,
+        (G, usual), (G, swapped))
+}
+
+def loop : Path(Type, Bool -> Bool, Bool -> Bool) {
+    path i => fst(fst(fst(move(i)))(bit))
+}
+
+theorem motion(h: Bool -> Bool) -> Path(Bool -> Bool, transport(loop, h), fn b => h(!b)) {
+    let d = naturalIsoAt.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, G, G, comparison, bit)
+    setIsoAction(fst(G)(bit), fst(G)(bit), d, h)
+}
+
+theorem moves : Path(Path(Type, Bool -> Bool, Bool -> Bool), loop, refl) -> Empty {
+    let id = fn (b: Bool) => b
+    fn p => boolApart(true, path i => hcomp(Bool, transport(p(i), id)(false), j => {
+        i = i0 => motion(id, j, false)
+        i = i1 => transp(path _ => Bool -> Bool, j, id)(false)
+    }))
+}

@@ -304,3 +304,45 @@ theorem flipAfterWrite(next: Bool, old: Bool)
 Run `jihoop run examples/state.jhp` and `jihoop run examples/state.jhp -- on`.
 Both runs finish the flip with the lamp off. The last row runs `exchange`
 twice, which restores the original state in each run.
+
+## How unique is an adjoint?
+
+Suppose `G` and `J` are both right adjoint to `F`. Transpose the counit
+$\varepsilon^G_y : FGy \to y$ using the adjunction with `J`. This gives
+a map $\alpha_y : Gy \to Jy$. It is the unique map satisfying
+$\varepsilon^J_y \circ F(\alpha_y) = \varepsilon^G_y$.
+The components form a [natural isomorphism](../category/rightadjoint.jhp).
+Exchanging the two adjunctions gives its inverse.
+
+If `C` is [univalent](univalence.md#univalent-categories), the comparison
+gives a path in the type of pairs $(G, F \dashv G)$. The equation above
+supplies a dependent path of counits. The corresponding equation
+$\alpha_{Fx} \circ \eta^G_x = \eta^J_x$ supplies one for the units.
+[rightAdjointProp](../category/univalentadjunctions.jhp) uses both
+paths to identify the pairs. The dual result for left adjoints follows
+by [reversing arrows](../category/oppositeadjunction.jhp).
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/proposition.jhp" { IsProp }
+
+theorem oneRight[A: Type, B: Type](C: Category(A), D: Category(B), U: IsUnivalent(C),
+    F: Functor[A, B](C, D)) -> IsProp(RightAdjoint[A, B](C, D, F)) {
+    rightAdjointProp[A, B](C, D, U, F)
+}
+
+theorem oneLeft[A: Type, B: Type](C: Category(A), D: Category(B), V: IsUnivalent(D),
+    G: Functor[B, A](D, C)) -> IsProp(LeftAdjoint[A, B](C, D, G)) {
+    leftAdjointProp[A, B](C, D, V, G)
+}
+```
+
+What if both functors stay fixed? Consider `Bool × -` and `Bool → -`.
+The [swap example](../tests/adjoint_swap.jhp) replaces the unit by
+$x \mapsto (w \mapsto (\neg w, x))$ and the counit by
+$(w,h) \mapsto h(\neg w)$. Each triangle negates the input twice.
+The two units disagree at `false`, so the two adjunction structures
+are distinct. When the right adjoint may vary, the path of pairs
+projects to a loop of the exponential functor. Evaluating this loop
+at `Bool` sends `h` to `fn w => h(!w)` by transport. Apply it to the
+identity at `false` to distinguish the loop from reflexivity.

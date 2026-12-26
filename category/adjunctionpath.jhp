@@ -4,7 +4,7 @@ import "../foundations/proposition.jhp" { IsProp, propLine }
 import "adjunction.jhp" { AdjointCounit, AdjointUnit, Adjunction, HomAdjunction, HomNaturality, TriangleLaws }
 import "category.jhp" { Category, Hom, catId, compose, homSet, idThen, thenId }
 import "fromhom.jhp" { homToAdjunction, transposeByUnit }
-import "functor.jhp" { Functor, composeFunctor, idFunctor, mapId, transformationExt }
+import "functor.jhp" { Functor, composeFunctor, idFunctor, mapId, transformationPath }
 import "transpose.jhp" { adjunctionToHom }
 
 // The triangle identities are paths in hom-sets. Their witnesses
@@ -23,6 +23,28 @@ pub opaque triangleLawsProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     })
 }
 
+// Follow both functors and the components of the unit and counit.
+// Naturality and both triangles then extend by propositionality.
+pub def adjunctionPath.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), H: Functor.{a, u, b, v}[A, B](C, D),
+    J: Functor.{b, v, a, u}[B, A](D, C), p: Path(Functor.{a, u, b, v}[A, B](C, D), F, H),
+    q: Path(Functor.{b, v, a, u}[B, A](D, C), G, J), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    t: Adjunction.{a, u, b, v}[A, B](C, D, H, J),
+    h: (x: A) -> PathP(path i => Hom(C, x, fst(q(i))(fst(p(i))(x))), fst(fst(s))(x), fst(fst(t))(x)),
+    k: (y: B) -> PathP(path i => Hom(D, fst(p(i))(fst(q(i))(y)), y), fst(fst(snd(s)))(y), fst(fst(snd(t)))(y)))
+    -> PathP(path i => Adjunction.{a, u, b, v}[A, B](C, D, p(i), q(i)), s, t) {
+    let gf = path i => composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, p(i), q(i))
+    let fg = path i => composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, q(i), p(i))
+    let e = transformationPath.{a, u, a, u}[A, A](C, C, idFunctor(C), gf(i0), idFunctor(C), gf(i1),
+        refl, gf, fst(s), fst(t), h)
+    let d = transformationPath.{b, v, b, v}[B, B](D, D, fg(i0), idFunctor(D), fg(i1), idFunctor(D),
+        fg, refl, fst(snd(s)), fst(snd(t)), k)
+    let laws = propLine(path i => TriangleLaws.{a, u, b, v}[A, B](C, D, p(i), q(i), e(i), d(i)),
+        snd(snd(s)), snd(snd(t)), triangleLawsProp.{a, u, b, v}[A, B](C, D, H, J, fst(t), fst(snd(t))))
+    path i => (e(i), (d(i), laws(i)))
+}
+
 pub opaque adjunctionExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
     G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
@@ -30,13 +52,7 @@ pub opaque adjunctionExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     h: (x: A) -> Path(Hom(C, x, fst(G)(fst(F)(x))), fst(fst(s))(x), fst(fst(t))(x)),
     k: (y: B) -> Path(Hom(D, fst(F)(fst(G)(y)), y), fst(fst(snd(s)))(y), fst(fst(snd(t)))(y)))
     -> Path(Adjunction.{a, u, b, v}[A, B](C, D, F, G), s, t) {
-    let gf = composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G)
-    let fg = composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F)
-    let e = transformationExt.{a, u, a, u}[A, A](C, C, idFunctor(C), gf, fst(s), fst(t), h)
-    let d = transformationExt.{b, v, b, v}[B, B](D, D, fg, idFunctor(D), fst(snd(s)), fst(snd(t)), k)
-    let laws = propLine(path i => TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e(i), d(i)),
-        snd(snd(s)), snd(snd(t)), triangleLawsProp.{a, u, b, v}[A, B](C, D, F, G, fst(t), fst(snd(t))))
-    path i => (e(i), (d(i), laws(i)))
+    adjunctionPath.{a, u, b, v}[A, B](C, D, F, G, F, G, refl, refl, s, t, h, k)
 }
 
 opaque homNaturalityProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](

@@ -1,0 +1,104 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "adjunction.jhp" { Adjunction, transposeAlong, untransposeAlong }
+import "category.jhp" { Category, Hom, catId, compose, thenId }
+import "functor.jhp" { Functor, mapArrow, mapId }
+import "naturalisomorphism.jhp" { NaturalIso, naturalIso }
+import "transpose.jhp" { adjunctionEquiv, transposePost, transposePre }
+
+// For two right adjoints of F, transpose the first counit under the
+// second adjunction. This determines the comparison even before
+// assuming that C is univalent.
+pub def rightAdjointMap.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), y: B)
+    -> Hom(C, fst(G)(y), fst(J)(y)) {
+    transposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(t), fst(G)(y), y, fst(fst(snd(s)))(y))
+}
+
+pub opaque rightAdjointCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), y: B)
+    -> Path(Hom(D, fst(F)(fst(G)(y)), y),
+        untransposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(snd(t)), fst(G)(y), y,
+            rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)), fst(fst(snd(s)))(y)) {
+    let e = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, J, t, fst(G)(y), y)
+    snd(fst(snd(e)))(fst(fst(snd(s)))(y))
+}
+
+// Any component commuting with the two counits equals the comparison.
+pub opaque rightAdjointUnique.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), y: B,
+    k: Hom(C, fst(G)(y), fst(J)(y)),
+    h: Path(Hom(D, fst(F)(fst(G)(y)), y),
+        untransposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(snd(t)), fst(G)(y), y, k), fst(fst(snd(s)))(y)))
+    -> Path(Hom(C, fst(G)(y), fst(J)(y)), k, rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)) {
+    let e = adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, J, t, fst(G)(y), y)
+    concat(sym(snd(snd(snd(e)))(k)), fst(e)(fst(fst(snd(s)))(y)), path i => fst(e)(h(i)))
+}
+
+pub opaque rightAdjointUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), x: A) -> {
+    let y = fst(F)(x)
+    Path(Hom(C, x, fst(J)(y)), compose(C, x, fst(G)(y), fst(J)(y),
+        fst(fst(s))(x), rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)), fst(fst(t))(x))
+} {
+    let y = fst(F)(x)
+    let k = fst(fst(t))(x)
+    let a = transposePre.{a, u, b, v}[A, B](C, D, F, J, fst(t), x, fst(G)(y), y,
+        fst(fst(s))(x), fst(fst(snd(s)))(y))
+    let b = mapId.{b, v, a, u}[B, A](D, C, J, y)
+    let p = path i => hcomp(Hom(C, x, fst(J)(y)),
+        transposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(t), x, y, fst(snd(snd(s)))(x, i)), j => {
+            i = i0 => a(j)
+            i = i1 => compose(C, x, fst(J)(y), fst(J)(y), k, b(j))
+        })
+    concat(p, k, thenId(C, x, fst(J)(y), k))
+}
+
+opaque comparisonInverse.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J), y: B) -> {
+    let gy = fst(G)(y)
+    Path(Hom(C, gy, gy), compose(C, gy, fst(J)(y), gy,
+        rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y),
+        rightAdjointMap.{a, u, b, v}[A, B](C, D, F, J, G, t, s, y)), catId(C, gy))
+} {
+    let gy = fst(G)(y)
+    let a = transposePre.{a, u, b, v}[A, B](C, D, F, G, fst(s), gy, fst(J)(y), y,
+        rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y), fst(fst(snd(t)))(y))
+    let b = rightAdjointCounit.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y)
+    path i => hcomp(Hom(C, gy, gy), transposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(s), gy, y, b(i)), j => {
+        i = i0 => a(j)
+        i = i1 => snd(snd(snd(s)))(y, j)
+    })
+}
+
+// Naturality follows by transposing the counit's naturality square.
+// Exchanging the two adjunctions gives the inverse comparison.
+pub def rightAdjointIso.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), J: Functor.{b, v, a, u}[B, A](D, C),
+    s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), t: Adjunction.{a, u, b, v}[A, B](C, D, F, J))
+    -> NaturalIso.{b, v, a, u}[B, A](D, C, G, J) {
+    let d = fst(snd(s))
+    let g = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    let e = rightAdjointMap.{a, u, b, v}[A, B](C, D, F, G, J, s, t)
+    naturalIso.{b, v, a, u}[B, A](D, C, G, J, (e, fn y => fn z => fn f => {
+        let a = transposePost.{a, u, b, v}[A, B](C, D, F, J, fst(t), fst(G)(y), y, z, fst(d)(y), f)
+        let b = transposePre.{a, u, b, v}[A, B](C, D, F, J, fst(t), fst(G)(y), fst(G)(z), z, g(y, z, f), fst(d)(z))
+        path i => hcomp(Hom(C, fst(G)(y), fst(J)(z)),
+            transposeAlong.{a, u, b, v}[A, B](C, D, F, J, fst(t), fst(G)(y), z, snd(d)(y, z, f, i)), j => {
+                i = i0 => a(j)
+                i = i1 => b(j)
+            })
+    }), fn y => (rightAdjointMap.{a, u, b, v}[A, B](C, D, F, J, G, t, s, y),
+        (comparisonInverse.{a, u, b, v}[A, B](C, D, F, G, J, s, t, y),
+            comparisonInverse.{a, u, b, v}[A, B](C, D, F, J, G, t, s, y))))
+}
