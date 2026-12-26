@@ -217,6 +217,9 @@ To give a map over X from one cover to another, give a function
 between the two sets of labels. For every loop, applying the function
 and then following the loop must agree with following the loop first.
 [Intertwines](../topology/covermaps.jhp) expresses this equation.
+When the source total space is connected, you can also
+[specify just one image](covermaps.md#work-over-another-base)
+and check the loops returning to the chosen source point.
 
 ```jihoop check
 import "@libmath/coverings.jhp" *

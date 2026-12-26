@@ -54,6 +54,8 @@ Here `Mere` records existence alone. For a full path, fix a sheet
 `x` of the source. Along with equality of stabilizers, specify its
 image in the target. The [forward map](../topology/circlecoverpaths.jhp)
 computes that image by transport. Each path space is a set.
+For [arbitrary maps over the circle](covermaps.md), the corresponding
+condition on stabilizers is inclusion.
 
 The same argument applies to other families. Use
 [projectionPathsFrom](../foundations/totalspace.jhp) to lift a path

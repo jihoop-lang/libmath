@@ -1,0 +1,98 @@
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/subgroups.jhp" { subgroupInclusionProp }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat3, sym }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/pointfamily.jhp" { PointedFamilyMap }
+import "../foundations/proposition.jhp" { IsProp, propEquiv }
+import "../foundations/surjection.jhp" { Surjective, surjectiveProp }
+import "../foundations/truncation.jhp" { Trunc, truncIsProp, truncMap2, truncRec }
+import "circle.jhp" { Circle, base }
+import "circleclassification.jhp" { ConnectedCircleCovers }
+import "circlecovermaps.jhp" { CircleCoverMap, CircleInclusion, connectedCoverMaps, markedCircleMaps }
+import "circlestabilizer.jhp" { circleStabilizer }
+import "connected.jhp" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "cyclicfixed.jhp" { turnOrbit }
+import "familyreturns.jhp" { familyMapOnto }
+import "pointedfamilies.jhp" { familyMapExt }
+import "turnmaps.jhp" { pointedTurnValue }
+
+pub def mapByInclusion(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base),
+    h: CircleInclusion(C, D)) -> CircleCoverMap(C, D) {
+    fst(snd(snd(connectedCoverMaps(C, x, D))))((y, h))
+}
+
+pub opaque mapByInclusionAt(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base),
+    h: CircleInclusion(C, D)) -> Path(fst(D)(base), mapByInclusion(C, x, D, y, h, base, x), y) {
+    snd(fst(snd(snd(markedCircleMaps(C, x, D, y))))(h))
+}
+
+pub theorem markedCircleMapUnique(C: ConnectedCircleCovers, x: fst(C)(base),
+    D: ConnectedCircleCovers, y: fst(D)(base)) -> IsProp(PointedFamilyMap[Circle](base, fst(C), x, fst(D), y)) {
+    let A = PointedFamilyMap[Circle](base, fst(C), x, fst(D), y)
+    let e = markedCircleMaps(C, x, D, y)
+    let s = subgroupInclusionProp(integerGroup, circleStabilizer(C), circleStabilizer(D))
+    fn f => fn g => biInjective[A, CircleInclusion(C, D)](fst(e), snd(e), f, g, s(fst(e)(f), fst(e)(g)))
+}
+
+pub theorem mapByInclusionTurns(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base),
+    h: CircleInclusion(C, D), z: Int)
+    -> Path(fst(D)(base), mapByInclusion(C, x, D, y, h, base, turnOrbit(fst(C), x, z)), turnOrbit(fst(D), y, z)) {
+    pointedTurnValue(fst(C), x, fst(D), y, (mapByInclusion(C, x, D, y, h), mapByInclusionAt(C, x, D, y, h)), z)
+}
+
+pub opaque connectedCoverMapExt(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers,
+    f: CircleCoverMap(C, D), g: CircleCoverMap(C, D), h: Path(fst(D)(base), f(base, x), g(base, x)))
+    -> Path(CircleCoverMap(C, D), f, g) {
+    let c = pathsFromComponents[Sigma(t: Circle, fst(C)(t))]((base, x), snd(snd(C)))
+    familyMapExt[Circle](base, fst(C), x, c, fst(D), fst(snd(D)), f, g, h)
+}
+
+pub theorem mapByInclusionId(C: ConnectedCircleCovers, x: fst(C)(base))
+    -> Path(CircleCoverMap(C, C), mapByInclusion(C, x, C, x, fn z => fn p => p), fn t => fn u => u) {
+    let h: CircleInclusion(C, C) = fn z => fn p => p
+    connectedCoverMapExt(C, x, C, mapByInclusion(C, x, C, x, h), fn t => fn u => u, mapByInclusionAt(C, x, C, x, h))
+}
+
+pub theorem mapByInclusionCompose(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base),
+    E: ConnectedCircleCovers, z: fst(E)(base), h: CircleInclusion(C, D), k: CircleInclusion(D, E))
+    -> Path(CircleCoverMap(C, E), fn t => fn v =>
+        mapByInclusion(D, y, E, z, k, t, mapByInclusion(C, x, D, y, h, t, v)),
+        mapByInclusion(C, x, E, z, fn n => fn p => k(n, h(n, p)))) {
+    let f = mapByInclusion(C, x, D, y, h)
+    let g = mapByInclusion(D, y, E, z, k)
+    let l: CircleInclusion(C, E) = fn n => fn p => k(n, h(n, p))
+    let q = mapByInclusion(C, x, E, z, l)
+    connectedCoverMapExt(C, x, E, fn t => fn v => g(t, f(t, v)), q,
+        concat3(path i => g(base, mapByInclusionAt(C, x, D, y, h, i)), z, mapByInclusionAt(D, y, E, z, k),
+            q(base, x), sym(mapByInclusionAt(C, x, E, z, l))))
+}
+
+def sheetsExist(C: ConnectedCircleCovers) -> Trunc(fst(C)(base)) {
+    fiberFromComponent[Circle](base, circleConnected, fst(C), fst(snd(snd(C))))
+}
+
+// Mere existence of a map needs no choice of a sheet in either cover.
+pub theorem connectedCoverMapExists(C: ConnectedCircleCovers, D: ConnectedCircleCovers)
+    -> Equiv(Trunc(CircleCoverMap(C, D)), CircleInclusion(C, D)) {
+    let A = fst(C)(base)
+    let B = fst(D)(base)
+    let M = CircleCoverMap(C, D)
+    let K = CircleInclusion(C, D)
+    let s = subgroupInclusionProp(integerGroup, circleStabilizer(C), circleStabilizer(D))
+    propEquiv[Trunc(M), K](truncIsProp(M), s,
+        truncRec[M, K](fn f => truncRec[A, K](fn x => snd(fst(connectedCoverMaps(C, x, D))(f)), s, sheetsExist(C)), s),
+        fn h => truncMap2[A, B, M](fn x => fn y => mapByInclusion(C, x, D, y, h), sheetsExist(C), sheetsExist(D)))
+}
+
+pub theorem connectedCoverMapOnto(C: ConnectedCircleCovers, D: ConnectedCircleCovers, f: CircleCoverMap(C, D),
+    t: Circle) -> Surjective(fst(C)(t), fst(D)(t), f(t)) {
+    let A = fst(C)(t)
+    let B = fst(D)(t)
+    let T = Sigma(u: Circle, fst(D)(u))
+    truncRec[fst(C)(base), Surjective(A, B, f(t))](fn x => {
+        let y = f(base, x)
+        let c = pathsFromComponents[T]((base, y), snd(snd(D)))
+        familyMapOnto[Circle](base, fst(C), x, fst(D), y, c, f, t)
+    }, surjectiveProp[A, B](f(t)), sheetsExist(C))
+}

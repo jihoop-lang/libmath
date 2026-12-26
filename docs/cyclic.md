@@ -328,6 +328,8 @@ Every map is onto in every fiber. Its value `r` on the zero sheet
 determines the other values by `[z] ↦ r + [z]`. To compose maps with
 offsets `r` and `s`, reduce `r` to the final modulus and add `s`.
 This includes maps out of the universal cover at `m = 0`.
+The [stabilizer criterion](covermaps.md#compare-cyclic-maps)
+gives the same equivalence and recovers the same inverse map.
 
 For nonzero degrees [powerLiftMaps](../topology/cycliclift.jhp) turns
 the lifts above into these cyclic maps and preserves composition. In

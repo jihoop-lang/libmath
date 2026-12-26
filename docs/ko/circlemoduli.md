@@ -55,6 +55,8 @@ theorem invariant(B: Type2, s: IsSet(B)) -> Equiv(Subgroups(integerGroup) -> B, 
 도착 덮개의 어느 시트로 가는지 지정합니다.
 [정방향 사상](../../topology/circlecoverpaths.jhp)은 운반으로 이 시트의
 상을 계산합니다. 각 경로 공간은 집합입니다.
+[원 위의 임의의 사상](covermaps.md)에 대해서는 안정자의 포함관계가
+이에 대응하는 조건입니다.
 
 다른 타입족에도 같은 논법을 쓸 수 있습니다.
 [projectionPathsFrom](../../foundations/totalspace.jhp)은 주어진 출발점에서

@@ -26,6 +26,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   marked connected cover from its return times and computes its deck group.
 - [Connected circle covers without a chosen sheet](circlemoduli.md)
   classifies each component by torsors for the quotient group.
+- [Maps of connected circle covers](covermaps.md) recovers a map
+  from the image of a single sheet and an inclusion of stabilizers.
 - [Periods and excluded middle](circleperiod.md) finds the least
   generator and explains when a period can be assigned to every cover.
 - [Path families and universal covers](deck.md) recovers maps and paths of families

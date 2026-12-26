@@ -328,6 +328,8 @@ theorem impossible : Equiv(CyclicMapTo(intZero, fn t => Circle), TurnFixedPoints
 나머지 값도 `[z] ↦ r + [z]`로 정해집니다. 이동량이 각각 `r`, `s`인
 사상을 합성할 때는 `r`을 마지막 법으로 줄인 뒤 `s`를 더합니다.
 `m = 0`인 보편 덮개에서 출발하는 사상에도 이 공식이 적용됩니다.
+[안정자 판정법](covermaps.md#순환-덮개-사이의-사상과-비교하기)도
+같은 동치를 주며 역방향 사상까지 일치합니다.
 
 두 차수가 모두 0이 아니면 [powerLiftMaps](../../topology/cycliclift.jhp)가
 앞에서 구한 들어 올림을 순환 덮개 사이의 사상으로 바꾸며 합성을 보존합니다.

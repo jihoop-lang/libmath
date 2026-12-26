@@ -228,6 +228,9 @@ that each positive sheet count gives K(ℤ/nℤ, 1).
 The [period tests](circleperiod.md) recover the generator 2 from
 the witness 6, replay the equivalence with excluded middle and
 compute the periods of both conditional covers.
+For [maps of covers](covermaps.md) the reader checks composition
+of marked maps, rules out a map from the trivial circle family to
+the double cover and identifies both cyclic map classifiers.
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved

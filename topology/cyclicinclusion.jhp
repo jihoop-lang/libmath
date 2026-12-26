@@ -1,0 +1,63 @@
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intmod.jhp" { IntMod, intMod }
+import "../algebra/intreduction.jhp" { IntDivides, intDividesProp }
+import "../algebra/intsubgroups.jhp" { multiplesInclusion, multiplesSubgroup }
+import "../algebra/subgroups.jhp" { SubgroupInclusion }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { pathToEquiv }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/product.jhp" { Prod }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/univalence.jhp" { equivExt }
+import "circleclassification.jhp" { ConnectedCircleCovers }
+import "circlecomponents.jhp" { cosetRepresentative, cosetRepresentativeAt }
+import "circlecovermaps.jhp" { CircleInclusion, connectedCoverMaps }
+import "circlemaplaws.jhp" { mapByInclusion }
+import "cyclicmaps.jhp" { CyclicMap, cyclicMap, cyclicMaps, cyclicOffset }
+
+pub def generatedCover(m: Int) -> ConnectedCircleCovers {
+    cosetRepresentative(multiplesSubgroup(m))
+}
+
+// For generated subgroups the direction of divisibility reverses.
+pub opaque cyclicInclusion(m: Int, n: Int)
+    -> Equiv(CircleInclusion(generatedCover(m), generatedCover(n)), IntDivides(n, m)) {
+    let H = multiplesSubgroup(m)
+    let K = multiplesSubgroup(n)
+    let p = cosetRepresentativeAt(H)
+    let q = cosetRepresentativeAt(K)
+    let A = CircleInclusion(generatedCover(m), generatedCover(n))
+    let B = SubgroupInclusion(integerGroup, H, K)
+    composeEquiv[A, B, IntDivides(n, m)](
+        pathToEquiv(path i => SubgroupInclusion(integerGroup, p(i), q(i))), multiplesInclusion(m, K))
+}
+
+pub def cyclicMapsByInclusion(m: Int, n: Int) -> Equiv(CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))) {
+    let C = generatedCover(m)
+    let D = generatedCover(n)
+    let A = CircleInclusion(C, D)
+    let B = IntDivides(n, m)
+    let e = fiberwiseSigma[IntMod(n)](fn r => A, fn r => B, fn r => cyclicInclusion(m, n))
+    composeEquiv[CyclicMap(m, n), Prod(IntMod(n), A), Prod(IntMod(n), B)](
+        connectedCoverMaps(C, intMod(m, intZero), D), e)
+}
+
+pub theorem cyclicOffsetByInclusion(m: Int, n: Int, f: CyclicMap(m, n))
+    -> Path(IntMod(n), fst(fst(cyclicMapsByInclusion(m, n))(f)), cyclicOffset(m, n, f)) { refl }
+
+// The offset agrees by computation. Divisibility is a proposition.
+pub theorem cyclicInclusionComparison(m: Int, n: Int)
+    -> Path(Equiv(CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))), cyclicMapsByInclusion(m, n), cyclicMaps(m, n)) {
+    let e = cyclicMapsByInclusion(m, n)
+    let d = cyclicMaps(m, n)
+    equivExt[CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))](e, d,
+        fn f => subtypePath[IntMod(n)](fn r => IntDivides(n, m), fn r => intDividesProp(n, m),
+            fst(e)(f), fst(d)(f), refl))
+}
+
+pub theorem cyclicBuildByInclusion(m: Int, n: Int, r: IntMod(n), h: IntDivides(n, m))
+    -> Path(CyclicMap(m, n), mapByInclusion(generatedCover(m), intMod(m, intZero), generatedCover(n), r,
+        fst(snd(snd(cyclicInclusion(m, n))))(h)), cyclicMap(m, n, h, r)) {
+    path i => fst(snd(snd(cyclicInclusionComparison(m, n, i))))((r, h))
+}
