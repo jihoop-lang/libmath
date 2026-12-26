@@ -269,8 +269,11 @@ theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O
 ```
 
 [불리언 예제](../../tests/yoneda_paths.jhp)에서 부정은 `Bool`이 표현하는
-전층의 루프를 유도합니다. `presheafIsoAction`에 따라 이 루프를 따라
-단면 $f : X \to \mathsf{Bool}$을 운반하면 $x \mapsto \neg f(x)$를 얻습니다.
+전층의 루프를 유도합니다. 유니밸런스의 역함수만 필요하면 자연동형에
+[presheafIsoPath](../../category/univalentpresheaves.jhp)를 직접 적용합니다.
+이 함수는 `allPresheavesUnivalent`와 `isoToPath`를 함께 사용한 경로와
+똑같이 계산됩니다. `presheafIsoAction`은 이 루프를 따라 단면
+$f : X \to \mathsf{Bool}$을 운반하면 $x \mapsto \neg f(x)$를 얻는다는 정리입니다.
 
 ### 대상에 조건 부과하기
 
@@ -279,7 +282,7 @@ theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O
 함자는 각 사상 타입에서 항등으로 작용하므로 `fullInclusionFullyFaithful`을
 얻습니다. 각 $P(x)$가 명제이면 `subtypePathEquiv`로 대상 사이의 경로에서
 쌍 사이의 경로도 복원할 수 있습니다. 따라서 `fullSubcategoryUnivalent`는
-$C$의 유니밸런스을 이 부분범주로 올립니다.
+$C$의 유니밸런스를 이 부분범주로 올립니다.
 [원소가 있는 집합](../../tests/univalent_categories.jhp) 예제는 경로의
 양 끝에서 서로 다른 원소로 존재를 증명합니다.
 

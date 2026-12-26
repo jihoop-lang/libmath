@@ -270,7 +270,10 @@ theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O
 ```
 
 In [the Boolean example](../tests/yoneda_paths.jhp), negation induces
-a loop of the presheaf represented by `Bool`. Transporting a section
+a loop of the presheaf represented by `Bool`. When only the inverse
+of univalence is needed, call [presheafIsoPath](../category/univalentpresheaves.jhp)
+directly on the natural isomorphism. It computes the same path as
+`isoToPath` with `allPresheavesUnivalent`. Transporting a section
 $f : X \to \mathsf{Bool}$ along the loop gives $x \mapsto \neg f(x)$
 by `presheafIsoAction`.
 
