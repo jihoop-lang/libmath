@@ -1,9 +1,11 @@
 import "../foundations/cubical.jhp" { sym }
 import "../foundations/equivalence.jhp" { BiInv, biInjective }
-import "adjunction.jhp" { AdjointUnit, Adjunction, HomAdjunction, TriangleLaws, transposeAlong }
+import "adjunction.jhp" { AdjointCounit, AdjointUnit, Adjunction, HomAdjunction, TriangleLaws, transposeAlong }
 import "category.jhp" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
 import "fromhom.jhp" { counitFromHom }
-import "functor.jhp" { Functor, FunctorLaws, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "functor.jhp" {
+    CommutingSquares, Functor, FunctorLaws, composeFunctor, idFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId
+}
 import "transpose.jhp" { transposePost, transposePre }
 
 // Fix the object and the proposed universal arrow. Every map x -> G(z)
@@ -158,11 +160,53 @@ pub def adjunctionByUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     (e, (counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H), trianglesByUnit.{a, u, b, v}[A, B](C, D, F, G, e, h)))
 }
 
+// The counit component is fixed by evaluation at the identity.
+// Keep naturality separate from that map, including in functor categories.
+pub def universalCounitAt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x),
+    y: B) -> Hom(D, fst(U(fst(G)(y))), y) {
+    let x = fst(G)(y)
+    fst(snd(snd(snd(U(x)))(y)))(catId(C, x))
+}
+
+opaque universalCounitSquares.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x)) -> {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    let H = composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F)
+    CommutingSquares.{b, v, b, v}[B, B](D, D, H, idFunctor(D), universalCounitAt.{a, u, b, v}[A, B](C, D, G, U))
+} {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    let e = universalUnit.{a, u, b, v}[A, B](C, D, G, U)
+    let H = homAdjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, e, fn x => snd(snd(U(x))))
+    snd(counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H))
+}
+
+pub def universalCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x))
+    -> AdjointCounit.{a, u, b, v}[A, B](C, D, universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U), G) {
+    (universalCounitAt.{a, u, b, v}[A, B](C, D, G, U), universalCounitSquares.{a, u, b, v}[A, B](C, D, G, U))
+}
+
+opaque universalTriangles.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
+    U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x)) -> {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    let e = universalUnit.{a, u, b, v}[A, B](C, D, G, U)
+    let d = universalCounit.{a, u, b, v}[A, B](C, D, G, U)
+    TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e, d)
+} {
+    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
+    let e = universalUnit.{a, u, b, v}[A, B](C, D, G, U)
+    trianglesByUnit.{a, u, b, v}[A, B](C, D, F, G, e, fn x => snd(snd(U(x))))
+}
+
 pub def universalAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
     C: Category.{a, u}(A), D: Category.{b, v}(B), G: Functor.{b, v, a, u}[B, A](D, C),
     U: (x: A) -> UniversalArrow.{a, u, b, v}[A, B](C, D, G, x))
     -> Adjunction.{a, u, b, v}[A, B](C, D, universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U), G) {
-    let F = universalLeftAdjoint.{a, u, b, v}[A, B](C, D, G, U)
-    adjunctionByUnit.{a, u, b, v}[A, B](C, D, F, G, universalUnit.{a, u, b, v}[A, B](C, D, G, U),
-        fn x => snd(snd(U(x))))
+    (universalUnit.{a, u, b, v}[A, B](C, D, G, U),
+        (universalCounit.{a, u, b, v}[A, B](C, D, G, U), universalTriangles.{a, u, b, v}[A, B](C, D, G, U)))
 }

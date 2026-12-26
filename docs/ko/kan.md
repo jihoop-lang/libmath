@@ -98,6 +98,49 @@ theorem extend[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Cat
 [일반 정리](../../tests/kan.jhp)에서는 세 범주의 대상과 사상에 해당하는
 여섯 우주 준위를 각각 독립적으로 지정할 수 있습니다.
 
+## 전합성의 왼쪽 수반
+
+$G$를 고정하면 `lanLift`로 주어진 자연변환 하나를 분해할 수 있습니다.
+서로 다른 도식 사이의 사상도 연장하려면 **모든** $G$에 대해
+[왼쪽 Kan 연장](../../category/kanadjunction.jhp) `K(G)`를 택합니다.
+각 `K(G)`는 $L(G)$, 단위 $\eta_G$, 위의 보편 성질로 구성됩니다.
+단위는 $G$에서 전합성 $F^*$로 가는 [보편 사상](adjunctions.md)입니다.
+그래서 `lanFunctor`는 $t:G\to J$를 받아 $\eta_J\circ t$를 $\eta_G$를
+통해 분해합니다. 분해의 유일성으로 두 함자 법칙이 따라옵니다.
+$K(G)$ 사이의 호환 조건을 따로 줄 필요가 없습니다.
+
+`kanAdjunction`은 수반 $L\dashv F^*$를 줍니다. 이제 사상 공간의 동치는
+$G$와 비교 함자 $H:D\to E$ 양쪽에 대해 자연스럽습니다. 모든 $G$와
+$y$에 대한 여극한 `V(G,y)`가 있으면 `pointwiseAdjunction`을 바로 씁니다.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem assemble[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Category(T),
+    F: Functor[A, B](C, D), V: (G: Functor[A, T](C, E)) -> LanValues[A, B, T](C, D, E, F, G)) -> {
+    let X = functorCategory[A, T](C, E)
+    let Y = functorCategory[B, T](D, E)
+    let K = pointwiseExtensions[A, B, T](C, D, E, F, V)
+    let L = lanFunctor[A, B, T](C, D, E, F, K)
+    let P = precomposition[A, B, T](C, D, E, F)
+    Adjunction[Functor[A, T](C, E), Functor[B, T](D, E)](X, Y, L, P)
+} {
+    pointwiseAdjunction[A, B, T](C, D, E, F, V)
+}
+```
+
+$h:Fx\to y$에 해당하는 다리를 $k^G_y(x,h)$라고 씁시다.
+[`lanTransformationBeta`와 `kanCounitBeta`](../../category/kanaction.jhp)를
+쓰면 다리 위에서 다음과 같이 계산됩니다.
+
+$$
+L(t)_y\circ k^G_y(x,h) = k^J_y(x,h)\circ t_x,\qquad
+\varepsilon_{H,y}\circ k^{HF}_y(x,h) = H(h).
+$$
+
+즉 `lanTransformation`은 $h$를 그대로 두고 입력 도식을 바꿉니다.
+여단위는 $h$에 $H$를 적용해 다리를 평가합니다.
+
 ## 단위가 가역인 경우
 
 다리 하나로 보편 성질 전체를 판정할 수 있습니다. 보편 단면 $q:P(z)$가
@@ -162,6 +205,13 @@ theorem flipFirst(Y: SetObject, h: Bool -> fst(Y), b: Bool) -> {
 이 [예제](../../tests/copower.jhp)는 단위 $x\mapsto(\mathrm{id},x)$에
 역함수가 없다는 것도 증명합니다. 예를 들어 첫 좌표는 불리언 상수 함수가
 될 수 없습니다.
+
+[수반 전체](../../tests/copower_adjunction.jhp)를 만들 때는
+`copowerDiagramValues`로 끝 범주 위의 모든 도식에 대해 여극한을 구합니다.
+불리언 예제에서 부정의 연장은 $(h,b)$를 $(h,\neg b)$로 보냅니다.
+단위는 $b$를 $(\mathrm{id},b)$로 보내고 항등 함자에서의 여단위는
+$(h,b)$를 $h(b)$로 평가합니다. 부정의 연장 뒤에 이 여단위를 합성하면
+앞의 `flipFirst`가 나옵니다.
 
 성공과 거부 예제는 `jbuild test weighted kan rezk-errors`로 확인합니다.
 같은 버전의 `jihoop`과 `jproof`를 사용해

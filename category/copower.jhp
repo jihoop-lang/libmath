@@ -1,38 +1,53 @@
+import "../foundations/cubical.jhp" { sym }
 import "../foundations/equivalence.jhp" { composeEquiv }
 import "../foundations/product.jhp" { Prod, prodSet }
-import "../foundations/unit.jhp" { One, onePath, star }
+import "../foundations/unit.jhp" { One, star }
 import "category.jhp" { Category, Hom, SetObject, allSets, catId, compose, homSet, idThen }
-import "functor.jhp" { Functor, Transformation, composeFunctor, mapArrow }
+import "functor.jhp" { Functor, Transformation, composeFunctor, joinFunctorLaw, mapArrow, mapCompose, mapId }
 import "kan.jhp" { LanValues, kanWeight }
 import "kanextension.jhp" { lanTransformations }
 import "pointwiselan.jhp" { pointwiseLan, pointwiseLanProof }
 import "terminal.jhp" { pointEvaluation, pointFunctor, terminalCategory }
 import "weighted.jhp" { CoconeMediator, WeightedCocone, mediatorExt }
 
-// Extend the set X from a point d of D. At y, each h : d -> y
-// contributes one copy of X. Evaluating a cocone on (h,x) is the
-// unique map out of the resulting product.
-pub def copowerValues.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w})
+// For any diagram on the terminal category each h : d -> y contributes
+// a copy of G(star). Use G(z -> star) to insert the fiber at z.
+pub def copowerDiagramValues.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B,
+    G: Functor.{0, 0, w+1, w}[One, SetObject.{w}](terminalCategory, allSets.{w}))
     -> LanValues.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](terminalCategory, D, allSets.{w},
-        pointFunctor.{b, w}[B](D, d), pointFunctor.{w+1, w}[SetObject.{w}](allSets.{w}, X)) {
+        pointFunctor.{b, w}[B](D, d), G) {
     let C = terminalCategory
     let E = allSets.{w}
     let F = pointFunctor.{b, w}[B](D, d)
-    let G = pointFunctor.{w+1, w}[SetObject.{w}](E, X)
+    let X = fst(G)(star)
+    let g = mapArrow.{0, 0, w+1, w}[One, SetObject.{w}](C, E, G)
+    let c = mapCompose.{0, 0, w+1, w}[One, SetObject.{w}](C, E, G)
+    let q = mapId.{0, 0, w+1, w}[One, SetObject.{w}](C, E, G, star)
     fn y => {
         let P = kanWeight.{0, 0, b, w}[One, B](C, D, F, y)
         let s: SetObject.{w} = (Prod(Hom(D, d, y), fst(X)), prodSet[Hom(D, d, y), fst(X)](homSet(D, d, y), snd(X)))
         let k: WeightedCocone.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s) =
-            (fn z => fn h => fn x => (h, x),
-             fn z => fn a => fn f => fn h => path i => fn x => (idThen(D, d, y, h, i), x));
+            (fn z => fn h => fn x => (h, g(z, star, star, x)),
+             fn z => fn a => fn f => fn h => path i => fn x =>
+                 (idThen(D, d, y, h, i), c(z, a, star, f, star, i, x)));
         (s, (k, fn t => fn l => {
             let m: CoconeMediator.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s, t, k, l) =
                 (fn r => fst(l)(star, fst(r), snd(r)),
-                 fn z => fn h => path i => fst(l)(onePath(z, i), h));
+                 fn z => fn h => joinFunctorLaw(sym(snd(l)(z, star, star, h)), fst(l)(z, h),
+                    path i => fst(l)(z, idThen(D, d, y, h, i))));
             (m, fn n => mediatorExt.{0, 0, w+1, w, w}[One, SetObject.{w}](C, E, G, P, s, t, k, l, m, n,
-                path i => fn r => snd(n)(star, fst(r), ~i, snd(r))))
+                joinFunctorLaw(path i => fn(r: fst(s)) => snd(n)(star, fst(r), ~i, snd(r)), fst(n),
+                    path i => fn r => fst(n)((fst(r), q(i, snd(r)))))))
         }))
     }
+}
+
+// A single set gives the constant diagram. Its legs send x to (h,x)
+// and a mediator evaluates the target cocone on these pairs.
+pub def copowerValues.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w})
+    -> LanValues.{0, 0, b, w, w+1, w}[One, B, SetObject.{w}](terminalCategory, D, allSets.{w},
+        pointFunctor.{b, w}[B](D, d), pointFunctor.{w+1, w}[SetObject.{w}](allSets.{w}, X)) {
+    copowerDiagramValues.{b, w}[B](D, d, pointFunctor.{w+1, w}[SetObject.{w}](allSets.{w}, X))
 }
 
 pub def copowerRepresentable.{b, w}[B: Type.{b}](D: Category.{b, w}(B), d: B, X: SetObject.{w})

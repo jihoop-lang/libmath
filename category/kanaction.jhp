@@ -1,0 +1,83 @@
+import "category.jhp" { Category, Hom, catAssoc, compose, idThen }
+import "functor.jhp" { Functor, Transformation, composeFunctor, idTransformation, joinFunctorLaw, mapArrow }
+import "functorcategory.jhp" { composeTransformation, functorCategory }
+import "kan.jhp" { LanValues, lanUnit, lanUnitLeg }
+import "kanadjunction.jhp" { lanFunctor, pointwiseAdjunction, pointwiseExtensions }
+import "kanlift.jhp" { lanLiftBeta }
+import "pointwiselan.jhp" { pointwiseLan, pointwiseLanProof }
+
+// Extend a transformation t : G => J between two diagrams.
+pub def lanTransformation.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D),
+    V: (G: Functor.{a, u, c, v}[A, T](C, E)) -> LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G),
+    G: Functor.{a, u, c, v}[A, T](C, E), J: Functor.{a, u, c, v}[A, T](C, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, J))
+    -> Transformation.{b, w, c, v}[B, T](D, E,
+        pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, V(G)),
+        pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, J, V(J))) {
+    let S = Functor.{a, u, c, v}[A, T](C, E)
+    let R = Functor.{b, w, c, v}[B, T](D, E)
+    let X = functorCategory.{a, u, c, v}[A, T](C, E)
+    let Y = functorCategory.{b, w, c, v}[B, T](D, E)
+    let K = pointwiseExtensions.{a, u, b, w, c, v}[A, B, T](C, D, E, F, V)
+    let L = lanFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, K)
+    mapArrow.{max(a, u, c, v), max(a, u, v), max(b, w, c, v), max(b, w, v)}[S, R](X, Y, L, G, J, t)
+}
+
+// The new transformation carries each original leg to t followed
+// by the corresponding leg in the new diagram.
+pub theorem lanTransformationBeta.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D),
+    V: (G: Functor.{a, u, c, v}[A, T](C, E)) -> LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G),
+    G: Functor.{a, u, c, v}[A, T](C, E), J: Functor.{a, u, c, v}[A, T](C, E),
+    t: Transformation.{a, u, c, v}[A, T](C, E, G, J), x: A, y: B, h: Hom(D, fst(F)(x), y)) -> {
+    let a = V(G, y)
+    let b = V(J, y)
+    let n = lanTransformation.{a, u, b, w, c, v}[A, B, T](C, D, E, F, V, G, J, t)
+    Path(Hom(E, fst(G)(x), fst(b)),
+        compose(E, fst(G)(x), fst(a), fst(b), fst(fst(snd(a)))(x, h), fst(n)(y)),
+        compose(E, fst(G)(x), fst(J)(x), fst(b), fst(t)(x), fst(fst(snd(b)))(x, h)))
+} {
+    let H = pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, V(G))
+    let L = pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, J, V(J))
+    let k = pointwiseLanProof.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, V(G))
+    let l = pointwiseLanProof.{a, u, b, w, c, v}[A, B, T](C, D, E, F, J, V(J))
+    let e = lanUnit.{a, u, b, w, c, v}[A, B, T](C, D, E, F, J, L, l)
+    let r = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, L)
+    let s = composeTransformation.{a, u, c, v}[A, T](C, E, G, J, r, t, e)
+    let beta = lanLiftBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, H, k, L, s, x, y, h)
+    let z = fst(F)(x)
+    let a = fst(G)(x)
+    let b = fst(J)(x)
+    let q = fst(L)
+    let c = catAssoc(E, a, b, q(z), q(y), fst(t)(x), fst(e)(x), mapArrow.{b, w, c, v}[B, T](D, E, L, z, y, h))
+    let u = lanUnitLeg.{a, u, b, w, c, v}[A, B, T](C, D, E, F, J, L, l, x, y, h)
+    joinFunctorLaw(beta, compose(E, a, b, q(y), fst(t)(x), u(i1)),
+        joinFunctorLaw(c, compose(E, a, b, q(y), fst(t)(x), u(i1)),
+            path i => compose(E, a, b, q(y), fst(t)(x), u(i))))
+}
+
+// The counit on H is the mediator whose composites with the universal
+// legs are exactly the images of the sections under H.
+pub theorem kanCounitBeta.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D),
+    V: (G: Functor.{a, u, c, v}[A, T](C, E)) -> LanValues.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G),
+    H: Functor.{b, w, c, v}[B, T](D, E), x: A, y: B, h: Hom(D, fst(F)(x), y)) -> {
+    let G = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)
+    let a = V(G, y)
+    let d = fst(fst(snd(pointwiseAdjunction.{a, u, b, w, c, v}[A, B, T](C, D, E, F, V))))(H)
+    Path(Hom(E, fst(G)(x), fst(H)(y)),
+        compose(E, fst(G)(x), fst(a), fst(H)(y), fst(fst(snd(a)))(x, h), fst(d)(y)),
+        mapArrow.{b, w, c, v}[B, T](D, E, H, fst(F)(x), y, h))
+} {
+    let G = composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H)
+    let L = pointwiseLan.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, V(G))
+    let k = pointwiseLanProof.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, V(G))
+    let t = idTransformation.{a, u, c, v}[A, T](C, E, G)
+    let beta = lanLiftBeta.{a, u, b, w, c, v}[A, B, T](C, D, E, F, G, L, k, H, t, x, y, h)
+    let f = mapArrow.{b, w, c, v}[B, T](D, E, H, fst(F)(x), y, h)
+    joinFunctorLaw(beta, f, idThen(E, fst(G)(x), fst(H)(y), f))
+}

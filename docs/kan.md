@@ -99,6 +99,49 @@ theorem extend[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Cat
 The [general theorem](../tests/kan.jhp) allows all six object and
 hom-universe levels to vary independently.
 
+## A left adjoint to precomposition
+
+For a fixed $G$, `lanLift` solves one factorization problem at a time.
+To extend maps between diagrams, suppose that for **each** $G$ we have
+a [left Kan extension](../category/kanadjunction.jhp) `K(G)`. This
+consists of $L(G)$, its unit $\eta_G$ and the universal property above.
+The unit is a [universal arrow](adjunctions.md) from $G$ to precomposition
+$F^*$. Thus `lanFunctor` acts on $t:G\to J$ by factoring
+$\eta_J\circ t$ through $\eta_G$. Uniqueness gives both functor laws.
+No compatibility among the choices $K(G)$ is required.
+
+The result `kanAdjunction` gives $L\dashv F^*$. Its hom-equivalence
+is now natural in both $G$ and the comparison functor $H:D\to E$.
+If you have colimits `V(G,y)` for every $G$ and $y$, use
+`pointwiseAdjunction` directly.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem assemble[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Category(T),
+    F: Functor[A, B](C, D), V: (G: Functor[A, T](C, E)) -> LanValues[A, B, T](C, D, E, F, G)) -> {
+    let X = functorCategory[A, T](C, E)
+    let Y = functorCategory[B, T](D, E)
+    let K = pointwiseExtensions[A, B, T](C, D, E, F, V)
+    let L = lanFunctor[A, B, T](C, D, E, F, K)
+    let P = precomposition[A, B, T](C, D, E, F)
+    Adjunction[Functor[A, T](C, E), Functor[B, T](D, E)](X, Y, L, P)
+} {
+    pointwiseAdjunction[A, B, T](C, D, E, F, V)
+}
+```
+
+Write $k^G_y(x,h)$ for the leg at $h:Fx\to y$. To compute on a leg,
+use [`lanTransformationBeta` and `kanCounitBeta`](../category/kanaction.jhp).
+
+$$
+L(t)_y\circ k^G_y(x,h) = k^J_y(x,h)\circ t_x,\qquad
+\varepsilon_{H,y}\circ k^{HF}_y(x,h) = H(h).
+$$
+
+Thus `lanTransformation` changes the input diagram while keeping $h$.
+The counit evaluates the leg by applying $H$ to $h$.
+
 ## When is the unit invertible?
 
 One leg can decide the whole universal property. Given a universal
@@ -166,6 +209,13 @@ theorem flipFirst(Y: SetObject, h: Bool -> fst(Y), b: Bool) -> {
 The [example](../tests/copower.jhp) also proves that the unit
 $x\mapsto(\mathrm{id},x)$ at this point has no inverse. For instance,
 its first coordinate can never be a constant Boolean function.
+
+For the [whole adjunction](../tests/copower_adjunction.jhp),
+`copowerDiagramValues` supplies the colimits for every diagram on the
+terminal category. On the Boolean example, extending negation sends
+$(h,b)$ to $(h,\neg b)$. The unit inserts $b$ as $(\mathrm{id},b)$.
+The counit at the identity functor evaluates $(h,b)$ to $h(b)$.
+Composing the extended negation with this counit recovers `flipFirst`.
 
 Run `jbuild test weighted kan rezk-errors` for the positive and negative
 examples. With matching `jihoop` and `jproof` versions,
