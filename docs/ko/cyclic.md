@@ -461,3 +461,33 @@ theorem move(n: Int, t: Circle, x: CyclicCover(n, t), y: CyclicCover(n, t))
     cyclicDeckMoves(n, t, x, y)
 }
 ```
+
+[cyclicTranslationIso](../../topology/cycliciso.jhp)는 `r`을 더하고 두 역함수는
+모두 `−r`을 더합니다. 주기가 0일 때도 기준점 위의 섬유에서는 이 함수들이
+직접 계산됩니다. [cyclicTranslationLoop](../../topology/residueloops.jhp)는
+유니밸런스를 사용해 이 동치를 루프로 만듭니다. 루프를 따라 운반하면
+모든 섬유에서 같은 양만큼 이동하고 거꾸로 따라가면 그만큼 뺍니다.
+아래 첫 예제는 0번 장에서 한 칸 뒤로 이동합니다.
+
+`cyclicLoops`는 0번 장의 궤도를 사용합니다. 정방향 사상은 여전히 운반으로
+계산되고 역함수와 그 증명은 이제 덮개의 정규성에서 얻습니다.
+`cyclicLoopsAgree`는 이 동치 전체가 기존의 `cyclicIsosWhen`으로 만든
+동치와 같음을 보입니다. 역함수가 위의 루프로 직접 계산되게 하려면
+`cyclicLoopsByTranslation`을 쓰면 됩니다. `cyclicTranslationOrbit`는
+이 동치와 `cyclicLoops`를 잇는 경로입니다.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem moveBack(n: Int)
+    -> Path(IntMod(n), transport(path i => cyclicTranslationLoop(n, intMod(n, intOne), ~i, base), intMod(n, intZero)),
+        intMod(n, Below(zero))) {
+    cyclicTranslationBack(n, intMod(n, intOne), base, intMod(n, intZero))
+}
+
+theorem combine(n: Int, r: IntMod(n), s: IntMod(n))
+    -> Path(CyclicLoops(n), concat(cyclicTranslationLoop(n, r), CyclicCover(n), cyclicTranslationLoop(n, s)),
+        cyclicTranslationLoop(n, mul(intModGroup(n), r, s))) {
+    cyclicTranslationSum(n, r, s)
+}
+```

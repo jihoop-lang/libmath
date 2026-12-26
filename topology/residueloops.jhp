@@ -1,0 +1,67 @@
+import "../algebra/group.jhp" { inverse, mul, mulUnit }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym, ua, uaBeta, uaBetaInv }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "circle.jhp" { Circle, base }
+import "cycliccover.jhp" { CyclicCover }
+import "cycliciso.jhp" { cyclicTranslationIso }
+import "cyclicmaps.jhp" { cyclicTranslation }
+import "cyclicpaths.jhp" { CyclicLoops, cyclicLoopCode, cyclicLoopConcat, cyclicLoops }
+
+// Glue along the translation itself. Its two directions compute on
+// every fiber, including away from the chosen point of the circle.
+pub def cyclicTranslationLoop(n: Int, r: IntMod(n)) -> CyclicLoops(n) {
+    path i => fn t => ua(cyclicTranslationIso(n, r, t), i)
+}
+
+pub theorem cyclicTranslationAt(n: Int, r: IntMod(n), t: Circle, x: CyclicCover(n, t))
+    -> Path(CyclicCover(n, t), transport(path i => cyclicTranslationLoop(n, r, i, t), x),
+        cyclicTranslation(n, r, t, x)) {
+    uaBeta(cyclicTranslationIso(n, r, t), x)
+}
+
+pub theorem cyclicTranslationBack(n: Int, r: IntMod(n), t: Circle, x: CyclicCover(n, t))
+    -> Path(CyclicCover(n, t), transport(path i => cyclicTranslationLoop(n, r, ~i, t), x),
+        cyclicTranslation(n, inverse(intModGroup(n), r), t, x)) {
+    uaBetaInv(cyclicTranslationIso(n, r, t), x)
+}
+
+pub theorem cyclicTranslationCode(n: Int, r: IntMod(n))
+    -> Path(IntMod(n), cyclicLoopCode(n, cyclicTranslationLoop(n, r)), r) {
+    concat(cyclicTranslationAt(n, r, base, intMod(n, intZero)), r, mulUnit(intModGroup(n), r))
+}
+
+pub theorem cyclicTranslationRebuild(n: Int, p: CyclicLoops(n))
+    -> Path(CyclicLoops(n), cyclicTranslationLoop(n, cyclicLoopCode(n, p)), p) {
+    biInjective(cyclicLoopCode(n), snd(cyclicLoops(n)), cyclicTranslationLoop(n, cyclicLoopCode(n, p)), p,
+        cyclicTranslationCode(n, cyclicLoopCode(n, p)))
+}
+
+pub theorem cyclicTranslationSum(n: Int, r: IntMod(n), s: IntMod(n))
+    -> Path(CyclicLoops(n), concat(cyclicTranslationLoop(n, r), CyclicCover(n), cyclicTranslationLoop(n, s)),
+        cyclicTranslationLoop(n, mul(intModGroup(n), r, s))) {
+    let p = cyclicTranslationLoop(n, r)
+    let q = cyclicTranslationLoop(n, s)
+    let sum = mul(intModGroup(n), r, s)
+    let h = concat3(cyclicLoopConcat(n, p, q), sum,
+        path i => mul(intModGroup(n), cyclicTranslationCode(n, r, i), cyclicTranslationCode(n, s, i)),
+        cyclicLoopCode(n, cyclicTranslationLoop(n, sum)), sym(cyclicTranslationCode(n, sum)))
+    biInjective(cyclicLoopCode(n), snd(cyclicLoops(n)), concat(p, CyclicCover(n), q), cyclicTranslationLoop(n, sum), h)
+}
+
+// The explicit constructor computes by Glue in both directions.
+pub def cyclicLoopsByTranslation(n: Int) -> Equiv(CyclicLoops(n), IntMod(n)) {
+    equiv.{1, 0}[CyclicLoops(n), IntMod(n)](cyclicLoopCode(n), cyclicTranslationLoop(n),
+        cyclicTranslationRebuild(n), cyclicTranslationCode(n))
+}
+
+// Both constructions read the same label. Their inverse data agree
+// because bi-invertibility is a proposition even across universes.
+pub theorem cyclicTranslationOrbit(n: Int)
+    -> Path(Equiv(CyclicLoops(n), IntMod(n)), cyclicLoops(n), cyclicLoopsByTranslation(n)) {
+    let h = isBiInvProp.{1, 0}[CyclicLoops(n), IntMod(n)](cyclicLoopCode(n), snd(cyclicLoops(n)),
+        snd(cyclicLoopsByTranslation(n)))
+    path i => (cyclicLoopCode(n), h(i))
+}

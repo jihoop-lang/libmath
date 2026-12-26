@@ -466,3 +466,34 @@ theorem move(n: Int, t: Circle, x: CyclicCover(n, t), y: CyclicCover(n, t))
     cyclicDeckMoves(n, t, x, y)
 }
 ```
+
+For an offset `r`, [cyclicTranslationIso](../topology/cycliciso.jhp)
+adds `r` and its two inverse functions add `−r`. The functions compute
+directly on the reference fiber, including when the period is zero.
+[cyclicTranslationLoop](../topology/residueloops.jhp) turns this
+equivalence into a loop by univalence. Transport along the loop acts
+by translation on every fiber. Traversing it backwards subtracts the
+offset. The first example below moves zero back one step.
+
+`cyclicLoops` uses the orbit of sheet zero. Its forward map still
+computes by transport. Its inverse witnesses now come from regularity.
+`cyclicLoopsAgree` identifies the entire equivalence with the earlier
+one built from `cyclicIsosWhen`. For an inverse that computes to the
+explicit loop, use `cyclicLoopsByTranslation`. The path
+`cyclicTranslationOrbit` compares it with `cyclicLoops`.
+
+```jihoop check
+import "@libmath/deck.jhp" *
+
+theorem moveBack(n: Int)
+    -> Path(IntMod(n), transport(path i => cyclicTranslationLoop(n, intMod(n, intOne), ~i, base), intMod(n, intZero)),
+        intMod(n, Below(zero))) {
+    cyclicTranslationBack(n, intMod(n, intOne), base, intMod(n, intZero))
+}
+
+theorem combine(n: Int, r: IntMod(n), s: IntMod(n))
+    -> Path(CyclicLoops(n), concat(cyclicTranslationLoop(n, r), CyclicCover(n), cyclicTranslationLoop(n, s)),
+        cyclicTranslationLoop(n, mul(intModGroup(n), r, s))) {
+    cyclicTranslationSum(n, r, s)
+}
+```

@@ -190,6 +190,10 @@ cover addition of turns and evaluation of the reconstructed map. The
 [cyclic cover proof](../topology/cyclicfinite.jhp) reads the actual
 fiber point from a finite index. The [loop computation](../topology/cyclicpaths.jhp)
 checks that transporting zero gives the translation code of a family loop.
+The [translation checks](../tests/cyclicsymmetries.jhp) replay both
+directions of transport on arbitrary fibers and the addition law.
+Changing the result of the integer translation −1 + 2 from 1 to 0
+in a certificate must fail.
 For [path families](deck.md) the checks include uniqueness of marked
 paths and reversal when moving the source.
 The [fiber map proofs](deck.md#maps-from-the-fibers-of-a-function)
