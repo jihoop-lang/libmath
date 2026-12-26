@@ -144,6 +144,12 @@ The [two tracks of Sheet](../topology/sheetcircle.jhp) form a circle.
 The [degree two cover](../topology/doublingcover.jhp) uses this equivalence
 to rule out a continuous choice of a half angle. The standalone reader
 checks both statements and the bodies of the lemmas they use.
+The [projection](../topology/sheetdegree.jhp) doubles winding.
+The induced map on [fundamental groups](../topology/sheetloops.jhp)
+does the same. The [deck involution](../topology/coverdeck.jhp) acts
+twice as the identity on every fiber. [Freeness](../topology/deckfree.jhp)
+uses connectedness of the total space. These proofs exercise shared
+closed terms under different binders.
 The [permutation group example](../topology/permutationtorsor.jhp)
 checks that the equivalence sends the reference set to the regular
 torsor. This case exercises shared substitutions and universe instances

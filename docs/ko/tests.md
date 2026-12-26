@@ -135,6 +135,12 @@ jbuild test replay replay-errors
 [차수 2인 피복](../../topology/doublingcover.jhp)에서는 이 동치로부터
 각의 절반을 연속적으로 고를 수 없음을 보입니다. 독립 검사기가 두 명제와
 각 증명에 쓰이는 보조정리의 본문을 확인합니다.
+[사영](../../topology/sheetdegree.jhp)은 감김수를 두 배로 만듭니다.
+[기본군에 유도한 사상](../../topology/sheetloops.jhp)도 마찬가지입니다.
+[덱 변환](../../topology/coverdeck.jhp)을 두 번 적용하면 모든 섬유에서
+항등함수가 됩니다. [자유 작용](../../topology/deckfree.jhp) 증명에는
+전체 공간의 연결성을 씁니다. 이 증명들은 바인더가 서로 다른 곳에서
+닫힌 식을 공유하는 기능을 검사합니다.
 [순열군 예제](../../topology/permutationtorsor.jhp)에서는 동치가 기준 집합을
 정규 토서로 보내는지 확인합니다. 기본 한도에서 같은 치환 결과와 우주 인자를
 공유하는 동작도 이 예제로 검사합니다.
