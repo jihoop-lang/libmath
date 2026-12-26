@@ -1,0 +1,95 @@
+import "../data/integer.jhp" { Above, Below, Int, addInt, down, downUp, intInd, intZero, up, upDown }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/natorder.jhp" { NatBefore, beforeSuccessor, decideNat, natTrans, shortenBefore }
+import "../data/slotindex.jhp" { BoundedNat }
+import "../foundations/cubical.jhp" { concat, concat3, sym }
+import "../foundations/decidable.jhp" { proved, refuted }
+import "../foundations/empty.jhp" { Empty, absurd }
+import "grouphom.jhp" { homInverse }
+import "integerring.jhp" { mulInt }
+import "intgroup.jhp" { integerAbelian, integerGroup, negInt }
+import "intpower.jhp" { intPowerHom, intPowerUp, intTimesHom }
+import "intunits.jhp" { absInt }
+
+// The remainder is always nonnegative and strictly below the absolute
+// value of the divisor. Keeping the equation last lets both numbers compute.
+pub def IntDivision(d: Int, x: Int) -> Type {
+    Sigma(q: Int, Sigma(r: BoundedNat(absInt(d)), Path(Int, addInt(mulInt(d, q), Above(fst(r))), x)))
+}
+
+// Increment the remainder, carrying into the quotient at the last index.
+def carry(n: Nat, x: Int, q: Int, r: Nat, b: NatBefore(r, suc(n)),
+    p: Path(Int, addInt(mulInt(Above(suc(n)), q), Above(r)), x))
+    -> IntDivision(Above(suc(n)), up(x)) {
+    let d = Above(suc(n))
+    let y = mulInt(d, q)
+    let s = path i => up(p(i))
+    match decideNat(r, n) {
+        proved(e) => (up(q), ((zero, refl),
+            concat3(intPowerUp(integerGroup, d, q), addInt(y, Above(suc(r))),
+                path i => addInt(y, Above(suc(e(~i)))), up(x), s)))
+        refuted(no) => (q, ((suc(r), shortenBefore(r, n, b, no)), s))
+    }
+}
+
+// Decrementing at zero borrows a full turn from the quotient.
+def borrow(n: Nat, x: Int, q: Int, r: Nat) -> NatBefore(r, suc(n)) ->
+    Path(Int, addInt(mulInt(Above(suc(n)), q), Above(r)), x) -> IntDivision(Above(suc(n)), down(x)) {
+    let d = Above(suc(n))
+    match r {
+        zero => fn b => fn p => {
+            let z = addInt(mulInt(d, down(q)), Above(n))
+            let s = concat3(sym(intPowerUp(integerGroup, d, down(q))), mulInt(d, q),
+                path i => mulInt(d, upDown(q, i)), x, p);
+            (down(q), ((n, beforeSuccessor(n)), concat(sym(downUp(z)), down(x), path i => down(s(i)))))
+        }
+        suc(t) => fn b => fn p => {
+            let z = addInt(mulInt(d, q), Above(t))
+            let v = natTrans(t, n, suc(n), b, beforeSuccessor(n));
+            (q, ((t, v), concat(sym(downUp(z)), down(x), path i => down(p(i)))))
+        }
+    }
+}
+
+pub def dividePositive(n: Nat, x: Int) -> IntDivision(Above(suc(n)), x) {
+    intInd(IntDivision(Above(suc(n))), (intZero, ((zero, refl), refl)),
+        fn t => fn v => carry(n, t, fst(v), fst(fst(snd(v))), snd(fst(snd(v))), snd(snd(v))),
+        fn t => fn v => borrow(n, t, fst(v), fst(fst(snd(v))), snd(fst(snd(v))), snd(snd(v))), x)
+}
+
+// Negating both factors preserves the product. Reuse the same
+// remainder when changing from a positive to a negative divisor.
+pub opaque mulIntNegPair(d: Int, q: Int) -> Path(Int, mulInt(d, negInt(q)), mulInt(negInt(d), q)) {
+    let G = integerGroup
+    concat(homInverse[Int, Int](G, G, intPowerHom(G, d), q), mulInt(negInt(d), q),
+        sym(homInverse[Int, Int](G, G, intTimesHom(integerAbelian, q), d)))
+}
+
+pub def divideInt(d: Int) -> (Path(Int, d, intZero) -> Empty) -> (x: Int) -> IntDivision(d, x) {
+    match d {
+        Above(m) => match m {
+            zero => fn no => fn x => absurd(IntDivision(intZero, x), no(refl))
+            suc(n) => fn no => dividePositive(n)
+        }
+        Below(n) => fn no => fn x => {
+            let v = dividePositive(n, x)
+            let q = fst(v)
+            let r = fst(snd(v))
+            let p = path i => addInt(mulIntNegPair(Below(n), q, i), Above(fst(r)));
+            (negInt(q), (r, concat(p, x, snd(snd(v)))))
+        }
+    }
+}
+
+pub def quotientInt(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int) -> Int { fst(divideInt(d, h, x)) }
+pub def remainderInt(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int) -> Nat { fst(fst(snd(divideInt(d, h, x)))) }
+
+pub theorem divideIntLaw(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int)
+    -> Path(Int, addInt(mulInt(d, quotientInt(d, h, x)), Above(remainderInt(d, h, x))), x) {
+    snd(snd(divideInt(d, h, x)))
+}
+
+pub theorem remainderBound(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int)
+    -> NatBefore(remainderInt(d, h, x), absInt(d)) {
+    snd(fst(snd(divideInt(d, h, x))))
+}

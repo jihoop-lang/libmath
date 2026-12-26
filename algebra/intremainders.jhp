@@ -1,0 +1,167 @@
+import "../data/integer.jhp" { Above, Int, addInt, intZero, up }
+import "../data/intset.jhp" { intSet }
+import "../data/nat.jhp" { Nat, plusNat, suc, timesNat, zero }
+import "../data/natorder.jhp" { NatBefore, beforeSuccessor, natLess, natTrans, nothingBeforeZero }
+import "../data/natset.jhp" { natSet }
+import "../data/slotindex.jhp" { BoundedNat, slotIndexEquiv }
+import "../data/slots.jhp" { Slot }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym }
+import "../foundations/empty.jhp" { Empty, absurd }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/proposition.jhp" { propLine }
+import "../foundations/quotient.jhp" { quotRec }
+import "../foundations/sets.jhp" { boolSet, subtypePath, subtypeSet }
+import "../foundations/surjection.jhp" { FiberOf, bySurjection }
+import "../foundations/truncation.jhp" { truncRec }
+import "cosets.jhp" { CosetRel }
+import "group.jhp" { cancelRight }
+import "halves.jhp" { divideByTwo, halfInt, rebuild }
+import "intdivision.jhp" { IntDivision, divideInt, quotientInt, remainderInt }
+import "intdomain.jhp" { absZeroInt, mulIntInjective, nonzeroInt }
+import "integerring.jhp" { mulInt, twoMulInt }
+import "intgroup.jhp" { addComm, integerGroup, upAdd, zeroAdd }
+import "intmod.jhp" { IntMod, intMod, intModOnto, intModPath, intModSet, intModShift }
+import "intpower.jhp" { intTwo }
+import "intreduction.jhp" { IntDivides }
+import "intunits.jhp" { absInt, absMulInt, absNegInt }
+import "parity.jhp" { oddInt }
+import "subgroup.jhp" { difference, differenceUnique, mulDifference }
+
+// Any nonzero multiple of d has absolute value at least |d|.
+opaque noSumBefore(n: Nat) -> (m: Nat) -> NatBefore(plusNat(n, m), n) -> Empty {
+    match n { zero => nothingBeforeZero, suc(_) with (ih) => ih }
+}
+
+opaque smallProduct(n: Nat, m: Nat) -> NatBefore(timesNat(n, m), n) -> Path(Nat, m, zero) {
+    match m {
+        zero => fn h => refl
+        suc(k) => fn h => absurd(Path(Nat, suc(k), zero), noSumBefore(n, timesNat(n, k), h))
+    }
+}
+
+pub opaque smallMultiple(d: Int, z: Int, h: NatBefore(absInt(z), absInt(d)), w: IntDivides(d, z))
+    -> Path(Int, z, intZero) {
+    let n = absInt(d)
+    truncRec[FiberOf(Int, Int, mulInt(d), z), Path(Int, z, intZero)](fn t => {
+        let q = fst(t)
+        let r = concat(path i => absInt(snd(t)(~i)), timesNat(n, absInt(q)), absMulInt(d, q))
+        let p = smallProduct(n, absInt(q), transport(path i => NatBefore(r(i), n), h))
+        concat(sym(snd(t)), intZero, path i => mulInt(d, absZeroInt(q, p, i)))
+    }, intSet(z, intZero), w)
+}
+
+// Removing one from both positive arguments preserves their difference.
+opaque differenceStep(a: Nat, b: Nat)
+    -> Path(Int, difference(integerGroup, Above(a), Above(b)), difference(integerGroup, Above(suc(a)), Above(suc(b)))) {
+    let d = difference(integerGroup, Above(a), Above(b))
+    differenceUnique(integerGroup, Above(suc(a)), Above(suc(b)), d,
+        concat(upAdd(Above(a), d), Above(suc(b)), path i => up(mulDifference(integerGroup, Above(a), Above(b), i))))
+}
+
+pub opaque differenceBound(n: Nat, a: Nat) -> (b: Nat) -> NatBefore(a, n) -> NatBefore(b, n) ->
+    NatBefore(absInt(difference(integerGroup, Above(a), Above(b))), n) {
+    match a {
+        zero => fn b => fn p => fn q => transport(path i => NatBefore(absInt(zeroAdd(Above(b), ~i)), n), q)
+        suc(x) with (ih) => fn b => match b {
+            zero => fn p => fn q => transport(path i => NatBefore(absNegInt(Above(suc(x)), ~i), n), p)
+            suc(y) => fn p => fn q =>
+                transport(path i => NatBefore(absInt(differenceStep(x, y, i)), n),
+                    ih(y, natTrans(x, suc(x), n, beforeSuccessor(x), p), natTrans(y, suc(y), n, beforeSuccessor(y), q)))
+        }
+    }
+}
+
+pub def boundedResidue(d: Int, r: BoundedNat(absInt(d))) -> IntMod(d) { intMod(d, Above(fst(r))) }
+
+// Two distinct bounded residues cannot differ by a multiple of d.
+pub opaque boundedResidueInjective(d: Int, r: BoundedNat(absInt(d)), s: BoundedNat(absInt(d)),
+    p: Path(IntMod(d), boundedResidue(d, r), boundedResidue(d, s))) -> Path(BoundedNat(absInt(d)), r, s) {
+    let n = absInt(d)
+    let a = Above(fst(r))
+    let b = Above(fst(s))
+    let z = difference(integerGroup, a, b)
+    let t = smallMultiple(d, z, differenceBound(n, fst(r), fst(s), snd(r), snd(s)), fst(intModPath(d, a, b))(p))
+    let e = concat(path i => addInt(a, t(~i)), b, mulDifference(integerGroup, a, b))
+    subtypePath[Nat](fn x => NatBefore(x, n), fn x => boolSet(natLess(x, n), true), r, s, path i => absInt(e(i)))
+}
+
+// Every solution of the division equation gives a representative of x.
+pub opaque divisionResidue(d: Int, x: Int, u: IntDivision(d, x))
+    -> Path(IntMod(d), boundedResidue(d, fst(snd(u))), intMod(d, x)) {
+    let q = fst(u)
+    let r = Above(fst(fst(snd(u))))
+    let y = mulInt(d, q)
+    concat3(intModShift(d, r, q), intMod(d, addInt(y, r)), path i => intMod(d, addComm(r, y, i)),
+        intMod(d, x), path i => intMod(d, snd(snd(u))(i)))
+}
+
+// Equality of remainders gives equality of quotients by cancellation.
+pub opaque divisionPath(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int, v: IntDivision(d, x))
+    -> Path(IntDivision(d, x), divideInt(d, h, x), v) {
+    let u = divideInt(d, h, x)
+    let m = mulInt(d, fst(u))
+    let r = fst(snd(u))
+    let n = mulInt(d, fst(v))
+    let s = fst(snd(v))
+    let p = boundedResidueInjective(d, r, s, concat(divisionResidue(d, x, u),
+        boundedResidue(d, s), sym(divisionResidue(d, x, v))))
+    let a = concat3(snd(snd(u)), addInt(n, Above(fst(s))), sym(snd(snd(v))),
+        addInt(n, Above(fst(r))), path i => addInt(n, Above(fst(p(~i)))))
+    let q = mulIntInjective(d, h, fst(u), fst(v), cancelRight(integerGroup, Above(fst(r)), m, n, a))
+    let t = propLine(path i => Path(Int, addInt(mulInt(d, q(i)), Above(fst(p(i)))), x),
+        snd(snd(u)), snd(snd(v)), intSet(addInt(n, Above(fst(s))), x))
+    path i => (q(i), (p(i), t(i)))
+}
+
+pub def divisionUnique(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int) -> IsContr(IntDivision(d, x)) {
+    (divideInt(d, h, x), divisionPath(d, h, x))
+}
+
+// Descend the computed remainder through the set quotient, retaining
+// its computation rule on every integer representative.
+pub def intModRemainders(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), BoundedNat(absInt(d))) {
+    let n = absInt(d)
+    let B = BoundedNat(n)
+    let s = subtypeSet[Nat](fn x => NatBefore(x, n), fn x => boolSet(natLess(x, n), true), natSet)
+    let R = CosetRel(integerGroup, IntDivides(d))
+    let get = fn (x: Int) => fst(snd(divideInt(d, h, x)))
+    let put = boundedResidue(d)
+    let back = fn (x: Int) => divisionResidue(d, x, divideInt(d, h, x))
+    let read = quotRec[Int, B](R, s, get, fn x => fn y => fn r =>
+        boundedResidueInjective(d, get(x), get(y), concat3(back(x), intMod(d, y),
+            fst(snd(snd(intModPath(d, x, y))))(r), put(get(y)), sym(back(y)))))
+    let left = bySurjection(intMod(d), intModOnto(d), fn z => Path(IntMod(d), put(read(z)), z),
+        fn z => intModSet(d, put(read(z)), z), back)
+    equiv[IntMod(d), B](read, put, left, fn r => boundedResidueInjective(d, read(put(r)), r, left(put(r))))
+}
+
+pub def intModSlots(d: Int, h: Path(Int, d, intZero) -> Empty) -> Equiv(IntMod(d), Slot(absInt(d))) {
+    let n = absInt(d)
+    composeEquiv[IntMod(d), BoundedNat(n), Slot(n)](intModRemainders(d, h), reverseEquiv(slotIndexEquiv(n)))
+}
+
+// Compare with the existing parity algorithm by proving that its
+// result satisfies the general division specification.
+pub def parityIndex(b: Bool) -> BoundedNat(absInt(intTwo)) {
+    if b { (suc(zero), refl) } else { (zero, refl) }
+}
+
+opaque rebuildPair(q: Int, b: Bool)
+    -> Path(Int, addInt(mulInt(intTwo, q), Above(fst(parityIndex(b)))), rebuild(q, b)) {
+    if b { path i => up(twoMulInt(q, i)) } else { twoMulInt(q) }
+}
+
+pub def halfDivision(x: Int) -> IntDivision(intTwo, x) {
+    (halfInt(x), (parityIndex(oddInt(x)), concat(rebuildPair(halfInt(x), oddInt(x)), x, snd(divideByTwo(x)))))
+}
+
+pub theorem quotientByTwo(x: Int) -> Path(Int, quotientInt(intTwo, nonzeroInt(intTwo, refl), x), halfInt(x)) {
+    path i => fst(divisionPath(intTwo, nonzeroInt(intTwo, refl), x, halfDivision(x), i))
+}
+
+pub theorem remainderByTwo(x: Int)
+    -> Path(Nat, remainderInt(intTwo, nonzeroInt(intTwo, refl), x), fst(parityIndex(oddInt(x)))) {
+    path i => fst(fst(snd(divisionPath(intTwo, nonzeroInt(intTwo, refl), x, halfDivision(x), i))))
+}

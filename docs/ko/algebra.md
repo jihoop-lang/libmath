@@ -191,6 +191,9 @@ theorem negative : Path(Bool, verdict(decideMulIntInjective(Below(suc(zero)))), 
 theorem zeroFactor : Path(Bool, verdict(decideMulIntInjective(intZero)), false) { refl }
 ```
 
+이 소거 법칙으로 [부호 있는 정수의 나눗셈](quotients.md#부호-있는-정수의-나눗셈)에서
+몫의 유일성도 증명합니다.
+
 ## 군 사이의 경로
 
 `Groups.{u}`는 우주 `u`의 타입과 그 위의 군 구조를 쌍으로 묶습니다.

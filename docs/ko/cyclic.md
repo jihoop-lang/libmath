@@ -203,12 +203,8 @@ theorem factor(x: Circle)
     refl
 }
 
-theorem twoNonzero(p: Path(Int, intTwo, intZero)) -> Empty {
-    intOneNotZero(path i => halfInt(p(i)))
-}
-
 theorem choices : Equiv(IntMod(intTwo), PowerLift(minusSix, intTwo)) {
-    powerLifts(minusSix, intTwo, twoNonzero, signed)
+    powerLifts(minusSix, intTwo, nonzeroInt(intTwo, refl), signed)
 }
 
 theorem zeroDegrees : Equiv(Int, BasedPowerLift(intZero, intZero)) {

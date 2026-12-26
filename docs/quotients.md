@@ -309,6 +309,53 @@ gives a [ring homomorphism](../algebra/principalquotient.jhp) from
 is [reduceMod](../algebra/intreduction.jhp). Its computation on labels
 is the projection in [maps between cyclic covers](cyclic.md#maps-between-cyclic-covers).
 
+## Signed integer division
+
+For any nonzero divisor `d`, [divideInt](../algebra/intdivision.jhp)
+returns integers satisfying `d * q + r = x` with `0 ≤ r < |d|`.
+`divideIntLaw` and `remainderBound` give the two proofs. Negating the
+divisor changes the sign of the quotient and preserves the remainder.
+For example, −5 = (−2) × 3 + 1.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+def minusFive : Int { Below(suc(suc(suc(suc(zero))))) }
+def minusTwo : Int { Below(suc(zero)) }
+
+theorem quotient : Path(Int, quotientInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
+    Above(suc(suc(suc(zero))))) { refl }
+
+theorem remainder : Path(Nat, remainderInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
+    suc(zero)) { refl }
+```
+
+[divisionUnique](../algebra/intremainders.jhp) proves that the solution
+is unique. In particular `quotientByTwo` and `remainderByTwo` recover
+`halfInt` and the parity bit. The same bound gives each residue class
+a unique representative in `BoundedNat(absInt(d))`. The equivalence
+[slotIndexEquiv](../data/slotindex.jhp) turns these numbers into finite
+indices, with `natOfSlot` reading the number back.
+
+[decideIntFactor](../algebra/intdecide.jhp) solves `d * q = x` and
+returns a witness on success. With `d = 0` it succeeds only at `x = 0`,
+where it chooses `q = 0`. The equation then holds for every `q`.
+`decideIntDivides` keeps only existence. `decideIntMod` compares two
+residues for every modulus, using integer equality at modulus zero.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+import "@libmath/foundations/decidable.jhp" { verdict, verdictTrue }
+
+theorem enumerate(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), Slot(absInt(d))) { intModSlots(d, h) }
+
+theorem factor : Path(Int, fst(verdictTrue(decideIntFactor(Below(zero), intTwo), refl)),
+    Below(suc(zero))) { refl }
+
+theorem zeroDivisor : Path(Bool, verdict(decideIntDivides(intZero, intTwo)), false) { refl }
+```
+
 ## Integers modulo two
 
 [Signed division](../algebra/halves.jhp) reconstructs every integer x as

@@ -1,0 +1,36 @@
+import "support.jhps" { work, check, integer, nat }
+
+let src = "{work}/division.jhp"
+let prefix = `import "@libmath/algebra.jhp" *
+import "@libmath/algebra/intdecide.jhp" *
+import "@libmath/algebra/intmod.jhp" *
+`
+let equations = []
+for d in range(-3, 4) {
+    let a = integer(d)
+    let width = if d < 0 { -d } else { d }
+    for x in range(-6, 7) {
+        let b = integer(x)
+        let exact = if d == 0 { x == 0 } else { x % width == 0 }
+        push(equations, "Bool,verdict(decideIntDivides({a},{b})),{exact}")
+        push(equations, "Bool,verdict(decideIntMod({a},intMod({a},{b}),intMod({a},intZero))),{exact}")
+        if exact {
+            let factor = if d == 0 { 0 } else { x / d }
+            push(equations, "Int,fst(verdictTrue(decideIntFactor({a},{b}),refl)),{integer(factor)}")
+        }
+        if d != 0 {
+            let q = floor_div(x, width)
+            let quotient = if d < 0 { -q } else { q }
+            let r = x - width * q
+            let args = "{a},nonzeroInt({a},refl),{b}"
+            push(equations, "Int,quotientInt({args}),{integer(quotient)}")
+            push(equations, "Nat,remainderInt({args}),{nat(r)}")
+        }
+    }
+}
+for start in range(0, len(equations), 48) {
+    let block = enumerate(equations[start:start + 48])
+    let body = ["theorem t{i}: Path({eq}) {{refl}}\n" for i, eq in block]
+    check(src, prefix + body.join(""))
+}
+println("Euclidean division, {len(equations)} signed equations passed")

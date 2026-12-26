@@ -295,6 +295,53 @@ theorem parity(x: Int) -> Path(Bool, fst(intModTwo)(intMod(intTwo, x)), oddInt(x
 각 번호에서의 계산은 [순환 덮개 사이의 사상](cyclic.md#순환-덮개-사이의-사상)에
 나오는 사영과 같습니다.
 
+## 부호 있는 정수의 나눗셈
+
+0이 아닌 정수 `d`로 `x`를 나누면 [divideInt](../../algebra/intdivision.jhp)가
+`d * q + r = x`와 `0 ≤ r < |d|`를 만족하는 몫과 나머지를 계산합니다.
+`divideIntLaw`와 `remainderBound`는 각각 두 조건의 증명입니다.
+나누는 수의 부호를 바꾸면 몫의 부호가 바뀌고 나머지는 유지됩니다.
+예를 들어 −5 = (−2) × 3 + 1입니다.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+def minusFive : Int { Below(suc(suc(suc(suc(zero))))) }
+def minusTwo : Int { Below(suc(zero)) }
+
+theorem quotient : Path(Int, quotientInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
+    Above(suc(suc(suc(zero))))) { refl }
+
+theorem remainder : Path(Nat, remainderInt(minusTwo, nonzeroInt(minusTwo, refl), minusFive),
+    suc(zero)) { refl }
+```
+
+[divisionUnique](../../algebra/intremainders.jhp)는 해의 유일성을 증명합니다.
+특히 `quotientByTwo`와 `remainderByTwo`는 2로 나눈 결과가 각각
+`halfInt`와 홀짝 비트에 일치함을 보입니다. 나머지의 범위를 이용하면
+각 잉여류에 `BoundedNat(absInt(d))`의 대표원이 유일하게 정해집니다.
+[slotIndexEquiv](../../data/slotindex.jhp)로 이 수와 유한 인덱스 사이를
+오갈 수 있고 `natOfSlot`으로 수를 읽습니다.
+
+[decideIntFactor](../../algebra/intdecide.jhp)는 `d * q = x`의 해가 있으면
+그 해를 돌려줍니다. `d = 0`이면 `x = 0`일 때만 해가 있고 모든 `q`가
+해이므로 이때는 `q = 0`을 고릅니다. `decideIntDivides`는 해의 존재만
+판정합니다. `decideIntMod`는 모든 법에서 두 잉여류의 일치 여부를
+판정하며 법이 0이면 정수의 동등성을 사용합니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+import "@libmath/foundations/decidable.jhp" { verdict, verdictTrue }
+
+theorem enumerate(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(IntMod(d), Slot(absInt(d))) { intModSlots(d, h) }
+
+theorem factor : Path(Int, fst(verdictTrue(decideIntFactor(Below(zero), intTwo), refl)),
+    Below(suc(zero))) { refl }
+
+theorem zeroDivisor : Path(Bool, verdict(decideIntDivides(intZero, intTwo)), false) { refl }
+```
+
 ## 2를 법으로 하는 정수
 
 [부호 있는 나눗셈](../../algebra/halves.jhp)은 모든 정수 x를 2k 또는 2k +

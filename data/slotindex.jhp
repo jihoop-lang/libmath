@@ -1,0 +1,77 @@
+import "../foundations/cubical.jhp" { equiv }
+import "../foundations/decidable.jhp" { DecEq, decideBy }
+import "../foundations/empty.jhp" { absurd }
+import "../foundations/equivalence.jhp" { biInjective }
+import "../foundations/sets.jhp" { boolSet, subtypePath }
+import "nat.jhp" { Nat, suc, zero }
+import "natorder.jhp" { NatBefore, decideNat, natLess, nothingBeforeZero }
+import "slots.jhp" { Slot, firstSlot, laterSlot }
+
+// A natural strictly below n can be stored as a slot of length n.
+// The projection back to Nat certifies that this loses no information.
+pub def slotOfNat(n: Nat) -> (x: Nat) -> NatBefore(x, n) -> Slot(n) {
+    match n {
+        zero => fn x => nothingBeforeZero(x)
+        suc(k) with (ih) => fn x => match x {
+            zero => fn p => firstSlot(Slot(k))
+            suc(y) => fn p => laterSlot(Slot(k), ih(y, p))
+        }
+    }
+}
+
+pub def natOfSlot(n: Nat) -> Slot(n) -> Nat {
+    match n {
+        zero => absurd(Nat)
+        suc(_) with (ih) => fn s => match s { firstSlot => zero, laterSlot(t) => suc(ih(t)) }
+    }
+}
+
+pub theorem slotBack(n: Nat) -> (x: Nat) -> (p: NatBefore(x, n)) ->
+    Path(Nat, natOfSlot(n, slotOfNat(n, x, p)), x) {
+    match n {
+        zero => fn x => fn p => match nothingBeforeZero(x, p) {}
+        suc(_) with (ih) => fn x => match x {
+            zero => fn p => refl
+            suc(y) => fn p => path i => suc(ih(y, p, i))
+        }
+    }
+}
+
+pub theorem slotBelow(n: Nat) -> (i: Slot(n)) -> NatBefore(natOfSlot(n, i), n) {
+    match n {
+        zero => fn i => match i {}
+        suc(_) with (ih) => fn i => match i { firstSlot => refl, laterSlot(j) => ih(j) }
+    }
+}
+
+pub theorem slotIndexBack(n: Nat) -> (i: Slot(n)) ->
+    Path(Slot(n), slotOfNat(n, natOfSlot(n, i), slotBelow(n, i)), i) {
+    match n {
+        zero => fn i => match i {}
+        suc(k) with (ih) => fn i => match i {
+            firstSlot => refl
+            laterSlot(j) => path t => laterSlot(Slot(k), ih(j, t))
+        }
+    }
+}
+
+pub def BoundedNat(n: Nat) -> Type { Sigma(x: Nat, NatBefore(x, n)) }
+
+pub def slotIndexEquiv(n: Nat) -> Equiv(Slot(n), BoundedNat(n)) {
+    let put: Slot(n) -> BoundedNat(n) = fn i => (natOfSlot(n, i), slotBelow(n, i))
+    let get = fn (t: BoundedNat(n)) => slotOfNat(n, fst(t), snd(t))
+    equiv[Slot(n), BoundedNat(n)](put, get, slotIndexBack(n), fn t =>
+        subtypePath[Nat](fn x => NatBefore(x, n), fn x => boolSet(natLess(x, n), true),
+            put(get(t)), t, slotBack(n, fst(t), snd(t))))
+}
+
+pub opaque slotIndexInjective(n: Nat, i: Slot(n), j: Slot(n), p: Path(Nat, natOfSlot(n, i), natOfSlot(n, j)))
+    -> Path(Slot(n), i, j) {
+    let e = slotIndexEquiv(n)
+    biInjective(fst(e), snd(e), i, j, subtypePath[Nat](fn x => NatBefore(x, n),
+        fn x => boolSet(natLess(x, n), true), fst(e)(i), fst(e)(j), p))
+}
+
+pub def decideSlot(n: Nat) -> DecEq(Slot(n)) {
+    decideBy[Slot(n), Nat](natOfSlot(n), slotIndexInjective(n), decideNat)
+}
