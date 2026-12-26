@@ -1,7 +1,8 @@
-import "cubical.jhp" { equiv, pathToEquiv, ua }
+import "cubical.jhp" { backTransport, backwards, concat, equiv, fromPathP, pathToEquiv, sym, toPathP, ua }
 import "equivalence.jhp" { BiInv, biInjective, composeEquiv }
 import "pathequiv.jhp" { IsGroupoid }
 import "product.jhp" { Prod }
+import "proposition.jhp" { propLine }
 import "reindex.jhp" { isBiInvProp }
 import "sets.jhp" { injectiveSet, piSet, subtypePathEquiv }
 import "univalence.jhp" { uaEta, uaRight }
@@ -59,4 +60,37 @@ pub def familyUnivalence.{u, v}[X: Type.{u}](F: X -> Type.{v}, G: X -> Type.{v})
     equiv[U, V](fn p => fn x => pathToEquiv(path i => p(i, x)), fn e => path i => fn x => ua(e(x), i),
         fn p => path j => path i => fn x => uaEta(path t => p(t, x), j, i),
         fn e => path i => fn x => uaRight(e(x), i))
+}
+
+// Two maps extend across type lines if they commute with transport.
+// First compare them on transported inputs and then on every input.
+pub opaque functionLine.{u, v}[A: Type.{u}, B: Type.{u}, C: Type.{v}, D: Type.{v}](
+    p: Path(Type.{u}, A, B), q: Path(Type.{v}, C, D), f: A -> C, g: B -> D,
+    h: (x: A) -> Path(D, transport(q, f(x)), g(transport(p, x))))
+    -> PathP(path i => p(i) -> q(i), f, g) {
+    let K = path i => p(i) -> q(i)
+    let k = transport(K, f)
+    let t = path i => transp(path j => K(i & j), ~i, f)
+    let r = fn (x: A) => fromPathP(q, f(x), k(transport(p, x)),
+        path i => t(i, transp(path j => p(i & j), ~i, x)))
+    let point = fn (y: B) => {
+        let x = backwards(p, y)
+        let a = backTransport(p, y)
+        let b = concat(sym(r(x)), g(transport(p, x)), h(x))
+        path i => hcomp(D, b(i), j => {
+            i = i0 => k(a(j))
+            i = i1 => g(a(j))
+        })
+    }
+    toPathP(K, f, g, path i => fn y => point(y, i))
+}
+
+// For equivalences the proof of invertibility extends uniquely.
+pub opaque equivLine.{u, v}[A: Type.{u}, B: Type.{u}, C: Type.{v}, D: Type.{v}](
+    p: Path(Type.{u}, A, B), q: Path(Type.{v}, C, D), e: Equiv(A, C), d: Equiv(B, D),
+    h: (x: A) -> Path(D, transport(q, fst(e)(x)), fst(d)(transport(p, x))))
+    -> PathP(path i => Equiv(p(i), q(i)), e, d) {
+    let f = functionLine.{u, v}[A, B, C, D](p, q, fst(e), fst(d), h)
+    let b = propLine(path i => BiInv(p(i), q(i), f(i)), snd(e), snd(d), isBiInvProp[B, D](fst(d)))
+    path i => (f(i), b(i))
 }

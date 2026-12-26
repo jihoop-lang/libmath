@@ -1,0 +1,103 @@
+import "../algebra/group.jhp" { mul, rightTranslation }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModGroup, intModSet }
+import "../algebra/intpower.jhp" { intOne }
+import "../data/integer.jhp" { Int, addInt, intZero, up }
+import "../foundations/cubical.jhp" { concat3, transportMap }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/homotopy.jhp" { equivLine, functionLine }
+import "../foundations/maps.jhp" { fiberTotal }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "../foundations/sets.jhp" { IsSet, isSetProp }
+import "../foundations/surjection.jhp" { FiberOf }
+import "circle.jhp" { Circle, base, circleCover, circleInd, coverBeta, loop }
+import "circleclasses.jhp" { circleFiberAtDegree }
+import "circlemaps.jhp" { circleDegreeMap, circleDegreeMapBeta, windingAtBase }
+import "circlemonodromy.jhp" { circleMonodromyAt }
+import "connected.jhp" { circleConnected, connectedPropAt }
+import "winding.jhp" { Cover, Loops, decodeEncode, follow, followTurns, turns, winding }
+
+// Maps of circle families are built from a single commuting square.
+pub def circleFamilyMap.{u, v}(F: Circle -> Type.{u}, G: Circle -> Type.{v}, f: F(base) -> G(base),
+    h: (x: F(base)) -> Path(G(base), transport(path i => G(loop(i)), f(x)),
+        f(transport(path i => F(loop(i)), x))), t: Circle) -> F(t) -> G(t) {
+    circleInd.{max(u, v)}(fn x => F(x) -> G(x), f,
+        functionLine.{u, v}[F(base), F(base), G(base), G(base)](path i => F(loop(i)), path i => G(loop(i)), f, f, h), t)
+}
+
+// An equivalence of the reference fibers extends to all fibers
+// when it commutes with transport around the generator.
+pub def circleFamilyEquiv.{u, v}(F: Circle -> Type.{u}, G: Circle -> Type.{v}, e: Equiv(F(base), G(base)),
+    h: (x: F(base)) -> Path(G(base), transport(path i => G(loop(i)), fst(e)(x)),
+        fst(e)(transport(path i => F(loop(i)), x))), t: Circle) -> Equiv(F(t), G(t)) {
+    circleInd.{max(u, v)}(fn x => Equiv(F(x), G(x)), e,
+        equivLine.{u, v}[F(base), F(base), G(base), G(base)](path i => F(loop(i)), path i => G(loop(i)), e, e, h), t)
+}
+
+// Translation by one residue specifies a family for every signed d.
+pub def residueRotation(d: Int) -> Equiv(IntMod(d), IntMod(d)) {
+    rightTranslation(intModGroup(d), intMod(d, intOne))
+}
+
+pub def CyclicCover(d: Int, t: Circle) -> Type { circleCover(residueRotation(d), t) }
+
+pub theorem cyclicStep(d: Int, m: Int)
+    -> Path(IntMod(d), transport(path i => CyclicCover(d, loop(i)), intMod(d, m)), intMod(d, up(m))) {
+    coverBeta(residueRotation(d), intMod(d, m))
+}
+
+// Reduction modulo d on every fiber of the universal cover.
+pub def cyclicReduce(d: Int, t: Circle) -> Cover(t) -> CyclicCover(d, t) {
+    circleFamilyMap(Cover, CyclicCover(d), intMod(d), cyclicStep(d), t)
+}
+
+pub opaque cyclicFollow(d: Int, p: Loops, m: Int)
+    -> Path(IntMod(d), transport(path i => CyclicCover(d, p(i)), intMod(d, m)), intMod(d, addInt(m, winding(p)))) {
+    let w = winding(p)
+    concat3(transportMap[Circle](Cover, CyclicCover(d), cyclicReduce(d), base, base, p, m),
+        intMod(d, follow(turns(w), m)), path i => intMod(d, follow(decodeEncode(base, p, ~i), m)),
+        intMod(d, addInt(m, w)), path i => intMod(d, followTurns(m, w, i)))
+}
+
+pub def cyclicSet(d: Int, t: Circle) -> IsSet(CyclicCover(d, t)) {
+    connectedPropAt[Circle](base, circleConnected, fn x => IsSet(CyclicCover(d, x)),
+        fn x => isSetProp(CyclicCover(d, x)), base, intModSet(d), t)
+}
+
+opaque compareTurn(d: Int, h: Path(Int, d, intZero) -> Empty, r: IntMod(d))
+    -> Path(FiberOf(Circle, Circle, circleDegreeMap(d), base),
+        transport(path i => FiberOf(Circle, Circle, circleDegreeMap(d), loop(i)),
+            fst(circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h))(r)),
+        fst(circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h))(
+            transport(path i => CyclicCover(d, loop(i)), r))) {
+    let f = circleDegreeMap(d)
+    let L = fst(circleFiberAtDegree(f, d, circleDegreeMapBeta(d), h))
+    let t = transport(path i => CyclicCover(d, loop(i)), r)
+    let step = fn (n: Int) => mul(intModGroup(d), r, intMod(d, n))
+    concat3(circleMonodromyAt(f, d, circleDegreeMapBeta(d), h, loop, r), L(step(intOne)),
+        path i => L(step(windingAtBase(loop, i))), L(t), path i => L(coverBeta(residueRotation(d), r, ~i)))
+}
+
+// The equivalence on residues over base now extends to an actual
+// equivalence of families, with the same computation at base.
+pub def cyclicFibers(d: Int, h: Path(Int, d, intZero) -> Empty, t: Circle)
+    -> Equiv(CyclicCover(d, t), FiberOf(Circle, Circle, circleDegreeMap(d), t)) {
+    let f = circleDegreeMap(d)
+    circleFamilyEquiv(CyclicCover(d), FiberOf(Circle, Circle, f),
+        circleFiberAtDegree(f, d, circleDegreeMapBeta(d), h), compareTurn(d, h), t)
+}
+
+pub def cyclicTotal(d: Int, h: Path(Int, d, intZero) -> Empty)
+    -> Equiv(Circle, Sigma(t: Circle, CyclicCover(d, t))) {
+    let f = circleDegreeMap(d)
+    let F = FiberOf(Circle, Circle, f)
+    let X = Sigma(t: Circle, F(t))
+    let Y = Sigma(t: Circle, CyclicCover(d, t))
+    let e = fiberwiseSigma[Circle](CyclicCover(d), F, cyclicFibers(d, h))
+    composeEquiv[Circle, X, Y](fiberTotal(f), reverseEquiv[Y, X](e))
+}
+
+pub theorem cyclicProjection(d: Int, h: Path(Int, d, intZero) -> Empty, x: Circle)
+    -> Path(Circle, fst(fst(cyclicTotal(d, h))(x)), circleDegreeMap(d, x)) {
+    refl
+}

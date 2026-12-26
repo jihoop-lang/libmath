@@ -346,3 +346,43 @@ theorem label(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> 
     refl
 }
 ```
+
+## 순환 덮개
+
+원의 자기 사상에서 섬유의 각 연결 성분에 붙인 번호에 루프의 감김수를
+더하면 [모노드로미](../../topology/circlemonodromy.jhp)를 얻습니다.
+차수가 0이 아니면 `circleMonodromy`는 섬유의 각 점에 대해 이 공식을
+증명합니다. 섬유의 점에 들어 있는 경로 뒤에 루프를 이어 붙이는
+운반의 방향이 덧셈의 부호를 결정합니다.
+
+[CyclicCover](../../topology/cycliccover.jhp)는 `d`를 법으로 하는 잉여류의
+집합을 1을 더하는 순열로 자기 자신과 붙입니다. `cyclicReduce`는 정수
+덮개의 각 섬유에서 `d`를 법으로 하는 잉여류를 취합니다. 이 사상은
+운반과 교환하므로 감김수가 `−3`인 루프를 따라가면 각 번호에서 3을
+뺍니다. 양수든 음수든 `d ≠ 0`이면 모든 점에서 `cyclicFibers`로 이
+덮개와 `circleDegreeMap(d)`의 섬유 사이의 동치를 얻습니다. 전체 공간은
+원이고, 사영을 계산하면 같은 차수의 사상이 됩니다.
+
+[법이 0, 1, 2인 경우](../../topology/cycliccases.jhp)를 확인해 봅시다.
+0을 법으로 하면 전체 공간이 축약 가능한
+[보편 덮개](../../topology/universal.jhp)를 얻습니다. 1을 법으로 하면
+각 섬유가 축약됩니다. 2를 법으로 하면 번호는 짝홀성으로 결정됩니다.
+`cyclicSheets`는 이 덮개와 `red`, `blue`, `rise`, `fall`로 생성된 두 겹
+덮개 사이의 동치를 줍니다.
+
+```jihoop check
+import "@libmath/circlecovers.jhp" *
+
+theorem followLoop(d: Int, p: Loops, m: Int)
+    -> Path(IntMod(d), transport(path i => CyclicCover(d, p(i)), intMod(d, m)), intMod(d, addInt(m, winding(p)))) {
+    cyclicFollow(d, p, m)
+}
+
+theorem total(d: Int, h: Path(Int, d, intZero) -> Empty, x: Circle)
+    -> Path(Circle, fst(fst(cyclicTotal(d, h))(x)), circleDegreeMap(d, x)) {
+    refl
+}
+
+theorem universal : IsContr(Sigma(t: Circle, CyclicCover(intZero, t))) { cyclicZeroTotal }
+theorem parity(m: Int) -> Path(Bool, fst(cyclicTwo(base))(intMod(intTwo, m)), oddInt(m)) { refl }
+```
