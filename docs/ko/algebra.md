@@ -123,6 +123,50 @@ theorem twoTurns(x: Int, y: Int)
 [windingConcat](../../topology/winding.jhp)이 순방향의 준동형 법칙을
 증명합니다.
 
+## 정수 지수와 정수환의 보편 성질
+
+군 G에 대해 `intPower(G, x, n)`은 항등원에서 시작해 양의 방향으로는 x를,
+음의 방향으로는 x의 역원을 오른쪽에 곱합니다. 임의 우주에 속하는 군에서
+계산할 수 있고 가환성은 필요하지 않습니다.
+[ℤ의 보편 성질](../../algebra/intpower.jhp)은 ℤ에서 나가는 군 준동형을
+1에서의 값과 동일시합니다.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem powers(A: Type1, G: Group(A)) -> Equiv(GroupHom(Int, A, integerGroup, G), A) {
+    integerUniversal(G)
+}
+
+theorem signs : Path(Int, mulInt(Below(suc(zero)), Below(zero)), Above(suc(suc(zero)))) {
+    refl
+}
+```
+
+정수 덧셈군에서는 이 연산으로 부호가 있는 곱셈을 계산합니다.
+[정수환](../../algebra/integerring.jhp)은 `mulInt`를 곱셈으로 사용합니다.
+가환환 C로 가는 단위원 보존 준동형은 n을 `intCast(C, n)`으로 보냅니다.
+이는 단위원을 n의 절댓값만큼 더하고 부호를 붙인 원소입니다.
+`integerInitial`은 이 준동형의 존재성과 유일성을 함께 증명합니다.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem unique(A: Type1, C: CommRing(A)) -> IsContr(RingHom(Int, A, integerRing, C)) {
+    integerInitial(C)
+}
+
+theorem modTwoProduct(m: Int, n: Int)
+    -> Path(Bool, oddInt(mulInt(m, n)), and2(oddInt(m), oddInt(n))) {
+    mapMul[Int, Bool](integerRing, f2CommRing, parityRingHom, m, n)
+}
+```
+
+`intCastParity`는 [홀짝을 판정하는 사상](../../algebra/parity.jhp)이
+`intCast(f2CommRing)`과 같음을 보입니다. 이로써
+[2로 나눈 동치류](../../examples/modtwo.jhp)를 계산하는 알고리즘의
+곱셈 보존 법칙을 얻습니다.
+
 ## 군 사이의 경로
 
 `Groups.{u}`는 우주 `u`의 타입과 그 위의 군 구조를 쌍으로 묶습니다.

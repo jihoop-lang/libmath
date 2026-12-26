@@ -1,0 +1,84 @@
+import "../data/integer.jhp" { Int }
+import "../data/intset.jhp" { intSet }
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { concat, sym }
+import "group.jhp" { Group }
+import "grouphom.jhp" { GroupHom, composeHom, idHom }
+import "intgroup.jhp" { integerAbelian, integerGroup }
+import "intpower.jhp" { homIntPower, intOne, intPower, integerHomExt, intPowerAdd, intPowerHom, intPowerOne, intTimesHom }
+import "monoid.jhp" { makeMonoid }
+import "ring.jhp" { CommRing, additive, distribLeft, makeCommRing, ringOne, times, timesOne }
+import "ringhom.jhp" { RingHom, addHom, mapOne, ringHomExt }
+
+// Multiplication is repeated signed addition.
+pub def mulInt : Int -> Int -> Int { intPower(integerGroup) }
+
+pub theorem oneMulInt(n: Int) -> Path(Int, mulInt(intOne, n), n) {
+    integerHomExt(integerGroup, intPowerHom(integerGroup, intOne), idHom(integerGroup), intPowerOne(integerGroup, intOne), n)
+}
+
+// Applying a homomorphism to n times m gives the nth power of its
+// value at m. Specializing to powers yields associativity in Z.
+pub opaque intPowerMul.{u}[A: Type.{u}](G: Group(A), x: A, m: Int, n: Int)
+    -> Path(A, intPower(G, x, mulInt(m, n)), intPower(G, intPower(G, x, m), n)) {
+    homIntPower[Int, A](integerGroup, G, intPowerHom(G, x), m, n)
+}
+
+pub theorem mulIntAssoc(x: Int, y: Int, z: Int)
+    -> Path(Int, mulInt(mulInt(x, y), z), mulInt(x, mulInt(y, z))) {
+    sym(intPowerMul(integerGroup, x, y, z))
+}
+
+pub opaque mulIntComm(x: Int, y: Int) -> Path(Int, mulInt(x, y), mulInt(y, x)) {
+    integerHomExt(integerGroup, intPowerHom(integerGroup, x), intTimesHom(integerAbelian, x),
+        concat(intPowerOne(integerGroup, x), mulInt(intOne, x), sym(oneMulInt(x))), y)
+}
+
+pub def integerRing : CommRing(Int) {
+    let M = makeMonoid[Int](mulInt, intSet, mulIntAssoc, intOne, oneMulInt, intPowerOne(integerGroup))
+    makeCommRing[Int](integerAbelian, M, mulIntComm, intPowerAdd(integerGroup))
+}
+
+// Every unital ring receives an integer n by adding its unit n times.
+pub def intCast.{u}[A: Type.{u}](C: CommRing(A)) -> Int -> A {
+    intPower(additive(fst(C)), ringOne(fst(C)))
+}
+
+pub opaque intCastTimes.{u}[A: Type.{u}](C: CommRing(A), x: A, n: Int)
+    -> Path(A, intPower(additive(fst(C)), x, n), times(fst(C), x, intCast(C, n))) {
+    let R = fst(C)
+    let G = additive(R)
+    let e = ringOne(R)
+    let h: GroupHom(A, A, G, G) = (times(R, x), distribLeft(R, x))
+    let f = composeHom[Int, A, A](integerGroup, G, G, intPowerHom(G, e), h)
+    let one = concat(path i => times(R, x, intPowerOne(G, e, i)), x, timesOne(R, x))
+    integerHomExt(G, intPowerHom(G, x), f, concat(intPowerOne(G, x), fst(f)(intOne), sym(one)), n)
+}
+
+pub opaque intCastMul.{u}[A: Type.{u}](C: CommRing(A), m: Int, n: Int)
+    -> Path(A, intCast(C, mulInt(m, n)), times(fst(C), intCast(C, m), intCast(C, n))) {
+    let R = fst(C)
+    concat(intPowerMul(additive(R), ringOne(R), m, n), times(R, intCast(C, m), intCast(C, n)),
+        intCastTimes(C, intCast(C, m), n))
+}
+
+pub def integerMap.{u}[A: Type.{u}](C: CommRing(A)) -> RingHom(Int, A, integerRing, C) {
+    let G = additive(fst(C))
+    let e = ringOne(fst(C));
+    (intCast(C), (intPowerAdd(G, e), (intCastMul(C), intPowerOne(G, e))))
+}
+
+pub theorem integerInitial.{u}[A: Type.{u}](C: CommRing(A)) -> IsContr(RingHom(Int, A, integerRing, C)) {
+    let G = additive(fst(C))
+    let e = ringOne(fst(C));
+    (integerMap(C), fn h => ringHomExt[Int, A](integerRing, C, integerMap(C), h,
+        integerHomExt(G, intPowerHom(G, e), addHom[Int, A](integerRing, C, h),
+            concat(intPowerOne(G, e), fst(h)(intOne), sym(mapOne[Int, A](integerRing, C, h))))))
+}
+
+pub opaque mapIntCast.{u, v}[A: Type.{u}, B: Type.{v}](C: CommRing(A), D: CommRing(B),
+    h: RingHom(A, B, C, D), n: Int) -> Path(B, fst(h)(intCast(C, n)), intCast(D, n)) {
+    let G = additive(fst(D))
+    concat(homIntPower[A, B](additive(fst(C)), G, addHom[A, B](C, D, h), ringOne(fst(C)), n),
+        intCast(D, n), path i => intPower(G, mapOne[A, B](C, D, h, i), n))
+}

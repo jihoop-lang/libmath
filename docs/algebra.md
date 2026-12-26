@@ -128,6 +128,49 @@ This avoids needing a general set truncation. The group operation
 remains path concatenation, and [windingConcat](../topology/winding.jhp)
 proves the forward homomorphism law.
 
+## Integer powers and the initial ring
+
+For a group G, `intPower(G, x, n)` starts at the unit and multiplies
+on the right by x for positive steps and by its inverse for negative
+steps. This works for noncommutative groups and for carriers in
+arbitrary universes. [The universal property of ℤ](../algebra/intpower.jhp)
+identifies a homomorphism from ℤ with its value at 1.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem powers(A: Type1, G: Group(A)) -> Equiv(GroupHom(Int, A, integerGroup, G), A) {
+    integerUniversal(G)
+}
+
+theorem signs : Path(Int, mulInt(Below(suc(zero)), Below(zero)), Above(suc(suc(zero)))) {
+    refl
+}
+```
+
+For the additive group of integers, this operation computes signed
+multiplication. [The integer ring](../algebra/integerring.jhp) takes
+`mulInt` as its product. A unital homomorphism into a commutative ring C
+must send n to `intCast(C, n)`, the sum of n copies of the unit with the
+appropriate sign. `integerInitial` proves existence and uniqueness together.
+
+```jihoop check
+import "@libmath/algebra.jhp" *
+
+theorem unique(A: Type1, C: CommRing(A)) -> IsContr(RingHom(Int, A, integerRing, C)) {
+    integerInitial(C)
+}
+
+theorem modTwoProduct(m: Int, n: Int)
+    -> Path(Bool, oddInt(mulInt(m, n)), and2(oddInt(m), oddInt(n))) {
+    mapMul[Int, Bool](integerRing, f2CommRing, parityRingHom, m, n)
+}
+```
+
+The [parity map](../algebra/parity.jhp) agrees with `intCast(f2CommRing)`
+by `intCastParity`. This gives a proof of the product law for the same
+algorithm used to [compute classes modulo two](../examples/modtwo.jhp).
+
 ## Paths of groups
 
 `Groups.{u}` pairs a type in universe `u` with a group structure on it.
