@@ -196,6 +196,68 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
 }
 ```
 
+## 원을 두 바퀴 도는 사상
+
+[Sheet의 전체 공간](../../topology/sheetcircle.jhp)도 원입니다.
+빨간 점에서 출발해 `rise`를 따라 파란 점에 도달한 뒤 `fall`을 따라
+돌아옵니다. 이 두 경로를 합치면 한 바퀴가 됩니다.
+역방향에서는 `rise`를 기점으로 수축하고 `fall`을 생성 루프로 보냅니다.
+증명에서 `fall` 위의 정사각형은
+[concatCorner](../../foundations/cubical.jhp)로 채웁니다.
+
+각 경로를 사영하면 한 바퀴가 되므로
+[원 좌표에서 본 사영](../../topology/sheetdegree.jhp)의 차수는 2입니다.
+`mapConcat`은 경로를 합성한 뒤 사상을 적용한 결과와 각 경로의 상을
+합성한 결과를 잇습니다. 이때 두 경로의 양 끝점이 달라도 됩니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem circuit : Equiv(Circle, Sigma(t: Circle, Sheet(t))) { sheetCircle }
+
+theorem projectedDegree : Path(Int, circleMapDegree(fn x => fst(fst(sheetCircle)(x))), intTwo) {
+    sheetDoubleDegree
+}
+
+theorem projection(p: SheetLoops) -> Path(Int, winding(path i => fst(p(i))), doubleInt(sheetWinding(p))) {
+    sheetProjection(p)
+}
+```
+
+[기본군에 유도되는 사상](../../topology/sheetloops.jhp)은 정수를 두 배로 만듭니다.
+루프를 빨간 점에서 시작하고 끝나는 루프로 들어 올릴 수 있는 필요충분조건은
+감김수가 짝수인 것입니다. 예를 들어 거꾸로 두 바퀴를 도는 경로에
+`sheetLiftEven`의 역함수를 적용하면 전체 공간에서 거꾸로 한 바퀴 도는
+경로로 직접 계산됩니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+def backwardTwice : Loops { turns(Below(suc(zero))) }
+
+def lifted : FiberOf(SheetLoops, Loops, projectSheet, backwardTwice) {
+    fst(snd(snd(sheetLiftEven(backwardTwice))))(refl)
+}
+
+theorem half : Path(SheetLoops, fst(lifted), path i => traverseSheet(turns(Below(zero), i))) { refl }
+```
+
+[차수 2 사상의 섬유들](../../topology/doublingcover.jhp)도 같은 타입족을
+이룹니다. 따라서 각도의 절반을 연속적으로 선택할 수 없습니다.
+그런 선택은 연결된 이중 덮개의 단면을 주기 때문입니다.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem fibers(t: Circle) -> Equiv(FiberOf(Circle, Circle, circleDegreeMap(intTwo), t), Sheet(t)) {
+    doublingSheet(t)
+}
+
+theorem noHalf(g: Circle -> Circle, h: (t: Circle) -> Path(Circle, circleDegreeMap(intTwo, g(t)), t)) -> Empty {
+    noCircleHalf(g, h)
+}
+```
+
 ## 이중 덮개의 대칭
 
 비트는 연결 성분을 기록합니다. 덮개에는 기준점 위의 실제 섬유도 있습니다.

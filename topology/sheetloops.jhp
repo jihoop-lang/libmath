@@ -1,0 +1,70 @@
+import "../algebra/group.jhp" { Group }
+import "../algebra/halves.jhp" { Even, doubleInt, evenHalf, isDoubleEven }
+import "../algebra/hom.jhp" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/parity.jhp" { oddInt }
+import "../data/integer.jhp" { Int, addInt }
+import "../data/intset.jhp" { intSet }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/sets.jhp" { IsSet, boolSet, injectiveSet, sigmaPathExtAt }
+import "../foundations/settrunc.jhp" { setTruncProp, untruncate }
+import "../foundations/surjection.jhp" { FiberOf, Injective, fiberProp }
+import "circle.jhp" { Circle, base }
+import "fundamental.jhp" { Pi1, forgetTruncation, fundamentalGroup, mapLoopConcat, pi1Map }
+import "loopgroup.jhp" { loopGroup }
+import "pi1.jhp" { loopsSet }
+import "sheetcircle.jhp" { SheetTotal, readSheet, redPoint, sheetCircle, traverseSheet }
+import "sheetdegree.jhp" { SheetLoops, projectSheet, sheetDoubleWinding, sheetProjection, sheetWinding }
+import "sheets.jhp" { Sheet, sheetPath }
+import "winding.jhp" { Loops, circleLoops, turns, winding, windingConcat }
+
+// Two lifts with the same projection coincide since the sheets form a set.
+pub opaque projectSheetInjective : Injective(SheetLoops, Loops, projectSheet) {
+    let h = transport(path i => IsSet(sheetPath(base, ~i)), boolSet)
+    sigmaPathExtAt[Circle](Sheet, redPoint, redPoint, h)
+}
+
+// An even winding number supplies an actual lift. Traverse both
+// tracks half as many times, also for negative winding numbers.
+pub def sheetLiftEven(p: Loops) -> Equiv(FiberOf(SheetLoops, Loops, projectSheet, p), Even(winding(p))) {
+    let n = winding(p)
+    let T = FiberOf(SheetLoops, Loops, projectSheet, p)
+    let f = fn (u: T) => isDoubleEven(n, (sheetWinding(fst(u)),
+        concat(sym(sheetProjection(fst(u))), n, path i => winding(snd(u)(i)))))
+    let g: Even(n) -> T = fn h => {
+        let d = evenHalf(n, h)
+        let q = path i => traverseSheet(turns(fst(d), i));
+        (q, biInjective(winding, snd(circleLoops), projectSheet(q), p,
+            concat(sheetDoubleWinding(fst(d)), n, snd(d))))
+    }
+    propEquiv[T, Even(n)](fiberProp(projectSheet, loopsSet, projectSheetInjective, p), boolSet(oddInt(n), false), f, g)
+}
+
+pub def sheetLoopsSet : IsSet(SheetLoops) { injectiveSet(projectSheet, loopsSet, projectSheetInjective) }
+
+pub def sheetLoopGroup : Group(SheetLoops) { loopGroup(SheetTotal, redPoint, sheetLoopsSet) }
+
+pub def sheetLoopIso : GroupIso(SheetLoops, Int, sheetLoopGroup, integerGroup) {
+    let e = pathEquiv(reverseEquiv(sheetCircle), redPoint, redPoint)
+    let w = composeEquiv[SheetLoops, Loops, Int](e, circleLoops)
+    groupIsoOfEquiv[SheetLoops, Int](sheetLoopGroup, integerGroup, w, fn p => fn q =>
+        concat(path i => winding(mapLoopConcat(readSheet, redPoint, p, q, i)),
+            addInt(sheetWinding(p), sheetWinding(q)), windingConcat(fst(e)(p), fst(e)(q))))
+}
+
+pub def sheetPi1Iso : GroupIso(Pi1(SheetTotal, redPoint), Int, fundamentalGroup(SheetTotal, redPoint), integerGroup) {
+    composeIso[Pi1(SheetTotal, redPoint), SheetLoops, Int](fundamentalGroup(SheetTotal, redPoint),
+        sheetLoopGroup, integerGroup, forgetTruncation(SheetTotal, redPoint, sheetLoopsSet), sheetLoopIso)
+}
+
+pub theorem sheetPi1Projection(u: Pi1(SheetTotal, redPoint))
+    -> Path(Int, winding(untruncate[Loops](loopsSet, pi1Map[SheetTotal, Circle](fn t => fst(t), redPoint, u))),
+        doubleInt(fst(fst(sheetPi1Iso))(u))) {
+    let f = fn (v: Pi1(SheetTotal, redPoint)) =>
+        winding(untruncate[Loops](loopsSet, pi1Map[SheetTotal, Circle](fn t => fst(t), redPoint, v)))
+    let g = fn (v: Pi1(SheetTotal, redPoint)) => doubleInt(fst(fst(sheetPi1Iso))(v))
+    setTruncProp[SheetLoops](fn v => Path(Int, f(v), g(v)), fn v => intSet(f(v), g(v)), sheetProjection, u)
+}

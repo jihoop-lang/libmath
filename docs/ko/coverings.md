@@ -201,3 +201,5 @@ theorem project(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F:
 상수 루프를 따르면 false에, 생성 루프를 따르면 true에 도달합니다.
 전체 공간은 연결되어 있으며 한 바퀴를 도는 루프를 false에서 시작하고
 끝나는 루프로 들어 올릴 수 없습니다.
+[인덱스가 있는 타입족을 사용하면](universe.md#원을-두-바퀴-도는-사상)
+전체 공간은 원과 동치이고 안정자는 감김수가 짝수인 루프들의 부분군입니다.

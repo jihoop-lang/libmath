@@ -1,0 +1,54 @@
+import "../foundations/cubical.jhp" { concat, concatCorner, equiv, mapConcat }
+import "circle.jhp" { Circle, base, circleRec, loop }
+import "loopgroup.jhp" { reflConcat }
+import "sheets.jhp" { Sheet, blue, fall, red, rise }
+
+pub def SheetTotal : Type { Sigma(t: Circle, Sheet(t)) }
+pub def redPoint : SheetTotal { (base, red) }
+pub def bluePoint : SheetTotal { (base, blue) }
+
+pub def risePath : Path(SheetTotal, redPoint, bluePoint) { path i => (loop(i), rise(i)) }
+pub def fallPath : Path(SheetTotal, bluePoint, redPoint) { path i => (loop(i), fall(i)) }
+pub def sheetCircuit : Path(SheetTotal, redPoint, redPoint) { concat(risePath, redPoint, fallPath) }
+
+// Traverse both tracks in one turn. The inverse contracts the
+// rising track to the basepoint and retains the falling track.
+pub def traverseSheet : Circle -> SheetTotal { circleRec(redPoint, sheetCircuit) }
+
+def collapseTrack[x: Circle](z: Sheet(x)) -> Circle {
+    match z {
+        red => base
+        blue => base
+        rise(i) => base
+        fall(i) => loop(i)
+    }
+}
+
+pub def readSheet(t: SheetTotal) -> Circle { collapseTrack(snd(t)) }
+
+pub theorem readCircuit : Path(Path(Circle, base, base), path i => readSheet(sheetCircuit(i)), loop) {
+    concat(mapConcat(readSheet, redPoint, bluePoint, risePath, redPoint, fallPath), loop, reflConcat(loop))
+}
+
+pub theorem readTraverse(x: Circle) -> Path(Circle, readSheet(traverseSheet(x)), x) {
+    match x {
+        base => refl
+        loop(i) => path j => readCircuit(j, i)
+    }
+}
+
+// On the first track grow the path to blue. On the second slide
+// its endpoints along the circuit and along the falling track.
+pub theorem traverseRead[x: Circle](z: Sheet(x))
+    -> Path(SheetTotal, traverseSheet(readSheet((x, z))), (x, z)) {
+    match z {
+        red => refl
+        blue => risePath
+        rise(i) => path j => risePath(i & j)
+        fall(i) => concatCorner(risePath, redPoint, fallPath, i)
+    }
+}
+
+pub def sheetCircle : Equiv(Circle, SheetTotal) {
+    equiv[Circle, SheetTotal](traverseSheet, readSheet, readTraverse, fn t => traverseRead(snd(t)))
+}

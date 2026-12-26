@@ -198,6 +198,66 @@ theorem invariants(B: Type1, h: IsSet(B)) -> Equiv(Bool -> B, DoubleCover -> B) 
 }
 ```
 
+## Two turns around the circle
+
+The [total space of Sheet](../topology/sheetcircle.jhp) is itself a circle.
+Start at red, follow `rise` to blue and return along `fall`. These two
+tracks together give one circuit. In the reverse direction collapse
+`rise` to the basepoint and send `fall` to the generating loop. The proof
+fills the square over `fall` with [concatCorner](../foundations/cubical.jhp).
+
+Each track projects to one turn, so the
+[projection in circle coordinates](../topology/sheetdegree.jhp) has
+degree two. The correction for concatenating paths is `mapConcat`.
+It allows different endpoints for the two tracks.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem circuit : Equiv(Circle, Sigma(t: Circle, Sheet(t))) { sheetCircle }
+
+theorem projectedDegree : Path(Int, circleMapDegree(fn x => fst(fst(sheetCircle)(x))), intTwo) {
+    sheetDoubleDegree
+}
+
+theorem projection(p: SheetLoops) -> Path(Int, winding(path i => fst(p(i))), doubleInt(sheetWinding(p))) {
+    sheetProjection(p)
+}
+```
+
+The [induced map on fundamental groups](../topology/sheetloops.jhp)
+doubles integers. A loop lifts to a loop at red exactly when its winding
+number is even. For example, the inverse of `sheetLiftEven` takes two
+backward turns to one backward circuit by computation.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+def backwardTwice : Loops { turns(Below(suc(zero))) }
+
+def lifted : FiberOf(SheetLoops, Loops, projectSheet, backwardTwice) {
+    fst(snd(snd(sheetLiftEven(backwardTwice))))(refl)
+}
+
+theorem half : Path(SheetLoops, fst(lifted), path i => traverseSheet(turns(Below(zero), i))) { refl }
+```
+
+The [fibers of the degree two map](../topology/doublingcover.jhp)
+give the same family. Consequently there is no continuous choice of
+a half angle, since it would give a section of the connected double cover.
+
+```jihoop check
+import "@libmath/universe.jhp" *
+
+theorem fibers(t: Circle) -> Equiv(FiberOf(Circle, Circle, circleDegreeMap(intTwo), t), Sheet(t)) {
+    doublingSheet(t)
+}
+
+theorem noHalf(g: Circle -> Circle, h: (t: Circle) -> Path(Circle, circleDegreeMap(intTwo, g(t)), t)) -> Empty {
+    noCircleHalf(g, h)
+}
+```
+
 ## Symmetries of double covers
 
 The bit records the connected component. A cover also has a concrete

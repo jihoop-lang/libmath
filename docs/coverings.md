@@ -206,3 +206,6 @@ theorem project(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F:
 In the [color cover](../tests/coverlifting.jhp) the constant loop
 reaches false and the generator reaches true. The total space is
 connected, and a single turn cannot lift to a loop at false.
+The [indexed description](universe.md#two-turns-around-the-circle)
+identifies this total space with a circle and its stabilizer with the
+even windings.
