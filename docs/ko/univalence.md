@@ -117,6 +117,28 @@ theorem sameInverse.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), f: A -> B,
 } { refl }
 ```
 
+## 집합값 타입족 사이의 경로
+
+`F, G : X -> Type`에서 모든 `G(x)`가 집합이라면
+[familyPathSet](../../foundations/effective.jhp)은 `F`에서 `G`로 가는 경로들이
+집합을 이룬다고 증명합니다. `X`나 `F`의 섬유에는 조건이 없습니다.
+함수 외연성으로 각 섬유 사이의 경로 타입들의 의존곱을 얻습니다.
+유니밸런스에 의해 각 경로는 원소에 대한 작용으로 결정되며, 집합으로
+가는 함수들도 집합을 이룹니다.
+
+```jihoop check
+import "@libmath/foundations.jhp" *
+
+theorem intoBits(X: Type2, F: X -> Type)
+    -> IsSet(Path(X -> Type, F, fn x => Bool)) {
+    familyPathSet.{2, 0}[X](F, fn x => Bool, fn x => boolSet)
+}
+```
+
+[원 위 유한 덮개](circleclassification.md#유한-덮개의-공간)에서는
+시트에 번호를 매길 수 있다는 사실이 명제 절단으로만 주어져도 두 덮개
+사이의 경로가 집합을 이룬다는 결론을 얻습니다.
+
 ## 구조 동일성
 
 `Structured(S)`의 원소는 바탕 타입 `A`와 `S(A)`의 구조를 짝지은 것입니다.

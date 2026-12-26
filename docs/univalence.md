@@ -123,6 +123,28 @@ theorem sameInverse.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), f: A -> B,
 } { refl }
 ```
 
+## Paths of set-valued families
+
+For `F, G : X -> Type`, suppose every `G(x)` is a set.
+[familyPathSet](../foundations/effective.jhp) proves that paths from
+`F` to `G` form a set. It asks for no assumption on `X` or the fibers
+of `F`. Function extensionality reduces the problem to a product of
+path types between fibers. By univalence each path is determined by
+its action on elements, and functions into a set form a set.
+
+```jihoop check
+import "@libmath/foundations.jhp" *
+
+theorem intoBits(X: Type2, F: X -> Type)
+    -> IsSet(Path(X -> Type, F, fn x => Bool)) {
+    familyPathSet.{2, 0}[X](F, fn x => Bool, fn x => boolSet)
+}
+```
+
+For [finite covers of the circle](circleclassification.md#the-space-of-finite-covers)
+this gives a set of paths even when the numbering of the sheets is
+available only under propositional truncation.
+
 ## Structure identity
 
 A point of `Structured(S)` pairs a carrier `A` with a structure in
