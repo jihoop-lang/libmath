@@ -1,0 +1,92 @@
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/homotopy.jhp" { homotopicEquiv }
+import "../foundations/reindex.jhp" { equivFiberContr }
+import "../foundations/surjection.jhp" { FiberOf }
+import "category.jhp" { Category, compose, idThen }
+import "essential.jhp" { EssentiallySurjective }
+import "functor.jhp" {
+    FullyFaithful, Functor, Transformation, composeFunctor, joinFunctorLaw, mapId, transformationExt
+}
+import "functorcategory.jhp" { functorCategory }
+import "kan.jhp" { lanUnit }
+import "kanextension.jhp" { kanRestrict, lanTransformations }
+import "precomposition.jhp" { precomposeTransformation, precomposition }
+import "weaklan.jhp" { restrictionPointwise }
+
+// For the canonical cocones of H the unit has components H(id).
+// Thus restriction by this unit agrees with plain precomposition.
+opaque restrictionByUnit.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)),
+    H: Functor.{b, 0, c, v}[B, T](D, E), L: Functor.{b, 0, c, v}[B, T](D, E),
+    s: Transformation.{b, 0, c, v}[B, T](D, E, H, L)) -> {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    let K = restrictionPointwise.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H)
+    let e = lanUnit.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, p(H), H, K)
+    Path(Transformation.{0, u, c, v}[A, T](C, E, p(H), p(L)),
+        kanRestrict.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, p(H), H, e, L, s),
+            precomposeTransformation.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H, L, s))
+} {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    let K = restrictionPointwise.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H)
+    let e = lanUnit.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, p(H), H, K)
+    let t = kanRestrict.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, p(H), H, e, L, s)
+    let r = precomposeTransformation.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H, L, s)
+    transformationExt.{0, u, c, v}[A, T](C, E, p(H), p(L), t, r, fn x => {
+        let y = fst(F)(x)
+        let a = fst(H)(y)
+        let b = fst(L)(y)
+        let q = mapId.{b, 0, c, v}[B, T](D, E, H, y)
+        joinFunctorLaw(path i => compose(E, a, a, b, q(i), fst(s)(y)), fst(s)(y), idThen(E, a, b, fst(s)(y)))
+    })
+}
+
+// The inverse is the pointwise mediator, including when E has
+// isomorphic objects that are not equal.
+pub def weakRestriction.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)),
+    H: Functor.{b, 0, c, v}[B, T](D, E), L: Functor.{b, 0, c, v}[B, T](D, E)) -> {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    Equiv(Transformation.{b, 0, c, v}[B, T](D, E, H, L), Transformation.{0, u, c, v}[A, T](C, E, p(H), p(L)))
+} {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    let K = restrictionPointwise.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H)
+    let e = lanTransformations.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, p(H), H, K, L)
+    let S = Transformation.{b, 0, c, v}[B, T](D, E, H, L)
+    let R = Transformation.{0, u, c, v}[A, T](C, E, p(H), p(L))
+    homotopicEquiv[S, R](e, precomposeTransformation.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H, L),
+        restrictionByUnit.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H, L))
+}
+
+pub def weakRestrictionFullyFaithful.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)))
+    -> FullyFaithful.{max(b, c, v), max(b, v), max(u, c, v), max(u, v)}[
+    Functor.{b, 0, c, v}[B, T](D, E), Functor.{0, u, c, v}[A, T](C, E)](
+    functorCategory.{b, 0, c, v}[B, T](D, E), functorCategory.{0, u, c, v}[A, T](C, E),
+    precomposition.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)) {
+    fn H => fn L => snd(weakRestriction.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H, L))
+}
+
+pub opaque weakTransformationUnique.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)),
+    H: Functor.{b, 0, c, v}[B, T](D, E), L: Functor.{b, 0, c, v}[B, T](D, E),
+    t: Transformation.{0, u, c, v}[A, T](C, E,
+        composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H),
+        composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, L))) -> {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    IsContr(FiberOf(Transformation.{b, 0, c, v}[B, T](D, E, H, L),
+        Transformation.{0, u, c, v}[A, T](C, E, p(H), p(L)),
+            precomposeTransformation.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H, L), t))
+} {
+    let p = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F)
+    let S = Transformation.{b, 0, c, v}[B, T](D, E, H, L)
+    let R = Transformation.{0, u, c, v}[A, T](C, E, p(H), p(L))
+    equivFiberContr[S, R](weakRestriction.{u, b, c, v}[A, B, T](C, D, E, F, full, onto, H, L), t)
+}

@@ -1,0 +1,56 @@
+import "../foundations/truncation.jhp" { inc }
+import "category.jhp" { Category, Hom, catId, compose }
+import "essential.jhp" { IsoFiber }
+import "functor.jhp" { Functor, Transformation, composeFunctor, mapArrow }
+import "isomorphism.jhp" { Iso, isoBackward }
+import "presheaf.jhp" { NatTrans, Presheaf, allPresheaves }
+import "rezk.jhp" { Rezk, rezkCompletion, rezkUnit }
+import "rezkuniversal.jhp" { rezkExtend, rezkTransformations }
+import "univalent.jhp" { IsUnivalent }
+import "yoneda.jhp" { representable }
+
+// Supply a presentation to observe how the extension computes. This
+// operation goes from a chosen presentation to a mere one.
+pub def rezkPresented[A: Type](C: Category(A), x: A, P: Presheaf(C),
+    d: Iso(allPresheaves(C), representable(C, x), P)) -> Rezk(C) {
+    (P, inc(IsoFiber.{1}[A, Presheaf(C)](allPresheaves(C), representable(C), P), (x, d)))
+}
+
+pub theorem rezkExtendObject.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E), G: Functor.{0, 0, c, v}[A, T](C, E), x: A, P: Presheaf(C),
+    d: Iso(allPresheaves(C), representable(C, x), P))
+    -> Path(T, fst(rezkExtend.{c, v}[A, T](C, E, W, G))(rezkPresented(C, x, P, d)), fst(G)(x)) { refl }
+
+// Conjugate a transformation by the two presentations. Evaluating
+// at the identity arrow recovers the map to which G is applied.
+pub theorem rezkExtendArrow.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E), G: Functor.{0, 0, c, v}[A, T](C, E), x: A, y: A, P: Presheaf(C), Q: Presheaf(C),
+    d: Iso(allPresheaves(C), representable(C, x), P), e: Iso(allPresheaves(C), representable(C, y), Q),
+    h: NatTrans(C, P, Q)) -> {
+    let D = rezkCompletion(C)
+    let H = rezkExtend.{c, v}[A, T](C, E, W, G)
+    let m = mapArrow.{1, 0, c, v}[Rezk(C), T](D, E, H)
+    let u = fst(fst(d))(x, catId(C, x))
+    let r = isoBackward(allPresheaves(C), representable(C, y), Q, e)
+    let f = fst(r)(x, fst(h)(x, u))
+    Path(Hom(E, fst(G)(x), fst(G)(y)), m(rezkPresented(C, x, P, d), rezkPresented(C, y, Q, e), h),
+        mapArrow.{0, 0, c, v}[A, T](C, E, G, x, y, f))
+} { refl }
+
+pub theorem rezkLiftAt.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    H: Functor.{1, 0, c, v}[Rezk(C), T](rezkCompletion(C), E),
+    L: Functor.{1, 0, c, v}[Rezk(C), T](rezkCompletion(C), E),
+    t: Transformation.{0, 0, c, v}[A, T](C, E,
+        composeFunctor.{0, 0, 1, 0, c, v}[A, Rezk(C), T](C, rezkCompletion(C), E, rezkUnit(C), H),
+        composeFunctor.{0, 0, 1, 0, c, v}[A, Rezk(C), T](C, rezkCompletion(C), E, rezkUnit(C), L)),
+    x: A, P: Presheaf(C), d: Iso(allPresheaves(C), representable(C, x), P)) -> {
+    let y = rezkPresented(C, x, P, d)
+    let z = fst(rezkUnit(C))(x)
+    let m = mapArrow.{1, 0, c, v}[Rezk(C), T](rezkCompletion(C), E)
+    let p = fst(H)
+    let q = fst(L)
+    let f = isoBackward(allPresheaves(C), representable(C, x), P, d)
+    let s = fst(snd(snd(rezkTransformations.{c, v}[A, T](C, E, H, L))))(t)
+    Path(Hom(E, p(y), q(y)), fst(s)(y), compose(E, p(y), p(z), q(y), m(H, y, z, f),
+        compose(E, p(z), q(z), q(y), fst(t)(x), m(L, z, y, fst(d)))))
+} { refl }

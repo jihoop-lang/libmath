@@ -91,10 +91,104 @@ theorem recover[A: Type](C: Category(A), U: IsUnivalent(C), x: A) -> {
 } { refl }
 ```
 
-See [pointwise left Kan extensions](kan.md) for the weighted colimits
-that let us work with presentations without choosing representatives.
+## The universal property
 
-Run `jbuild test rezk rezk-errors` for the constructions and rejection
-cases. With matching versions of `jihoop` and `jproof`, use
-`jbuild test rezk-replay` to verify the general criterion, univalence
-of the completion, the embedding and the two-label calculation independently.
+Let $J:C\to\widehat C$ denote the unit of the Rezk completion.
+For any univalent category $E$, precomposition with $J$ is an
+equivalence
+
+$$
+J^*:\operatorname{Fun}(\widehat C,E)\simeq\operatorname{Fun}(C,E).
+$$
+
+Import [`@libmath/rezk.jhp`](../rezk.jhp) for the universal property,
+including [pointwise left Kan extensions](kan.md). The two levels of
+$E$ can be chosen independently. The inverse `rezkExtend` computes on
+represented objects.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+
+theorem universal.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T), W: IsUnivalent(E))
+    -> Equiv(Functor.{1, 0, c, v}[Rezk(C), T](rezkCompletion(C), E), Functor.{0, 0, c, v}[A, T](C, E)) {
+    rezkUniversal.{c, v}[A, T](C, E, W)
+}
+
+theorem extendAt.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}(T),
+    W: IsUnivalent(E), G: Functor.{0, 0, c, v}[A, T](C, E), x: A)
+    -> Path(T, fst(rezkExtend.{c, v}[A, T](C, E, W, G))(fst(rezkUnit(C))(x)), fst(G)(x)) { refl }
+```
+
+The [fiber theorem](../category/rezkuniversal.jhp) `rezkUnique` says
+that for each $G:C\to E$ the type of pairs $(H,p)$ with $p:HJ=G$ is
+contractible. This includes the path witnessing the restriction.
+For any $H,L:\widehat C\to E$, `rezkTransformations` also gives
+
+$$
+\operatorname{Nat}(H,L)\simeq\operatorname{Nat}(HJ,LJ).
+$$
+
+Here **any target works**. Even with the two-label category as target,
+a natural transformation on the restrictions extends uniquely.
+The [same example](../tests/rezk_extension.jhp) proves that extending
+the identity functor into that target is impossible. It would turn a
+path between the images of the labels back into a path between the labels.
+
+## Why no choice is required
+
+The [general theorem](../category/weakextension.jhp) works for any
+fully faithful and essentially surjective $F:C\to D$. It needs small
+objects in $C$ and small hom-types in $D$ to form the truncations,
+with no univalence assumption on either $C$ or $D$.
+
+1. At $y:D$, an isomorphism $d:Fx\cong y$ gives a universal section of
+   $D(F-,y)$. Thus $Gx$ is the apex of a weighted colimit.
+2. For univalent $E$, the type of these colimits is a proposition.
+   [`weakLanValues`](../category/weaklan.jhp) eliminates the truncated
+   presentation into this type. The resulting pointwise extension $H$
+   has an invertible unit $G\to HF$, giving a path $HF=G$.
+3. If $G=LF$ for a given functor $L$, then $L$ itself realizes the
+   pointwise extension. Its leg at $d$ is $L(d)$, an isomorphism.
+   Universality of this specified cocone is always a proposition.
+   Therefore [restriction of transformations](../category/weakrestriction.jhp)
+   works even without univalence of $E$. For univalent $E$ the comparison
+   of the two pointwise extensions gives the other inverse law $H=L$.
+
+## Computing with a presentation
+
+For presentations $d:Y(x)\cong P$ and $e:Y(y)\cong Q$, the
+[computation rules](../category/rezkbeta.jhp) evaluate the extension on
+$h:P\to Q$ by applying $G$ to the arrow represented by $e^{-1} h d$.
+Given $t:HJ\to LJ$, its extension at $P$ computes to
+$L(d)\circ t_x\circ H(d^{-1})$.
+
+Return to the two labels. The functor $G$ forgets the labels and keeps
+all Boolean functions. Present $Y(\mathrm{true})$ once by the identity
+and once by the swap from `false`. Between these two presentations, the
+identity of the underlying presheaf now acts by Boolean negation.
+
+```jihoop check
+import "@libmath/rezk.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def X: SetObject { (Bool, boolSet) }
+def swap: Iso(C, false, true) { equivSetIso(X, X, colorSwap) }
+def G: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn h => h, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+
+theorem change(b: Bool) -> {
+    let P = representable(C, true)
+    let y = rezkPresented(C, false, P, fst(yonedaIso(C, false, true))(swap))
+    let H = rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G)
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](rezkCompletion(C), allSets, H)
+    Path(Bool, m(fst(rezkUnit(C))(true), y, idNat(C, P), b), !b)
+} { refl }
+```
+
+Run `jbuild test rezk rezk-errors` for the examples and rejection cases.
+With matching versions of `jihoop` and `jproof`, `jbuild test rezk-replay`
+checks the completion, both extension properties and the computation rules
+independently.

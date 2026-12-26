@@ -1,0 +1,70 @@
+import "@libmath/rezk.jhp" *
+import "@libmath/foundations/decidable.jhp" { boolApart }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def D: Category.{1, 0}(Rezk(C)) { rezkCompletion(C) }
+def J: Functor.{0, 0, 1, 0}[Bool, Rezk(C)](C, D) { rezkUnit(C) }
+def X: SetObject { (Bool, boolSet) }
+def swap: Iso(C, false, true) { equivSetIso(X, X, colorSwap) }
+
+// Forget the two labels, retaining all maps between the underlying sets.
+def G: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn h => h, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+
+def H: Functor.{1, 0, 1, 0}[Rezk(C), SetObject](D, allSets) {
+    rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G)
+}
+
+theorem represented(x: Bool) -> Path(SetObject, fst(H)(fst(J)(x)), X) { refl }
+
+theorem mapped(x: Bool, y: Bool, f: Bool -> Bool, b: Bool) -> {
+    let h = mapArrow.{0, 0, 1, 0}[Bool, Rezk(C)](C, D, J, x, y, f)
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](D, allSets, H)
+    Path(Bool, m(fst(J)(x), fst(J)(y), h, b), f(b))
+} { refl }
+
+// Change only the presentation of the target by a swap. The identity
+// transformation of the common presheaf now acts by negation.
+def P: Presheaf(C) { representable(C, true) }
+def other: Rezk(C) { rezkPresented(C, false, P, fst(yonedaIso(C, false, true))(swap)) }
+
+theorem flip(b: Bool) -> {
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](D, allSets, H)
+    Path(Bool, m(fst(J)(true), other, idNat(C, P), b), !b)
+} { refl }
+
+// Transformations can be extended even when the target retains both
+// labels. Each constant functor sends every arrow to the identity.
+def label(b: Bool) -> Functor.{1, 0, 0, 0}[Rezk(C), Bool](D, C) {
+    (fn y => b, (fn y => fn z => fn h => fn x => x, (fn y => refl, fn y => fn z => fn w => fn f => fn g => refl)))
+}
+
+def restricted(b: Bool) -> Functor[Bool, Bool](C, C) {
+    composeFunctor.{0, 0, 1, 0, 0, 0}[Bool, Rezk(C), Bool](C, D, C, J, label(b))
+}
+
+def negation: Transformation[Bool, Bool](C, C, restricted(false), restricted(true)) {
+    (fn x => fn b => !b, fn x => fn y => fn f => refl)
+}
+
+theorem lift(b: Bool) -> {
+    let e = rezkTransformations[Bool, Bool](C, C, label(false), label(true))
+    let t = fst(snd(snd(e)))(negation)
+    Path(Bool, fst(t)(other, b), !b)
+} { refl }
+
+// Extending the identity functor back into this category
+// would produce a path between the original Boolean labels.
+theorem noExtension(L: Functor.{1, 0, 0, 0}[Rezk(C), Bool](D, C),
+    p: Path(Functor[Bool, Bool](C, C), composeFunctor.{0, 0, 1, 0, 0, 0}[Bool, Rezk(C), Bool](C, D, C, J, L),
+        idFunctor[Bool](C))) -> Empty {
+    let q = fst(rezkPaths(C, false, true))(swap)
+    boolApart(false, path i => hcomp(Bool, fst(L)(q(i)), j => {
+        i = i0 => fst(p(j))(false)
+        i = i1 => fst(p(j))(true)
+    }))
+}

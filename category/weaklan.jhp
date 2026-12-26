@@ -1,0 +1,77 @@
+import "../foundations/truncation.jhp" { truncRec }
+import "category.jhp" { Category }
+import "essential.jhp" { EssentiallySurjective, IsoFiber }
+import "fullyfaithful.jhp" { mapIso }
+import "fullyfaithfullan.jhp" { kanUniversalElement }
+import "functor.jhp" { FullyFaithful, Functor, composeFunctor, mapArrow, mapCompose }
+import "kan.jhp" { LanCocones, LanValues, PointwiseLan, kanWeight }
+import "representablecolimits.jhp" { universalColimit, universalColimitCriterion }
+import "univalent.jhp" { IsUnivalent }
+import "univalentcolimits.jhp" { weightedColimitProp }
+import "weighted.jhp" { IsWeightedColimit, WeightedColimit, isWeightedColimitProp }
+
+// The type of presentations at y is small. The type of colimits
+// can be large. Target univalence makes it a proposition so that
+// mere essential surjectivity suffices to construct the entire family.
+pub def weakLanValues.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)),
+    W: IsUnivalent(E), G: Functor.{0, u, c, v}[A, T](C, E))
+    -> LanValues.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, G) {
+    fn y => {
+        let P = kanWeight.{0, u, b, 0}[A, B](C, D, F, y)
+        let I = IsoFiber.{b}[A, B](D, fst(F), y)
+        let Q = WeightedColimit.{0, u, c, v, 0}[A, T](C, E, G, P)
+        truncRec.{max(u, c, v)}[I, Q](fn r => {
+            let x = fst(r)
+            let d = snd(r)
+            let U = kanUniversalElement.{0, u, b, 0}[A, B](C, D, F, full, x, y, d)
+            universalColimit.{0, u, c, v, 0}[A, T](C, E, G, P, x, fst(d), U)
+        }, weightedColimitProp.{0, u, c, v, 0}[A, T](C, E, G, P, W), onto(y))
+    }
+}
+
+// A functor already defined on D gives a canonical cocone for its
+// restriction. Its leg at h is just H(h).
+pub def restrictionCocones.{a, u, b, w, c, v}[A: Type.{a}, B: Type.{b}, T: Type.{c}](
+    C: Category.{a, u}(A), D: Category.{b, w}(B), E: Category.{c, v}(T),
+    F: Functor.{a, u, b, w}[A, B](C, D), H: Functor.{b, w, c, v}[B, T](D, E))
+    -> LanCocones.{a, u, b, w, c, v}[A, B, T](C, D, E, F,
+        composeFunctor.{a, u, b, w, c, v}[A, B, T](C, D, E, F, H), H) {
+    let p = fst(F)
+    let m = mapArrow.{a, u, b, w}[A, B](C, D, F)
+    let n = mapArrow.{b, w, c, v}[B, T](D, E, H)
+    let law = mapCompose.{b, w, c, v}[B, T](D, E, H)
+    fn y => (fn x => n(p(x), y), fn x => fn z => fn u => fn h => law(p(x), p(z), y, m(x, z, u), h))
+}
+
+// This cocone is universal without univalence of either D or E.
+// For each presentation d of y, H(d) is invertible. We eliminate
+// the presentation only into the proposition expressing universality.
+pub def restrictionPointwise.{u, b, c, v}[A: Type, B: Type.{b}, T: Type.{c}](
+    C: Category.{0, u}(A), D: Category.{b, 0}(B), E: Category.{c, v}(T),
+    F: Functor.{0, u, b, 0}[A, B](C, D), full: FullyFaithful.{0, u, b, 0}[A, B](C, D, F),
+    onto: EssentiallySurjective.{b}[A, B](D, fst(F)),
+    H: Functor.{b, 0, c, v}[B, T](D, E))
+    -> PointwiseLan.{0, u, b, 0, c, v}[A, B, T](C, D, E, F,
+        composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H), H) {
+    let p = fst(F)
+    let G = composeFunctor.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H)
+    let k = restrictionCocones.{0, u, b, 0, c, v}[A, B, T](C, D, E, F, H)
+    let law = mapCompose.{b, 0, c, v}[B, T](D, E, H);
+    (k, (fn x => fn y => fn z => fn h => fn r => path i => law(p(x), y, z, h, r, ~i),
+        fn y => {
+            let P = kanWeight.{0, u, b, 0}[A, B](C, D, F, y)
+            let t = fst(H)(y)
+            let I = IsoFiber.{b}[A, B](D, p, y)
+            let Q = IsWeightedColimit.{0, u, c, v, 0}[A, T](C, E, G, P, t, k(y))
+            truncRec.{max(u, c, v)}[I, Q](fn r => {
+                let x = fst(r)
+                let d = snd(r)
+                let U = kanUniversalElement.{0, u, b, 0}[A, B](C, D, F, full, x, y, d)
+                let e = universalColimitCriterion.{0, u, c, v, 0}[A, T](C, E, G, P, x, fst(d), U, t, k(y))
+                fst(snd(snd(e)))(snd(mapIso.{b, 0, c, v}[B, T](D, E, H, p(x), y, d)))
+            }, isWeightedColimitProp.{0, u, c, v, 0}[A, T](C, E, G, P, t, k(y)), onto(y))
+        }))
+}

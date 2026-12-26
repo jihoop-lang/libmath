@@ -9,6 +9,12 @@ group rezk "Essential images and the Rezk completion of a small category" {
         "tests/rezk.jhp" stdout "" stderr ""
     case labels "Connect duplicate objects by two paths that act differently on sections"
         "tests/rezk_labels.jhp" stdout "" stderr ""
+    case weak "Precompose along a weak equivalence with no univalence hypothesis on its endpoints"
+        "tests/weak_precomposition.jhp" stdout "" stderr ""
+    case universal "Recover both inverse laws of restriction and compute the extension on the unit"
+        "tests/rezk_universal.jhp" stdout "" stderr ""
+    case extension "Change a presentation, lift a transformation and refute an extension to duplicate labels"
+        "tests/rezk_extension.jhp" stdout "" stderr ""
 }
 
 group rezk-errors "Reject unjustified choices and object identifications" {
@@ -85,6 +91,37 @@ theorem bad: IsWeightedColimit[Bool, Bool](C, C, G, P, false, k) {
 `
         exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "cubical type mismatch"
     }
+    test target "Reject a proof about source objects in place of target univalence" {
+        write "${tmp}/proof.jhp" `import "@libmath/rezk.jhp" *
+
+theorem bad[A: Type, T: Type](C: Category(A), E: Category(T), U: IsUnivalent(C), G: Functor[A, T](C, E))
+    -> Functor.{1, 0, 0, 0}[Rezk(C), T](rezkCompletion(C), E) {
+    rezkExtend[A, T](C, E, U, G)
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "cubical type mismatch"
+    }
+    test presentation "Reject ignoring a change of presentation by Boolean negation" {
+        write "${tmp}/proof.jhp" `import "@libmath/rezk.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def X: SetObject { (Bool, boolSet) }
+def swap: Iso(C, false, true) { equivSetIso(X, X, colorSwap) }
+def G: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn h => h, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+theorem bad: {
+    let P = representable(C, true)
+    let y = rezkPresented(C, false, P, fst(yonedaIso(C, false, true))(swap))
+    let H = rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G)
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](rezkCompletion(C), allSets, H)
+    Path(Bool, m(fst(rezkUnit(C))(true), y, idNat(C, P), false), false)
+} { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (true != false)"
+    }
 }
 
 group rezk-replay "Check the completion with matching Jihoop and standalone jproof" optional {
@@ -101,6 +138,20 @@ group rezk-replay "Check the completion with matching Jihoop and standalone jpro
         "tests/rezk.jhp" "--theorem" "complete" stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
     case labels "Check distinct path actions and the obstruction to an inverse on labels"
         "tests/rezk_labels.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
+    case weak "Verify the general equivalence on functors into every univalent target"
+        "tests/weak_precomposition.jhp" "--theorem" "universal"
+        stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
+    case faithful "Verify full faithfulness of precomposition without target univalence"
+        "tests/weak_precomposition.jhp" "--theorem" "faithful"
+        stdout "checked cubical theorems: 1\nmatched expected cubical goals\n" stderr ""
+    case contractible "Verify contractibility of functor and transformation extensions including their restriction paths"
+        "category/rezkuniversal.jhp" stdout "checked cubical theorems: 2\nmatched expected cubical goals\n" stderr ""
+    case universal "Verify both inverse laws for the actual restriction functor and its action on objects"
+        "tests/rezk_universal.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case beta "Compute a functor, an arrow and a transformation given a presentation"
+        "category/rezkbeta.jhp" stdout "checked cubical theorems: 3\nmatched expected cubical goals\n" stderr ""
+    case extension "Check the change of presentation and the obstruction without target univalence"
+        "tests/rezk_extension.jhp" stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
 }
 
 group weighted "Weighted colimits and representability" {
