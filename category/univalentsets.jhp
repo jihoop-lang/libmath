@@ -5,7 +5,7 @@ import "../foundations/structure.jhp" { propertyIdentity }
 import "../foundations/univalence.jhp" { equivExt }
 import "category.jhp" { SetObject, allSets }
 import "isomorphism.jhp" { Iso, catIsoExt, isoBackward, isoIdentity, isoLeft, isoRight }
-import "univalent.jhp" { IsUnivalent, isoToPath, univalentBy }
+import "univalent.jhp" { IsUnivalent, idToIso, isoToPath, univalentBy }
 
 // An equivalence may present two different inverse functions. Use the
 // retraction for both triangles, recovering its other law by injectivity.
@@ -37,10 +37,28 @@ def setPaths.{u}(X: SetObject.{u}, Y: SetObject.{u})
         propertyIdentity.{u, u}(IsSet.{u}, isSetProp.{u}, X, Y), setEquivIso.{u}(X, Y))
 }
 
+// The inverse path stays transparent. Its triangle laws can be
+// shared by all uses of univalence, including functor categories.
+def setIsoPath.{u}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y)) -> Path(SetObject.{u}, X, Y) {
+    fst(snd(snd(setPaths.{u}(X, Y))))(d)
+}
+
+opaque setPathLaws.{u}(X: SetObject.{u}, Y: SetObject.{u}) -> {
+    let f = idToIso(allSets.{u}, X, Y)
+    let g = setIsoPath.{u}(X, Y)
+    Sigma(left: (p: Path(SetObject.{u}, X, Y)) -> Path(Path(SetObject.{u}, X, Y), g(f(p)), p),
+        (d: Iso(allSets.{u}, X, Y)) -> Path(Iso(allSets.{u}, X, Y), f(g(d)), d))
+} {
+    let u = univalentBy(allSets.{u}, setPaths.{u}, fn Z => catIsoExt(allSets.{u}, Z, Z,
+            fst(setPaths.{u}(Z, Z))(refl), isoIdentity(allSets.{u}, Z),
+            path i => fn x => transp(path _ => fst(Z), i, x)))(X, Y);
+    (snd(fst(u)), snd(snd(u)))
+}
+
 pub def allSetsUnivalent.{u}: IsUnivalent(allSets.{u}) {
-    univalentBy(allSets.{u}, setPaths.{u}, fn X => catIsoExt(allSets.{u}, X, X,
-            fst(setPaths.{u}(X, X))(refl), isoIdentity(allSets.{u}, X),
-            path i => fn x => transp(path _ => fst(X), i, x)))
+    let g = setIsoPath.{u}
+    let l = setPathLaws.{u}
+    fn X => fn Y => ((g(X, Y), fst(l(X, Y))), (g(X, Y), snd(l(X, Y))))
 }
 
 // Transport of elements along the categorical path computes by ua.

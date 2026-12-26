@@ -251,12 +251,14 @@ theorem recover[O: Type](C: Category(O), x: O, y: O,
 $p \mapsto F \circ p$에 대해 성립함을 증명합니다.
 
 [전층 범주](../../category/univalentpresheaves.jhp)는 밑범주에 관계없이
-유니밸런트 범주입니다. `setValuedFunctor`는 각 전층을 집합 값을 갖는
-함자로 바꿉니다. 이 변환은 모든 자연변환을 보존하고 두 표현에서의
-경로를 서로 대응시킵니다. 따라서 `reflectUnivalence`로 함자 범주의
-유니밸런스를 전층 범주로 옮길 수 있습니다. 이제 요네다 함자에 첫 번째
-결과를 적용하면 유니밸런트 범주에서 대상 사이의 경로와 그 대상들이
-표현하는 전층 사이의 경로가 동치입니다.
+유니밸런트 범주입니다. `presheafIsoAt`은 한 대상 위의 단면에서 동형을
+평가합니다. [functorIsoPath](../../category/univalentfunctors.jhp)는 이
+성분별 동형과 자연성 사각형으로 집합 값을 갖는 함자 사이의 경로를 만듭니다.
+이를 전층 사이의 경로로 읽으면 `presheafIsoPath`를 얻습니다. 역법칙을
+증명할 때는 단면에서 같은 함수를 유도하는 두 전층 경로가 같다는
+`presheafPathExt`를 씁니다. 이제 요네다 함자에 `fullyFaithfulPaths`를
+적용하면 유니밸런트 범주에서 대상 사이의 경로와 그 대상들이 표현하는
+전층 사이의 경로가 동치입니다.
 
 ```jihoop check
 import "@libmath/category.jhp" { Category, IsUnivalent, Presheaf, representable, yonedaPaths }
@@ -274,6 +276,35 @@ theorem action[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, p: Path(O
 이 함수는 `allPresheavesUnivalent`와 `isoToPath`를 함께 사용한 경로와
 똑같이 계산됩니다. `presheafIsoAction`은 이 루프를 따라 단면
 $f : X \to \mathsf{Bool}$을 운반하면 $x \mapsto \neg f(x)$를 얻는다는 정리입니다.
+
+원래의 순열을 복원하려면 `yonedaPaths`의 역함수를 적용합니다. 이 함수는
+루프의 작용을 항등 단면에서 평가합니다. 복원한 집합의 루프를 따라 원소를
+운반한 결과는 `refl`로 확인할 수 있습니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def X : SetObject { (Bool, boolSet) }
+def Y : Presheaf.{1, 0, 0}(allSets) { representable(allSets, X) }
+def swap : Iso(allSets, X, X) { equivSetIso(X, X, colorSwap) }
+def loop : Path(Presheaf.{1, 0, 0}(allSets), Y, Y) {
+    presheafIsoPath.{1, 0, 0}(allSets, Y, Y, fst(yonedaIso(allSets, X, X))(swap))
+}
+
+theorem recoverSwap(b: Bool) -> {
+    let e = yonedaPaths(allSets, allSetsUnivalent, X, X)
+    let p = fst(snd(snd(e)))(loop)
+    Path(Bool, transport(path i => fst(p(i)), b), !b)
+} { refl }
+```
+
+서로 맞는 버전의 `jihoop`과 `jproof`를 `PATH`에 두고
+`jbuild test categorical-replay/yoneda-paths`를 실행하세요.
+[검사](../../tests/category.jtest)에서는 대상 우주와 사상 우주를 독립적으로
+둔 채 임의의 대상에 대해 두 방향을 거치면 원래 경로를 얻는다는 사실도
+검증합니다.
 
 ### 대상에 조건 부과하기
 

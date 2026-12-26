@@ -252,12 +252,14 @@ uses univalence in the source. The comparison `mapIdToIso` shows that
 this inverse works for the usual path action $p \mapsto F \circ p$.
 
 The [category of presheaves](../category/univalentpresheaves.jhp) is
-univalent on any base. The functor `setValuedFunctor` repackages each
-presheaf as a functor to sets. It preserves all natural transformations
-and identifies the paths of the two presentations. Thus
-`reflectUnivalence` transfers univalence of the functor category to
-presheaves. Applying the first result to Yoneda gives an equivalence
-between paths in a univalent category and paths of its representables.
+univalent on any base. `presheafIsoAt` evaluates an isomorphism on the
+sections over one object. [functorIsoPath](../category/univalentfunctors.jhp)
+uses these component isomorphisms and their naturality squares to
+construct a path of set-valued functors. Reading it back as a path of
+presheaves gives `presheafIsoPath`. For the inverse laws, `presheafPathExt`
+shows that two presheaf paths agree if they induce the same functions
+on sections. Applying `fullyFaithfulPaths` to Yoneda now identifies
+paths in a univalent category with paths of its representables.
 
 ```jihoop check
 import "@libmath/category.jhp" { Category, IsUnivalent, Presheaf, representable, yonedaPaths }
@@ -276,6 +278,34 @@ directly on the natural isomorphism. It computes the same path as
 `isoToPath` with `allPresheavesUnivalent`. Transporting a section
 $f : X \to \mathsf{Bool}$ along the loop gives $x \mapsto \neg f(x)$
 by `presheafIsoAction`.
+
+To read the original permutation back, apply the inverse of
+`yonedaPaths`. It evaluates the loop's action on the identity section.
+Transport around the recovered loop of sets computes by `refl`.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def X : SetObject { (Bool, boolSet) }
+def Y : Presheaf.{1, 0, 0}(allSets) { representable(allSets, X) }
+def swap : Iso(allSets, X, X) { equivSetIso(X, X, colorSwap) }
+def loop : Path(Presheaf.{1, 0, 0}(allSets), Y, Y) {
+    presheafIsoPath.{1, 0, 0}(allSets, Y, Y, fst(yonedaIso(allSets, X, X))(swap))
+}
+
+theorem recoverSwap(b: Bool) -> {
+    let e = yonedaPaths(allSets, allSetsUnivalent, X, X)
+    let p = fst(snd(snd(e)))(loop)
+    Path(Bool, transport(path i => fst(p(i)), b), !b)
+} { refl }
+```
+
+With matching versions of `jihoop` and `jproof` on `PATH`, run
+`jbuild test categorical-replay/yoneda-paths`. The
+[check](../tests/category.jtest) also verifies the round trip for
+arbitrary objects, keeping the object and arrow universes independent.
 
 ### Restricting the objects
 

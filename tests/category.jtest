@@ -102,4 +102,46 @@ def bad : IsoOver(allSets, flags, (flags, fn b => b), (flags, fn b => !b)) {
 `
         exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
     }
+    test yoneda-fixed "The inverse Yoneda path of a Boolean swap moves the chosen value" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def X : SetObject { (Bool, boolSet) }
+def Y : Presheaf.{1, 0, 0}(allSets) { representable(allSets, X) }
+def swap : Iso(allSets, X, X) { equivSetIso(X, X, colorSwap) }
+def loop : Path(Presheaf.{1, 0, 0}(allSets), Y, Y) {
+    presheafIsoPath.{1, 0, 0}(allSets, Y, Y, fst(yonedaIso(allSets, X, X))(swap))
+}
+theorem bad : Path(Bool, transport(path i =>
+    fst(fst(snd(snd(yonedaPaths(allSets, allSetsUnivalent, X, X))))(loop, i)), true), true) { refl }
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ (false != true)"
+    }
+}
+
+group categorical-replay "Check category theory with matching Jihoop and standalone jproof" optional {
+    each {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "${source}" status 0 stderr ""
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "${source}" status 0 stderr ""
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" expect
+    }
+    case lemma "Verify the Yoneda equivalence, its naturality and full faithfulness" "category/yoneda.jhp"
+        stdout "checked cubical theorems: 7\nmatched expected cubical goals\n" stderr ""
+    case yoneda "Recheck parity under evaluation, restriction and postcomposition" "tests/yoneda.jhp"
+        stdout "checked cubical theorems: 8\nmatched expected cubical goals\n" stderr ""
+    case iso "Evaluate both directions of Yoneda and the core of a category" "tests/category_iso.jhp"
+        stdout "checked cubical theorems: 6\nmatched expected cubical goals\n" stderr ""
+    case structures "Transport marked points and preserve the loop of a higher structure" "tests/structure_identity.jhp"
+        stdout "checked cubical theorems: 5\nmatched expected cubical goals\n" stderr ""
+    case univalent "Check univalence for sets and groups and distinguish repeated objects" "tests/univalent_categories.jhp"
+        stdout "checked cubical theorems: 10\nmatched expected cubical goals\n" stderr ""
+    case actions "Verify the effect of a natural isomorphism on objects and arrows" "tests/functor_category.jhp"
+        stdout "checked cubical theorems: 6\nmatched expected cubical goals\n" stderr ""
+    case rings "Distinguish the two loops of a product ring through their action on an idempotent" "tests/ring_univalence.jhp"
+        stdout "checked cubical theorems: 8\nmatched expected cubical goals\n" stderr ""
+    case slice "Transport values in the slice over a fixed Boolean base" "tests/slice_univalence.jhp"
+        stdout "checked cubical theorems: 6\nmatched expected cubical goals\n" stderr ""
+    case yoneda-paths "Verify presheaf univalence and recover a Boolean permutation from a Yoneda loop" "tests/yoneda_paths.jhp"
+        stdout "checked cubical theorems: 9\nmatched expected cubical goals\n" stderr ""
 }

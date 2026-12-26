@@ -1,17 +1,17 @@
-import "category.jhp" { Category, SetObject, allSets, catId, compose, opCategory }
-import "embedding.jhp" { fullyFaithfulPaths, reflectUnivalence }
-import "fullyfaithful.jhp" { mapIso }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "category.jhp" { Category, Hom, SetObject, allSets, catId, compose, opCategory }
+import "embedding.jhp" { fullyFaithfulPaths, mapIdToIso }
 import "functor.jhp" { FullyFaithful, Functor, transformationExt }
 import "functorcategory.jhp" { functorCategory }
-import "isomorphism.jhp" { Iso }
-import "naturalisomorphism.jhp" { NaturalIso, naturalIsoAt }
+import "functorpath.jhp" { functorPathExt }
+import "isomorphism.jhp" { Iso, catIsoExt }
 import "presheaf.jhp" {
-    Presheaf, allPresheaves, asTransformation, fromSetFunctor, natTransEquiv, setValued
+    Components, Presheaf, allPresheaves, asTransformation, fromSetFunctor, natExt, natTransEquiv, setValued
 }
-import "univalent.jhp" { IsUnivalent, idToIso, isoToPath }
-import "univalentfunctors.jhp" { functorCategoryUnivalent, naturalIsoPath }
+import "univalent.jhp" { IsUnivalent, idToIso, isoToPath, isoToPathBeta, objectPathExt }
+import "univalentfunctors.jhp" { functorIsoPath }
 import "univalentsets.jhp" { allSetsUnivalent, setIsoAction }
-import "yoneda.jhp" { representable, yonedaFunctor, yonedaFunctorFullyFaithful }
+import "yoneda.jhp" { representable, yonedaFunctor, yonedaFunctorFullyFaithful, yonedaObjectIso }
 
 // Repackage the sections of each presheaf as a set-valued functor.
 // Both maps on transformations keep every component definitionally.
@@ -37,53 +37,105 @@ pub theorem setValuedFullyFaithful.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O))
     fn P => fn Q => snd(natTransEquiv.{o, h, v}(C, P, Q))
 }
 
-def setValuedIso.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
-    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C), d: Iso(allPresheaves.{o, h, v}(C), P, Q))
-    -> NaturalIso.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v},
-    setValued.{o, h, v}(C, P), setValued.{o, h, v}(C, Q)) {
-    let T = Functor.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
-    let B = functorCategory.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
-    mapIso.{max(o, h, v + 1), max(o, h, v), max(o, h, v + 1), max(o, h, v)}[
-        Presheaf.{o, h, v}(C), T](allPresheaves.{o, h, v}(C), B, setValuedFunctor.{o, h, v}(C), P, Q, d)
+// Evaluate both arrows and their two triangle laws directly.
+pub def presheafIsoAt.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C),
+    d: Iso(allPresheaves.{o, h, v}(C), P, Q), x: O) -> {
+    let F = setValued.{o, h, v}(C)
+    Iso(allSets.{v}, fst(F(P))(x), fst(F(Q))(x))
+} {
+    (fst(fst(d))(x), (fst(fst(snd(d)))(x),
+        (path i => fst(fst(snd(snd(d)))(i))(x), path i => fst(snd(snd(snd(d)))(i))(x))))
 }
 
-// Keep the inverse computational on sections, sealing only the two
-// triangle proofs when specializing to large bases such as allSets.
+// The pointwise isomorphisms and the given naturality square
+// determine a path without constructing a second functor category.
 pub def presheafIsoPath.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
     P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C),
     d: Iso(allPresheaves.{o, h, v}(C), P, Q)) -> Path(Presheaf.{o, h, v}(C), P, Q) {
-    let m = setValuedIso.{o, h, v}(C, P, Q, d)
     let F = setValued.{o, h, v}(C)
-    let p = naturalIsoPath.{o, h, v + 1, v}[O, SetObject.{v}](
-        opCategory(C), allSets.{v}, allSetsUnivalent.{v}, F(P), F(Q), m)
+    let p = functorIsoPath.{o, h, v + 1, v}[O, SetObject.{v}](
+        opCategory(C), allSets.{v}, allSetsUnivalent.{v}, F(P), F(Q),
+        presheafIsoAt.{o, h, v}(C, P, Q, d), snd(asTransformation.{o, h, v}(C, P, Q, fst(d))))
     path i => fromSetFunctor.{o, h, v}(C, p(i))
 }
 
-opaque presheafPathLaws.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
-    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C)) ->
-    Sigma(left: (p: Path(Presheaf.{o, h, v}(C), P, Q)) ->
-    Path(Path(Presheaf.{o, h, v}(C), P, Q), presheafIsoPath.{o, h, v}(C, P, Q,
-            idToIso(allPresheaves.{o, h, v}(C), P, Q, p)), p),
-    (d: Iso(allPresheaves.{o, h, v}(C), P, Q)) ->
-    Path(Iso(allPresheaves.{o, h, v}(C), P, Q), idToIso(allPresheaves.{o, h, v}(C), P, Q,
-            presheafIsoPath.{o, h, v}(C, P, Q, d)), d)) {
-    let T = Functor.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
-    let B = functorCategory.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
-    let V = functorCategoryUnivalent.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}, allSetsUnivalent.{v})
-    let back = fromSetFunctor.{o, h, v}(C)
-    let u = reflectUnivalence.{max(o, h, v + 1), max(o, h, v), max(o, h, v + 1), max(o, h, v)}[
-        Presheaf.{o, h, v}(C), T](allPresheaves.{o, h, v}(C), B, V,
-        setValuedFunctor.{o, h, v}(C), setValuedFullyFaithful.{o, h, v}(C),
-        fn P => fn Q => ((fn p => path i => back(p(i)), fn p => refl),
-            (fn p => path i => back(p(i)), fn p => refl)))(P, Q);
-    (snd(fst(u)), snd(snd(u)))
+// Evaluation at x commutes with passage from paths to isomorphisms.
+opaque evaluatePath.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C), p: Path(Presheaf.{o, h, v}(C), P, Q), x: O) -> {
+    let F = fn (R: Presheaf.{o, h, v}(C)) => fst(setValued.{o, h, v}(C, R))(x)
+    let k = idToIso(allPresheaves.{o, h, v}(C), P, Q, p)
+    Path(Hom(allSets.{v}, F(P), F(Q)), fst(fst(k))(x),
+        fst(idToIso(allSets.{v}, F(P), F(Q), path i => F(p(i)))))
+} {
+    let A = allPresheaves.{o, h, v}(C)
+    let F = fn (R: Presheaf.{o, h, v}(C)) => fst(setValued.{o, h, v}(C, R))(x)
+    let E: Functor.{max(o, h, v+1), max(o, h, v), v+1, v}[Presheaf.{o, h, v}(C), SetObject.{v}](A, allSets.{v}) =
+        (F, (fn R => fn S => fn t => fst(t)(x), (fn R => refl, fn R => fn S => fn T => fn f => fn g => refl)))
+    let e = mapIdToIso.{max(o, h, v+1), max(o, h, v), v+1, v}[Presheaf.{o, h, v}(C), SetObject.{v}](
+        A, allSets.{v}, E, P, Q, p)
+    path i => fst(e(i))
+}
+
+// To compare two presheaf paths, compare the induced functions on
+// sections. Arrow data form a set over the object map.
+pub opaque presheafPathExt.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C),
+    p: Path(Presheaf.{o, h, v}(C), P, Q), q: Path(Presheaf.{o, h, v}(C), P, Q),
+    r: Path(Components.{o, h, v}(C, P, Q), fst(fst(idToIso(allPresheaves.{o, h, v}(C), P, Q, p))),
+        fst(fst(idToIso(allPresheaves.{o, h, v}(C), P, Q, q))))) -> Path(Path(Presheaf.{o, h, v}(C), P, Q), p, q) {
+    let S = allSets.{v}
+    let F = setValued.{o, h, v}(C)
+    let e = evaluatePath.{o, h, v}(C, P, Q)
+    let k = functorPathExt.{o, h, v+1, v}[O, SetObject.{v}](opCategory(C), S, F(P), F(Q),
+        path i => F(p(i)), path i => F(q(i)), fn x =>
+            objectPathExt(S, allSetsUnivalent.{v}, fst(F(P))(x), fst(F(Q))(x),
+                path i => fst(F(p(i)))(x), path i => fst(F(q(i)))(x),
+                path i => hcomp(fst(P)(x) -> fst(Q)(x), r(i, x), j => {
+                    i = i0 => e(p, x, j)
+                    i = i1 => e(q, x, j)
+                })))
+    path i => path j => fromSetFunctor.{o, h, v}(C, k(i, j))
+}
+
+opaque presheafPathBeta.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C), d: Iso(allPresheaves.{o, h, v}(C), P, Q)) -> {
+    let A = allPresheaves.{o, h, v}(C)
+    Path(Iso(A, P, Q), idToIso(A, P, Q, presheafIsoPath.{o, h, v}(C, P, Q, d)), d)
+} {
+    let A = allPresheaves.{o, h, v}(C)
+    let S = allSets.{v}
+    let F = setValued.{o, h, v}(C)
+    let p = presheafIsoPath.{o, h, v}(C, P, Q, d)
+    let k = idToIso(A, P, Q, p)
+    let e = evaluatePath.{o, h, v}(C, P, Q, p)
+    let a = presheafIsoAt.{o, h, v}(C, P, Q, d)
+    catIsoExt(A, P, Q, k, d, natExt.{o, h, v}(C, P, Q, fst(k), fst(d), fn x => fn u => {
+        let b = isoToPathBeta(S, allSetsUnivalent.{v}, fst(F(P))(x), fst(F(Q))(x), a(x))
+        concat(path i => e(x, i, u), fst(fst(d))(x, u), path i => fst(b(i))(u))
+    }))
+}
+
+// Given an injective map with a section, reflect its right
+// inverse law. Prove this before specializing to presheaf paths
+// so the checker only sees each composite once.
+opaque leftInverseOfSection.{u, v}[A: Type.{u}, B: Type.{v}](f: A -> B, g: B -> A,
+    injective: (x: A) -> (y: A) -> Path(B, f(x), f(y)) -> Path(A, x, y),
+    right: (z: B) -> Path(B, f(g(z)), z)) -> (x: A) -> Path(A, g(f(x)), x) {
+    fn x => injective(g(f(x)), x, right(f(x)))
 }
 
 pub def allPresheavesUnivalent.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O))
     -> IsUnivalent(allPresheaves.{o, h, v}(C)) {
-    let back = presheafIsoPath.{o, h, v}(C)
-    let laws = presheafPathLaws.{o, h, v}(C)
-    fn P => fn Q => ((back(P, Q), fst(laws(P, Q))), (back(P, Q), snd(laws(P, Q))))
+    let A = allPresheaves.{o, h, v}(C)
+    let g = presheafIsoPath.{o, h, v}(C)
+    fn P => fn Q => {
+        let f = idToIso(A, P, Q)
+        let b = presheafPathBeta.{o, h, v}(C, P, Q)
+        let l = leftInverseOfSection[Path(Presheaf.{o, h, v}(C), P, Q), Iso(A, P, Q)](f, g(P, Q),
+            fn p => fn q => fn r => presheafPathExt.{o, h, v}(C, P, Q, p, q, path i => fst(fst(r(i)))), b);
+        ((g(P, Q), l), (g(P, Q), b))
+    }
 }
 
 // The isomorphism acts on each section by transport in the presheaf path.
@@ -92,16 +144,37 @@ pub theorem presheafIsoAction.{o, h, v}[O: Type.{o}](C: Category.{o, h}(O),
     d: Iso(allPresheaves.{o, h, v}(C), P, Q), x: O, a: fst(P)(x))
     -> Path(fst(Q)(x), transport(path i => fst(isoToPath(allPresheaves.{o, h, v}(C),
                 allPresheavesUnivalent.{o, h, v}(C), P, Q, d, i))(x), a), fst(fst(d))(x, a)) {
-    let m = setValuedIso.{o, h, v}(C, P, Q, d)
     let F = setValued.{o, h, v}(C)
-    let e = naturalIsoAt.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}, F(P), F(Q), m, x)
+    let e = presheafIsoAt.{o, h, v}(C, P, Q, d, x)
     setIsoAction.{v}(fst(F(P))(x), fst(F(Q))(x), e, a)
+}
+
+// Keep both functions available for reduction. The two inverse laws
+// use the general fully faithful construction before specializing C.
+def yonedaPathInverse.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O,
+    q: Path(Presheaf.{o, h, h}(C), representable(C, x), representable(C, y))) -> Path(O, x, y) {
+    let Y = representable(C)
+    fst(snd(snd(yonedaObjectIso(C, U, x, y))))(idToIso(allPresheaves.{o, h, h}(C), Y(x), Y(y), q))
+}
+
+opaque yonedaPathLaws.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O) -> {
+    let Y = representable(C)
+    let R = Path(Presheaf.{o, h, h}(C), Y(x), Y(y))
+    let f = fn (p: Path(O, x, y)) => path i => Y(p(i))
+    let g = yonedaPathInverse(C, U, x, y)
+    Sigma(left: (p: Path(O, x, y)) -> Path(Path(O, x, y), g(f(p)), p), (q: R) -> Path(R, f(g(q)), q))
+} {
+    let t = snd(fullyFaithfulPaths.{o, h, max(o, h + 1), max(o, h)}[O, Presheaf.{o, h, h}(C)](
+        C, allPresheaves.{o, h, h}(C), U, allPresheavesUnivalent.{o, h, h}(C),
+        yonedaFunctor(C), yonedaFunctorFullyFaithful(C), x, y));
+    (snd(fst(t)), snd(snd(t)))
 }
 
 // This is the actual path action of the Yoneda functor into presheaves.
 pub def yonedaPaths.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O)
     -> Equiv(Path(O, x, y), Path(Presheaf.{o, h, h}(C), representable(C, x), representable(C, y))) {
-    fullyFaithfulPaths.{o, h, max(o, h + 1), max(o, h)}[O, Presheaf.{o, h, h}(C)](
-        C, allPresheaves.{o, h, h}(C), U, allPresheavesUnivalent.{o, h, h}(C),
-        yonedaFunctor(C), yonedaFunctorFullyFaithful(C), x, y)
+    let Y = representable(C)
+    let R = Path(Presheaf.{o, h, h}(C), Y(x), Y(y))
+    let laws = yonedaPathLaws(C, U, x, y)
+    equiv[Path(O, x, y), R](fn p => path i => Y(p(i)), yonedaPathInverse(C, U, x, y), fst(laws), snd(laws))
 }
