@@ -1,0 +1,83 @@
+import "../algebra/f2.jhp" { f2Add, xor2 }
+import "../algebra/group.jhp" { AbelianGroup, inverse, mul }
+import "../algebra/hom.jhp" { GroupIso, groupIsoOfEquiv }
+import "../algebra/intpower.jhp" { intPower }
+import "../algebra/intunits.jhp" { powerSignedOne }
+import "../foundations/cubical.jhp" { concat, concat3, idEquiv, pathToEquiv, ua }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/reindex.jhp" { precomposeEquiv }
+import "../foundations/sets.jhp" { IsSet, boolSet }
+import "../foundations/settrunc.jhp" { setTruncExt2 }
+import "../foundations/univalence.jhp" { uaId, uaRight }
+import "h2degree.jhp" { sphereH2Degree }
+import "k2.jhp" { K2 }
+import "ordinaryh2.jhp" { sphereH2Class }
+import "sphere.jhp" { Sphere }
+import "sphereorientation.jhp" {
+    orientationBeta, reflectSphere, reversesSphere, reversesSphereCompose, sphereDegreeSign, sphereOrientations,
+    sphereReflection
+}
+import "universegroup.jhp" { UniversePi1, universeClass, universeClassConcat, universeGroup, universeUniversal }
+
+// The group law really is composition of equivalences, induced
+// by concatenation of loops in the universe.
+pub def sphereAutIso : GroupIso(UniversePi1(Sphere), Bool, universeGroup(Sphere), fst(f2Add)) {
+    let E = Equiv(Sphere, Sphere)
+    let G = universeGroup(Sphere)
+    let r = fst(sphereOrientations)
+    let h = setTruncExt2[E, E, Bool](boolSet, fn a => fn b => r(mul(G, a, b)),
+        fn a => fn b => xor2(r(a), r(b)), reversesSphereCompose)
+    groupIsoOfEquiv[UniversePi1(Sphere), Bool](G, fst(f2Add), sphereOrientations,
+        fn x => fn y => path i => h(i, x, y))
+}
+
+pub def sphereLoopSign(p: Path(Type, Sphere, Sphere)) -> Bool { reversesSphere(pathToEquiv(p)) }
+
+pub theorem sphereLoopSignConcat(p: Path(Type, Sphere, Sphere), q: Path(Type, Sphere, Sphere))
+    -> Path(Bool, sphereLoopSign(concat(p, Sphere, q)), xor2(sphereLoopSign(p), sphereLoopSign(q))) {
+    concat(path i => fst(sphereOrientations)(universeClassConcat(Sphere, p, q, i)),
+        xor2(sphereLoopSign(p), sphereLoopSign(q)),
+        snd(fst(sphereAutIso))(universeClass(Sphere, p), universeClass(Sphere, q)))
+}
+
+pub def sphereLoopUniversal.{v}[B: Type.{v}](s: IsSet(B))
+    -> Equiv(Bool -> B, Path(Type, Sphere, Sphere) -> B) {
+    let X = UniversePi1(Sphere)
+    composeEquiv[Bool -> B, X -> B, Path(Type, Sphere, Sphere) -> B](
+        precomposeEquiv.{0, 0, v}[X, Bool](sphereOrientations, B), universeUniversal.{v}[B](Sphere, s))
+}
+
+pub theorem sphereLoopUniversalBeta.{v}[B: Type.{v}](s: IsSet(B), k: Bool -> B, p: Path(Type, Sphere, Sphere))
+    -> Path(B, fst(sphereLoopUniversal.{v}[B](s))(k, p), k(sphereLoopSign(p))) { refl }
+
+// Reversing orientation acts by the group inverse on H².
+pub theorem sphereH2Orientation[A: Type](D: AbelianGroup(A), f: Sphere -> K2(A, D), e: Equiv(Sphere, Sphere))
+    -> Path(A, sphereH2Class(D, fn x => f(fst(e)(x))),
+        if reversesSphere(e) { inverse(fst(D), sphereH2Class(D, f)) } else { sphereH2Class(D, f) }) {
+    let a = sphereH2Class(D, f)
+    let r = reversesSphere(e)
+    let p = powerSignedOne(fst(D), a, r)
+    concat3(sphereH2Degree(D, f, fst(e)), p(i0), path i => intPower(fst(D), a, sphereDegreeSign(e, i)),
+        p(i1), p)
+}
+
+pub theorem sphereLoopSignUa(e: Equiv(Sphere, Sphere))
+    -> Path(Bool, sphereLoopSign(ua(e)), reversesSphere(e)) {
+    path i => reversesSphere(uaRight(e, i))
+}
+
+pub theorem sphereLoopSignRefl : Path(Bool, sphereLoopSign(refl), false) {
+    concat3(path i => sphereLoopSign(uaId(Sphere, ~i)), reversesSphere(idEquiv(Sphere)),
+        sphereLoopSignUa(idEquiv(Sphere)), false, orientationBeta(false))
+}
+
+pub theorem sphereLoopSignReflection : Path(Bool, sphereLoopSign(ua(sphereReflection)), true) {
+    concat(sphereLoopSignUa(sphereReflection), true, orientationBeta(true))
+}
+
+pub theorem sphereH2Reflection[A: Type](D: AbelianGroup(A), f: Sphere -> K2(A, D))
+    -> Path(A, sphereH2Class(D, fn x => f(reflectSphere(x))), inverse(fst(D), sphereH2Class(D, f))) {
+    let a = sphereH2Class(D, f)
+    concat(sphereH2Orientation(D, f, sphereReflection), inverse(fst(D), a),
+        path i => if orientationBeta(true, i) { inverse(fst(D), a) } else { a })
+}

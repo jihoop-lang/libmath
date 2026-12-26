@@ -1,0 +1,68 @@
+import "../algebra/descent.jhp" { groupOn }
+import "../algebra/group.jhp" { Group, mul, unit }
+import "../foundations/cubical.jhp" { concat, idEquiv, pathToEquiv, ua }
+import "../foundations/equivalence.jhp" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/reindex.jhp" { precomposeEquiv }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/settrunc.jhp" {
+    SetTrunc, inc0, inc0Onto, setTruncMap, setTruncRec2, setTruncUniversal, truncIsSet
+}
+import "../foundations/univalence.jhp" { equivExt, uaRight, univalence }
+import "cover.jhp" { transportAlongConcat }
+
+// Univalence gives a small model of the loops in the universe at X.
+// Taking components of the self-equivalences stays in the small universe.
+pub def UniversePi1(X: Type) -> Type { SetTrunc(Equiv(X, X)) }
+
+pub def universeClass(X: Type, p: Path(Type, X, X)) -> UniversePi1(X) {
+    inc0(Equiv(X, X), pathToEquiv(p))
+}
+
+pub theorem universeClassUa(X: Type, e: Equiv(X, X))
+    -> Path(UniversePi1(X), universeClass(X, ua(e)), inc0(Equiv(X, X), e)) {
+    path i => inc0(Equiv(X, X), uaRight(e, i))
+}
+
+// Every invariant of universe loops with values in a set factors
+// uniquely through the small model, at any target universe level.
+pub def universeUniversal.{v}[B: Type.{v}](X: Type, s: IsSet(B))
+    -> Equiv(UniversePi1(X) -> B, Path(Type, X, X) -> B) {
+    composeEquiv[UniversePi1(X) -> B, Equiv(X, X) -> B, Path(Type, X, X) -> B](
+        setTruncUniversal.{v}(Equiv(X, X), B, s), precomposeEquiv.{1, 0, v}[Path(Type, X, X), Equiv(X, X)](univalence(X, X), B))
+}
+
+pub def composeAutClasses(X: Type) -> UniversePi1(X) -> UniversePi1(X) -> UniversePi1(X) {
+    let E = Equiv(X, X)
+    setTruncRec2[E, E, UniversePi1(X)](fn e => fn f => inc0(E, composeEquiv(e, f)), truncIsSet(E))
+}
+
+// The first loop acts first. Unit, associativity and inverse laws
+// descend from pointwise equalities on equivalences.
+pub def universeGroup(X: Type) -> Group(UniversePi1(X)) {
+    let E = Equiv(X, X)
+    let c = inc0(E)
+    let id = idEquiv(X)
+    let back = fn (e: E) => reverseEquiv(e)
+    let compose = fn (e: E) => fn (f: E) => composeEquiv(e, f)
+    groupOn[E, UniversePi1(X)](c, inc0Onto(E), truncIsSet(E), composeAutClasses(X), c(id), setTruncMap[E, E](back),
+        fn e => fn f => fn g => path i => c(equivExt(compose(compose(e, f), g), compose(e, compose(f, g)), fn x => refl, i)),
+        fn e => path i => c(equivExt(compose(id, e), e, fn x => refl, i)),
+        fn e => path i => c(equivExt(compose(e, id), e, fn x => refl, i)),
+        fn e => path i => c(equivExt(compose(back(e), e), id, snd(snd(snd(e))), i)),
+        fn e => path i => c(equivExt(compose(e, back(e)), id, inverseLeft(fst(e), snd(e)), i)))
+}
+
+pub theorem universeClassRefl(X: Type)
+    -> Path(UniversePi1(X), universeClass(X, refl), unit(universeGroup(X))) {
+    path i => inc0(Equiv(X, X), equivExt(pathToEquiv(refl(X)), idEquiv(X),
+        fn x => path j => transp(refl(X), j, x), i))
+}
+
+pub theorem universeClassConcat(X: Type, p: Path(Type, X, X), q: Path(Type, X, X))
+    -> Path(UniversePi1(X), universeClass(X, concat(p, X, q)),
+        mul(universeGroup(X), universeClass(X, p), universeClass(X, q))) {
+    let a = pathToEquiv(concat(p, X, q))
+    let b = composeEquiv(pathToEquiv(p), pathToEquiv(q))
+    path i => inc0(Equiv(X, X), equivExt(a, b, fn x =>
+        transportAlongConcat.{1, 0}[Type, X, X](fn Y => Y, x, p, X, q), i))
+}

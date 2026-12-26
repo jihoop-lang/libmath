@@ -1,0 +1,121 @@
+import "../data/integer.jhp" { Above, Below, Int, addInt, down, up }
+import "../data/nat.jhp" { Nat, plusNat, predNat, suc, timesNat, zero }
+import "../data/natorder.jhp" { decideNat, timesNatUnit }
+import "../data/natset.jhp" { natSet }
+import "../foundations/cubical.jhp" { concat, concat3, equiv, sym }
+import "../foundations/decidable.jhp" { Decidable, mapDecision }
+import "../foundations/sets.jhp" { subtypePath }
+import "f2.jhp" { xor2 }
+import "group.jhp" { Group, inverse, unitMul }
+import "grouphom.jhp" { GroupHom, homInverse }
+import "integerring.jhp" { integerRing, mulInt }
+import "intgroup.jhp" { integerAbelian, integerGroup, negInt }
+import "intpower.jhp" { intOne, intPower, intPowerHom, intTimesHom }
+import "localring.jhp" { IsUnit, unitProp }
+
+pub def absInt(x: Int) -> Nat { match x { Above(n) => n, Below(n) => suc(n) } }
+
+pub def intNegative(x: Int) -> Bool { match x { Above(_) => false, Below(_) => true } }
+
+pub theorem negAbove(n: Nat) -> Path(Int, negInt(Above(suc(n))), Below(n)) {
+    match n { zero => refl, suc(_) with (p) => path i => down(p(i)) }
+}
+
+pub theorem absNegInt(x: Int) -> Path(Nat, absInt(negInt(x)), absInt(x)) {
+    match x {
+        Above(n) => match n { zero => refl, suc(k) => path i => absInt(negAbove(k, i)) }
+        Below(_) => refl
+    }
+}
+
+pub theorem addAbove(m: Nat, n: Nat) -> Path(Int, addInt(Above(n), Above(m)), Above(plusNat(m, n))) {
+    match m { zero => refl, suc(_) with (p) => path i => up(p(i)) }
+}
+
+pub theorem mulAbove(m: Nat, n: Nat) -> Path(Int, mulInt(Above(m), Above(n)), Above(timesNat(m, n))) {
+    match n {
+        zero => refl
+        suc(k) with (p) => concat(path i => addInt(p(i), Above(m)), Above(timesNat(m, suc(k))),
+            addAbove(m, timesNat(m, k)))
+    }
+}
+
+// Each factor can be replaced by its absolute value inside the
+// absolute value of the product, since multiplication is additive.
+opaque absHom(h: GroupHom(Int, Int, integerGroup, integerGroup), x: Int)
+    -> Path(Nat, absInt(fst(h)(x)), absInt(fst(h)(Above(absInt(x))))) {
+    match x {
+        Above(_) => refl
+        Below(n) => sym(concat(path i => absInt(homInverse[Int, Int](integerGroup, integerGroup, h, Below(n), i)),
+            absInt(fst(h)(Below(n))), absNegInt(fst(h)(Below(n)))))
+    }
+}
+
+pub opaque absMulInt(x: Int, y: Int) -> Path(Nat, absInt(mulInt(x, y)), timesNat(absInt(x), absInt(y))) {
+    let m = absInt(x)
+    let n = absInt(y)
+    concat3(absHom(intTimesHom(integerAbelian, y), x), absInt(mulInt(Above(m), Above(n))),
+        absHom(intPowerHom(integerGroup, Above(m)), y), timesNat(m, n), path i => absInt(mulAbove(m, n, i)))
+}
+
+// The Boolean records reversal. False corresponds to +1.
+pub def signedOne(reverse: Bool) -> Int { if reverse { Below(zero) } else { intOne } }
+
+pub theorem signedOneNegative(reverse: Bool) -> Path(Bool, intNegative(signedOne(reverse)), reverse) {
+    if reverse { refl } else { refl }
+}
+
+pub theorem signedOneUnit(reverse: Bool) -> IsUnit(integerRing, signedOne(reverse)) {
+    if reverse { (Below(zero), refl) } else { (intOne, refl) }
+}
+
+pub theorem signedOneMul(x: Bool, y: Bool) -> Path(Int, mulInt(signedOne(x), signedOne(y)), signedOne(xor2(x, y))) {
+    if x { if y { refl } else { refl } } else { if y { refl } else { refl } }
+}
+
+pub opaque unitAbsInt(x: Int, u: IsUnit(integerRing, x)) -> Path(Nat, absInt(x), suc(zero)) {
+    timesNatUnit(absInt(x), absInt(fst(u)), concat(sym(absMulInt(x, fst(u))), suc(zero), path i => absInt(snd(u)(i))))
+}
+
+opaque magnitudeOne(x: Int) -> Path(Nat, absInt(x), suc(zero)) -> Path(Int, x, signedOne(intNegative(x))) {
+    match x {
+        Above(n) => fn p => path i => Above(p(i))
+        Below(n) => fn p => path i => Below(predNat(p(i)))
+    }
+}
+
+pub theorem integerUnitSign(x: Int, u: IsUnit(integerRing, x)) -> Path(Int, x, signedOne(intNegative(x))) {
+    magnitudeOne(x, unitAbsInt(x, u))
+}
+
+pub def IntegerUnits : Type { Sigma(x: Int, IsUnit(integerRing, x)) }
+
+pub def integerUnitEquiv : Equiv(IntegerUnits, Bool) {
+    let read = fn (x: IntegerUnits) => intNegative(fst(x))
+    let rep: Bool -> IntegerUnits = fn b => (signedOne(b), signedOneUnit(b))
+    equiv[IntegerUnits, Bool](read, rep, fn x =>
+        subtypePath[Int](IsUnit(integerRing), unitProp(integerRing), rep(read(x)), x, sym(integerUnitSign(fst(x), snd(x)))),
+        signedOneNegative)
+}
+
+// Absolute value one is the decidable numerical criterion for a unit.
+pub def integerUnitCriterion(x: Int) -> Equiv(IsUnit(integerRing, x), Path(Nat, absInt(x), suc(zero))) {
+    let P = IsUnit(integerRing, x)
+    let Q = Path(Nat, absInt(x), suc(zero))
+    let get = unitAbsInt(x)
+    let put = fn (p: Q) => transport(path i => IsUnit(integerRing, magnitudeOne(x, p, ~i)),
+        signedOneUnit(intNegative(x)))
+    equiv[P, Q](get, put, fn u => unitProp(integerRing, x, put(get(u)), u),
+        fn p => natSet(absInt(x), suc(zero), get(put(p)), p))
+}
+
+pub def decideIntegerUnit(x: Int) -> Decidable(IsUnit(integerRing, x)) {
+    let e = integerUnitCriterion(x)
+    mapDecision[Path(Nat, absInt(x), suc(zero)), IsUnit(integerRing, x)](
+        fst(snd(snd(e))), fst(e), decideNat(absInt(x), suc(zero)))
+}
+
+pub theorem powerSignedOne.{u}[A: Type.{u}](G: Group(A), x: A, reverse: Bool)
+    -> Path(A, intPower(G, x, signedOne(reverse)), if reverse { inverse(G, x) } else { x }) {
+    if reverse { unitMul(G, inverse(G, x)) } else { unitMul(G, x) }
+}

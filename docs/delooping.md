@@ -179,3 +179,69 @@ In additive notation this is multiplication by the degree.
 `pullSphereH2Id` and `pullSphereH2Compose` prove the contravariant
 functor laws. The [client](../tests/spheredegree.jhp) pulls the integral
 class 2 back along a map of degree −1 and obtains −2.
+
+## The two orientations
+
+A self-map of the sphere is an equivalence exactly when its degree has
+absolute value one. The [integer unit criterion](../algebra/intunits.jhp)
+computes the two possible units. Conversely, an inverse degree gives
+a candidate inverse map. Both composites have degree one, so they are
+merely homotopic to the identity. [Bi-invertibility is a proposition](../foundations/reindex.jhp),
+which allows the proof to use both homotopies under truncation.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem criterion(f: Sphere -> Sphere)
+    -> Equiv(BiInv(Sphere, Sphere, f), Path(Nat, absInt(sphereMapDegree(f)), suc(zero))) {
+    sphereEquivalenceCriterion(f)
+}
+
+def checkDegree(n: Int) -> Bool {
+    verdict(decideSphereAtDegree(sphereDegreeMap(n), n, sphereDegreeMapBeta(n)))
+}
+
+theorem accepts : Path(Bool, checkDegree(Below(zero)), true) { refl }
+theorem rejects : Path(Bool, checkDegree(Above(suc(suc(zero)))), false) { refl }
+```
+
+`decideSphereAtDegree` takes a proved value of the degree so that the
+numerical test can reduce even when the map is abstract. The two
+[representatives](../topology/sphereorientation.jhp) are the identity
+and reflection of one dimension of the generating square. The Boolean
+`true` denotes orientation reversal. `sphereH2Reflection` proves that
+reflection negates every class in H²(S², A).
+
+## Loops in the universe
+
+For a small type X, [univalence](univalence.md) identifies loops based
+at X in the universe with self-equivalences of X. This gives a small
+model `UniversePi1(X)` by taking the set truncation of those
+self-equivalences. [The group](../topology/universegroup.jhp) uses
+composition, in the order of path concatenation. `universeUniversal`
+proves the factorization property for maps to sets in any universe.
+
+At the sphere, [the sign](../topology/sphereaut.jhp) identifies the
+fundamental group of the universe with the two-element group. A loop
+has sign `true` if transport reverses orientation. Concatenating two
+loops takes the exclusive OR of their signs.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem twoSigns : GroupIso(UniversePi1(Sphere), Bool, universeGroup(Sphere), fst(f2Add)) {
+    sphereAutIso
+}
+
+theorem observe(B: Type2, s: IsSet(B)) -> Equiv(Bool -> B, Path(Type, Sphere, Sphere) -> B) {
+    sphereLoopUniversal.{2}[B](s)
+}
+
+theorem reflection : Path(Bool, sphereLoopSign(ua(sphereReflection)), true) {
+    sphereLoopSignReflection
+}
+```
+
+This computes the components of the self-equivalence space.
+The [client](../tests/orientations.jhp) separates the loop of reflection
+from reflexivity and verifies the sign of two consecutive reflections.

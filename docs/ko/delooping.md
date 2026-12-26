@@ -178,3 +178,67 @@ theorem pull(A: Type, D: AbelianGroup(A), f: Sphere -> K2(A, D), g: Sphere -> Sp
 준동형으로 묶습니다. `pullSphereH2Id`와 `pullSphereH2Compose`는 반변
 함자의 법칙을 증명합니다. [사용 예](../../tests/spheredegree.jhp)에서는
 정수 계수의 코호몰로지류 2를 차수 −1인 사상으로 당겨 −2를 얻습니다.
+
+## 두 가지 방향
+
+구면의 자기 사상이 동치일 필요충분조건은 차수의 절댓값이 1이라는
+것입니다. [정수 단위의 판정법](../../algebra/intunits.jhp)으로 가능한
+두 단위를 계산합니다. 역으로 차수의 역원을 알면 역함수 후보를 만들 수
+있습니다. 양쪽 합성의 차수가 모두 1이므로 각 합성과 항등사상 사이에
+호모토피가 존재합니다. [양쪽 역함수의 존재는 명제](../../foundations/reindex.jhp)이므로
+절단된 두 호모토피를 증명에 사용할 수 있습니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem criterion(f: Sphere -> Sphere)
+    -> Equiv(BiInv(Sphere, Sphere, f), Path(Nat, absInt(sphereMapDegree(f)), suc(zero))) {
+    sphereEquivalenceCriterion(f)
+}
+
+def checkDegree(n: Int) -> Bool {
+    verdict(decideSphereAtDegree(sphereDegreeMap(n), n, sphereDegreeMapBeta(n)))
+}
+
+theorem accepts : Path(Bool, checkDegree(Below(zero)), true) { refl }
+theorem rejects : Path(Bool, checkDegree(Above(suc(suc(zero)))), false) { refl }
+```
+
+`decideSphereAtDegree`는 증명한 차수 값을 인자로 받아 사상 자체가 추상적이어도
+수치 판정을 계산할 수 있습니다. [두 대표 사상](../../topology/sphereorientation.jhp)은
+항등사상과 생성 정사각형의 한 차원을 뒤집은 반사입니다. 불 값 `true`는
+방향을 뒤집는다는 뜻입니다. `sphereH2Reflection`은 반사가 H²(S², A)의
+모든 원소를 그 덧셈 역원으로 보냄을 증명합니다.
+
+## 우주 안의 루프
+
+작은 타입 X에 대해 [단일가성](univalence.md)은 우주에서 X를 기점으로
+하는 루프를 X의 자기 동치와 동일시합니다. 자기 동치의 집합 절단을 취하면
+작은 모형 `UniversePi1(X)`를 얻습니다.
+[이 군](../../topology/universegroup.jhp)은 경로를 잇는 순서대로 자기 동치를
+합성합니다. `universeUniversal`은 임의 우주의 집합으로 가는 사상의 분해에
+관한 보편 성질을 증명합니다.
+
+구면을 기점으로 할 때 [부호](../../topology/sphereaut.jhp)는 우주의 기본군을
+두 원소 군과 동일시합니다. 루프를 따라 옮길 때 방향이 뒤집히면 부호가
+`true`입니다. 두 루프를 이은 경로의 부호는 두 부호의 배타적 논리합입니다.
+
+```jihoop check
+import "@libmath/secondcohomology.jhp" *
+
+theorem twoSigns : GroupIso(UniversePi1(Sphere), Bool, universeGroup(Sphere), fst(f2Add)) {
+    sphereAutIso
+}
+
+theorem observe(B: Type2, s: IsSet(B)) -> Equiv(Bool -> B, Path(Type, Sphere, Sphere) -> B) {
+    sphereLoopUniversal.{2}[B](s)
+}
+
+theorem reflection : Path(Bool, sphereLoopSign(ua(sphereReflection)), true) {
+    sphereLoopSignReflection
+}
+```
+
+이 계산은 자기 동치 공간의 연결 성분을 구합니다.
+[사용 예](../../tests/orientations.jhp)에서는 반사에 해당하는 루프와 상수
+루프를 구별하고 반사를 두 번 합성했을 때의 부호도 확인합니다.

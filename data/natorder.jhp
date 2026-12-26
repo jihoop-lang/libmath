@@ -1,6 +1,7 @@
-import "../foundations/decidable.jhp" { boolApart }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/decidable.jhp" { Decidable, apartByBool, boolApart, mapDecision, proved }
 import "../foundations/empty.jhp" { Empty }
-import "nat.jhp" { Nat, suc, zero }
+import "nat.jhp" { Nat, predNat, suc, timesNat, zero }
 
 pub def natLess(x: Nat) -> Nat -> Bool {
     match x {
@@ -69,6 +70,40 @@ pub opaque shortenBefore(x: Nat) -> (y: Nat) -> NatBefore(x, suc(y)) ->
         suc(n) with (ih) => fn y => match y {
             zero => fn p => match nothingBeforeZero(n, p) {}
             suc(k) => fn p => fn no => ih(k, p, fn e => no(path i => suc(e(i))))
+        }
+    }
+}
+
+pub def isZeroNat(n: Nat) -> Bool { match n { zero => true, suc(_) => false } }
+
+pub def decideNat(x: Nat) -> (y: Nat) -> Decidable(Path(Nat, x, y)) {
+    match x {
+        zero => fn y => match y {
+            zero => proved(Path(Nat, zero, zero), refl)
+            suc(k) => apartByBool(zero, suc(k), isZeroNat, refl)
+        }
+        suc(n) with (ih) => fn y => match y {
+            zero => apartByBool(suc(n), zero, isZeroNat, refl)
+            suc(k) => mapDecision[Path(Nat, n, k), Path(Nat, suc(n), suc(k))](
+                fn p => path i => suc(p(i)), fn p => path i => predNat(p(i)), ih(k))
+        }
+    }
+}
+
+pub theorem timesNatZeroLeft(n: Nat) -> Path(Nat, timesNat(zero, n), zero) {
+    match n { zero => refl, suc(_) with (p) => p }
+}
+
+// A positive multiple of a number at least two is still at least two.
+pub theorem timesNatUnit(m: Nat) -> (n: Nat) -> Path(Nat, timesNat(m, n), suc(zero)) -> Path(Nat, m, suc(zero)) {
+    match m {
+        zero => fn n => fn p => concat(sym(timesNatZeroLeft(n)), suc(zero), p)
+        suc(k) => match k {
+            zero => fn n => fn p => refl
+            suc(_) => fn n => match n {
+                zero => fn p => match boolApart(false, path i => natLess(zero, p(i))) {}
+                suc(_) => fn p => match boolApart(true, path i => natLess(zero, predNat(p(i)))) {}
+            }
         }
     }
 }
