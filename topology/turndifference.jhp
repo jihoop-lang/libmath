@@ -1,0 +1,43 @@
+import "../algebra/intgroup.jhp" { addComm, integerGroup }
+import "../algebra/subgroup.jhp" { difference, mulDifference }
+import "../data/integer.jhp" { Int, addInt }
+import "../foundations/cubical.jhp" { concat3, equiv, pathToEquiv, sym, transportMap }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "circle.jhp" { Circle, base }
+import "cyclicfixed.jhp" { TurnFixed, turnOrbit, turnOrbitAdd }
+import "winding.jhp" { turns }
+
+// Subtract the common x turns. Equality between the two destinations
+// is precisely a return path after y - x turns, even in a higher fiber.
+pub def turnDifference.{u}(P: Circle -> Type.{u}, r: P(base), x: Int, y: Int)
+    -> Equiv(Path(P(base), turnOrbit.{u}(P, r, x), turnOrbit.{u}(P, r, y)),
+        TurnFixed.{u}(difference(integerGroup, x, y), P, r)) {
+    let A = P(base)
+    let f = turnOrbit.{u}(P, r)
+    let d = difference(integerGroup, x, y)
+    let e = pathToEquiv[A, A](path i => P(turns(x, i)))
+    let q = concat3(path i => f(mulDifference(integerGroup, x, y, ~i)), f(addInt(d, x)),
+        path i => f(addComm(x, d, i)), fst(e)(f(d)), turnOrbitAdd.{u}(P, r, d, x))
+    let X = Path(A, f(x), f(y))
+    let Y = Path(A, f(y), f(x))
+    let Z = Path(A, fst(e)(f(d)), f(x))
+    let W = TurnFixed.{u}(d, P, r)
+    let k = composeEquiv[X, Y, Z](equiv[X, Y](fn p => sym(p), fn p => sym(p), fn p => refl, fn p => refl),
+        pathToEquiv[Y, Z](path i => Path(A, q(i), f(x))))
+    composeEquiv[X, Z, W](k, reverseEquiv[W, Z](pathEquiv[A, A](e, f(d), r)))
+}
+
+// A fiberwise equivalence identifies all return paths, retaining
+// the point rather than choosing a new representative of its orbit.
+pub def turnChange.{u, v}(P: Circle -> Type.{u}, Q: Circle -> Type.{v}, e: (x: Circle) -> Equiv(P(x), Q(x)),
+    r: P(base), z: Int) -> Equiv(TurnFixed.{u}(z, P, r), TurnFixed.{v}(z, Q, fst(e(base))(r))) {
+    let f = fn (x: Circle) => fst(e(x))
+    let h = transportMap.{0, u, v}[Circle](P, Q, f, base, base, turns(z), r)
+    let D = TurnFixed.{u}(z, P, r)
+    let F = fn (x: Q(base)) => Path(Q(base), x, f(base, r))
+    let G = F(f(base, turnOrbit.{u}(P, r, z)))
+    let H = TurnFixed.{v}(z, Q, f(base, r))
+    composeEquiv[D, G, H](pathEquiv[P(base), Q(base)](e(base), turnOrbit.{u}(P, r, z), r),
+        pathToEquiv[G, H](path i => F(h(~i))))
+}

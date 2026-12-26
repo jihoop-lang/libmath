@@ -20,6 +20,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   and computes sections, components and fundamental groups.
 - [Cyclic covers of the circle](cyclic.md) relates signed degree to
   deck groups, divisibility, lifts and paths of families.
+- [Recognizing cyclic covers](circleclassification.md) recovers the period
+  and classifies paths to an arbitrary family.
 - [Path families and universal covers](deck.md) recovers maps and paths of families
   by evaluating at one point.
 - [Higher inductive types](hit.md) covers cells, induction, winding numbers,

@@ -1,0 +1,53 @@
+import "../data/integer.jhp" { Int }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/pathover.jhp" { pathOverEquiv }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma, reindexSigma, sigmaPathData }
+import "../foundations/surjection.jhp" { FiberOf, Surjective, bySurjection, surjectiveProp }
+import "../foundations/truncation.jhp" { Trunc, truncEquiv, truncIsProp }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { circleConnected, fiberInclusionOnto }
+import "cyclicfixed.jhp" { turnOrbit }
+import "monodromy.jhp" { BasedConnected }
+import "winding.jhp" { Loops, circleLoops, turns, winding }
+
+// Paths between two points of the reference fiber consist of a signed
+// winding number and a path in the fiber after transport. The second
+// coordinate can carry higher information.
+pub def turnPaths.{u}(P: Circle -> Type.{u}, r: P(base), s: P(base))
+    -> Equiv(Path(Sigma(x: Circle, P(x)), (base, r), (base, s)), FiberOf(Int, P(base), turnOrbit.{u}(P, r), s)) {
+    let D = Path(Sigma(x: Circle, P(x)), (base, r), (base, s))
+    let F = fn (p: Loops) => PathP(path i => P(p(i)), r, s)
+    let G = fn (p: Loops) => Path(P(base), transport(path i => P(p(i)), r), s)
+    let U = Sigma(p: Loops, F(p))
+    let V = Sigma(p: Loops, G(p))
+    let W = FiberOf(Int, P(base), turnOrbit.{u}(P, r), s)
+    let d = composeEquiv[D, U, V](sigmaPathData.{0, u}[Circle](P, (base, r), (base, s)),
+        fiberwiseSigma.{0, u, u}[Loops](F, G, fn p => pathOverEquiv(path i => P(p(i)), r, s)))
+    let e = reindexSigma.{0, 0, u}[Int, Loops](reverseEquiv[Loops, Int](circleLoops), G)
+    composeEquiv[D, V, W](d, reverseEquiv[W, V](e))
+}
+
+pub theorem turnPathsWinding.{u}(P: Circle -> Type.{u}, r: P(base), s: P(base),
+    p: Path(Sigma(x: Circle, P(x)), (base, r), (base, s)))
+    -> Path(Int, fst(fst(turnPaths.{u}(P, r, s))(p)), winding(path i => fst(p(i)))) { refl }
+
+pub theorem turnPathsWalk.{u}(P: Circle -> Type.{u}, r: P(base), s: P(base),
+    z: FiberOf(Int, P(base), turnOrbit.{u}(P, r), s))
+    -> Path(Loops, path i => fst(fst(snd(snd(turnPaths.{u}(P, r, s))))(z, i)), turns(fst(z))) { refl }
+
+// The reference fiber meets every connected component of the total
+// space. Thus connectedness is precisely surjectivity of one orbit.
+pub def turnConnected(P: Circle -> Type, r: P(base))
+    -> Equiv(BasedConnected(Sigma(x: Circle, P(x)), (base, r)), Surjective(Int, P(base), turnOrbit(P, r))) {
+    let T = Sigma(x: Circle, P(x))
+    let j: P(base) -> T = fn s => (base, s)
+    let H = fn (x: T) => Path(T, j(r), x)
+    let A = BasedConnected(T, j(r))
+    let B = Surjective(Int, P(base), turnOrbit(P, r))
+    let k = fn (s: P(base)) => truncEquiv[H(j(s)), FiberOf(Int, P(base), turnOrbit(P, r), s)](turnPaths(P, r, s))
+    propEquiv[A, B](fn h => fn g => path i => fn x => truncIsProp(H(x), h(x), g(x), i),
+        surjectiveProp[Int, P(base)](turnOrbit(P, r)), fn c => fn s => fst(k(s))(c(j(s))),
+        fn f => bySurjection[P(base), T](j, fiberInclusionOnto[Circle](base, circleConnected, P),
+            fn x => Trunc(H(x)), fn x => truncIsProp(H(x)), fn s => fst(snd(snd(k(s))))(f(s))))
+}

@@ -1,0 +1,39 @@
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/homotopy.jhp" { equivHomotopy }
+import "../foundations/pointfamily.jhp" { PointedFamilyEquiv }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/sets.jhp" { IsSet, isSetProp, subtypePath }
+import "connected.jhp" { connectedPropAt }
+import "monodromy.jhp" { BasedConnected }
+
+// A map out of a connected total space is determined by a single
+// value whenever the target fiber there is a set. No separate
+// connectedness assumption on the base is needed.
+pub opaque familyMapExt.{v}[X: Type](a: X, F: X -> Type, r: F(a), c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type.{v}, s: IsSet(G(a)), f: (x: X) -> F(x) -> G(x), g: (x: X) -> F(x) -> G(x),
+    h: Path(G(a), f(a, r), g(a, r))) -> Path((x: X) -> F(x) -> G(x), f, g) {
+    let T = Sigma(x: X, F(x))
+    let b: T = (a, r)
+    let k = connectedPropAt.{v}[T](b, c, fn t => IsSet(G(fst(t))), fn t => isSetProp(G(fst(t))), b, s)
+    let p = fn (t: T) => f(fst(t), snd(t))
+    let q = fn (t: T) => g(fst(t), snd(t))
+    let d = connectedPropAt.{v}[T](b, c, fn t => Path(G(fst(t)), p(t), q(t)), fn t => k(t, p(t), q(t)), b, h)
+    path i => fn x => fn z => d((x, z), i)
+}
+
+pub opaque familyEquivExt.{v}[X: Type](a: X, F: X -> Type, r: F(a), c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type.{v}, s: IsSet(G(a)), e: (x: X) -> Equiv(F(x), G(x)), d: (x: X) -> Equiv(F(x), G(x)),
+    p: Path(G(a), fst(e(a))(r), fst(d(a))(r))) -> Path((x: X) -> Equiv(F(x), G(x)), e, d) {
+    let h = familyMapExt.{v}[X](a, F, r, c, G, s, fn x => fst(e(x)), fn x => fst(d(x)), p)
+    path i => fn x => fst(snd(snd(equivHomotopy[F(x), G(x)](e(x), d(x)))))(fn y => path j => h(j, x, y), i)
+}
+
+pub theorem pointedFamilyEquivProp.{v}[X: Type](a: X, F: X -> Type, r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)), G: X -> Type.{v}, t: G(a), s: IsSet(G(a)))
+    -> IsProp(PointedFamilyEquiv.{0, 0, v}[X](a, F, r, G, t)) {
+    let E = (x: X) -> Equiv(F(x), G(x))
+    let at = fn (e: E) => fst(e(a))(r)
+    fn u => fn v => subtypePath.{v, v}[E](fn e => Path(G(a), at(e), t), fn e => s(at(e), t), u, v,
+        familyEquivExt.{v}[X](a, F, r, c, G, s, fst(u), fst(v),
+            concat(snd(u), at(fst(v)), sym(snd(v)))))
+}

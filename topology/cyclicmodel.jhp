@@ -1,0 +1,70 @@
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intmod.jhp" { IntMod, intMod, intModSet }
+import "../algebra/intreduction.jhp" { intDividesRefl }
+import "../algebra/periodic.jhp" { periodicEquiv }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/integer.jhp" { Int }
+import "../foundations/equivalence.jhp" { BiInv }
+import "../foundations/product.jhp" { Prod, pairProp }
+import "../foundations/proposition.jhp" { IsProp }
+import "../foundations/reindex.jhp" { isBiInvProp }
+import "../foundations/sets.jhp" { IsSet, isSetProp, subtypePath }
+import "../foundations/truncation.jhp" { truncIsProp }
+import "circle.jhp" { Circle, base }
+import "connected.jhp" { circleConnected, componentsFromPaths, connectedPropAt, pathsFromComponents }
+import "cycliccover.jhp" { CyclicCover }
+import "cyclicfixed.jhp" { cyclicExtend, cyclicExtendSheet, turnOrbit, turnPeriod }
+import "cyclicmaps.jhp" { cyclicTurnPeriod }
+import "cyclicorbit.jhp" { CyclicTotal, cyclicConnected, cyclicOrigin }
+import "exactturn.jhp" { ExactTurnPeriod, exactTurnProp }
+import "monodromy.jhp" { BasedConnected }
+import "turndifference.jhp" { turnDifference }
+import "turnpaths.jhp" { turnConnected }
+
+// A set of sheets, one orbit, and the stabilizer of a chosen sheet.
+pub def IsCyclicAt(m: Int, P: Circle -> Type, r: P(base)) -> Type {
+    Prod(IsSet(P(base)), Prod(BasedConnected(Sigma(t: Circle, P(t)), (base, r)), ExactTurnPeriod(m, P, r)))
+}
+
+pub opaque isCyclicAtProp(m: Int, P: Circle -> Type, r: P(base)) -> IsProp(IsCyclicAt(m, P, r)) {
+    let T = Sigma(t: Circle, P(t))
+    let C = BasedConnected(T, (base, r))
+    let H = ExactTurnPeriod(m, P, r)
+    let k: IsProp(C) = fn g => fn f => path i => fn x => truncIsProp(Path(T, (base, r), x), g(x), f(x), i)
+    fn u => fn v => subtypePath[IsSet(P(base))](fn s => Prod(C, H),
+        fn s => pairProp[C, H](k, exactTurnProp(m, P, s, r)), u, v, isSetProp(P(base), fst(u), fst(v)))
+}
+
+pub opaque cyclicAtSheet(m: Int, r: IntMod(m)) -> IsCyclicAt(m, CyclicCover(m), r) {
+    let T = CyclicTotal(m)
+    let c = componentsFromPaths[T](cyclicOrigin(m), cyclicConnected(m))
+    let h = fst(snd(snd(cyclicTurnPeriod(m, m, r))))(intDividesRefl(m));
+    (intModSet(m), (pathsFromComponents[T]((base, r), c), (h, fn z => fst(cyclicTurnPeriod(z, m, r)))))
+}
+
+// Equality at two destinations makes their difference a return, hence
+// a multiple of m. This identifies the orbit quotient with the fiber.
+opaque cyclicModelOrigin(m: Int, P: Circle -> Type, r: P(base), d: IsCyclicAt(m, P, r))
+    -> BiInv(IntMod(m), P(base), cyclicExtendSheet(m, P, fst(d), r, fst(snd(snd(d))))) {
+    let h = snd(snd(d))
+    let k = turnPeriod(m, P, r, fst(h))
+    let onto = fst(turnConnected(P, r))(fst(snd(d)))
+    snd(periodicEquiv[P(base)](m, fst(d), turnOrbit(P, r), k,
+        fn x => fn y => fn p => snd(h)(difference(integerGroup, x, y), fst(turnDifference(P, r, x, y))(p)), onto))
+}
+
+opaque cyclicModelBiInv(m: Int, P: Circle -> Type, r: P(base), d: IsCyclicAt(m, P, r), t: Circle)
+    -> BiInv(CyclicCover(m, t), P(t), cyclicExtend(m, P, fst(d), r, fst(snd(snd(d))), t)) {
+    let F = CyclicCover(m)
+    let f = cyclicExtend(m, P, fst(d), r, fst(snd(snd(d))))
+    connectedPropAt[Circle](base, circleConnected, fn x => BiInv(F(x), P(x), f(x)),
+        fn x => isBiInvProp[F(x), P(x)](f(x)), base, cyclicModelOrigin(m, P, r, d), t)
+}
+
+pub def cyclicModel(m: Int, P: Circle -> Type, r: P(base), d: IsCyclicAt(m, P, r), t: Circle)
+    -> Equiv(CyclicCover(m, t), P(t)) {
+    (cyclicExtend(m, P, fst(d), r, fst(snd(snd(d))), t), cyclicModelBiInv(m, P, r, d, t))
+}
+
+pub theorem cyclicModelAt(m: Int, P: Circle -> Type, r: P(base), d: IsCyclicAt(m, P, r), z: Int)
+    -> Path(P(base), fst(cyclicModel(m, P, r, d, base))(intMod(m, z)), turnOrbit(P, r, z)) { refl }

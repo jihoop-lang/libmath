@@ -1,0 +1,69 @@
+import "../algebra/intmod.jhp" { intMod }
+import "../data/integer.jhp" { Int, intZero }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/homotopy.jhp" { familyUnivalence }
+import "../foundations/maps.jhp" { fiberTotal }
+import "../foundations/pointfamily.jhp" { PointedFamilies, PointedFamilyEquiv, pointedFamilyUnivalence }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma }
+import "circle.jhp" { Circle, base }
+import "cycliccover.jhp" { CyclicCover }
+import "cyclicfixed.jhp" { cyclicExtendBeta }
+import "cyclicmodel.jhp" { IsCyclicAt, cyclicAtSheet, cyclicModel, isCyclicAtProp }
+import "cyclicorbit.jhp" { cyclicConnected }
+import "pointedfamilies.jhp" { pointedFamilyEquivProp }
+
+pub def MarkedCyclicModel(m: Int, P: Circle -> Type, r: P(base)) -> Type {
+    PointedFamilyEquiv.{0, 0, 0}[Circle](base, CyclicCover(m), intMod(m, intZero), P, r)
+}
+
+// Necessity follows by moving the criteria for the standard cover
+// along a path of pointed families. This recovers the set condition too.
+pub opaque cyclicModelData(m: Int, P: Circle -> Type, r: P(base), e: MarkedCyclicModel(m, P, r))
+    -> IsCyclicAt(m, P, r) {
+    let d = pointedFamilyUnivalence.{0, 0}[Circle](base, CyclicCover(m), intMod(m, intZero), P, r)
+    let p = fst(snd(snd(d)))(e)
+    transport(path i => IsCyclicAt(m, fst(p(i)), snd(p(i))), cyclicAtSheet(m, intMod(m, intZero)))
+}
+
+pub def cyclicModelCriterion(m: Int, P: Circle -> Type, r: P(base))
+    -> Equiv(MarkedCyclicModel(m, P, r), IsCyclicAt(m, P, r)) {
+    let E = MarkedCyclicModel(m, P, r)
+    let H = IsCyclicAt(m, P, r)
+    let k = cyclicModelData(m, P, r)
+    propEquiv[E, H](fn e => pointedFamilyEquivProp[Circle](base, CyclicCover(m), intMod(m, intZero),
+        cyclicConnected(m), P, r, fst(k(e)), e), isCyclicAtProp(m, P, r), k,
+        fn d => (cyclicModel(m, P, r, d), cyclicExtendBeta(m, P, fst(d), r, fst(snd(snd(d))))))
+}
+
+pub def markedCyclicPaths(m: Int, P: Circle -> Type, r: P(base))
+    -> Equiv(Path(PointedFamilies.{0, 0}[Circle](base), (CyclicCover(m), intMod(m, intZero)), (P, r)),
+        IsCyclicAt(m, P, r)) {
+    let D = PointedFamilies.{0, 0}[Circle](base)
+    let U = Path(D, (CyclicCover(m), intMod(m, intZero)), (P, r))
+    composeEquiv[U, MarkedCyclicModel(m, P, r), IsCyclicAt(m, P, r)](
+        pointedFamilyUnivalence.{0, 0}[Circle](base, CyclicCover(m), intMod(m, intZero), P, r),
+        cyclicModelCriterion(m, P, r))
+}
+
+// Removing the marking leaves precisely the choice of image of zero.
+pub def cyclicModels(m: Int, P: Circle -> Type)
+    -> Equiv((t: Circle) -> Equiv(CyclicCover(m, t), P(t)), Sigma(r: P(base), IsCyclicAt(m, P, r))) {
+    let E = (t: Circle) -> Equiv(CyclicCover(m, t), P(t))
+    let k = fn (e: E) => fst(e(base))(intMod(m, intZero))
+    let J = Sigma(r: P(base), MarkedCyclicModel(m, P, r))
+    let K = Sigma(r: P(base), IsCyclicAt(m, P, r))
+    composeEquiv[E, J, K](fiberTotal[E, P(base)](k), fiberwiseSigma.{0, 0, 0}[P(base)](
+        MarkedCyclicModel(m, P), IsCyclicAt(m, P), cyclicModelCriterion(m, P)))
+}
+
+pub def cyclicModelPaths(m: Int, P: Circle -> Type)
+    -> Equiv(Path(Circle -> Type, CyclicCover(m), P), Sigma(r: P(base), IsCyclicAt(m, P, r))) {
+    let U = Path(Circle -> Type, CyclicCover(m), P)
+    let E = (t: Circle) -> Equiv(CyclicCover(m, t), P(t))
+    composeEquiv[U, E, Sigma(r: P(base), IsCyclicAt(m, P, r))](familyUnivalence.{0, 0}[Circle](CyclicCover(m), P),
+        cyclicModels(m, P))
+}
+
+pub theorem cyclicModelPathsAt(m: Int, P: Circle -> Type, p: Path(Circle -> Type, CyclicCover(m), P))
+    -> Path(P(base), fst(fst(cyclicModelPaths(m, P))(p)), transport(path i => p(i, base), intMod(m, intZero))) { refl }

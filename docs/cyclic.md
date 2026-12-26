@@ -4,6 +4,8 @@ The [circle covers module](../circlecovers.jhp) computes fibers, deck
 transformations and lifts using integer degrees. The key operation is
 translation by one residue. Following a loop repeats that translation
 according to its winding number.
+To [recognize a cyclic cover](circleclassification.md) from an
+arbitrary family, follow the orbit of one sheet.
 
 ## When a circle map is a covering
 

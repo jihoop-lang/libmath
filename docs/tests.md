@@ -201,6 +201,11 @@ The [deck transformation proofs](deck.md#the-order-of-deck-transformations)
 include the prefix law, composition of integer shifts and the two
 noncommuting shifts on the figure eight.
 
+For [cyclic cover recognition](circleclassification.md) the proof
+reader checks transport of pointed families, both winding coordinates,
+uniqueness of the period up to sign and the sheet read from each
+path of families.
+
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved
 goals and use `jproof proof.jcube approved.jgoals`.
