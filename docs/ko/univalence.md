@@ -96,6 +96,12 @@ theorem cancel(A: Type1, B: Type, C: Type2, f: A -> B, e: Equiv(B, C),
 [reflectBiInv](../../foundations/equivalence.jhp)는 f 뒤에 합성한 동치를
 소거할 때 각 증거를 따로 사용합니다.
 
+`composeEquiv(e, d)`의 두 역함수는 각각 d의 해당 역함수와 e의 해당
+역함수를 차례로 적용해 계산합니다. 역함수 법칙의 증명은 불투명하게
+두어 함수 계산 중에 합성 정사각형까지 정규화하는 일을 피합니다.
+[큐비컬 예제](../../tests/cubical.jhp)는 서로 다른 세 우주 단계에서
+두 공식을 모두 검사합니다.
+
 ## 구조 동일성
 
 `Structured(S)`의 원소는 바탕 타입 `A`와 `S(A)`의 구조를 짝지은 것입니다.

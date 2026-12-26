@@ -101,6 +101,12 @@ and right inverse witnesses are the fibers over the identity of
 different inverse functions. [reflectBiInv](../foundations/equivalence.jhp)
 uses each witness separately when cancelling an equivalence after f.
 
+For a composite `composeEquiv(e, d)`, both inverse functions compute
+by applying the corresponding inverse of d and then that of e. The
+proofs of the inverse laws are opaque so using these functions avoids
+normalizing the composition squares. The [cubical client](../tests/cubical.jhp)
+checks both formulas with three different universe levels.
+
 ## Structure identity
 
 A point of `Structured(S)` pairs a carrier `A` with a structure in
