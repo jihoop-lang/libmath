@@ -134,6 +134,50 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## Second cohomology of suspensions
+
+For a pointed type (X, x), a pointed map ΣX → Y amounts to a pointed map
+X → ΩY. Start with [the two poles and the meridians](../foundations/suspension.jhp).
+Fix the north pole at the basepoint of Y. The south pole and the meridian
+through x now form a contractible pair. The [adjunction](../topology/suspensionloop.jhp)
+removes that pair. In the other direction `suspensionLoopBeta` reads back the
+given loop at each meridian by computation. Y can lie in any universe.
+
+For connected X, taking Y = K(A, 2) gives [the suspension isomorphism](../topology/suspensionh2.jhp)
+H²(ΣX, A) ≅ H¹(X, A). The pointed mapping space is already a set.
+The group operation comes from pointwise addition of characters on π₁(X, x).
+
+```jihoop check
+import "@libmath/suspension.jhp" *
+
+theorem shift(X: Type, x: X, c: BasedConnected(X, x), A: Type, D: AbelianGroup(A))
+    -> GroupIso(SuspH2(X, D), H1(x, c, D), suspH2Group(x, c, D), h1Group(x, c, D)) {
+    suspH2Iso(x, c, D)
+}
+
+theorem unbased(X: Type, x: X, c: BasedConnected(X, x), A: Type, D: AbelianGroup(A), B: Type, s: IsSet(B))
+    -> Equiv(H1(x, c, D) -> B, (Susp(X) -> K2(A, D)) -> B) {
+    suspH2Universal[X, A, B](x, c, D, s)
+}
+
+theorem threeSphere(A: Type, D: AbelianGroup(A))
+    -> GroupIso(SuspH2(Sphere, D), One, suspH2Group(pole, spherePathConnected, D), trivialGroup) {
+    suspSphereH2Iso(D)
+}
+```
+
+For an arbitrary map F on ΣX, `suspH2Class` recovers its character and
+`suspH2ClassBeta` verifies the representative of each character.
+[Pullback along Σf](../topology/suspensionnatural.jhp) corresponds to
+precomposing a character with π₁(f), for both pointed and ordinary maps.
+
+| X | H²(ΣX, A) | [Isomorphism](../topology/suspensionspaces.jhp) |
+| --- | --- | --- |
+| Circle | A | `suspCircleH2Iso` |
+| 2-sphere | 0 | `suspSphereH2Iso` |
+| Figure eight | A × A | `suspEightH2Iso` |
+| Torus | A × A | `suspTorusH2Iso` |
+
 ## Degree and pullback
 
 The [degree of a map](../topology/spheremaps.jhp) S² → S² is defined

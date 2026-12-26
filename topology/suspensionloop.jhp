@@ -1,0 +1,84 @@
+import "../foundations/cubical.jhp" { concat3, sym }
+import "../foundations/equivalence.jhp" { BiInv, biInjective, composeEquiv, reverseEquiv }
+import "../foundations/reindex.jhp" { reindexSigma }
+import "../foundations/suspension.jhp" { Susp, SuspData, merid, north, south, suspMap, suspRec, suspUniversal }
+import "../foundations/totalspace.jhp" { outgoingPathsContr, projectionFiber }
+import "pointed.jhp" { PointedMap, precomposePointed }
+import "pointedequiv.jhp" { pointedFiber }
+
+// Fix the north pole, allowing the south pole to vary. The fiber
+// of projection onto the first pole is the remaining data.
+pub def pointedMeridians.{u}[Y: Type.{u}](X: Type, b: Y)
+    -> Equiv(Sigma(s: Y, X -> Path(Y, b, s)), PointedMap.{0, u}(Susp(X), north(X), Y, b)) {
+    let P = fn (y: Y) => Sigma(s: Y, X -> Path(Y, y, s))
+    let F = Sigma(d: SuspData.{u}(X, Y), Path(Y, fst(d), b))
+    let M = PointedMap.{0, u}(Susp(X), north(X), Y, b)
+    let fix = reverseEquiv[F, P(b)](projectionFiber.{u, u}[Y](P, b))
+    let lift = reindexSigma.{u, u, u}[SuspData.{u}(X, Y), Susp(X) -> Y](
+        suspUniversal.{u}(X, Y), fn f => Path(Y, f(north(X)), b))
+    composeEquiv[P(b), F, M](fix, lift)
+}
+
+// The south pole and the meridian through x form a contractible pair.
+// Absorb that pair to obtain the pointed suspension-loop adjunction.
+pub def suspendPointed.{u}[X: Type, Y: Type.{u}](x: X, b: Y, f: PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)))
+    -> PointedMap.{0, u}(Susp(X), north(X), Y, b) {
+    (suspRec.{u}(X, Y, b, b, fst(f)), refl)
+}
+
+opaque suspensionBiInv.{u}[X: Type, Y: Type.{u}](x: X, b: Y)
+    -> BiInv(PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)),
+        PointedMap.{0, u}(Susp(X), north(X), Y, b), suspendPointed.{u}[X, Y](x, b)) {
+    let U = PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b))
+    let V = PointedMap.{0, u}(Susp(X), north(X), Y, b)
+    let mark = pointedFiber.{0, u, u}[X, Y](x, fn y => Path(Y, b, y), outgoingPathsContr(b))
+    snd(composeEquiv[U, Sigma(s: Y, X -> Path(Y, b, s)), V](mark, pointedMeridians.{u}[Y](X, b)))
+}
+
+pub def suspensionLoop.{u}[X: Type, Y: Type.{u}](x: X, b: Y)
+    -> Equiv(PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)),
+        PointedMap.{0, u}(Susp(X), north(X), Y, b)) {
+    (suspendPointed.{u}[X, Y](x, b), suspensionBiInv.{u}[X, Y](x, b))
+}
+
+pub theorem suspensionLoopBeta.{u}[X: Type, Y: Type.{u}](x: X, b: Y,
+    f: PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)), t: X)
+    -> Path(Path(Y, b, b), path i => fst(fst(suspensionLoop.{u}[X, Y](x, b))(f))(merid(X, t, i)), fst(f)(t)) {
+    refl
+}
+
+pub theorem suspensionLoopNatural.{u}[X: Type, Z: Type, Y: Type.{u}](f: X -> Z, x: X, b: Y,
+    h: PointedMap.{0, u}(Z, f(x), Path(Y, b, b), refl(b)))
+    -> Path(PointedMap.{0, u}(Susp(X), north(X), Y, b),
+        fst(suspensionLoop.{u}[X, Y](x, b))(precomposePointed.{0, 0, u}[X, Z, Path(Y, b, b)](f, x, refl(b), h)),
+        precomposePointed.{0, 0, u}[Susp(X), Susp(Z), Y](suspMap(f), north(X), b, fst(suspensionLoop.{u}[Z, Y](f(x), b))(h))) {
+    let g = suspRec.{u}(X, Y, b, b, fn t => fst(h)(f(t)))
+    let k = suspRec.{u}(Z, Y, b, b, fst(h))
+    let law: (z: Susp(X)) -> Path(Y, g(z), k(suspMap(f, z))) = fn z => match z {
+        north => refl
+        south => refl
+        merid(_, _) => refl
+    }
+    path i => (fn z => law(z, i), refl)
+}
+
+// Desuspension is natural because its inverse is natural.
+pub def desuspend.{u}[X: Type, Y: Type.{u}](x: X, b: Y)
+    -> PointedMap.{0, u}(Susp(X), north(X), Y, b) -> PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)) {
+    fst(snd(snd(suspensionLoop.{u}[X, Y](x, b))))
+}
+
+pub opaque desuspendNatural.{u}[X: Type, Z: Type, Y: Type.{u}](f: X -> Z, x: X, b: Y,
+    h: PointedMap.{0, u}(Susp(Z), north(Z), Y, b))
+    -> Path(PointedMap.{0, u}(X, x, Path(Y, b, b), refl(b)),
+        desuspend.{u}[X, Y](x, b, precomposePointed.{0, 0, u}[Susp(X), Susp(Z), Y](suspMap(f), north(X), b, h)),
+        precomposePointed.{0, 0, u}[X, Z, Path(Y, b, b)](f, x, refl(b), desuspend.{u}[Z, Y](f(x), b, h))) {
+    let e = suspensionLoop.{u}[X, Y](x, b)
+    let d = suspensionLoop.{u}[Z, Y](f(x), b)
+    let pre = precomposePointed.{0, 0, u}[Susp(X), Susp(Z), Y](suspMap(f), north(X), b)
+    let post = precomposePointed.{0, 0, u}[X, Z, Path(Y, b, b)](f, x, refl(b))
+    let g = desuspend.{u}[Z, Y](f(x), b, h)
+    let p = concat3(snd(snd(snd(e)))(pre(h)), pre(fst(d)(g)),
+        path i => pre(snd(snd(snd(d)))(h, ~i)), fst(e)(post(g)), sym(suspensionLoopNatural.{u}[X, Z, Y](f, x, b, g)))
+    biInjective(fst(e), snd(e), desuspend.{u}[X, Y](x, b, pre(h)), post(g), p)
+}

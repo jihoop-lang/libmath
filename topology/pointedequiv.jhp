@@ -1,0 +1,78 @@
+import "../foundations/contractible.jhp" { IsContr }
+import "../foundations/cubical.jhp" { equiv, pathToEquiv }
+import "../foundations/equivalence.jhp" { BiInv, composeEquiv }
+import "../foundations/pathequiv.jhp" { pathEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma, postcomposeEquiv, reindexSigma }
+import "../foundations/totalspace.jhp" { centerFiber }
+import "pointed.jhp" { PointedMap }
+
+// Apply e to a path ending at y, then move its endpoint along p.
+// This depends only on the endpoints and the given path, so it
+// commutes strictly with precomposition on pointed maps.
+opaque pointedPathAction.{v, w}[Y: Type.{v}, Z: Type.{w}](y: Y, z: Z, e: Equiv(Y, Z), p: Path(Z, fst(e)(y), z), u: Y)
+    -> Sigma(d: Equiv(Path(Y, u, y), Path(Z, fst(e)(u), z)), (q: Path(Y, u, y)) ->
+        Path(Path(Z, fst(e)(u), z), fst(d)(q),
+            transport(path i => Path(Z, fst(e)(u), p(i)), path j => fst(e)(q(j))))) {
+    (composeEquiv[Path(Y, u, y), Path(Z, fst(e)(u), fst(e)(y)), Path(Z, fst(e)(u), z)](
+        pathEquiv(e, u, y), pathToEquiv(path i => Path(Z, fst(e)(u), p(i)))), fn q => refl)
+}
+
+// A pointed equivalence of targets acts on pointed maps. First change
+// the pointing path, then reindex the underlying function by composition.
+pub def pointedTargetMap.{u, v, w}[X: Type.{u}, Y: Type.{v}, Z: Type.{w}](
+    x: X, y: Y, z: Z, e: Equiv(Y, Z), p: Path(Z, fst(e)(y), z), h: PointedMap.{u, v}(X, x, Y, y))
+    -> PointedMap.{u, w}(X, x, Z, z) {
+    (fn t => fst(e)(fst(h)(t)),
+        fst(fst(pointedPathAction.{v, w}[Y, Z](y, z, e, p, fst(h)(x))))(snd(h)))
+}
+
+opaque pointedTargetBiInv.{u, v, w}[X: Type.{u}, Y: Type.{v}, Z: Type.{w}](
+    x: X, y: Y, z: Z, e: Equiv(Y, Z), p: Path(Z, fst(e)(y), z))
+    -> BiInv(PointedMap.{u, v}(X, x, Y, y), PointedMap.{u, w}(X, x, Z, z), pointedTargetMap.{u, v, w}[X, Y, Z](x, y, z, e, p)) {
+    let P = fn (f: X -> Y) => Path(Y, f(x), y)
+    let Q = fn (g: X -> Z) => Path(Z, g(x), z)
+    let post = postcomposeEquiv.{v, w, u}[Y, Z](e, X)
+    let R = fn (f: X -> Y) => Q(fst(post)(f))
+    let change = fiberwiseSigma.{max(u, v), v, w}[X -> Y](P, R, fn f =>
+        fst(pointedPathAction.{v, w}[Y, Z](y, z, e, p, f(x))))
+    let reindex = reindexSigma.{max(u, v), max(u, w), w}[X -> Y, X -> Z](post, Q)
+    snd(composeEquiv[PointedMap.{u, v}(X, x, Y, y), Sigma(f: X -> Y, R(f)), PointedMap.{u, w}(X, x, Z, z)](change, reindex))
+}
+
+pub def pointedTarget.{u, v, w}[X: Type.{u}, Y: Type.{v}, Z: Type.{w}](
+    x: X, y: Y, z: Z, e: Equiv(Y, Z), p: Path(Z, fst(e)(y), z))
+    -> Equiv(PointedMap.{u, v}(X, x, Y, y), PointedMap.{u, w}(X, x, Z, z)) {
+    (pointedTargetMap.{u, v, w}[X, Y, Z](x, y, z, e, p), pointedTargetBiInv.{u, v, w}[X, Y, Z](x, y, z, e, p))
+}
+
+pub theorem pointedTargetBeta.{u, v, w}[X: Type.{u}, Y: Type.{v}, Z: Type.{w}](
+    x: X, y: Y, z: Z, e: Equiv(Y, Z), p: Path(Z, fst(e)(y), z), h: PointedMap.{u, v}(X, x, Y, y))
+    -> Path(Path(Z, fst(e)(fst(h)(x)), z), snd(fst(pointedTarget.{u, v, w}[X, Y, Z](x, y, z, e, p))(h)),
+        transport(path i => Path(Z, fst(e)(fst(h)(x)), p(i)), path j => fst(e)(snd(h)(j)))) {
+    snd(pointedPathAction.{v, w}[Y, Z](y, z, e, p, fst(h)(x)))(snd(h))
+}
+
+// A map into some fiber determines its own pointing by evaluation at
+// x. Conversely, the space of ways to record that value contracts.
+pub def pointedTotal.{u, v, w}[X: Type.{u}, B: Type.{v}](x: X, P: B -> Type.{w})
+    -> Equiv(Sigma(t: Sigma(b: B, P(b)), PointedMap.{u, w}(X, x, P(fst(t)), snd(t))),
+        Sigma(b: B, X -> P(b))) {
+    let M = Sigma(t: Sigma(b: B, P(b)), PointedMap.{u, w}(X, x, P(fst(t)), snd(t)))
+    let N = Sigma(b: B, X -> P(b))
+    let forget: M -> N = fn t => (fst(fst(t)), fst(snd(t)))
+    let mark: N -> M = fn u => ((fst(u), snd(u)(x)), (snd(u), refl))
+    equiv[M, N](forget, mark, fn t => {
+        let p = snd(snd(t))
+        path i => ((fst(fst(t)), p(i)), (fst(snd(t)), path j => p(i & j)))
+    }, fn u => refl)
+}
+
+// If the total space of P is contractible, moving the target fiber
+// absorbs the pointing constraint on maps into the center fiber.
+pub def pointedFiber.{u, v, w}[X: Type.{u}, B: Type.{v}](x: X, P: B -> Type.{w}, c: IsContr(Sigma(b: B, P(b))))
+    -> Equiv(PointedMap.{u, w}(X, x, P(fst(fst(c))), snd(fst(c))), Sigma(b: B, X -> P(b))) {
+    let T = Sigma(b: B, P(b))
+    let R = fn (t: T) => PointedMap.{u, w}(X, x, P(fst(t)), snd(t))
+    composeEquiv[R(fst(c)), Sigma(t: T, R(t)), Sigma(b: B, X -> P(b))](
+        centerFiber.{max(v, w), max(u, w)}[T](R, c), pointedTotal.{u, v, w}[X, B](x, P))
+}

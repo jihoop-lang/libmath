@@ -1,3 +1,5 @@
+import "cubical.jhp" { equiv }
+
 // A meridian for each point of A joins the two poles.
 pub hit Susp(A: Type) {
     north: Susp(A)
@@ -5,7 +7,7 @@ pub hit Susp(A: Type) {
     merid(a: A): Path(Susp(A), north(A), south(A))
 }
 
-pub def suspRec(A: Type, B: Type, n: B, s: B, m: (x: A) -> Path(B, n, s), z: Susp(A)) -> B {
+pub def suspRec.{u}(A: Type, B: Type.{u}, n: B, s: B, m: (x: A) -> Path(B, n, s), z: Susp(A)) -> B {
     match z { north => n, south => s, merid(a, i) => m(a, i) }
 }
 
@@ -19,4 +21,33 @@ pub def suspMap[A: Type, B: Type](f: A -> B, z: Susp(A)) -> Susp(B) {
 
 pub theorem suspId(A: Type, z: Susp(A)) -> Path(Susp(A), suspMap[A, A](fn x => x, z), z) {
     match z { north => refl, south => refl, merid(_, _) => refl }
+}
+
+pub def suspInd.{u}[A: Type](P: Susp(A) -> Type.{u}, n: P(north(A)), s: P(south(A)),
+    m: (x: A) -> PathP(path i => P(merid(A, x, i)), n, s), z: Susp(A)) -> P(z) {
+    match z { north => n, south => s, merid(a, i) => m(a, i) }
+}
+
+pub def SuspData.{u}(A: Type, B: Type.{u}) -> Type.{u} {
+    Sigma(n: B, Sigma(s: B, A -> Path(B, n, s)))
+}
+
+pub def suspFromData.{u}(A: Type, B: Type.{u}, d: SuspData.{u}(A, B)) -> Susp(A) -> B {
+    suspRec.{u}(A, B, fst(d), fst(snd(d)), snd(snd(d)))
+}
+
+pub def suspData.{u}(A: Type, B: Type.{u}, f: Susp(A) -> B) -> SuspData.{u}(A, B) {
+    (f(north(A)), (f(south(A)), fn x => path i => f(merid(A, x, i))))
+}
+
+pub theorem suspEta.{u}(A: Type, B: Type.{u}, f: Susp(A) -> B)
+    -> Path(Susp(A) -> B, suspFromData.{u}(A, B, suspData.{u}(A, B, f)), f) {
+    let g = suspFromData.{u}(A, B, suspData.{u}(A, B, f))
+    path i => fn z => suspInd.{u}[A](fn t => Path(B, g(t), f(t)), refl, refl, fn x => path j => refl, z, i)
+}
+
+// Two points and a family of meridians freely determine a map.
+pub def suspUniversal.{u}(A: Type, B: Type.{u}) -> Equiv(SuspData.{u}(A, B), Susp(A) -> B) {
+    equiv[SuspData.{u}(A, B), Susp(A) -> B](suspFromData.{u}(A, B), suspData.{u}(A, B),
+        fn d => refl, suspEta.{u}(A, B))
 }

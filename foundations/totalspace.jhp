@@ -1,0 +1,34 @@
+import "contractible.jhp" { IsContr, contrProp }
+import "cubical.jhp" { concat, equiv }
+import "sets.jhp" { propSet }
+
+// The fiber of the projection of a dependent pair is the given
+// family. Move the second component along the chosen path in the base.
+pub def projectionFiber.{u, v}[X: Type.{u}](P: X -> Type.{v}, x: X)
+    -> Equiv(Sigma(t: Sigma(y: X, P(y)), Path(X, fst(t), x)), P(x)) {
+    let F = Sigma(t: Sigma(y: X, P(y)), Path(X, fst(t), x))
+    let read = fn (t: F) => transport(path i => P(snd(t)(i)), snd(fst(t)))
+    let back: P(x) -> F = fn z => ((x, z), refl)
+    equiv[F, P(x)](read, back, fn t => {
+        let p = snd(t)
+        path i => ((p(~i), transp(path j => P(p(~i & j)), i, snd(fst(t)))), path j => p(~i | j))
+    }, fn z => path i => transp(refl(P(x)), i, z))
+}
+
+// Over a contractible base, inclusion of the central fiber is
+// an equivalence. Keep the inclusion transparent.
+pub def centerFiber.{u, v}[X: Type.{u}](P: X -> Type.{v}, c: IsContr(X))
+    -> Equiv(P(fst(c)), Sigma(x: X, P(x))) {
+    let a = fst(c)
+    let p = snd(c)
+    let S = Sigma(x: X, P(x))
+    let back = fn (t: S) => transport(path i => P(p(fst(t), ~i)), snd(t))
+    let e = propSet[X](contrProp[X](c), a, a, p(a), refl)
+    equiv[P(a), S](fn z => (a, z), back,
+        fn z => concat(path i => transport(path j => P(e(i, ~j)), z), z, path i => transp(refl(P(a)), i, z)),
+        fn t => path i => (p(fst(t), i), transp(path j => P(p(fst(t), i | ~j)), i, snd(t))))
+}
+
+pub def outgoingPathsContr.{u}[X: Type.{u}](x: X) -> IsContr(Sigma(y: X, Path(X, x, y))) {
+    ((x, refl), fn t => path i => (snd(t)(i), path j => snd(t)(i & j)))
+}

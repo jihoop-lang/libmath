@@ -1,0 +1,58 @@
+import "../algebra/group.jhp" { AbelianGroup, groupSet }
+import "../foundations/component.jhp" { mereSmall }
+import "../foundations/cubical.jhp" { concat, concat3 }
+import "../foundations/suspension.jhp" { Susp, north, suspMap }
+import "h1.jhp" { H1, h1Classes, h1ClassesNatural, h1Group, pullH1 }
+import "k2.jhp" { K2, K2Loops, k2Base, k2LoopBeta, k2LoopEquiv }
+import "monodromy.jhp" { BasedConnected }
+import "ordinaryh2.jhp" { k2Witnesses }
+import "pointed.jhp" { PointedMap, precomposePointed }
+import "pointedequiv.jhp" { pointedTarget }
+import "suspensionh2.jhp" { SuspH2, suspH2Class, suspH2Forget, suspensionClasses, suspensionClassesBeta, suspensionTorsors }
+import "suspensionloop.jhp" { desuspendNatural }
+import "torsor.jhp" { K1, kBase }
+
+// Pulling back a family of meridians pulls back the torsors it determines.
+pub opaque suspensionTorsorsNatural[X: Type, Y: Type, A: Type](f: X -> Y, a: X, D: AbelianGroup(A), F: SuspH2(Y, D))
+    -> Path(PointedMap.{0, 1}(X, a, K1(A, fst(D)), kBase(fst(D))),
+        fst(suspensionTorsors(a, D))(precomposePointed.{0, 0, 3}[Susp(X), Susp(Y), K2(A, D)](suspMap(f), north(X), k2Base(D), F)),
+        precomposePointed.{0, 0, 1}[X, Y, K1(A, fst(D))](f, a, kBase(fst(D)), fst(suspensionTorsors(f(a), D))(F))) {
+    let T = pointedTarget.{0, 3, 1}[X, K2Loops(D), K1(A, fst(D))](
+        a, refl(k2Base(D)), kBase(fst(D)), k2LoopEquiv(D), k2LoopBeta(D))
+    path i => fst(T)(desuspendNatural.{3}[X, Y, K2(A, D)](f, a, k2Base(D), F, i))
+}
+
+pub opaque suspensionClassesNatural[X: Type, Y: Type, A: Type](f: X -> Y, a: X,
+    c: BasedConnected(X, a), d: BasedConnected(Y, f(a)), D: AbelianGroup(A), F: SuspH2(Y, D))
+    -> Path(H1(a, c, D),
+        fst(suspensionClasses(a, c, D))(precomposePointed.{0, 0, 3}[Susp(X), Susp(Y), K2(A, D)](suspMap(f), north(X), k2Base(D), F)),
+        fst(pullH1(f, a, c, d, D))(fst(suspensionClasses(f(a), d, D))(F))) {
+    let U = precomposePointed.{0, 0, 3}[Susp(X), Susp(Y), K2(A, D)](suspMap(f), north(X), k2Base(D), F)
+    let V = fst(suspensionTorsors(f(a), D))(F)
+    let pull = fst(pullH1(f, a, c, d, D))
+    let z = pull(fst(suspensionClasses(f(a), d, D))(F))
+    let h = fst(h1Classes(a, c, D))
+    let w = h(precomposePointed.{0, 0, 1}[X, Y, K1(A, fst(D))](f, a, kBase(fst(D)), V))
+    concat3(suspensionClassesBeta(a, c, D, U), w,
+        path i => h(suspensionTorsorsNatural(f, a, D, F, i)), z,
+        concat(h1ClassesNatural(f, a, c, d, D, V), z, path i => pull(suspensionClassesBeta(f(a), d, D, F, ~i))))
+}
+
+// The induced action on all maps is independent of the path used to mark F.
+pub opaque suspH2ClassNatural[X: Type, Y: Type, A: Type](f: X -> Y, a: X,
+    c: BasedConnected(X, a), d: BasedConnected(Y, f(a)), D: AbelianGroup(A), F: Susp(Y) -> K2(A, D))
+    -> Path(H1(a, c, D), suspH2Class(a, c, D, fn t => F(suspMap(f, t))),
+        fst(pullH1(f, a, c, d, D))(suspH2Class(f(a), d, D, F))) {
+    let pull = fst(pullH1(f, a, c, d, D))
+    let lhs = suspH2Class(a, c, D, fn t => F(suspMap(f, t)))
+    let rhs = pull(suspH2Class(f(a), d, D, F))
+    let e = k2Witnesses(D, F(north(Y)))
+    mereSmall[fst(e), Path(H1(a, c, D), lhs, rhs)](fst(snd(e)), groupSet(h1Group(a, c, D), lhs, rhs),
+        fn u => {
+            let v: SuspH2(Y, D) = (F, snd(snd(e))(u))
+            let w = precomposePointed.{0, 0, 3}[Susp(X), Susp(Y), K2(A, D)](suspMap(f), north(X), k2Base(D), v)
+            concat3(suspH2Forget(a, c, D, w), pull(fst(suspensionClasses(f(a), d, D))(v)),
+                suspensionClassesNatural(f, a, c, d, D, v), rhs,
+                path i => pull(suspH2Forget(f(a), d, D, v, ~i)))
+        })
+}

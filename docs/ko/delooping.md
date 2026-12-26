@@ -133,6 +133,52 @@ theorem integral(n: Int) -> Path(Int,
 }
 ```
 
+## 현수의 2차 코호몰로지
+
+기준점이 있는 타입 (X, x)에 대해 기준점을 보존하는 사상 ΣX → Y를 주는 것은
+기준점을 보존하는 사상 X → ΩY를 주는 것과 동치입니다.
+[두 극과 자오선](../../foundations/suspension.jhp)에서 시작해 북극의 상을
+Y의 기준점으로 고정합니다. 그러면 남극의 상과 x를 지나는 자오선의 상이
+수축 가능한 쌍을 이룹니다. [현수와 루프 공간의 수반](../../topology/suspensionloop.jhp)은
+이 쌍을 제거합니다. 반대 방향에서는 `suspensionLoopBeta`가 각 자오선에서
+주어진 루프를 계산으로 복원합니다. Y의 우주 높이는 임의로 둘 수 있습니다.
+
+X가 연결되어 있을 때 Y = K(A, 2)를 대입하면
+[현수 동형](../../topology/suspensionh2.jhp) H²(ΣX, A) ≅ H¹(X, A)를 얻습니다.
+기준점을 보존하는 사상들의 공간은 이미 집합입니다. 군 연산은 π₁(X, x)에서
+A로 가는 준동형의 값을 점별로 더하는 연산에서 옵니다.
+
+```jihoop check
+import "@libmath/suspension.jhp" *
+
+theorem shift(X: Type, x: X, c: BasedConnected(X, x), A: Type, D: AbelianGroup(A))
+    -> GroupIso(SuspH2(X, D), H1(x, c, D), suspH2Group(x, c, D), h1Group(x, c, D)) {
+    suspH2Iso(x, c, D)
+}
+
+theorem unbased(X: Type, x: X, c: BasedConnected(X, x), A: Type, D: AbelianGroup(A), B: Type, s: IsSet(B))
+    -> Equiv(H1(x, c, D) -> B, (Susp(X) -> K2(A, D)) -> B) {
+    suspH2Universal[X, A, B](x, c, D, s)
+}
+
+theorem threeSphere(A: Type, D: AbelianGroup(A))
+    -> GroupIso(SuspH2(Sphere, D), One, suspH2Group(pole, spherePathConnected, D), trivialGroup) {
+    suspSphereH2Iso(D)
+}
+```
+
+ΣX 위의 임의의 사상 F에 대해 `suspH2Class`는 대응하는 준동형을 복원하고,
+`suspH2ClassBeta`는 각 준동형의 대표를 검증합니다. 기준점 보존 여부와
+관계없이 [Σf를 따른 당김](../../topology/suspensionnatural.jhp)은
+준동형에 π₁(f)를 앞에서 합성하는 것과 일치합니다.
+
+| X | H²(ΣX, A) | [군 동형](../../topology/suspensionspaces.jhp) |
+| --- | --- | --- |
+| 원 | A | `suspCircleH2Iso` |
+| 2차원 구면 | 0 | `suspSphereH2Iso` |
+| 8자 공간 | A × A | `suspEightH2Iso` |
+| 토러스 | A × A | `suspTorusH2Iso` |
+
 ## 차수와 당김
 
 [사상 S² → S²의 차수](../../topology/spheremaps.jhp)를 정의할 때 극점의

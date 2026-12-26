@@ -1,0 +1,103 @@
+import "../algebra/group.jhp" { AbelianGroup, Group, groupSet }
+import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/pullgroup.jhp" { pullAbelian, pullGroupIso }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/sets.jhp" { IsSet }
+import "../foundations/suspension.jhp" { Susp, north }
+import "forgetpoint.jhp" { forgetPoint, forgetPointUniversal }
+import "h1.jhp" { H1, h1Abelian, h1Classes, h1Group }
+import "k2.jhp" { K2, K2Loops, k2Base, k2LoopBeta, k2LoopEquiv, k2LoopsConnected }
+import "monodromy.jhp" { BasedConnected }
+import "ordinaryh2.jhp" { k2Witnesses }
+import "pointed.jhp" { PointedMap }
+import "pointedequiv.jhp" { pointedTarget }
+import "suspensionloop.jhp" { suspensionLoop }
+import "torsor.jhp" { K1, kBase }
+
+// Reduced second cohomology of a suspension. For connected X the
+// entire pointed mapping space is a set.
+pub def SuspH2[A: Type](X: Type, D: AbelianGroup(A)) -> Type3 {
+    PointedMap.{0, 3}(Susp(X), north(X), K2(A, D), k2Base(D))
+}
+
+pub def suspensionTorsors[X: Type, A: Type](a: X, D: AbelianGroup(A))
+    -> Equiv(SuspH2(X, D), PointedMap.{0, 1}(X, a, K1(A, fst(D)), kBase(fst(D)))) {
+    let L = PointedMap.{0, 3}(X, a, K2Loops(D), refl(k2Base(D)))
+    let M = PointedMap.{0, 1}(X, a, K1(A, fst(D)), kBase(fst(D)))
+    let e = suspensionLoop.{3}[X, K2(A, D)](a, k2Base(D))
+    let d = pointedTarget.{0, 3, 1}[X, K2Loops(D), K1(A, fst(D))](
+        a, refl(k2Base(D)), kBase(fst(D)), k2LoopEquiv(D), k2LoopBeta(D))
+    composeEquiv[SuspH2(X, D), L, M](reverseEquiv[L, SuspH2(X, D)](e), d)
+}
+
+opaque suspensionClassification[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> Sigma(e: Equiv(SuspH2(X, D), H1(a, c, D)), (f: SuspH2(X, D)) ->
+        Path(H1(a, c, D), fst(e)(f), fst(h1Classes(a, c, D))(fst(suspensionTorsors(a, D))(f)))) {
+    (composeEquiv[SuspH2(X, D), PointedMap.{0, 1}(X, a, K1(A, fst(D)), kBase(fst(D))), H1(a, c, D)](
+        suspensionTorsors(a, D), h1Classes(a, c, D)), fn f => refl)
+}
+
+pub def suspensionClasses[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> Equiv(SuspH2(X, D), H1(a, c, D)) {
+    fst(suspensionClassification(a, c, D))
+}
+
+pub theorem suspensionClassesBeta[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A),
+    f: SuspH2(X, D)) -> Path(H1(a, c, D), fst(suspensionClasses(a, c, D))(f),
+        fst(h1Classes(a, c, D))(fst(suspensionTorsors(a, D))(f))) {
+    snd(suspensionClassification(a, c, D))(f)
+}
+
+pub def suspH2Abelian[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> AbelianGroup(SuspH2(X, D)) {
+    pullAbelian(suspensionClasses(a, c, D), h1Abelian(a, c, D))
+}
+
+pub def suspH2Group[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A)) -> Group(SuspH2(X, D)) {
+    fst(suspH2Abelian(a, c, D))
+}
+
+pub theorem suspH2Set[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> IsSet(SuspH2(X, D)) {
+    groupSet(suspH2Group(a, c, D))
+}
+
+pub def suspH2Iso[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A))
+    -> GroupIso(SuspH2(X, D), H1(a, c, D), suspH2Group(a, c, D), h1Group(a, c, D)) {
+    pullGroupIso(suspensionClasses(a, c, D), h1Group(a, c, D))
+}
+
+pub def suspH2Class[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A), f: Susp(X) -> K2(A, D))
+    -> H1(a, c, D) {
+    fst(forgetPoint.{0, 3, 2}[Susp(X), K2(A, D), H1(a, c, D)](north(X), k2Base(D), k2Witnesses(D),
+        k2LoopsConnected.{0}[A](D), groupSet(h1Group(a, c, D)), fst(suspensionClasses(a, c, D)), f))
+}
+
+pub theorem suspH2Forget[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A), f: SuspH2(X, D))
+    -> Path(H1(a, c, D), suspH2Class(a, c, D, fst(f)), fst(suspensionClasses(a, c, D))(f)) {
+    snd(forgetPoint.{0, 3, 2}[Susp(X), K2(A, D), H1(a, c, D)](north(X), k2Base(D), k2Witnesses(D),
+        k2LoopsConnected.{0}[A](D), groupSet(h1Group(a, c, D)), fst(suspensionClasses(a, c, D)), fst(f)))(snd(f))
+}
+
+pub def suspH2Universal[X: Type, A: Type, B: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A), s: IsSet(B))
+    -> Equiv(H1(a, c, D) -> B, (Susp(X) -> K2(A, D)) -> B) {
+    forgetPointUniversal.{0, 3, 2}[Susp(X), K2(A, D), H1(a, c, D), B](north(X), k2Base(D), k2Witnesses(D),
+        k2LoopsConnected.{0}[A](D), groupSet(h1Group(a, c, D)), suspensionClasses(a, c, D), s)
+}
+
+pub def suspH2Rep[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A), x: H1(a, c, D))
+    -> SuspH2(X, D) {
+    fst(snd(snd(suspensionClasses(a, c, D))))(x)
+}
+
+pub theorem suspH2ClassBeta[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A), x: H1(a, c, D))
+    -> Path(H1(a, c, D), suspH2Class(a, c, D, fst(suspH2Rep(a, c, D, x))), x) {
+    concat(suspH2Forget(a, c, D, suspH2Rep(a, c, D, x)), x, snd(snd(snd(suspensionClasses(a, c, D))))(x))
+}
+
+pub theorem suspH2UniversalBeta[X: Type, A: Type, B: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A),
+    s: IsSet(B), g: H1(a, c, D) -> B, f: Susp(X) -> K2(A, D))
+    -> Path(B, fst(suspH2Universal[X, A, B](a, c, D, s))(g, f), g(suspH2Class(a, c, D, f))) {
+    refl
+}
