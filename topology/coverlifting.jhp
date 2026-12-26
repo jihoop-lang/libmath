@@ -1,0 +1,64 @@
+import "../foundations/cubical.jhp" { concat, fromPathP, pathToEquiv, sym, toPathP }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv }
+import "../foundations/liftclasses.jhp" { setTruncTotal, truncByClasses }
+import "../foundations/proposition.jhp" { propEquiv }
+import "../foundations/reindex.jhp" { fiberwiseSigma, sigmaPathData }
+import "../foundations/sets.jhp" { IsSet, overSet, propSet }
+import "../foundations/settrunc.jhp" { SetTrunc }
+import "../foundations/surjection.jhp" { FiberOf }
+import "../foundations/truncation.jhp" { Trunc }
+import "coverrepresentation.jhp" { MarkedCover, coverRepresentation }
+import "coversections.jhp" { coverActionAt, coverSets, labelOrbit }
+import "fundamental.jhp" { Pi1, loopClass }
+import "monodromy.jhp" { BasedConnected }
+
+// Lifting p from x to y is equivalent to sending the label of x
+// to the label of y. Both conditions are propositions.
+pub opaque coverLift[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), y: fst(F)(a), p: Path(X, a, a))
+    -> Equiv(PathP(path i => fst(F)(p(i)), x, y),
+        Path(A, labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x), loopClass(X, a, p)),
+            transport(snd(F), y))) {
+    let T = path i => fst(F)(p(i))
+    let e = pathToEquiv(snd(F))
+    let z = fst(e)(y)
+    let k = coverRepresentation(a, c, A, s, F)
+    let b = labelOrbit(a, A, s, k, fst(e)(x), loopClass(X, a, p))
+    let w = coverActionAt(a, c, A, s, F, p, x)
+    propEquiv[PathP(T, x, y), Path(A, b, z)](overSet(T, x, y, coverSets(a, c, A, s, F, a)), s(b, z),
+        fn h => concat(w, z, path i => fst(e)(fromPathP(T, x, y, h, i))),
+        fn h => toPathP(T, x, y, biInjective(fst(e), snd(e), transport(T, x), y, concat(sym(w), z, h))))
+}
+
+pub def CoverTotal[X: Type](a: X, A: Type, F: MarkedCover(X, a, A)) -> Type {
+    Sigma(t: X, fst(F)(t))
+}
+
+// Classes of paths in the total space between points of the
+// reference fiber form a fiber of the monodromy orbit map.
+pub def coverPathClasses[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), y: fst(F)(a))
+    -> Equiv(SetTrunc(Path(CoverTotal(a, A, F), (a, x), (a, y))),
+        FiberOf(Pi1(X, a), A, labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x)),
+            transport(snd(F), y))) {
+    let S = Path(CoverTotal(a, A, F), (a, x), (a, y))
+    let L = Path(X, a, a)
+    let z = transport(snd(F), y)
+    let f = labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x))
+    let P = fn (g: Pi1(X, a)) => Path(A, f(g), z)
+    let Q = fn (p: L) => PathP(path i => fst(F)(p(i)), x, y)
+    let H = fn (p: L) => P(loopClass(X, a, p))
+    let U = Sigma(p: L, Q(p))
+    let V = Sigma(p: L, H(p))
+    let e = composeEquiv[S, U, V](sigmaPathData.{0, 0}[X](fst(F), (a, x), (a, y)),
+        fiberwiseSigma.{0, 0, 0}[L](Q, H, coverLift(a, c, A, s, F, x, y)))
+    setTruncTotal[S, L](P, fn g => propSet[P(g)](s(f(g), z)), e)
+}
+
+pub opaque sameCoverComponent[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), y: fst(F)(a))
+    -> Equiv(Trunc(Path(CoverTotal(a, A, F), (a, x), (a, y))),
+        Trunc(FiberOf(Pi1(X, a), A, labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x)),
+            transport(snd(F), y)))) {
+    truncByClasses(coverPathClasses(a, c, A, s, F, x, y))
+}

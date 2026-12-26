@@ -148,3 +148,56 @@ theorem extend(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), k: 
 
 예를 들어 [색으로 구분한 덮개](../../tests/coversections.jhp)는 한 바퀴를 돌면
 두 이름이 서로 바뀌므로 단면이 없습니다.
+
+## 덮개의 연결 성분과 기본군
+
+a 위의 섬유에서 두 점 x와 y를 고릅니다. 전체 공간의 (a, x)에서
+(a, y)로 가는 경로를 사영하면 루프를 얻습니다. 이 루프는 x의 이름을
+y의 이름으로 보냅니다. 거꾸로 이런 루프를 두 점 사이의 경로로
+유일하게 들어 올릴 수 있습니다. [경로류로 넘어가면](../../topology/coverlifting.jhp)
+다음 동치를 얻습니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem lift(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), y: fst(F)(a))
+    -> Equiv(SetTrunc(Path(CoverTotal(a, A, F), (a, x), (a, y))),
+        Sigma(g: Pi1(X, a), Path(A, fst(fst(coverRepresentation(a, c, A, s, F))(g))(transport(snd(F), x)),
+            transport(snd(F), y)))) {
+    coverPathClasses(a, c, A, s, F, x, y)
+}
+```
+
+이 증명은 [setTruncTotal](../../foundations/liftclasses.jhp)을 사용합니다.
+각 점에 덧붙이는 데이터가 연결 성분에만 의존하고 집합을 이루면,
+데이터를 덧붙이기 전에 연결 성분을 취해도 되고 그 뒤에 취해도 됩니다.
+양방향 사상은 대표원에서 직접 계산됩니다.
+
+모든 연결 성분은 기준 섬유와 만납니다. 따라서 이 섬유의 두 점이 같은
+연결 성분에 속할 필요충분조건은 두 점의 이름이 같은 궤도에 속하는 것입니다.
+x를 고르면 [coverConnected](../../topology/coverconnected.jhp)가
+그 이름의 궤도 사상이 전사라는 조건으로 연결성을 판정합니다.
+점을 고르지 않은 경우 `coverTransitive`는 작용이 추이적이고 A에 원소가
+단순히 존재할 것을 요구합니다. 빈 집합에서도 추이성 조건은 공허하게 참입니다.
+
+x = y일 때 사영된 루프들은 [안정자 부분군](../../topology/coverstabilizer.jhp)을
+이룹니다. `coverPi1Iso`는 (a, x)에서 덮개의 기본군과 이 부분군 사이의
+동형입니다. 부분군의 포함을 합성하면 사영이 기본군에 유도하는 사상으로
+직접 계산됩니다.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem project(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), p: Pi1(CoverTotal(a, A, F), (a, x)))
+    -> Path(Pi1(X, a), fst(fst(fst(coverPi1Iso(a, c, A, s, F, x)))(p)),
+        pi1Map[CoverTotal(a, A, F), X](fn u => fst(u), (a, x), p)) {
+    refl
+}
+```
+
+[색으로 구분한 덮개](../../tests/coverlifting.jhp)에서는 false에서 출발해
+상수 루프를 따르면 false에, 생성 루프를 따르면 true에 도달합니다.
+전체 공간은 연결되어 있으며 한 바퀴를 도는 루프를 false에서 시작하고
+끝나는 루프로 들어 올릴 수 없습니다.

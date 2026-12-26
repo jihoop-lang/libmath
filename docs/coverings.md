@@ -152,3 +152,57 @@ theorem extend(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), k: 
 
 For example, the [color cover](../tests/coversections.jhp) has no
 section because one turn exchanges both labels.
+
+## Components and the fundamental group of a cover
+
+Choose x and y in the fiber at a. A path in the total space from
+(a, x) to (a, y) projects to a loop. This loop sends the label of x to
+the label of y. Conversely, such a loop has a unique lift between these
+points. [Passing to path classes](../topology/coverlifting.jhp) gives
+the following equivalence.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem lift(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), y: fst(F)(a))
+    -> Equiv(SetTrunc(Path(CoverTotal(a, A, F), (a, x), (a, y))),
+        Sigma(g: Pi1(X, a), Path(A, fst(fst(coverRepresentation(a, c, A, s, F))(g))(transport(snd(F), x)),
+            transport(snd(F), y)))) {
+    coverPathClasses(a, c, A, s, F, x, y)
+}
+```
+
+The proof uses [setTruncTotal](../foundations/liftclasses.jhp).
+When the data over a point depend only on its component and form a set,
+one can take components before or after adding those data. Both maps
+compute on representatives.
+
+Every component meets the reference fiber. Thus two points there
+lie in the same component exactly when their labels are in the same
+orbit. With x chosen, [coverConnected](../topology/coverconnected.jhp)
+characterizes connectedness by surjectivity of the orbit map at its
+label. Without a chosen point, `coverTransitive` requires transitivity
+and mere inhabitance of A. On the empty set the transitivity condition
+holds vacuously.
+
+For x = y the projected loops form the
+[stabilizer subgroup](../topology/coverstabilizer.jhp). The isomorphism
+`coverPi1Iso` identifies the fundamental group of the cover at (a, x)
+with this subgroup. The inclusion computes to the induced map on
+fundamental groups.
+
+```jihoop check
+import "@libmath/coverings.jhp" *
+
+theorem project(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), p: Pi1(CoverTotal(a, A, F), (a, x)))
+    -> Path(Pi1(X, a), fst(fst(fst(coverPi1Iso(a, c, A, s, F, x)))(p)),
+        pi1Map[CoverTotal(a, A, F), X](fn u => fst(u), (a, x), p)) {
+    refl
+}
+```
+
+In the [color cover](../tests/coverlifting.jhp) the constant loop
+reaches false and the generator reaches true. The total space is
+connected, and a single turn cannot lift to a loop at false.

@@ -1,0 +1,89 @@
+import "../algebra/group.jhp" { Group }
+import "../algebra/grouphom.jhp" { homInverse, homUnit }
+import "../algebra/hom.jhp" { GroupIso }
+import "../algebra/subgroup.jhp" { Subgroup, Subtype, subgroupIsoOfEquiv, subgroupOn }
+import "../foundations/cubical.jhp" { concat3 }
+import "../foundations/equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/reindex.jhp" { reindexSigma }
+import "../foundations/sets.jhp" { IsSet, subtypePath }
+import "../foundations/surjection.jhp" { FiberOf, Injective }
+import "../foundations/totalspace.jhp" { projectionFiber }
+import "coverlifting.jhp" { CoverTotal, coverPathClasses }
+import "coverrepresentation.jhp" { CoverRepresentation, MarkedCover, coverRepresentation }
+import "coversections.jhp" { FixesLabel, labelOrbit }
+import "fundamental.jhp" { Pi1, fundamentalGroup, pi1Map, pi1Preserves }
+import "monodromy.jhp" { BasedConnected }
+import "setuniverse.jhp" { permutationGroup }
+
+pub opaque labelStabilizer[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A)
+    -> Subgroup(Pi1(X, a), fundamentalGroup(X, a), FixesLabel(a, A, s, k, z)) {
+    let G = fundamentalGroup(X, a)
+    let H = permutationGroup(A, s)
+    let U = Pi1(X, a)
+    let V = Equiv(A, A)
+    let f = labelOrbit(a, A, s, k, z)
+    let back = fn (g: U) => reverseEquiv(fst(k)(g));
+    (fn g => s(f(g), z),
+        (path i => fst(homUnit[U, V](G, H, k, i))(z),
+        (fn g => fn h => fn p => fn q =>
+            concat3(path i => fst(snd(k)(g, h, i))(z), f(h), path i => fst(fst(k)(h))(p(i)), z, q),
+         fn g => fn p => concat3(path i => fst(homInverse[U, V](G, H, k, g, i))(z),
+            fst(back(g))(f(g)), path i => fst(back(g))(p(~i)), z, snd(snd(snd(back(g))))(z)))))
+}
+
+pub def LabelStabilizer[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A) -> Type {
+    Subtype(Pi1(X, a), FixesLabel(a, A, s, k, z))
+}
+
+pub def stabilizerGroup[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A)
+    -> Group(LabelStabilizer(a, A, s, k, z)) {
+    subgroupOn(fundamentalGroup(X, a), FixesLabel(a, A, s, k, z), labelStabilizer(a, A, s, k, z))
+}
+
+// At a chosen lift the fundamental group of the total space is
+// the stabilizer. Its inclusion computes to the projection on loops.
+pub def coverPi1Iso[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a)) -> GroupIso(Pi1(CoverTotal(a, A, F), (a, x)),
+        LabelStabilizer(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x)),
+        fundamentalGroup(CoverTotal(a, A, F), (a, x)),
+        stabilizerGroup(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x))) {
+    let T = CoverTotal(a, A, F)
+    let u: T = (a, x)
+    let k = coverRepresentation(a, c, A, s, F)
+    let z = transport(snd(F), x)
+    let e = coverPathClasses(a, c, A, s, F, x, x)
+    subgroupIsoOfEquiv[Pi1(T, u), Pi1(X, a)](fundamentalGroup(T, u), fundamentalGroup(X, a),
+        FixesLabel(a, A, s, k, z), labelStabilizer(a, A, s, k, z), e, pi1Preserves[T, X](fn v => fst(v), u))
+}
+
+pub def coverPi1Map[X: Type](a: X, A: Type, F: MarkedCover(X, a, A), x: fst(F)(a))
+    -> Pi1(CoverTotal(a, A, F), (a, x)) -> Pi1(X, a) {
+    pi1Map[CoverTotal(a, A, F), X](fn t => fst(t), (a, x))
+}
+
+pub opaque coverPi1Injective[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a)) -> Injective(Pi1(CoverTotal(a, A, F), (a, x)), Pi1(X, a), coverPi1Map(a, A, F, x)) {
+    let k = coverRepresentation(a, c, A, s, F)
+    let z = transport(snd(F), x)
+    let e = coverPathClasses(a, c, A, s, F, x, x)
+    let P = FixesLabel(a, A, s, k, z)
+    let t = fst(labelStabilizer(a, A, s, k, z))
+    fn p => fn q => fn h => biInjective(fst(e), snd(e), p, q,
+        subtypePath[Pi1(X, a)](P, t, fst(e)(p), fst(e)(q), h))
+}
+
+// A loop class lifts to a loop at x precisely when it fixes the label.
+pub opaque coverPi1Lift[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A),
+    x: fst(F)(a), g: Pi1(X, a))
+    -> Equiv(FiberOf(Pi1(CoverTotal(a, A, F), (a, x)), Pi1(X, a), coverPi1Map(a, A, F, x), g),
+        FixesLabel(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x), g)) {
+    let H = Pi1(X, a)
+    let P = FixesLabel(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x))
+    let U = Pi1(CoverTotal(a, A, F), (a, x))
+    let V = Subtype(H, P)
+    let e = coverPathClasses(a, c, A, s, F, x, x)
+    let S = FiberOf(U, H, coverPi1Map(a, A, F, x), g)
+    let T = FiberOf(V, H, fn v => fst(v), g)
+    composeEquiv[S, T, P(g)](reindexSigma.{0, 0, 0}[U, V](e, fn v => Path(H, fst(v), g)),
+        projectionFiber.{0, 0}[H](P, g))
+}
