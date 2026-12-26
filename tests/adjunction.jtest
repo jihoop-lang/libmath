@@ -1,0 +1,61 @@
+group adjunction "Adjunctions, natural transposes and Kleisli composition" {
+    before {
+        use client
+    }
+    test transpose "Compare both presentations at mixed levels and compute the transposes of a product" {
+        exec "${jihoop}" "check" "--offline" "tests/adjunction.jhp" stdout "" stderr ""
+    }
+    test triangle "A natural unit that flips the state breaks the triangle for a product" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+def flags : SetObject { (Bool, boolSet) }
+def flip : AdjointUnit.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets,
+    productFunctor(flags), exponentialFunctor(flags)) {
+    (fn X => fn x => fn w => (!w, x), fn X => fn Y => fn f => refl)
+}
+def bad : Adjunction.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets,
+    productFunctor(flags), exponentialFunctor(flags)) {
+    (flip, (fst(snd(exponentialAdjunction(flags))), (fn X => refl, fn Y => refl)))
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test postcompose "Postcomposing every Boolean function with negation is invertible but fails naturality" {
+        write "${tmp}/proof.jhp" `import "@libmath/category.jhp" *
+import "@libmath/foundations/cubical.jhp" { equiv }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/foundations/unit.jhp" { One }
+def C : Category(One) { setCategory[One](fn _ => Bool, fn _ => boolSet) }
+def flip(f: Bool -> Bool, b: Bool) -> Bool { !f(b) }
+def involution(x: Bool) -> Path(Bool, !!x, x) { if x { refl } else { refl } }
+def double(f: Bool -> Bool) -> Path(Bool -> Bool, flip(flip(f)), f) {
+    path i => fn b => involution(f(b), i)
+}
+def change : Equiv(Bool -> Bool, Bool -> Bool) {
+    equiv[Bool -> Bool, Bool -> Bool](flip, flip, double, double)
+}
+def bad : HomAdjunction[One, One](C, C, idFunctor(C), idFunctor(C)) {
+    (fn _ => fn _ => change,
+        (fn w => fn x => fn y => fn f => fn h => refl, fn x => fn y => fn z => fn h => fn g => refl))
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+}
+
+group adjunction-replay "Recheck adjunctions with a matching Jihoop compiler and standalone jproof" optional {
+    test transpose "Replay both round trips with independent object and morphism levels" {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "tests/adjunction.jhp"
+        exec "${jihoop}" "check" "--offline" "--cubical-goals" "${tmp}/goals" "tests/adjunction.jhp"
+        exec "jproof" "${tmp}/proof" "${tmp}/goals" status 0
+            stdout "checked cubical theorems: 7\nmatched expected cubical goals\n" stderr ""
+    }
+    test order "Reversing the coordinates in the unit changes its image" {
+        exec "${jihoop}" "check" "--offline" "--cubical-proof" "${tmp}/proof" "tests/adjunction.jhp"
+        script `let before = read_text(args[0])
+let after = before.replace("proof lam lam line pair v 1 v 2", "proof lam lam line pair v 2 v 1")
+assert(before != after)
+write_text(args[0], after)` "${tmp}/proof"
+        exec "jproof" "${tmp}/proof" status 1 diagnostic "cubical path start differs"
+    }
+}

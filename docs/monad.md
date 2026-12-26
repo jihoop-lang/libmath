@@ -177,3 +177,67 @@ shows why two unit laws alone do not suffice. [CheckMonad.agda](../tests/CheckMo
 independently checks Kleisli composition and Writer in safe Cubical
 Agda. See [independent checks](tests.md#independent-mathematical-checks)
 for the command and scope.
+
+## Adjunctions and transposes
+
+Suppose `F : C → D` and `G : D → C`. An
+[adjunction](../category/adjunction.jhp) supplies natural transformations
+$\eta : \mathrm{Id} \Rightarrow GF$ and $\varepsilon : FG \Rightarrow \mathrm{Id}$.
+The two triangle identities say that inserting the unit and removing
+the counit leaves the original arrow unchanged at each object.
+
+$$
+\varepsilon_{Fx} \circ F(\eta_x) = \mathrm{id}_{Fx},
+\qquad G(\varepsilon_y) \circ \eta_{Gy} = \mathrm{id}_{Gy}.
+$$
+
+A second presentation, `HomAdjunction`, gives an equivalence between
+$D(Fx,y)$ and $C(x,Gy)$ natural in both `x` and `y`. For an arrow
+$h : Fx \to y$, [transposeAlong](../category/adjunction.jhp) computes
+$G(h) \circ \eta_x$. The inverse sends $k : x \to Gy$ to
+$\varepsilon_y \circ F(k)$. Naturality and the triangles prove both
+round trips. In the [other direction](../category/fromhom.jhp), evaluate
+the equivalence at $\mathrm{id}_{Fx}$ to obtain the unit. Apply the inverse
+to $\mathrm{id}_{Gy}$ for the counit.
+
+[adjunctionPresentations](../category/adjunctionpath.jhp) proves that
+these constructions are inverse on the entire structures. For example,
+agreeing on every forward transpose suffices to identify two natural
+families of equivalences, since the inverse data and naturality proofs
+are propositions. The object and arrow levels of the two categories
+can all differ.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem compare[A: Type, B: Type](C: Category(A), D: Category(B),
+    F: Functor[A, B](C, D), G: Functor[B, A](D, C))
+    -> Equiv(Adjunction[A, B](C, D, F, G), HomAdjunction[A, B](C, D, F, G)) {
+    adjunctionPresentations[A, B](C, D, F, G)
+}
+```
+
+[Products and exponentials](../category/exponential.jhp) give a concrete
+example. Fix a set `W`. The transpose of a function `W × X → Y` takes an
+`x` and returns the function sending `w` to the value at `(w, x)`.
+The unit pairs `w` with `x`. The counit evaluates a function at `w`.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+
+theorem pack(x: Bool, w: Bool)
+    -> Path(Prod(Bool, Bool), fst(fst(exponentialAdjunction(bit)))(bit, x, w), (w, x)) { refl }
+
+theorem apply(h: Bool -> Bool, w: Bool)
+    -> Path(Bool, fst(fst(snd(exponentialAdjunction(bit))))(bit, (w, h)), h(w)) { refl }
+```
+
+Try switching `(w, x)` to `(x, w)` in `pack`. Both pairs have the same
+type, but the endpoints of the path no longer agree. The
+[tests](../tests/adjunction.jtest) also reject a natural unit that flips
+the Boolean in the product and an invertible family that fails the
+postcomposition square.

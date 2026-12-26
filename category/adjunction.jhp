@@ -1,0 +1,82 @@
+import "category.jhp" { Category, Hom, catId, compose }
+import "functor.jhp" { Functor, Transformation, composeFunctor, idFunctor, mapArrow }
+
+// F goes from C to D and G goes back. Composition is in travel order.
+pub def AdjointUnit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(a, u)} {
+    Transformation.{a, u, a, u}[A, A](C, C, idFunctor(C), composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G))
+}
+
+pub def AdjointCounit.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(b, v)} {
+    Transformation.{b, v, b, v}[B, B](D, D, composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F), idFunctor(D))
+}
+
+pub def TriangleLaws.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G)) -> Type.{max(a, u, b, v)} {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    Sigma(left: (x: A) -> Path(Hom(D, p(x), p(x)),
+        compose(D, p(x), p(q(p(x))), p(x), m(x, q(p(x)), fst(e)(x)), fst(d)(p(x))), catId(D, p(x))),
+        (y: B) -> Path(Hom(C, q(y), q(y)),
+            compose(C, q(y), q(p(q(y))), q(y), fst(e)(q(y)), n(p(q(y)), y, fst(d)(y))), catId(C, q(y))))
+}
+
+pub def Adjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(a, u, b, v)} {
+    Sigma(e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G), Sigma(d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G),
+        TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e, d)))
+}
+
+// Transpose h by following the unit with G(h). In the reverse
+// direction apply F to k and follow it with the counit.
+pub def transposeAlong.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    x: A, y: B, h: Hom(D, fst(F)(x), y)) -> Hom(C, x, fst(G)(y)) {
+    compose(C, x, fst(G)(fst(F)(x)), fst(G)(y), fst(e)(x), mapArrow.{b, v, a, u}[B, A](D, C, G, fst(F)(x), y, h))
+}
+
+pub def untransposeAlong.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G),
+    x: A, y: B, k: Hom(C, x, fst(G)(y))) -> Hom(D, fst(F)(x), y) {
+    compose(D, fst(F)(x), fst(F)(fst(G)(y)), y, mapArrow.{a, u, b, v}[A, B](C, D, F, x, fst(G)(y), k), fst(d)(y))
+}
+
+// Naturality of the forward map in each variable suffices. The
+// inverse square follows by applying the equivalence to both sides.
+pub def HomNaturality.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    t: (x: A) -> (y: B) -> Equiv(Hom(D, fst(F)(x), y), Hom(C, x, fst(G)(y))))
+    -> Type.{max(a, u, b, v)} {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F)
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G)
+    Sigma(pre: (w: A) -> (x: A) -> (y: B) -> (f: Hom(C, w, x)) -> (h: Hom(D, p(x), y)) ->
+        Path(Hom(C, w, q(y)), fst(t(w, y))(compose(D, p(w), p(x), y, m(w, x, f), h)),
+            compose(C, w, x, q(y), f, fst(t(x, y))(h))),
+        (x: A) -> (y: B) -> (z: B) -> (h: Hom(D, p(x), y)) -> (g: Hom(D, y, z)) ->
+            Path(Hom(C, x, q(z)), fst(t(x, z))(compose(D, p(x), y, z, h, g)),
+                compose(C, x, q(y), q(z), fst(t(x, y))(h), n(y, z, g))))
+}
+
+pub def HomAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Type.{max(a, u, b, v)} {
+    Sigma(t: (x: A) -> (y: B) -> Equiv(Hom(D, fst(F)(x), y), Hom(C, x, fst(G)(y))),
+        HomNaturality.{a, u, b, v}[A, B](C, D, F, G, t))
+}

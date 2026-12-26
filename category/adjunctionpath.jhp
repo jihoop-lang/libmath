@@ -1,0 +1,98 @@
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../foundations/homotopy.jhp" { equivHomotopy }
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "adjunction.jhp" { AdjointCounit, AdjointUnit, Adjunction, HomAdjunction, HomNaturality, TriangleLaws }
+import "category.jhp" { Category, Hom, catId, compose, homSet, idThen, thenId }
+import "fromhom.jhp" { homToAdjunction, transposeByUnit }
+import "functor.jhp" { Functor, composeFunctor, idFunctor, mapId, transformationExt }
+import "transpose.jhp" { adjunctionToHom }
+
+// The triangle identities are paths in hom-sets. Their witnesses
+// therefore extend over changes of the two transformations.
+pub opaque triangleLawsProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G))
+    -> IsProp(TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e, d)) {
+    fn l => fn r => path i => (fn x => {
+        let a1 = fst(l)(x)
+        homSet(D, fst(F)(x), fst(F)(x), a1(i0), a1(i1), a1, fst(r)(x), i)
+    }, fn y => {
+        let b1 = snd(l)(y)
+        homSet(C, fst(G)(y), fst(G)(y), b1(i0), b1(i1), b1, snd(r)(y), i)
+    })
+}
+
+pub opaque adjunctionExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    t: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    h: (x: A) -> Path(Hom(C, x, fst(G)(fst(F)(x))), fst(fst(s))(x), fst(fst(t))(x)),
+    k: (y: B) -> Path(Hom(D, fst(F)(fst(G)(y)), y), fst(fst(snd(s)))(y), fst(fst(snd(t)))(y)))
+    -> Path(Adjunction.{a, u, b, v}[A, B](C, D, F, G), s, t) {
+    let gf = composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G)
+    let fg = composeFunctor.{b, v, a, u, b, v}[B, A, B](D, C, D, G, F)
+    let e = transformationExt.{a, u, a, u}[A, A](C, C, idFunctor(C), gf, fst(s), fst(t), h)
+    let d = transformationExt.{b, v, b, v}[B, B](D, D, fg, idFunctor(D), fst(snd(s)), fst(snd(t)), k)
+    let laws = propLine(path i => TriangleLaws.{a, u, b, v}[A, B](C, D, F, G, e(i), d(i)),
+        snd(snd(s)), snd(snd(t)), triangleLawsProp.{a, u, b, v}[A, B](C, D, F, G, fst(t), fst(snd(t))))
+    path i => (e(i), (d(i), laws(i)))
+}
+
+opaque homNaturalityProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    t: (x: A) -> (y: B) -> Equiv(Hom(D, fst(F)(x), y), Hom(C, x, fst(G)(y))))
+    -> IsProp(HomNaturality.{a, u, b, v}[A, B](C, D, F, G, t)) {
+    fn l => fn r => path i => (fn w => fn x => fn y => fn f => fn h => {
+        let s = fst(l)(w, x, y, f, h)
+        homSet(C, w, fst(G)(y), s(i0), s(i1), s, fst(r)(w, x, y, f, h), i)
+    }, fn x => fn y => fn z => fn h => fn g => {
+        let s = snd(l)(x, y, z, h, g)
+        homSet(C, x, fst(G)(z), s(i0), s(i1), s, snd(r)(x, y, z, h, g), i)
+    })
+}
+
+// It suffices to compare the forward transposes, even when the
+// hom-sets belong to different universes.
+pub opaque homAdjunctionExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    K: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    e: (x: A) -> (y: B) -> (h: Hom(D, fst(F)(x), y)) ->
+        Path(Hom(C, x, fst(G)(y)), fst(fst(H)(x, y))(h), fst(fst(K)(x, y))(h)))
+    -> Path(HomAdjunction.{a, u, b, v}[A, B](C, D, F, G), H, K) {
+    let t = fn (x: A) => fn (y: B) => equivHomotopy(fst(H)(x, y), fst(K)(x, y))
+    let maps = path i => fn (x: A) => fn (y: B) => fst(snd(snd(t(x, y))))(e(x, y), i)
+    let laws = propLine(path i => HomNaturality.{a, u, b, v}[A, B](C, D, F, G, maps(i)),
+        snd(H), snd(K), homNaturalityProp.{a, u, b, v}[A, B](C, D, F, G, fst(K)))
+    path i => (maps(i), laws(i))
+}
+
+opaque recoverTriangles.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> Path(Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+        homToAdjunction.{a, u, b, v}[A, B](C, D, F, G, adjunctionToHom.{a, u, b, v}[A, B](C, D, F, G, s)), s) {
+    let p = fst(F)
+    let q = fst(G)
+    let e = fst(fst(s))
+    let d = fst(fst(snd(s)))
+    let a1 = homToAdjunction.{a, u, b, v}[A, B](C, D, F, G, adjunctionToHom.{a, u, b, v}[A, B](C, D, F, G, s))
+    adjunctionExt.{a, u, b, v}[A, B](C, D, F, G, a1, s,
+        fn x => concat(path i => compose(C, x, q(p(x)), q(p(x)), e(x), mapId.{b, v, a, u}[B, A](D, C, G, p(x), i)),
+            e(x), thenId(C, x, q(p(x)), e(x))),
+        fn y => concat(path i => compose(D, p(q(y)), p(q(y)), y, mapId.{a, u, b, v}[A, B](C, D, F, q(y), i), d(y)),
+            d(y), idThen(D, p(q(y)), y, d(y))))
+}
+
+pub def adjunctionPresentations.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C))
+    -> Equiv(Adjunction.{a, u, b, v}[A, B](C, D, F, G), HomAdjunction.{a, u, b, v}[A, B](C, D, F, G)) {
+    let f = adjunctionToHom.{a, u, b, v}[A, B](C, D, F, G)
+    let g = homToAdjunction.{a, u, b, v}[A, B](C, D, F, G)
+    equiv[Adjunction.{a, u, b, v}[A, B](C, D, F, G), HomAdjunction.{a, u, b, v}[A, B](C, D, F, G)](f, g,
+        recoverTriangles.{a, u, b, v}[A, B](C, D, F, G),
+        fn H => homAdjunctionExt.{a, u, b, v}[A, B](C, D, F, G, f(g(H)), H, transposeByUnit.{a, u, b, v}[A, B](C, D, F, G, H)))
+}

@@ -169,3 +169,66 @@ theorem remember(b: Bool) -> Path(Prod(Bool, Bool),
 않은 이유를 알 수 있습니다. [CheckMonad.agda](../../tests/CheckMonad.agda)는
 Cubical Agda의 안전 모드로 클라이슬리 합성과 Writer를 독립적으로 검사합니다.
 명령과 범위는 [독립적인 수학 검증](tests.md#독립적인-수학-검증)을 참고하세요.
+
+## 수반과 전치
+
+`F : C → D`와 `G : D → C`가 있다고 합시다.
+[수반](../../category/adjunction.jhp)은 두 자연변환인 단위
+$\eta : \mathrm{Id} \Rightarrow GF$와 여단위
+$\varepsilon : FG \Rightarrow \mathrm{Id}$를 줍니다.
+삼각 항등식은 각 대상에서 단위를 넣고 여단위를 적용하면 항등 사상을
+얻는다는 뜻입니다.
+
+$$
+\varepsilon_{Fx} \circ F(\eta_x) = \mathrm{id}_{Fx},
+\qquad G(\varepsilon_y) \circ \eta_{Gy} = \mathrm{id}_{Gy}.
+$$
+
+두 번째 표현인 `HomAdjunction`은 `x`와 `y`에 자연스러운
+$D(Fx,y)$와 $C(x,Gy)$의 동치를 줍니다. 사상 $h : Fx \to y$에
+[transposeAlong](../../category/adjunction.jhp)을 적용하면
+$G(h) \circ \eta_x$를 얻습니다. 역함수는 $k : x \to Gy$를
+$\varepsilon_y \circ F(k)$로 보냅니다. 자연성과 삼각 항등식으로
+두 왕복 법칙을 증명합니다. [반대 방향](../../category/fromhom.jhp)에서는
+$\mathrm{id}_{Fx}$에 동치를 적용해 단위를 얻고
+$\mathrm{id}_{Gy}$에 역함수를 적용해 여단위를 얻습니다.
+
+[adjunctionPresentations](../../category/adjunctionpath.jhp)는 두 구성이
+수반 구조 전체에서 서로 역이라는 사실을 증명합니다. 예를 들어 모든
+사상의 전치가 같으면 두 자연 동치 사이에 경로가 있습니다. 동치의
+역함수 자료와 자연성 증명이 각각 명제이기 때문입니다.
+두 범주의 대상과 사상의 우주 수준은 모두 달라도 됩니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+
+theorem compare[A: Type, B: Type](C: Category(A), D: Category(B),
+    F: Functor[A, B](C, D), G: Functor[B, A](D, C))
+    -> Equiv(Adjunction[A, B](C, D, F, G), HomAdjunction[A, B](C, D, F, G)) {
+    adjunctionPresentations[A, B](C, D, F, G)
+}
+```
+
+[곱과 지수](../../category/exponential.jhp)로 예를 들어 봅시다.
+집합 `W`를 고정합니다. 함수 `W × X → Y`를 전치하면 `x`를 인자로
+받아 각 `w`에 `(w, x)`에서의 함숫값을 대응시키는 함수를 돌려줍니다.
+단위는 `w`와 `x`를 짝짓고 여단위는 `w`에서 함수의 값을 계산합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/product.jhp" { Prod }
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+
+theorem pack(x: Bool, w: Bool)
+    -> Path(Prod(Bool, Bool), fst(fst(exponentialAdjunction(bit)))(bit, x, w), (w, x)) { refl }
+
+theorem apply(h: Bool -> Bool, w: Bool)
+    -> Path(Bool, fst(fst(snd(exponentialAdjunction(bit))))(bit, (w, h)), h(w)) { refl }
+```
+
+`pack`의 `(w, x)`를 `(x, w)`로 바꿔 보세요. 두 쌍의 타입은 같지만
+경로의 끝점들이 일치하지 않습니다. [테스트](../../tests/adjunction.jtest)는
+곱의 불리언을 뒤집는 자연변환을 단위로 쓰거나 후합성에 대한 자연성을
+만족하지 않는 가역 함수족을 쓴 경우도 거부합니다.
