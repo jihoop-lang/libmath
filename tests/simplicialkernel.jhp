@@ -1,0 +1,67 @@
+import "@libmath/algebra/cokernel.jhp" { LinearFactor, linearFactorExt }
+import "@libmath/algebra/f2.jhp" { f2CommRing, trueNonzero }
+import "@libmath/algebra/group.jhp" { mulUnit, unit }
+import "@libmath/algebra/grouphom.jhp" { homUnit }
+import "@libmath/algebra/hom.jhp" { isoInjective }
+import "@libmath/algebra/linear.jhp" { idLinear, linearExt, zeroLinear }
+import "@libmath/algebra/linearkernel.jhp" { LinearKernel, linearKernelExt, linearKernelInclusion, linearKernelModule }
+import "@libmath/algebra/linearrelations.jhp" { PresentedBy }
+import "@libmath/algebra/module.jhp" { LinearMap, Module, regularModule }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/foundations/cubical.jhp" { concat, sym }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/simplicial/edgecokernel.jhp" { TriangleRelations }
+import "@libmath/simplicial/firstkernel.jhp" { firstKernel }
+import "@libmath/simplicial/loops.jhp" { EdgeSection, FirstHomology, firstHomologyModule }
+import "@libmath/simplicial/module.jhp" { constantModule }
+import "@libmath/simplicial/triangles.jhp" { triangleDegenerate }
+
+// No edge of the constant diagram has endpoints 0 and 1.
+theorem noSection : {
+    EdgeSection[Bool, fn n => Bool](f2CommRing,
+        constantModule[Bool, Bool](f2CommRing, regularModule(f2CommRing))) -> Empty
+} {
+    fn s => trueNonzero(concat(sym(snd(snd(s))(true)), false, fst(snd(s))(true)))
+}
+
+// Every edge is degenerate, so triangles present the zero module.
+// Here we realize zero as the kernel of the identity.
+module Constant[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)) {
+    def J : Type { LinearKernel[A, M, M](C, V, V, idLinear[A, M](C, V)) }
+    def T : Module(A, J, C) { linearKernelModule[A, M, M](C, V, V, idLinear[A, M](C, V)) }
+    def q : LinearMap[A, M, J](C, V, T) { zeroLinear[A, M, J](C, V, T) }
+    def d : LinearMap[A, J, M](C, T, V) { linearKernelInclusion[A, M, M](C, V, V, idLinear[A, M](C, V)) }
+
+    theorem zero(x: J) -> Path(J, x, unit(fst(fst(T)))) {
+        linearKernelExt[A, M, M](C, V, V, idLinear[A, M](C, V), x, unit(fst(fst(T))), snd(x))
+    }
+
+    theorem present : PresentedBy[A, M, J](C, V, T,
+        TriangleRelations[A, fn n => M](C, constantModule[A, M](C, V)), q) {
+        let G = fst(fst(T));
+        (fn x => sym(mulUnit(G, unit(G))), fn B => fn W => fn f => fn law => {
+            let k = triangleDegenerate[A, fn n => M, B](C, constantModule[A, M](C, V), W, f, law)
+            let g = zeroLinear[A, J, B](C, T, W)
+            let a: LinearFactor[A, M, J, B](C, V, T, W, q, f) = (g, fn x => sym(k(x)));
+            (a, fn b => linearFactorExt[A, M, J, B](C, V, T, W, q, f, a, b,
+                linearExt[A, J, B](C, T, W, g, fst(b), fn x =>
+                    sym(concat(path i => fst(fst(fst(b)))(zero(x, i)), unit(fst(fst(W))),
+                        homUnit[J, B](G, fst(fst(W)), fst(fst(b))))))))
+        })
+    }
+
+    theorem vanishes : { IsContr(FirstHomology[A, fn n => M](C, constantModule[A, M](C, V))) } {
+        let S = constantModule[A, M](C, V)
+        let H = FirstHomology[A, fn n => M](C, S)
+        let G = fst(fst(firstHomologyModule[A, fn n => M](C, S)))
+        let K = LinearKernel[A, J, M](C, T, V, d)
+        let L = fst(fst(linearKernelModule[A, J, M](C, T, V, d)))
+        let e = fst(fst(firstKernel[A, fn n => M, J](C, S, T, q, d, present, mulUnit(fst(fst(V))))))
+        let h = fst(fst(e))
+        let z = unit(G);
+        (z, fn x => isoInjective[H, K, G, L](e, z, x,
+            linearKernelExt[A, J, M](C, T, V, d, h(z), h(x),
+                concat(zero(fst(h(z))), fst(h(x)), sym(zero(fst(h(x))))))))
+    }
+}

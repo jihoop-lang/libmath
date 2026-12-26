@@ -1,0 +1,47 @@
+import "../algebra/group.jhp" { mul, unit }
+import "../algebra/grouphom.jhp" { composeHom }
+import "../algebra/module.jhp" { LinearMap, Module, scalar }
+import "../algebra/ring.jhp" { CommRing, additive }
+import "../algebra/ringhom.jhp" { addHom, mapMul }
+import "../foundations/cubical.jhp" { concat }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algRing }
+import "forms.jhp" { DerivationAt, FormsAt, dAt, deriveAt, formsAtModule, liftAt }
+
+// P --f--> Q over A. The augmentation triangle and the R-algebra
+// triangle hold pointwise, even when neither commutes by reduction.
+pub def OverAugmentation[R: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), Q: RAlgebra(K),
+    u: AlgMap(K, P, A), v: AlgMap(K, Q, A), f: AlgMap(K, P, Q)) -> Type {
+    (x: fst(P)) -> Path(fst(A), fst(fst(v))(fst(fst(f))(x)), fst(fst(u))(x))
+}
+
+pub def restrictAt[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), Q: RAlgebra(K),
+    u: AlgMap(K, P, A), v: AlgMap(K, Q, A), f: AlgMap(K, P, Q), e: OverAugmentation(K, A, P, Q, u, v, f),
+    V: Module(fst(A), M, algRing(K, A)), d: DerivationAt[R, M](K, A, Q, v, V))
+    -> DerivationAt[R, M](K, A, P, u, V) {
+    let B = algRing(K, P)
+    let C = algRing(K, Q)
+    let G = fst(fst(V))
+    let s = scalar[fst(A), M](algRing(K, A), V)
+    let h = fst(fst(f))
+    let g = fst(fst(d));
+    (composeHom[fst(P), fst(Q), M](additive(fst(B)), additive(fst(C)), G,
+        addHom[fst(P), fst(Q)](B, C, fst(f)), fst(d)),
+     (fn x => fn y => path i => hcomp(M, fst(snd(d))(h(x), h(y), i), j => {
+        i = i0 => g(mapMul[fst(P), fst(Q)](B, C, fst(f), x, y, ~j))
+        i = i1 => mul(G, s(e(x, j), g(h(y))), s(e(y, j), g(h(x))))
+     }), fn r => concat(path i => g(snd(f)(r, i)), unit(G), snd(snd(d))(r))))
+}
+
+pub def mapFormsAt[R: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), Q: RAlgebra(K),
+    u: AlgMap(K, P, A), v: AlgMap(K, Q, A), f: AlgMap(K, P, Q), e: OverAugmentation(K, A, P, Q, u, v, f))
+    -> LinearMap[fst(A), FormsAt(K, A, P, u), FormsAt(K, A, Q, v)](
+        algRing(K, A), formsAtModule(K, A, P, u), formsAtModule(K, A, Q, v)) {
+    let M = FormsAt(K, A, Q, v)
+    let V = formsAtModule(K, A, Q, v)
+    liftAt[R, M](K, A, P, u, V, restrictAt[R, M](K, A, P, Q, u, v, f, e, V, deriveAt(K, A, Q, v)))
+}
+
+pub theorem mapFormsAtD[R: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), Q: RAlgebra(K),
+    u: AlgMap(K, P, A), v: AlgMap(K, Q, A), f: AlgMap(K, P, Q), e: OverAugmentation(K, A, P, Q, u, v, f), x: fst(P))
+    -> Path(FormsAt(K, A, Q, v), fst(fst(mapFormsAt(K, A, P, Q, u, v, f, e)))(dAt(K, A, P, u, x)),
+        dAt(K, A, Q, v, fst(fst(f))(x))) { refl }

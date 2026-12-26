@@ -1,14 +1,13 @@
 import "../foundations/cubical.jhp" { concat, sym }
 import "../foundations/proposition.jhp" { IsProp }
-import "../foundations/sets.jhp" { subtypePath, subtypeSet }
+import "../foundations/sets.jhp" { IsSet, subtypePath, subtypeSet }
 import "group.jhp" {
-    AbelianGroup, Group, cancelLeft, groupSet, invMul, inverse, makeGroup, mul, mulAssoc, mulInv,
+    AbelianGroup, Group, cancelLeft, groupSet, invMul, inverse, mul, mulAssoc, mulInv,
     mulUnit, undoRight, unit, unitMul
 }
 import "grouphom.jhp" { GroupHom, Preserves }
 import "hom.jhp" { GroupIso, groupIsoOfEquiv }
-import "monoid.jhp" { makeMonoid }
-import "operation.jhp" { BinOp }
+import "operation.jhp" { Associative, BinOp }
 
 // A predicate describes a subgroup when membership is a proposition
 // containing the unit and closed under the two group operations.
@@ -21,22 +20,44 @@ pub def Subgroup(A: Type, G: Group(A), P: A -> Type) -> Type {
 
 pub def Subtype(A: Type, P: A -> Type) -> Type { Sigma(x: A, P(x)) }
 
+// Compute the operations on a subtype componentwise. Keep the
+// subtype paths proving the laws out of successive kernel calculations.
+def subgroupProduct[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)) -> BinOp(Subtype(A, P)) {
+    fn x => fn y => (mul(G, fst(x), fst(y)), fst(snd(snd(S)))(fst(x), fst(y), snd(x), snd(y)))
+}
+
+def subgroupUnit[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)) -> Subtype(A, P) {
+    (unit(G), fst(snd(S)))
+}
+
+def subgroupInverse[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P), x: Subtype(A, P)) -> Subtype(A, P) {
+    (inverse(G, fst(x)), snd(snd(snd(S)))(fst(x), snd(x)))
+}
+
+opaque subgroupLaws[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)) -> {
+    let X = Subtype(A, P)
+    let op = subgroupProduct(G, P, S)
+    let e = subgroupUnit(G, P, S)
+    let inv = subgroupInverse(G, P, S)
+    Sigma(assoc: Sigma(s: IsSet(X), Associative(X, op)),
+    Sigma(identity: Sigma(l: (x: X) -> Path(X, op(e, x), x), (x: X) -> Path(X, op(x, e), x)),
+        Sigma(l: (x: X) -> Path(X, op(inv(x), x), e), (x: X) -> Path(X, op(x, inv(x)), e))))
+} {
+    let lift = subtypePath[A](P, fst(S))
+    let op = subgroupProduct(G, P, S)
+    let e = subgroupUnit(G, P, S)
+    let inv = subgroupInverse(G, P, S);
+    ((subtypeSet(P, fst(S), groupSet(G)), fn x => fn y => fn z =>
+        lift(op(op(x, y), z), op(x, op(y, z)), mulAssoc(G, fst(x), fst(y), fst(z)))),
+     ((fn x => lift(op(e, x), x, unitMul(G, fst(x))), fn x => lift(op(x, e), x, mulUnit(G, fst(x)))),
+      (fn x => lift(op(inv(x), x), e, invMul(G, fst(x))), fn x => lift(op(x, inv(x)), e, mulInv(G, fst(x))))))
+}
+
 pub def subgroupOn[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P))
     -> Group(Subtype(A, P)) {
-    let X = Subtype(A, P)
-    let lift = subtypePath[A](P, fst(S))
-    let op: BinOp(X) = fn x => fn y =>
-        (mul(G, fst(x), fst(y)), fst(snd(snd(S)))(fst(x), fst(y), snd(x), snd(y)))
-    let e: X = (unit(G), fst(snd(S)))
-    let inv: X -> X = fn x => (inverse(G, fst(x)), snd(snd(snd(S)))(fst(x), snd(x)))
-    let M = makeMonoid[X](op, subtypeSet(P, fst(S), groupSet(G)),
-        fn x => fn y => fn z =>
-            lift(op(op(x, y), z), op(x, op(y, z)), mulAssoc(G, fst(x), fst(y), fst(z))), e,
-        fn x => lift(op(e, x), x, unitMul(G, fst(x))),
-        fn x => lift(op(x, e), x, mulUnit(G, fst(x))))
-    makeGroup[X](M, inv,
-        fn x => lift(op(inv(x), x), e, invMul(G, fst(x))),
-        fn x => lift(op(x, inv(x)), e, mulInv(G, fst(x))))
+    let h = subgroupLaws(G, P, S);
+    (((subgroupProduct(G, P, S), fst(h)), (subgroupUnit(G, P, S), fst(snd(h)))),
+     (subgroupInverse(G, P, S), snd(snd(h))))
 }
 
 pub def inclusionHom[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P))

@@ -1,0 +1,85 @@
+import "../algebra/additivedual.jhp" { additiveDual }
+import "../algebra/group.jhp" { AbelianGroup, mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, homExt }
+import "../algebra/module.jhp" { Module, regularModule, scalar }
+import "../algebra/ring.jhp" { CommRing, additive, plus, ringOne, times, timesOne }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../differential/derivation.jhp" { Derivation }
+import "../differential/kahler.jhp" { Kahler, kahlerLift, kahlerModule }
+import "../foundations/unit.jhp" { One }
+import "eliminate.jhp" { extendForms }
+import "forms.jhp" { Forms, formPair, formsModule, wedgeD }
+
+// A value f(a)(y) for da ∧ y, additive in y. Push the scalar in the
+// Leibniz rule into y so no action on the target N is required.
+pub def SymbolLaws[R: Type, A: Type, M: Type, N: Type](C: CommRing(A), j: R -> A,
+    V: Module(A, M, C), G: AbelianGroup(N), f: A -> GroupHom(M, N, fst(fst(V)), fst(G))) -> Type {
+    let s = scalar[A, M](C, V)
+    let t = fn (a: A) => fst(f(a))
+    let m = mul(fst(G))
+    Sigma(sum: (a: A) -> (b: A) -> (x: M) -> Path(N, t(plus(fst(C), a, b), x), m(t(a, x), t(b, x))),
+    Sigma(prod: (a: A) -> (b: A) -> (x: M) ->
+        Path(N, t(times(fst(C), a, b), x), m(t(b, s(a, x)), t(a, s(b, x)))),
+        (r: R) -> (x: M) -> Path(N, t(j(r), x), unit(fst(G)))))
+}
+
+// Interpret the rules as a derivation into Hom_ℤ(A,N) and evaluate
+// the resulting Kähler functional at 1. This handles degree one where
+// the original presentation has a separate scalar constructor.
+pub opaque extendOneSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), f: A -> GroupHom(A, N, additive(fst(C)), fst(G)),
+    l: SymbolLaws[R, A, A, N](C, fst(h), regularModule(C), G, f)) -> {
+    let M = Kahler[R, A](K, C, h)
+    Sigma(g: GroupHom(M, N, fst(fst(kahlerModule[R, A](K, C, h))), fst(G)),
+        (a: A) -> (b: A) -> Path(N, fst(g)(wedgeD[R, A](K, C, h, zero, a, b)), fst(f(a))(b)))
+} {
+    let H = additive(fst(C))
+    let T = GroupHom(A, N, H, fst(G))
+    let V = additiveDual[A, A, N](C, regularModule(C), G)
+    let e = homExt[A, N](H, fst(G))
+    let m = mul(fst(fst(V)))
+    let s = scalar[A, T](C, V)
+    let d: Derivation[R, A, T](K, C, h, V) = ((f, fn a => fn b =>
+        e(f(plus(fst(C), a, b)), m(f(a), f(b)), fst(l)(a, b))),
+        (fn a => fn b => e(f(times(fst(C), a, b)), m(s(a, f(b)), s(b, f(a))), fst(snd(l))(a, b)),
+            fn r => e(f(fst(h)(r)), unit(fst(fst(V))), snd(snd(l))(r))))
+    let w = fst(fst(kahlerLift[R, A, T](K, C, h, V, d)));
+    ((fn x => fst(w(x))(ringOne(fst(C))), fn x => fn y => refl),
+        fn a => fn b => path i => fst(f(a))(timesOne(fst(C), b, i)))
+}
+
+pub def FormSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> Type {
+    A -> GroupHom(Forms[R, A](K, C, h, p), N, fst(fst(formsModule[R, A](K, C, h, p))), fst(G))
+}
+
+pub def AlternatingSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> FormSymbol[R, A, N](K, C, h, G, p) -> Type {
+    match p {
+        zero => fn f => One
+        suc(n) => fn f => (a: A) -> (x: Forms[R, A](K, C, h, n)) ->
+            Path(N, fst(f(a))(wedgeD[R, A](K, C, h, n, a, x)), unit(fst(G)))
+    }
+}
+
+// Uniform additive elimination in every positive degree, with the
+// computation rule on products of an exact form and a lower form.
+pub opaque extendFormSymbol[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    G: AbelianGroup(N), p: Nat) -> {
+    let X = Forms[R, A](K, C, h)
+    let V = formsModule[R, A](K, C, h);
+    (f: FormSymbol[R, A, N](K, C, h, G, p)) ->
+        SymbolLaws[R, A, X(p), N](C, fst(h), V(p), G, f) -> AlternatingSymbol[R, A, N](K, C, h, G, p, f) ->
+        Sigma(g: GroupHom(X(suc(p)), N, fst(fst(V(suc(p)))), fst(G)),
+            (a: A) -> (x: X(p)) -> Path(N, fst(g)(wedgeD[R, A](K, C, h, p, a, x)), fst(f(a))(x)))
+} {
+    match p {
+        zero => fn f => fn l => fn alt => extendOneSymbol[R, A, N](K, C, h, G, f, l)
+        suc(n) => fn f => fn l => fn alt => {
+            let g = extendForms[R, A, N](C, fst(h), formPair[R, A](K, C, h, n), G, fn a => fst(f(a)),
+                fst(l), fst(snd(l)), snd(snd(l)), fn a => snd(f(a)), alt);
+            ((g, fn x => fn y => refl), fn a => fn x => refl)
+        }
+    }
+}

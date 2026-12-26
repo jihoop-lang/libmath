@@ -1,0 +1,52 @@
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars }
+import "../algebra/polynomial.jhp" { Polynomial, polyRing, polyVar }
+import "../algebra/ring.jhp" { CommRing }
+import "../differential/polyderivation.jhp" { polyDerivationExt, polyDerive }
+import "../foundations/cubical.jhp" { equiv }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algRing, polyAlgebra }
+import "forms.jhp" { FormsAt, dAt, formsAtExt, formsAtModule, liftAt, readAt }
+
+// For any augmentation R[X] → A the symbols 1 ⊗ d[x] are an A-basis.
+// X need not be finite or have decidable equality.
+pub def formBasis[R: Type](K: CommRing(R), A: RAlgebra(K), X: Type, u: AlgMap(K, polyAlgebra(K, X), A), x: X)
+    -> FormsAt(K, A, polyAlgebra(K, X), u) {
+    dAt(K, A, polyAlgebra(K, X), u, polyVar(R, K, X, x))
+}
+
+pub def liftFormBasis[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), X: Type, u: AlgMap(K, polyAlgebra(K, X), A),
+    V: Module(fst(A), M, algRing(K, A)), b: X -> M) -> {
+    let P = polyAlgebra(K, X)
+    LinearMap[fst(A), FormsAt(K, A, P, u), M](algRing(K, A), formsAtModule(K, A, P, u), V)
+} {
+    let T = restrictScalars[Polynomial(R, K, X), fst(A), M](polyRing(K, X), algRing(K, A), fst(u), V)
+    liftAt[R, M](K, A, polyAlgebra(K, X), u, V, polyDerive[R, M](K, X, T, b))
+}
+
+pub opaque formBasisExt[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), X: Type, u: AlgMap(K, polyAlgebra(K, X), A),
+    V: Module(fst(A), M, algRing(K, A))) -> {
+    let P = polyAlgebra(K, X)
+    let H = LinearMap[fst(A), FormsAt(K, A, P, u), M](algRing(K, A), formsAtModule(K, A, P, u), V)
+    let b = formBasis(K, A, X, u);
+    (f: H) -> (g: H) -> ((x: X) -> Path(M, fst(fst(f))(b(x)), fst(fst(g))(b(x)))) -> Path(H, f, g)
+} {
+    let P = polyAlgebra(K, X)
+    let T = restrictScalars[Polynomial(R, K, X), fst(A), M](polyRing(K, X), algRing(K, A), fst(u), V)
+    let read = readAt[R, M](K, A, P, u, V)
+    fn f => fn g => fn e => {
+        let p = polyDerivationExt[R, M](K, X, T, read(f), read(g), e)
+        formsAtExt[R, M](K, A, P, u, V, f, g, fn x => path i => fst(fst(p(i)))(x))
+    }
+}
+
+pub def formsAtFree[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), X: Type, u: AlgMap(K, polyAlgebra(K, X), A),
+    V: Module(fst(A), M, algRing(K, A))) -> {
+    let P = polyAlgebra(K, X)
+    Equiv(LinearMap[fst(A), FormsAt(K, A, P, u), M](algRing(K, A), formsAtModule(K, A, P, u), V), X -> M)
+} {
+    let P = polyAlgebra(K, X)
+    let H = LinearMap[fst(A), FormsAt(K, A, P, u), M](algRing(K, A), formsAtModule(K, A, P, u), V)
+    let get = fn (h: H) => fn (x: X) => fst(fst(h))(formBasis(K, A, X, u, x))
+    let put = liftFormBasis[R, M](K, A, X, u, V)
+    equiv[H, X -> M](get, put, fn h => formBasisExt[R, M](K, A, X, u, V, put(get(h)), h, fn x => refl),
+        fn b => refl)
+}

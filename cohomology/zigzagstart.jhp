@@ -1,0 +1,79 @@
+import "../algebra/group.jhp" { mul, unit }
+import "../algebra/grouphom.jhp" { GroupHom, composeHom }
+import "../data/nat.jhp" { Nat, suc }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/quotient.jhp" { classOnto }
+import "../foundations/surjection.jhp" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhp" { Trunc, inc, truncIsProp, truncRec }
+import "complex.jhp" {
+    Cochain, Cocycle, Cohomologous, Cohomology, classProjection, cochainD, cochainGroup, cocycleExt, cocycleGroup,
+    cohomologyClass, cohomologyGroup
+}
+import "morphism.jhp" { CochainMap }
+import "zigzag.jhp" { CochainCokernel, Zigzag, zigzagGroup }
+
+// The start of a zigzag represents [p x]. The relation dx = b y
+// supplies closedness because p kills the image of b.
+pub def zigzagStart[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y), C: Cochain(X), E: Cochain(Q), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat)
+    -> GroupHom(Zigzag[Y, X](D, C, b, n), Cocycle[Q](E, n), zigzagGroup[Y, X](D, C, b, n), cocycleGroup[Q](E, n)) {
+    let k = suc(n)
+    let T = Zigzag[Y, X](D, C, b, n)
+    let h = fst(p)(n)
+    let a: T -> Cocycle[Q](E, n) = fn t => {
+        let x = fst(fst(t))
+        let u = cochainD[X](C, n, x)
+        let v = fst(fst(b)(k))
+        let e = snd(c(k))(u)
+        let q = fst(fst(snd(e)))(inc(FiberOf(Y(k), X(k), v, u), (snd(fst(t)), sym(snd(t)))));
+        (fst(h)(x), concat(sym(snd(p)(n, x)), unit(cochainGroup[Q](E, k)), q))
+    }
+    let m = mul[T](zigzagGroup[Y, X](D, C, b, n))
+    let r = mul[Cocycle[Q](E, n)](cocycleGroup[Q](E, n));
+    (a, fn t => fn s => cocycleExt[Q](E, n, a(m(t, s)), r(a(t), a(s)), snd(h)(fst(fst(t)), fst(fst(s)))))
+}
+
+pub def zigzagSource[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y), C: Cochain(X), E: Cochain(Q), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat)
+    -> GroupHom(Zigzag[Y, X](D, C, b, n), Cohomology[Q](E, n), zigzagGroup[Y, X](D, C, b, n),
+        cohomologyGroup[Q](E, n)) {
+    composeHom[Zigzag[Y, X](D, C, b, n), Cocycle[Q](E, n), Cohomology[Q](E, n)](
+        zigzagGroup[Y, X](D, C, b, n), cocycleGroup[Q](E, n), cohomologyGroup[Q](E, n),
+        zigzagStart[Y, X, Q](D, C, E, b, p, c, n), classProjection[Q](E, n))
+}
+
+// Starting from a class, first lift a cocycle across p, then lift
+// its differential across b. Both eliminations end in a proposition.
+pub opaque zigzagOnto[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y), C: Cochain(X), E: Cochain(Q), b: CochainMap[Y, X](D, C), p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p), n: Nat) ->
+    Surjective(Zigzag[Y, X](D, C, b, n), Cohomology[Q](E, n), fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n))) {
+    let k = suc(n)
+    let T = Zigzag[Y, X](D, C, b, n)
+    let U = Cohomology[Q](E, n)
+    let Z = Cocycle[Q](E, n)
+    let a = fst(zigzagStart[Y, X, Q](D, C, E, b, p, c, n))
+    let f = fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n))
+    let q = cohomologyClass[Q](E, n)
+    let g = fst(fst(p)(n))
+    let v = fst(fst(b)(k))
+    let L = FiberOf(T, U, f)
+    bySurjection[Z, U](q, classOnto(Z, Cohomologous[Q](E, n)),
+        fn w => Trunc(L(w)), fn w => truncIsProp(L(w)), fn z => {
+            let F = L(q(z))
+            truncRec[FiberOf(X(n), Q(n), g, fst(z)), Trunc(F)](fn u => {
+                let x = fst(u)
+                let d = cochainD[X](C, n, x)
+                let e = path i => hcomp(Q(k), cochainD[Q](E, n, snd(u)(i)), j => {
+                    i = i0 => snd(p)(n, x, ~j)
+                    i = i1 => snd(z)(j)
+                })
+                truncRec[FiberOf(Y(k), X(k), v, d), Trunc(F)](fn y => {
+                    let t: T = ((x, fst(y)), sym(snd(y)))
+                    inc(F, (t, path i => q(cocycleExt[Q](E, n, a(t), z, snd(u), i))))
+                }, truncIsProp(F), fst(snd(c(k))(d))(e))
+            }, truncIsProp(F), fst(c(n))(fst(z)))
+        })
+}

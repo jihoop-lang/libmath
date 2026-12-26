@@ -1,0 +1,75 @@
+import "../algebra/generatedring.jhp" { LinearGenerators }
+import "../algebra/group.jhp" { unit }
+import "../algebra/linear.jhp" { composeLinear, idLinear, zeroLinear }
+import "../algebra/linearrelations.jhp" { LinearRelations, PresentedBy }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { SimplexOp, finalOp }
+import "../foundations/cubical.jhp" { concat }
+import "first.jhp" { FirstHomology, OnLoops, firstHomologyModule, firstPresentation }
+import "generatorfaces.jhp" { GeneratorFaces, GeneratorTriangles, triangleFromGenerators, triangleOnGenerators }
+import "loops.jhp" { EdgeSection }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "vertices.jhp" { initialFaceOp }
+
+def one : Nat { suc(zero) }
+
+// Relations on the edges from chosen generators of X₀ and X₂.
+pub def GeneratorRelations[A: Type, B: Type, I: Type, J: Type](C: CommRing(A), V: Module(A, B, C),
+    e: I -> B, a: J -> B, b: J -> B, c: J -> B) -> LinearRelations[A, B](C, V) {
+    fn M => fn W => fn f => {
+        let h = fst(fst(f))
+        let G = fst(fst(W))
+        Sigma(law: GeneratorTriangles[A, B, J](C, V, a, b, c, M, W, f),
+            (y: I) -> Path(M, h(e(y)), unit(G)))
+    }
+}
+
+// Only the vertices need linear lifts. For triangles, a generating
+// family suffices, with no independence or decidable equality.
+pub opaque generatedFirst[A: Type, X: Nat -> Type, I: Type, J: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    i: I -> X(suc(zero)), v: I -> X(zero), gen: LinearGenerators[A, I, X(zero)](C, fst(S)(zero), v),
+    l: LinearMap[A, X(zero), X(suc(zero))](C, fst(S)(zero), fst(S)(suc(zero))),
+    beta: (y: I) -> Path(X(suc(zero)), fst(fst(l))(v(y)), i(y)),
+    ends: (y: I) -> {
+        let d = moduleAct[A, X](C, S, suc(zero), zero)
+        Sigma(p: Path(X(zero), d(initialFaceOp, i(y)), unit(fst(fst(fst(S)(zero))))),
+            Path(X(zero), d(finalOp(zero), i(y)), v(y)))
+    },
+    w: J -> X(suc(suc(zero))), span: LinearGenerators[A, J, X(suc(suc(zero)))](C, fst(S)(suc(suc(zero))), w),
+    a: J -> X(suc(zero)), b: J -> X(suc(zero)), c: J -> X(suc(zero)),
+    faces: GeneratorFaces[A, X, J](C, S, w, a, b, c)) -> {
+    let H = FirstHomology[A, X](C, S)
+    let V = fst(S)(one)
+    let U = firstHomologyModule[A, X](C, S)
+    Sigma(q: LinearMap[A, X(one), H](C, V, U), Sigma(t: OnLoops[A, X](C, S, q),
+        PresentedBy[A, X(one), H](C, V, U, GeneratorRelations[A, X(one), I, J](C, V, i, a, b, c), q)))
+} {
+    let V = fst(S)
+    let D = fst(snd(S))
+    let d = moduleAct[A, X](C, S, one, zero)
+    let end = fn (r: SimplexOp(one, zero)) =>
+        composeLinear[A, X(zero), X(one), X(zero)](C, V(zero), V(one), V(zero), l, D(one, zero, r))
+    let sec: EdgeSection[A, X](C, S) = (l,
+        (gen(X(zero), V(zero), end(initialFaceOp), zeroLinear[A, X(zero), X(zero)](C, V(zero), V(zero)),
+            fn y => concat(path k => d(initialFaceOp, beta(y, k)), unit(fst(fst(V(zero)))), fst(ends(y)))),
+         gen(X(zero), V(zero), end(finalOp(zero)), idLinear[A, X(zero)](C, V(zero)),
+            fn y => concat(path k => d(finalOp(zero), beta(y, k)), v(y), snd(ends(y))))))
+    let p = firstPresentation[A, X](C, S, sec)
+    let q = fst(p)
+    let h = fst(fst(q))
+    let G = fst(fst(firstHomologyModule[A, X](C, S)))
+    let laws = fst(snd(snd(p)))
+    let H = FirstHomology[A, X](C, S)
+    let t = triangleOnGenerators[A, X, J, H](C, S, w, a, b, c, faces, firstHomologyModule[A, X](C, S), q, fst(laws))
+    let z = fn (y: I) => concat(path k => h(beta(y, ~k)), unit(G), snd(laws)(v(y)));
+    (q, (fst(snd(p)), ((t, z), fn M => fn W => fn f => fn r => {
+        let u = fst(fst(f))
+        let F = fst(fst(W))
+        let law = triangleFromGenerators[A, X, J, M](C, S, w, span, a, b, c, faces, W, f, fst(r))
+        let kill = gen(M, W, composeLinear[A, X(zero), X(one), M](C, V(zero), V(one), W, l, f),
+            zeroLinear[A, X(zero), M](C, V(zero), W), fn y => concat(path k => u(beta(y, k)), unit(F), snd(r)(y)))
+        snd(snd(snd(p)))(M, W, f, (law, kill))
+    })))
+}

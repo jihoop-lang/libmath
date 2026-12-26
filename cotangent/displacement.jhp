@@ -1,0 +1,65 @@
+import "../algebra/group.jhp" { invMul, mul, unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/kerneldifference.jhp" { kernelDifference, kernelProduct, kernelSum }
+import "../algebra/kernelideal.jhp" { KernelElement, kernelElementExt, kernelIdealModule }
+import "../algebra/module.jhp" { Module, scalar }
+import "../algebra/ring.jhp" { CommRing, additive, plus, ringZero, times }
+import "../algebra/ringhom.jhp" { mapAdd, mapMul }
+import "../algebra/semilinear.jhp" { LinearOver }
+import "../algebra/subgroup.jhp" { difference }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing }
+import "forms.jhp" { DerivationAt }
+
+// f and g are lifts of u along p. For a linear map v on I = ker(p)
+// with values in an A-module, x ↦ v(g(x) - f(x)) is a derivation at
+// u. This requires neither a section nor even surjectivity of p.
+pub def liftDisplacement[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), Q: RAlgebra(K),
+    p: AlgMap(K, P, A), u: AlgMap(K, Q, A), f: AlgMap(K, Q, P), g: AlgMap(K, Q, P),
+    l: (x: fst(Q)) -> Path(fst(A), fst(fst(p))(fst(fst(f))(x)), fst(fst(u))(x)),
+    r: (x: fst(Q)) -> Path(fst(A), fst(fst(p))(fst(fst(g))(x)), fst(fst(u))(x)),
+    W: Module(fst(A), M, algRing(K, A)),
+    v: LinearOver[fst(P), fst(A), KernelElement[fst(P), fst(A)](algRing(K, P), algRing(K, A), fst(p)), M](
+        algRing(K, P), algRing(K, A), fst(p), kernelIdealModule[fst(P), fst(A)](algRing(K, P), algRing(K, A), fst(p)),
+        W))
+    -> DerivationAt[R, M](K, A, Q, u, W) {
+    let B = algRing(K, P)
+    let C = algRing(K, A)
+    let D = algRing(K, Q)
+    let I = KernelElement[fst(P), fst(A)](B, C, fst(p))
+    let V = kernelIdealModule[fst(P), fst(A)](B, C, fst(p))
+    let G = fst(fst(W))
+    let H = additive(fst(B))
+    let F = fst(fst(f))
+    let T = fst(fst(g))
+    let a = fst(fst(p))
+    let h = fn (x: fst(Q)) => concat(l(x), a(T(x)), sym(r(x)))
+    let d = fn (x: fst(Q)) => kernelDifference[fst(P), fst(A)](B, C, fst(p), F(x), T(x), h(x))
+    let k = fst(fst(v))
+    let t = scalar[fst(A), M](C, W)
+    let s = scalar[fst(P), I](B, V);
+    ((fn x => k(d(x)), fn x => fn y => {
+        let z = d(plus(fst(D), x, y))
+        let b = path i => difference(H, mapAdd[fst(Q), fst(P)](D, B, fst(f), x, y, i),
+            mapAdd[fst(Q), fst(P)](D, B, fst(g), x, y, i))
+        let e = kernelSum[fst(P), fst(A)](B, C, fst(p), F(x), F(y), T(x), T(y), h(x), h(y), z, b)
+        concat(path i => k(e(i)), mul(G, k(d(x)), k(d(y))), snd(fst(v))(d(x), d(y)))
+    }), (fn x => fn y => {
+        let z = d(times(fst(D), x, y))
+        let b = path i => difference(H, mapMul[fst(Q), fst(P)](D, B, fst(f), x, y, i),
+            mapMul[fst(Q), fst(P)](D, B, fst(g), x, y, i))
+        let e = kernelProduct[fst(P), fst(A)](B, C, fst(p), F(x), F(y), T(x), T(y), h(x), h(y), z, b)
+        let left = concat(snd(v)(F(x), d(y)), t(fst(fst(u))(x), k(d(y))), path i => t(l(x, i), k(d(y))))
+        let right = concat(snd(v)(T(y), d(x)), t(fst(fst(u))(y), k(d(x))), path i => t(r(y, i), k(d(x))))
+        path i => hcomp(M, snd(fst(v))(s(F(x), d(y)), s(T(y), d(x)), i), j => {
+            i = i0 => k(e(~j))
+            i = i1 => mul(G, left(j), right(j))
+        })
+    }, fn b => {
+        let x = fst(algBase(K, Q))(b)
+        let e = concat(path i => difference(H, snd(f)(b, i), snd(g)(b, i)), ringZero(fst(B)),
+            invMul(H, fst(algBase(K, P))(b)))
+        let w = kernelElementExt[fst(P), fst(A)](B, C, fst(p), d(x), unit(fst(fst(V))), e)
+        concat(path i => k(w(i)), unit(G), homUnit[I, M](fst(fst(V)), G, fst(v)))
+    }))
+}

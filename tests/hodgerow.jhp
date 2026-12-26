@@ -1,0 +1,51 @@
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/data/nat.jhp" { Nat, zero }
+import "@libmath/derham/complex.jhp" { deRham }
+import "@libmath/hodge/diagram.jhp" { HodgeLevels, simplicialDeRham }
+import "@libmath/hodge/differential.jhp" { pullFormD }
+import "@libmath/hodge/pull.jhp" { AlgebraForms, pullForm }
+import "@libmath/hodge/zero.jhp" { formsHZero }
+import "@libmath/resolution/action.jhp" { polynomialLevel }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algBase, algRing, bracket }
+import "@libmath/resolution/augmentation.jhp" { standardAugmentation }
+import "@libmath/resolution/brackets.jhp" { augmentBracket }
+import "@libmath/resolution/diagonal.jhp" { freeAlgebraDiagram }
+import "@libmath/resolution/diagram.jhp" { Augmentation, SimplicialAlgebra }
+import "@libmath/resolution/edges.jhp" { SectionEdges }
+import "@libmath/resolution/polynomialedges.jhp" { polynomialEdges }
+import "@libmath/simplicial/row.jhp" { RowComparison, compareVertexRow }
+import "@libmath/simplicial/secondpage.jhp" { RowCohomology, rowCohomology }
+
+// The bottom row is the ordinary de Rham complex, with d₁ induced
+// by the exterior differential and with augmentation on vertices.
+pub opaque hodgeRowComparison[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    split: (a: fst(A)) -> Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a),
+    edges: SectionEdges(K, A, F, S, u, s)) -> {
+    let D = deRham[R, fst(A)](K, algRing(K, A), algBase(K, A))
+    RowComparison[R, HodgeLevels(K, F), AlgebraForms(K, A)](K, simplicialDeRham(K, F, S), D,
+        pullForm(K, F(zero), A, fst(u)(zero)))
+} {
+    let D = deRham[R, fst(A)](K, algRing(K, A), algBase(K, A))
+    let v = formsHZero(K, A, F, S, u, s, split, edges)
+    compareVertexRow[R, HodgeLevels(K, F), AlgebraForms(K, A)](K, simplicialDeRham(K, F, S), D,
+        pullForm(K, F(zero), A, fst(u)(zero)), pullFormD(K, F(zero), A, fst(u)(zero)),
+        fn p => (fst(fst(v(p))), snd(v(p))))
+}
+
+// Specialize to the standard polynomial resolution and take horizontal
+// cohomology. This computes E₂^{p,0} in all degrees, over any base.
+pub opaque hodgeBottomCohomology[R: Type](K: CommRing(R), A: RAlgebra(K), p: Nat) -> {
+    let F = polynomialLevel(K, A)
+    let B = simplicialDeRham(K, F, freeAlgebraDiagram(K, A))
+    let D = deRham[R, fst(A)](K, algRing(K, A), algBase(K, A))
+    RowCohomology[R, HodgeLevels(K, F), AlgebraForms(K, A)](K, B, D, p)
+} {
+    let F = polynomialLevel(K, A)
+    let S = freeAlgebraDiagram(K, A)
+    let D = deRham[R, fst(A)](K, algRing(K, A), algBase(K, A))
+    let e = hodgeRowComparison(K, A, F, S, standardAugmentation(K, A),
+        bracket(K, A), augmentBracket(K, A), polynomialEdges(K, A))
+    rowCohomology[R, HodgeLevels(K, F), AlgebraForms(K, A)](K, simplicialDeRham(K, F, S), D,
+        fst(e), p)
+}

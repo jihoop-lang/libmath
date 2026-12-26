@@ -1,0 +1,112 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { firstSlot, laterSlot }
+import "../derived/interval.jhp" { advanceCuts, dropFirst }
+import "../derived/simplex.jhp" { SimplexOp, advanceOrdered, dropOrdered, finalOp }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/sets.jhp" { boolSet }
+import "action.jhp" { freeLevels, polynomialAction, polynomialLevel }
+import "algebra.jhp" { AlgMap, RAlgebra, algId, bracket }
+import "augmentation.jhp" { polynomialAugment }
+import "composition.jhp" { identityTower }
+import "evaluation.jhp" { climbToTop, collapseLevels, collapseOrder, collapseTower, towerEvalUnit }
+import "operators.jhp" { levelsAdvance, levelsDrop, levelsOrdered, onLevels }
+import "tower.jhp" {
+    LevelOrder, TowerIndex, climb, climbId, climbNext, nextLevel, outerLevel, tailLevels, tailOrder
+}
+import "towermap.jhp" { TowerMorphism, towerTail }
+import "unique.jhp" { compareTowers, towerOnVariable }
+
+// Compare the tail of a tower map with any other lift of the same
+// levels. Applying the outermost variable then only requires climbing
+// from the image of the first remaining level.
+opaque onBracket[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, r: SimplexOp(suc(n), m), g: TowerIndex(suc(n)) -> TowerIndex(suc(m)),
+    p: LevelOrder(suc(n), suc(m), g), h: TowerMorphism(K, A, B, a, suc(n), suc(m), g, p),
+    e: (i: TowerIndex(suc(n))) -> Path(TowerIndex(suc(m)),
+        onLevels(suc(n), m, fst(r), nextLevel(suc(n), i)), g(i)), x: fst(polynomialLevel(K, A, n))) -> {
+    let i = outerLevel(suc(n))
+    Path(fst(polynomialLevel(K, B, m)), fst(fst(polynomialAction(K, A, B, a, suc(n), m, r)))(
+        bracket(K, polynomialLevel(K, A, n), x)), climbToTop(K, B, suc(m), (g(i), fst(fst(fst(h)(i)))(x))))
+} {
+    let k = suc(n)
+    let l = suc(m)
+    let f = onLevels(k, m, fst(r))
+    let o = levelsOrdered(k, m, r)
+    let t = freeLevels(K, A, B, a, k, m, r)
+    let i = outerLevel(k)
+    let v = outerLevel(suc(k))
+    let w = nextLevel(k, i)
+    let u = towerTail(K, A, B, a, k, l, f, o, t)
+    let z = compareTowers(K, A, B, a, a, k, l, tailLevels(k, l, f), g, tailOrder(k, l, f, o), p,
+        u, h, refl, e, i, x)
+    let b = towerOnVariable(K, A, B, a, k, l, f, o, t, x)
+    let q = boolSet(true, true, o(v, w, refl), refl)
+    let y = fst(fst(fst(t)(w)))(x)
+    path j => hcomp(fst(polynomialLevel(K, B, m)), climb(K, B, l, outerLevel(l), f(w), q(j), y), s => {
+        j = i0 => b(~s)
+        j = i1 => climbToTop(K, B, l, z(s))
+    })
+}
+
+// Insert an unused outermost level in the target.
+def underBracket[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B), n: Nat, m: Nat,
+    g: TowerIndex(n) -> TowerIndex(m), p: LevelOrder(n, m, g), h: TowerMorphism(K, A, B, a, n, m, g, p))
+    -> TowerMorphism(K, A, B, a, n, suc(m), fn i => nextLevel(m, g(i)), p) {
+    (fst(h), (fst(snd(h)), fn x => path t => {
+        let z = snd(snd(h))(x, t);
+        (nextLevel(m, fst(z)), snd(z))
+    }))
+}
+
+pub def dropOp(n: Nat) -> SimplexOp(suc(n), n) { (dropFirst(n), dropOrdered(n)) }
+pub def advanceOp(n: Nat, m: Nat, r: SimplexOp(n, m)) -> SimplexOp(suc(n), suc(m)) {
+    (advanceCuts(n, m, fst(r)), advanceOrdered(n, m, fst(r), snd(r)))
+}
+
+// d₀[x] = x in all degrees.
+pub opaque dropBracket[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(polynomialLevel(K, A, n)))
+    -> Path(fst(polynomialLevel(K, A, n)), fst(fst(polynomialAction(K, A, A, algId(K, A), suc(n), n, dropOp(n))))(
+        bracket(K, polynomialLevel(K, A, n), x)), x) {
+    let l = suc(n)
+    let t = onBracket(K, A, A, algId(K, A), n, n, dropOp(n), fn i => i, fn i => fn j => fn q => q,
+        identityTower(K, A, l), levelsDrop(n), x)
+    concat(t, x, climbId(K, A, l, outerLevel(l), refl, x))
+}
+
+// Prepending a fixed vertex shifts the action under one bracket.
+pub opaque advanceBracket[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), a: AlgMap(K, A, B),
+    n: Nat, m: Nat, r: SimplexOp(n, m), x: fst(polynomialLevel(K, A, n))) -> {
+    let f = polynomialAction(K, A, B, a, n, m, r)
+    let g = polynomialAction(K, A, B, a, suc(n), suc(m), advanceOp(n, m, r))
+    Path(fst(polynomialLevel(K, B, suc(m))), fst(fst(g))(bracket(K, polynomialLevel(K, A, n), x)),
+        bracket(K, polynomialLevel(K, B, m), fst(fst(f))(x)))
+} {
+    let g = onLevels(n, m, fst(r))
+    let p = levelsOrdered(n, m, r)
+    let h = freeLevels(K, A, B, a, n, m, r)
+    let l = underBracket(K, A, B, a, suc(n), suc(m), g, p, h)
+    let t = onBracket(K, A, B, a, n, suc(m), advanceOp(n, m, r), fn i => nextLevel(suc(m), g(i)),
+        p, l, levelsAdvance(n, m, fst(r)), x)
+    let y = fst(fst(polynomialAction(K, A, B, a, n, m, r)))(x)
+    concat(t, bracket(K, polynomialLevel(K, B, m), y), climbNext(K, B, suc(m), y))
+}
+
+// The bottom face acts by evaluation before reintroducing the bracket.
+pub opaque finalBracket[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(polynomialLevel(K, A, zero)))
+    -> Path(fst(polynomialLevel(K, A, zero)), fst(fst(polynomialAction(K, A, A, algId(K, A),
+        suc(zero), zero, finalOp(zero))))(bracket(K, polynomialLevel(K, A, zero), x)),
+        bracket(K, A, fst(fst(polynomialAugment(K, A, zero)))(x))) {
+    let n = suc(zero)
+    let a = algId(K, A)
+    let g = collapseLevels(n)
+    let p = collapseOrder(n)
+    let h = underBracket(K, A, A, a, n, zero, g, p, collapseTower(K, A, A, a, n))
+    onBracket(K, A, A, a, zero, zero, finalOp(zero), fn i => nextLevel(zero, g(i)), p, h, fn i =>
+        match i { firstSlot => refl, laterSlot(j) => refl }, x)
+}
+
+pub opaque augmentBracket[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(A))
+    -> Path(fst(A), fst(fst(polynomialAugment(K, A, zero)))(bracket(K, A, x)), x) {
+    towerEvalUnit(K, A, suc(zero), x)
+}

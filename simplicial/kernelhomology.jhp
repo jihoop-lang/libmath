@@ -1,0 +1,57 @@
+import "../algebra/cokernel.jhp" { IsCokernel, cokernelIso }
+import "../algebra/group.jhp" { unit }
+import "../algebra/linearkernel.jhp" { LinearKernel, linearKernelModule }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/moduleiso.jhp" { ModuleIso }
+import "../algebra/preimageexact.jhp" { preimageRightExact, submoduleMap }
+import "../algebra/rightexact.jhp" { cokernelRightExact, rightExactCokernel }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/submodule.jhp" { kernelSubmodule }
+import "../data/nat.jhp" { Nat, suc }
+import "chain.jhp" { ModuleChain, chainD }
+import "homology.jhp" {
+    ChainCycles, ChainHomology, chainCokernel, chainCycleClass, chainCyclesModule,
+    chainHomologyModule, chainProjection, chainToCycles
+}
+
+// First divide all chains by boundaries, then take a kernel.
+// The two tests for being a cycle may differ by a sign.
+pub opaque chainKernelComparison[A: Type, X: Nat -> Type, J: Type](C: CommRing(A),
+    D: ModuleChain(C, X), n: Nat, T: Module(A, J, C),
+    q: LinearMap[A, X(suc(n)), J](C, fst(D)(suc(n)), T), d: LinearMap[A, J, X(n)](C, T, fst(D)(n)),
+    p: IsCokernel[A, X(suc(suc(n))), X(suc(n)), J](C, fst(D)(suc(suc(n))), fst(D)(suc(n)), T, fst(snd(D))(suc(n)), q),
+    to: (x: X(suc(n))) -> Path(X(n), chainD[A, X](C, D, n, x), unit(fst(fst(fst(D)(n))))) ->
+        Path(X(n), fst(fst(d))(fst(fst(q))(x)), unit(fst(fst(fst(D)(n))))),
+    back: (x: X(suc(n))) -> Path(X(n), fst(fst(d))(fst(fst(q))(x)), unit(fst(fst(fst(D)(n))))) ->
+        Path(X(n), chainD[A, X](C, D, n, x), unit(fst(fst(fst(D)(n)))))) -> {
+    let k = suc(n)
+    let H = ChainHomology[A, X](C, D, k)
+    let L = LinearKernel[A, J, X(n)](C, T, fst(D)(n), d)
+    Sigma(e: ModuleIso[A, H, L](C, chainHomologyModule[A, X](C, D, k), linearKernelModule[A, J, X(n)](C, T,
+        fst(D)(n), d)), (z: ChainCycles[A, X](C, D, k)) ->
+            Path(J, fst(fst(fst(fst(e)))(chainCycleClass[A, X](C, D, k, z))), fst(fst(q))(fst(z))))
+} {
+    let k = suc(n)
+    let V = fst(D)
+    let b = fst(snd(D))
+    let a = unit(fst(fst(V(n))))
+    let P = fn (x: X(k)) => Path(X(n), chainD[A, X](C, D, n, x), a)
+    let Q = fn (y: J) => Path(X(n), fst(fst(d))(y), a)
+    let S = kernelSubmodule[A, X(k), X(n)](C, V(k), V(n), b(n))
+    let R = kernelSubmodule[A, J, X(n)](C, T, V(n), d)
+    let g = submoduleMap[A, X(k), J](C, V(k), T, P, S, Q, R, q, to)
+    let f = chainToCycles[A, X](C, D, k)
+    let right = cokernelRightExact[A, X(suc(k)), X(k), J](C, V(suc(k)), V(k), T, b(k), q, p)
+    let exact = preimageRightExact[A, X(suc(k)), X(k), J](C, V(suc(k)), V(k), T, P, S, Q, R, f, q, to, back, right)
+    let Z = ChainCycles[A, X](C, D, k)
+    let H = ChainHomology[A, X](C, D, k)
+    let L = LinearKernel[A, J, X(n)](C, T, V(n), d)
+    let U = chainCyclesModule[A, X](C, D, k)
+    let W = linearKernelModule[A, J, X(n)](C, T, V(n), d)
+    let c = chainCokernel[A, X](C, D, k)
+    let u = rightExactCokernel[A, X(suc(k)), Z, L](C, V(suc(k)), U, W, f, g, exact)
+    let e = cokernelIso[A, X(suc(k)), Z, H, L](C, V(suc(k)), U, chainHomologyModule[A, X](C, D, k), W,
+        f, chainProjection[A, X](C, D, k), g, c, u)
+    let beta = snd(fst(snd(c)(L, W, g, fst(u))));
+    (e, fn x => path i => fst(beta(x, i)))
+}

@@ -1,0 +1,67 @@
+import "../algebra/group.jhp" { groupSet, unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/linearkernel.jhp" { intoLinearKernel, linearKernelInclusion }
+import "../algebra/module.jhp" { LinearMap }
+import "../algebra/ring.jhp" { CommRing }
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/surjection.jhp" { bySurjection }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "maps.jhp" { mapFormsAt }
+import "presentation.jhp" {
+    AlgebraPresentation, PresentationConormal, PresentationMap, presentationConormalModule,
+    presentationProjection
+}
+import "presentationkernel.jhp" {
+    ClosedRelation, PresentationForms, PresentationKernel, closedClass, closedClassOnto,
+    presentationD, presentationFormsModule, presentationKernelExt, presentationKernelModule
+}
+import "presentationmap.jhp" { conormalPush, mapRelation }
+
+// Map the representative first. Its differential is the image of the
+// original differential in the new module of forms.
+pub def mapClosedRelation[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), r: ClosedRelation(K, A, P))
+    -> ClosedRelation(K, A, Q) {
+    let F = mapFormsAt(K, A, fst(P), fst(Q), presentationProjection(K, A, P),
+        presentationProjection(K, A, Q), fst(f), snd(f))
+    let G = fst(fst(presentationFormsModule(K, A, P)))
+    let H = fst(fst(presentationFormsModule(K, A, Q)));
+    (mapRelation(K, A, P, Q, f, fst(r)), concat(path i => fst(fst(F))(snd(r)(i)), unit(H),
+        homUnit[PresentationForms(K, A, P), PresentationForms(K, A, Q)](G, H, fst(F))))
+}
+
+// A map of presentations induces a linear map on the kernels of
+// their conormal differentials. Record the computation on closed relations.
+pub opaque presentationKernelMap[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q)) -> {
+    let H = PresentationKernel(K, A, P)
+    let L = PresentationKernel(K, A, Q)
+    Sigma(g: LinearMap[fst(A), H, L](algRing(K, A), presentationKernelModule(K, A, P),
+        presentationKernelModule(K, A, Q)), (r: ClosedRelation(K, A, P)) ->
+        Path(L, fst(fst(g))(closedClass(K, A, P, r)), closedClass(K, A, Q, mapClosedRelation(K, A, P, Q, f, r))))
+} {
+    let C = algRing(K, A)
+    let H = PresentationKernel(K, A, P)
+    let I = PresentationConormal(K, A, P)
+    let J = PresentationConormal(K, A, Q)
+    let F = PresentationForms(K, A, P)
+    let E = PresentationForms(K, A, Q)
+    let T = presentationKernelModule(K, A, P)
+    let V = presentationConormalModule(K, A, P)
+    let W = presentationConormalModule(K, A, Q)
+    let U = presentationFormsModule(K, A, Q)
+    let g = conormalPush(K, A, P, Q, f)
+    let a = linearKernelInclusion[fst(A), I, F](C, V, presentationFormsModule(K, A, P), presentationD(K, A, P))
+    let h = composeLinear[fst(A), H, I, J](C, T, V, W, a, fst(g))
+    let d = presentationD(K, A, Q)
+    let y = fn (x: H) => fst(fst(d))(fst(fst(h))(x))
+    let z = unit(fst(fst(U)))
+    let k = mapClosedRelation(K, A, P, Q, f)
+    let p = bySurjection[ClosedRelation(K, A, P), H](closedClass(K, A, P), closedClassOnto(K, A, P),
+        fn x => Path(E, y(x), z), fn x => groupSet(fst(fst(U)), y(x), z),
+        fn r => concat(path i => fst(fst(d))(snd(g)(fst(r), i)), z, snd(closedClass(K, A, Q, k(r)))))
+    let b = intoLinearKernel[fst(A), H, J, E](C, T, W, U, h, d, p);
+    (b, fn r => presentationKernelExt(K, A, Q, fst(fst(b))(closedClass(K, A, P, r)),
+        closedClass(K, A, Q, k(r)), snd(g)(fst(r))))
+}

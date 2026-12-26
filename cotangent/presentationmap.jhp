@@ -1,0 +1,69 @@
+import "../algebra/group.jhp" { mul }
+import "../algebra/kernelideal.jhp" { kernelElementExt }
+import "../algebra/kernellift.jhp" { kernelConormalLift }
+import "../algebra/module.jhp" { LinearMap, scalar }
+import "../algebra/ring.jhp" { CommRing, ringZero }
+import "../algebra/ringhom.jhp" { mapAdd, mapMul }
+import "../algebra/semilinear.jhp" { LinearOver }
+import "../foundations/cubical.jhp" { concat }
+import "../resolution/algebra.jhp" { RAlgebra, algRing }
+import "presentation.jhp" {
+    AlgebraPresentation, PresentationConormal, PresentationIdeal, PresentationMap, presentationClass,
+    presentationClassMap, presentationConormalModule, presentationIdealModule, presentationProjection
+}
+
+pub def mapRelation[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q), x: PresentationIdeal(K, A, P))
+    -> PresentationIdeal(K, A, Q) {
+    (fst(fst(fst(f)))(fst(x)), concat(snd(f)(fst(x)), ringZero(fst(algRing(K, A))), snd(x)))
+}
+
+// Pull the class map for Q back along the map on ideals. Its scalar
+// law uses commutativity of the triangle P → Q → A.
+def mapRelationClass[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q)) ->
+    LinearOver[fst(fst(P)), fst(A), PresentationIdeal(K, A, P), PresentationConormal(K, A, Q)](
+        algRing(K, fst(P)), algRing(K, A), fst(presentationProjection(K, A, P)),
+        presentationIdealModule(K, A, P), presentationConormalModule(K, A, Q)) {
+    let B = algRing(K, fst(P))
+    let D = algRing(K, fst(Q))
+    let C = algRing(K, A)
+    let g = fst(fst(f))
+    let q = fst(presentationProjection(K, A, Q))
+    let I = PresentationIdeal(K, A, Q)
+    let J = PresentationConormal(K, A, Q)
+    let U = presentationIdealModule(K, A, P)
+    let V = presentationIdealModule(K, A, Q)
+    let W = presentationConormalModule(K, A, Q)
+    let h = mapRelation(K, A, P, Q, f)
+    let b = presentationClass(K, A, Q)
+    let t = presentationClassMap(K, A, Q)
+    let ext = kernelElementExt[fst(fst(Q)), fst(A)](D, C, q);
+    ((fn x => b(h(x)), fn x => fn y => {
+        let p = ext(h(mul(fst(fst(U)), x, y)), mul(fst(fst(V)), h(x), h(y)),
+            mapAdd[fst(fst(P)), fst(fst(Q))](B, D, g, fst(x), fst(y)))
+        concat(path i => b(p(i)), mul(fst(fst(W)), b(h(x)), b(h(y))), snd(fst(t))(h(x), h(y)))
+    }), fn r => fn x => {
+        let p = ext(h(scalar[fst(fst(P)), PresentationIdeal(K, A, P)](B, U, r, x)),
+            scalar[fst(fst(Q)), I](D, V, fst(g)(r), h(x)), mapMul[fst(fst(P)), fst(fst(Q))](B, D, g, r, fst(x)))
+        path i => hcomp(J, snd(t)(fst(g)(r), h(x), i), j => {
+            i = i0 => b(p(~j))
+            i = i1 => scalar[fst(A), J](C, W, snd(f)(r, j), b(h(x)))
+        })
+    })
+}
+
+// Package the linear map with its value on representatives to keep
+// subsequent comparisons independent of the quotient construction.
+pub opaque conormalPush[R: Type](K: CommRing(R), A: RAlgebra(K), P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A), f: PresentationMap(K, A, P, Q)) -> {
+    let U = PresentationConormal(K, A, P)
+    let V = PresentationConormal(K, A, Q)
+    Sigma(g: LinearMap[fst(A), U, V](algRing(K, A), presentationConormalModule(K, A, P),
+        presentationConormalModule(K, A, Q)), (x: PresentationIdeal(K, A, P)) ->
+        Path(V, fst(fst(g))(presentationClass(K, A, P, x)), presentationClass(K, A, Q, mapRelation(K, A, P, Q, f, x))))
+} {
+    (kernelConormalLift[fst(fst(P)), fst(A), PresentationConormal(K, A, Q)](
+        algRing(K, fst(P)), algRing(K, A), fst(presentationProjection(K, A, P)), snd(snd(P)),
+        presentationConormalModule(K, A, Q), mapRelationClass(K, A, P, Q, f)), fn x => refl)
+}

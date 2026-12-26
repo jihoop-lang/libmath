@@ -1,0 +1,52 @@
+import "../algebra/linear.jhp" { composeLinear, idLinear }
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc }
+import "../derived/omission.jhp" { omitOp }
+import "../derived/simplex.jhp" { faceOp, finalOp }
+import "../foundations/cubical.jhp" { concat }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algRing }
+import "../resolution/diagram.jhp" { SimplicialAlgebra }
+import "../resolution/last.jhp" { LastAlgebraLaws, lastOverAugmentation }
+import "../simplicial/filling.jhp" { LastSection }
+import "forms.jhp" { dAt, formsAtExt }
+import "maps.jhp" { mapFormsAt }
+import "simplicial.jhp" { Augmentation, FormLevels, formActionD, simplicialFormsAt }
+
+// An extra degeneracy by augmented algebra maps differentiates to
+// one by A-linear maps. Both face identities can be tested on dx.
+pub opaque formsLastSection[R: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), t: (n: Nat) -> AlgMap(K, F(n), F(suc(n))),
+    e: LastAlgebraLaws(K, F, S, t))
+    -> LastSection[fst(A), FormLevels(K, A, F, fst(u))](algRing(K, A), simplicialFormsAt(K, A, F, S, u)) {
+    let over = lastOverAugmentation(K, A, F, S, u, t, e)
+    let last = fst(e)
+    let early = snd(e)
+    let C = algRing(K, A)
+    let X = FormLevels(K, A, F, fst(u))
+    let M = simplicialFormsAt(K, A, F, S, u)
+    let V = fst(M)
+    let a = fst(snd(M))
+    let d = fn (n: Nat) => dAt(K, A, F(n), fst(u)(n))
+    let action = formActionD(K, A, F, S, u)
+    let h = fn (n: Nat) => mapFormsAt(K, A, F(n), F(suc(n)), fst(u)(n), fst(u)(suc(n)), t(n), over(n));
+    (h, (fn n => {
+        let m = suc(n)
+        let f = composeLinear[fst(A), X(n), X(m), X(n)](C, V(n), V(m), V(n), h(n), a(m, n, finalOp(n)))
+        let e = formsAtExt[R, X(n)](K, A, F(n), fst(u)(n), V(n), f, idLinear[fst(A), X(n)](C, V(n)), fn x =>
+            concat(action(m, n, finalOp(n), fst(fst(t(n)))(x)), d(n, x), path i => d(n, last(n, x, i))))
+        fn z => path i => fst(fst(e(i)))(z)
+    }, fn n => fn i => {
+        let m = suc(n)
+        let k = suc(m)
+        let r = faceOp(m, i)
+        let b = omitOp(n, i)
+        let f = composeLinear[fst(A), X(m), X(k), X(m)](C, V(m), V(k), V(m), h(m), a(k, m, r))
+        let g = composeLinear[fst(A), X(m), X(n), X(m)](C, V(m), V(n), V(m), a(m, n, b), h(n))
+        let e = formsAtExt[R, X(m)](K, A, F(m), fst(u)(m), V(m), f, g, fn x =>
+            path j => hcomp(X(m), d(m, early(n, i, x, j)), l => {
+                j = i0 => action(k, m, r, fst(fst(t(m)))(x), ~l)
+                j = i1 => fst(fst(h(n)))(action(m, n, b, x, ~l))
+            }))
+        fn z => path j => fst(fst(e(j)))(z)
+    }))
+}

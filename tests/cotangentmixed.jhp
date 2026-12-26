@@ -1,0 +1,75 @@
+import "@libmath/algebra/dualextension.jhp" { Dual, dualExtension }
+import "@libmath/algebra/f2.jhp" { f2CommRing, trueNonzero }
+import "@libmath/algebra/field.jhp" { Nonzero }
+import "@libmath/algebra/group.jhp" { unit }
+import "@libmath/algebra/grouphom.jhp" { homUnit }
+import "@libmath/algebra/kernelconormal.jhp" { KernelConormal, kernelConormalModule }
+import "@libmath/algebra/mixedconormal.jhp" { mixedConormal, mixedMonomial, planeResidueModule }
+import "@libmath/algebra/mixeddual.jhp" {
+    FirstOrderPlane, firstOrderPlane, mixedOnto, mixedQuotient, withMixed
+}
+import "@libmath/algebra/moduleiso.jhp" { ModuleIso, composeModuleIso }
+import "@libmath/algebra/ring.jhp" { CommRing, ringOne }
+import "@libmath/cotangent/complex.jhp" { CotangentH, cotangentHModule }
+import "@libmath/cotangent/cycles.jhp" { conormalSymbol }
+import "@libmath/cotangent/quotient.jhp" { quotientHZero }
+import "@libmath/data/nat.jhp" { Nat, suc, zero }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/resolution/algebra.jhp" { RAlgebra }
+import "quotientone.jhp" { quotientHOneComparison }
+
+def one : Nat { suc(zero) }
+def base[A: Type](C: CommRing(A)) -> CommRing(Dual(Dual(A))) { dualExtension(dualExtension(C)) }
+def plane[A: Type](C: CommRing(A)) -> RAlgebra(base(C)) {
+    (FirstOrderPlane(A), (firstOrderPlane(C), mixedQuotient(C)))
+}
+def H[A: Type](C: CommRing(A)) -> Type { CotangentH(base(C), plane(C), one) }
+def symbol[A: Type](C: CommRing(A), b: A) -> H(C) {
+    conormalSymbol(base(C), plane(C), mixedMonomial(C, b))
+}
+
+theorem degreeZero[A: Type](C: CommRing(A)) -> IsContr(CotangentH(base(C), plane(C), zero)) {
+    quotientHZero(base(C), plane(C), mixedOnto(C))
+}
+
+// B = k[x,y]/(x²,y²) → T = k[x,y]/(x,y)² does not split as a ring
+// map when k is nonzero. Use the lift inserting 1 as xy coefficient,
+// so that even the zero of T is lifted to xy.
+opaque coordinates[A: Type](C: CommRing(A)) ->
+    Sigma(e: ModuleIso[FirstOrderPlane(A), H(C), A](firstOrderPlane(C),
+        cotangentHModule(base(C), plane(C), one), planeResidueModule(C)),
+        (b: A) -> Path(A, fst(fst(fst(e)))(symbol(C, b)), b)) {
+    let K = base(C)
+    let B = Dual(Dual(A))
+    let T = FirstOrderPlane(A)
+    let D = firstOrderPlane(C)
+    let p = mixedQuotient(C)
+    let s = mixedOnto(C)
+    let h = fn (u: T) => withMixed[A](u, ringOne(fst(C)))
+    let J = KernelConormal[B, T](K, D, p)
+    let V = cotangentHModule(K, plane(C), one)
+    let W = kernelConormalModule[B, T](K, D, p, s)
+    let a = quotientHOneComparison(K, plane(C), s, h, fn u => refl)
+    let t = mixedConormal(C);
+    (composeModuleIso[T, H(C), J, A](D, V, W, planeResidueModule(C), fst(a), t),
+        fn b => path i => fst(fst(fst(t)))(snd(a)(mixedMonomial(C, b), i)))
+}
+
+theorem survives[A: Type](C: CommRing(A), b: A, nz: Nonzero(fst(C), b)) ->
+    Path(H(C), symbol(C, b), unit(fst(fst(cotangentHModule(base(C), plane(C), one))))) -> Empty {
+    let V = cotangentHModule(base(C), plane(C), one)
+    let t = coordinates(C)
+    let f = fst(fst(fst(t)))
+    fn p => nz(path i => hcomp(A, fst(f)(p(i)), j => {
+        i = i0 => snd(t)(b, j)
+        i = i1 => homUnit[H(C), A](fst(fst(V)), fst(fst(planeResidueModule(C))), f, j)
+    }))
+}
+
+theorem mixedF2 : {
+    let C = f2CommRing
+    Path(H(C), symbol(C, true), unit(fst(fst(cotangentHModule(base(C), plane(C), one))))) -> Empty
+} {
+    survives(f2CommRing, true, trueNonzero)
+}

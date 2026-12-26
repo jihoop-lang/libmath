@@ -1,0 +1,59 @@
+import "../algebra/additivemaps.jhp" { negateHom, sumHom }
+import "../algebra/based.jhp" { differenceAdd }
+import "../algebra/group.jhp" { invMul, mul }
+import "../algebra/grouphom.jhp" { composeHom }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/module.jhp" { Module, scalar, scalarHom }
+import "../algebra/ring.jhp" { CommRing, additive }
+import "../algebra/ringhom.jhp" { RingHom, addHom, mapMul }
+import "../algebra/subgroup.jhp" { difference }
+import "../differential/pointcotangent.jhp" { TangentDerivation }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algBase, algRing }
+import "forms.jhp" { DerivationAt }
+import "relations.jhp" { groundAlgebra }
+
+// Two R-algebra maps Q ⇉ R inducing the same augmentation Q → A.
+// A tangent derivation δ of R over A yields the relative derivation
+// δ ∘ f - δ ∘ g of Q over R, since the constants cancel.
+pub def differenceOfLifts[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), Q: RAlgebra(K),
+    u: AlgMap(K, Q, A), h: RingHom(fst(A), R, algRing(K, A), K),
+    f: AlgMap(K, Q, groundAlgebra(K)), g: AlgMap(K, Q, groundAlgebra(K)),
+    p: (x: fst(Q)) -> Path(fst(A), fst(algBase(K, A))(fst(fst(f))(x)), fst(fst(u))(x)),
+    q: (x: fst(Q)) -> Path(fst(A), fst(algBase(K, A))(fst(fst(g))(x)), fst(fst(u))(x)),
+    W: Module(fst(A), M, algRing(K, A)),
+    delta: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W))
+    -> DerivationAt[R, M](K, A, Q, u, W) {
+    let C = algRing(K, A)
+    let B = algRing(K, Q)
+    let H = additive(fst(B))
+    let G = fst(fst(W))
+    let a = fst(fst(u))
+    let d = fst(fst(delta))
+    let compose = fn (j: AlgMap(K, Q, groundAlgebra(K))) =>
+        composeHom[fst(Q), R, M](H, additive(fst(K)), G, addHom[fst(Q), R](B, K, fst(j)), fst(delta))
+    let r = compose(f)
+    let t = compose(g)
+    let m = mul(G)
+    let s = scalar[fst(A), M](C, W)
+    let rule = fn (j: AlgMap(K, Q, groundAlgebra(K))) =>
+        fn (e: (x: fst(Q)) -> Path(fst(A), fst(algBase(K, A))(fst(fst(j))(x)), a(x))) =>
+        fn (x: fst(Q)) => fn (y: fst(Q)) => {
+            let l = fst(fst(j))
+            path i => hcomp(M, fst(snd(delta))(l(x), l(y), i), k => {
+                i = i0 => d(mapMul[fst(Q), R](B, K, fst(j), x, y, ~k))
+                i = i1 => m(s(e(x, k), d(l(y))), s(e(y, k), d(l(x))))
+            })
+        }
+    let scalarDiff = fn (x: fst(Q)) => fn (y: fst(Q)) =>
+        mapDifference[M, M](G, G, scalarHom[fst(A), M](C, W, a(x)), fst(t)(y), fst(r)(y));
+    (sumHom[fst(Q), M](H, fst(W), negateHom[fst(Q), M](H, fst(W), t), r),
+        (fn x => fn y => path i => hcomp(M, differenceAdd(fst(W),
+            s(a(x), fst(t)(y)), s(a(y), fst(t)(x)), s(a(x), fst(r)(y)), s(a(y), fst(r)(x)), i), k => {
+                i = i0 => difference(G, rule(g, q, x, y, ~k), rule(f, p, x, y, ~k))
+                i = i1 => m(scalarDiff(x, y, ~k), scalarDiff(y, x, ~k))
+            }),
+         fn z => path i => hcomp(M, difference(G, d(snd(g)(z, i)), d(snd(f)(z, i))), k => {
+            i = i0 => difference(G, fst(t)(fst(algBase(K, Q))(z)), fst(r)(fst(algBase(K, Q))(z)))
+            i = i1 => invMul(G, d(z), k)
+         })))
+}

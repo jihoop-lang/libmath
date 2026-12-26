@@ -36,6 +36,30 @@ jbuild test
 국소 기저, 좌표 복원과 모든 꼬임의 공식을 함께 불러옵니다. 이 검사에는
 `--cubical-total 64000000`과 같은 30초 시간 제한을 적용합니다.
 
+[여접 복합체](cotangent.md)에서는 정규화 사슬, 0차 호몰로지와 다항식 대수를
+각각 검사합니다. [분할 전사의 비교 정리](../../tests/cotangentone.jhp)와
+[이원수 계산](../../tests/cotangentdual.jhp)에는 각각
+`--cubical-total 32000000`을 사용합니다. 두 검사는
+`jbuild test imports/cotangentone imports/cotangentdual`로 실행하세요.
+
+[유도 호지 스펙트럼 열](hodge.md)에서는 다항식 분해에 미분형식을 적용합니다.
+[아핀 직선](../../tests/hodgeline.jhp)에서 완전형식과 완전하지 않은 형식을 구별하고,
+[분할 전사](../../tests/hodgesecond.jhp)에서 $\mathbf F_2$ 위의 0이 아닌
+여법선류를 확인합니다. 세 번째 페이지를 계산할 때에는 호몰로지의 몫을
+세 번 취합니다. [테스트 계획](../../tests/imports.jtest)에서 큰 통합 증명마다
+검사 한도를 따로 정했습니다.
+
+| 검사 | 선언당 작업량 | 전체 작업량 | 시간 제한 |
+| --- | ---: | ---: | ---: |
+| `imports/hodgeline` | 16,000,000 | 150,000,000 | 90초 |
+| `imports/hodgesecond` | 40,000,000 | 280,000,000 | 120초 |
+| `imports/hodgetransgression` | 235,000,000 | 510,000,000 | 240초 |
+| `imports/hodgecollapse` | 180,000,000 | 380,000,000 | 180초 |
+
+라이브러리의 개별 모듈은 기본 한도로 검사합니다. 두 번째 미분이 0이 아닌 예제와
+분할 전사의 계산을 비교하려면 `jbuild test imports/second imports/hodgetransgression`을
+실행하세요.
+
 ## 생성한 증명과 교차 컴파일
 
 jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.16.1

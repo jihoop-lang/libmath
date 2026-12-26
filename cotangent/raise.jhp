@@ -1,0 +1,63 @@
+import "../algebra/group.jhp" { mul }
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../algebra/splitkernel.jhp" { differenceFromZero }
+import "../algebra/subgroup.jhp" { mulDifference }
+import "../differential/point.jhp" { IsAugmentation }
+import "../differential/pointcotangent.jhp" { TangentDerivation }
+import "../differential/polyderivation.jhp" { polyDerivationExt }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" {
+    AlgMap, RAlgebra, algBase, algCompose, algRing, bracket, evaluateFree, extendFreeExt, freeOn
+}
+import "basis.jhp" { liftFormBasis }
+import "difference.jhp" { differenceOfLifts }
+import "forms.jhp" { readAt }
+import "relations.jhp" {
+    CotangentRelations, EdgeAugmentation, EdgeForms, edgeAlgebra, edgeFormsModule, evaluateEdge,
+    groundAlgebra, liftVertex, rebracketEdge
+}
+
+// Assign d[x] the value δ(lift(x)) on the free basis in degree one.
+pub def tangentEdges[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    h: RingHom(fst(A), R, algRing(K, A), K), W: Module(fst(A), M, algRing(K, A)),
+    d: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W))
+    -> LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W) {
+    liftFormBasis[R, M](K, A, fst(freeOn(K, A)), u, W, fn x => fst(fst(d))(fst(fst(liftVertex(K, A, h)))(x)))
+}
+
+pub opaque tangentEdgeLaws[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), h: RingHom(fst(A), R, algRing(K, A), K),
+    s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)), W: Module(fst(A), M, algRing(K, A)),
+    d: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W))
+    -> CotangentRelations(K, A, u, h, M, W, tangentEdges[R, M](K, A, u, h, W, d)) {
+    let C = algRing(K, A)
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let R0 = groundAlgebra(K)
+    let G = fst(fst(W))
+    let eps = fst(fst(evaluateFree(K, A)))
+    let delta = fst(fst(d))
+    let t = liftVertex(K, A, h)
+    let l = algCompose(K, Q, P, R0, evaluateEdge(K, A), t)
+    let r = algCompose(K, Q, P, R0, rebracketEdge(K, A), t)
+    let apply = fn (B: RAlgebra(K)) => fn (a: AlgMap(K, B, R0)) =>
+        algCompose(K, B, R0, A, a, (algBase(K, A), fn z => refl))
+    let eval = extendFreeExt(K, A, A, apply(P, t), evaluateFree(K, A), s)
+    let p = extendFreeExt(K, P, A, apply(Q, l), u, fn x => concat(path i => fst(fst(eval(i)))(x),
+        fst(fst(u))(bracket(K, P, x)), sym(aug(x))))
+    let q = extendFreeExt(K, P, A, apply(Q, r), u, fn x => concat(s(eps(x)),
+        fst(fst(u))(bracket(K, P, x)), sym(aug(x))))
+    let e = differenceOfLifts[R, M](K, A, Q, u, h, l, r, fn w => path i => fst(fst(p(i)))(w),
+        fn w => path i => fst(fst(q(i)))(w), W, d)
+    let D = readAt[R, M](K, A, Q, u, W, tangentEdges[R, M](K, A, u, h, W, d))
+    let V = restrictScalars[fst(Q), fst(A), M](algRing(K, Q), C, fst(u), W)
+    let k = polyDerivationExt[R, M](K, fst(P), V, e, D, fn x =>
+        differenceFromZero(G, delta(fst(h)(eps(x))), delta(fst(fst(t))(x)), snd(snd(d))(eps(x))));
+    (fn w => {
+        let x = delta(fst(fst(r))(w))
+        let y = delta(fst(fst(l))(w))
+        concat(sym(mulDifference(G, x, y)), mul(G, x, fst(fst(D))(w)), path i => mul(G, x, fst(fst(k(i)))(w)))
+    }, snd(snd(d)))
+}

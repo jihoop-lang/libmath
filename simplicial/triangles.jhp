@@ -1,0 +1,238 @@
+import "../algebra/group.jhp" { cancelRight, mul, mulUnit, unit, unitMul }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/groupkernel.jhp" { intoKernel }
+import "../algebra/linear.jhp" { composeLinear }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/linearsum.jhp" { sumLinear }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/subgroup.jhp" { difference, mulDifference }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../derived/simplex.jhp" {
+    SimplexOp, degenerateOp, degeneracyOp, faceOp, finalOp, simplexCompose, simplexExt, simplexId
+}
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+import "loops.jhp" { KillsDegeneracy }
+import "module.jhp" { SimplicialModule, moduleAct }
+import "normalized.jhp" { NormalTerms }
+import "vertices.jhp" { initialFaceOp, moduleEdgeRetract }
+
+def one : Nat { suc(zero) }
+def two : Nat { suc(one) }
+def left : Slot(two) { firstSlot(Slot(one)) }
+def right : Slot(two) { laterSlot(Slot(one), firstSlot(Empty)) }
+
+pub def triangleFirst : SimplexOp(suc(suc(zero)), suc(zero)) { faceOp(one, left) }
+pub def triangleMiddle : SimplexOp(suc(suc(zero)), suc(zero)) { faceOp(one, right) }
+
+pub def repeatEdgeStart : SimplexOp(one, two) { degeneracyOp(one, left) }
+pub def repeatEdgeEnd : SimplexOp(one, two) { degeneracyOp(one, right) }
+
+opaque repeatRetract[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    s: SimplexOp(one, two), t: SimplexOp(two, one),
+    p: Path(SimplexOp(one, one), simplexCompose(one, two, one, s, t), simplexId(one)), e: X(one)) -> {
+    let d = moduleAct[A, X](C, S)
+    Path(X(one), d(two, one, t, d(one, two, s, e)), e)
+} {
+    let h = snd(snd(S))
+    path i => hcomp(X(one), moduleAct[A, X](C, S, one, one, p(i), e), j => {
+        i = i0 => snd(h)(one, two, one, s, t, e, ~j)
+        i = i1 => fst(h)(one, e, j)
+    })
+}
+
+opaque repeatOuter[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    s: SimplexOp(one, two), t: SimplexOp(two, one), v: SimplexOp(one, zero),
+    p: Path(SimplexOp(one, one), simplexCompose(one, two, one, s, t),
+        simplexCompose(one, zero, one, v, degenerateOp(one))), e: X(one)) -> {
+    let d = moduleAct[A, X](C, S)
+    Path(X(one), d(two, one, t, d(one, two, s, e)), d(zero, one, degenerateOp(one), d(one, zero, v, e)))
+} {
+    let h = snd(snd(snd(S)))
+    path i => hcomp(X(one), moduleAct[A, X](C, S, one, one, p(i), e), j => {
+        i = i0 => h(one, two, one, s, t, e, ~j)
+        i = i1 => h(one, zero, one, v, degenerateOp(one), e, ~j)
+    })
+}
+
+// Faces of s₀e are (e, e, s₀d₁e). Those of s₁e are (s₀d₀e, e, e).
+pub opaque repeatedEdgeFaces[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), e: X(one)) -> {
+    let d = moduleAct[A, X](C, S)
+    let t = d(two, one)
+    let a = d(one, two, repeatEdgeStart, e)
+    let b = d(one, two, repeatEdgeEnd, e)
+    let s = d(zero, one, degenerateOp(one))
+    Sigma(p: Path(X(one), t(triangleFirst, a), e),
+    Sigma(q: Path(X(one), t(triangleMiddle, a), e),
+    Sigma(r: Path(X(one), t(finalOp(one), a), s(d(one, zero, finalOp(zero), e))),
+    Sigma(u: Path(X(one), t(triangleFirst, b), s(d(one, zero, initialFaceOp, e))),
+    Sigma(v: Path(X(one), t(triangleMiddle, b), e), Path(X(one), t(finalOp(one), b), e))))))
+} {
+    let c = simplexCompose(one, two, one)
+    let a = repeatRetract[A, X](C, S)
+    let b = repeatOuter[A, X](C, S)
+    let h = simplexExt(one, one)
+    let g = fn (v: SimplexOp(one, zero)) => simplexCompose(one, zero, one, v, degenerateOp(one));
+    (a(repeatEdgeStart, triangleFirst, h(c(repeatEdgeStart, triangleFirst), simplexId(one),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e),
+    (a(repeatEdgeStart, triangleMiddle, h(c(repeatEdgeStart, triangleMiddle), simplexId(one),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e),
+    (b(repeatEdgeStart, finalOp(one), finalOp(zero), h(c(repeatEdgeStart, finalOp(one)), g(finalOp(zero)),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e),
+    (b(repeatEdgeEnd, triangleFirst, initialFaceOp, h(c(repeatEdgeEnd, triangleFirst), g(initialFaceOp),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e),
+    (a(repeatEdgeEnd, triangleMiddle, h(c(repeatEdgeEnd, triangleMiddle), simplexId(one),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e),
+     a(repeatEdgeEnd, finalOp(one), h(c(repeatEdgeEnd, finalOp(one)), simplexId(one),
+        fn i => match i { firstSlot => refl, laterSlot(j) => match j {} }), e))))))
+}
+
+opaque commonVertex[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), x: X(two)) -> {
+    let d = moduleAct[A, X](C, S)
+    let a = d(one, zero, initialFaceOp)
+    Path(X(zero), a(d(two, one, triangleMiddle, x)), a(d(two, one, triangleFirst, x)))
+} {
+    let c = fn (r: SimplexOp(two, one)) => simplexCompose(two, one, zero, r, initialFaceOp)
+    let p = simplexExt(two, zero, c(triangleMiddle), c(triangleFirst), fn i => match i {
+        firstSlot => refl
+        laterSlot(j) => match j { firstSlot => refl, laterSlot(k) => match k {} }
+    })
+    let h = snd(snd(snd(S)))(two, one, zero)
+    path i => hcomp(X(zero), moduleAct[A, X](C, S, two, zero, p(i), x), j => {
+        i = i0 => h(triangleMiddle, initialFaceOp, x, ~j)
+        i = i1 => h(triangleFirst, initialFaceOp, x, ~j)
+    })
+}
+
+// Subtract s₀d₀x first. The new middle face has first vertex zero,
+// so subtracting its s₁ leaves the first face zero as well.
+opaque stripTriangles[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), P: X(two) -> Type,
+    add: (x: X(two)) -> (y: X(two)) -> P(x) -> P(y) -> P(mul(fst(fst(fst(S)(two))), x, y)),
+    a: (e: X(one)) -> P(moduleAct[A, X](C, S, one, two, repeatEdgeStart, e)),
+    b: (e: X(one)) -> P(moduleAct[A, X](C, S, one, two, repeatEdgeEnd, e)),
+    c: (z: NormalTerms[A, X](C, S, two)) -> P(fst(z)), x: X(two)) -> P(x) {
+    let V = fst(S)
+    let G = fst(fst(V(two)))
+    let H = fst(fst(V(one)))
+    let K = fst(fst(V(zero)))
+    let d = moduleAct[A, X](C, S)
+    let t = d(two, one)
+    let e = t(triangleFirst, x)
+    let y = d(one, two, repeatEdgeStart, e)
+    let w = difference(G, y, x)
+    let f = fst(snd(S))(two, one)
+    let kernel = intoKernel[X(two), X(one)](G, H)
+    let first = kernel(fst(f(triangleFirst)), y, x, fst(repeatedEdgeFaces[A, X](C, S, e)))
+    let u = t(triangleMiddle, w)
+    let v = d(one, two, repeatEdgeEnd, u)
+    let r = snd(snd(snd(repeatedEdgeFaces[A, X](C, S, u))))
+    let z = difference(G, v, w)
+    let vertex = concat(commonVertex[A, X](C, S, w), unit(K),
+        concat(path i => d(one, zero, initialFaceOp, first(i)), unit(K),
+            homUnit[X(one), X(zero)](H, K, fst(fst(snd(S))(one, zero, initialFaceOp)))))
+    let edge = concat(fst(r), unit(H), concat(path i => d(zero, one, degenerateOp(one), vertex(i)), unit(H),
+        homUnit[X(zero), X(one)](K, H, fst(fst(snd(S))(zero, one, degenerateOp(one))))))
+    let p = kernel(fst(f(triangleFirst)), v, w, concat(edge, t(triangleFirst, w), sym(first)))
+    let q = kernel(fst(f(triangleMiddle)), v, w, fst(snd(r)))
+    let normal = c((z, fn i => match i {
+        firstSlot => p
+        laterSlot(j) => match j { firstSlot => q, laterSlot(k) => match k {} }
+    }))
+    let step = transport(path i => P(mulDifference(G, v, w, i)), add(v, z, b(u), normal))
+    transport(path i => P(mulDifference(G, y, x, i)), add(y, w, a(e), step))
+}
+
+// With this orientation the ordered sum is d₂ + d₀.
+pub def TriangleLaw[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W)) -> Type {
+    let t = moduleAct[A, X](C, S, two, one)
+    let h = fst(fst(f));
+    (x: X(two)) -> Path(M, h(t(triangleMiddle, x)), mul(fst(fst(W)), h(t(finalOp(one), x)), h(t(triangleFirst, x))))
+}
+
+pub opaque triangleDegenerate[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W),
+    law: TriangleLaw[A, X, M](C, S, W, f)) -> KillsDegeneracy[A, X, M](C, S, W, f) {
+    let d = moduleAct[A, X](C, S)
+    let s = d(zero, one, degenerateOp(one))
+    let h = fst(fst(f))
+    let G = fst(fst(W))
+    fn x => {
+        let e = s(x)
+        let r = repeatedEdgeFaces[A, X](C, S, e)
+        let p = concat(fst(snd(snd(r))), e, path i => s(moduleEdgeRetract[A, X](C, S, finalOp(zero), x, i)))
+        let q = path i => hcomp(M, law(d(one, two, repeatEdgeStart, e), ~i), j => {
+            i = i0 => mul(G, h(p(j)), h(fst(r)(j)))
+            i = i1 => h(fst(snd(r))(j))
+        })
+        cancelRight(G, h(e), h(e), unit(G), concat(q, mul(G, unit(G), h(e)), sym(unitMul(G, h(e)))))
+    }
+}
+
+pub def KillsTriangles[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W)) -> Type {
+    (z: NormalTerms[A, X](C, S, two)) ->
+        Path(M, fst(fst(f))(moduleAct[A, X](C, S, two, one, finalOp(one), fst(z))), unit(fst(fst(W))))
+}
+
+pub opaque killTriangles[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W),
+    law: TriangleLaw[A, X, M](C, S, W, f)) -> KillsTriangles[A, X, M](C, S, W, f) {
+    let G = fst(fst(W))
+    let h = fst(fst(f))
+    let z = homUnit[X(one), M](fst(fst(fst(S)(one))), G, fst(f))
+    fn x => {
+        let y = h(moduleAct[A, X](C, S, two, one, finalOp(one), fst(x)))
+        let p = fn (j: Slot(two)) => concat(path i => h(snd(x)(j, i)), unit(G), z)
+        path i => hcomp(M, law(fst(x), ~i), j => {
+            i = i0 => concat(path t => mul(G, y, p(left, t)), y, mulUnit(G, y), j)
+            i = i1 => p(right, j)
+        })
+    }
+}
+
+pub opaque triangleFromNormal[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    W: Module(A, M, C), f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W),
+    deg: KillsDegeneracy[A, X, M](C, S, W, f), kills: KillsTriangles[A, X, M](C, S, W, f))
+    -> TriangleLaw[A, X, M](C, S, W, f) {
+    let V = fst(S)
+    let d = moduleAct[A, X](C, S)
+    let h = fst(fst(f))
+    let G = fst(fst(W))
+    let m = mul(G)
+    let z = homUnit[X(one), M](fst(fst(V(one))), G, fst(f))
+    let a = fn (r: SimplexOp(two, one)) => composeLinear[A, X(two), X(one), M](C, V(two), V(one), W,
+        fst(snd(S))(two, one, r), f)
+    let u = fst(a(triangleMiddle))
+    let v = fst(sumLinear[A, X(two), M](C, V(two), W, a(finalOp(one)), a(triangleFirst)))
+    let P = fn (x: X(two)) => Path(M, fst(u)(x), fst(v)(x))
+    stripTriangles[A, X](C, S, P, fn x => fn y => fn p => fn q =>
+        path i => hcomp(M, m(p(i), q(i)), j => {
+            i = i0 => snd(u)(x, y, ~j)
+            i = i1 => snd(v)(x, y, ~j)
+        }),
+        fn e => {
+            let r = repeatedEdgeFaces[A, X](C, S, e)
+            let p = concat(path i => h(fst(snd(snd(r)))(i)), unit(G), deg(d(one, zero, finalOp(zero), e)))
+            path i => hcomp(M, unitMul(G, h(e), ~i), j => {
+                i = i0 => h(fst(snd(r))(~j))
+                i = i1 => m(p(~j), h(fst(r)(~j)))
+            })
+        },
+        fn e => {
+            let r = snd(snd(snd(repeatedEdgeFaces[A, X](C, S, e))))
+            let p = concat(path i => h(fst(r)(i)), unit(G), deg(d(one, zero, initialFaceOp, e)))
+            path i => hcomp(M, mulUnit(G, h(e), ~i), j => {
+                i = i0 => h(fst(snd(r))(~j))
+                i = i1 => m(h(snd(snd(r))(~j)), p(~j))
+            })
+        },
+        fn x => {
+            let p = fn (j: Slot(two)) => concat(path i => h(snd(x)(j, i)), unit(G), z)
+            path i => hcomp(M, unitMul(G, unit(G), ~i), j => {
+                i = i0 => p(right, ~j)
+                i = i1 => m(kills(x, ~j), p(left, ~j))
+            })
+        })
+}

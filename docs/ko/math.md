@@ -77,6 +77,10 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 | [차트 좌표](../../charts/) | `@libmath/charts.jhp` | [전역 단면과 일치하는 다항식 쌍](bundles.md) |
 | [꼬임](../../twist/) | `@libmath/twist.jhp` | [꼬임의 체흐 코호몰로지와 쌍대성](twists.md) |
 | [유도 대수기하학](../../derived/) | `@libmath/derived/core.jhp` | [유도 아핀, 호모토피와 예제](derived.md) |
+| [다항식 분해](../../resolution/) | `@libmath/resolution/diagonal.jhp` | [단체 다항식 대수](resolution.md) |
+| [단체 가군](../../simplicial/) | `@libmath/simplicial/normalized.jhp` | [정규화 사슬과 호몰로지](cotangent.md) |
+| [여접 복합체](../../cotangent/) | `@libmath/cotangent/complex.jhp` | [미분과 관계식](cotangent.md) |
+| [유도 호지 스펙트럼 열](../../hodge/) | `@libmath/hodge/term.jhp` | [미분과 고차 항](hodge.md) |
 | [위상수학](../../topology/) | `@libmath/topology/winding.jhp` | [원과 토러스](hit.md), [호프 타입족](hit.md#호프-타입족을-따라-정사각형-들어-올리기), [8자 공간](eight.md) |
 | [범주론](../../category/) | `@libmath/category/yoneda.jhp` | [전층](yoneda.md), [모나드](monad.md) |
 

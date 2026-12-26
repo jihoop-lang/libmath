@@ -1,0 +1,45 @@
+import "../algebra/grouphom.jhp" { homInverse, homUnit }
+import "../algebra/module.jhp" { oneScalar, scalar, scalarAssoc, scalarHom }
+import "../algebra/ring.jhp" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../algebra/subgroup.jhp" { Subgroup }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../differential/kahler.jhp" { Kahler, kahlerModule }
+import "../differential/represent.jhp" { formsInd }
+import "eliminate.jhp" { nextInd }
+import "forms.jhp" { Forms, formPair, formsModule, wedgeD }
+
+// A subgroup containing every b da contains every one-form. Strengthen
+// the motive to all multiples so the scalar constructor needs no
+// assumption that the subgroup is a submodule.
+opaque spanOne[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C),
+    P: Kahler[R, A](K, C, h) -> Type, U: Subgroup(Kahler[R, A](K, C, h), fst(fst(kahlerModule[R, A](K, C, h))), P),
+    gen: (a: A) -> (b: A) -> P(wedgeD[R, A](K, C, h, zero, a, b)), x: Kahler[R, A](K, C, h)) -> P(x) {
+    let L = Kahler[R, A](K, C, h)
+    let V = kahlerModule[R, A](K, C, h)
+    let G = fst(fst(V))
+    let s = scalar[A, L](C, V)
+    let f = scalarHom[A, L](C, V)
+    let t = formsInd[R, A](C, fst(h), fn y => (a: A) -> P(s(a, y)),
+        fn y => fn u => fn v => path i => fn a => fst(U)(s(a, y), u(a), v(a), i),
+        gen, fn a => transport(path i => P(homUnit[L, L](G, G, f(a), ~i)), fst(snd(U))),
+        fn y => fn u => fn a => transport(path i => P(homInverse[L, L](G, G, f(a), y, ~i)),
+            snd(snd(snd(U)))(s(a, y), u(a))),
+        fn y => fn z => fn u => fn v => fn a => transport(path i => P(snd(f(a))(y, z, ~i)),
+            fst(snd(snd(U)))(s(a, y), s(a, z), u(a), v(a))),
+        fn b => fn y => fn u => fn a => transport(path i => P(scalarAssoc[A, L](C, V, a, b, y, i)),
+            u(times(fst(C), a, b))), x, ringOne(fst(C)))
+    transport(path i => P(oneScalar[A, L](C, V, x, i)), t)
+}
+
+pub opaque formsSpan[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), p: Nat) -> {
+    let X = Forms[R, A](K, C, h);
+    (P: X(suc(p)) -> Type) -> Subgroup(X(suc(p)), fst(fst(formsModule[R, A](K, C, h, suc(p)))), P) ->
+        ((a: A) -> (x: X(p)) -> P(wedgeD[R, A](K, C, h, p, a, x))) -> (y: X(suc(p))) -> P(y)
+} {
+    match p {
+        zero => spanOne[R, A](K, C, h)
+        suc(n) => fn P => fn U => fn gen => nextInd[R, A](C, fst(h), formPair[R, A](K, C, h, n),
+            P, fst(U), gen, fst(snd(U)), snd(snd(snd(U))), fst(snd(snd(U))))
+    }
+}

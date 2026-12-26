@@ -1,0 +1,71 @@
+import "../algebra/extension.jhp" { extensionLift }
+import "../algebra/module.jhp" { LinearMap, Module, restrictScalars, scalar, scalarZero }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/ringhom.jhp" { RingHom }
+import "../cotangent/forms.jhp" { FormsAt, formsAtModule }
+import "../cotangent/ordinary.jhp" { algFormsModule }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../derived/simplex.jhp" { degenerateOp }
+import "../differential/point.jhp" { IsAugmentation }
+import "../foundations/cubical.jhp" { concat }
+import "../resolution/algebra.jhp" { RAlgebra, algBase, algRing }
+import "../resolution/diagram.jhp" { Augmentation, SimplicialAlgebra }
+import "../resolution/edges.jhp" { SectionEdges }
+import "../simplicial/edgecoefficients.jhp" { edgeCoefficient }
+import "../simplicial/loops.jhp" { KillsSection }
+import "../simplicial/triangles.jhp" { TriangleLaw }
+import "columns.jhp" { HodgeLevels, simplicialForms }
+import "edgesection.jhp" { FormEdgeSection, oneFormScalar }
+import "pull.jhp" { pullFormScale }
+import "unit.jhp" { formsUnit }
+
+def one : Nat { suc(zero) }
+
+// For a split quotient R → A, let A act on the target through h.
+// Every normalized edge cocycle then factors through A ⊗_{F₁} Ω¹.
+// In particular this applies to the actual class map on loops.
+pub opaque extendEdgeCocycle[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F), u: Augmentation(K, A, F, S), s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s), h: RingHom(fst(A), R, algRing(K, A), K),
+    split: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    l: FormEdgeSection(K, F, S), V: Module(R, M, K)) -> {
+    let C = algRing(K, A)
+    let X = HodgeLevels(K, F, one)
+    let T = simplicialForms(K, F, S, one)
+    let Y = FormsAt(K, A, F(one), fst(u)(one))
+    let W = formsAtModule(K, A, F(one), fst(u)(one))
+    let t = fst(fst(formsUnit(K, A, F(one), fst(u)(one))));
+    (q: LinearMap[R, X(one), M](K, fst(T)(one), V)) -> TriangleLaw[R, X, M](K, T, V, q) ->
+        KillsSection[R, X, M](K, T, fst(l), V, q) ->
+        Sigma(k: LinearMap[fst(A), Y, M](C, W, restrictScalars[fst(A), R, M](C, K, h, V)),
+            (x: X(one)) -> Path(M, fst(fst(k))(t(x)), fst(fst(q))(x)))
+} {
+    let C = algRing(K, A)
+    let X = HodgeLevels(K, F, one)
+    let T = simplicialForms(K, F, S, one)
+    let Q = F(one)
+    let D = algRing(K, Q)
+    let v = fst(u)(one)
+    let r = fst(fst(v))
+    let c = fst(algBase(K, Q))
+    let d = fst(fst(fst(S)(zero, one, degenerateOp(one))))
+    let m = oneFormScalar(K, F)
+    let W = restrictScalars[fst(A), R, M](C, K, h, V)
+    fn q => fn law => fn kill => {
+        let b = edgeCoefficient[R, X, M](K, A, F, S, u, s, edges, T, m,
+            fn n => fn k => fn t => pullFormScale(K, F(n), F(k), fst(S)(n, k, t), one),
+            scalarZero[fst(Q), X(one)](D, algFormsModule(K, Q)), fst(l), snd(l), V, q, law, kill)
+        let scale = fn (a: fst(Q)) => fn (x: X(one)) => {
+            let y = fst(h)(r(a))
+            let e = concat(snd(v)(y), r(a), split(r(a)))
+            let z = fn (t: fst(A)) => fst(fst(q))(m(one, d(s(t)), x))
+            let p = path i => hcomp(M, z(e(~i)), j => {
+                i = i0 => b(a, x, ~j)
+                i = i1 => b(c(y), x, ~j)
+            })
+            concat(p, scalar[R, M](K, V, y, fst(fst(q))(x)), snd(q)(y, x))
+        }
+        let k = extensionLift[fst(Q), fst(A), X(one), M](D, C, fst(v), algFormsModule(K, Q), W, (fst(q), scale));
+        (k, fn x => refl)
+    }
+}

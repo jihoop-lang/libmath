@@ -1,0 +1,120 @@
+import "../algebra/group.jhp" { cancelRight, mul, mulUnit, unit, unitMul }
+import "../algebra/groupkernel.jhp" { mapDifference }
+import "../algebra/module.jhp" { LinearMap, Module, scalar, zeroScalar }
+import "../algebra/ring.jhp" { CommRing, additive, plus, ringZero, times, timesZero }
+import "../algebra/ringhom.jhp" { mapAdd, mapMul }
+import "../algebra/splitkernel.jhp" { differenceFromZero }
+import "../algebra/subgroup.jhp" { difference, differenceUnique }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../resolution/algebra.jhp" { AlgMap, RAlgebra, algRing, bracket, evaluateFree, freeOn }
+import "forms.jhp" { dAt, readAt }
+import "polynomialideal.jhp" { RelationIdeal, relationIdealModule, relationOffset }
+import "relationlift.jhp" { relationLift, relationLiftFaces, relationLiftZero, relationSpan, relationSpanFaces }
+import "relations.jhp" {
+    CotangentTriangles, EdgeAugmentation, EdgeForms, edgeAlgebra, edgeFormsModule,
+    edgeSymbol, evaluateEdge, rebracketEdge
+}
+import "trianglelift.jhp" { RelationFunctional }
+
+// A triangle cocycle has the same value on lifts with the same faces.
+// In particular its value on a lift of r ∈ J is well defined.
+pub opaque triangleAtRelation[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    W: Module(fst(A), M, algRing(K, A)),
+    f: LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W),
+    law: CotangentTriangles(K, A, u, M, W, f), r: RelationIdeal(K, A), w: fst(edgeAlgebra(K, A)),
+    a: Path(fst(freeOn(K, A)), fst(fst(evaluateEdge(K, A)))(w), fst(r)),
+    b: Path(fst(freeOn(K, A)), fst(fst(rebracketEdge(K, A)))(w), ringZero(fst(algRing(K, freeOn(K, A)))))) -> {
+    let d = fn (x: fst(edgeAlgebra(K, A))) => fst(fst(f))(dAt(K, A, edgeAlgebra(K, A), u, x))
+    Path(M, d(relationLift(K, A, r)), d(w))
+} {
+    let P = freeOn(K, A)
+    let G = fst(fst(W))
+    let z = ringZero(fst(algRing(K, P)))
+    let t = relationLiftFaces(K, A, r)
+    let j = fn (x: fst(P)) => fst(fst(f))(edgeSymbol(K, A, u, x))
+    let a0 = fst(fst(evaluateEdge(K, A)))
+    let b0 = fst(fst(rebracketEdge(K, A)))
+    let d = fn (x: fst(edgeAlgebra(K, A))) => fst(fst(f))(dAt(K, A, edgeAlgebra(K, A), u, x))
+    let value = fn (x: fst(edgeAlgebra(K, A))) => fn (p: Path(fst(P), a0(x), fst(r))) =>
+        fn (q: Path(fst(P), b0(x), z)) =>
+        concat(differenceUnique(G, j(b0(x)), j(a0(x)), d(x), sym(law(x))), difference(G, j(z), j(fst(r))),
+            path i => difference(G, j(q(i)), j(p(i))))
+    concat(value(relationLift(K, A, r), fst(t), snd(t)), d(w), sym(value(w, a, b)))
+}
+
+// The resulting map on I is P-linear for the action through ε.
+// For additivity use the sum of two lifts. For scalar multiplication
+// use [t] times the lift of r, whose augmentation vanishes.
+pub def restrictTriangle[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), W: Module(fst(A), M, algRing(K, A)),
+    f: LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W),
+    law: CotangentTriangles(K, A, u, M, W, f)) -> RelationFunctional[R, M](K, A, W) {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let B = algRing(K, P)
+    let C = algRing(K, A)
+    let F = algRing(K, Q)
+    let z = ringZero(fst(B))
+    let G = fst(fst(W))
+    let a = fst(evaluateEdge(K, A))
+    let b = fst(rebracketEdge(K, A))
+    let d = readAt[R, M](K, A, Q, u, W, f)
+    let D = fst(fst(d))
+    let s = scalar[fst(A), M](C, W)
+    let l = relationLift(K, A)
+    let L = relationLiftFaces(K, A)
+    let cmp = triangleAtRelation[R, M](K, A, u, W, f, law)
+    let m = plus(fst(B))
+    let r = times(fst(B))
+    let I = RelationIdeal(K, A)
+    let V = relationIdealModule(K, A)
+    let h = scalar[fst(P), I](B, V);
+    ((fn x => D(l(x)), fn x => fn y => {
+        let w = plus(fst(F), l(x), l(y))
+        let p = concat(mapAdd[fst(Q), fst(P)](F, B, a, l(x), l(y)), m(fst(x), fst(y)),
+            path i => m(fst(L(x))(i), fst(L(y))(i)))
+        let q = concat(mapAdd[fst(Q), fst(P)](F, B, b, l(x), l(y)), z,
+            concat(path i => m(snd(L(x))(i), snd(L(y))(i)), z, unitMul(additive(fst(B)), z)))
+        concat(cmp(mul(fst(fst(V)), x, y), w, p, q), mul(G, D(l(x)), D(l(y))), snd(fst(d))(l(x), l(y)))
+    }), fn t => fn x => {
+        let j = bracket(K, P, t)
+        let w = times(fst(F), j, l(x))
+        let p = concat(mapMul[fst(Q), fst(P)](F, B, a, j, l(x)), r(t, fst(x)), path i => r(t, fst(L(x))(i)))
+        let y = fst(b)(j)
+        let q = concat(mapMul[fst(Q), fst(P)](F, B, b, j, l(x)), z,
+            concat(path i => r(y, snd(L(x))(i)), z, timesZero(fst(B), y)))
+        let v = cmp(h(t, x), w, p, q)
+        let e = relationLiftZero(K, A, u, aug, x)
+        let left = path i => s(aug(t, i), D(l(x)))
+        let right = concat(path i => s(e(i), D(j)), unit(G), zeroScalar[fst(A), M](C, W, D(j)))
+        path i => hcomp(M, fst(snd(d))(j, l(x), i), k => {
+            i = i0 => v(~k)
+            i = i1 => concat(path j => mul(G, left(j), right(j)), left(i1), mulUnit(G, left(i1)), k)
+        })
+    })
+}
+
+// Recover the original value on d[x]. The triangle on [x] itself
+// forces λ([εx]) = 0, even though λ(0) need not vanish.
+pub opaque restrictTriangleBeta[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u), W: Module(fst(A), M, algRing(K, A)),
+    f: LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W),
+    law: CotangentTriangles(K, A, u, M, W, f), x: fst(freeOn(K, A))) -> {
+    let v = restrictTriangle[R, M](K, A, u, aug, W, f, law)
+    Path(M, fst(fst(v))(relationOffset(K, A, x)), fst(fst(f))(edgeSymbol(K, A, u, x)))
+} {
+    let P = freeOn(K, A)
+    let Q = edgeAlgebra(K, A)
+    let G = fst(fst(W))
+    let j = bracket(K, P)
+    let a = bracket(K, A, fst(fst(evaluateFree(K, A)))(x))
+    let d = readAt[R, M](K, A, Q, u, W, f)
+    let D = fst(fst(d))
+    let z = cancelRight(G, D(j(x)), D(j(a)), unit(G), concat(sym(law(j(x))),
+        mul(G, unit(G), D(j(x))), sym(unitMul(G, D(j(x))))))
+    let t = relationSpanFaces(K, A, a, x, refl)
+    let e = triangleAtRelation[R, M](K, A, u, W, f, law, relationOffset(K, A, x),
+        relationSpan(K, A, a, x), fst(t), snd(t))
+    let b = mapDifference[fst(Q), M](additive(fst(algRing(K, Q))), G, fst(d), j(a), j(x))
+    concat(e, D(j(x)), concat(b, D(j(x)), differenceFromZero(G, D(j(a)), D(j(x)), z)))
+}

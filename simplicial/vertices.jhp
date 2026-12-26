@@ -1,0 +1,70 @@
+import "../algebra/cokernel.jhp" { ZeroComposite }
+import "../algebra/group.jhp" { unit }
+import "../algebra/grouphom.jhp" { homUnit }
+import "../algebra/groupkernel.jhp" { fromKernel, intoKernel, mapDifference }
+import "../algebra/module.jhp" { LinearMap, Module }
+import "../algebra/ring.jhp" { CommRing }
+import "../algebra/subgroup.jhp" { difference }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { firstSlot, laterSlot }
+pub import "../derived/simplex.jhp" { initialFaceOp }
+import "../derived/simplex.jhp" { degenerateOp, finalOp }
+import "../foundations/cubical.jhp" { concat, sym }
+import "../foundations/empty.jhp" { Empty }
+pub import "coequalizer.jhp" { EqualizesModuleFaces }
+import "module.jhp" { SimplicialModule, moduleAct }
+pub import "module.jhp" { moduleEdgeRetract }
+import "normalized.jhp" { NormalTerms, normalBoundary, normalModule }
+
+// e - s₀d₀e has first face zero, and last face d₁e - d₀e.
+pub def normalEdge[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), e: X(suc(zero)))
+    -> NormalTerms[A, X](C, S, suc(zero)) {
+    let n = suc(zero)
+    let d = moduleAct[A, X](C, S)
+    let x = d(n, zero, initialFaceOp, e)
+    let t = d(zero, n, degenerateOp(n), x)
+    let G = fst(fst(fst(S)(n)))
+    let H = fst(fst(fst(S)(zero)));
+    (difference(G, t, e), fn i => match i {
+        firstSlot => intoKernel[X(n), X(zero)](G, H, fst(fst(snd(S))(n, zero, initialFaceOp)), t, e,
+            moduleEdgeRetract[A, X](C, S, initialFaceOp, x))
+        laterSlot(j) => match j {}
+    })
+}
+
+pub opaque normalEdgeBoundary[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X),
+    e: X(suc(zero))) -> {
+    let d = moduleAct[A, X](C, S, suc(zero), zero)
+    Path(X(zero), fst(fst(normalBoundary[A, X](C, S, zero)))(normalEdge[A, X](C, S, e)),
+        difference(fst(fst(fst(S)(zero))), d(initialFaceOp, e), d(finalOp(zero), e)))
+} {
+    let n = suc(zero)
+    let d = moduleAct[A, X](C, S)
+    let x = d(n, zero, initialFaceOp, e)
+    let y = d(n, zero, finalOp(zero), e)
+    let t = d(zero, n, degenerateOp(n), x)
+    let G = fst(fst(fst(S)(n)))
+    let H = fst(fst(fst(S)(zero)))
+    concat(mapDifference[X(n), X(zero)](G, H, fst(fst(snd(S))(n, zero, finalOp(zero))), t, e),
+        difference(H, x, y), path i => difference(H, moduleEdgeRetract[A, X](C, S, finalOp(zero), x, i), y))
+}
+
+pub opaque equalizeFaces[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    V: Module(A, M, C), f: LinearMap[A, X(zero), M](C, fst(S)(zero), V),
+    kills: ZeroComposite[A, NormalTerms[A, X](C, S, suc(zero)), X(zero), M](C,
+        normalModule[A, X](C, S, suc(zero)), fst(S)(zero), V, normalBoundary[A, X](C, S, zero), f))
+    -> EqualizesModuleFaces[A, X, M](C, S, V, f) {
+    let d = moduleAct[A, X](C, S, suc(zero), zero)
+    let H = fst(fst(V))
+    fn e => fromKernel[X(zero), M](fst(fst(fst(S)(zero))), H, fst(f), d(initialFaceOp, e), d(finalOp(zero), e),
+        concat(path i => fst(fst(f))(normalEdgeBoundary[A, X](C, S, e, ~i)), unit(H), kills(normalEdge[A, X](C, S, e))))
+}
+
+pub opaque killEdges[A: Type, X: Nat -> Type, M: Type](C: CommRing(A), S: SimplicialModule(C, X),
+    V: Module(A, M, C), f: LinearMap[A, X(zero), M](C, fst(S)(zero), V), eq: EqualizesModuleFaces[A, X, M](C, S, V, f))
+    -> ZeroComposite[A, NormalTerms[A, X](C, S, suc(zero)), X(zero), M](C,
+        normalModule[A, X](C, S, suc(zero)), fst(S)(zero), V, normalBoundary[A, X](C, S, zero), f) {
+    let H = fst(fst(V))
+    fn z => concat(sym(eq(fst(z))), unit(H), concat(path i => fst(fst(f))(snd(z)(firstSlot(Empty), i)), unit(H),
+        homUnit[X(zero), M](fst(fst(fst(S)(zero))), H, fst(f))))
+}

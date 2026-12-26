@@ -1,0 +1,56 @@
+import "@libmath/algebra/dual.jhp" { DualF2, dualRing, epsilon }
+import "@libmath/algebra/dualextension.jhp" { Dual, dualExtension, dualProjection, dualScalar }
+import "@libmath/algebra/f2.jhp" { f2CommRing, trueNonzero }
+import "@libmath/algebra/module.jhp" { regularModule }
+import "@libmath/algebra/moduleiso.jhp" { ModuleIso }
+import "@libmath/algebra/ring.jhp" { CommRing }
+import "@libmath/cotangent/complex.jhp" { CotangentH, cotangentHModule }
+import "@libmath/cotangent/quotient.jhp" { quotientHZero }
+import "@libmath/cotangent/zero.jhp" { cotangentHZero, cotangentHZeroD, cotangentSymbol }
+import "@libmath/data/nat.jhp" { zero }
+import "@libmath/differential/dualforms.jhp" { dualDifferential }
+import "@libmath/differential/kahler.jhp" { Kahler, kahlerLift, kahlerModule }
+import "@libmath/foundations/contractible.jhp" { IsContr }
+import "@libmath/foundations/empty.jhp" { Empty }
+import "@libmath/foundations/surjection.jhp" { sectionOnto }
+import "@libmath/resolution/algebra.jhp" { RAlgebra, algBase, algRing }
+
+// The codomain is the original Kähler module, including its A-action.
+def ordinary[R: Type](K: CommRing(R), A: RAlgebra(K)) -> {
+    let C = algRing(K, A)
+    let u = algBase(K, A)
+    ModuleIso[fst(A), CotangentH(K, A, zero), Kahler[R, fst(A)](K, C, u)](
+        C, cotangentHModule(K, A, zero), kahlerModule[R, fst(A)](K, C, u))
+} { cotangentHZero(K, A) }
+
+// Over F₂ the classes of d[ε] and d[0] are distinct, detected by
+// the ε-coefficient derivation with values in the regular module.
+def B : RAlgebra(f2CommRing) { (DualF2, (dualRing, dualScalar(f2CommRing))) }
+def H : Type { CotangentH(f2CommRing, B, zero) }
+def symbol : DualF2 -> H { cotangentSymbol(f2CommRing, B) }
+def slope : Kahler[Bool, DualF2](f2CommRing, dualRing, dualScalar(f2CommRing)) -> Bool {
+    let g = kahlerLift[Bool, DualF2, DualF2](f2CommRing, dualRing, dualScalar(f2CommRing),
+        regularModule(dualRing), dualDifferential(f2CommRing, refl))
+    fn z => fst(fst(fst(g))(z))
+}
+def read(z: H) -> Bool { slope(fst(fst(fst(cotangentHZero(f2CommRing, B))))(z)) }
+
+theorem coefficient(x: DualF2) -> Path(Bool, read(symbol(x)), snd(x)) {
+    path i => slope(cotangentHZeroD(f2CommRing, B, x, i))
+}
+
+theorem distinct : Path(H, symbol(epsilon), symbol((false, false))) -> Empty {
+    fn p => trueNonzero(path i => hcomp(Bool, read(p(i)), j => {
+        i = i0 => coefficient(epsilon, j)
+        i = i1 => coefficient((false, false), j)
+    }))
+}
+
+// Reverse the arrow. The augmentation has vanishing H₀ over every k.
+theorem originHZero[A: Type](C: CommRing(A)) -> {
+    let B: RAlgebra(dualExtension(C)) = (A, (C, dualProjection(C)))
+    IsContr(CotangentH(dualExtension(C), B, zero))
+} {
+    quotientHZero(dualExtension(C), (A, (C, dualProjection(C))),
+        sectionOnto[Dual(A), A](fst(dualProjection(C)), fst(dualScalar(C)), fn a => refl))
+}

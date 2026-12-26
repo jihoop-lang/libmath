@@ -1,0 +1,82 @@
+import "../algebra/ring.jhp" { CommRing }
+import "../data/nat.jhp" { Nat, suc, zero }
+import "../data/slots.jhp" { Slot, firstSlot, laterSlot }
+import "../derived/simplex.jhp" { SimplexOp, faceOp, simplexExt }
+import "../foundations/cubical.jhp" { concat }
+import "action.jhp" { polynomialLevel }
+import "algebra.jhp" { RAlgebra, algCompose, algId, bracket, extendFreeExt }
+pub import "bracketfaces.jhp" { augmentedFace }
+import "bracketfaces.jhp" { firstAugmented, laterAugmented }
+import "brackets.jhp" { advanceBracket, advanceOp, dropBracket, dropOp }
+import "diagonal.jhp" { freeAlgebraDiagram }
+import "last.jhp" { LastAlgebraLaws }
+import "section.jhp" { FreeSection, extraLast, extraLastRetract, iterateSection }
+import "tower.jhp" { iterateFree }
+
+// dᵢ s_extra = s_extra dᵢ for every early face. The last early
+// index on the left corresponds to the final face on the right.
+pub opaque extraLastFace[R: Type](K: CommRing(R), A: RAlgebra(K), s: FreeSection(K, A), n: Nat) -> {
+    let P = polynomialLevel(K, A)
+    let f = fst(freeAlgebraDiagram(K, A))(suc(n), n)
+    let u = fst(fst(extraLast(K, A, s, n)))
+    let v = fst(fst(iterateSection(K, A, s, n)));
+    (i: Slot(suc(n))) -> (x: fst(P(n))) ->
+        Path(fst(P(n)), fst(fst(f(faceOp(n, i))))(u(x)), v(fst(fst(augmentedFace(K, A, n, i)))(x)))
+} {
+    let P = polynomialLevel(K, A)
+    let F = iterateFree(K, A)
+    let S = fst(freeAlgebraDiagram(K, A))
+    let d = augmentedFace(K, A)
+    let m = iterateSection(K, A, s)
+    let u = extraLast(K, A, s)
+    let f = fn (k: Nat) => fn (i: Slot(suc(k))) =>
+        algCompose(K, P(k), P(suc(k)), P(k), u(k), S(suc(k), k, faceOp(k, i)))
+    let g = fn (k: Nat) => fn (i: Slot(suc(k))) => algCompose(K, P(k), F(k), P(k), d(k, i), m(k))
+    let first = fn (k: Nat) =>
+        fn (p: Path(SimplexOp(suc(k), k), faceOp(k, firstSlot(Slot(k))), dropOp(k))) => {
+        let i = firstSlot(Slot(k))
+        let a = algCompose(K, P(k), P(suc(k)), P(k), u(k), S(suc(k), k, dropOp(k)))
+        let v = fst(fst(m(k)))
+        let e = extendFreeExt(K, F(k), P(k), a, g(k, i), fn x =>
+            concat(dropBracket(K, A, k, v(x)), fst(fst(g(k, i)))(bracket(K, F(k), x)),
+                path j => v(firstAugmented(K, A, k, x, ~j))))
+        fn (x: fst(P(k))) => concat(path t => fst(fst(S(suc(k), k, p(t))))(fst(fst(u(k)))(x)),
+            fst(fst(g(k, i)))(x), path j => fst(fst(e(j)))(x))
+    }
+    match n {
+        zero => fn i => match i {
+            firstSlot => first(zero, simplexExt(suc(zero), zero, faceOp(zero, firstSlot(Slot(zero))),
+                dropOp(zero), fn t => refl))
+            laterSlot(j) => match j {}
+        }
+        suc(k) with (ih) => fn i => match i {
+            firstSlot => {
+                let a = suc(k)
+                let j = firstSlot(Slot(a))
+                first(a, simplexExt(suc(a), a, faceOp(a, j), dropOp(a), fn t => refl))
+            }
+            laterSlot(j) => {
+                let a = suc(k)
+                let l = laterSlot(Slot(a), j)
+                let r = faceOp(k, j)
+                let p = simplexExt(suc(a), a, faceOp(a, l), advanceOp(a, k, r), fn t => refl)
+                let e = extendFreeExt(K, P(k), P(a), f(a, l), g(a, l), fn x => {
+                    let y = fst(fst(u(k)))(x)
+                    let z = bracket(K, P(a), y)
+                    let t = advanceBracket(K, A, A, algId(K, A), a, k, r, y)
+                    let b = path i => fst(fst(m(a)))(laterAugmented(K, A, k, j, x, i))
+                    path i => hcomp(fst(P(a)), bracket(K, P(k), ih(j, x, i)), q => {
+                        i = i0 => concat(path v => fst(fst(S(suc(a), a, p(v))))(z), t(i1), t, ~q)
+                        i = i1 => b(~q)
+                    })
+                })
+                fn x => path t => fst(fst(e(t)))(x)
+            }
+        }
+    }
+}
+
+pub opaque extraLastLaws[R: Type](K: CommRing(R), A: RAlgebra(K), s: FreeSection(K, A))
+    -> LastAlgebraLaws(K, polynomialLevel(K, A), freeAlgebraDiagram(K, A), extraLast(K, A, s)) {
+    (extraLastRetract(K, A, s), fn n => extraLastFace(K, A, s, suc(n)))
+}
