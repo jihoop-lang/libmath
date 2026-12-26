@@ -1,5 +1,6 @@
 // Browser smoke test against a local preview or the published Pages site.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)('playwright-core')
@@ -109,9 +110,15 @@ try {
 
   const plain = await browser.newPage({javaScriptEnabled: false, viewport: {width: 375, height: 810}})
   await plain.goto(base + 'docs/ko/yoneda/')
-  assert.equal(await plain.locator('.katex math').count(), 9)
+  const chapter = readFileSync(new URL('../docs/ko/yoneda.md', import.meta.url), 'utf8')
+  const formulas = Array.from(chapter.matchAll(/\$\$([\s\S]*?)\$\$|\$([^\n$]+)\$/g),
+    ([, display, inline]) => (display ?? inline).trim())
+  const proofs = Array.from(chapter.matchAll(/^```jihoop check\n([\s\S]*?)^```$/gm), match => match[1])
+  assert(formulas.length > 0 && proofs.length > 0)
+  const annotations = plain.locator('.katex math annotation[encoding="application/x-tex"]')
+  assert.deepEqual((await annotations.allTextContents()).map(text => text.trim()), formulas)
   assert.equal(await plain.locator('textarea').count(), 0)
-  assert.equal(await plain.locator('.folio-block[data-mode=check] code').count(), 5)
+  assert.deepEqual(await plain.locator('.folio-block[data-mode=check] code').allTextContents(), proofs)
   assert(await plain.locator('.folio-menu nav').isVisible())
   assert(await plain.locator('.theme').isHidden())
   for (const chapter of ['math', 'cardinal', 'monad', 'hit', 'nested']) {
