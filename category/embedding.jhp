@@ -1,11 +1,11 @@
 import "../foundations/cubical.jhp" { concat, sym }
 import "../foundations/equivalence.jhp" { BiInv, composeBiInv, composeEquiv }
 import "../foundations/twoofthree.jhp" { cancelSecond }
-import "category.jhp" { Category }
+import "category.jhp" { Category, Hom }
 import "fullyfaithful.jhp" { fullyFaithfulIso, mapIso }
-import "functor.jhp" { FullyFaithful, Functor, mapId }
+import "functor.jhp" { FullyFaithful, Functor, mapArrow, mapId }
 import "isomorphism.jhp" { Iso, catIsoExt, isoIdentity }
-import "univalent.jhp" { IsUnivalent, categoryUnivalence, idToIso, idToIsoRefl }
+import "univalent.jhp" { IsUnivalent, categoryUnivalence, idToIso, idToIsoRefl, isoToPath, isoToPathBeta, isoToPathEta }
 
 // Transport of the identity commutes with every functor. Shrink the
 // object path to its source to reduce the comparison to preservation of
@@ -62,5 +62,43 @@ pub def reflectUnivalence.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a,
         let e = fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y)
         let same = path i => fn(p: P) => mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, y, p, ~i)
         cancelSecond[P, Iso(C, x, y), I](idToIso(C, x, y), fst(e), fn p => h(action(p)), same, snd(e), w)
+    }
+}
+
+// Lift univalence along a faithful functor when the object map
+// reflects equality of paths and every isomorphism lifts the
+// corresponding path in the target.
+pub def univalentByLift.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    V: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D),
+    arrows: (x: A) -> (y: A) -> (f: Hom(C, x, y)) -> (g: Hom(C, x, y)) ->
+        Path(Hom(D, fst(F)(x), fst(F)(y)), mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f),
+            mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, g)) -> Path(Hom(C, x, y), f, g),
+    paths: (x: A) -> (y: A) -> (p: Path(A, x, y)) -> (q: Path(A, x, y)) ->
+        Path(Path(B, fst(F)(x), fst(F)(y)), path i => fst(F)(p(i)), path i => fst(F)(q(i))) -> Path(Path(A, x, y), p, q),
+    lift: (x: A) -> (y: A) -> Iso(C, x, y) -> Path(A, x, y),
+    beta: (x: A) -> (y: A) -> (d: Iso(C, x, y)) ->
+        Path(Path(B, fst(F)(x), fst(F)(y)), path i => fst(F)(lift(x, y, d, i)),
+            isoToPath(D, V, fst(F)(x), fst(F)(y), mapIso.{a, u, b, v}[A, B](C, D, F, x, y, d)))) -> IsUnivalent(C) {
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F)
+    let natural = mapIdToIso.{a, u, b, v}[A, B](C, D, F)
+    fn x => fn y => {
+        let X = fst(F)(x)
+        let Y = fst(F)(y)
+        let f = idToIso(C, x, y)
+        let g = lift(x, y)
+        let left = fn (p: Path(A, x, y)) => {
+            let q = path i => fst(F)(p(i))
+            let h = path i => isoToPath(D, V, X, Y, natural(x, y, p, i))
+            let r = concat(h, q, isoToPathEta(D, V, X, Y, q))
+            paths(x, y, g(f(p)), p, concat(beta(x, y, f(p)), q, r))
+        }
+        let right = fn (d: Iso(C, x, y)) => {
+            let k = m(x, y, d)
+            let h = path i => idToIso(D, X, Y, beta(x, y, d, i))
+            let r = concat(h, k, isoToPathBeta(D, V, X, Y, k))
+            let e = concat(natural(x, y, g(d)), k, r)
+            catIsoExt(C, x, y, f(g(d)), d, arrows(x, y, fst(f(g(d))), fst(d), path i => fst(e(i))))
+        };
+        ((g, left), (g, right))
     }
 }

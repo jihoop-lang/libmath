@@ -1,0 +1,104 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "../foundations/sets.jhp" { IsSet, SetObject, sigmaPathExt, subtypeSet }
+import "category.jhp" { Category, Hom, allSets, catId, compose, homSet }
+import "eilenbergmoore.jhp" {
+    MonadAction, MonadAlgebra, MonadAlgebraLaws, MonadAlgebraMap, PreservesAction, algebraAction, algebraMapExt,
+    eilenbergMoore, eilenbergMooreForget
+}
+import "embedding.jhp" { mapIdToIso, univalentByLift }
+import "fullyfaithful.jhp" { mapIso }
+import "functor.jhp" { joinFunctorLaw }
+import "hompath.jhp" { homPathEquiv }
+import "isomorphism.jhp" { Iso, isoBackward, isoLeft, isoRight }
+import "monad.jhp" { Monad, monadObj }
+import "naturalisomorphism.jhp" { inverseSquare }
+import "univalent.jhp" { IsUnivalent, isoToPath, isoToPathBeta }
+import "univalentsets.jhp" { allSetsUnivalent, setIsoAction }
+
+pub opaque algebraLawsProp.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O, a: Hom(C, monadObj(C, M, x), x)) -> IsProp(MonadAlgebraLaws(C, M, x, a)) {
+    let t = monadObj(C, M)
+    fn p => fn q => path i => (
+        homSet(C, x, x, fst(p)(i0), fst(p)(i1), fst(p), fst(q), i),
+        homSet(C, t(t(x)), x, snd(p)(i0), snd(p)(i1), snd(p), snd(q), i))
+}
+
+pub opaque monadActionSet.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    x: O) -> IsSet(MonadAction(C, M, x)) {
+    let y = monadObj(C, M, x)
+    subtypeSet.{h, h}[Hom(C, y, x)](MonadAlgebraLaws(C, M, x), algebraLawsProp(C, M, x), homSet(C, y, x))
+}
+
+// Inverting both vertical isomorphisms of the action square proves
+// that the inverse map automatically preserves the action.
+pub def monadAlgebraIso.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), d: Iso(C, fst(X), fst(Y)), r: PreservesAction(C, M, X, Y, fst(d)))
+    -> Iso(eilenbergMoore(C, M), X, Y) {
+    let x = fst(X)
+    let y = fst(Y)
+    let t = monadObj(C, M)
+    let a = algebraAction(C, M)
+    let e = mapIso.{o, h, o, h}[O, O](C, C, fst(M), x, y, d)
+    let q = inverseSquare(C, t(x), x, t(y), y, a(X), a(Y), e, d, sym(r))
+    let f: MonadAlgebraMap(C, M, X, Y) = (fst(d), r)
+    let g: MonadAlgebraMap(C, M, Y, X) = (isoBackward(C, x, y, d), sym(q))
+    let E = eilenbergMoore(C, M)
+    let ext = algebraMapExt(C, M);
+    (f, (g, (ext(X, X, compose(E, X, Y, X, f, g), catId(E, X), isoLeft(C, x, y, d)),
+        ext(Y, Y, compose(E, Y, X, Y, g, f), catId(E, Y), isoRight(C, x, y, d)))))
+}
+
+// An object path and a dependent path of actions determine the
+// entire algebra path. The proofs of the two laws extend uniquely.
+pub def monadAlgebraPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), p: Path(O, fst(X), fst(Y)),
+    q: PathP(path i => Hom(C, monadObj(C, M, p(i)), p(i)), algebraAction(C, M, X), algebraAction(C, M, Y)))
+    -> Path(MonadAlgebra(C, M), X, Y) {
+    let laws = propLine(path i => MonadAlgebraLaws(C, M, p(i), q(i)), snd(snd(X)), snd(snd(Y)),
+        algebraLawsProp(C, M, fst(Y), algebraAction(C, M, Y)))
+    path i => (p(i), (q(i), laws(i)))
+}
+
+pub def algebraIsoPath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    U: IsUnivalent(C), X: MonadAlgebra(C, M), Y: MonadAlgebra(C, M), d: Iso(eilenbergMoore(C, M), X, Y))
+    -> Path(MonadAlgebra(C, M), X, Y) {
+    let x = fst(X)
+    let y = fst(Y)
+    let t = monadObj(C, M)
+    let a = algebraAction(C, M, X)
+    let b = algebraAction(C, M, Y)
+    let e = mapIso.{max(o, h), h, o, h}[MonadAlgebra(C, M), O](eilenbergMoore(C, M), C,
+        eilenbergMooreForget(C, M), X, Y, d)
+    let p = isoToPath(C, U, x, y, e)
+    let beta = isoToPathBeta(C, U, x, y, e)
+    let m = mapIso.{o, h, o, h}[O, O](C, C, fst(M), x, y)
+    let q = joinFunctorLaw(sym(mapIdToIso.{o, h, o, h}[O, O](C, C, fst(M), x, y, p)), m(e), path i => m(beta(i)))
+    let square = path i => hcomp(Hom(C, t(x), y), snd(fst(d))(~i), j => {
+        i = i0 => compose(C, t(x), t(y), y, fst(q(~j)), b)
+        i = i1 => compose(C, t(x), x, y, a, fst(beta(~j)))
+    })
+    let h1 = homPathEquiv(C, t(x), x, t(y), y, path i => t(p(i)), p, a, b)
+    monadAlgebraPath(C, M, X, Y, p, fst(snd(snd(h1)))(square))
+}
+
+pub def eilenbergMooreUnivalent.{o, h}[O: Type.{o}](C: Category.{o, h}(O), M: Monad(C),
+    U: IsUnivalent(C)) -> IsUnivalent(eilenbergMoore(C, M)) {
+    let ext = sigmaPathExt.{o, h}[O](MonadAction(C, M), monadActionSet(C, M))
+    univalentByLift.{max(o, h), h, o, h}[MonadAlgebra(C, M), O](eilenbergMoore(C, M), C, U, eilenbergMooreForget(C, M),
+        algebraMapExt(C, M), ext, algebraIsoPath(C, M, U), fn X => fn Y => fn d => refl)
+}
+
+// For any monad on sets, transport of an element along a path of
+// algebras acts by the underlying bijection.
+pub theorem setAlgebraTransport.{u}(M: Monad(allSets.{u}), X: MonadAlgebra(allSets.{u}, M),
+    Y: MonadAlgebra(allSets.{u}, M), d: Iso(eilenbergMoore(allSets.{u}, M), X, Y), x: fst(fst(X))) -> {
+    let S = allSets.{u}
+    let p = algebraIsoPath(S, M, allSetsUnivalent.{u}, X, Y, d)
+    Path(fst(fst(Y)), transport(path i => fst(fst(p(i))), x), fst(fst(d))(x))
+} {
+    let S = allSets.{u}
+    let E = eilenbergMoore(S, M)
+    let e = mapIso.{u+1, u, u+1, u}[MonadAlgebra(S, M), SetObject.{u}](E, S, eilenbergMooreForget(S, M), X, Y, d)
+    setIsoAction.{u}(fst(X), fst(Y), e, x)
+}

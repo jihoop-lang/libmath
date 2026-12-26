@@ -1,0 +1,84 @@
+import "adjunction.jhp" { Adjunction }
+import "adjunctionmonad.jhp" { adjunctionMonad, mapCounitSquare }
+import "category.jhp" { Category, Hom, catId, compose }
+import "eilenbergmoore.jhp" { MonadAlgebra, MonadAlgebraMap, algebraMapExt, eilenbergMoore, eilenbergMooreForget }
+import "freealgebra.jhp" { eilenbergMooreFree }
+import "functor.jhp" { Functor, composeFunctor, mapArrow, mapCompose, mapId }
+import "functorpath.jhp" { functorPath }
+
+// Every right adjoint carries a canonical action of its induced
+// monad. G(epsilon) removes the middle F G, and the right triangle
+// supplies the unit law.
+pub def algebraFromAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G), y: B)
+    -> MonadAlgebra(C, adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)) {
+    let d = fst(snd(s))
+    let z = fst(F)(fst(G)(y))
+    let a = mapArrow.{b, v, a, u}[B, A](D, C, G, z, y, fst(d)(y))
+    let law = mapCounitSquare.{a, u, b, v}[A, B](C, D, F, G, d, z, y, fst(d)(y));
+    (fst(G)(y), (a, (snd(snd(snd(s)))(y), law)))
+}
+
+pub def algebraMapFromAdjunction.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    y: B, z: B, f: Hom(D, y, z)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let k = algebraFromAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
+    MonadAlgebraMap(C, M, k(y), k(z))
+} {
+    (mapArrow.{b, v, a, u}[B, A](D, C, G, y, z, f), mapCounitSquare.{a, u, b, v}[A, B](C, D, F, G, fst(snd(s)), y, z, f))
+}
+
+pub def eilenbergMooreComparison.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G))
+    -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    Functor.{b, v, max(a, u), u}[B, MonadAlgebra(C, M)](D, eilenbergMoore(C, M))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let E = eilenbergMoore(C, M)
+    let k = algebraFromAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
+    let a = algebraMapFromAdjunction.{a, u, b, v}[A, B](C, D, F, G, s)
+    let ext = algebraMapExt(C, M);
+    (k, (a, (fn x => ext(k(x), k(x), a(x, x, catId(D, x)), catId(E, k(x)), mapId.{b, v, a, u}[B, A](D, C, G, x)),
+        fn x => fn y => fn z => fn f => fn g => ext(k(x), k(z), a(x, z, compose(D, x, y, z, f, g)),
+            compose(E, k(x), k(y), k(z), a(x, y, f), a(y, z, g)), mapCompose.{b, v, a, u}[B, A](D, C, G, x, y, z, f, g)))))
+}
+
+// Applying the comparison to F(x) gives the free algebra on x.
+// The arrows also agree on the nose, including their action squares.
+pub theorem comparisonOnFree.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let E = eilenbergMoore(C, M)
+    let K = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, max(a, u), u}[A, B, MonadAlgebra(C, M)](C, D, E, F, K)
+    Path(Functor.{a, u, max(a, u), u}[A, MonadAlgebra(C, M)](C, E), p, eilenbergMooreFree(C, M))
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let E = eilenbergMoore(C, M)
+    let K = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{a, u, b, v, max(a, u), u}[A, B, MonadAlgebra(C, M)](C, D, E, F, K)
+    functorPath.{a, u, max(a, u), u}[A, MonadAlgebra(C, M)](C, E, p, eilenbergMooreFree(C, M),
+        fn x => refl, fn x => fn y => fn f => refl)
+}
+
+pub theorem comparisonForget.{a, u, b, v}[A: Type.{a}, B: Type.{b}](
+    C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C), s: Adjunction.{a, u, b, v}[A, B](C, D, F, G)) -> {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let E = eilenbergMoore(C, M)
+    let K = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{b, v, max(a, u), u, a, u}[B, MonadAlgebra(C, M), A](D, E, C, K, eilenbergMooreForget(C, M))
+    Path(Functor.{b, v, a, u}[B, A](D, C), p, G)
+} {
+    let M = adjunctionMonad.{a, u, b, v}[A, B](C, D, F, G, s)
+    let E = eilenbergMoore(C, M)
+    let K = eilenbergMooreComparison.{a, u, b, v}[A, B](C, D, F, G, s)
+    let p = composeFunctor.{b, v, max(a, u), u, a, u}[B, MonadAlgebra(C, M), A](D, E, C, K, eilenbergMooreForget(C, M))
+    functorPath.{b, v, a, u}[B, A](D, C, p, G, fn x => refl, fn x => fn y => fn f => refl)
+}

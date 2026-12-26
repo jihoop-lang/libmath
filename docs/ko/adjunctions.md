@@ -201,6 +201,64 @@ theorem flipAfterWrite(next: Bool, old: Bool)
 실행해 보세요. 두 경우 모두 뒤집은 직후에는 전등이 꺼집니다. 마지막 행은
 `exchange`를 두 번 실행해서 처음 상태로 되돌립니다.
 
+## 주어진 수반과 대수 범주 비교하기
+
+$F \dashv G$에서 얻은 모나드를 `M`이라 합시다.
+[비교 함자](../../category/algebracomparison.jhp) $K : D \to C^M$는
+`y`를 대수 $(Gy, G(\varepsilon_y))$로 보냅니다. 오른쪽 삼각 항등식으로
+단위 법칙을 얻고 여단위 성분에 대한 자연성으로 곱셈 법칙을 얻습니다.
+`comparisonOnFree`는 $K \circ F$가 자유 대수 함자와 같음을 보입니다.
+대수의 작용을 잊는 망각 함자를 `U`라 하면 `comparisonForget`은
+$U \circ K$가 `G`와 같음을 보입니다.
+
+[상태 모나드](../../category/statealgebra.jhp)에서 $K(Y)$의 기저 집합은
+`W → Y`입니다. 계산은 새 상태와 함수를 돌려줍니다. 대수의 작용은
+새 상태에서 이 함수의 값을 구합니다.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def M : Monad(allSets) { stateMonad(bit) }
+def E : Category.{1, 0}(MonadAlgebra(allSets, M)) { eilenbergMoore(allSets, M) }
+
+theorem univalent : IsUnivalent(E) { eilenbergMooreUnivalent(allSets, M, allSetsUnivalent) }
+
+theorem readAfterFlip : Path(Bool, algebraAction(allSets, M, stateAlgebra(bit, bit),
+    fn w => (!w, fn b => b), false), true) { refl }
+
+theorem full : FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](
+    allSets, E, stateComparison(bit)) {
+    stateComparisonFullyFaithful(bit, false)
+}
+```
+
+`stateComparisonFullyFaithful`에 초기 상태 `w₀`를 주는 이유는 무엇일까요?
+대수 사상 `m : (W → X) → (W → Y)`가 주어지면 `x`를
+`m(fn _ => x, w₀)`로 보내는 함수 `X → Y`를 복원합니다.
+`fn w => (w₀, fn _ => h(w))`에서 작용을 보존한다는 식을 쓰면, 임의의
+`h`에 이 함수를 점별로 적용한 결과가 `m(h)`임을 보일 수 있습니다.
+`W`가 비어 있으면 두 불리언 상수 함수에서 같은 대수 사상을 얻습니다.
+[반례](../../tests/state_comparison.jhp)에서 이 사실을 증명합니다.
+
+### 대수 사이의 경로
+
+`C`가 유니밸런트 범주이면 [대수 범주](../../category/univalentalgebras.jhp)도
+유니밸런트 범주입니다. 동형의 정방향 사상이 작용을 보존하면 역방향
+사상도 작용을 보존합니다. 작용에 관한 가환 사각형에서 두 동형을 뒤집으면
+역방향의 등식을 얻습니다. 가환 사각형은 기저 대상의 경로를 따라 작용 사이의
+종속 경로를 줍니다. 망각 함자의 상에서 사상의 같음과 경로의 같음을 판별할 수
+있으므로 [univalentByLift](../../category/embedding.jhp)로 양방향 합성이
+항등임을 증명합니다. [슬라이스 범주](../../category/univalentslice.jhp)도 같은
+논증을 사용합니다.
+
+`setAlgebraTransport`는 집합 위의 임의의 모나드에 대해 원소의 운반을 계산합니다.
+상태와 결과가 모두 불리언일 때, 결과를 부정하는 동형을 따라 `h`를 운반하면
+`fn w => !h(w)`를 얻습니다. 입력을 부정하면 다른 상태를 읽게 됩니다.
+[실패 예제](../../tests/eilenberg.jtest)에서는 이 함수를 대수 사상으로 쓰는
+시도를 거부합니다.
+
 ## 수반은 어떤 의미에서 유일한가요?
 
 `G`와 `J`가 모두 `F`의 오른쪽 수반이라고 합시다. `G`의 여단위

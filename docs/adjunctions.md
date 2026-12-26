@@ -206,6 +206,63 @@ Run `jihoop run examples/state.jhp` and `jihoop run examples/state.jhp -- on`.
 Both runs finish the flip with the lamp off. The last row runs `exchange`
 twice, which restores the original state in each run.
 
+## Comparing an adjunction with its algebras
+
+For $F \dashv G$, let `M` be the induced monad. The
+[comparison functor](../category/algebracomparison.jhp)
+$K : D \to C^M$ sends `y` to the algebra $(Gy, G(\varepsilon_y))$.
+The right triangle gives its unit law. Naturality at the counit gives
+the multiplication law. `comparisonOnFree` identifies $K \circ F$ with
+the free algebra functor. `comparisonForget` identifies $U \circ K$
+with `G`, where `U` forgets the algebra action.
+
+For the [state monad](../category/statealgebra.jhp), $K(Y)$ has carrier
+`W → Y`. A computation returns a new state and a function. The action
+evaluates the function in that new state.
+
+```jihoop check
+import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def bit : SetObject { (Bool, boolSet) }
+def M : Monad(allSets) { stateMonad(bit) }
+def E : Category.{1, 0}(MonadAlgebra(allSets, M)) { eilenbergMoore(allSets, M) }
+
+theorem univalent : IsUnivalent(E) { eilenbergMooreUnivalent(allSets, M, allSetsUnivalent) }
+
+theorem readAfterFlip : Path(Bool, algebraAction(allSets, M, stateAlgebra(bit, bit),
+    fn w => (!w, fn b => b), false), true) { refl }
+
+theorem full : FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](
+    allSets, E, stateComparison(bit)) {
+    stateComparisonFullyFaithful(bit, false)
+}
+```
+
+Why supply an initial state `w₀` to `stateComparisonFullyFaithful`?
+Given an algebra map `m : (W → X) → (W → Y)`, recover a function
+`X → Y` by sending `x` to `m(fn _ => x, w₀)`. Its action square at
+`fn w => (w₀, fn _ => h(w))` proves that this function acts pointwise
+on every `h`. For empty `W`, the two constant Boolean maps induce equal
+algebra maps, as the [counterexample](../tests/state_comparison.jhp) proves.
+
+### Paths of algebras
+
+If `C` is univalent, so is [its category of algebras](../category/univalentalgebras.jhp).
+An isomorphism preserves the action if its forward arrow does. Inverting
+the action square gives the corresponding equation for its inverse.
+The square supplies the dependent path of actions along the underlying
+object path. [univalentByLift](../category/embedding.jhp) gives both
+round trips, using that the forgetful functor detects equality of
+arrows and equality of paths. [Slice categories](../category/univalentslice.jhp)
+use the same argument.
+
+`setAlgebraTransport` computes transport of elements for any monad on sets.
+For Boolean states and results, changing the result by negation
+transports `h` to `fn w => !h(w)`. Negating the input instead would
+read a different state. The [negative tests](../tests/eilenberg.jtest)
+reject that map as an algebra morphism.
+
 ## How unique is an adjoint?
 
 Suppose `G` and `J` are both right adjoint to `F`. Transpose the counit
