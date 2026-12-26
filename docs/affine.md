@@ -250,6 +250,59 @@ def solutions[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P), X: LocallyR
 }
 ```
 
+### A shear preserving a quadric
+
+Over any commutative ring, take $Q=xz-y^2$ and let $t$ be a fourth
+coordinate. The polynomial shear
+
+$$
+(x,y,z,t)\longmapsto(x+t(2y+tz),\ y+tz,\ z,\ t)
+$$
+
+fixes $Q$. The added terms $2tyz+t^2z^2$ cancel those from expanding
+$(y+tz)^2$. Replacing the parameter by $-t$ in the first two coordinates
+gives the inverse. Both identities work in characteristic two.
+
+[Reflection](algebra.md#proving-identities-by-reflection) checks the
+following substitution by reducing a certificate to reflexivity.
+The conclusion is a path in the polynomial ring itself.
+
+```jihoop check
+import "@libmath/affine/shearcoordinates.jhp" *
+import "@libmath/algebra/polynomialreflection.jhp" { substitutionProof }
+import "@libmath/algebra/ring.jhp" { CommRing }
+
+theorem invariant[R: Type](K: CommRing(R)) -> Path(ShearRing(K),
+    fst(fst(shearAutomorphism(K)))(quadricPolynomial(K)), quadricPolynomial(K)) {
+    substitutionProof(K, ShearCoordinate, shearLabel, shear, quadricForm, quadricForm, refl)
+}
+```
+
+[`polynomialAutomorphism`](../algebra/polynomialreflection.jhp) checks
+the two composites on the variables. Constants are fixed by construction.
+Polynomial induction extends both inverse laws to the whole ring.
+[`shearFixesGlobal`](../affine/shear.jhp) identifies the pullback of
+the global section $Q$ with $Q$.
+
+Applying the same shear twice changes $x$ by $(2t)(2y+2tz)$ and $y$
+by $(2t)z$. [`shearInvolution`](../affine/shearcoordinates.jhp) uses
+these two multiples of the hypothesis $t+t=0$ to prove that the second
+application restores every coordinate. Over $\mathbb F_2$ the hypothesis
+holds for both choices of $t$.
+
+The [closed immersion](../closed/principal.jhp) of $V(Q)$ comes from the
+quotient by $(Q)$. Since the shear fixes the generator, it induces an
+[isomorphism on the quotient](../algebra/principaliso.jhp).
+[`quadricShearSquare`](../closed/shear.jhp) proves that restricting
+the shear and then including $V(Q)$ agrees with including it first
+and applying the ambient shear. This equality of scheme morphisms
+includes their action on sections and stalks.
+
+Run `jihoop run examples/shear.jhp` at the library root to see the
+eight triples over $\mathbb F_2$ at $t=1$. The point $(0,0,1)$ moves
+to $(1,1,1)$. Only its image lies in $D(x)$, which
+[distinguishes the restricted map from the identity](../tests/quadric_shear.jhp).
+
 ## What points forget
 
 Killing all nilpotents gives a homeomorphism of spectra, even

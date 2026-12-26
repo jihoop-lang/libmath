@@ -1,0 +1,89 @@
+import "../data/nat.jhp" { Nat }
+import "../foundations/cubical.jhp" { concat, sym }
+import "polyinduction.jhp" { polyExt }
+import "polynomial.jhp" { Polynomial, polyEval, polyEvalHom, polyRing, polyVar }
+import "polyuniversal.jhp" { polySubstitute }
+import "reflection.jhp" {
+    RingCertificate, RingExpr, rVar, ringEval, ringEvalMap, ringEvalSubstitute, ringProof, substituteRing
+}
+import "ring.jhp" { CommRing }
+import "ringequiv.jhp" { RingEquiv }
+import "ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+
+// Interpret formal syntax in the existing free commutative algebra.
+pub def ringPolynomial[R: Type](K: CommRing(R), X: Type, label: Nat -> X, e: RingExpr)
+    -> Polynomial(R, K, X) {
+    ringEval(polyRing(K, X), fn i => polyVar(R, K, X, label(i)), e)
+}
+
+pub theorem ringPolynomialProof[R: Type](K: CommRing(R), X: Type, label: Nat -> X,
+    e: RingExpr, f: RingExpr, certificate: RingCertificate(e, f)) -> Path(Polynomial(R, K, X),
+    ringPolynomial(K, X, label, e), ringPolynomial(K, X, label, f)) {
+    ringProof(polyRing(K, X), fn i => polyVar(R, K, X, label(i)), e, f, certificate)
+}
+
+// Evaluating the polynomial recovers evaluation of its syntax in any
+// target algebra, with the target assignment indexed by the labels.
+pub opaque evalRingPolynomial[R: Type, A: Type](K: CommRing(R), X: Type, label: Nat -> X,
+    C: CommRing(A), h: RingHom(R, A, K, C), values: X -> A, e: RingExpr)
+    -> Path(A, polyEval[R, A](K, X, C, h, values, ringPolynomial(K, X, label, e)),
+    ringEval(C, fn i => values(label(i)), e)) {
+    ringEvalMap[Polynomial(R, K, X), A](polyRing(K, X), C, polyEvalHom[R, A](K, X, C, h, values),
+        fn i => polyVar(R, K, X, label(i)), e)
+}
+
+pub def reflectedSubstitution[R: Type](K: CommRing(R), X: Type, label: Nat -> X, s: X -> RingExpr)
+    -> RingHom(Polynomial(R, K, X), Polynomial(R, K, X), polyRing(K, X), polyRing(K, X)) {
+    polySubstitute(K, X, X, fn x => ringPolynomial(K, X, label, s(x)))
+}
+
+// A certificate on formal expressions proves equality of genuine
+// polynomials after substitution, including equality on every test ring.
+pub opaque substitutionProof[R: Type](K: CommRing(R), X: Type, label: Nat -> X,
+    s: X -> RingExpr, e: RingExpr, f: RingExpr,
+    certificate: RingCertificate(substituteRing(fn i => s(label(i)), e), f))
+    -> Path(Polynomial(R, K, X), fst(reflectedSubstitution(K, X, label, s))(ringPolynomial(K, X, label, e)),
+    ringPolynomial(K, X, label, f)) {
+    let P = Polynomial(R, K, X)
+    let C = polyRing(K, X)
+    let values = fn(i: Nat) => polyVar(R, K, X, label(i))
+    let expand = fn(i: Nat) => s(label(i))
+    let target = ringPolynomial(K, X, label, f)
+    concat(ringEvalMap[P, P](C, C, reflectedSubstitution(K, X, label, s), values, e), target,
+        concat(sym(ringEvalSubstitute(C, values, expand, e)), target,
+            ringPolynomialProof(K, X, label, substituteRing(expand, e), f, certificate)))
+}
+
+// Labelling the variables must round-trip on the chosen indices. The
+// inverse certificate checks each generator. Constants are fixed by
+// construction and polynomial induction propagates the result to all p.
+pub def VariableCodes(X: Type) -> Type {
+    Sigma(label: Nat -> X, Sigma(index: X -> Nat, (x: X) -> Path(X, label(index(x)), x)))
+}
+
+pub def SubstitutionCancels[X: Type](codes: VariableCodes(X), f: X -> RingExpr, g: X -> RingExpr) -> Type {
+    (x: X) -> RingCertificate(substituteRing(fn i => g(fst(codes)(i)), f(x)), rVar(fst(snd(codes))(x)))
+}
+
+opaque cancelSubstitution[R: Type, X: Type](K: CommRing(R), codes: VariableCodes(X),
+    f: X -> RingExpr, g: X -> RingExpr, cert: SubstitutionCancels(codes, f, g), p: Polynomial(R, K, X))
+    -> Path(Polynomial(R, K, X), fst(reflectedSubstitution(K, X, fst(codes), g))(
+        fst(reflectedSubstitution(K, X, fst(codes), f))(p)), p) {
+    let P = Polynomial(R, K, X)
+    let C = polyRing(K, X)
+    let put = reflectedSubstitution(K, X, fst(codes))
+    let fg = composeRingHom[P, P, P](C, C, C, put(f), put(g))
+    let eq = polyExt[R, P](K, X, C, fg, idRingHom(C), fn r => refl, fn x =>
+        concat(substitutionProof(K, X, fst(codes), g, f(x), rVar(fst(snd(codes))(x)), cert(x)),
+            polyVar(R, K, X, x), path i => polyVar(R, K, X, snd(snd(codes))(x, i))))
+    path i => fst(eq(i))(p)
+}
+
+pub def polynomialAutomorphism[R: Type, X: Type](K: CommRing(R), codes: VariableCodes(X),
+    f: X -> RingExpr, g: X -> RingExpr, left: SubstitutionCancels(codes, f, g), right: SubstitutionCancels(codes, g, f))
+    -> RingEquiv(Polynomial(R, K, X), Polynomial(R, K, X), polyRing(K, X), polyRing(K, X)) {
+    let put = reflectedSubstitution(K, X, fst(codes))
+    let back = fst(put(g));
+    (put(f), ((back, cancelSubstitution[R, X](K, codes, f, g, left)),
+            (back, cancelSubstitution[R, X](K, codes, g, f, right))))
+}

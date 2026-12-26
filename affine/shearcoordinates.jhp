@@ -1,0 +1,117 @@
+import "../algebra/polynomial.jhp" { Polynomial, polyRing }
+import "../algebra/polynomialreflection.jhp" {
+    SubstitutionCancels, VariableCodes, polynomialAutomorphism, ringPolynomial, substitutionProof
+}
+import "../algebra/reflection.jhp" {
+    RingCertificate, RingExpr, rAdd, rMul, rNeg, rScale, rSub, rVar, rZero, ringEval, ringProof,
+    ringProofUsing, substituteRing, valueCons
+}
+import "../algebra/ring.jhp" { CommRing, plus, ringZero }
+import "../algebra/ringequiv.jhp" { RingEquiv }
+import "../data/nat.jhp" { Nat, suc, zero }
+
+// The fourth coordinate is a parameter. Working over the polynomial
+// ring in t gives one transformation valid at every value of t.
+pub hit ShearCoordinate {
+    coordX: ShearCoordinate
+    coordY: ShearCoordinate
+    coordZ: ShearCoordinate
+    coordT: ShearCoordinate
+}
+
+def index(x: ShearCoordinate) -> Nat {
+    match x {
+        coordX => zero
+        coordY => suc(zero)
+        coordZ => suc(suc(zero))
+        coordT => suc(suc(suc(zero)))
+    }
+}
+
+pub def shearLabel: Nat -> ShearCoordinate {
+    valueCons(coordX, valueCons(coordY, valueCons(coordZ, fn _ => coordT)))
+}
+
+pub def shearCodes: VariableCodes(ShearCoordinate) {
+    (shearLabel, (index, fn x => match x { coordX => refl, coordY => refl, coordZ => refl, coordT => refl }))
+}
+
+def x: RingExpr { rVar(index(coordX)) }
+def y: RingExpr { rVar(index(coordY)) }
+def z: RingExpr { rVar(index(coordZ)) }
+def t: RingExpr { rVar(index(coordT)) }
+
+// (x,y,z,t) ↦ (x + 2ay + a²z, y + az, z, t).
+def change(a: RingExpr, k: ShearCoordinate) -> RingExpr {
+    match k {
+        coordX => rAdd(x, rMul(a, rAdd(rAdd(y, y), rMul(a, z))))
+        coordY => rAdd(y, rMul(a, z))
+        coordZ => z
+        coordT => t
+    }
+}
+
+pub def shear: ShearCoordinate -> RingExpr { change(t) }
+pub def undoShear: ShearCoordinate -> RingExpr { change(rNeg(t)) }
+pub def quadricForm: RingExpr { rSub(rMul(x, z), rMul(y, y)) }
+
+pub theorem shearLeft: SubstitutionCancels(shearCodes, shear, undoShear) {
+    fn k => match k { coordX => refl, coordY => refl, coordZ => refl, coordT => refl }
+}
+
+pub theorem shearRight: SubstitutionCancels(shearCodes, undoShear, shear) {
+    fn k => match k { coordX => refl, coordY => refl, coordZ => refl, coordT => refl }
+}
+
+// The two mixed terms cancel the two terms from (y + tz)². This
+// computation works also in characteristic two and in rings with zero divisors.
+pub theorem shearCertificate: RingCertificate(
+    substituteRing(fn k => shear(shearLabel(k)), quadricForm), quadricForm) { refl }
+
+pub def shearValue.{u}[A: Type.{u}](C: CommRing(A), v: ShearCoordinate -> A, k: ShearCoordinate) -> A {
+    ringEval(C, fn i => v(shearLabel(i)), shear(k))
+}
+
+pub def quadricValue.{u}[A: Type.{u}](C: CommRing(A), v: ShearCoordinate -> A) -> A {
+    ringEval(C, fn i => v(shearLabel(i)), quadricForm)
+}
+
+pub theorem shearPreserves.{u}[A: Type.{u}](C: CommRing(A), v: ShearCoordinate -> A)
+    -> Path(A, quadricValue(C, shearValue(C, v)), quadricValue(C, v)) {
+    ringProof(C, fn i => v(shearLabel(i)), substituteRing(fn k => shear(shearLabel(k)), quadricForm),
+        quadricForm, shearCertificate)
+}
+
+// Applying the same shear twice changes x by (2t)(2y + 2tz)
+// and y by (2t)z. Only the parameter needs to satisfy t+t=0.
+pub theorem shearInvolution.{u}[A: Type.{u}](C: CommRing(A), v: ShearCoordinate -> A,
+    p: Path(A, plus(fst(C), v(coordT), v(coordT)), ringZero(fst(C))))
+    -> Path(ShearCoordinate -> A, shearValue(C, shearValue(C, v)), v) {
+    let values = fn(i: Nat) => v(shearLabel(i))
+    let apply = substituteRing(fn i => shear(shearLabel(i)))
+    let twice = rAdd(t, t)
+    let k = rAdd(rAdd(y, y), rMul(twice, z))
+    let law: (j: ShearCoordinate) -> Path(A, shearValue(C, shearValue(C, v), j), v(j)) =
+        fn j => match j {
+        coordX => ringProofUsing(C, values, apply(shear(coordX)), x, rScale(k, twice, rZero), p, refl)
+        coordY => ringProofUsing(C, values, apply(shear(coordY)), y, rScale(z, twice, rZero), p, refl)
+        coordZ => refl
+        coordT => refl
+    }
+    path i => fn j => law(j, i)
+}
+
+pub def ShearRing[R: Type](K: CommRing(R)) -> Type { Polynomial(R, K, ShearCoordinate) }
+pub def shearRing[R: Type](K: CommRing(R)) -> CommRing(ShearRing(K)) { polyRing(K, ShearCoordinate) }
+pub def quadricPolynomial[R: Type](K: CommRing(R)) -> ShearRing(K) {
+    ringPolynomial(K, ShearCoordinate, shearLabel, quadricForm)
+}
+
+pub def shearAutomorphism[R: Type](K: CommRing(R)) -> RingEquiv(ShearRing(K), ShearRing(K), shearRing(K), shearRing(K)) {
+    polynomialAutomorphism[R, ShearCoordinate](K, shearCodes, shear, undoShear, shearLeft, shearRight)
+}
+
+pub opaque fixedQuadric[R: Type](K: CommRing(R)) -> Path(ShearRing(K),
+    fst(fst(shearAutomorphism(K)))(quadricPolynomial(K)), quadricPolynomial(K)) {
+    substitutionProof(K, ShearCoordinate, shearLabel, shear, quadricForm, quadricForm, shearCertificate)
+}

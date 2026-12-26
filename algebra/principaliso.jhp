@@ -1,0 +1,53 @@
+import "../foundations/cubical.jhp" { concat }
+import "../foundations/equivalence.jhp" { inverseLeft }
+import "multiples.jhp" { Multiples, principalIdeal }
+import "principalquotient.jhp" { PrincipalQuotient, liftPrincipal, principalQuotientRing, principalResidue, principalResidueZero }
+import "quotring.jhp" { residueExt }
+import "ring.jhp" { CommRing, ringZero }
+import "ringequiv.jhp" { RingEquiv, reverseRingEquiv }
+import "ringhom.jhp" { RingHom, composeRingHom, idRingHom }
+
+// A map carrying a to b descends to a map A/(a) → B/(b).
+pub def principalMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), a: A, b: B,
+    f: RingHom(A, B, C, D), p: Path(B, fst(f)(a), b))
+    -> RingHom(PrincipalQuotient(C, a), PrincipalQuotient(D, b), principalQuotientRing(C, a), principalQuotientRing(D, b)) {
+    let Q = PrincipalQuotient(D, b)
+    let E = principalQuotientRing(D, b)
+    let q = principalResidue(D, b)
+    let z = concat(path i => fst(q)(p(i)), ringZero(fst(E)), principalResidueZero(D, b))
+    liftPrincipal[A, Q](C, a, E, composeRingHom[A, B, Q](C, D, E, f, q), z)
+}
+
+pub theorem principalMapResidue[A: Type, B: Type](C: CommRing(A), D: CommRing(B), a: A, b: B,
+    f: RingHom(A, B, C, D), p: Path(B, fst(f)(a), b), x: A)
+    -> Path(PrincipalQuotient(D, b), fst(principalMap[A, B](C, D, a, b, f, p))(fst(principalResidue(C, a))(x)),
+    fst(principalResidue(D, b))(fst(f)(x))) { refl }
+
+// Checking a triangle on residues suffices, including when a is a zero divisor.
+opaque quotientTriangle[A: Type, B: Type](C: CommRing(A), D: CommRing(B), a: A, b: B,
+    f: RingHom(A, B, C, D), g: RingHom(B, A, D, C), p: Path(B, fst(f)(a), b), q: Path(A, fst(g)(b), a),
+    law: (x: A) -> Path(A, fst(g)(fst(f)(x)), x), u: PrincipalQuotient(C, a)) ->
+    Path(PrincipalQuotient(C, a), fst(principalMap[B, A](D, C, b, a, g, q))(
+        fst(principalMap[A, B](C, D, a, b, f, p))(u)), u) {
+    let P = PrincipalQuotient(C, a)
+    let Q = PrincipalQuotient(D, b)
+    let E = principalQuotientRing(C, a)
+    let F = principalQuotientRing(D, b)
+    let h = composeRingHom[P, Q, P](E, F, E, principalMap[A, B](C, D, a, b, f, p), principalMap[B, A](D, C, b, a, g, q))
+    let eq = residueExt[A, P](C, E, Multiples(C, a), principalIdeal(C, a), h, idRingHom(E),
+        fn x => path i => fst(principalResidue(C, a))(law(x, i)))
+    path i => fst(eq(i))(u)
+}
+
+pub def principalEquiv[A: Type, B: Type](C: CommRing(A), D: CommRing(B), a: A, b: B,
+    d: RingEquiv(A, B, C, D), p: Path(B, fst(fst(d))(a), b))
+    -> RingEquiv(PrincipalQuotient(C, a), PrincipalQuotient(D, b), principalQuotientRing(C, a), principalQuotientRing(D, b)) {
+    let f = fst(d)
+    let g = fst(reverseRingEquiv[A, B](C, D, d))
+    let left = inverseLeft[A, B](fst(f), snd(d))
+    let q = concat(path i => fst(g)(p(~i)), a, left(a))
+    let back = fst(principalMap[B, A](D, C, b, a, g, q));
+    (principalMap[A, B](C, D, a, b, f, p),
+        ((back, quotientTriangle[A, B](C, D, a, b, f, g, p, q, left)),
+            (back, quotientTriangle[B, A](D, C, b, a, g, f, q, p, snd(snd(snd(d)))))))
+}

@@ -561,6 +561,8 @@ Expansion can grow exponentially in products of sums. Relations that
 hold only in a particular ring need explicit premises, such as
 $x+x=0$ in characteristic two. The [checked examples](../tests/ring_reflection.jhp)
 also cover higher universes, substitutions and ring maps.
+The [quadric example](affine.md#a-shear-preserving-a-quadric) uses these
+certificates to construct a scheme automorphism.
 
 ## Paths of commutative rings
 

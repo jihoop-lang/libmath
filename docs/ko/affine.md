@@ -243,6 +243,59 @@ def solutions[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P), X: LocallyR
 }
 ```
 
+### 이차곡면을 보존하는 전단 변환
+
+임의의 가환환에서 $Q=xz-y^2$로 놓고 $t$를 네 번째 좌표로 둡니다.
+다음 다항식 전단 변환은 $Q$를 보존합니다.
+
+$$
+(x,y,z,t)\longmapsto(x+t(2y+tz),\ y+tz,\ z,\ t)
+$$
+
+새로 생기는 $2tyz+t^2z^2$가 $(y+tz)^2$을
+전개할 때 생기는 항들과 상쇄되기 때문입니다. 앞의 두 좌표에서
+매개변수 $t$를 $-t$로 바꾸면 역변환을 얻습니다. 두 항등식은
+표수가 2일 때도 성립합니다.
+
+[반사 증명](algebra.md#식을-정규화해-항등식-증명하기)으로 다음 대입을
+검사하면 증서가 반사 경로로 계산됩니다. 결론은 다항식환 안의 경로입니다.
+
+```jihoop check
+import "@libmath/affine/shearcoordinates.jhp" *
+import "@libmath/algebra/polynomialreflection.jhp" { substitutionProof }
+import "@libmath/algebra/ring.jhp" { CommRing }
+
+theorem invariant[R: Type](K: CommRing(R)) -> Path(ShearRing(K),
+    fst(fst(shearAutomorphism(K)))(quadricPolynomial(K)), quadricPolynomial(K)) {
+    substitutionProof(K, ShearCoordinate, shearLabel, shear, quadricForm, quadricForm, refl)
+}
+```
+
+[`polynomialAutomorphism`](../../algebra/polynomialreflection.jhp)은
+두 방향의 합성이 각 변수를 고정하는지 검사합니다. 상수는 정의상
+고정되므로 다항식 귀납법으로 환 전체에서 두 역법칙을 얻습니다.
+[`shearFixesGlobal`](../../affine/shear.jhp)은 전역 단면 $Q$를
+당겨와도 같은 단면이 됨을 증명합니다.
+
+같은 전단 변환을 두 번 적용하면 $x$에는 $(2t)(2y+2tz)$가,
+$y$에는 $(2t)z$가 더해집니다.
+[`shearInvolution`](../../affine/shearcoordinates.jhp)은 가정 $t+t=0$의
+양변에 각각 $2y+2tz$와 $z$를 곱해 모든 좌표가 원래대로 돌아옴을
+증명합니다. $\mathbb F_2$에서는 $t$가 어느 값이든 가정이 성립합니다.
+
+$V(Q)$의 [닫힌 몰입](../../closed/principal.jhp)은 $(Q)$로 몫을
+취해 얻습니다. 변환이 생성원을 고정하므로
+[몫환의 동형](../../algebra/principaliso.jhp)이 유도됩니다.
+[`quadricShearSquare`](../../closed/shear.jhp)는 $V(Q)$에 제한한
+변환 뒤에 포함 사상을 합성하는 것과 먼저 포함한 뒤 전체 공간에서
+변환하는 것이 같음을 증명합니다. 두 스킴 사상 사이의 이 경로에는
+단면과 줄기 위의 작용도 포함됩니다.
+
+라이브러리 루트에서 `jihoop run examples/shear.jhp`를 실행하면
+$t=1$일 때 $\mathbb F_2$ 위의 여덟 점을 확인할 수 있습니다.
+$(0,0,1)$은 $(1,1,1)$로 이동합니다. 두 점 중 두 번째 점만 $D(x)$에 들어가므로
+[제한한 사상과 항등 사상을 구별](../../tests/quadric_shear.jhp)할 수 있습니다.
+
 ## 점만 보면 놓치는 정보
 
 멱영원을 모두 없애도 두 스펙트럼은 위상동형입니다. 배중률도 필요 없습니다.

@@ -5,6 +5,39 @@ group reflection "Checked polynomial identities over arbitrary commutative rings
     test general "Normalize signs, powers, multiplicities, substitutions and weighted assumptions across universes" {
         exec "${jihoop}" "check" "--offline" "tests/ring_reflection.jhp" stdout "" stderr ""
     }
+    test polynomials "Prove cancellation on all polynomials and involutivity over F2" {
+        exec "${jihoop}" "check" "--offline" "tests/polynomial_reflection.jhp" stdout "" stderr ""
+    }
+    test principal "Lift each point through the zero equation and rule out every point on the unit equation" {
+        exec "${jihoop}" "check" "--offline" "tests/principal_locus.jhp" stdout "" stderr "" timeout 15
+    }
+    test quadric "Restrict the shear to the hypersurface and distinguish the resulting scheme map from identity" {
+        exec "${jihoop}" "check" "--offline" "tests/quadric_shear.jhp" stdout "" stderr "" timeout 15
+    }
+    test inverse "Reject a claimed inverse that fails on a single variable" {
+        write "${tmp}/proof.jhp" `import "@libmath/affine/shearcoordinates.jhp" *
+import "@libmath/algebra/polynomialreflection.jhp" { SubstitutionCancels }
+import "@libmath/algebra/reflection.jhp" { RingExpr, rZero }
+def broken(k: ShearCoordinate) -> RingExpr {
+    match k { coordX => undoShear(coordX), coordY => undoShear(coordY), coordZ => undoShear(coordZ), coordT => rZero }
+}
+theorem bad : SubstitutionCancels(shearCodes, broken, shear) {
+    fn k => match k { coordX => refl, coordY => refl, coordZ => refl, coordT => refl }
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
+    test quotient "Reject descent along the identity from the unit equation to the zero equation" {
+        write "${tmp}/proof.jhp" `import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/principaliso.jhp" { principalMap }
+import "@libmath/algebra/principalquotient.jhp" { PrincipalQuotient }
+import "@libmath/algebra/ringhom.jhp" { idRingHom }
+def bad : PrincipalQuotient(f2CommRing, true) -> PrincipalQuotient(f2CommRing, false) {
+    fst(principalMap[Bool, Bool](f2CommRing, f2CommRing, true, false, idRingHom(f2CommRing), refl))
+}
+`
+        exec "${jihoop}" "check" "--offline" "${tmp}/proof.jhp" status 1 diagnostic "refl endpoints differ"
+    }
     test coefficient "Reject a binomial square missing a copy of its mixed term" {
         write "${tmp}/proof.jhp" `import "@libmath/algebra/reflection.jhp" *
 import "@libmath/data/nat.jhp" { suc, zero }
