@@ -74,7 +74,7 @@ theorem apply(h: Bool -> Bool, w: Bool)
 사상 $\eta_x:x\to G(Fx)$를 택해 모든 $k:x\to Gy$가
 $G(h)\circ\eta_x$로 유일하게 분해되게 합니다. 이것이
 [`UniversalArrow`](../../category/universalarrow.jhp)입니다.
-이 성질로 각 $f:x\to x'$에 대한 $F$의 작용도 결정됩니다.
+이 성질로 $F$가 각 사상 $f:x\to x'$에 어떻게 작용하는지도 결정됩니다.
 $\eta_{x'}\circ f$를 분해해 $F(f)$를 얻고, 분해의 유일성으로
 함자 법칙을 증명합니다.
 
@@ -285,12 +285,13 @@ theorem full : FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](
 모든 상태 대수에 [표현](../../category/stateclassification.jhp)이 있습니다.
 $X$에서의 작용을 $a$라 두고 $p_w(x) = a(\lambda v.\,(w,x))$라 씁니다.
 두 번 쓰면 두 번째 값이 남으므로 곱셈 법칙에서 $p_v(p_w(x)) = p_w(x)$를
-얻습니다. 모든 $p_w$가 고정하는 $x$의 집합을 $Y$라 합시다.
+얻습니다. 집합 $Y$를 모든 $p_w$의 공통 고정점으로 정의합니다.
+이 집합의 각 원소 $x$는 어떤 값을 써도 바뀌지 않습니다.
 $X$와 $W \to Y$ 사이에는 다음 두 함수가 있습니다.
 
 * `stateObserve`는 $x$를 $w \mapsto p_w(x)$로 보냅니다.
-* `stateAssemble`은 각 $h(w)$의 기저 원소를 취해 $h$를
-  $a(\lambda w.\,(w,h(w)))$로 보냅니다.
+* `stateAssemble`은 $h$를 $a(\lambda w.\,(w,h(w)))$로 보냅니다.
+  이 식에서는 각 $h(w)$의 기저 원소를 사용합니다.
 
 두 함수가 서로 역임은 곱셈 법칙과 단위 법칙으로 보입니다.
 `stateRepresentation`은 대수 동형을 줍니다.

@@ -97,12 +97,12 @@ For example, multiplying both entries of (0,1)/1 by (1,0) gives
 
 ### Reducing one quotient to another
 
-For ideals $I,J$ of the same commutative ring $A$, a map
-$A/I \to A/J$ sending each $[x]_I$ to $[x]_J$ exists exactly when
+Let $A$ be a commutative ring with ideals $I,J$. Sending each $[x]_I$
+to $[x]_J$ defines a homomorphism $A/I \to A/J$ exactly when
 $I \subseteq J$. [residueReductions](../algebra/idealreduction.jhp)
 gives an equivalence between the inclusion and the type of ring maps
-with this property. Given the map, apply it to $[x]_I=[0]_I$ to recover
-membership in $J$. In the forward direction `reduceResidue` sends each
+with this property. Given the map, apply it to $[x]_I=[0]_I$ to prove
+that $x$ belongs to $J$. In the forward direction `reduceResidue` sends each
 representative to itself by computation.
 
 ```jihoop check
@@ -116,8 +116,8 @@ theorem project(A: Type, C: CommRing(A), P: A -> Type, I: Ideal(C, P),
 
 The two laws `reduceResidueId` and `reduceResidueCompose` compare
 whole homomorphisms. They follow by comparing representatives.
-For principal ideals, `principalReduction` uses the inclusion $(a) \subseteq (b)$
-given by a proof that $b$ divides $a$. This works for zero divisors too.
+For principal ideals, `principalReduction` uses a proof that $b$ divides $a$
+to obtain $(a) \subseteq (b)$. This works for zero divisors too.
 [The examples](../tests/idealreduction.jhp) include the obstruction
 to going back from the quotient of $\mathbb F_2$ by one to its quotient
 by zero. That would send the same class to both zero and one.

@@ -67,8 +67,8 @@ presentations is small enough for `Trunc`.
 - `rezkUnit(C)` sends $x$ to $Y(x)$ with the truncated presentation
   by $x$ and the identity. `rezkFullyFaithful` follows from Yoneda.
   `rezkEssentiallySurjective` returns the stored truncated presentation.
-- `rezkPathAction` identifies transport of $h:z\to x$ along the path of
-  $d:x\cong y$ with the composite $d\circ h$.
+- For $d:x\cong y$, `rezkPathAction` identifies transport of $h:z\to x$
+  along the corresponding path with the composite $d\circ h$.
 
 ## When the source is already univalent
 
@@ -140,9 +140,9 @@ Choose the operation according to your input.
 
 - For a diagram $G:C\to E$, use `rezkUniversal` to move between the two
   types of functors. Its inverse is `rezkExtend`.
-- For $t:HJ\to LJ$ with $H,L$ already defined on $\widehat C$, the
-  inverse of `rezkTransformations` lifts $t$ to $H\to L$ for any $E$.
-- For $t:G\to K$ between diagrams on $C$ and a univalent target $E$,
+- When $H,L$ are already defined on $\widehat C$, the inverse of
+  `rezkTransformations` lifts $t:HJ\to LJ$ to $H\to L$ for any $E$.
+- Given two diagrams on $C$, a map $t:G\to K$ and a univalent target $E$,
   `rezkExtendTransformation` extends both diagrams and the map.
   Given a presentation $d:Y(x)\cong P$, the resulting component is $t_x$.
 
@@ -195,7 +195,7 @@ with no univalence assumption on either $C$ or $D$.
    [`weakLanValues`](../category/weaklan.jhp) eliminates the truncated
    presentation into this type. The resulting pointwise extension $H$
    has an invertible unit $G\to HF$, giving a path $HF=G$.
-3. If $G=LF$ for a given functor $L$, then $L$ itself realizes the
+3. Given a functor $L$ with $G=LF$, the functor $L$ itself realizes the
    pointwise extension. Its leg at $d$ is $L(d)$, an isomorphism.
    Universality of this specified cocone is always a proposition.
    Therefore [restriction of transformations](../category/weakrestriction.jhp)

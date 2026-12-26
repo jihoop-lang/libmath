@@ -237,7 +237,7 @@ theorem signChange : Path(Int, transport(path i => fst(sign(i)), up(intZero)), d
 ### 밑대상을 고정한 대상 사이의 경로
 
 $b$ 위의 [슬라이스 범주](../../category/univalentslice.jhp)에서 대상은
-사상 $f : X \to b$입니다. 이를 $g : Y \to b$와 동형으로 연결하려면
+사상 $f : X \to b$입니다. $f$를 $g : Y \to b$와 동형으로 연결하려면
 동형 $d : X \cong Y$와 가환 삼각형 $g \circ d = f$를 주면 됩니다.
 역동형의 삼각형은 소거 법칙으로 얻습니다. `sliceIsoEquiv`는 이 정보가
 슬라이스 범주의 동형과 동치임을 증명합니다.

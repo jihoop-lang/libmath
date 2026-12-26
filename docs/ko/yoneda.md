@@ -341,8 +341,8 @@ theorem recoverSwap(b: Bool) -> {
 
 ### 대상에 조건 부과하기
 
-[`fullSubcategory(C, P)`](../../category/full.jhp)는 $p : P(x)$를 갖춘
-쌍 $(x,p)$를 대상으로 삼고 그 사이의 모든 사상을 유지합니다. 포함
+[`fullSubcategory(C, P)`](../../category/full.jhp)의 대상은 쌍 $(x,p)$이며
+두 번째 성분은 $p : P(x)$입니다. 대상 사이의 모든 사상을 유지합니다. 포함
 함자는 각 사상 타입에서 항등으로 작용하므로 `fullInclusionFullyFaithful`을
 얻습니다. 각 $P(x)$가 명제이면 `subtypePathEquiv`로 대상 사이의 경로에서
 쌍 사이의 경로도 복원할 수 있습니다. 따라서 `fullSubcategoryUnivalent`는

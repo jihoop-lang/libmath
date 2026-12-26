@@ -76,7 +76,7 @@ $\eta_x:x\to G(Fx)$ such that every $k:x\to Gy$ factors uniquely as
 $G(h)\circ\eta_x$. This is a
 [`UniversalArrow`](../category/universalarrow.jhp).
 The factorization determines the action of $F$ on every $f:x\to x'$.
-Apply it to $\eta_{x'}\circ f$. Uniqueness then proves the functor laws.
+Factor $\eta_{x'}\circ f$ to obtain $F(f)$. Uniqueness then proves the functor laws.
 
 ```jihoop check
 import "@libmath/rezk.jhp" *
@@ -288,9 +288,10 @@ algebra maps, as the [counterexample](../tests/state_comparison.jhp) proves.
 ### Which algebras come from state evaluation?
 
 Every state algebra admits a [representation](../category/stateclassification.jhp).
-Let $a$ be its action on $X$. Write $p_w(x) = a(\lambda v.\,(w,x))$.
+On the carrier $X$, write the action as $a$ and set $p_w(x) = a(\lambda v.\,(w,x))$.
 The multiplication law implies $p_v(p_w(x)) = p_w(x)$, since the
-second write wins. Let $Y$ consist of those $x$ fixed by every $p_w$.
+second write wins. Let $Y$ consist of the common fixed points of all
+the maps $p_w$. Each such point $x$ is unchanged by any write.
 The two maps between $X$ and $W \to Y$ are
 
 * `stateObserve`, which sends $x$ to $w \mapsto p_w(x)$, and
@@ -319,7 +320,7 @@ theorem assemble(h: Bool -> Bool) -> Path(Bool -> Bool,
 
 This representation also works for empty $W$. A chosen $w_0$ lets us
 recover the original parameter of `stateAlgebra(W, Y)` by evaluating
-each fixed function at $w_0$. Hence `stateClassification(W, w₀)`
+each fixed function at $w_0$ to obtain its value in $Y$. Hence `stateClassification(W, w₀)`
 is an equivalence between the type of sets and the type of state algebras.
 
 For small $W$, [two criteria](../category/stateinhabited.jhp) give

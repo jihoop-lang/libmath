@@ -293,14 +293,14 @@ def solutions[A: Type](C: CommRing(A), P: A -> Type, I: Ideal(C, P), X: LocallyR
 ### A shear preserving a quadric
 
 Over any commutative ring, take $Q=xz-y^2$ and let $t$ be a fourth
-coordinate. The polynomial shear
+coordinate. The following polynomial shear preserves $Q$.
 
 $$
 (x,y,z,t)\longmapsto(x+t(2y+tz),\ y+tz,\ z,\ t)
 $$
 
-fixes $Q$. The added terms $2tyz+t^2z^2$ cancel those from expanding
-$(y+tz)^2$. Replacing the parameter by $-t$ in the first two coordinates
+The added terms $2tyz+t^2z^2$ cancel those from expanding
+$(y+tz)^2$. Replacing $t$ by $-t$ in the first two coordinates
 gives the inverse. Both identities work in characteristic two.
 
 [Reflection](algebra.md#proving-identities-by-reflection) checks the
@@ -326,8 +326,8 @@ the global section $Q$ with $Q$.
 
 Applying the same shear twice changes $x$ by $(2t)(2y+2tz)$ and $y$
 by $(2t)z$. [`shearInvolution`](../affine/shearcoordinates.jhp) uses
-these two multiples of the hypothesis $t+t=0$ to prove that the second
-application restores every coordinate. Over $\mathbb F_2$ the hypothesis
+the hypothesis $t+t=0$ multiplied by $2y+2tz$ and $z$ to prove that
+the second application restores every coordinate. Over $\mathbb F_2$ the hypothesis
 holds for both choices of $t$.
 
 The [closed immersion](../closed/principal.jhp) of $V(Q)$ comes from the
@@ -341,7 +341,7 @@ and applying the ambient shear. This equality of scheme morphisms
 includes their action on sections and stalks.
 
 Run `jihoop run examples/shear.jhp` at the library root to see the
-eight triples over $\mathbb F_2$ at $t=1$. The point $(0,0,1)$ moves
+eight triples at $t=1$ over $\mathbb F_2$. The point $(0,0,1)$ moves
 to $(1,1,1)$. Only its image lies in $D(x)$, which
 [distinguishes the restricted map from the identity](../tests/quadric_shear.jhp).
 

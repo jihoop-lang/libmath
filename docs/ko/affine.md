@@ -314,7 +314,7 @@ theorem invariant[R: Type](K: CommRing(R)) -> Path(ShearRing(K),
 두 방향의 합성이 각 변수를 고정하는지 검사합니다. 상수는 정의상
 고정되므로 다항식 귀납법으로 환 전체에서 두 역법칙을 얻습니다.
 [`shearFixesGlobal`](../../affine/shear.jhp)은 전역 단면 $Q$를
-당겨와도 같은 단면이 됨을 증명합니다.
+당겨온 결과가 다시 $Q$임을 증명합니다.
 
 같은 전단 변환을 두 번 적용하면 $x$에는 $(2t)(2y+2tz)$가,
 $y$에는 $(2t)z$가 더해집니다.

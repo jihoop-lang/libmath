@@ -2,17 +2,17 @@
 
 Given $F:C\to D$ and $G:C\to E$, a left Kan extension consists of
 a functor $H:D\to E$ and a natural transformation $\eta:G\to H F$.
-It must convert any map $G\to L F$ into a unique map $H\to L$
-by factorization through $\eta$. We will construct $H$ one value
-at a time. A first application is extending diagrams along the unit
+Each map $G\to L F$ must factor through $\eta$ by a unique map $H\to L$.
+We will construct $H$ one value at a time.
+A first application is extending diagrams along the unit
 of a [Rezk completion](rezk.md).
 
 ## Colimits weighted by presheaves
 
 To extend a diagram $G:C\to E$ to all merely representable presheaves,
 we need to determine its value without choosing a representative.
-A [weighted cocone](../category/weighted.jhp) at $t:E$ has one leg
-$\ell_x(h):Gx\to t$ for every $h:P(x)$. For $f:x\to y$ and $h:P(y)$,
+A [weighted cocone](../category/weighted.jhp) at $t:E$ assigns to every
+$h:P(x)$ a leg $\ell_x(h):Gx\to t$. For $f:x\to y$ and $h:P(y)$,
 its law is
 
 $$
@@ -55,8 +55,8 @@ and there is no path between the labels.
 ## From a family of colimits to a functor
 
 At $y:D$, [`kanWeight`](../category/kan.jhp) takes the presheaf
-$P_y(x)=D(Fx,y)$. Supply a `LanValues` family of colimits of $G$
-weighted by $P_y$. There is no requirement for any other colimits in $E$.
+$P_y(x)=D(Fx,y)$. For each weight $P_y$, supply the colimit of $G$
+in a `LanValues` family. No other colimits are required in $E$.
 Write $k_y(x,h):Gx\to H(y)$ for a leg of the chosen cocone.
 
 For $r:y\to z$, postcompose each section $h:Fx\to y$ with $r$.
@@ -131,7 +131,7 @@ theorem assemble[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: C
 }
 ```
 
-Write $k^G_y(x,h)$ for the leg at $h:Fx\to y$. To compute on a leg,
+For each $h:Fx\to y$, write the corresponding leg as $k^G_y(x,h)$. To compute on a leg,
 use [`lanTransformationBeta` and `kanCounitBeta`](../category/kanaction.jhp).
 
 $$
@@ -154,7 +154,7 @@ this leg gives the unique mediator to any other cocone.
 If $F$ is fully faithful and $d:Fz\cong y$, the section $d$ of
 $P_y$ is universal. Indeed, its restriction map sends $f:x\to z$
 to $d\circ F(f)$. Both applying $F$ and postcomposing by $d$ are
-equivalences. Take $d$ to be the identity of $Fz$. The leg at $d$
+equivalences. Take $d$ to be the identity of $Fz$. The corresponding leg
 is exactly $\eta_z$, so the unit is a natural isomorphism.
 
 ```jihoop check
@@ -172,8 +172,8 @@ theorem compare[A: Type, B: Type, T: Type](C: Category(A), D: Category(B), E: Ca
 For [two pointwise extensions](../category/lancomparison.jhp) of the
 same diagram, `lanComparison` assembles the colimit comparisons into a
 natural isomorphism. In a univalent target `lanComparisonPath` turns
-it into an equality of functors, and `lanSection` identifies $HF$
-with $G$ when $F$ is fully faithful.
+it into an equality of functors. When $F$ is fully faithful,
+`lanSection` identifies $HF$ with $G$.
 
 ## Extending fully faithfully
 
@@ -188,14 +188,14 @@ each unit is invertible. For pointwise extensions along a fully faithful
 $F$, `pointwiseInvertibleUnit` supplies that proof. If precomposition
 is also fully faithful, the [counit criterion](adjunctions.md) gives
 the remaining inverse. The result `pointwiseAdjointEquivalence` returns
-the extension functor and the adjoint equivalence with $F^*$. The
+the extension functor $L$ and the adjoint equivalence $L\dashv F^*$. The
 [Rezk completion](rezk.md) supplies both hypotheses.
 
 ## Extending a set from one point
 
-Let $F$ select an object $d$ in $D$ and let $G$ select a set $X$.
-The [extension](../category/copower.jhp) at $y$ has a copy of $X$
-for each $h:d\to y$, so $H(y)=D(d,y)\times X$.
+Let $F$ select from $D$ an object $d$ and let $G$ select a set $X$.
+The [extension](../category/copower.jhp) at $y$ assigns to each
+$h:d\to y$ a copy of $X$, so $H(y)=D(d,y)\times X$.
 Its universal property is a covariant, parameterized form of
 [Yoneda](yoneda.md).
 

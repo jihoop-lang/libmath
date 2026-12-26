@@ -278,7 +278,7 @@ matching versions of `jihoop` and `jproof` to check the proof independently.
 ### Paths between representables
 
 For a fully faithful functor $F$ between univalent categories,
-[`fullyFaithfulPaths`](../category/embedding.jhp) proves that applying $F$
+[`fullyFaithfulPaths`](../category/embedding.jhp) proves that applying the functor
 to a path of objects gives an equivalence on path types. Its inverse
 reads the isomorphism of the target path, reflects it along $F$, and
 uses univalence in the source. The comparison `mapIdToIso` shows that

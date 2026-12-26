@@ -116,7 +116,7 @@ theorem extendAt.{c, v}[A: Type, T: Type.{c}](C: Category(A), E: Category.{c, v}
 ```
 
 [섬유 정리](../../category/rezkuniversal.jhp) `rezkUnique`는 각 $G:C\to E$에
-대해 $p:HJ=G$인 쌍 $(H,p)$의 타입이 축약 가능하다고 말합니다.
+대해 쌍 $(H,p)$의 타입이 축약 가능하다고 말합니다. 여기서 $p:HJ=G$입니다.
 제한을 증명하는 경로까지 포함한 유일성입니다.
 $H,L:\widehat C\to E$에 대해 `rezkTransformations`는 다음 동치도 줍니다.
 
@@ -201,8 +201,8 @@ $D$의 사상 타입이 작아야 합니다. $C$와 $D$의 유니밸런스는 �
 ## 표현을 주고 계산하기
 
 표현 $d:Y(x)\cong P$와 $e:Y(y)\cong Q$가 주어지면
-[계산 법칙](../../category/rezkbeta.jhp)은 $h:P\to Q$에서의 연장을
-$e^{-1} h d$가 나타내는 사상에 $G$를 적용해 계산합니다.
+[계산 법칙](../../category/rezkbeta.jhp)에 따라 $h:P\to Q$에서의 연장을
+계산할 수 있습니다. 함자 $G$를 $e^{-1} h d$가 나타내는 사상에 적용하면 됩니다.
 $t:HJ\to LJ$의 연장은 $P$에서 $L(d)\circ t_x\circ H(d^{-1})$로 계산됩니다.
 
 두 라벨 예제로 돌아갑니다. 함자 $G$는 라벨을 잊고 불리언 함수는 모두 유지합니다.
