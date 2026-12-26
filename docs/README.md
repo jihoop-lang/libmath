@@ -24,6 +24,8 @@ with `jihoop doc math` and search it with `jihoop search Yoneda`.
   and classifies paths to an arbitrary family.
 - [Circle covers and subgroups of ℤ](circlesubgroups.md) reconstructs a
   marked connected cover from its return times and computes its deck group.
+- [Connected circle covers without a chosen sheet](circlemoduli.md)
+  classifies each component by torsors for the quotient group.
 - [Path families and universal covers](deck.md) recovers maps and paths of families
   by evaluating at one point.
 - [Higher inductive types](hit.md) covers cells, induction, winding numbers,

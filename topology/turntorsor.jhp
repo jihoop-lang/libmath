@@ -1,0 +1,72 @@
+import "../algebra/cosets.jhp" { CosetRel, Cosets }
+import "../algebra/group.jhp" { mul }
+import "../algebra/intgroup.jhp" { addComm, integerGroup }
+import "../algebra/subgroup.jhp" { difference }
+import "../algebra/subgroups.jhp" { Subgroups, subgroupEquality }
+import "../data/integer.jhp" { Int }
+import "../foundations/cubical.jhp" { concat, idEquiv, sym }
+import "../foundations/equivalence.jhp" { composeEquiv }
+import "../foundations/quotient.jhp" { quotMapEquiv }
+import "../foundations/surjection.jhp" { byPairs }
+import "circle.jhp" { Circle, base }
+import "circlestabilizer.jhp" { CircleCoversAt, circleStabilizerAt }
+import "connected.jhp" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "cosetcover.jhp" { cosetSheet, cosetSheetOnto, turnQuotient }
+import "cyclicfixed.jhp" { turnOrbit, turnOrbitAdd }
+import "torsor.jhp" { K1, TorsorLaws, makeTorsor, torsorAct }
+import "turnsubgroup.jhp" { turnCosets, turnSubgroup }
+
+// Keep the integer representative when changing the description
+// of its stabilizer. Transport along a subgroup path by itself
+// would hide this computation.
+def changeCosets(H: Subgroups(integerGroup), K: Subgroups(integerGroup), p: Path(Subgroups(integerGroup), H, K))
+    -> Equiv(Cosets(integerGroup, fst(H)), Cosets(integerGroup, fst(K))) {
+    let u = fst(subgroupEquality(integerGroup, H, K))(p)
+    quotMapEquiv[Int, Int](CosetRel(integerGroup, fst(H)), CosetRel(integerGroup, fst(K)), idEquiv(Int),
+        fn x => fn y => fst(u)(difference(integerGroup, x, y)),
+        fn x => fn y => snd(u)(difference(integerGroup, x, y)))
+}
+
+pub def sheetOrbit(H: Subgroups(integerGroup), D: CircleCoversAt(H), x: fst(fst(D))(base))
+    -> Equiv(Cosets(integerGroup, fst(H)), fst(fst(D))(base)) {
+    let C = fst(D)
+    let P = fst(C)
+    let s = fst(snd(C))
+    let K = turnSubgroup(P, s, x)
+    let p = concat(sym(snd(D)), K, circleStabilizerAt(C, x))
+    let c = pathsFromComponents[Sigma(t: Circle, P(t))]((base, x), snd(snd(C)))
+    composeEquiv[Cosets(integerGroup, fst(H)), Cosets(integerGroup, fst(K)), P(base)](
+        changeCosets(H, K, p), turnCosets(P, s, x, c))
+}
+
+pub def sheetAction(H: Subgroups(integerGroup), D: CircleCoversAt(H), g: Cosets(integerGroup, fst(H)),
+    x: fst(fst(D))(base)) -> fst(fst(D))(base) { fst(sheetOrbit(H, D, x))(g) }
+
+// Transport acts in traversal order. Commute the two integers so
+// that their rotations give a left action of the quotient.
+opaque sheetLaws(H: Subgroups(integerGroup), D: CircleCoversAt(H))
+    -> TorsorLaws(turnQuotient(H), fst(fst(D))(base), sheetAction(H, D)) {
+    let C = fst(D)
+    let P = fst(C)
+    let s = fst(snd(C))
+    let Q = Cosets(integerGroup, fst(H))
+    let f = sheetAction(H, D)
+    let a = fn (g: Q) => fn (h: Q) => f(mul(turnQuotient(H), g, h))
+    let b = fn (g: Q) => fn (h: Q) => fn (x: P(base)) => f(g, f(h, x))
+    let e = fn (x: P(base)) => byPairs[Int, Q](cosetSheet(H), cosetSheetOnto(H),
+        fn g => fn h => Path(P(base), a(g, h, x), b(g, h, x)), fn g => fn h => s(a(g, h, x), b(g, h, x)),
+        fn z => fn w => concat(path i => turnOrbit(P, x, addComm(z, w, i)), turnOrbit(P, turnOrbit(P, x, w), z),
+            turnOrbitAdd(P, x, w, z)));
+    (fiberFromComponent[Circle](base, circleConnected, P, fst(snd(snd(C)))),
+        (fn x => path i => transp(refl(P(base)), i, x),
+        (fn g => fn h => fn x => e(x, g, h), fn x => snd(sheetOrbit(H, D, x)))))
+}
+
+pub def sheetTorsor(H: Subgroups(integerGroup), D: CircleCoversAt(H))
+    -> K1(Cosets(integerGroup, fst(H)), turnQuotient(H)) {
+    makeTorsor(turnQuotient(H), fst(fst(D))(base), fst(snd(fst(D))), sheetAction(H, D), sheetLaws(H, D))
+}
+
+pub theorem sheetActTurns(H: Subgroups(integerGroup), D: CircleCoversAt(H), z: Int, x: fst(fst(D))(base))
+    -> Path(fst(fst(D))(base), torsorAct(turnQuotient(H), sheetTorsor(H, D), cosetSheet(H, z), x),
+        turnOrbit(fst(fst(D)), x, z)) { refl }

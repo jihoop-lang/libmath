@@ -89,6 +89,8 @@ theorem onTurns(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
 이 동치를 원래 덮개로 돌아오는 경로로 바꿉니다.
 표시를 잊은 뒤에는 한 덮개에 여러
 [자기동형](circleclassification.md#유한-덮개의-공간)이 있을 수 있습니다.
+[표시 없는 분류](circlemoduli.md)에는 각 부분군 위의 시트들이 이루는
+토서 전체가 남습니다.
 
 ## 덮개 회전하기
 

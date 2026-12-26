@@ -283,3 +283,5 @@ theorem loops(n: Nat, h: Path(Nat, n, zero) -> Empty)
 `n`을 법으로 하는 잉여류의 덧셈군을 이룹니다. 특히
 [시트가 두 개인 경우](../../tests/finitefamilies.jhp) 이 공간은
 축약할 수 없습니다. 0번 시트의 상으로 두 루프를 구별할 수 있습니다.
+양의 정수 `n`에 대해 [시트 수가 `n`인 연결 덮개들의 공간](circlemoduli.md#시트-수-세기)
+전체가 K(ℤ/nℤ, 1)와 동치입니다.

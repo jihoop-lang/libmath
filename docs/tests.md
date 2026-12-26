@@ -214,6 +214,9 @@ sethood of the path spaces.
 For [subgroups of ℤ](circlesubgroups.md) the reader checks closure
 under integer scaling, reconstruction of the marked cover and the
 action of each coset representative on the family.
+For [unmarked covers](circlemoduli.md) it also checks that the stabilizer
+determines the component, that the sheets carry the quotient action and
+that each positive sheet count gives K(ℤ/nℤ, 1).
 
 The generated `.jgoals` data in these tests checks the export workflow.
 To bind a proof to a previously reviewed statement, keep the approved

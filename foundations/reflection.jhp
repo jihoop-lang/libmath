@@ -4,24 +4,33 @@ import "effective.jhp" { setTruncPath }
 import "equivalence.jhp" { biInjective, composeEquiv, reverseEquiv }
 import "pathequiv.jhp" { pathEquiv }
 import "product.jhp" { Prod }
+import "proposition.jhp" { IsProp, mereElim }
 import "sets.jhp" { IsSet }
 import "settrunc.jhp" { SetTrunc, inc0, setTruncClasses }
 import "truncation.jhp" { Trunc, truncMap }
 
-// A class map back to a small set need only recover a representative
-// up to mere equality. All small set-valued invariants then factor
-// uniquely through the class map.
-pub def componentUniversal.{u}[X: Type.{u}, A: Type, B: Type](read: X -> A, rep: A -> X,
-    beta: (a: A) -> Path(A, read(rep(a)), a), eta: (x: X) -> Mere(Path(X, rep(read(x)), x)), t: IsSet(B))
+// A class map needs only recover a representative up to mere
+// equality. Elimination at the level of the target set suffices.
+pub def componentFactor.{u, v, w}[X: Type.{u}, A: Type.{v}, B: Type.{w}](read: X -> A, rep: A -> X,
+    beta: (a: A) -> Path(A, read(rep(a)), a),
+    eta: (x: X) -> (P: Type.{w}) -> IsProp(P) -> (Path(X, rep(read(x)), x) -> P) -> P, t: IsSet(B))
     -> Equiv(A -> B, X -> B) {
     let h = fn (f: X -> B) => fn (x: X) =>
-        mereSmall[Path(X, rep(read(x)), x), Path(B, f(rep(read(x))), f(x))](eta(x),
-            t(f(rep(read(x))), f(x)), fn p => path i => f(p(i)))
+        eta(x, Path(B, f(rep(read(x))), f(x)), t(f(rep(read(x))), f(x)), fn p => path i => f(p(i)))
     equiv[A -> B, X -> B](fn g => fn x => g(read(x)), fn f => fn a => f(rep(a)),
         fn g => path i => fn a => g(beta(a, i)), fn f => path i => fn x => h(f, x, i))
 }
 
-pub def componentEquality.{u}[X: Type.{u}, A: Type](read: X -> A, rep: A -> X,
+pub def componentUniversal.{u}[X: Type.{u}, A: Type, B: Type](read: X -> A, rep: A -> X,
+    beta: (a: A) -> Path(A, read(rep(a)), a), eta: (x: X) -> Mere(Path(X, rep(read(x)), x)), t: IsSet(B))
+    -> Equiv(A -> B, X -> B) {
+    componentFactor.{u, 0, 0}[X, A, B](read, rep, beta,
+        fn x => fn P => mereSmall[Path(X, rep(read(x)), x), P](eta(x)), t)
+}
+
+// Mere paths eliminate into propositions at the level of X.
+// In particular the set of classes may lie at that same level.
+pub def componentEqualityAt.{u, v}[X: Type.{max(u, v)}, A: Type.{v}](read: X -> A, rep: A -> X,
     eta: (x: X) -> Mere(Path(X, rep(read(x)), x)), s: IsSet(A), x: X, y: X)
     -> Equiv(Path(A, read(x), read(y)), Mere(Path(X, x, y))) {
     let U = Path(A, read(x), read(y))
@@ -29,8 +38,15 @@ pub def componentEquality.{u}[X: Type.{u}, A: Type](read: X -> A, rep: A -> X,
     let f: U -> V = fn e => fn P => fn h => fn k =>
         eta(x, P, h, fn p => eta(y, P, h, fn q =>
             k(concat3(sym(p), rep(read(y)), path i => rep(e(i)), y, q))))
-    let g = fn (t: V) => mereSmall[Path(X, x, y), U](t, s(read(x), read(y)), fn p => path i => read(p(i)))
+    let g = fn (t: V) => mereElim.{max(u, v), v}[Path(X, x, y), U](t, s(read(x), read(y)),
+        fn p => path i => read(p(i)))
     equiv[U, V](f, g, fn e => s(read(x), read(y), g(f(e)), e), fn t => mereProp(Path(X, x, y), f(g(t)), t))
+}
+
+pub def componentEquality.{u}[X: Type.{u}, A: Type](read: X -> A, rep: A -> X,
+    eta: (x: X) -> Mere(Path(X, rep(read(x)), x)), s: IsSet(A), x: X, y: X)
+    -> Equiv(Path(A, read(x), read(y)), Mere(Path(X, x, y))) {
+    componentEqualityAt.{u, 0}[X, A](read, rep, eta, s, x, y)
 }
 
 // A small set-truncation equivalence identifies equality in the model

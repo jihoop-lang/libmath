@@ -131,6 +131,9 @@ For `F, G : X -> Type`, suppose every `G(x)` is a set.
 of `F`. Function extensionality reduces the problem to a product of
 path types between fibers. By univalence each path is determined by
 its action on elements, and functions into a set form a set.
+If a proposition on families ensures that every fiber is a set,
+`familySubtypeGroupoid` proves that the families satisfying it form a
+groupoid. The [unmarked circle covers](circlemoduli.md) give an example.
 
 ```jihoop check
 import "@libmath/foundations.jhp" *

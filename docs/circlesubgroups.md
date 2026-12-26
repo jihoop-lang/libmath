@@ -88,6 +88,8 @@ theorem onTurns(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
 turns this equivalence into the return path for the classification.
 The mark matters. After forgetting it, a cover can have many
 [automorphisms](circleclassification.md#the-space-of-finite-covers).
+The [unmarked classification](circlemoduli.md) retains the entire
+torsor of sheets over each subgroup.
 
 ## Rotate the cover
 

@@ -125,6 +125,9 @@ theorem sameInverse.{u, v}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), f: A -> B,
 함수 외연성으로 각 섬유 사이의 경로 타입들의 의존곱을 얻습니다.
 유니밸런스에 의해 각 경로는 원소에 대한 작용으로 결정되며, 집합으로
 가는 함수들도 집합을 이룹니다.
+타입족에 대한 명제가 모든 섬유의 집합성을 보장한다면
+`familySubtypeGroupoid`에 의해 그 명제를 만족하는 타입족들이 그루포이드를
+이룹니다. [표시 없는 원 덮개](circlemoduli.md)가 한 예입니다.
 
 ```jihoop check
 import "@libmath/foundations.jhp" *

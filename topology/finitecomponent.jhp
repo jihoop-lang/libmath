@@ -1,0 +1,76 @@
+import "../algebra/intgroup.jhp" { integerGroup }
+import "../algebra/intmod.jhp" { IntMod }
+import "../algebra/intremainders.jhp" { intModSlots }
+import "../algebra/intsubgroups.jhp" { multiplesSubgroup }
+import "../algebra/intunits.jhp" { absInt }
+import "../algebra/subgroups.jhp" { Subgroups, subgroupsSet }
+import "../data/integer.jhp" { Above }
+import "../data/nat.jhp" { Nat, zero }
+import "../data/slots.jhp" { Slot }
+import "../foundations/cubical.jhp" { concat, equiv }
+import "../foundations/empty.jhp" { Empty }
+import "../foundations/equivalence.jhp" { composeEquiv, reverseEquiv }
+import "../foundations/sets.jhp" { subtypePath }
+import "../foundations/truncation.jhp" { truncMap, truncRec }
+import "circle.jhp" { Circle, base }
+import "circleclassification.jhp" { ConnectedCircleCovers, IsConnectedCircleCover, connectedCircleCoverProp }
+import "circlestabilizer.jhp" { CircleCoversAt, circleStabilizer, circleStabilizerAt }
+import "connected.jhp" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "finitecircle.jhp" { finiteCircleModel }
+import "finitecoverloops.jhp" { finiteSheetSet }
+import "finitefamilies.jhp" { ConnectedSheets, FiniteCircleCovers, connectedSheetsProp }
+import "principalturn.jhp" { exactTurnSubgroup }
+import "turntorsor.jhp" { sheetOrbit }
+
+pub def forgetSheetCount(n: Nat, C: FiniteCircleCovers(n)) -> ConnectedCircleCovers {
+    (fst(C), (finiteSheetSet(n, C, base), snd(snd(C))))
+}
+
+// Subgroups form a set, so a mere sheet suffices to identify
+// the stabilizer using the period theorem for finite covers.
+pub opaque countedStabilizer(n: Nat, C: FiniteCircleCovers(n))
+    -> Path(Subgroups(integerGroup), circleStabilizer(forgetSheetCount(n, C)), multiplesSubgroup(Above(n))) {
+    let P = fst(C)
+    let s = finiteSheetSet(n, C, base)
+    let D = forgetSheetCount(n, C)
+    let H = circleStabilizer(D)
+    let K = multiplesSubgroup(Above(n))
+    let c = fn (x: P(base)) => pathsFromComponents[Sigma(t: Circle, P(t))]((base, x), snd(snd(C)))
+    let h = fn (x: P(base)) => finiteCircleModel(n, P, fst(snd(C)), x, c(x))
+    truncRec.{1}[P(base), Path(Subgroups(integerGroup), H, K)](
+        fn x => concat(circleStabilizerAt(D, x), K, fst(exactTurnSubgroup(Above(n), P, s, x))(snd(snd(h(x))))),
+        subgroupsSet(integerGroup, H, K), fiberFromComponent[Circle](base, circleConnected, P, fst(snd(snd(C)))))
+}
+
+pub def countedAt(n: Nat, C: FiniteCircleCovers(n)) -> CircleCoversAt(multiplesSubgroup(Above(n))) {
+    (forgetSheetCount(n, C), countedStabilizer(n, C))
+}
+
+// From a sheet, the orbit gives a numbering by cosets. Eliminate
+// the mere existence of that sheet into the mere count.
+def countAt(n: Nat, h: Path(Nat, n, zero) -> Empty, D: CircleCoversAt(multiplesSubgroup(Above(n))))
+    -> FiniteCircleCovers(n) {
+    let P = fst(fst(D))
+    let c = snd(snd(fst(D)))
+    let m = Above(n)
+    let H = multiplesSubgroup(m)
+    let e = reverseEquiv[IntMod(m), Slot(n)](intModSlots(m, fn p => h(path i => absInt(p(i)))))
+    let f = fn (x: P(base)) => composeEquiv[Slot(n), IntMod(m), P(base)](e, sheetOrbit(H, D, x))
+    let t = fiberFromComponent[Circle](base, circleConnected, P, fst(c));
+    (P, (truncMap[P(base), Equiv(Slot(n), P(base))](f, t), c))
+}
+
+// The two presentations of this component agree over the family.
+pub theorem finiteCircleAtSubgroup(n: Nat, h: Path(Nat, n, zero) -> Empty)
+    -> Equiv(FiniteCircleCovers(n), CircleCoversAt(multiplesSubgroup(Above(n)))) {
+    let H = multiplesSubgroup(Above(n))
+    let U = Subgroups(integerGroup)
+    let g = countedAt(n)
+    let f = countAt(n, h)
+    equiv[FiniteCircleCovers(n), CircleCoversAt(H)](g, f,
+        fn C => subtypePath.{1, 0}[Circle -> Type](ConnectedSheets(n), connectedSheetsProp(n), f(g(C)), C, refl),
+        fn D => subtypePath.{1, 1}[ConnectedCircleCovers](fn C => Path(U, circleStabilizer(C), H),
+            fn C => subgroupsSet(integerGroup, circleStabilizer(C), H), g(f(D)), D,
+            subtypePath.{1, 0}[Circle -> Type](IsConnectedCircleCover, connectedCircleCoverProp,
+                fst(g(f(D))), fst(D), refl)))
+}

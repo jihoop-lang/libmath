@@ -283,3 +283,5 @@ theorem loops(n: Nat, h: Path(Nat, n, zero) -> Empty)
 additive group of residues modulo `n` at the standard cover. In
 particular the [two-sheeted case](../tests/finitefamilies.jhp) cannot
 contract. Its two loops are distinguished by the image of sheet zero.
+For positive `n` the [whole space of connected covers](circlemoduli.md#count-sheets)
+with `n` sheets is equivalent to K(ℤ/nℤ, 1).
