@@ -1,0 +1,72 @@
+import "cubical.jhp" { backwards, concat, equiv, transportBack }
+import "equivalence.jhp" { inverseLeft }
+
+// A path of pairs is a path of first projections together with a path
+// of second projections over that particular path.
+pub def sigmaPathData.{u, v}[A: Type.{u}](P: A -> Type.{v}, s: Sigma(a: A, P(a)), t: Sigma(a: A, P(a)))
+    -> Equiv(Path(Sigma(a: A, P(a)), s, t),
+    Sigma(p: Path(A, fst(s), fst(t)), PathP(path i => P(p(i)), snd(s), snd(t)))) {
+    let X = Path(Sigma(a: A, P(a)), s, t)
+    let Y = Sigma(p: Path(A, fst(s), fst(t)), PathP(path i => P(p(i)), snd(s), snd(t)))
+    equiv[X, Y](fn p => (path i => fst(p(i)), path i => snd(p(i))),
+        fn d => path i => (fst(d)(i), snd(d)(i)), fn p => refl, fn d => refl)
+}
+
+// A section g of f lifts to dependent pairs. Transport in the fiber
+// runs backwards along the right inverse law at the chosen base point.
+def liftSection.{u, v, w}[A: Type.{u}, B: Type.{v}](f: A -> B, g: B -> A,
+    r: (y: B) -> Path(B, f(g(y)), y), P: B -> Type.{w}, t: Sigma(y: B, P(y)))
+    -> Sigma(x: A, P(f(x))) {
+    (g(fst(t)), backwards(path i => P(r(fst(t), i)), snd(t)))
+}
+
+opaque liftSectionLaw.{u, v, w}[A: Type.{u}, B: Type.{v}](f: A -> B, g: B -> A,
+    r: (y: B) -> Path(B, f(g(y)), y), P: B -> Type.{w}, t: Sigma(y: B, P(y)))
+    -> Path(Sigma(y: B, P(y)), (f(g(fst(t))), snd(liftSection.{u, v, w}[A, B](f, g, r, P, t))), t) {
+    let p = r(fst(t))
+    path i => (p(i), transp(path j => P(p(i | ~j)), i, snd(t)))
+}
+
+// The lifted section itself has a section. Lift the other inverse law
+// and undo the extra fiber transport. This avoids assuming a triangle
+// identity between the two homotopies of a bi-invertible map.
+opaque liftOnto.{u, v, w}[A: Type.{u}, B: Type.{v}](f: A -> B, g: B -> A,
+    l: (x: A) -> Path(A, g(f(x)), x), r: (y: B) -> Path(B, f(g(y)), y),
+    P: B -> Type.{w}, t: Sigma(x: A, P(f(x))))
+    -> Sigma(z: Sigma(y: B, P(y)),
+    Path(Sigma(x: A, P(f(x))), liftSection.{u, v, w}[A, B](f, g, r, P, z), t)) {
+    let Q = fn(x: A) => P(f(x))
+    let z = liftSection.{v, u, w}[B, A](g, f, l, Q, t)
+    let p = path i => P(r(fst(z), i))
+    let undo = transportBack(p, snd(z))
+    let y: Sigma(b: B, P(b)) = (fst(z), transport(p, snd(z)))
+    let edge: Path(Sigma(x: A, Q(x)), liftSection.{u, v, w}[A, B](f, g, r, P, y), (g(fst(z)), snd(z))) =
+        path i => (g(fst(z)), undo(i));
+    (y, concat(edge, t, liftSectionLaw.{v, u, w}[B, A](g, f, l, Q, t)))
+}
+
+opaque sectionLeft.{u, v}[A: Type.{u}, B: Type.{v}](f: A -> B, g: B -> A,
+    r: (y: B) -> Path(B, f(g(y)), y), x: A, z: Sigma(y: B, Path(A, g(y), x)))
+    -> Path(A, g(f(x)), x) {
+    path i => hcomp(A, g(r(fst(z), i)), j => {
+            i = i0 => g(f(snd(z)(j)))
+            i = i1 => snd(z)(j)
+        })
+}
+
+// Changing the base by an equivalence preserves the total space of
+// every family, including families with higher paths in their fibers.
+pub def reindexSigma.{u, v, w}[A: Type.{u}, B: Type.{v}](e: Equiv(A, B), P: B -> Type.{w})
+    -> Equiv(Sigma(x: A, P(fst(e)(x))), Sigma(y: B, P(y))) {
+    let f = fst(e)
+    let g = fst(snd(snd(e)))
+    let l = inverseLeft(f, snd(e))
+    let r = snd(snd(snd(e)))
+    let X = Sigma(x: A, P(f(x)))
+    let Y = Sigma(y: B, P(y))
+    let forward: X -> Y = fn t => (f(fst(t)), snd(t))
+    let back = liftSection.{u, v, w}[A, B](f, g, r, P)
+    let right = liftSectionLaw.{u, v, w}[A, B](f, g, r, P)
+    equiv.{max(u, w), max(v, w)}[X, Y](forward, back,
+        fn t => sectionLeft[X, Y](forward, back, right, t, liftOnto.{u, v, w}[A, B](f, g, l, r, P, t)), right)
+}

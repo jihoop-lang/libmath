@@ -67,3 +67,39 @@ mkdir -p out/agda
 cp tests/CheckUa.agda out/agda/
 (cd out/agda && agda --no-libraries --ignore-interfaces CheckUa.agda)
 ```
+
+## 구조 동일성
+
+`Structured(S)`의 원소는 바탕 타입 `A`와 `S(A)`의 구조를 짝지은 것입니다.
+동치 `structureIdentity(S, X, Y)`에 따르면 `X`에서 `Y`로 가는 경로는 두 가지
+자료로 주어집니다. 바탕 타입 사이의 동치 `e`와 `i ↦ S(ua(e, i))` 위에서
+첫 구조를 둘째 구조로 잇는 의존 경로를 고릅니다. 이 쌍의 타입은
+`StructuredEquiv(S, X, Y)`입니다. 역함수 `structurePath`는 두 경로를
+각 구간점에서 짝짓습니다.
+
+`S(A) = A`로 두면 한 점을 지정할 수 있습니다. 부정 함수는 지정한 점
+`false`를 `true`로 보냅니다. 이렇게 얻은 점이 지정된 타입 사이의 경로를
+따라 다른 점을 운반해도 같은 부정 함수가 계산됩니다.
+
+```jihoop check
+import "@libmath/foundations/cubical.jhp" { uaLine }
+import "@libmath/foundations/structure.jhp" *
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def Point(A: Type) -> Type { A }
+def off : Structured(Point) { (Bool, false) }
+def on : Structured(Point) { (Bool, true) }
+def swap : StructuredEquiv(Point, off, on) { (colorSwap, uaLine(colorSwap, false)) }
+
+theorem swapsOther : Path(Bool, transport(path i => fst(structurePath(Point, off, on, swap, i)), true), false) {
+    structurePathBeta(Point, off, on, swap, true)
+}
+```
+
+[증명](../../foundations/structure.jhp)은 `sigmaPathData`로 쌍의 경로를 분해한 뒤
+`reindexSigma`로 바탕 타입 사이의 경로를 동치로 바꿉니다. 바탕 타입과
+구조가 서로 다른 우주에 있어도 되고, 구조에 고차 경로가 있어도 됩니다.
+예를 들어 [원 테스트](../../tests/structure_identity.jhp)는 바탕 타입의 동치가
+항등인 묶음의 루프에서 감김수 1을 복원합니다. 모든 `S(A)`가 명제라면
+`propertyIdentity`를 써서 바탕 타입 사이의 동치만으로 경로를 나타낼 수
+있습니다.

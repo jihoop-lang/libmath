@@ -1,0 +1,58 @@
+import "cubical.jhp" { equiv, ua, uaBeta }
+import "equivalence.jhp" { composeEquiv, reverseEquiv }
+import "proposition.jhp" { IsProp, propLine }
+import "reindex.jhp" { reindexSigma, sigmaPathData }
+import "sets.jhp" { overSet, propSet }
+import "univalence.jhp" { univalence }
+
+// Structures need not be sets. The second component records the actual
+// identification of the structures along the equivalence of carriers.
+pub def Structured.{u, v}(S: Type.{u} -> Type.{v}) -> Type.{max(u + 1, v)} {
+    Sigma(A: Type.{u}, S(A))
+}
+
+pub def StructuredEquiv.{u, v}(S: Type.{u} -> Type.{v}, X: Structured.{u, v}(S), Y: Structured.{u, v}(S))
+    -> Type.{max(u, v)} {
+    Sigma(e: Equiv(fst(X), fst(Y)), PathP(path i => S(ua(e, i)), snd(X), snd(Y)))
+}
+
+// First split the path of pairs. Then use univalence to reindex the
+// dependent path by a carrier equivalence. Both maps retain the fiber.
+pub def structureIdentity.{u, v}(S: Type.{u} -> Type.{v}, X: Structured.{u, v}(S), Y: Structured.{u, v}(S))
+    -> Equiv(Path(Structured.{u, v}(S), X, Y), StructuredEquiv.{u, v}(S, X, Y)) {
+    let P = Path(Type.{u}, fst(X), fst(Y))
+    let E = Equiv(fst(X), fst(Y))
+    let fibers = fn(p: P) => PathP(path i => S(p(i)), snd(X), snd(Y))
+    let split = sigmaPathData.{u + 1, v}[Type.{u}](S, X, Y)
+    let base = reverseEquiv[P, E](univalence(fst(X), fst(Y)))
+    let total = reindexSigma.{u, u + 1, v}[E, P](base, fibers)
+    let D = Sigma(p: P, fibers(p))
+    let Z = StructuredEquiv.{u, v}(S, X, Y)
+    composeEquiv[Path(Structured.{u, v}(S), X, Y), D, Z](split, reverseEquiv[Z, D](total))
+}
+
+pub def structurePath.{u, v}(S: Type.{u} -> Type.{v}, X: Structured.{u, v}(S), Y: Structured.{u, v}(S),
+    d: StructuredEquiv.{u, v}(S, X, Y)) -> Path(Structured.{u, v}(S), X, Y) {
+    path i => (ua(fst(d), i), snd(d)(i))
+}
+
+pub theorem structurePathBeta.{u, v}(S: Type.{u} -> Type.{v}, X: Structured.{u, v}(S), Y: Structured.{u, v}(S),
+    d: StructuredEquiv.{u, v}(S, X, Y), x: fst(X))
+    -> Path(fst(Y), transport(path i => fst(structurePath.{u, v}(S, X, Y, d, i)), x), fst(fst(d))(x)) {
+    uaBeta(fst(d), x)
+}
+
+// For a property every carrier equivalence automatically respects the
+// structure. Its witness is unique even when the carriers have loops.
+pub def propertyIdentity.{u, v}(S: Type.{u} -> Type.{v}, h: (A: Type.{u}) -> IsProp(S(A)),
+    X: Structured.{u, v}(S), Y: Structured.{u, v}(S))
+    -> Equiv(Path(Structured.{u, v}(S), X, Y), Equiv(fst(X), fst(Y))) {
+    let E = Equiv(fst(X), fst(Y))
+    let Z = StructuredEquiv.{u, v}(S, X, Y)
+    let family = fn(e: E) => path i => S(ua(e, i))
+    let witness = fn(e: E) => propLine(family(e), snd(X), snd(Y), h(fst(Y)))
+    let unique = fn(e: E) => overSet(family(e), snd(X), snd(Y), propSet(h(fst(Y))))
+    let project = equiv[Z, E](fn d => fst(d), fn e => (e, witness(e)),
+        fn d => path i => (fst(d), unique(fst(d), witness(fst(d)), snd(d), i)), fn e => refl)
+    composeEquiv[Path(Structured.{u, v}(S), X, Y), Z, E](structureIdentity.{u, v}(S, X, Y), project)
+}

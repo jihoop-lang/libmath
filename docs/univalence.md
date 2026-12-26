@@ -71,3 +71,40 @@ mkdir -p out/agda
 cp tests/CheckUa.agda out/agda/
 (cd out/agda && agda --no-libraries --ignore-interfaces CheckUa.agda)
 ```
+
+## Structure identity
+
+A point of `Structured(S)` pairs a carrier `A` with a structure in
+`S(A)`. The equivalence `structureIdentity(S, X, Y)` characterizes a path
+from `X` to `Y` by two pieces of data. Choose an equivalence `e` of the
+carriers and a dependent path from the first structure to the second
+over `i ↦ S(ua(e, i))`. The pair has type `StructuredEquiv(S, X, Y)`.
+The inverse `structurePath` pairs these two lines pointwise.
+
+Take `S(A) = A` to mark a point. Negation sends the marked point
+`false` to `true`. Transporting the other point along the resulting
+path of pointed types computes the same negation.
+
+```jihoop check
+import "@libmath/foundations/cubical.jhp" { uaLine }
+import "@libmath/foundations/structure.jhp" *
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def Point(A: Type) -> Type { A }
+def off : Structured(Point) { (Bool, false) }
+def on : Structured(Point) { (Bool, true) }
+def swap : StructuredEquiv(Point, off, on) { (colorSwap, uaLine(colorSwap, false)) }
+
+theorem swapsOther : Path(Bool, transport(path i => fst(structurePath(Point, off, on, swap, i)), true), false) {
+    structurePathBeta(Point, off, on, swap, true)
+}
+```
+
+The [proof](../foundations/structure.jhp) separates a path of pairs
+with `sigmaPathData`, then uses `reindexSigma` to change the base from
+paths of types to equivalences. The carrier and structure can live in
+different universes. The structure can have higher paths. For example,
+[the circle test](../tests/structure_identity.jhp) recovers a winding of
+one from a bundled loop whose carrier equivalence is the identity.
+When every `S(A)` is a proposition, `propertyIdentity` simplifies the
+answer to an equivalence of the carriers alone.
