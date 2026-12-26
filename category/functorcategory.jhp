@@ -1,0 +1,70 @@
+import "../foundations/cubical.jhp" { sym }
+import "../foundations/sets.jhp" { IsSet, injectiveSet, piSet }
+import "category.jhp" { Category, Hom, catAssoc, compose, homSet, idThen, makeCategory, thenId }
+import "functor.jhp" { Functor, Transformation, idTransformation, joinFunctorLaw, mapArrow, transformationExt }
+
+pub opaque transformationSet.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D))
+    -> IsSet(Transformation.{a, u, b, v}[A, B](C, D, F, G)) {
+    let T = Transformation.{a, u, b, v}[A, B](C, D, F, G)
+    let H = fn(x: A) => Hom(D, fst(F)(x), fst(G)(x))
+    let s = piSet.{a, v}[A](H, fn x => homSet(D, fst(F)(x), fst(G)(x)))
+    injectiveSet[T, (x: A) -> H(x)](fn t => fst(t), s,
+        fn t => fn k => fn p => transformationExt.{a, u, b, v}[A, B](C, D, F, G, t, k, fn x => path i => p(i, x)))
+}
+
+// Paste two naturality squares. The middle seam is the associator
+// for the route that visits the shared vertical edge g.
+opaque pasteSquares.{b, v}[B: Type.{b}](D: Category.{b, v}(B), x: B, y: B, z: B, p: B, q: B, r: B,
+    f: Hom(D, x, p), g: Hom(D, y, q), h: Hom(D, z, r),
+    s: Hom(D, x, y), t: Hom(D, p, q), k: Hom(D, y, z), l: Hom(D, q, r),
+    first: Path(Hom(D, x, q), compose(D, x, y, q, s, g), compose(D, x, p, q, f, t)),
+    second: Path(Hom(D, y, r), compose(D, y, z, r, k, h), compose(D, y, q, r, g, l)))
+    -> Path(Hom(D, x, r), compose(D, x, z, r, compose(D, x, y, z, s, k), h),
+    compose(D, x, p, r, f, compose(D, p, q, r, t, l))) {
+    let c = compose(D)
+    path i => hcomp(Hom(D, x, r), catAssoc(D, x, y, q, r, s, g, l, ~i), j => {
+            i = i0 => joinFunctorLaw(path a => c(x, y, r, s, second(~a)), c(x, z, r, c(x, y, z, s, k), h),
+                sym(catAssoc(D, x, y, z, r, s, k, h)), j)
+            i = i1 => joinFunctorLaw(path a => c(x, q, r, first(a), l), c(x, p, r, f, c(p, q, r, t, l)),
+                catAssoc(D, x, p, q, r, f, t, l), j)
+        })
+}
+
+pub def composeTransformation.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    H: Functor.{a, u, b, v}[A, B](C, D), s: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    t: Transformation.{a, u, b, v}[A, B](C, D, G, H)) -> Transformation.{a, u, b, v}[A, B](C, D, F, H) {
+    let p = fst(F)
+    let q = fst(G)
+    let r = fst(H)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D);
+    (fn x => compose(D, p(x), q(x), r(x), fst(s)(x), fst(t)(x)),
+        fn x => fn y => fn f => pasteSquares(D, p(x), q(x), r(x), p(y), q(y), r(y),
+            m(F, x, y, f), m(G, x, y, f), m(H, x, y, f), fst(s)(x), fst(s)(y), fst(t)(x), fst(t)(y),
+            snd(s)(x, y, f), snd(t)(x, y, f)))
+}
+
+pub def functorCategory.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B))
+    -> Category.{max(a, u, b, v), max(a, u, v)}(Functor.{a, u, b, v}[A, B](C, D)) {
+    let T = Transformation.{a, u, b, v}[A, B](C, D)
+    let ext = transformationExt.{a, u, b, v}[A, B](C, D)
+    let c = composeTransformation.{a, u, b, v}[A, B](C, D)
+    let id = idTransformation.{a, u, b, v}[A, B](C, D)
+    makeCategory.{max(a, u, b, v), max(a, u, v)}[Functor.{a, u, b, v}[A, B](C, D)](
+        T, id, c, transformationSet.{a, u, b, v}[A, B](C, D),
+        (fn F => fn G => fn s => ext(F, G, c(F, F, G, id(F), s), s,
+                fn x => idThen(D, fst(F)(x), fst(G)(x), fst(s)(x))),
+            (fn F => fn G => fn s => ext(F, G, c(F, G, G, s, id(G)), s,
+                    fn x => thenId(D, fst(F)(x), fst(G)(x), fst(s)(x))),
+                fn F => fn G => fn H => fn K => fn s => fn t => fn k =>
+                ext(F, K, c(F, H, K, c(F, G, H, s, t), k), c(F, G, K, s, c(G, H, K, t, k)),
+                    fn x => catAssoc(D, fst(F)(x), fst(G)(x), fst(H)(x), fst(K)(x), fst(s)(x), fst(t)(x), fst(k)(x))))))
+}
+
+pub def evaluationFunctor.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B), x: A)
+    -> Functor.{max(a, u, b, v), max(a, u, v), b, v}[Functor.{a, u, b, v}[A, B](C, D), B](
+    functorCategory.{a, u, b, v}[A, B](C, D), D) {
+    (fn F => fst(F)(x), (fn F => fn G => fn t => fst(t)(x),
+            (fn F => refl, fn F => fn G => fn H => fn s => fn t => refl)))
+}

@@ -1,0 +1,63 @@
+import "@libmath/category.jhp" *
+import "@libmath/foundations/cubical.jhp" { uaLine }
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/foundations/unit.jhp" { One, star }
+import "@libmath/topology/sheets.jhp" { colorSwap, flipColor, flipColorTwice }
+
+// A one-object category whose arrows are all Boolean endomorphisms.
+// The two actions are related by conjugation with negation.
+def C: Category(One) { setCategory[One](fn _ => Bool, fn _ => boolSet) }
+def flags: SetObject { (Bool, boolSet) }
+def Action: Type1 { Functor.{0, 0, 1, 0}[One, SetObject](C, allSets) }
+def actions: Category.{1, 0}(Action) { functorCategory.{0, 0, 1, 0}[One, SetObject](C, allSets) }
+
+def original: Action {
+    (fn _ => flags, (fn x => fn y => fn h => h,
+            (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+def conjugate: Action {
+    (fn _ => flags, (fn x => fn y => fn h => fn b => !h(!b),
+            (fn x => path i => fn b => flipColorTwice(b, i),
+                fn x => fn y => fn z => fn f => fn g => path i => fn b => !g(flipColorTwice(f(!b), ~i)))))
+}
+
+def toggle: Hom(actions, original, conjugate) {
+    (fn _ => flipColor, fn x => fn y => fn f => path i => fn b => !f(flipColorTwice(b, i)))
+}
+
+def conjugacy: Iso(actions, original, conjugate) {
+    naturalIso.{0, 0, 1, 0}[One, SetObject](C, allSets, original, conjugate, toggle,
+        fn _ => snd(equivSetIso(flags, flags, colorSwap)))
+}
+
+theorem inverseComponent: Path(Bool, fst(isoBackward(actions, original, conjugate, conjugacy))(star, false), true) {
+    refl
+}
+
+theorem twice: Path(Bool, fst(compose(actions, original, conjugate, original,
+            fst(conjugacy), isoBackward(actions, original, conjugate, conjugacy)))(star, true), true) { refl }
+
+theorem evaluate: Path(Bool, mapArrow.{1, 0, 1, 0}[Action, SetObject](actions, allSets,
+        evaluationFunctor.{0, 0, 1, 0}[One, SetObject](C, allSets, star), original, conjugate, toggle, true), false) {
+    refl
+}
+
+// The source need not be univalent. The path in the functor category
+// changes the arrow action and transports every Boolean by negation.
+def equalActions: Path(Action, original, conjugate) {
+    isoToPath(actions, functorCategoryUnivalent.{0, 0, 1, 0}[One, SetObject](C, allSets, allSetsUnivalent),
+        original, conjugate, conjugacy)
+}
+theorem changesValue: Path(Bool, transport(path i => fst(fst(equalActions(i))(star)), true), false) {
+    refl
+}
+theorem changesArrow(h: Bool -> Bool, b: Bool)
+    -> PathP(path i => fst(fst(equalActions(i))(star)), h(b), !h(!(!b))) {
+    let f = mapArrow.{0, 0, 1, 0}[One, SetObject](C, allSets)
+    let e = naturalIsoAt.{0, 0, 1, 0}[One, SetObject](C, allSets, original, conjugate, conjugacy, star)
+    path i => f(equalActions(i), star, star, h, uaLine(setIsoEquiv(flags, flags, e), b, i))
+}
+
+theorem recovers: Path(Iso(actions, original, conjugate), idToIso(actions, original, conjugate, equalActions), conjugacy) {
+    naturalIsoPathBeta.{0, 0, 1, 0}[One, SetObject](C, allSets, allSetsUnivalent, original, conjugate, conjugacy)
+}

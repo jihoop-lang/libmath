@@ -241,3 +241,44 @@ inverse and the fact that every hom type is a set.
 as its hom type. Every such arrow is invertible by `coreInverse`.
 `forgetCore` sends it to its forward map, and `coreFunctor` restricts
 any functor to the cores. See [the two directions and a Boolean swap](../tests/category_iso.jhp).
+
+## Paths of functors
+
+The objects of `functorCategory(C, D)` are functors, and its arrows are
+natural transformations. `composeTransformation` composes components in
+`D` and pastes their naturality squares. `evaluationFunctor` at an object
+`x` returns the value of a functor or the component of a transformation
+at `x`.
+
+An isomorphism in this category is a `NaturalIso`. To construct one with
+`naturalIso`, give a natural transformation and an inverse with both
+triangle laws for each component. The inverse components are natural by
+`inverseSquare`. Conversely, `naturalIsoAt` evaluates a natural isomorphism
+at any object. `naturalIsoPointwise` packages both directions as an equivalence.
+
+If the target category is [univalent](univalence.md#univalent-categories),
+`functorCategoryUnivalent` makes the functor category univalent as well.
+For example, naturally isomorphic set-valued diagrams determine a path.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, Functor, NaturalIso, SetObject, allSets, allSetsUnivalent, naturalIsoPath }
+
+theorem diagramPath[O: Type](C: Category(O),
+    F: Functor.{0, 0, 1, 0}[O, SetObject](C, allSets),
+    G: Functor.{0, 0, 1, 0}[O, SetObject](C, allSets),
+    d: NaturalIso.{0, 0, 1, 0}[O, SetObject](C, allSets, F, G))
+    -> Path(Functor.{0, 0, 1, 0}[O, SetObject](C, allSets), F, G) {
+    naturalIsoPath.{0, 0, 1, 0}[O, SetObject](C, allSets, allSetsUnivalent, F, G, d)
+}
+```
+
+The proof first turns each component into an object path.
+`homPathEquiv` identifies dependent paths of arrows with commuting
+squares, so naturality supplies the arrow part of `functorPath`.
+`naturalIsoPathBeta` and `naturalIsoPathEta` prove both round trips.
+
+In the [Boolean example](../tests/functor_category.jhp), the source has
+one object and every function on Booleans as an arrow. One diagram uses
+each function unchanged. The other acts by `b ↦ !f(!b)`. Negation
+intertwines the two actions. In the resulting path of diagrams, transport
+moves `true` to `false` and carries each arrow to its conjugate.

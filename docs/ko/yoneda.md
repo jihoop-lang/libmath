@@ -240,3 +240,42 @@ theorem recover[O: Type](C: Category(O), x: O, y: O,
 있음을 증명합니다. `forgetCore`는 각 동형을 정방향 사상으로 보내고,
 `coreFunctor`는 임의의 함자를 양쪽 범주의 가역 사상에 제한합니다.
 [양방향 계산과 불리언 교환 예제](../../tests/category_iso.jhp)도 참조하세요.
+
+## 함자 사이의 경로
+
+`functorCategory(C, D)`의 대상은 함자이고 사상은 자연변환입니다.
+`composeTransformation`은 `D`에서 성분들을 합성하고 자연성 사각형을
+이어 붙입니다. 대상 `x`에서의 `evaluationFunctor`는 함자를 `x`에서의
+값으로, 자연변환을 `x`에서의 성분으로 보냅니다.
+
+이 범주의 동형이 `NaturalIso`입니다. `naturalIso`로 동형을 만들려면
+자연변환을 주고 각 성분에 역과 두 역법칙을 주면 됩니다. `inverseSquare`가
+역성분의 자연성을 증명합니다. 반대로 `naturalIsoAt`은 임의의 대상에서
+자연동형을 평가합니다. `naturalIsoPointwise`는 이 두 방향을 동치로 묶습니다.
+
+목표 범주가 [유니밸런트 범주](univalence.md#유니밸런트-범주)이면
+`functorCategoryUnivalent`에 따라 함자 범주도 유니밸런트 범주입니다.
+예를 들어 집합에 값을 갖는 도표 사이의 자연동형으로부터 경로를 얻습니다.
+
+```jihoop check
+import "@libmath/category.jhp" { Category, Functor, NaturalIso, SetObject, allSets, allSetsUnivalent, naturalIsoPath }
+
+theorem diagramPath[O: Type](C: Category(O),
+    F: Functor.{0, 0, 1, 0}[O, SetObject](C, allSets),
+    G: Functor.{0, 0, 1, 0}[O, SetObject](C, allSets),
+    d: NaturalIso.{0, 0, 1, 0}[O, SetObject](C, allSets, F, G))
+    -> Path(Functor.{0, 0, 1, 0}[O, SetObject](C, allSets), F, G) {
+    naturalIsoPath.{0, 0, 1, 0}[O, SetObject](C, allSets, allSetsUnivalent, F, G, d)
+}
+```
+
+증명은 각 성분을 먼저 대상 사이의 경로로 바꿉니다. `homPathEquiv`가
+사상 사이의 의존 경로를 가환 사각형과 동일시하므로 자연성으로
+`functorPath`의 사상 부분을 채울 수 있습니다. `naturalIsoPathBeta`와
+`naturalIsoPathEta`는 두 왕복이 항등임을 증명합니다.
+
+[불리언 예제](../../tests/functor_category.jhp)의 출발 범주는 대상이 하나이고
+불리언에서 불리언으로 가는 모든 함수를 사상으로 갖습니다. 첫 도표는 각
+함수를 그대로 쓰고 둘째 도표는 `b ↦ !f(!b)`로 작용합니다. 부정 함수가
+두 작용을 잇습니다. 이렇게 얻은 도표 사이의 경로를 따라 운반하면
+`true`는 `false`로, 각 사상은 부정 함수로 켤레를 취한 사상으로 옮겨집니다.

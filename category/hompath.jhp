@@ -1,0 +1,55 @@
+import "../foundations/cubical.jhp" { equiv }
+import "category.jhp" { Category, Hom, compose, homSet, idThen, thenId }
+import "functor.jhp" { joinFunctorLaw }
+import "isomorphism.jhp" { Iso }
+import "univalent.jhp" { IsUnivalent, idToIso, idToIsoRefl, isoToPath, isoToPathBeta }
+
+// A square from f to g with specified isomorphisms on both endpoints.
+pub def HomSquare.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, a: O, b: O,
+    s: Iso(C, x, a), t: Iso(C, y, b), f: Hom(C, x, y), g: Hom(C, a, b)) -> Type.{h} {
+    Path(Hom(C, x, b), compose(C, x, a, b, fst(s), g), compose(C, x, y, b, f, fst(t)))
+}
+
+// At constant object paths the two unit laws identify commutativity
+// with equality of arrows. Both are propositions since homs are sets.
+opaque constantSquare.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y), g: Hom(C, x, y))
+    -> Equiv(Path(Hom(C, x, y), f, g),
+    HomSquare(C, x, y, x, y, idToIso(C, x, x, refl), idToIso(C, y, y, refl), f, g)) {
+    let H = Hom(C, x, y)
+    let l = joinFunctorLaw(path i => compose(C, x, x, y, fst(idToIsoRefl(C, x, i)), g), g, idThen(C, x, y, g))
+    let r = joinFunctorLaw(path i => compose(C, x, y, y, f, fst(idToIsoRefl(C, y, i))), f, thenId(C, x, y, f))
+    let P = Path(H, f, g)
+    let Q = Path(H, l(i0), r(i0))
+    let forward = fn(p: P) => path i => hcomp(H, p(~i), j => {
+            i = i0 => l(~j)
+            i = i1 => r(~j)
+        })
+    let back = fn(q: Q) => path i => hcomp(H, q(~i), j => {
+            i = i0 => r(j)
+            i = i1 => l(j)
+        })
+    equiv[P, Q](forward, back, fn p => homSet(C, x, y, f, g, back(forward(p)), p),
+        fn q => homSet(C, x, y, l(i0), r(i0), forward(back(q)), q))
+}
+
+// Shrink both endpoint paths at once, leaving the far arrow variable.
+// This requires no univalence assumption on the category.
+pub opaque homPathEquiv.{o, h}[O: Type.{o}](C: Category.{o, h}(O), x: O, y: O, a: O, b: O,
+    p: Path(O, x, a), q: Path(O, y, b), f: Hom(C, x, y), g: Hom(C, a, b))
+    -> Equiv(PathP(path i => Hom(C, p(i), q(i)), f, g),
+    HomSquare(C, x, y, a, b, idToIso(C, x, a, p), idToIso(C, y, b, q), f, g)) {
+    let family = path j => (k: Hom(C, p(j), q(j))) ->
+        Equiv(PathP(path i => Hom(C, p(i & j), q(i & j)), f, k),
+        HomSquare(C, x, y, p(j), q(j), idToIso(C, x, p(j), path i => p(i & j)),
+            idToIso(C, y, q(j), path i => q(i & j)), f, k))
+    transport(family, constantSquare(C, x, y, f))(g)
+}
+
+pub opaque isoSquarePath.{o, h}[O: Type.{o}](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O, a: O, b: O,
+    s: Iso(C, x, a), t: Iso(C, y, b), f: Hom(C, x, y), g: Hom(C, a, b), w: HomSquare(C, x, y, a, b, s, t, f, g))
+    -> PathP(path i => Hom(C, isoToPath(C, U, x, a, s, i), isoToPath(C, U, y, b, t, i)), f, g) {
+    let e = homPathEquiv(C, x, y, a, b, isoToPath(C, U, x, a, s), isoToPath(C, U, y, b, t), f, g)
+    let square = transport(path i => HomSquare(C, x, y, a, b,
+            isoToPathBeta(C, U, x, a, s, ~i), isoToPathBeta(C, U, y, b, t, ~i), f, g), w)
+    fst(snd(snd(e)))(square)
+}

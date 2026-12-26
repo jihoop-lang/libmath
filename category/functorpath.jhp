@@ -1,0 +1,48 @@
+import "../foundations/proposition.jhp" { IsProp, propLine }
+import "../foundations/sets.jhp" { IsSet, arrowSet, piSet, sigmaPathExt, subtypeSet }
+import "category.jhp" { Category, Hom, catId, compose, homSet }
+import "functor.jhp" { ArrowMap, Functor, FunctorLaws, FunctorOn, mapArrow }
+
+pub opaque functorLawsProp.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: A -> B, m: ArrowMap.{a, u, b, v}[A, B](C, D, F)) -> IsProp(FunctorLaws.{a, u, b, v}[A, B](C, D, F, m)) {
+    fn l => fn r => path i =>
+        (fn x => homSet(D, F(x), F(x), m(x, x, catId(C, x)), catId(D, F(x)), fst(l)(x), fst(r)(x), i),
+        fn x => fn y => fn z => fn f => fn g => homSet(D, F(x), F(z), m(x, z, compose(C, x, y, z, f, g)),
+            compose(D, F(x), F(y), F(z), m(x, y, f), m(y, z, g)), snd(l)(x, y, z, f, g), snd(r)(x, y, z, f, g), i))
+}
+
+pub opaque functorOnSet.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: A -> B) -> IsSet(FunctorOn.{a, u, b, v}[A, B](C, D, F)) {
+    let H = fn(x: A) => fn(y: A) => Hom(C, x, y) -> Hom(D, F(x), F(y))
+    let sets = piSet.{a, max(a, u, v)}[A](fn x => (y: A) -> H(x, y),
+        fn x => piSet.{a, max(u, v)}[A](H(x),
+            fn y => arrowSet[Hom(C, x, y), Hom(D, F(x), F(y))](homSet(D, F(x), F(y)))))
+    subtypeSet.{max(a, u, v), max(a, u, v)}[ArrowMap.{a, u, b, v}[A, B](C, D, F)](
+        FunctorLaws.{a, u, b, v}[A, B](C, D, F), functorLawsProp.{a, u, b, v}[A, B](C, D, F), sets)
+}
+
+// Specify a path on objects and a dependent path on each arrow.
+// The two laws extend uniquely over this family of arrow maps.
+pub def functorPath.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    p: (x: A) -> Path(B, fst(F)(x), fst(G)(x)),
+    q: (x: A) -> (y: A) -> (f: Hom(C, x, y)) -> PathP(path i => Hom(D, p(x, i), p(y, i)),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f), mapArrow.{a, u, b, v}[A, B](C, D, G, x, y, f)))
+    -> Path(Functor.{a, u, b, v}[A, B](C, D), F, G) {
+    let objs = path i => fn(x: A) => p(x, i)
+    let maps = path i => fn(x: A) => fn(y: A) => fn(f: Hom(C, x, y)) => q(x, y, f, i)
+    let laws = propLine(path i => FunctorLaws.{a, u, b, v}[A, B](C, D, objs(i), maps(i)),
+        snd(snd(F)), snd(snd(G)), functorLawsProp.{a, u, b, v}[A, B](C, D, fst(G), fst(snd(G))))
+    path i => (objs(i), (maps(i), laws(i)))
+}
+
+// Comparing the objects suffices for paths between paths. Comparing
+// the functors themselves also requires the arrow condition above.
+pub opaque functorPathExt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    p: Path(Functor.{a, u, b, v}[A, B](C, D), F, G), q: Path(Functor.{a, u, b, v}[A, B](C, D), F, G),
+    e: (x: A) -> Path(Path(B, fst(F)(x), fst(G)(x)), path i => fst(p(i))(x), path i => fst(q(i))(x)))
+    -> Path(Path(Functor.{a, u, b, v}[A, B](C, D), F, G), p, q) {
+    sigmaPathExt.{max(a, b), max(a, u, v)}[A -> B](FunctorOn.{a, u, b, v}[A, B](C, D),
+        functorOnSet.{a, u, b, v}[A, B](C, D), F, G, p, q, path j => path i => fn x => e(x, j, i))
+}

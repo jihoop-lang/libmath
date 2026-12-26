@@ -1,0 +1,78 @@
+import "../foundations/cubical.jhp" { pathInd, sym }
+import "category.jhp" { Category }
+import "functor.jhp" { Functor, joinFunctorLaw, mapArrow, transformationExt }
+import "functorcategory.jhp" { functorCategory }
+import "functorpath.jhp" { functorPath, functorPathExt }
+import "hompath.jhp" { isoSquarePath }
+import "isomorphism.jhp" { Iso, catIsoExt, isoIdentity }
+import "naturalisomorphism.jhp" { NaturalIso, naturalIsoAt }
+import "univalent.jhp" { IsUnivalent, idToIso, idToIsoRefl, isoToPath, isoToPathBeta, isoToPathEta }
+
+// Univalence of the target gives paths on objects. Each naturality
+// square supplies precisely the dependent path required on an arrow.
+pub def naturalIsoPath.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    U: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    d: NaturalIso.{a, u, b, v}[A, B](C, D, F, G)) -> Path(Functor.{a, u, b, v}[A, B](C, D), F, G) {
+    let p = fst(F)
+    let q = fst(G)
+    let m = mapArrow.{a, u, b, v}[A, B](C, D)
+    let e = naturalIsoAt.{a, u, b, v}[A, B](C, D, F, G, d)
+    functorPath.{a, u, b, v}[A, B](C, D, F, G,
+        fn x => isoToPath(D, U, p(x), q(x), e(x)),
+        fn x => fn y => fn f => isoSquarePath(D, U, p(x), p(y), q(x), q(y), e(x), e(y),
+            m(F, x, y, f), m(G, x, y, f), snd(fst(d))(x, y, f)))
+}
+
+// Evaluating an isomorphism induced by a path of functors agrees
+// with applying idToIso to the path of values at that object.
+pub opaque idToIsoAt.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    p: Path(Functor.{a, u, b, v}[A, B](C, D), F, G), x: A)
+    -> Path(Iso(D, fst(F)(x), fst(G)(x)), idToIso(D, fst(F)(x), fst(G)(x), path i => fst(p(i))(x)),
+    naturalIsoAt.{a, u, b, v}[A, B](C, D, F, G, idToIso(functorCategory.{a, u, b, v}[A, B](C, D), F, G, p), x)) {
+    let T = Functor.{a, u, b, v}[A, B](C, D)
+    let E = functorCategory.{a, u, b, v}[A, B](C, D)
+    let at = naturalIsoAt.{a, u, b, v}[A, B](C, D, F)
+    let z = fst(F)(x)
+    let P = fn(H: T) => fn(r: Path(T, F, H)) => Path(Iso(D, z, fst(H)(x)),
+        idToIso(D, z, fst(H)(x), path i => fst(r(i))(x)), at(H, idToIso(E, F, H, r), x))
+    let ids = catIsoExt(D, z, z, at(F, isoIdentity(E, F), x), isoIdentity(D, z), refl)
+    let law = joinFunctorLaw(path i => at(F, idToIsoRefl(E, F, i), x), isoIdentity(D, z), ids)
+    pathInd.{max(a, u, b, v), v}(T, F, P,
+        joinFunctorLaw(idToIsoRefl(D, z), at(F, idToIso(E, F, F, refl), x), sym(law)), G, p)
+}
+
+pub opaque naturalIsoPathBeta.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    U: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    d: NaturalIso.{a, u, b, v}[A, B](C, D, F, G))
+    -> Path(NaturalIso.{a, u, b, v}[A, B](C, D, F, G),
+    idToIso(functorCategory.{a, u, b, v}[A, B](C, D), F, G, naturalIsoPath.{a, u, b, v}[A, B](C, D, U, F, G, d)), d) {
+    let E = functorCategory.{a, u, b, v}[A, B](C, D)
+    let p = naturalIsoPath.{a, u, b, v}[A, B](C, D, U, F, G, d)
+    let recovered = idToIso(E, F, G, p)
+    let at = naturalIsoAt.{a, u, b, v}[A, B](C, D, F, G, d)
+    catIsoExt(E, F, G, recovered, d, transformationExt.{a, u, b, v}[A, B](C, D, F, G, fst(recovered), fst(d),
+            fn x => path i => fst(joinFunctorLaw(sym(idToIsoAt.{a, u, b, v}[A, B](C, D, F, G, p, x)),
+                    at(x), isoToPathBeta(D, U, fst(F)(x), fst(G)(x), at(x)), i))))
+}
+
+pub opaque naturalIsoPathEta.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A), D: Category.{b, v}(B),
+    U: IsUnivalent(D), F: Functor.{a, u, b, v}[A, B](C, D), G: Functor.{a, u, b, v}[A, B](C, D),
+    p: Path(Functor.{a, u, b, v}[A, B](C, D), F, G))
+    -> Path(Path(Functor.{a, u, b, v}[A, B](C, D), F, G),
+    naturalIsoPath.{a, u, b, v}[A, B](C, D, U, F, G, idToIso(functorCategory.{a, u, b, v}[A, B](C, D), F, G, p)), p) {
+    let E = functorCategory.{a, u, b, v}[A, B](C, D)
+    let q = naturalIsoPath.{a, u, b, v}[A, B](C, D, U, F, G, idToIso(E, F, G, p))
+    let at = idToIsoAt.{a, u, b, v}[A, B](C, D, F, G, p)
+    functorPathExt.{a, u, b, v}[A, B](C, D, F, G, q, p,
+        fn x => joinFunctorLaw(path i => isoToPath(D, U, fst(F)(x), fst(G)(x), at(x, ~i)), path j => fst(p(j))(x),
+            isoToPathEta(D, U, fst(F)(x), fst(G)(x), path j => fst(p(j))(x))))
+}
+
+pub def functorCategoryUnivalent.{a, u, b, v}[A: Type.{a}, B: Type.{b}](C: Category.{a, u}(A),
+    D: Category.{b, v}(B), U: IsUnivalent(D)) -> IsUnivalent(functorCategory.{a, u, b, v}[A, B](C, D)) {
+    let back = naturalIsoPath.{a, u, b, v}[A, B](C, D, U)
+    fn F => fn G =>
+        ((back(F, G), naturalIsoPathEta.{a, u, b, v}[A, B](C, D, U, F, G)),
+        (back(F, G), naturalIsoPathBeta.{a, u, b, v}[A, B](C, D, U, F, G)))
+}
