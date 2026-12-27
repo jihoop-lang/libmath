@@ -1,0 +1,125 @@
+// Exercise the same proof clients and rejected programs as the native host.
+// An explicit architecture after -- selects one runner for local checks.
+import libjihoop.platform { HOST_TARGET }
+import libjihoop.target { target_info }
+import std.build { Context, getenv, set_env, cd, run, capture, files, mkdir, jihoop }
+import std.process { resolve }
+import std.string { to_c }
+import std.testing { expect_image, fail }
+import std.text { ends_with, trim }
+import "checks.jhp" { concat, verify, scratch }
+import "clients.jhp" { examples, invalid }
+import "../scripts/library.jhp" { modules, copy }
+
+fn targets(ctx: *Context) -> []str {
+    if ctx.args.len == 0 { return concat(ctx, ["x86_64", "aarch64", "wasm32"], zeroed([]str)) }
+    for name in ctx.args {
+        if name != "x86_64" && name != "aarch64" && name != "wasm32" {
+            fail(format(ctx.mem, f"expected x86_64, aarch64 or wasm32, got {name}"))
+        }
+    }
+    ctx.args
+}
+
+fn tool(ctx: *Context, variable: str, fallback: str) -> str {
+    let configured = getenv(ctx, variable)
+    let name = if configured == "" { fallback } else { configured }
+    let path = resolve(ctx.mem, to_c(ctx.mem, ctx.root), to_c(ctx.mem, getenv(ctx, "PATH")), to_c(ctx.mem, name))
+    if path == null { fail(format(ctx.mem, f"missing {name}, set {variable}")) }
+    str(path)
+}
+
+// Only the compiler gets a preopened directory. Its output programs have
+// the same capabilities as a standalone client.
+fn engine(ctx: *Context, target: str) -> []str {
+    if target == str(target_info(HOST_TARGET).suffix) { return zeroed([]str) }
+    if target == "wasm32" {
+        return concat(ctx, [tool(ctx, "NODE", "node"), "--no-warnings"], [format(ctx.mem, f"{ctx.root}/scripts/wasi.cjs")])
+    }
+    let qemu = if target == "x86_64" { tool(ctx, "QEMU_X86_64", "qemu-x86_64") } else { tool(ctx, "QEMU_AARCH64", "qemu-aarch64") }
+    concat(ctx, [qemu], zeroed([]str))
+}
+
+pub fn clients(ctx: *Context, opt: str) {
+    let program = scratch(ctx, "client")
+    let cases = examples(ctx)
+    let path = getenv(ctx, "PATH")
+    for target in targets(ctx) {
+        let command = concat(ctx, engine(ctx, target), [program])
+        set_env(ctx, "PATH", "")
+        var last: str = ""
+        for example in cases {
+            if example.source != last {
+                ctx.timeout_ms = 60000
+                verify(ctx, [ctx.compiler, "build", "--offline", "--target", target, opt, example.source, "-o", program], 0, "", "")
+                expect_image(program, target)
+                last = example.source
+            }
+            ctx.timeout_ms = 15000
+            verify(ctx, concat(ctx, command, example.args), example.status, example.stdout, "")
+        }
+        set_env(ctx, "PATH", path)
+    }
+}
+
+fn stage(ctx: *Context, core: str) {
+    for name in modules(ctx) { copy(ctx, name, scratch(ctx, name)) }
+    copy(ctx, "project.jhp", scratch(ctx, "project.jhp"))
+    for name in files(ctx, "tests") {
+        if ends_with(name, ".jhp") { copy(ctx, name, scratch(ctx, name)) }
+    }
+    run(ctx, ["cp", "-R", format(ctx.mem, f"{core}/lib"), scratch(ctx, "lib")])
+    mkdir(ctx, scratch(ctx, "bin"))
+}
+
+fn check(ctx: *Context, command: []str, source: str) {
+    verify(ctx, concat(ctx, command, ["check", "--offline", format(ctx.mem, f"{source}.jhp")]), 0, "", "")
+}
+
+fn check_host(ctx: *Context, command: []str, run_program: []str, opt: str) {
+    let pairs: [19][2]str = [
+        ["foundations/univalence", "cubical"], ["algebra/f2", "tactics"], ["hit", "hit"],
+        ["families", "families"], ["algebra", "algebra"], ["cardinal", "cardinal"],
+        ["geometry", "scheme"], ["topology/torusgroup", "torusgroup"], ["topology", "topology"],
+        ["topology/abelianization", "eightgroup"], ["foundations/settrunc", "settrunc"],
+        ["algebra/quotgroup", "quotient"], ["topology/winding", "pathfields"],
+        ["algebra/image", "firstiso"], ["algebra/modtwo", "modtwo"], ["category/yoneda", "yoneda"],
+        ["category/kleisli", "monad"], ["data/rose", "rose"], ["inductive", "inductive"],
+    ]
+    for pair in pairs {
+        ctx.timeout_ms = 90000
+        check(ctx, command, pair[0])
+        verify(ctx, concat(ctx, command, ["build", "--offline", opt, format(ctx.mem, f"tests/{pair[1]}.jhp"), "-o", "program"]), 0, "", "")
+        ctx.timeout_ms = 15000
+        verify(ctx, run_program, 42, "", "")
+    }
+    ctx.timeout_ms = 90000
+    let extra: [8]str = ["derived/core", "derived/affine", "derived/spec", "derived", "tests/math", "tests/hodgepage", "tests/linebundle", "tests/linecharts"]
+    for name in extra { check(ctx, command, name) }
+    for rejected in invalid() {
+        verify(ctx, concat(ctx, command, ["check", "--offline", rejected.source]), 1, "", rejected.diagnostic)
+    }
+}
+
+pub fn hosts(ctx: *Context, opt: str) {
+    var core = getenv(ctx, "JIHOOP_CORE")
+    if core == "" {
+        jihoop(ctx, ["-C", "site/builder", "fetch"])
+        core = trim(capture(ctx, [ctx.compiler, "-C", "site/builder", "path", "jihoop"]))
+    }
+    stage(ctx, core)
+    let path = getenv(ctx, "PATH")
+    for target in targets(ctx) {
+        let exe = format(ctx.mem, f"{ctx.tmp}/bin/{target}")
+        let runner = engine(ctx, target)
+        let host = if target == "wasm32" { concat(ctx, runner, ["--dir", ctx.tmp]) } else { runner }
+        set_env(ctx, "PATH", "")
+        ctx.timeout_ms = 90000
+        verify(ctx, [ctx.compiler, "build", "--offline", opt, "--target", target, format(ctx.mem, f"{core}/compiler/main.jhp"), "-o", exe], 0, "", "")
+        expect_image(exe, target)
+        cd(ctx, ctx.tmp)
+        check_host(ctx, concat(ctx, host, [exe]), concat(ctx, runner, [scratch(ctx, "program")]), opt)
+        cd(ctx, ctx.root)
+        set_env(ctx, "PATH", path)
+    }
+}

@@ -1,0 +1,258 @@
+import "../../testing/proofs.jhp" *
+import "../../testing/differential_model.jhp" { Model, derivations, in_image, check_plane, modular }
+import "../../testing/clients.jhp" as examples
+import std.json { encode_string }
+
+fn polynomial(mem: *Arena, f: i64, names: []str) -> str {
+    let result = buffer(mem)
+    for i, name in names {
+        if (f & (1 << i)) != 0 {
+            if result.len > 0 { append(result, "+") }
+            append(result, name)
+        }
+    }
+    if result.len == 0 { return "0" }
+    text(result)
+}
+
+fn cell(output: *Buffer, value: str, width: i64) {
+    append(output, value)
+    for i in value.len..width { append(output, " ") }
+}
+
+fn dual_output(mem: *Arena, m: *Model) -> str {
+    let output = buffer(mem)
+    append(output, "B = F2[e]/(e^2),  d(a + be) = b de\nx     dx    [dx]   [x de]\n")
+    let d = m.maps[1]
+    for f in 0..4 {
+        cell(output, polynomial(mem, f, ["1", "e"]), 6)
+        cell(output, if d[f] != 0 { "de" } else { "0" }, 6)
+        cell(output, if in_image(d[..4], d[f]) { "0" } else { "e de" }, 7)
+        append(output, if in_image(d[..4], f) { "0\n" } else { "e de\n" })
+    }
+    text(output)
+}
+
+fn plane_output(mem: *Arena, m: *Model) -> str {
+    let output = buffer(mem)
+    append(output, `B = F2[x,y]/(x^2,y^2),   df = X(f) dx + Y(f) dy
+f          X(f)       Y(f)       [f dx ^ dy]
+`)
+    let dx = m.maps[16]
+    let dy = m.maps[1]
+    var boundaries = zeroed([16]bool)
+    for x in dx { for y in dy { boundaries[x ^ y] = true } }
+    for f in 0..16 {
+        for z in [f, dx[f], dy[f]] { cell(output, polynomial(mem, z, ["1", "x", "y", "xy"]), 11) }
+        append(output, if boundaries[f] { "0\n" } else { "[xy dx ^ dy]\n" })
+    }
+    text(output)
+}
+
+fn node_output(mem: *Arena, m: *Model) -> str {
+    let output = buffer(mem)
+    append(output, `xy = 0 over F2,  d(xy) = y dx + x dy
+point   gradient   tangent vectors          dim
+`)
+    for point in 0..4 {
+        let a = point & 1
+        let b = point >> 1
+        if m.mul[a][b] != 0 { continue }
+        let vectors = buffer(mem)
+        var lifts = 0
+        for vector in 0..4 {
+            let u = vector & 1
+            let v = vector >> 1
+            if m.mul[a + 2 * u][b + 2 * v] != 0 { continue }
+            if lifts > 0 { append(vectors, " ") }
+            append(vectors, format(mem, f"({u},{v})"))
+            lifts += 1
+        }
+        let dim = if lifts == 1 { 0 } else if lifts == 2 { 1 } else { 2 }
+        expect_equal(lifts, 1 << dim)
+        append(output, format(mem, f"({a},{b})   ({b},{a})      "))
+        cell(output, text(vectors), 26)
+        append(output, format(mem, f"{dim}\n"))
+    }
+    text(output)
+}
+
+fn projective_output(mem: *Arena) -> str {
+    let output = buffer(mem)
+    append(output, "P^1 over F2,  u = 1/t\noverlap form      class in H^2\n")
+    let powers = [-1, 0, -2]
+    for bits in 0..8 {
+        let form = buffer(mem)
+        var boundary = true
+        for i, term in ["dt/t", "dt", "du"] {
+            if (bits & (1 << i)) != 0 {
+                if form.len != 0 { append(form, " + ") }
+                append(form, str(term))
+                if powers[i] < 0 && powers[i] > -2 { boundary = false }
+            }
+        }
+        if form.len == 0 { append(form, "0") }
+        cell(output, text(form), 18)
+        append(output, if boundary { "0\n" } else { "[dt/t]\n" })
+    }
+    text(output)
+}
+
+// Compare program output with independently enumerated maps, points and residues
+pub fn test_models(ctx: *Context) {
+    let m = ctx.mem
+    let dual = derivations(m, 2)
+    expect_equal(dual_output(m, dual), examples.sample_differential(ctx).stdout)
+    expect_equal(node_output(m, dual), examples.sample_node(ctx).stdout)
+    expect_equal(plane_output(m, derivations(m, 4)), examples.sample_plane(ctx).stdout)
+    expect_equal(projective_output(m), examples.sample_projective(ctx).stdout)
+}
+
+// Identify de Rham cosets with coordinate fibers and count derivations modulo three
+pub fn test_coordinates(ctx: *Context) {
+    check_plane(ctx.mem)
+    expect_equal(modular(ctx.mem, 3).count, 3)
+}
+
+fn dual_header() -> str = `
+import "@libmath/algebra/dual.jhp" { DualF2, dualRing }
+import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/module.jhp" { regularModule }
+import "@libmath/differential/dualcohomology.jhp" { dualFormClass, dualHOne }
+import "@libmath/differential/dualderivation.jhp" { DualRelation, deriveDual }
+
+def act(m: DualF2, r: DualRelation[Bool, DualF2](f2CommRing, regularModule(dualRing), m),
+    f: DualF2) -> DualF2 {
+    fst(fst(deriveDual[Bool, DualF2](f2CommRing, regularModule(dualRing), m, r)))(f)
+}
+def residue(f: DualF2) -> Bool {
+    fst(fst(dualHOne(f2CommRing, refl)))(dualFormClass(f2CommRing, refl, f))
+}
+`
+fn plane_header() -> str = `
+import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/ring.jhp" { plus, times }
+import "@libmath/derham/first.jhp" { firstDForm }
+import "@libmath/derham/plane.jhp" { Plane, planePartialX, planePartialY, planeRing, planeScalar, planeX, planeY }
+import "@libmath/derham/planearea.jhp" { planeArea, planeCoefficient, planeTrace }
+import "@libmath/derham/planebasis.jhp" { planeComponents, planeCovector }
+import "@libmath/derham/planecoordinates.jhp" { planePeriods }
+import "@libmath/foundations/product.jhp" { Prod }
+
+def B : Type { Plane(Bool) }
+def dx : B -> B { fst(fst(planePartialX(f2CommRing, refl))) }
+def dy : B -> B { fst(fst(planePartialY(f2CommRing, refl))) }
+def curl(u: B, v: B) -> B {
+    let w = fst(fst(planeCovector(f2CommRing)))((u, v))
+    planeCoefficient(f2CommRing, refl, firstDForm[Bool, B](f2CommRing, planeRing(f2CommRing),
+        planeScalar(f2CommRing), w))
+}
+def periods(u: B, v: B) -> Prod(Bool, Bool) {
+    let w = fst(fst(planeCovector(f2CommRing)))((u, v))
+    planePeriods[Bool](fst(fst(planeComponents(f2CommRing, refl)))(w))
+}
+def top(f: B) -> Bool {
+    fst(planeTrace(f2CommRing, refl))(planeArea(f2CommRing, f))
+}
+`
+fn modular_header(ctx: *Context) -> str {
+    let path = encode_string(ctx.mem, format(ctx.mem, f"{ctx.root}/tests/dualquotient.jhp"))
+    let definitions = `
+import "@libmath/algebra/dual.jhp" { DualF2 }
+import "@libmath/algebra/dualextension.jhp" { Dual, dualExtension }
+import "@libmath/algebra/module.jhp" { regularModule }
+import "@libmath/differential/dualderivation.jhp" { DualRelation, deriveDual }
+
+def B : Type { Dual(DualF2) }
+def Allowed(m: B) -> Type { DualRelation[DualF2, B](z4, regularModule(dualExtension(z4)), m) }
+def act(m: B, r: Allowed(m), f: B) -> B {
+    fst(fst(deriveDual[DualF2, B](z4, regularModule(dualExtension(z4)), m, r)))(f)
+}
+`
+    format(ctx.mem, f"import {path} {{ z4 }}\n{definitions}")
+}
+
+fn pair(m: *Arena, x: i64) -> str = format(m, f"({(x & 1) != 0}, {(x & 2) != 0})")
+fn plane_value(m: *Arena, x: i64) -> str = format(m, f"({pair(m, x)}, {pair(m, x >> 2)})")
+
+// Compute dual-number derivatives and residues
+pub fn test_dual(ctx: *Context) {
+    client(ctx)
+    let mem = ctx.mem
+    let proofs = batch(ctx, dual_header(), 20)
+    let ring = derivations(mem, 2)
+    for key in 0..4 {
+        for f in 0..4 {
+            let value = pair(mem, ring.maps[key][f])
+            equation(proofs, format(mem, f"DualF2, act({pair(mem, key)}, refl, {pair(mem, f)}), {value}"))
+        }
+    }
+    let d = ring.maps[1]
+    for f in 0..4 {
+        equation(proofs, format(mem, f"Bool, residue({pair(mem, f)}), {!in_image(d[..4], f)}"))
+    }
+    finish(proofs, 20)
+}
+
+// Check derivatives and cohomology classes of each plane coordinate
+pub fn test_plane(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let proofs = batch(ctx, plane_header(), 336)
+    let ring = derivations(m, 4)
+    let dx = ring.maps[16]
+    let dy = ring.maps[1]
+    for f in 0..16 {
+        let x = plane_value(m, f)
+        equation(proofs, format(m, f"B, dx({x}), {plane_value(m, dx[f])}"))
+        equation(proofs, format(m, f"B, dy({x}), {plane_value(m, dy[f])}"))
+        equation(proofs, format(m, f"Bool, top({x}), {(f & 8) != 0}"))
+    }
+    for u in 0..16 {
+        for v in 0..16 {
+            let args = format(m, f"{plane_value(m, u)}, {plane_value(m, v)}")
+            let value = dy[u] ^ dx[v]
+            equation(proofs, format(m, f"B, curl({args}), {plane_value(m, value)}"))
+            if value == 0 {
+                equation(proofs, format(m, f"Prod(Bool, Bool), periods({args}), ({(u & 2) != 0}, {(v & 4) != 0})"))
+            }
+        }
+    }
+    finish(proofs, 336)
+}
+
+// Compute derivations with coefficients modulo four
+pub fn test_mod4(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let proofs = batch(ctx, modular_header(ctx), 128)
+    let ring = modular(m, 4)
+    for key in 0..16 {
+        if !ring.defined[key] { continue }
+        for f in 0..16 {
+            let value = plane_value(m, ring.maps[key][f])
+            equation(proofs, format(m, f"B, act({plane_value(m, key)}, refl, {plane_value(m, f)}), {value}"))
+        }
+    }
+    finish(proofs, 128)
+}
+
+// Reject false derivative, residue, product and relation equations
+pub fn test_reject(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let wrong_bit = "refl endpoints differ (true != false)"
+    let wrong_relation = format(m, f"refl endpoints differ ({plane_value(m, 8)} != {plane_value(m, 0)})")
+    let bad_product = `
+// Extracting the xy coefficient is additive but fails Leibniz at x*y.
+def fake(z: B) -> B { ((snd(snd(z)), false), (false, false)) }
+theorem bad : Path(Bool, fst(fst(fake(times(fst(planeRing(f2CommRing)), planeX(f2CommRing), planeY(f2CommRing))))),
+    fst(fst(plus(fst(planeRing(f2CommRing)),
+        times(fst(planeRing(f2CommRing)), planeX(f2CommRing), fake(planeY(f2CommRing))),
+        times(fst(planeRing(f2CommRing)), planeY(f2CommRing), fake(planeX(f2CommRing))))))) { refl }
+`
+    check(ctx, format(m, f"{dual_header()}theorem bad : Path(Bool, fst(act({pair(m, 1)}, refl, {pair(m, 2)})), false) {{ refl }}"), wrong_bit)
+    check(ctx, format(m, f"{dual_header()}theorem bad : Path(Bool, residue({pair(m, 2)}), false) {{ refl }}"), wrong_bit)
+    check(ctx, format(m, f"{plane_header()}{bad_product}"), wrong_bit)
+    check(ctx, format(m, f"{modular_header(ctx)}theorem bad : Allowed({plane_value(m, 1)}) {{ refl }}"), wrong_relation)
+}

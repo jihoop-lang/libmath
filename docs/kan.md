@@ -233,6 +233,6 @@ $(h,b)$ to $(h,\neg b)$. The unit inserts $b$ as $(\mathrm{id},b)$.
 The counit at the identity functor evaluates $(h,b)$ to $h(b)$.
 Composing the extended negation with this counit recovers `flipFirst`.
 
-Run `jbuild test weighted kan rezk-errors` for the positive and negative
+Run `jihoop test weighted kan rezk_errors` for the positive and negative
 examples. With matching `jihoop` and `jproof` versions,
-`jbuild test weighted-replay kan-replay` checks the proofs independently.
+`jihoop test weighted_replay kan_replay` checks the proofs independently.

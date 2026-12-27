@@ -1,0 +1,213 @@
+// Compute each side of the substitution and square-zero formulas on bits.
+import "../../testing/proofs.jhp" *
+
+fn prefix() -> str = `import "@libmath/algebra/dual.jhp" *
+import "@libmath/algebra/dualextension.jhp" *
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/data/slots.jhp" *
+import "@libmath/derived/bar.jhp" *
+import "@libmath/derived/interval.jhp" *
+import "@libmath/derived/operators.jhp" *
+import "@libmath/derived/power.jhp" *
+import "@libmath/derived/simplex.jhp" *
+import "@libmath/derived/simplicial.jhp" *
+import "@libmath/foundations/empty.jhp" *
+`
+
+fn operators() -> str = `
+def oneN : Nat { suc(zero) }
+def twoN : Nat { suc(oneN) }
+def first : Slot(twoN) { firstSlot(Slot(oneN)) }
+def second : Slot(twoN) { laterSlot(Slot(oneN), firstSlot(Empty)) }
+def B : SimplicialRing(Bar(Bool)) { simplicialBar(f2CommRing, zeroRoot(f2CommRing)) }
+def face2(i: SimplexOp(twoN, oneN)) -> Bar(Bool, twoN) -> DualF2 {
+    fst(act[Bar(Bool)](B, twoN, oneN, i))
+}
+def repeat1(i: Slot(twoN)) -> DualF2 -> Bar(Bool, twoN) {
+    fst(act[Bar(Bool)](B, oneN, twoN, degeneracyOp(oneN, i)))
+}
+def face1(i: SimplexOp(oneN, zero)) -> DualF2 -> Bool {
+    fst(act[Bar(Bool)](B, oneN, zero, i))
+}
+def before(i: SimplexOp(oneN, zero)) -> Dual(DualF2) -> DualF2 {
+    fst(act[Bar(DualF2)](simplicialBar(dualRing, (epsilon, epsilonSquare)), oneN, zero, i))
+}
+`
+
+fn shift_map() -> str = `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/algebra/module.jhp" *
+import "@libmath/derived/shiftmap.jhp" *
+import "@libmath/geometry/twopoints.jhp" *
+
+def atPoint(p: Bool, e: F2Pair, x: Bool) -> Bool {
+    let V = restrictScalars[F2Pair, Bool, Bool](twoRing, f2CommRing, coordinateHom(p), regularModule(f2CommRing))
+    shiftCoordinate[F2Pair, Bool, Bool](twoRing, V, V, multiplyLinear[F2Pair, Bool](twoRing, V, e), x)
+}
+`
+
+fn point() -> str = `import "@libmath/data/nat.jhp" *
+import "@libmath/derived/point.jhp" *
+`
+
+// Check bar substitutions
+pub fn test_substitutions(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let batch = batch(ctx, format(m, f"{prefix()}{operators()}"), 96)
+    for bits in 0..16 {
+        let a = (bits & 8) != 0
+        let b = (bits & 4) != 0
+        let c = (bits & 2) != 0
+        let d = (bits & 1) != 0
+        let x = format(m, f"(({a}, {b}), ({c}, {d}))")
+        equation(batch, format(m, f"DualF2, face2(faceOp(oneN, first), {x}), ({a}, {b})"))
+        equation(batch, format(m, f"DualF2, face2(faceOp(oneN, second), {x}), ({a}, {b != c})"))
+        equation(batch, format(m, f"DualF2, face2(finalOp(oneN), {x}), ({a}, {c})"))
+        equation(batch, format(m, f"DualF2, before(faceOp(zero, firstSlot(Empty)), {x}), ({a}, {b})"))
+        equation(batch, format(m, f"DualF2, before(finalOp(zero), {x}), ({a}, {b != c})"))
+    }
+    for bits in 0..4 {
+        let a = (bits & 2) != 0
+        let b = (bits & 1) != 0
+        let x = format(m, f"({a}, {b})")
+        equation(batch, format(m, f"Bool, face1(faceOp(zero, firstSlot(Empty)), {x}), {a}"))
+        equation(batch, format(m, f"Bool, face1(finalOp(zero), {x}), {a}"))
+        equation(batch, format(m, f"Bar(Bool, twoN), repeat1(first, {x}), ({x}, (false, false))"))
+        equation(batch, format(m, f"Bar(Bool, twoN), repeat1(second, {x}), (({a}, false), ({b}, false))"))
+    }
+    finish(batch, 96)
+}
+
+// Check square-zero calculations
+pub fn test_shift(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let equations = batch(ctx, `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/algebra/module.jhp" *
+import "@libmath/algebra/ring.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/data/slots.jhp" *
+import "@libmath/derived/interval.jhp" *
+import "@libmath/derived/shift.jhp" *
+import "@libmath/derived/simplex.jhp" *
+import "@libmath/derived/simplicial.jhp" *
+import "@libmath/foundations/empty.jhp" *
+import "@libmath/foundations/product.jhp" *
+
+def oneN : Nat { suc(zero) }
+def twoN : Nat { suc(oneN) }
+def first : Slot(twoN) { firstSlot(Slot(oneN)) }
+def second : Slot(twoN) { laterSlot(Slot(oneN), firstSlot(Empty)) }
+def V : Module(Bool, Bool, f2CommRing) { regularModule(f2CommRing) }
+def X(n: Nat) -> Type { ShiftRing(Bool, Bool, f2Add, n) }
+def S : SimplicialRing(X) { squareZeroShift[Bool, Bool](f2CommRing, V) }
+def high(t: Cut(Empty)) -> Bool {
+    match t { lowCut => false, highCut => true, insideCut(i) => match i {} }
+}
+def tri(a: Bool, x: Bool, y: Bool) -> X(twoN) {
+    (a, (fn v => if high(fst(v)(first)) { x } else { and2(high(fst(v)(second)), y) }, refl))
+}
+def edgeRead(u: X(oneN)) -> Prod(Bool, Bool) { (fst(u), fst(snd(u))(finalOp(zero))) }
+def d(r: SimplexOp(twoN, oneN), u: X(twoN)) -> Prod(Bool, Bool) {
+    edgeRead(fst(act[X](S, twoN, oneN, r))(u))
+}
+def triRead(u: X(twoN)) -> Prod(Bool, Bool) {
+    (snd(d(faceOp(oneN, second), u)), snd(d(faceOp(oneN, first), u)))
+}
+def repeat(i: Slot(twoN), x: Bool) -> Prod(Bool, Bool) {
+    let e: X(oneN) = (false, (fn v => and2(high(fst(v)(firstSlot(Empty))), x), refl))
+    triRead(fst(act[X](S, oneN, twoN, degeneracyOp(oneN, i)))(e))
+}
+def prodValues(x: X(twoN), y: X(twoN)) -> Prod(Bool, Bool) {
+    triRead(times(fst(fst(S)(twoN)), x, y))
+}
+`, 92)
+    for i in 0..8 {
+        let a = (i & 4) != 0
+        let x = (i & 2) != 0
+        let y = (i & 1) != 0
+        let left = format(m, f"tri({a}, {x}, {y})")
+        let values = [y, x, x != y]
+        for k, face in ["faceOp(oneN, first)", "faceOp(oneN, second)", "finalOp(oneN)"] {
+            equation(equations, format(m, f"Prod(Bool, Bool), d({face}, {left}), ({a}, {values[k]})"))
+        }
+        for j in 0..8 {
+            let b = (j & 4) != 0
+            let u = (j & 2) != 0
+            let v = (j & 1) != 0
+            let right = format(m, f"tri({b}, {u}, {v})")
+            let value = format(m, f"({(a && u) != (b && x)}, {(a && v) != (b && y)})")
+            equation(equations, format(m, f"Prod(Bool, Bool), prodValues({left}, {right}), {value}"))
+        }
+    }
+    for x in [false, true] {
+        equation(equations, format(m, f"Prod(Bool, Bool), repeat(first, {x}), ({x}, {x})"))
+        equation(equations, format(m, f"Prod(Bool, Bool), repeat(second, {x}), ({x}, false)"))
+    }
+    finish(equations, 92)
+}
+
+// Check induced maps on the shift
+pub fn test_maps(ctx: *Context) {
+    client(ctx)
+    let equations = batch(ctx, shift_map(), 16)
+    for bits in 0..16 {
+        let p = (bits & 8) != 0
+        let a = (bits & 4) != 0
+        let b = (bits & 2) != 0
+        let x = (bits & 1) != 0
+        let coordinate = if p { b } else { a }
+        equation(equations, format(ctx.mem, f"Bool, atPoint({p}, ({a}, {b}), {x}), {coordinate && x}"))
+    }
+    finish(equations, 16)
+}
+
+// Check scalar actions on the bar construction
+pub fn test_scalars(ctx: *Context) {
+    client(ctx)
+    let equations = batch(ctx, `
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/derived/barlinear.jhp" *
+`, 16)
+    for n in 0..4 {
+        let degree = nat(ctx.mem, n)
+        for r in [false, true] {
+            for x in [false, true] {
+                equation(equations, format(ctx.mem, f"Bool, barAction(f2CommRing, {degree}, {r}, {x}), {r && x}"))
+            }
+        }
+    }
+    finish(equations, 16)
+}
+
+// Round-trip the coordinate in degree 100
+pub fn test_degree(ctx: *Context) {
+    client(ctx)
+    let high = nat(ctx.mem, 100)
+    check(ctx, format(ctx.mem, f"{point()}theorem high(b: Bool) -> Path(Bool, classCoordinate({high}, b), b) {{ refl }}"), "")
+}
+
+// Reject a false root, non-monotone cut, wrong coordinate and wrong induced map
+pub fn test_reject(ctx: *Context) {
+    client(ctx)
+    let wrong_true = "refl endpoints differ (true != false)"
+    let wrong_false = "refl endpoints differ (false != true)"
+    check(ctx, format(ctx.mem, f"{prefix()}def bad : Root(f2CommRing) {{ (true, refl) }}"), wrong_true)
+    let flip = `
+def flipCut(i: Slot(twoN)) -> Cut(Slot(zero)) {
+    match i { firstSlot => highCut(Empty), laterSlot(_) => lowCut(Empty) }
+}
+theorem bad : Path(Bool, cutLe(zero, flipCut(first), flipCut(second)), true) { refl }
+`
+    check(ctx, format(ctx.mem, f"{prefix()}{operators()}{flip}"), wrong_false)
+    let seven = `
+def seven : Nat { suc(suc(suc(suc(suc(suc(suc(zero))))))) }
+theorem bad : Path(Bool, classCoordinate(seven, true), false) { refl }
+`
+    check(ctx, format(ctx.mem, f"{point()}{seven}"), wrong_true)
+    check(ctx, format(ctx.mem, f"{shift_map()}theorem bad : Path(Bool, atPoint(false, idempotent(true), true), true) {{ refl }}"), wrong_false)
+}

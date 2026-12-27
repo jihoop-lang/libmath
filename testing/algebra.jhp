@@ -1,0 +1,56 @@
+// Compare projected operations, including the composite loop parity map.
+import "proofs.jhp" *
+import std.text { lines, words, starts_with, contains }
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let prefix = `import "@libmath/algebra.jhp" *
+import "@libmath/topology/loopparity.jhp" *
+import "@libmath/topology/circle.jhp" *
+import "@libmath/topology/pi1.jhp" *
+import "@libmath/topology/winding.jhp" *
+`
+    let bad = [
+        [`def bad: Semigroup(Bool) { (xor2, (boolSet, fn x => fn y => fn z => refl)) }`, `refl endpoints differ`],
+        [`def bad: Monoid(Bool) { makeMonoid(and2, boolSet, andAssoc, false, fn x => refl, fn x => refl) }`, `refl endpoints differ`],
+        [`def bad: Group(Bool) { makeGroup(f2Mul, fn x => x, fn x => refl, fn x => refl) }`, `refl endpoints differ`],
+        [`def bad: GroupHom(Bool,Bool,fst(f2Add),fst(f2Add)) { (fn x => true, fn x => fn y => refl) }`, `refl endpoints differ`],
+        [`def bad: GroupIso(Bool,Bool,fst(f2Add),fst(f2Add)) { makeGroupIso[Bool,Bool](fst(f2Add),fst(f2Add),idHom(fst(f2Add)),fn b=>!b,fn x=>refl,fn x=>refl) }`, `refl endpoints differ`],
+        [`def bad: GroupHom(Loops,Int,circlePi1,integerGroup) { (fn p=>Above(suc(zero)),windingConcat) }`, `type mismatch`],
+        [`def bad: CommRing(Bool) { makeCommRing(f2Add, fst(fst(f2Add)), xorComm, andDistrib) }`, `type mismatch`],
+        [`def bad: Field(Bool) { (f2CommRing, (trueNonzero, fn x => fn h => (false,refl))) }`, `refl endpoints differ`],
+        [`def bad: Bool { reciprocal(F2,false,trueNonzero) }`, `type mismatch`],
+        [`def bad: Bool { reciprocal(F2,true) }`, `type mismatch`],
+        [`def bad: Empty { trueNonzero(refl) }`, `refl endpoints differ`],
+        [`theorem bad: Path(Int,winding(sym(loop)),Above(suc(zero))) { refl }`, `refl endpoints differ`],
+        [`theorem bad: Path(Bool,fst(loopParity)(concat(loop,base,loop)),true) { refl }`, `refl endpoints differ`],
+        [`theorem bad: Path(Loops,loop,refl) { loopsSet }`, `type mismatch`],
+        [`theorem bad: Path(Path(Groups,integerObject,integerObject),changeSign,refl) {refl}`, `refl endpoints differ`],
+        [`theorem bad: Path(Int,transport(path i=>fst(changeSign(i)),Above(suc(zero))),Above(suc(zero))) {refl}`, `refl endpoints differ`],
+        [`theorem bad: Path(Groups, (Int,integerGroup), (Loops,circlePi1)) {circleGroupPath}`, `type mismatch`],
+        [`theorem bad: Path(Int,transport(path i=>fst(circleGroupPath(i)),loop),Below(zero)) {refl}`, `refl endpoints differ`],
+    ]
+    expect_equal(bad.len, 18)
+    check(ctx, format(m, f"{prefix}import \"@libmath/families.jhp\" *\nimport \"@libmath/hit.jhp\" *\n"), "")
+    negatives(ctx, prefix, bad)
+    let proofs = batch(ctx, prefix, 120)
+    for z in -12..13 {
+        let value = integer(m, z)
+        equation(proofs, format(m, f"Int, inverse(integerGroup, {value}), {integer(m, -z)}"))
+        equation(proofs, format(m, f"Int, transport(path i=>fst(changeSign(i)), {value}), {integer(m, -z)}"))
+        equation(proofs, format(m, f"Int, transport(path i=>fst(circleGroupPath(i)), turns({value})), {value}"))
+        equation(proofs, format(m, f"Bool, fst(loopParity)(turns({value})), {z % 2 != 0}"))
+        for w in -8..9 {
+            equation(proofs, format(m, f"Int, mul(integerGroup, {value}, {integer(m, w)}), {integer(m, z + w)}"))
+        }
+    }
+    finish(proofs, 525)
+    let ir = core(ctx, "tests/algebra.jhp", ["oddRoute"], ["winding", "loopParity", "Group", "F2", "transport"])
+    var count = 0
+    for line in lines(ir) { if starts_with(line, "fn ") { count += 1 } }
+    expect_equal(count, 4)
+    for name in ["main", "oddRoute", "_start", "__jihoop_exit"] { expect(contains(ir, format(m, f"fn {name} "))) }
+    core(ctx, "examples/orientation.jhp", ["before", "after"],
+        ["changeSign", "groupUnivalence", "circleGroupPath", "count", "transport"]);
+}

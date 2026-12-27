@@ -1,0 +1,113 @@
+import std.build { Context, mkdir, write, read, output, replace_file, cd, set_env, entries }
+import std.testing { expect, expect_equal, fail }
+import std.text { starts_with, ends_with, lines, trim, index_of, contains }
+import std.option { value_or }
+import std.string { to_c }
+import libjihoop.platform { os_unlink }
+import "../../scripts/library.jhp" { modules, copy }
+import "../../testing/manual.jhp" { snippets }
+import "../../testing/checks.jhp" { verify, checked, scratch }
+
+// Pin a Git dependency, remove its origin and check README, dotted and root imports
+pub fn test_offline(ctx: *Context) {
+    let source = scratch(ctx, "libmath")
+    let root = scratch(ctx, "client")
+    let examples = snippets(ctx, "README.md", true)
+    expect(examples.len > 0)
+    mkdir(ctx, source)
+    copy(ctx, "project.jhp", format(ctx.mem, f"{source}/project.jhp"))
+    for file in modules(ctx) { copy(ctx, file, format(ctx.mem, f"{source}/{file}")) }
+    cd(ctx, source)
+    verify(ctx, ["git", "init", "-q", "--template=", "-b", "main", "--separate-git-dir", scratch(ctx, "origin.git")], 0, "", "")
+    verify(ctx, ["git", "add", "."], 0, "", "")
+    verify(ctx, ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false", "commit", "-qm", "Test libmath"], 0, "", "")
+    let revision = trim(checked(ctx, ["git", "rev-parse", "HEAD"]))
+    cd(ctx, ctx.tmp)
+    checked(ctx, [ctx.compiler, "init", "client"]);
+    cd(ctx, root)
+    if ctx.offline {
+        // An offline caller must provide the local Git source explicitly.
+        let header = read(ctx, "project.jhp")
+        let dep = `pub fn dependencies() = [git("libmath", "../libmath", branch("main"))]`
+        replace_file(ctx, "project.jhp", format(ctx.mem, f"{header}\n{dep}\n"))
+        verify(ctx, [ctx.compiler, "update", "libmath", "--local", source], 0, "", "fetching libmath")
+    } else {
+        verify(ctx, [ctx.compiler, "add", "libmath", "git", "../libmath", "branch", "main"], 0, "", "fetching libmath")
+    }
+    verify(ctx, [ctx.compiler, "fetch", "--offline"], 0, "", "")
+    expect(contains(read(ctx, "jihoop.lock"), revision))
+
+    // The origin has a pointer file. Disconnect it before compiling.
+    os_unlink(to_c(ctx.mem, format(ctx.mem, f"{source}/.git")))
+    expect(output(ctx, ["git", "ls-remote", source]).code != 0)
+    set_env(ctx, "PATH", "")
+    write(ctx, "switches.jhp", examples[0].code)
+    write(ctx, "dotted.jhp", "import libmath.data.nat\ndef z : nat.Nat { nat.zero }\n")
+    write(ctx, "root.jhp", "import libmath\ndef z : Bool { true }\n")
+    for file in ["switches.jhp", "dotted.jhp", "root.jhp"] {
+        verify(ctx, [ctx.compiler, "check", "--offline", file], 0, "", "")
+    }
+    verify(ctx, [ctx.compiler, "run", "--offline", "switches.jhp"], 0, "false true false\n", "")
+}
+
+fn first(text: str) -> str {
+    for line in lines(text) { return line }
+    ""
+}
+
+fn search(ctx: *Context, queries: [][2]*u8) {
+    for item in queries {
+        let found = checked(ctx, [ctx.compiler, "search", str(item[0])])
+        let expected = format(ctx.mem, f"jihoop doc {item[1]} ")
+        if !starts_with(found, expected) { fail(format(ctx.mem, f"search {item[0]} expected {expected}, got {found}")) }
+    }
+}
+
+// Find each installed manual page and search for declarations in both languages
+pub fn test_manuals(ctx: *Context) {
+    set_env(ctx, "PATH", "")
+    set_env(ctx, "LC_ALL", "C")
+    for name in ["docs", "docs/ko"] {
+        let docs = str(name)
+        set_env(ctx, "JIHOOP_DOCS", docs)
+        let index = read(ctx, format(ctx.mem, f"{docs}/README.md"))
+        expect_equal(first(checked(ctx, [ctx.compiler, "doc"])), first(index)[2..])
+        var total = 0
+        for file in entries(ctx, docs) {
+            if file == "README.md" || !ends_with(file, ".md") { continue }
+            let link = format(ctx.mem, f"]({file})")
+            var linked = false
+            for line in lines(index) {
+                if starts_with(line, "- [") && contains(line, link) { linked = true }
+            }
+            if !linked { fail(format(ctx.mem, f"missing index entry for {file}")) }
+            let page = file[..file.len - 3]
+            expect_equal(checked(ctx, [ctx.compiler, "doc", page]), read(ctx, format(ctx.mem, f"{docs}/{file}")))
+            total += 1
+        }
+        // Also catch index links to missing pages.
+        var links = 0
+        for line in lines(index) {
+            if !starts_with(line, "- [") { continue }
+            let open = value_or(index_of(line, "]("), -1)
+            let close = value_or(index_of(line, ".md)"), -1)
+            if open >= 0 && close > open {
+                let page = line[open + 2..close]
+                read(ctx, format(ctx.mem, f"{docs}/{page}.md"));
+                links += 1
+            }
+        }
+        expect_equal(links, total)
+        if docs == "docs/ko" {
+            search(ctx, [["요네다 보조정리", "yoneda"], ["conormalSymbol", "cotangent"],
+                    ["formsHZero", "hodge"], ["derivedHodgePage", "hodge"]])
+        } else {
+            search(ctx, [["Hartogs", "cardinal"], ["Kleisli", "monad"], ["Zariski", "geometry"],
+                    ["Moore normalization", "derived"], ["quotientJacobian", "differential"],
+                    ["hodgeFirstPage", "derham"], ["principalSectionEquiv", "affine"],
+                    ["glueUniversal", "gluing"], ["lineSecondPage", "projective"],
+                    ["twistOverlapValue", "twists"], ["framedSheafIso", "bundles"],
+                    ["cotangentHZeroD", "cotangent"], ["formsHZero", "hodge"], ["derivedHodgePage", "hodge"]])
+        }
+    }
+}

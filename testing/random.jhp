@@ -1,0 +1,70 @@
+// Preserve the seeded walks and recursive trees used by the proof generators.
+// MT19937 with a single 32-bit seed and the high bits of each tempered word.
+import std.testing { expect }
+import std.arena { Arena, alloc_one }
+
+pub struct Random { state: [624]i64, index: i64 }
+
+fn mix(n: i64) -> i64 = n ^ (n >> 30)
+
+pub fn generator(mem: *Arena, seed: i64) -> *Random {
+    let mask = 0xffffffff
+    expect(seed >= 0 && seed <= mask)
+    let rng = alloc_one(Random, mem)
+    rng.state[0] = 19650218
+    for i in 1..624 {
+        rng.state[i] = (1812433253 * mix(rng.state[i - 1]) + i) & mask
+    }
+    var i = 1
+    for phase in [[624, 1664525], [623, 1566083941]] {
+        for n in 0..phase[0] {
+            let delta = if phase[0] == 624 { seed } else { -i }
+            rng.state[i] = ((rng.state[i] ^ (mix(rng.state[i - 1]) * phase[1])) + delta) & mask
+            i += 1
+            if i == 624 { rng.state[0] = rng.state[623]; i = 1 }
+        }
+    }
+    rng.state[0] = 0x80000000
+    rng.index = 624
+    rng
+}
+
+fn word(rng: *Random) -> i64 {
+    if rng.index == 624 {
+        for j in 0..624 {
+            let v = (rng.state[j] & 0x80000000) | (rng.state[(j + 1) % 624] & 0x7fffffff)
+            let twist = if (v & 1) == 0 { 0 } else { 0x9908b0df }
+            rng.state[j] = rng.state[(j + 397) % 624] ^ (v >> 1) ^ twist
+        }
+        rng.index = 0
+    }
+    var y = rng.state[rng.index]
+    rng.index += 1
+    y = y ^ (y >> 11)
+    y = y ^ ((y << 7) & 0x9d2c5680)
+    y = y ^ ((y << 15) & 0xefc60000)
+    y ^ (y >> 18)
+}
+
+pub fn below(rng: *Random, limit: i64) -> i64 {
+    expect(limit > 0 && limit <= 0xffffffff)
+    var shift = 31
+    while (1 << (32 - shift)) <= limit { shift -= 1 }
+    while true {
+        let value = word(rng) >> shift
+        if value < limit { return value }
+    }
+    0
+}
+
+// Numerator of a fraction whose denominator is 2^53.
+pub fn fraction(rng: *Random) -> i64 {
+    let high = word(rng) >> 5
+    (high << 26) | (word(rng) >> 6)
+}
+
+// Short binary walks use this separate sequence to choose split points.
+pub fn choose(seed: *i64, count: i64) -> i64 {
+    *seed = (*seed * 48271) % 2147483647
+    *seed % count
+}

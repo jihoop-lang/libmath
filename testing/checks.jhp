@@ -1,0 +1,78 @@
+// Assert on the entire stdout and exit status. Successful checks are silent
+// on stderr. Negative cases must report the expected diagnostic there.
+import std.task { Context, Output, output, set_env, write, replace_file }
+import std.testing { expect, expect_equal, fail }
+import std.text { contains }
+import std.vec
+
+pub fn concat(ctx: *Context, left: []str, right: []str) -> []str {
+    let words = vec.new(str, ctx.mem)
+    vec.append(words, left)
+    vec.append(words, right)
+    vec.view(words)
+}
+
+pub fn verify(ctx: *Context, args: []str, code: i64, stdout: str, diagnostic: str) {
+    let found = output(ctx, args)
+    let ok = if diagnostic == "" { found.stderr == "" } else { contains(found.stderr, diagnostic) }
+    if found.code != code || found.stdout != stdout || !ok {
+        println("command", args)
+        fail(format(ctx.mem, f"expected status {code}, stdout [{stdout}], diagnostic [{diagnostic}], got {found}"))
+    }
+}
+
+pub fn checked(ctx: *Context, args: []str) -> str {
+    let found = output(ctx, args)
+    if found.code != 0 || found.stderr != "" {
+        fail(format(ctx.mem, f"expected {args} to succeed without diagnostics, got {found}"))
+    }
+    found.stdout
+}
+
+pub fn proof(ctx: *Context, source: str, seconds: i64) {
+    set_env(ctx, "PATH", "")
+    ctx.timeout_ms = seconds * 1000
+    verify(ctx, [ctx.compiler, "check", "--offline", source], 0, "", "")
+}
+
+pub fn proof_with(ctx: *Context, args: []str, seconds: i64) {
+    set_env(ctx, "PATH", "")
+    ctx.timeout_ms = seconds * 1000
+    verify(ctx, concat(ctx, [ctx.compiler, "check", "--offline"], args), 0, "", "")
+}
+
+pub fn scratch(ctx: *Context, name: str) -> str = format(ctx.mem, f"{ctx.tmp}/{name}")
+
+// Generated clients live outside the checkout and import precisely this
+// working tree. Let the compiler quote absolute paths and resolve the alias.
+pub fn client(ctx: *Context) {
+    set_env(ctx, "PATH", "")
+    ctx.timeout_ms = 15000
+    write(ctx, scratch(ctx, "project.jhp"), `import std.package *
+pub fn project() = Package { name: "client", version: "0.1.0", entry: "proof.jhp" }
+`)
+    verify(ctx, [ctx.compiler, "-C", ctx.tmp, "add", "libmath", "path", ctx.root], 0, "", "")
+}
+
+// Reuse the same source name for successive batches within one isolated case.
+pub fn check(ctx: *Context, code: str, diagnostic: str) {
+    let source = scratch(ctx, "proof.jhp")
+    replace_file(ctx, source, code)
+    verify(ctx, [ctx.compiler, "check", "--offline", source], if diagnostic == "" { 0 } else { 1 }, "", diagnostic)
+}
+
+pub fn snippet(ctx: *Context, code: str, diagnostic: str) {
+    client(ctx)
+    check(ctx, code, diagnostic)
+}
+
+pub fn core(ctx: *Context, source: str, calls: []str, erased: []str) -> str {
+    let ir = checked(ctx, [ctx.compiler, "emit-core", "--offline", source])
+    for name in calls {
+        if !contains(ir, format(ctx.mem, f"call {name} ")) { fail(format(ctx.mem, f"missing call to {name}")) }
+    }
+    for name in erased {
+        if contains(ir, name) { fail(format(ctx.mem, f"expected to erase {name}")) }
+    }
+    ir
+}

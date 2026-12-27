@@ -1,0 +1,907 @@
+import "../../testing/checks.jhp" { snippet }
+import "../../testing/proofs.jhp" *
+import "../../testing/random.jhp" { choose }
+import std.text { contains }
+import std.task { set_env }
+
+fn path(mem: *Arena, seed: *i64, steps: []i64) -> str {
+    if steps.len == 0 { return "refl(base)" }
+    if steps.len == 1 { return if steps[0] == 1 { "loop" } else { "sym(loop)" } }
+    let split = 1 + choose(seed, steps.len - 1)
+    let left = path(mem, seed, steps[..split])
+    let right = path(mem, seed, steps[split..])
+    format(mem, f"concat({left}, base, {right})")
+}
+
+// Check 126 winding numbers against independently reduced words
+pub fn test_loops(ctx: *Context) {
+    client(ctx)
+    let b = batch(ctx, "import \"@libmath/hit.jhp\" *\n", 12)
+    var seed = 6729
+    var steps: [5]i64 = zeroed([5]i64)
+    for size in 0..6 {
+        for mask in 0..(1 << size) {
+            var sum = 0
+            for i in 0..size {
+                steps[i] = if mask & (1 << (size - i - 1)) == 0 { -1 } else { 1 }
+                sum += steps[i]
+            }
+            let walk = path(ctx.mem, &seed, steps[..size])
+            equation(b, format(ctx.mem, f"Int, winding({walk}), {integer(ctx.mem, sum)}"))
+            equation(b, format(ctx.mem, f"Int, winding(sym({walk})), {integer(ctx.mem, -sum)}"))
+        }
+    }
+    finish(b, 126)
+}
+
+// Reject a wrong winding for the reverse loop
+pub fn test_reverse(ctx: *Context) {
+    client(ctx)
+    check(ctx, `import "@libmath/hit.jhp" *
+theorem wrong: Path(Int, winding(sym(loop)), Above(zero)) { refl }`, "Below(zero) != Above(zero)")
+}
+
+// Retain count while erasing transport and circle data
+pub fn test_erasure(ctx: *Context) {
+    set_env(ctx, "PATH", "")
+    let ir = core(ctx, "examples/winding.jhp", ["count"], ["loopSpace", "Cover", "transport", "winding", "Circle"])
+    expect(contains(ir, "fn count "))
+}
+
+// Reject an orientation reversal of the Hopf boundary
+pub fn test_hopf_orientation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/topology.jhp" *
+theorem wrong: Path(Loops, hopfBoundary(surface), sym(loop)) { boundarySurface }`, "cubical type mismatch")
+}
+
+// Do not extract a chosen homotopy from equality of degrees
+pub fn test_pi2_truncation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/topology.jhp" *
+theorem wrong(p: SphereSquares, q: SphereSquares, h: Path(Int, sphereDegree(p), sphereDegree(q)))
+    -> Path(SphereSquares, p, q) { fst(sameDegree(p, q))(h) }`, "cubical type mismatch")
+}
+
+// Reject commutativity one dimension too early
+pub fn test_higher_indices(ctx: *Context) {
+    snippet(ctx, `import "@libmath/topology.jhp" *
+theorem wrong(A: Type, a: A, n: Nat) -> AbelianGroup(PiN(A, a, suc(n))) { higherAbelian(A, a, n) }`, "cubical type mismatch")
+}
+
+// Reject left multiplication in the right regular cover
+pub fn test_presentation_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/classifying.jhp" *
+theorem wrong : Path(Word, transport(path i => complexCover(freeGroup, groupLoop(Word, freeGroup, generatorB, i)),
+    generatorA), mulWord(generatorB, generatorA)) { refl }`, "refl endpoints differ")
+}
+
+// Reject a chosen origin from mere inhabitation of a torsor
+pub fn test_torsor_origin(ctx: *Context) {
+    snippet(ctx, `import "@libmath/classifying.jhp" *
+theorem wrong(A: Type, G: Group(A), T: K1(A, G)) -> torsorSet(G, T) { torsorInhabited(G, T) }`, "cubical type mismatch")
+}
+
+// Reverse the second path when changing torsor coordinates
+pub fn test_transition_direction(ctx: *Context) {
+    snippet(ctx, `import "@libmath/classifying.jhp" *
+def x : GroupComplex(Word, freeGroup) { groupPoint(Word, freeGroup) }
+theorem wrong : Path(Word, pathTransition(x, freeGroup, fst(complexPi1Iso(freeGroup)), x, refl,
+    groupLoop(Word, freeGroup, generatorA)), generatorA) { refl }`, "refl endpoints differ")
+}
+
+// Reject a positive period for a negatively oriented circle
+pub fn test_h1_orientation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/firstcohomology.jhp" *
+def step : H1(base, circleConnected, integerAbelian) { circleCharacter(integerGroup, intOne) }
+theorem wrong : Path(Int, fst(step)(loopClass(Circle, base, sym(loop))), intOne) { refl }`, "refl endpoints differ")
+}
+
+// Require abelian coefficients to add characters pointwise
+pub fn test_h1_coefficients(ctx: *Context) {
+    snippet(ctx, `import "@libmath/firstcohomology.jhp" *
+def wrong : Type { H1[Circle, Word](base, circleConnected, freeGroup) }`, "cubical type mismatch")
+}
+
+// Reject a conjugator that rotates the free word in the wrong direction
+pub fn test_conjugator(ctx: *Context) {
+    snippet(ctx, `import "@libmath/classifying.jhp" *
+def wrong : Conjugate(freeGroup, mulWord(generatorA, generatorB), mulWord(generatorB, generatorA)) {
+    (generatorB, refl)
+}`, "refl endpoints differ")
+}
+
+// Reject unrelated target basepoints for the strict pullback
+pub fn test_h1_basepoint(ctx: *Context) {
+    snippet(ctx, `import "@libmath/firstcohomology.jhp" *
+def wrong(b: Circle, d: BasedConnected(Circle, b), h: H1(b, d, integerAbelian))
+    -> H1(base, circleConnected, integerAbelian) {
+    fst(pullH1[Circle, Circle, Int](fn x => x, base, circleConnected, d, integerAbelian))(h)
+}`, "cubical type mismatch")
+}
+
+// Reject a reversed chart transition in an extended free-group torsor
+pub fn test_kmap_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/classifying.jhp" *
+def coord : Word {
+    fst(kMapPoint(freeGroup, freeGroup, idHom(freeGroup), kBase(freeGroup),
+        mulWord(generatorA, generatorB)))(generatorB)
+}
+theorem wrong : Path(Spelling, fst(coord), fst(inverseWord(generatorA))) { refl }`, "refl endpoints differ")
+}
+
+// Require commutativity in the second delooping
+pub fn test_k2_abelian(ctx: *Context) {
+    snippet(ctx, `import "@libmath/delooping.jhp" *
+def wrong : Type3 { K2(Word, freeGroup) }`, "cubical type mismatch")
+}
+
+// Prevent extracting an actual path from mere component membership
+pub fn test_component_path(ctx: *Context) {
+    snippet(ctx, `import "@libmath/delooping.jhp" *
+def wrong(X: Type2, x: X, y: Component(x)) -> Path(X, x, fst(y)) { snd(y) }`, "cubical type mismatch")
+}
+
+// Require a path to the chosen point before reading a based square
+pub fn test_h2_pointing(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong(A: Type, D: AbelianGroup(A), f: Sphere -> K2(A, D)) -> A {
+    sphereH2Read(D, (f, refl))
+}`, "refl endpoints differ")
+}
+
+// Require the distinguished meridian to be pointed at the constant loop
+pub fn test_meridian_base(ctx: *Context) {
+    snippet(ctx, `import "@libmath/suspension.jhp" *
+def wrong : PointedMap(Susp(Circle), north(Circle), Circle, base) {
+    suspendPointed[Circle, Circle](base, base, (fn x => loop, refl))
+}`, "refl endpoints differ")
+}
+
+// Keep the chosen basepoint of a connectivity witness when suspending
+pub fn test_susp_basepoint(ctx: *Context) {
+    snippet(ctx, `import "@libmath/suspension.jhp" *
+def wrong(X: Type, x: X, y: X, c: BasedConnected(X, x), A: Type, D: AbelianGroup(A))
+    -> IsSet(SuspH2(X, D)) { suspH2Set(y, c, D) }`, "cubical type mismatch")
+}
+
+// Reject exchanging the tile coordinates while keeping the two edge loops fixed
+pub fn test_torus_tile(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong : Torus -> Torus { torusRec(origin, lon, lat, path i => path j => tile(j, i)) }`, "path boundary mismatch at i0")
+}
+
+// Keep homotopy mere after restoring the standard torus representative
+pub fn test_torus_path(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong(A: Type, D: AbelianGroup(A), f: TorusMaps(D))
+    -> Path(TorusMaps(D), torusH2Rep(D, torusH2Read(D, f)), f) { torusH2Eta(D, f) }`, "cubical type mismatch")
+}
+
+// Reject a positive integral generator after exchanging the two axes
+pub fn test_torus_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def f : Torus -> K2(Int, integerAbelian) { fst(torusH2Rep(integerAbelian, intOne)) }
+theorem wrong : Path(Int, torusH2Class(integerAbelian, fn t => f(swapTorus(t))), intOne) {
+    concat(torusH2Swap(integerAbelian, f), intOne,
+        path i => negInt(torusH2ClassBeta(integerAbelian, intOne, i)))
+}`, "path boundary mismatch at i1")
+}
+
+// Distinguish the transposition in the universe from the constant loop
+pub fn test_bool_loop(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Bool, fst(boolUniverseLoops)(ua(colorSwap)), false) { refl }`, "refl endpoints differ")
+}
+
+// Reject the trivial cover code for the connected indexed cover
+pub fn test_cover_code(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Bool, doubleCoverCode(sheetFamily), false) { sheetFamilyCode }`, "cubical type mismatch")
+}
+
+// Require a fixed point when building a section of a circle family
+pub fn test_cover_fixed(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong : (x: Circle) -> Color(x) { fst(snd(snd(circleFixedPoints(colorSwap))))((false, refl)) }`, "refl endpoints differ")
+}
+
+// Retain the actual base fiber when classifying paths of double covers
+pub fn test_cover_space(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong : Equiv(DoubleCover, Bool) { doubleCoverSpace }`, "cubical type mismatch")
+}
+
+// Distinguish a deck swap from the identity of a cover
+pub fn test_cover_swap(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong(F: DoubleCover) -> Path(Bool, deckBit(F, deckSwap(F)), false) { deckSwapBit(F) }`, "cubical type mismatch")
+}
+
+// A frame maps the reference set into the given fiber
+pub fn test_frame_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(A: Type, s: IsSet(A), X: TypeComponent(A), e: Equiv(fst(X), A))
+    -> torsorSet(permutationGroup(A, s), frameTorsor(A, s, X)) { e }`, "cubical type mismatch")
+}
+
+// Remember the torsor of sheets in addition to the monodromy bit
+pub fn test_two_torsor(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong : Equiv(DoubleCover, Prod(Bool, Bool)) { doubleCoverDelooping }`, "cubical type mismatch")
+}
+
+// Require a labeling to recover a specific representation from a cover
+pub fn test_cover_mark(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A))
+    -> Equiv(UnmarkedFamily(X, a, A), CoverRepresentation(X, a, A, s)) { classifyMarkedCovers(a, c, A, s) }`, "cubical type mismatch")
+}
+
+// The loop in the color cover cannot fix the false sheet
+pub fn test_cover_action(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def action : CoverRepresentation(Circle, base, Bool, boolSet) {
+    coverRepresentation(base, circleConnected, Bool, boolSet, (Color, refl))
+}
+theorem wrong : Path(Bool, fst(fst(action)(loopClass(Circle, base, loop)))(false), false) {
+    coverAction(base, circleConnected, Bool, boolSet, (Color, refl), loop, false)
+}`, "cubical type mismatch")
+}
+
+// A label alone cannot produce a global section without fixed point proofs
+pub fn test_cover_section(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> Equiv((x: X) -> fst(F)(x), A) { coverSections(a, c, A, s, F) }`, "cubical type mismatch")
+}
+
+// Keep the inhabitance condition when characterizing connected total spaces
+pub fn test_cover_inhabited(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> Equiv(IsContr(SetTrunc(CoverTotal(a, A, F))),
+        TransitiveCover(a, A, s, coverRepresentation(a, c, A, s, F))) {
+    coverTransitive(a, c, A, s, F)
+}`, "cubical type mismatch")
+}
+
+// The circle generator in the color cover cannot lift to a loop at false
+pub fn test_cover_lift(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+theorem wrong : FixesLabel(base, Bool, boolSet,
+    coverRepresentation(base, circleConnected, Bool, boolSet, (Color, refl)), false, loopClass(Circle, base, loop)) {
+    coverAction(base, circleConnected, Bool, boolSet, (Color, refl), loop, false)
+}`, "cubical type mismatch")
+}
+
+// Retain the equivariance law on functions between sets of labels
+pub fn test_cover_map(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), B: Type, t: IsSet(B),
+    F: MarkedCover(X, a, A), G: MarkedCover(X, a, B)) -> Equiv((x: X) -> fst(F)(x) -> fst(G)(x), A -> B) {
+    classifyCoverMaps(a, c, A, s, B, t, F, G)
+}`, "cubical type mismatch")
+}
+
+// Do not identify deck transformations with all permutations of the fiber
+pub fn test_deck_centralizer(ctx: *Context) {
+    snippet(ctx, `import "@libmath/coverings.jhp" *
+def wrong(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A))
+    -> GroupIso(CoverDeck(a, A, forgetFamilyMark(a, A, F)), Equiv(A, A),
+        coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)), permutationGroup(A, s)) {
+    coverDeckIso(a, c, A, s, F)
+}`, "cubical type mismatch")
+}
+
+// A circuit through both tracks projects to two turns
+pub fn test_sheet_degree(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Int, circleMapDegree(sheetDouble), intOne) { sheetDoubleDegree }`, "cubical type mismatch")
+}
+
+// An odd negative winding cannot be divided by two to produce a loop lift
+pub fn test_sheet_half(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def p : Loops { turns(Below(zero)) }
+def wrong : FiberOf(SheetLoops, Loops, projectSheet, p) {
+    fst(snd(snd(sheetLiftEven(p))))(refl)
+}`, "refl endpoints differ")
+}
+
+// Distinguish degrees from the absolute degrees of two sphere maps
+pub fn test_fiber_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(f: Sphere -> Sphere, g: Sphere -> Sphere,
+    h: Trunc((t: Sphere) -> Equiv(FiberOf(Sphere, Sphere, f, t), FiberOf(Sphere, Sphere, g, t))))
+    -> Path(Int, sphereMapDegree(f), sphereMapDegree(g)) {
+    fst(snd(snd(sameSphereFibers(f, g))))(h)
+}`, "cubical type mismatch")
+}
+
+// Do not pick a marking from the absolute degree of a circle map
+pub fn test_double_mark(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(f: Circle -> Circle, h: Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero))))
+    -> Equiv(FiberOf(Circle, Circle, f, base), Bool) {
+    fst(degreeTwoCriterion(f, base))(h)
+}`, "cubical type mismatch")
+}
+
+// Euclidean division requires a nonzero divisor
+pub fn test_divide_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+def wrong : Int { quotientInt(intZero, nonzeroInt(intZero, refl), intTwo) }`, "refl endpoints differ")
+}
+
+// The Euclidean quotient of minus one by two rounds down
+pub fn test_divide_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+theorem wrong : Path(Int, quotientInt(intTwo, nonzeroInt(intTwo, refl), Below(zero)), intZero) { refl }`, "refl endpoints differ")
+}
+
+// An exact reconstruction with remainder equal to the divisor is invalid
+pub fn test_divide_bound(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+def wrong : IntDivision(intTwo, intTwo) { (intZero, ((suc(suc(zero)), refl), refl)) }`, "refl endpoints differ")
+}
+
+// The upper endpoint of an index range is excluded
+pub fn test_slot_endpoint(ctx: *Context) {
+    snippet(ctx, `import "@libmath/data.jhp" *
+def wrong : Slot(suc(zero)) { slotOfNat(suc(zero), suc(zero), refl) }`, "refl endpoints differ")
+}
+
+// Multiplication by zero collapses distinct winding numbers
+pub fn test_zero_cancellation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+def wrong : Injective(Int, Int, mulInt(intZero)) {
+    verdictTrue(decideMulIntInjective(intZero), refl)
+}`, "refl endpoints differ")
+}
+
+// A constant circle map retains loops in the fiber
+pub fn test_zero_fiber(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def k : Circle -> Circle { fn x => base }
+def wrong : IsSet(FiberOf(Circle, Circle, k, base)) {
+    verdictTrue(decideCircleFiberAtDegree(k, base, intZero, circleMapDegreeConstant), refl)
+}`, "refl endpoints differ")
+}
+
+// Nonzero degree gives a set of lifts without contracting that set
+pub fn test_set_fiber(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(f: Circle -> Circle, t: Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty)
+    -> IsContr(FiberOf(Circle, Circle, f, t)) { circleFiberSet(f, h, t) }`, "cubical type mismatch")
+}
+
+// Keep the set truncation on the fiber of a map of degree zero
+pub fn test_zero_components(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def k : Circle -> Circle { fn x => base }
+def wrong : Equiv(IntMod(intZero), FiberOf(Circle, Circle, k, base)) {
+    circleFiberClassesAt(k, intZero, circleMapDegreeConstant)
+}`, "cubical type mismatch")
+}
+
+// A path from the m label to n uses the signed difference n minus m
+pub fn test_fiber_difference(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(f: Circle -> Circle, m: Int, n: Int)
+    -> Equiv(Path(FiberOf(Circle, Circle, f, f(base)), fiberEntry(f, base, m), fiberEntry(f, base, n)),
+        Sigma(k: Int, Path(Int, mulInt(circleMapDegree(f), k), addInt(negInt(n), m)))) {
+    circleEntryPaths(f, m, n)
+}`, "cubical type mismatch")
+}
+
+// The positive generator increments a residue
+pub fn test_cyclic_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+theorem wrong(d: Int, m: Int)
+    -> Path(IntMod(d), transport(path i => CyclicCover(d, loop(i)), intMod(d, m)), intMod(d, down(m))) {
+    cyclicStep(d, m)
+}`, "cubical type mismatch")
+}
+
+// The cyclic cover at modulus zero is the universal cover
+pub fn test_cyclic_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(t: Circle) -> Equiv(CyclicCover(intZero, t), FiberOf(Circle, Circle, circleDegreeMap(intZero), t)) {
+    cyclicZero(t)
+}`, "cubical type mismatch")
+}
+
+// Composition evaluates the first symmetry before the second
+pub fn test_deck_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+theorem wrong(f: Circle -> Circle, u: CircleDeck(f), v: CircleDeck(f), x: Circle)
+    -> Path(Circle, fst(fst(composeEquivOver[Circle, Circle, Circle, Circle](f, f, f, u, v)))(x),
+        fst(fst(u))(fst(fst(v))(x))) { refl }`, "refl endpoints differ")
+}
+
+// Translating by a residue adds its label to the starting sheet
+pub fn test_deck_shift(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+theorem wrong(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero) -> Empty, m: Int, n: Int)
+    -> Path(FiberOf(Circle, Circle, f, f(base)),
+        fst(circleDeckAction(f, fst(circleDeckMod(f, h))(intMod(circleMapDegree(f), n)), f(base)))(fiberEntry(f, base, m)),
+        fiberEntry(f, base, addInt(m, negInt(n)))) {
+    circleDeckTranslation(f, h, intMod(circleMapDegree(f), m), intMod(circleMapDegree(f), n))
+}`, "cubical type mismatch")
+}
+
+// A lift of degree m through degree n requires n to divide m
+pub fn test_lift_divisor(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(m: Int, n: Int, k: PowerLift(m, n)) -> LiftDegree(n, m) { powerLiftDegree(m, n, k) }`, "cubical type mismatch")
+}
+
+// Even a marked lift from the zero map to itself retains its degree
+pub fn test_lift_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def marked : BasedPowerLift(intZero, intZero) { fst(basedPowerLifts(intZero, intZero))((intOne, refl)) }
+theorem wrong : Path(Int, circleMapDegree(fst(fst(marked))), intZero) { circleDegreeMapBeta(intOne) }`, "cubical type mismatch")
+}
+
+// A degree minus two map does not factor through doubling by a positive turn
+pub fn test_lift_orientation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong : PowerLift(negInt(intTwo), intTwo) { factorPower(negInt(intTwo), intTwo, intOne, refl) }`, "refl endpoints differ")
+}
+
+// Reduce a residue only when the target modulus divides the source
+pub fn test_residue_divisor(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(m: Int, n: Int, h: IntDivides(m, n)) -> IntMod(m) -> IntMod(n) { reduceMod(m, n, h) }`, "cubical type mismatch")
+}
+
+// The image of zero is a residue modulo the target
+pub fn test_cyclic_offset(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(m: Int, n: Int, u: CyclicMap(m, n)) -> IntMod(m) { cyclicOffset(m, n, u) }`, "cubical type mismatch")
+}
+
+// Change the basepoint from the image of the source to the target
+pub fn test_pointed_loop_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(A: Type, B: Type1, f: A -> B, x: A, y: B, p: Path(B, y, f(x)), q: Path(A, x, x))
+    -> Path(B, y, y) { pointedLoopMap(f, x, y, p, q) }`, "type mismatch")
+}
+
+// The map from four sheets to two cannot be inverted
+pub fn test_cyclic_proper(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def four : Int { Above(suc(suc(suc(suc(zero))))) }
+def wrong : CyclicIso(four, intTwo) { verdictTrue(decideCyclicIso(four, intTwo), refl) }`, "refl endpoints differ")
+}
+
+// An isomorphism preserves magnitude while the signed periods may differ
+pub fn test_cyclic_equal_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(m: Int, n: Int, e: CyclicIso(m, n)) -> Path(Int, m, n) { cyclicIsoMagnitude(m, n, e) }`, "type mismatch")
+}
+
+// Undoing the unit translation sends zero to minus one
+pub fn test_cyclic_inverse(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+theorem wrong(n: Int)
+    -> Path(IntMod(n), fst(snd(snd(cyclicTranslationIso(n, intMod(n, intOne), base))))(intMod(n, intZero)),
+        intMod(n, intOne)) { refl }`, "refl endpoints differ")
+}
+
+// A walk to the next residue projects to the positive turn
+pub fn test_cyclic_walk(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+theorem wrong(n: Int) -> Path(Loops, path i => fst(cyclicWalk(n, intOne, i)), path i => loop(~i)) { refl }`, "refl endpoints differ")
+}
+
+// Only at zero does the translation code drop the modulus altogether
+pub fn test_cyclic_loop_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(n: Int) -> Equiv(CyclicLoops(n), Int) { cyclicLoops(n) }`, "type mismatch")
+}
+
+// Transport of the identity path reverses the motion of its source
+pub fn test_path_family_direction(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(X: Type, a: X, b: X, p: Path(X, a, b)) -> Path(X, a, b) {
+    fst(pathFamilyPaths[X](a, b))(path i => fn x => Path(X, p(i), x))
+}`, "type mismatch")
+}
+
+// Contracting the total space does not contract an individual fiber
+pub fn test_path_family_total(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(X: Type, a: X, F: PathFamilies(X)) -> IsContr(fst(F)(a)) { snd(F) }`, "type mismatch")
+}
+
+// Transport along a composite applies the first transformation first
+pub fn test_deck_at_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(X: Type, F: X -> Type, p: DeckLoops(F), q: DeckLoops(F), a: X, x: F(a))
+    -> Path(F(a), deckAt(F, concat(p, F, q), a, x), deckAt(F, p, a, deckAt(F, q, a, x))) {
+    deckAtConcat(F, p, q, a, x)
+}`, "type mismatch")
+}
+
+// The action at the crossing prefixes the word of a deck transformation
+pub fn test_deck_prefix(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(w: Word, x: Word) -> Path(Word, deckAt(EightCover, wordShift(w), crossing, x), mulWord(x, w)) {
+    wordShiftAction(w, x)
+}`, "type mismatch")
+}
+
+// Two successive prefixes multiply in reverse traversal order
+pub fn test_word_deck_order(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong : Path(Word, wordDeckValue(concat(wordShift(generatorA), EightCover, wordShift(generatorB))),
+    mulWord(generatorA, generatorB)) { wordShiftPair(generatorA, generatorB) }`, "type mismatch")
+}
+
+// The identity on the integers has no period one
+pub fn test_periodic_unit(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong : IntPeriodic[Int](intOne, fn z => z) { fn z => refl }`, "refl endpoints differ")
+}
+
+// The degree map models the cyclic cover only at nonzero periods
+pub fn test_cyclic_higher_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+import "@libmath/algebra/intdomain.jhp" { nonzeroInt }
+def wrong : Equiv(CyclicMapTo(intZero, fn t => Circle), TurnFixedPoints(intZero, fn t => Circle)) {
+    cyclicMapsHigher(intZero, nonzeroInt(intZero, refl), fn t => Circle)
+}`, "refl endpoints differ")
+}
+
+// Evaluation at the origin of the universal cover returns a point without a loop
+pub fn test_zero_witness(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Circle -> Type) -> Equiv(CyclicMapTo(intZero, P), TurnFixedPoints(intZero, P)) {
+    cyclicMapsZero(P)
+}`, "type mismatch")
+}
+
+// An exact period divides each return time in the specified direction
+pub fn test_turn_period_direction(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, P: Circle -> Type, r: P(base), h: ExactTurnPeriod(m, P, r), z: Int, p: TurnFixed(z, P, r))
+    -> IntDivides(z, m) { snd(h)(z, p) }`, "type mismatch")
+}
+
+// The same cover can use periods with opposite signs
+pub fn test_cyclic_model_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, P: Circle -> Type, r: P(base), d: IsCyclicAt(m, P, r), n: Int, s: P(base))
+    -> Equiv(IsCyclicAt(n, P, s), Path(Int, n, m)) { cyclicModelPeriod(m, P, r, d, n, s) }`, "type mismatch")
+}
+
+// Connectedness of the base alone does not give a free transitive deck action
+pub fn test_regular_source(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Circle -> Type, s: IsSet(P(base)), r: P(base), c: BasedConnected(Circle, base))
+    -> RegularCover(P) { regularCircle(P, s, r, c) }`, "type mismatch")
+}
+
+// The deck transformation extends the chosen signed loop
+pub fn test_transport_turns(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Circle -> Type, p: Loops, x: P(base))
+    -> Path(P(base), deckAt(P, circleTransportDeck(P, p), base, x), transport(path i => P(p(~i)), x)) {
+    circleTransportAt(P, p, x)
+}`, "type mismatch")
+}
+
+// A connected n-sheeted covering has exactly n as its positive period
+pub fn test_finite_circle_count(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(n: Nat, P: Circle -> Type, h: Trunc(Equiv(Slot(n), P(base))), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r))) -> IsCyclicAt(Above(suc(n)), P, r) {
+    finiteCircleModel(n, P, h, r, c)
+}`, "type mismatch")
+}
+
+// The marking cannot be dropped from the contraction of the moduli space
+pub fn test_finite_circle_mark(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(n: Nat, h: Path(Nat, n, zero) -> Empty) -> IsContr(FiniteCircleCovers(n)) {
+    contractFiniteCovers(n, h)
+}`, "type mismatch")
+}
+
+// Excluded middle takes evidence that the input is a proposition
+pub fn test_middle_prop(ctx: *Context) {
+    snippet(ctx, `import "@libmath/foundations.jhp" *
+def wrong(em: ExcludedMiddle) -> Decidable(Bool) { em(Bool, boolSet) }`, "type mismatch")
+}
+
+// The generator search also needs a decision on positive membership
+pub fn test_generator_positive(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(H: Subgroups(integerGroup), d: DecidesMembers(H)) -> IntegerGenerator(H) {
+    findIntegerGenerator(H, d)
+}`, "type mismatch")
+}
+
+// A stabilizer test supplies only the mere existence of a family path
+pub fn test_period_actual(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(C: ConnectedCircleCovers, m: Int)
+    -> Equiv(Path(Subgroups(integerGroup), circleStabilizer(C), multiplesSubgroup(m)),
+        Path(Circle -> Type, fst(C), CyclicCover(m))) { circleCyclicAt(C, m) }`, "type mismatch")
+}
+
+// Refuting the proposition gives the universal cover of period zero
+pub fn test_period_zero(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Type, s: IsProp(P), n: P -> Empty)
+    -> Path(Nat, fst(fst(snd(snd(truthCoverPeriod(P, s))))(refuted(P, n))), suc(zero)) { refl }`, "refl endpoints")
+}
+
+// An unmarked connected cover supplies no chosen sheet
+pub fn test_subgroup_mark(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong : Equiv(ConnectedCircleCovers, Subgroups(integerGroup)) { circleSubgroups }`, "type mismatch")
+}
+
+// Inclusion between generated subgroups reverses divisibility
+pub fn test_subgroup_inclusion(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, n: Int)
+    -> Equiv(SubgroupInclusion(integerGroup, multiplesSubgroup(m), multiplesSubgroup(n)), IntDivides(m, n)) {
+    multiplesInclusion(m, multiplesSubgroup(n))
+}`, "type mismatch")
+}
+
+// A coset acts by the signed turn of its representative
+pub fn test_turn_deck_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Circle -> Type, s: IsSet(P(base)), r: P(base),
+    c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)), z: Int)
+    -> Path(DeckLoops(P), cosetDeck(P, s, r, c, cosetSheet(turnSubgroup(P, s, r), z)), turnDeck(P, negInt(z))) { refl }`, "refl endpoints")
+}
+
+// The proposed image must return whenever the source point returns
+pub fn test_return_direction(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(P: Circle -> Type, r: P(base), c: BasedConnected(Sigma(t: Circle, P(t)), (base, r)),
+    Q: Circle -> Type, s: IsSet(Q(base)), y: Q(base))
+    -> Equiv(PointedFamilyMap[Circle](base, P, r, Q, y), PreservesTurns(Q, y, P, r)) {
+    pointedTurnMaps(P, r, c, Q, s, y)
+}`, "type mismatch")
+}
+
+// The first coordinate evaluates at the specified source sheet
+pub fn test_source_sheet(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(C: ConnectedCircleCovers, x: fst(C)(base), z: fst(C)(base), D: ConnectedCircleCovers,
+    f: CircleCoverMap(C, D)) -> Path(fst(D)(base), fst(fst(connectedCoverMaps(C, x, D))(f)), f(base, z)) { refl }`, "refl endpoints")
+}
+
+// Without a chosen sheet the existence criterion retains propositional truncation
+pub fn test_unmarked_map(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(C: ConnectedCircleCovers, D: ConnectedCircleCovers)
+    -> Equiv(CircleCoverMap(C, D), CircleInclusion(C, D)) { connectedCoverMapExists(C, D) }`, "type mismatch")
+}
+
+// The target modulus divides the source modulus
+pub fn test_map_divisibility(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, n: Int)
+    -> Equiv(CircleInclusion(generatedCover(m), generatedCover(n)), IntDivides(m, n)) { cyclicInclusion(m, n) }`, "type mismatch")
+}
+
+// Forgetting the marked sheet leaves a torsor over the subgroup
+pub fn test_unmarked_torsor(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong : Equiv(ConnectedCircleCovers, Subgroups(integerGroup)) { circleModuli }`, "type mismatch")
+}
+
+// Stabilizer equality gives only a mere path between unmarked covers
+pub fn test_unmarked_path(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(C: ConnectedCircleCovers, D: ConnectedCircleCovers)
+    -> Equiv(Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D)),
+        Path(ConnectedCircleCovers, C, D)) { sameCircleCover(C, D) }`, "type mismatch")
+}
+
+// The quotient action follows the orientation of the chosen turn
+pub fn test_torsor_action_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(n: Nat, C: FiniteCircleCovers(n), z: Int, x: fst(C)(base))
+    -> Path(fst(C)(base), torsorAct(intModGroup(Above(n)), countedTorsor(n, C), intMod(Above(n), z), x),
+        turnOrbit(fst(C), x, negInt(z))) { refl }`, "refl endpoints")
+}
+
+// A point fixed by m turns need not be fixed by one turn
+pub fn test_cyclic_fixed_count(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, P: Circle -> Type, f: CyclicMapTo(m, P))
+    -> TurnFixed(intOne, P, cyclicPoint(m, P, f)) { cyclicPointFixed(m, P, f) }`, "type mismatch")
+}
+
+// The lifted image of a residue follows that signed number of turns
+pub fn test_cyclic_fixed_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/deck.jhp" *
+def wrong(m: Int, P: Circle -> Type, s: IsSet(P(base)), r: P(base), h: TurnFixed(m, P, r), z: Int)
+    -> Path(P(base), cyclicExtend(m, P, s, r, h, base, intMod(m, z)), turnOrbit(P, r, negInt(z))) { refl }`, "refl endpoints differ")
+}
+
+// A fiber at an arbitrary point has no chosen ordering of sheets
+pub fn test_cyclic_count(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong(t: Circle) -> Equiv(Slot(absInt(intTwo)), CyclicCover(intTwo, t)) {
+    cyclicSize(intTwo, nonzeroInt(intTwo, refl), t)
+}`, "cubical type mismatch")
+}
+
+// The universal cover admits no map from a nonzero degree cover
+pub fn test_cyclic_zero_map(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+def wrong : CyclicMap(intTwo, intZero) { verdictTrue(decideCyclicMap(intTwo, intZero), refl) }`, "refl endpoints differ")
+}
+
+// Negative powers reverse the sign of the computed factor
+pub fn test_power_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+theorem wrong : Path(Circle -> Circle, fst(verdictTrue(decidePowerLift(intOne, Below(zero)), refl)),
+    circleDegreeMap(intOne)) { refl }`, "refl endpoints differ")
+}
+
+// A one-turn loop cannot close in the two-sheeted cyclic cover
+pub fn test_cyclic_no_half(ctx: *Context) {
+    snippet(ctx, `import "@libmath/circlecovers.jhp" *
+theorem wrong : Path(Bool, fst(cyclicTwo(base))(transport(path i => CyclicCover(intTwo, loop(i)),
+    intMod(intTwo, intZero))), false) { refl }`, "refl endpoints differ")
+}
+
+// Keep both orientations for a map of degree zero
+pub fn test_zero_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(f: Circle -> Circle, h: Path(Int, circleMapDegree(f), intZero))
+    -> Equiv(EquivOver[Circle, Circle, Circle](f, f), FiberOf(Circle, Circle, f, f(base))) {
+    zeroCircleDeck(f, h)
+}`, "cubical type mismatch")
+}
+
+// Reverse the given homotopy to read the path in a fiber
+pub fn test_over_winding(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def k : Circle -> Circle { fn x => base }
+def turn : EquivOver[Circle, Circle, Circle](k, k) { (idEquiv(Circle), fn x => loop) }
+theorem wrong : Path(Int, snd(fst(fst(constantCircleDeck)(turn))), intOne) { refl }`, "refl endpoints differ")
+}
+
+// Keep the position coordinate before passing to components of circle automorphisms
+pub fn test_circle_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong : Equiv(Path(Type, Circle, Circle), Bool) { circleUniverseLoops }`, "cubical type mismatch")
+}
+
+// Reject two negative turns as a circle automorphism
+pub fn test_circle_degree(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def n : Int { Below(suc(zero)) }
+theorem wrong : Path(Bool, verdict(decideCircleAtDegree(circleDegreeMap(n), n, circleDegreeMapBeta(n))), true) { refl }`, "refl endpoints differ")
+}
+
+// Require an extent at both fixed rows of a square in the universe
+pub fn test_universe_row(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(X: Type, p: UniverseSquares(X), x: X) -> Path(X, x, x) { path i => transport(p(i), x) }`, "path boundary mismatch at i0")
+}
+
+// Distinguish a full rotation from a constant universe square
+pub fn test_universe_rotation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Int, fst(fst(circleUniversePi2Iso))(universeRotation), intZero) { universeRotationDegree }`, "cubical type mismatch")
+}
+
+// Keep the sign of a negative circle bundle class
+pub fn test_bundle_class(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Int, circleBundleClass(circleBundle(Below(zero))), intOne) { circleBundleBeta(Below(zero)) }`, "cubical type mismatch")
+}
+
+// Require a vanishing class to construct a section of the Hopf bundle
+pub fn test_bundle_section(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong : (x: Sphere) -> Hopf(x) { circleBundleSection(hopfBundle, hopfBundleClass) }`, "cubical type mismatch")
+}
+
+// Reject an unchanged positive Hopf class after reflecting the pole marking
+pub fn test_bundle_reversal(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong : Path(Int, circleBundleClass(changeSphereMark(ua(circleReflection), hopfBundle)), intOne) {
+    concat(reverseCircleBundle(hopfBundle), intOne, path i => negInt(hopfBundleClass(i)))
+}`, "path boundary mismatch at i1")
+}
+
+// Require mere existence when recovering an unmarked bundle from its magnitude
+pub fn test_bundle_truncation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong(F: UnmarkedCircleBundle) -> Path(UnmarkedCircleBundle, unmarkedBundle(bundleMagnitude(F)), F) {
+    bundleMagnitudeEta(F)
+}`, "cubical type mismatch")
+}
+
+// Rule out a reversing automorphism in positive class one
+pub fn test_bundle_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong : IntSigns(intOne, intOne) { (true, refl) }`, "refl endpoints differ")
+}
+
+// Keep the rotation coordinate of automorphisms of the product bundle
+pub fn test_bundle_rotation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def U : UnmarkedCircleBundle { forgetBundleMark(productBundle) }
+def wrong : Equiv(Path(UnmarkedCircleBundle, U, U), Bool) { zeroBundleLoops(productBundle, productBundleClass) }`, "cubical type mismatch")
+}
+
+// Evaluate unmarked squares in the actual fiber until a marking is supplied
+pub fn test_bundle_fiber(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+def wrong(F: UnmarkedCircleBundle) -> Equiv(DoubleLoop(UnmarkedCircleBundle, F), UniverseSquares(Circle)) {
+    familySquares(pole, Circle, sphereFamiliesSet(Circle, circleGroupoid), F)
+}`, "cubical type mismatch")
+}
+
+// Distinguish the evaluated square from its base bundle when reading a class
+pub fn test_bundle_square(ctx: *Context) {
+    snippet(ctx, `import "@libmath/universe.jhp" *
+theorem wrong(F: CircleBundle, q: DoubleLoop(UnmarkedCircleBundle, forgetBundleMark(F)))
+    -> Path(Int, fst(fst(bundlePi2Iso(F)))(q), circleBundleClass(F)) {
+    bundlePi2Beta(forgetBundleMark(F), snd(F), q)
+}`, "cubical type mismatch")
+}
+
+// Keep the integral class until a change of coefficients is supplied
+pub fn test_bundle_coefficients(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong(F: CircleBundle) -> SphereH2(f2Add) { bundleClass(F) }`, "cubical type mismatch")
+}
+
+// Do not drop the other summand when pasting two bundle classes
+pub fn test_bundle_addition(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+theorem wrong(F: CircleBundle, G: CircleBundle)
+    -> Path(SphereH2(integerAbelian), bundleClass(mul(circleBundleGroup, F, G)), bundleClass(F)) { bundleClassAdd(F, G) }`, "cubical type mismatch")
+}
+
+// Reject a nonconstant edge in a square defining a map out of the sphere
+pub fn test_sphere_boundary(ctx: *Context) {
+    snippet(ctx, `import "@libmath/topology.jhp" *
+def wrong : Sphere -> Circle { sphereRec(base, path i => loop) }`, "path boundary mismatch at i0")
+}
+
+// Keep homotopy truncated when classifying maps by degree
+pub fn test_map_degree_path(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong(f: Sphere -> Sphere, g: Sphere -> Sphere, h: Path(Int, sphereMapDegree(f), sphereMapDegree(g)))
+    -> Path(Sphere -> Sphere, f, g) { fst(sameMapDegree(f, g))(h) }`, "cubical type mismatch")
+}
+
+// Reject a positive integral class after pulling one back along degree minus one
+pub fn test_h2_degree_sign(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def f : Sphere -> K2(Int, integerAbelian) { fst(sphereH2Rep(integerAbelian, intOne)) }
+theorem wrong : Path(Int, sphereH2Class(integerAbelian, fn x => f(sphereDegreeMap(Below(zero), x))), intOne) {
+    concat(sphereH2DegreeMap(integerAbelian, f, Below(zero)), intOne,
+        path i => mulInt(sphereH2ClassBeta(integerAbelian, intOne, i), Below(zero)))
+}`, "path boundary mismatch at i1")
+}
+
+// Reject degree two as an invertible degree
+pub fn test_degree_two(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def two : Int { Above(suc(suc(zero))) }
+theorem wrong : Path(Bool, verdict(decideSphereAtDegree(sphereDegreeMap(two), two, sphereDegreeMapBeta(two))), true) {
+    refl
+}`, "refl endpoints differ")
+}
+
+// Keep the set truncation when identifying the two components
+pub fn test_orientation_classes(ctx: *Context) {
+    snippet(ctx, `import "@libmath/secondcohomology.jhp" *
+def wrong : Equiv(Equiv(Sphere, Sphere), Bool) { sphereOrientations }`, "cubical type mismatch")
+}

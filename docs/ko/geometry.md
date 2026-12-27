@@ -133,7 +133,7 @@ $(a) \subseteq (b)$를 사용합니다. 영인수가 있어도 성립합니다.
 국소화하고 $x$를 $(0,x)$의 상으로 보낸 뒤 환의 분수에 대한 등식 판정법을
 사용합니다. 다른 $A[1/f]$-가군과 $M$에서 오는 선형 사상이 있을 때에도
 이 두 조건을 확인하면 선형 동형 `moduleAwayIso`를 얻습니다. 정방향 사상은
-순수 텐서에서 계산으로 값이 정해집니다. `jbuild test imports/moduleaway`로
+순수 텐서에서 계산으로 값이 정해집니다. `jihoop test imports/moduleaway`로
 확인하세요.
 
 [곱셈에 닫힌 분모 집합](../../algebra/moduleden.jhp) $S$에 대해서도 같은
@@ -150,7 +150,7 @@ $N$을 $B\otimes_A M$으로 나타냄을 증명합니다. 다른 $B$-가군 $P$�
 선형 사상 $l:M\to P$를 연장할 때 $y$에서의 값 $z$는 모든 표현
 $sy=i(x)$에 대해 $sz=l(x)$라는 조건으로 [유일하게 정해집니다](../../algebra/denvalue.jhp).
 [기본 열린집합의 가군](../../constructive/basicchart.jhp)은 이 정리를 거듭제곱에
-적용합니다. `jbuild test imports/denmodule`로 $0\in S$인 경우까지 확인할 수 있습니다.
+적용합니다. `jihoop test imports/denmodule`로 $0\in S$인 경우까지 확인할 수 있습니다.
 
 ### 가군 표현 사이의 제한 사상
 
@@ -166,7 +166,7 @@ $D(f)$에서 [가군의 표현](../../constructive/chart.jhp)은 $A[1/f]$-가군
 $A[1/f]\to A[1/g]$과 호환됨을 증명합니다. 환의 분수에 항등 사상을 적용해
 얻은 제한 사상은 `zRestrict`와 일치합니다. `chartComparisonNatural`은
 텐서곱 표현과의 동형이 제한 사상과 가환함을 보입니다.
-`jbuild test imports/chartmodule`로 확인하세요.
+`jihoop test imports/chartmodule`로 확인하세요.
 
 ### 기저에서의 층 조건
 
@@ -198,13 +198,13 @@ $f$의 거듭제곱을 곱한 뒤 공통 원상을 얻고, 그 거듭제곱의 �
 알면 충분합니다. 점, 소 아이디얼, 대표를 고르는 선택 원리가 필요 없습니다.
 
 합이 1인 두 생성원의 덮개와 쌍대수의 $D(\epsilon)$ 위 빈 덮개는
-`jbuild test imports/chartsheaf`로 확인하세요.
+`jihoop test imports/chartsheaf`로 확인하세요.
 
 전체 아핀 공간의 덮개에 [globalChartDescent](../../constructive/recovery.jhp)를
 적용하면 원래 가군 $M$의 원소를 유일하게 복원합니다.
 [unitChart](../../constructive/global.jhp)는 $D(1)$에서 $M$의 항등 사상을 씁니다.
 환의 분수에 적용한 `zGlobalDescent`는 원래의 $A\to A[1/g_i]$로 보냈을 때
-각각 주어진 분수가 되는 $x\in A$를 얻습니다. `jbuild test imports/globalcover`로
+각각 주어진 분수가 되는 $x\in A$를 얻습니다. `jihoop test imports/globalcover`로
 확인하세요.
 
 ### 기저에서 모든 열린집합으로 확장하기
@@ -234,7 +234,7 @@ $D(f)$ 위에서 $f$에 해당하는 값을 읽으면 원래 기저의 단면을
   각 $f$에서 차트 사상으로 보낸 값을 갖는 전역 단면으로 보냅니다.
 
 두 층의 붙이기와 전역 단면을 기본 열린집합에서 읽는 계산은
-`jbuild test imports/opensheaf`로 확인하세요.
+`jihoop test imports/opensheaf`로 확인하세요.
 
 ### 정칙함수환과 준연접성
 
@@ -266,7 +266,7 @@ $$
 열린집합에 적용됩니다.
 
 생성원에서의 계산과 단면에서의 보편 성질은
-`jbuild test imports/quasicoherent`로 확인하세요.
+`jihoop test imports/quasicoherent`로 확인하세요.
 
 ### 환 사상을 따라 함수 당겨 오기
 
@@ -288,7 +288,7 @@ $D(h(f))$와 $D(h(g))$에 모두 포함된 기본 열린집합에서는 $D(h(fg)
 제한이 가환함을 증명합니다. 항등과 합성 법칙에서는 유도된 포함 관계를 써서
 같은 열린집합 위에서 단면을 비교합니다. [좌표](../../constructive/pullcoordinates.jhp)
 $a$를 당겨 오면 $V$ 위의 좌표 $h(a)$를 얻습니다.
-`jbuild test imports/zariskipull`로 이 법칙들과 이원수환의 모든 열린집합에서
+`jihoop test imports/zariskipull`로 이 법칙들과 이원수환의 모든 열린집합에서
 $ε\mapsto 0$이 되는 예제를 확인할 수 있습니다.
 
 ## 점과 배중률의 역할
@@ -643,7 +643,7 @@ Spec(𝔽₂[ε]/(ε²))을 따라 당겨 오면 0이 됩니다. `infinitesimalR
 증명하고 원소 두 개 위의 불 함수환의 점을 분류하며 교차곱 관계로 줄기를
 계산합니다. 양립하는 싹 할당의 존재성과 유일성 및 두 점에서의 붙이기 계산도
 검사합니다. 일반적인 스킴의 구성과 국소 정칙성에 대한 논증은 jihoop에서
-검사합니다. 독립 계산은 [`jbuild test agda`](tests.md#독립적인-수학-검증)로
+검사합니다. 독립 계산은 [`jihoop test agda`](tests.md#독립적인-수학-검증)로
 실행하세요.
 
 [CheckZariski.agda](../../tests/CheckZariski.agda)는 $D(f)$의 콤팩트성을

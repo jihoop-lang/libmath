@@ -1,0 +1,162 @@
+// Compare cubical transport, repeated pair cancellation, torus degrees
+// and the stack-based implementation in the executable.
+import "proofs.jhp" *
+import "checks.jhp" as cli
+import "random.jhp" { generator, Random, below, fraction }
+import std.arena { push }
+import std.slice { clone }
+import std.vec
+import libjihoop.target { target_info }
+import libjihoop.platform { HOST_TARGET }
+
+struct PathWord { term: str, word: str }
+
+fn inverse(c: u8) -> u8 {
+    if c == 'a' { return 'A' }
+    if c == 'A' { return 'a' }
+    if c == 'b' { return 'B' }
+    'b'
+}
+
+fn invert(m: *Arena, word: str) -> str {
+    let result = buffer(m)
+    for i in 0..word.len { push(result, inverse(word[word.len - 1 - i]) as i64) }
+    text(result)
+}
+
+// Remove adjacent inverse pairs simultaneously, repeating to a fixed point.
+fn reduce(m: *Arena, word: str) -> str {
+    let chars = clone(u8, m, word)
+    var n = chars.len
+    while true {
+        var i = 0
+        var j = 0
+        while i < n {
+            if i + 1 < n && chars[i] == inverse(chars[i + 1]) { i += 2 }
+            else { chars[j] = chars[i]; j += 1; i += 1 }
+        }
+        if j == n { return str(chars[..n]) }
+        n = j
+    }
+    ""
+}
+
+fn path(m: *Arena, rng: *Random, n: i64) -> PathWord {
+    if n == 0 { return PathWord { term: "refl(crossing)", word: "" } }
+    var p = zeroed(PathWord)
+    if n == 1 {
+        if below(rng, 2) == 0 { p = PathWord { term: "loopA", word: "a" } }
+        else { p = PathWord { term: "loopB", word: "b" } }
+    } else {
+        let k = 1 + below(rng, n - 1)
+        let x = path(m, rng, k)
+        let y = path(m, rng, n - k)
+        p = PathWord { term: format(m, f"concat({x.term},crossing,{y.term})"), word: format(m, f"{x.word}{y.word}") }
+    }
+    if below(rng, 2) == 1 { return PathWord { term: format(m, f"sym({p.term})"), word: invert(m, p.word) } }
+    p
+}
+
+fn spelling(m: *Arena, word: str) -> str {
+    var term: str = "blank"
+    for c in word {
+        let letter = if c == 'a' { "PosA" } else if c == 'A' { "NegA" } else if c == 'b' { "PosB" } else { "NegB" }
+        term = format(m, f"snoc({term},{letter})")
+    }
+    term
+}
+
+fn degree(word: str, generator: u8) -> i64 {
+    var sum = 0
+    for c in word {
+        if c == generator { sum += 1 }
+        if c == inverse(generator) { sum -= 1 }
+    }
+    sum
+}
+
+fn cases(m: *Arena, rng: *Random) -> []str {
+    let words = vec.new(str, m)
+    let letters = "aAbB"
+    for n in 0..6 {
+        for mask in 0..(1 << (2 * n)) {
+            let word = buffer(m)
+            for i in 0..n { push(word, letters[(mask >> (2 * (n - i - 1))) & 3] as i64) }
+            vec.push(words, text(word))
+        }
+    }
+    for n in [63, 257, 4097] {
+        let word = buffer(m)
+        for i in 0..n { push(word, letters[fraction(rng) >> 51] as i64) }
+        vec.push(words, text(word))
+    }
+    vec.push(words, format(m, f"{repeat(m, "a", 4096)}{repeat(m, "A", 4096)}"))
+    vec.push(words, repeat(m, "abBA", 2048))
+    vec.push(words, repeat(m, "abAB", 2048))
+    vec.view(words)
+}
+
+fn native_words(ctx: *Context, words: []str) {
+    let m = ctx.mem
+    let example = "examples/eight.jhp"
+    core(ctx, example, ["cancels"], ["readLoop", "spell", "transport", "stackCorrect", "decideLetter"]);
+    expect_equal(words.len, 1371)
+    let ext = target_info(HOST_TARGET).extension
+    let image = cli.scratch(ctx, format(m, f"eight{ext}"))
+    for opt in ["-O0", "-O3"] {
+        cli.verify(ctx, [ctx.compiler, "build", "--offline", opt, example, "-o", image], 0, "", "")
+        var start = 0
+        while start < words.len {
+            let end = if start + 128 > words.len { words.len } else { start + 128 }
+            let expected = buffer(m)
+            for s in words[start..end] {
+                let word = reduce(m, s)
+                let normal = if word == "" { str("1") } else { word }
+                append(expected, format(m, f"{s} -> {normal}\n"))
+            }
+            cli.verify(ctx, cli.concat(ctx, [image], words[start..end]), 0, text(expected), "")
+            start = end
+        }
+        cli.verify(ctx, [image, "aBx"], 1, "", "expected a, A, b or B")
+    }
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let header = `import "@libmath/topology.jhp" *
+import "@libmath/topology/abelianization.jhp" *
+import "@libmath/topology/wordstack.jhp" *
+`
+    let rng = generator(m, 914307)
+    let proofs = batch(ctx, header, 13 * 6)
+    for i in 0..156 {
+        let p = path(m, rng, i % 13)
+        let word = reduce(m, p.word)
+        let original = spelling(m, p.word)
+        let normal = spelling(m, word)
+        let z = format(m, f"loopClass(FigureEight,crossing,{p.term})")
+        let a = integer(m, degree(p.word, 'a'))
+        let b = integer(m, degree(p.word, 'b'))
+        equation(proofs, format(m, f"Spelling,fst(transport(path j=>fst(eightGroupPath(j)),{z})),{normal}"))
+        equation(proofs, format(m, f"Spelling,readFrom(blank,stackStep,{original}),{normal}"))
+        equation(proofs, format(m, f"Bool,verdict(decideEightLoop({p.term},spell({normal}))),true"))
+        equation(proofs, format(m, f"Spelling,fst(inverseWord(readLoop({p.term}))),{spelling(m, invert(m, word))}"))
+        equation(proofs, format(m, f"Lattice,fst(eightDegrees)({z}),({a},{b})"))
+        equation(proofs, format(m, f"Lattice,fst(wordDegrees)(readLoop({p.term})),({a},{b})"))
+    }
+    finish(proofs, 156 * 6)
+    let bad = [
+        `theorem bad: Path(Word,readLoop(loopA),readLoop(loopB)) {refl}`,
+        `theorem bad: Path(Bool,verdict(decideEightLoop(loopA,sym(loopA))),true) {refl}`,
+        `theorem bad: Path(Bool,cancels(PosA,PosA),true) {refl}`,
+        `theorem bad: Path(Bool,cancels(NegB,PosB),false) {refl}`,
+        `theorem bad: Path(Word,mulWord(generatorA,generatorB),mulWord(generatorB,generatorA)) {refl}`,
+        `def bad: Reduced(snoc(snoc(blank,PosA),NegA)) {((star,refl),refl)}`,
+        `theorem bad: Path(Lattice,fst(eightDegrees)(classA),northDegree) {refl}`,
+        `def bad: Path(EightLoops,loopA,loopB) {verdictTrue(decideEightLoop(loopA,loopB),refl)}`,
+    ]
+    expect_equal(bad.len, 8)
+    for claim in bad { check(ctx, format(m, f"{header}{claim}\n"), "refl endpoints differ") }
+    native_words(ctx, cases(m, rng))
+}

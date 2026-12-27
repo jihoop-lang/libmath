@@ -1,0 +1,51 @@
+// Compare both winding coordinates with a signed count of steps.
+import "proofs.jhp" *
+import "random.jhp" { Random, generator, below }
+
+struct Walk { term: str, x: i64, y: i64 }
+
+fn path(m: *Arena, rng: *Random, steps: i64) -> Walk {
+    if steps == 0 { return Walk { term: "refl(origin)", x: 0, y: 0 } }
+    var p = zeroed(Walk)
+    if steps == 1 {
+        if below(rng, 2) == 0 { p = Walk { term: "lon", x: 1, y: 0 } }
+        else { p = Walk { term: "lat", x: 0, y: 1 } }
+    } else {
+        let k = 1 + below(rng, steps - 1)
+        let a = path(m, rng, k)
+        let b = path(m, rng, steps - k)
+        p = Walk { term: format(m, f"concat({a.term},origin,{b.term})"), x: a.x + b.x, y: a.y + b.y }
+    }
+    if below(rng, 2) == 1 { return Walk { term: format(m, f"sym({p.term})"), x: -p.x, y: -p.y } }
+    p
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let prefix = "import \"@libmath/topology.jhp\" *\n"
+    let rng = generator(m, 991028)
+    let proofs = batch(ctx, prefix, 52)
+    for i in 0..169 {
+        let p = path(m, rng, i % 13)
+        let actual = format(m, f"transport(path j => fst(torusGroupPath(j)),{p.term})")
+        let product = format(m, f"pairedWinding(loopClass(Torus,origin,{p.term}))")
+        let expected = format(m, f"({integer(m, p.x)},{integer(m, p.y)})")
+        equation(proofs, format(m, f"Lattice,{actual},{expected}"))
+        equation(proofs, format(m, f"Lattice,{product},{expected}"))
+    }
+    finish(proofs, 2 * 169)
+    let bad = [
+        "TorusLoops,lon,lat",
+        "Lattice,torusWinding(lon),torusWinding(lat)",
+        "Lattice,torusWinding(sym(lat)),(intZero,Above(suc(zero)))",
+        "Lattice,torusWinding(concat(lon,origin,lat)),(intZero,intZero)",
+        "Pi1(Circle,base),loopClass(Circle,base,loop),loopClass(Circle,base,refl)",
+        "Lattice,pairedWinding(loopClass(Torus,origin,lat)),(Above(suc(zero)),intZero)",
+    ]
+    expect_equal(bad.len, 6)
+    for claim in bad {
+        check(ctx, format(m, f"{prefix}theorem bad: Path({claim}) {{refl}}\n"), "refl endpoints differ")
+    }
+    core(ctx, "examples/torus.jhp", ["longitude", "latitude"], ["torusGroupPath", "journey", "splitTorus", "transport"]);
+}

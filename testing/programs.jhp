@@ -1,0 +1,33 @@
+import std.task { Context, read, write, set_env }
+import std.testing { expect_equal, expect_image }
+import libjihoop.platform { HOST_TARGET }
+import libjihoop.target { target_info }
+import "checks.jhp" { concat, scratch, verify }
+import "clients.jhp" { Example, Invalid }
+
+// Building, running the installed image and compiling for immediate execution
+// exercise different paths. Include empty and whitespace-bearing arguments.
+pub fn exercise(ctx: *Context, sample: Example) {
+    set_env(ctx, "PATH", "")
+    ctx.timeout_ms = 15000
+    let extension = target_info(HOST_TARGET).extension
+    let exe = scratch(ctx, format(ctx.mem, f"program with spaces{extension}"))
+    verify(ctx, [ctx.compiler, "check", "--offline", sample.source], 0, "", "")
+    verify(ctx, [ctx.compiler, "build", "--offline", sample.source, "-o", exe], 0, "", "")
+    expect_image(exe, ctx.target)
+    verify(ctx, concat(ctx, [exe], sample.args), sample.status, sample.stdout, "")
+    for opt in ["-O0", "-O3"] {
+        let run = concat(ctx, [ctx.compiler, "run", "--offline", opt, sample.source, "--"], sample.args)
+        verify(ctx, run, sample.status, sample.stdout, "")
+    }
+}
+
+pub fn reject(ctx: *Context, sample: Invalid) {
+    set_env(ctx, "PATH", "")
+    ctx.timeout_ms = 15000
+    let output = scratch(ctx, "previous")
+    write(ctx, output, "preserve me")
+    verify(ctx, [ctx.compiler, "check", "--offline", sample.source], 1, "", sample.diagnostic)
+    verify(ctx, [ctx.compiler, "build", "--offline", sample.source, "-o", output], 1, "", sample.diagnostic)
+    expect_equal(read(ctx, output), "preserve me")
+}

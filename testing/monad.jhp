@@ -1,0 +1,82 @@
+// Compare both Writer compositions with direct button presses.
+import "proofs.jhp" *
+import std.text { replace }
+import std.json { encode_string }
+
+fn execute(keys: [3]str, initial: bool) -> bool {
+    var lamp = initial
+    for key in keys { lamp = if key == "Flip" { !lamp } else { key == "On" } }
+    lamp
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let example = format(m, f"{ctx.root}/examples/monad.jhp")
+    let header = format(m, f"include {encode_string(m, example)}\n")
+    let defs = buffer(m)
+    append(defs, header)
+    append(defs, `def chain : Hom(panel, zero, zero) -> Hom(panel, zero, zero) -> Hom(panel, zero, zero) {
+    compose(panel, zero, zero, zero)
+}
+`)
+    let buttons = ["On", "Off", "Flip"]
+    var count = 0
+    for first in buttons {
+        for second in buttons {
+            for third in buttons {
+                let a = format(m, f"press({first})")
+                let b = format(m, f"press({second})")
+                let c = format(m, f"press({third})")
+                append(defs, format(m, f"def l{count} : Hom(panel, zero, zero) {{ chain(chain({a},{b}),{c}) }}\n"))
+                append(defs, format(m, f"def r{count} : Hom(panel, zero, zero) {{ chain({a},chain({b},{c})) }}\n"))
+                count += 1
+            }
+        }
+    }
+    expect_equal(count, 27)
+    let proofs = batch(ctx, text(defs), 324)
+    for i in 0..count {
+        let keys = [buttons[i / 9], buttons[(i / 3) % 3], buttons[i % 3]]
+        var odd_flips = false
+        for key in keys { if key == "Flip" { odd_flips = !odd_flips } }
+        for side in ["l", "r"] {
+            for odd in [false, true] {
+                let value = format(m, f"{side}{i}({odd})")
+                for lamp in [false, true] {
+                    equation(proofs, format(m, f"Bool, fst({value})({lamp}), {execute(keys, lamp)}"))
+                }
+                equation(proofs, format(m, f"Bool, snd({value}), {odd != odd_flips}"))
+            }
+        }
+    }
+    finish(proofs, 324)
+
+    // Dropping the inner or outer log breaks one of the two unit laws.
+    let prefix = `import "@libmath/category.jhp" *
+import "@libmath/algebra/f2.jhp" *
+import "@libmath/foundations/sets.jhp" *
+import "@libmath/data/nat.jhp" *
+def C : Category(Nat) { writerCategory[Bool, Bool](f2Mul, boolSet) }
+def T : Endofunctor(C) { writerFunctor[Bool, Bool](f2Mul, boolSet) }
+`
+    let bad = `def bad : Monad(C) {
+    let e = monadUnit(C, writerMonad[Bool, Bool](f2Mul, boolSet))
+    let m: Transformation[Nat, Nat](C, C, composeFunctor[Nat, Nat, Nat](C, C, C, T, T), T) =
+        (fn n => fn p => (LOG, snd(snd(p))), fn x => fn y => fn f => refl);
+    (T, (e, (m, (fn n => refl, (fn n => refl, fn n => refl)))))
+}`
+    for log in ["fst(p)", "fst(snd(p))"] {
+        let altered = replace(m, bad, "LOG", log)
+        expect(altered != bad)
+        check(ctx, format(m, f"{prefix}{altered}"), "refl endpoints differ")
+    }
+    check(ctx, `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" *
+
+def C : Category(Bool) { setCategory[Bool](fn x => Bool, fn x => boolSet) }
+def bad : Transformation[Bool, Bool](C, C, idFunctor(C), idFunctor(C)) {
+    (fn x => fn b => !b, fn x => fn y => fn f => refl)
+}`, "refl endpoints differ")
+    core(ctx, example, ["lit", "oddFlips"], ["writerMonad", "kleisli", "panel", "bind", "Transformation"]);
+}

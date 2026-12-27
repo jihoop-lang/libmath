@@ -370,7 +370,7 @@ $bx$에서 상수 단체와 $x$의 곱을 뺀 값입니다.
 
 $A\oplus M[1]$에서 스칼라 성분이 $a$인 변은 모두 $\pi_1=M$에
 $x\mapsto ax$로 작용합니다. 가군 성분을 임의로 두고 $a=1$인
-[예제](../../tests/simplexaction.jhp)는 `jbuild test imports/simplexaction`으로 확인합니다.
+[예제](../../tests/simplexaction.jhp)는 `jihoop test imports/simplexaction`으로 확인합니다.
 
 ### 모든 호모토피 가군의 국소화
 
@@ -396,7 +396,7 @@ $$
 적용하면 증명이 끝납니다.
 
 일반 정리는 `jihoop check --offline derived/locpi.jhp`로,
-[표준 구성에 적용한 예](../../tests/locpi.jhp)는 `jbuild test imports/locpi`로
+[표준 구성에 적용한 예](../../tests/locpi.jhp)는 `jihoop test imports/locpi`로
 확인하세요. 후자는 전체 한도 3,200만과 기본 선언별 한도를 사용합니다.
 
 ### 차수에 따라 달라지는 분모
@@ -419,7 +419,7 @@ $$
 퇴화 단체를 한 번 더 곱해 정규화 조건을 보존하면서 그 등식의 분모를 없앱니다.
 
 [일반적인 상과 주어진 소 필터에서의 단체환 줄기](../../tests/piden.jhp)에
-적용한 예는 `jbuild test imports/piden`으로 확인합니다.
+적용한 예는 `jihoop test imports/piden`으로 확인합니다.
 
 세 가지 조건을 묶은 것이 `PiDenFractions`입니다. 이 증명을
 [piDenRingEquiv](../../derived/pidenring.jhp)와
@@ -439,7 +439,7 @@ $$
 
 [일반 동형](../../tests/pideniso.jhp)과
 [줄기에 적용한 예](../../tests/pistalkiso.jhp)는
-`jbuild test imports/pideniso imports/pistalkiso`로 검사합니다.
+`jihoop test imports/pideniso imports/pistalkiso`로 검사합니다.
 
 ### 모든 기본 열린집합 위의 단체환
 
@@ -470,7 +470,7 @@ $A$에서만 성립해도 됩니다. 성분환의 가역원을 $S_0$로 들어 �
 분모의 가역성, 분모 제거, 등식 판정을 증명합니다.
 [검사한 예제](../../tests/basicsections.jhp)는 같은 열린집합의 두 표현 사이를
 왕복하고, 단체 연산자가 분수에 작용한 결과를 반사성으로 확인합니다.
-`jbuild test imports/basicsections`로 실행할 수 있습니다.
+`jihoop test imports/basicsections`로 실행할 수 있습니다.
 
 ### 호모토피 가군의 제한 사상
 
@@ -493,13 +493,13 @@ $S[1/a]\to S[1/b]$를 만들고 항등 및 합성 법칙을 증명합니다.
 $S$ 위에서 두 국소화를 잇는 임의의 엄밀한 사상이 호모토피 군에 유도하는
 사상은 가군의 제한 사상과 같습니다. [통합 검사](../../tests/pichart.jhp)는
 표준 국소화 두 개와 그 사이의 엄밀한 제한 사상도 대입합니다.
-`jbuild test imports/pichart`로 실행하며 등록된 전체 한도는 4,800만입니다.
+`jihoop test imports/pichart`로 실행하며 등록된 전체 한도는 4,800만입니다.
 
 이제 모든 $n$에 대해 $M=\pi_n(S)$에
 [기저에서의 층 조건](geometry.md#기저에서의-층-조건)을 적용할 수 있습니다.
 [검사한 예제](../../tests/pisheaf.jhp)는 `piModule`에 `tensorSheaf`를
 적용하여 이 준연접층을 구성합니다. `piChart`와 함께 쓰면 주어진 모든
-기본 국소화에서의 값을 알 수 있습니다. `jbuild test imports/pisheaf`로
+기본 국소화에서의 값을 알 수 있습니다. `jihoop test imports/pisheaf`로
 확인하세요. 단체환 전체의 내림에는 고차 호모토피의 정합성이 더 필요합니다.
 
 국소화 $S\to T_i$가 주어진 $D([a_i])$들의 덮개에서는 같은 예제의
@@ -545,7 +545,7 @@ $\pi_n(S)$에 [대응하는 가군 층](geometry.md#가군-표현-사이의-제�
 
 [표준 층](../../tests/pibasis.jhp), [텐서곱 동형](../../tests/piquasicoherent.jhp),
 [단면과 스칼라 작용의 일치](../../tests/piopennatural.jhp)를
-`jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`로
+`jihoop test imports/pibasis imports/piquasicoherent imports/piopennatural`로
 확인할 수 있습니다.
 
 ### 당김과 약한 동치
@@ -569,7 +569,7 @@ $D(g)\subseteq D(\pi_0(h)(f))$를 만족한다고 합시다.
 
 [당김의 법칙](../../tests/basicpull.jhp)과
 [실제 국소화 사이의 약한 동치](../../tests/weakopen.jhp)를
-`jbuild test imports/basicpull imports/weakopen`으로 확인할 수 있습니다.
+`jihoop test imports/basicpull imports/weakopen`으로 확인할 수 있습니다.
 
 ### 두 국소화의 비교
 
@@ -589,7 +589,7 @@ $S$에서 출발하는 두 사상과 가환합니다.
 두 제한 사상이 비교 사상과 가환합니다.
 
 [동치](../../tests/weakvertex.jhp)와 그 [자연성](../../tests/vertexnatural.jhp)을
-`jbuild test imports/weakvertex imports/vertexnatural`로 확인할 수 있습니다.
+`jihoop test imports/weakvertex imports/vertexnatural`로 확인할 수 있습니다.
 
 ## 분해를 이용한 텐서곱
 
@@ -898,14 +898,14 @@ A입니다. 𝔽₂에서 꼭짓점 위의 사상은 `pointPiZero`에 의해 호
 `jihoop check --offline --cubical-stats derived.jhp`로 증명의 선언별
 비용을 확인하세요.
 
-[회귀 테스트](../../testing/derived.jhps)는 바 치환 96개, 100차에서의 왕복, 제곱 영
+[회귀 테스트](../../tests/checks/derived.jhp)는 바 치환 96개, 100차에서의 왕복, 제곱 영
 확장의 면·퇴화·곱 계산 92개, 동치류 위의 유도 사상 16개, 스칼라 작용 16개와
 거부되어야 하는 주장 4개를 검사합니다.
 [Cubical Agda](../../tests/CheckDerived.agda)는 정규화한 바 구성, 미분, 순환의
 들어 올리기와 몫을 독립적으로 검사합니다. 이동한 아이디얼에는 마지막 꼭짓점을
 생략한 좌표를 써서 모든 차수 ≥ 2에서 사라짐을 증명하고 1차 몫에서 두 멱등원의
 작용을 계산합니다. 이 계산들은
-[`jbuild test agda`](tests.md#독립적인-수학-검증)로 실행합니다.
+[`jihoop test agda`](tests.md#독립적인-수학-검증)로 실행합니다.
 
 [CheckLocalization.agda](../../tests/CheckLocalization.agda)는 차수별 분수
 판정법 두 가지와 각 면에 대한 분모의 올림을 사용해 정규화한 사슬을 들어

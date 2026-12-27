@@ -5,22 +5,25 @@ libmath를 내려받은 디렉터리에서 [jihoop](https://jihoop-lang.github.i
 프로젝트 파일이 있습니다. 새 파일에서 `@libmath/`를 쓰려면 `examples/`에 저장하거나
 [별도 프로젝트에 패키지를 추가](math.md)하세요.
 
-[jbuild](https://github.com/jihoop-lang/jbuild)로 [테스트 계획](../../build.jbuild)을 살펴볼 수 있습니다. `jbuild test --groups`는 묶음을, `jbuild test --list`는 각 검사의 이름과 위치를 보여줍니다.
+[기본 검사](../../tests/main.jhp)와 [선택 검사](../../tests/optional.jhp)는
+Jihoop 코드입니다. `jihoop test --groups`는 묶음을, `jihoop test --list`는
+각 검사의 이름과 위치를 보여 줍니다. 선택 검사는 이름으로 지정하세요.
+필요한 외부 도구를 모두 갖췄다면 `jihoop test --all`로 함께 실행할 수 있습니다.
 
 ```sh
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
-jbuild test --show programs/winding
-jbuild test programs/winding
-jbuild test programs
-jbuild test
+jihoop test --show programs/winding
+jihoop test programs/winding
+jihoop test programs
+jihoop test
 ```
 
 ## 모듈과 전체 검사
 
-`jbuild test`는 Jihoop Script로 실행 결과, 실패해야 하는 증명, 두 언어의 예제를 검사합니다.
-[원 위의 루프](../../testing/hit.jhps)의 감김수 126개와 [인덱스 운반](../../testing/families.jhps)
-120개를 독립 계산과 대조합니다. `JIHOOP`에 사용할 컴파일러 경로를 지정할 수 있습니다.
+`jihoop test`는 실행 결과, 실패해야 하는 증명, 두 언어의 예제를 검사합니다.
+[원 위의 루프](../../tests/checks/hit.jhp)의 감김수 126개와 [인덱스 운반](../../tests/checks/families.jhp)
+120개를 독립 계산과 대조합니다.
 
 라이브러리 모듈을 기본 한도로 하나씩 검사합니다. 추가로 두 차례 모든
 모듈을 서로 반대 순서로 불러와 이름 충돌과 순서 의존성을 찾습니다. 이 두
@@ -37,19 +40,19 @@ jbuild test
 `--cubical-total 64000000`과 같은 30초 시간 제한을 적용합니다.
 
 [여접 복합체](cotangent.md)에서는 정규화 사슬, 0차 호몰로지와 다항식 대수를
-각각 검사합니다. `jbuild test imports/simplicialmodule`은
+각각 검사합니다. `jihoop test imports/simplicialmodule`은
 [정규화된 변의 경계 사상](../../tests/simplicialmodule.jhp)이 마지막 면의
 덧셈 보존 증명과 스칼라곱 보존 증명을 그대로 쓰는지 확인합니다.
 [분할 전사의 비교 정리](../../tests/cotangentone.jhp)와
 [이원수 계산](../../tests/cotangentdual.jhp)에는 각각
 `--cubical-total 32000000`을 사용합니다. 두 검사는
-`jbuild test imports/cotangentone imports/cotangentdual`로 실행하세요.
+`jihoop test imports/cotangentone imports/cotangentdual`로 실행하세요.
 
 [유도 호지 스펙트럼 열](hodge.md)에서는 다항식 분해에 미분형식을 적용합니다.
 [아핀 직선](../../tests/hodgeline.jhp)에서 완전형식과 완전하지 않은 형식을 구별하고,
 [분할 전사](../../tests/hodgesecond.jhp)에서 $\mathbf F_2$ 위의 0이 아닌
 여법선류를 확인합니다. 세 번째 페이지를 계산할 때에는 호몰로지의 몫을
-세 번 취합니다. [테스트 계획](../../tests/imports.jtest)에서 큰 통합 증명마다
+세 번 취합니다. [테스트 계획](../../tests/checks/imports.jhp)에서 큰 통합 증명마다
 검사 한도를 따로 정했습니다.
 
 | 검사 | 선언당 작업량 | 전체 작업량 | 시간 제한 |
@@ -60,75 +63,76 @@ jbuild test
 | `imports/hodgecollapse` | 180,000,000 | 380,000,000 | 180초 |
 
 라이브러리의 개별 모듈은 기본 한도로 검사합니다. 두 번째 미분이 0이 아닌 예제와
-분할 전사의 계산을 비교하려면 `jbuild test imports/second imports/hodgetransgression`을
+분할 전사의 계산을 비교하려면 `jihoop test imports/second imports/hodgetransgression`을
 실행하세요.
 
 ## 생성한 증명과 교차 컴파일
 
-jbuild 0.3.0과 Jihoop Script 0.5.0을 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.19.0
-컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
-컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
-Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
+`project.jhp`를 지원하는 Jihoop 컴파일러를 사용하세요. 검사할 때는
+`jihoop test`를 실행한 컴파일러를 그대로 사용합니다. `jihoop ci`는 루트
+빌드, 기본 검사, 증명 생성기와 `targets/cross`를 차례로 실행합니다.
 
-`jbuild test programs/switches library/switch-goal library/switch-once`는
+`jihoop test programs/switches library/switch_goal library/switch_once`는
 [전등 스위치 예제](math.md#첫-증명)를 실행하고 `by ?`의 힌트를 확인합니다.
 한 번만 눌러도 원래 상태로 돌아온다는 주장에 대한 반례도 확인합니다.
 
-`jbuild test programs/winding programs/cubical rejected/algebra`는
+`jihoop test programs/winding programs/cubical rejected/algebra`는
 네이티브 예제를 실행하고 잘못된 증명이 거부되는지 확인합니다. 리눅스 x86-64와
 AArch64에서는 ELF, Apple Silicon에서는 Mach-O, Windows x64에서는 PE32+
 실행 파일을 검사합니다.
 
-`jbuild test targets/cross`는 감김수 예제를 위 네 대상과 WASI Preview 1용으로
+`jihoop test targets/cross`는 감김수 예제를 위 네 대상과 WASI Preview 1용으로
 컴파일합니다. 생성한 파일은 실행하지 않고 형식을 확인합니다.
 
-`jbuild test script`는 [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)로
-테스트를 생성합니다. `JIHOOP_SCRIPT`에 실행 파일 경로를 지정할 수 있습니다.
-리눅스에서 `jbuild test cross`는 Node.js와 QEMU를 사용해 x86-64, AArch64, WASI에서
+`jihoop test generators`는 [Jihoop으로 작성한 생성기](../../tests/checks/generators.jhp)를 실행합니다.
+리눅스에서 `jihoop test cross`는 Node.js와 QEMU를 사용해 x86-64, AArch64, WASI에서
 예제를 실행하고 각 환경의 컴파일러로 주요 증명을 검사합니다.
+WASI 예제만 실행하려면 `jihoop test cross/clients -- wasm32`를 쓰세요.
+호스트 검사에는 [고정한 컴파일러 소스](../../site/builder/jihoop.lock)나
+`JIHOOP_CORE`에 지정한 로컬 저장소를 사용합니다.
 
-[전술 테스트](../../testing/tactics.jhps)는 불 값의 이항 연산 16개 모두에 대해 진리표로
+[전술 테스트](../../testing/tactics.jhp)는 불 값의 이항 연산 16개 모두에 대해 진리표로
 결합 법칙과 교환 법칙을 검사합니다. 증명이 실패할 때 출력한 입력도 확인합니다.
 [교차 타깃 프로그램](../../tests/tactics.jhp)은 `rw`와 `trans`로 만든 경로를
 사용해 계산합니다.
 
-[대수 테스트](../../testing/algebra.jhps)는 덧셈, 부호 반전, 운반과 루프의 홀짝성 계산
-525개를 Jihoop Script와 비교합니다. [토러스 테스트](../../testing/torusgroup.jhps)는 토러스의
+[대수 테스트](../../testing/algebra.jhp)는 덧셈, 부호 반전, 운반과 루프의 홀짝성 계산
+525개를 독립적으로 계산한 결과와 비교합니다. [토러스 테스트](../../testing/torusgroup.jhp)는 토러스의
 직접 증명과 일반 곱 정리를 각각 이용해 169개 경로의 두 좌표를 독립적으로 센 횟수와
 비교합니다.
 
-[기수 테스트](../../testing/cardinal.jhps)는 순서쌍에 번호 매기기, 두 목록 번갈아
+[기수 테스트](../../testing/cardinal.jhp)는 순서쌍에 번호 매기기, 두 목록 번갈아
 끼워 넣기, 자연수 비교와 유한 단계 사이의 부등식을 검사합니다. 한 변의 길이가
 1에서 3까지인 이진 정사각형 표 530개에 대각선 예제를 실행합니다.
 [사용 예제](../../tests/cardinal.jhp)는 반복 극한과 고전적인 정리에 필요한
 가정도 검사합니다.
 
-[기하학 테스트](../../testing/geometry.jhps)는 𝔽₂ × 𝔽₂의 부분집합 16개를 모두 열거해
+[기하학 테스트](../../testing/geometry.jhp)는 𝔽₂ × 𝔽₂의 부분집합 16개를 모두 열거해
 소 아이디얼을 찾고 기저 열린집합, 분수, 차트를 따른 당김과 붙인 단면의 산술 계산
 98개를 비교합니다. 소 아이디얼이 하나뿐인 이원수에서도 같은 열거를 반복하고 단면의
 산술과 잉여 계산 36개를 검사합니다.
-[미분 테스트](../../testing/differential.jhps)는 두 유한 대수의 미분을 열거하고 잉여류를
+[미분 테스트](../../tests/checks/differential.jhp)는 두 유한 대수의 미분을 열거하고 잉여류를
 직접 만들어 닫힌 형식과 경계를 비교하며 좌표 계산 484개와 거부해야 할 주장
 4개를 생성합니다. 접벡터의 기댓값은 이원수의 곱셈으로, 사영직선의 유수는 두
 차트의 지수로 독립적으로 계산합니다.
-[유도 아핀 테스트](../../testing/derived.jhps)는
+[유도 아핀 테스트](../../tests/checks/derived.jhp)는
 바 치환 96개, 스칼라 작용 16개와 100차의 동치류 하나를 검사합니다. 제곱 영 확장의
 계산 92개를 꼭짓점 좌표와 비교하고 π₁ 위의 유도 사상 16개를 두 좌표 사영과
 비교합니다. [스킴 사용 예제](../../tests/scheme.jhp)는 세 호스트 모두에서 몫 사상,
 영인자에 관한 국소화와 열린 부분스킴도 검사합니다.
 
-[요네다 테스트](../../testing/yoneda.jhps)는 불 값 위의 함수 네 개로 이루어진 집합의
+[요네다 테스트](../../testing/yoneda.jhp)는 불 값 위의 함수 네 개로 이루어진 집합의
 자기 사상 256개를 모두 열거합니다. 그중 자연성을 만족하는 네 개와 그 합성을 요네다
-동치의 결과와 비교합니다. [Jihoop Script로 작성한 모나드 테스트](../../testing/monad.jhps)는 버튼을 세 번
+동치의 결과와 비교합니다. [모나드 테스트](../../testing/monad.jhp)는 버튼을 세 번
 누르는 27개 순서를 두 방법으로 묶어 직접 실행과 비교합니다. 자연성이나 단위 법칙을
 어기는 경우도 거부합니다. [별도 예제](../../tests/monad_bad.jhp)는 두 단위 법칙을
 만족하지만 결합 법칙에 실패합니다.
 
-[8자 공간 테스트](../../testing/eightgroup.jhps)는 기점이 있는 루프 156개를 기약
+[8자 공간 테스트](../../testing/eightgroup.jhp)는 기점이 있는 루프 156개를 기약
 단어와 토러스의 두 감김수와 비교합니다. 최적화를 켠 경우와 끈 경우에 단어
-1,371개로 네이티브 스택도 실행합니다. [몫 테스트](../../testing/quotient.jhps)는 부호
+1,371개로 네이티브 스택도 실행합니다. [몫 테스트](../../testing/quotient.jhp)는 부호
 있는 나눗셈, 잉여, 합과 동치류의 등식에 대한 증거를 다루는 등식 588개를
-검사합니다. [중첩 재귀 테스트](../../testing/rose.jhps)는 생성한 트리 120개를 두
+검사합니다. [중첩 재귀 테스트](../../testing/rose.jhp)는 생성한 트리 120개를 두
 방식으로 접고 아커만 함수의 값 36개를 검사합니다.
 재귀 값을 첫 인자나 뒤쪽 인자로 받는 함수를 거부하는지도 확인합니다.
 Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=branch_lists#playground)
@@ -136,29 +140,28 @@ Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=b
 [군과 체의 증명](../../tests/algebra.jhp) 및
 [중첩 재귀 증명](../../tests/rose.jhp)은 모든 컴파일러 호스트에서 실행됩니다.
 
-[귀납적 귀납 테스트](../../testing/inductive.jhps)는 바인딩이 최대 다섯 개인 모든 비트
+[귀납적 귀납 테스트](../../testing/inductive.jhp)는 바인딩이 최대 다섯 개인 모든 비트
 환경에서 변수 찾기를 검사하고 같은 블록의 앞선 구성원을 인덱스로 쓰는 타입족을
 최대 13개까지 생성합니다. [예제 증명](../../tests/inductive.jhp)은 움직이는
 인덱스, 매개변수 운반과 중첩 재귀도 시험합니다.
 
 ## 큐비컬 증명 파일 다시 검사하기
 
-Jihoop 0.19.0의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
+같은 Jihoop 소스에서 컴파일러와 `jproof`를 빌드합니다.
 libmath 루트에서 먼저 스위치 증명 두 개를 다시 검사하세요.
 
 ```sh
-jbuild -C ../jihoop build
-jbuild -C ../jihoop build jproof
-export JIHOOP="$PWD/../jihoop/out/jihoop"
+(cd ../jihoop && ./bootstrap/stage1)
 export PATH="$PWD/../jihoop/out:$PATH"
-jbuild test replay/switches
+jihoop -C ../jihoop build jproof
+jihoop test replay/switches
 ```
 
 `jproof`가 두 정리의 증명을 내보낸 목표와 대조합니다. 첫 증명은 `decide`를,
 둘째 증명은 결합 법칙을 비롯한 XOR의 세 가지 법칙을 사용합니다.
-선택 검사 두 그룹을 모두 실행하려면 `jbuild test replay replay-errors`를 쓰세요.
+선택 검사 두 그룹을 모두 실행하려면 `jihoop test replay replay_errors`를 쓰세요.
 
-[재검사 예제](../../tests/replay.jtest)는 자연수 귀납법, 리스트, 벡터, 경로 법칙,
+[재검사 예제](../../tests/checks/replay.jhp)는 자연수 귀납법, 리스트, 벡터, 경로 법칙,
 절단, 원, 토러스, 구면을 다룹니다.
 [장미 트리 증명](../../data/rose.jhp)은 트리와 자식 목록 양쪽에서 귀납을
 시작합니다. [중첩 귀납 예제](../../tests/rose.jhp)는 벡터, 두 겹의 리스트,
@@ -259,7 +262,7 @@ K(ℤ/nℤ, 1)을 얻는지 검사합니다.
 선택적인 번역 검사를 할 때는 Agda 2.8.0을 `PATH`에 두거나 `AGDA`로 실행 파일 경로를 지정하세요.
 
 ```sh
-jbuild test agda
+jihoop test agda
 ```
 
 드라이버는 모듈을 새 임시 디렉터리에 복사해

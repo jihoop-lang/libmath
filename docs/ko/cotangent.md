@@ -169,7 +169,7 @@ theorem positive[R: Type](K: CommRing(R), X: Type, n: Nat) ->
 검사에서는 여러 모듈을 함께 사용하므로 전체 검사 한도를 높입니다.
 
 ```sh
-jbuild test imports/simplicialmodule imports/simplicialfirst
-jbuild test imports/cotangent imports/cotangentzero imports/cotangentfree
-jbuild test imports/cotangentrelations imports/cotangentone imports/cotangentdual
+jihoop test imports/simplicialmodule imports/simplicialfirst
+jihoop test imports/cotangent imports/cotangentzero imports/cotangentfree
+jihoop test imports/cotangentrelations imports/cotangentone imports/cotangentdual
 ```

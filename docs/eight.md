@@ -284,11 +284,11 @@ Agreement at both generators proves the factorization, and
 two-letter cancellation table gives the same spelling as `normalize`.
 The [example](../examples/eight.jhp) calls this table from a native byte
 stack. Its parsing, memory accesses and machine code are tested
-separately. [The tests](../testing/eightgroup.jhps) compare the executable
+separately. [The tests](../testing/eightgroup.jhp) compare the executable
 with repeated deletion of inverse pairs and check generated path
 expressions, inverses, decisions and both torus coordinates.
 
-`jbuild test agda` checks independent Cubical Agda transcriptions of
+`jihoop test agda` checks independent Cubical Agda transcriptions of
 [the free group](../tests/CheckFreeGroup.agda),
 [the cover and fundamental group](../tests/CheckEight.agda),
 [the pushout](../tests/CheckWedge.agda) and

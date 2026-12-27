@@ -1,0 +1,44 @@
+// The proof clients, site builder and cross-compiler use exactly this
+// public module set. Do not descend into a cache or a symbolic link.
+import std.build { Context, files, entries, mkdir, read, write }
+import std.path { dir }
+import std.sort { by }
+import std.string { to_c }
+import std.text { starts_with, ends_with }
+import std.vec
+import libjihoop.platform { os_file_info, OS_DIRECTORY, OS_REGULAR }
+
+fn before(a: str, b: str) -> bool {
+    for i in 0..a.len {
+        if i == b.len { return false }
+        if a[i] != b[i] { return a[i] < b[i] }
+    }
+    a.len < b.len
+}
+
+pub fn modules(ctx: *Context) -> []str {
+    let result = vec.new(str, ctx.mem)
+    for name in entries(ctx, ".") {
+        if starts_with(name, ".") || name == "docs" || name == "examples" || name == "out" ||
+            name == "scripts" || name == "site" || name == "testing" || name == "tests" ||
+            name == "build.jhp" || name == "ci.jhp" || name == "project.jhp" { continue }
+        let info = os_file_info(to_c(ctx.mem, name), false)
+        if info.kind == OS_REGULAR && ends_with(name, ".jhp") { vec.push(result, name) }
+        if info.kind == OS_DIRECTORY {
+            for file in files(ctx, name) {
+                if ends_with(file, ".jhp") { vec.push(result, file) }
+            }
+        }
+    }
+    by(vec.view(result), before)
+    vec.view(result)
+}
+
+pub fn stage(ctx: *Context, path: str, content: str) {
+    mkdir(ctx, str(dir(ctx.mem, to_c(ctx.mem, path))))
+    write(ctx, path, content)
+}
+
+pub fn copy(ctx: *Context, source: str, dest: str) {
+    stage(ctx, dest, read(ctx, source))
+}

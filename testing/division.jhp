@@ -1,0 +1,34 @@
+// Compare Euclidean division with signed arithmetic on the host.
+import "proofs.jhp" *
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let proofs = batch(ctx, `import "@libmath/algebra.jhp" *
+import "@libmath/algebra/intdecide.jhp" *
+import "@libmath/algebra/intmod.jhp" *
+`, 48)
+    for d in -3..4 {
+        let a = integer(m, d)
+        let width = if d < 0 { -d } else { d }
+        for x in -6..7 {
+            let b = integer(m, x)
+            let exact = if d == 0 { x == 0 } else { x % width == 0 }
+            equation(proofs, format(m, f"Bool,verdict(decideIntDivides({a},{b})),{exact}"))
+            equation(proofs, format(m, f"Bool,verdict(decideIntMod({a},intMod({a},{b}),intMod({a},intZero))),{exact}"))
+            if exact {
+                let factor = if d == 0 { 0 } else { x / d }
+                equation(proofs, format(m, f"Int,fst(verdictTrue(decideIntFactor({a},{b}),refl)),{integer(m, factor)}"))
+            }
+            if d != 0 {
+                let q = floor_div(x, width)
+                let quotient = if d < 0 { -q } else { q }
+                let r = x - width * q
+                let args = format(m, f"{a},nonzeroInt({a},refl),{b}")
+                equation(proofs, format(m, f"Int,quotientInt({args}),{integer(m, quotient)}"))
+                equation(proofs, format(m, f"Nat,remainderInt({args}),{nat(m, r)}"))
+            }
+        }
+    }
+    finish(proofs, 389)
+}

@@ -1,0 +1,81 @@
+// Folio verifies the staged manual. Check libmath-specific API declarations,
+// chapter excerpts and the exact worker sources against the checkout.
+import std.json { decode, Value, get, OBJECT, ARRAY }
+import std.string { to_c }
+import std.task { Context, context, read }
+import std.testing { expect, expect_equal, fail }
+import std.text { contains, ends_with, starts_with }
+import "../../scripts/library.jhp" { modules }
+
+fn document(ctx: *Context, path: str, kind: i64) -> *Value {
+    let result = decode(ctx.mem, read(ctx, path))
+    if result == null || result.kind != kind { fail(format(ctx.mem, f"invalid JSON in {path}")) }
+    result
+}
+
+fn sources(ctx: *Context, site: str) {
+    let library = document(ctx, format(ctx.mem, f"{site}/lib.json"), OBJECT)
+    let names = modules(ctx)
+    expect(names.len > 0)
+    var count = 0
+    var file = library.first
+    while file != null {
+        if starts_with(str(file.key), "lib/libmath/") { count += 1 }
+        file = file.next
+    }
+    expect_equal(count, names.len)
+    for name in names {
+        let key = format(ctx.mem, f"lib/libmath/{name}")
+        let published = get(library, to_c(ctx.mem, key))
+        if published == null || str(published) != read(ctx, name) {
+            fail(format(ctx.mem, f"missing or stale worker source {name}"))
+        }
+    }
+}
+
+fn field(row: *Value, key: *u8) -> str {
+    let data = get(row, key)
+    if data == null { fail("incomplete search entry") }
+    str(data)
+}
+
+fn search(ctx: *Context, path: str) {
+    let index = document(ctx, path, ARRAY)
+    let chapters: [4][2]str = [
+        ["cardinal/#", "`cardSucc`"], ["monad/#", "`unitSquare`"],
+        ["hit/#", "`tile`"], ["nested/#", "`exampleTree`"],
+    ]
+    var found = zeroed([4]bool)
+    var yoneda = false
+    var forms = false
+    var select = false
+    var charts = false
+    var row = index.first
+    while row != null {
+        let heading = field(row, "heading")
+        let text = field(row, "text")
+        let url = field(row, "url")
+        if heading == "yonedaBeta" { yoneda = true }
+        if heading == "formsHZero" { forms = true }
+        if heading == "selectValue" && ends_with(text, "if b { A } else { B }") { select = true }
+        if heading == "@libmath/charts.jhp" && contains(text, "{ Nat, suc, zero }") { charts = true }
+        if heading == "write_decimal" { fail(format(ctx.mem, f"foreign API declaration in {path}")) }
+        for i, chapter in chapters {
+            if starts_with(url, chapter[0]) && contains(text, chapter[1]) { found[i] = true }
+        }
+        row = row.next
+    }
+    if !(yoneda && forms && select && charts) { fail(format(ctx.mem, f"missing API declarations in {path}")) }
+    for i, chapter in chapters {
+        if !found[i] { fail(format(ctx.mem, f"missing {chapter[1]} in {path}")) }
+    }
+}
+
+fn main(argc: i64, argv: **u8) {
+    let ctx = context(argc, argv)
+    expect(ctx.args.len == 1)
+    let site = ctx.args[0]
+    sources(ctx, site)
+    search(ctx, format(ctx.mem, f"{site}/docs/search.json"))
+    search(ctx, format(ctx.mem, f"{site}/docs/ko/search.json"))
+}

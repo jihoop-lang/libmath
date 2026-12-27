@@ -176,7 +176,7 @@ Run the focused cases from the repository root. The joint degree-one
 checks combine several modules under a larger total checking budget.
 
 ```sh
-jbuild test imports/simplicialmodule imports/simplicialfirst
-jbuild test imports/cotangent imports/cotangentzero imports/cotangentfree
-jbuild test imports/cotangentrelations imports/cotangentone imports/cotangentdual
+jihoop test imports/simplicialmodule imports/simplicialfirst
+jihoop test imports/cotangent imports/cotangentzero imports/cotangentfree
+jihoop test imports/cotangentrelations imports/cotangentone imports/cotangentdual
 ```

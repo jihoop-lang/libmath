@@ -1,0 +1,134 @@
+// Interpret every variable in every environment with n Boolean bindings.
+import "proofs.jhp" *
+
+fn environments(m: *Arena, n: i64) -> str {
+    let code = buffer(m)
+    append(code, "def c0: Ctx {emptyCtx}\n")
+    for d in 1..(n + 1) {
+        let g = format(m, f"c{d - 1}")
+        append(code, format(m, f"def c{d}: Ctx {{extend({g},bitTy({g}))}}\n"))
+        for i in 0..d {
+            let ty = if i == d - 1 { format(m, f"bitTy({g})") } else { format(m, f"a{i}d{d - 1}") }
+            let tm = if i == d - 1 { format(m, f"newest({g},bitTy({g}))") }
+            else { format(m, f"weaken({g},bitTy({g}),{ty},v{i}d{d - 1})") }
+            append(code, format(m, f"def a{i}d{d}: Ty(c{d}) {{liftTy({g},bitTy({g}),{ty})}}\n"))
+            append(code, format(m, f"def v{i}d{d}: Tm(c{d},a{i}d{d}) {{{tm}}}\n"))
+        }
+    }
+    for j in 0..(1 << n) {
+        var env: str = "startEnv"
+        for i in 0..n {
+            let bit = (j & (1 << (n - i - 1))) == 0
+            env = format(m, f"({env},{bit})")
+        }
+        append(code, format(m, f"def e{j}: Env(c{n}) {{{env}}}\n"))
+        for i in 0..n {
+            let bit = (j & (1 << (n - i - 1))) == 0
+            append(code, format(m, f"theorem read{i}e{j}: Path(Bool,evalTm(v{i}d{n},e{j}),{bit}) {{refl}}\n"))
+        }
+    }
+    text(code)
+}
+
+// Each type takes every earlier index. Reverse the return clauses.
+fn tower(m: *Arena, n: i64) -> str {
+    let members = buffer(m)
+    append(members, "mutual {\nhit D0 { k0(b:Bool):D0 }\n")
+    let terms = buffer(m)
+    append(terms, "def x0: D0 {k0(true)}\n")
+    var motives: str = "D0(_)=>Bool\n"
+    let methods = buffer(m)
+    append(methods, "k0(b)=>b\n")
+    var names: str = ""
+    var params: str = ""
+    var hypotheses: str = ""
+    let indices = buffer(m)
+    for d in 1..(n + 1) {
+        let suffix = if d > 1 { format(m, f"({names})") } else { str("") }
+        let param = format(m, f"x{d - 1}:D{d - 1}{suffix}")
+        let sep = if d > 1 { "," } else { "" }
+        params = format(m, f"{params}{sep}{param}")
+        names = format(m, f"{names}{sep}x{d - 1}")
+        hypotheses = format(m, f"{hypotheses}{sep}h{d - 1}")
+        append(indices, format(m, f"({param})->"))
+        append(members, format(m, f"hit D{d}:{text(indices)}Type {{ k{d}({params}):D{d}({names}) }}\n"))
+        append(terms, format(m, f"def x{d}:D{d}({names}) {{k{d}({names})}}\n"))
+        let x = if d == 1 { str("h0") } else { format(m, f"h{d - 1}(i0)") }
+        motives = format(m, f"D{d}({names},_) with({hypotheses})=>Path(Bool,{x},{x})\n{motives}")
+        append(methods, format(m, f"k{d}({names}) with({hypotheses})=>refl({x})\n"))
+    }
+    let code = format(m, f"{text(members)}}}\n{text(terms)}def test:Bool {{ let result = match x{n} return {{\n")
+    format(m, f"{code}{motives}}} {{\n{text(methods)}}}\nresult(i1) }}\ntheorem top:Path(Bool,test,true){{refl}}")
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let bad = [
+        [`mutual { hit U:A->Type {} hit A {} }`, `cyclic or forward`],
+        [`mutual { hit T:T->Type {} }`, `cyclic or forward`],
+        [`mutual { hit A:T->Type {} hit T:A->Type {} }`, `cyclic or forward`],
+        [`mutual { hit A {} hit B(x:A) {} }`, `cyclic or forward`],
+        [`mutual { hit A {} hit B:(A->Bool)->Type {} }`, `inductive indices require`],
+        [`mutual { hit A {} hit B:(Bool->A)->Type {} }`, `inductive indices require`],
+        [`mutual { hit A {} hit B:Sigma(b:Bool,A)->Type {} }`, `inductive indices require`],
+        [`mutual { hit A {} hit B:(x:A)->Path(A,x,x)->Type {} }`, `inductive indices require`],
+        [`mutual { hit A(X:Type) {} hit B(X:Type):A(Bool)->Type {} }`, `inductive indices require`],
+        [`def Contra(X:Type)->Type {X->Bool}
+    mutual { hit A {} hit B:Contra(A)->Type {} }`, `inductive indices require`],
+        [`mutual { hit A {} hit B:Alias->Type {} } def Alias:Type {A}`, `cyclic or forward`],
+        [`mutual { hit A {a:A} hit B:A->Type {} hit D:B(a)->Type {} }`, `cyclic or forward`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A,f:A->Bool):B(x) } }`, `only direct recursive`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A,f:Path(A,x,x)->Bool):B(x) } }`, `only direct recursive`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A,y:A,c:Bool):B(if c {x} else {y}) } }`, `an inductive index`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A,y:A,c:Bool,u:B(if c {x} else {y})):B(x) } }`, `an inductive index`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A):B(hcomp(A,x,i=>{})) } }`, `an inductive index`],
+        [`mutual { hit A { a:A } hit B:A->Type { b(x:A):B(match x {a=>a}) } }`, `under construction`],
+        [`mutual { hit A { a(x:A,t:B(a(x,t))):A } hit B:A->Type {} }`, `cyclic or forward`],
+        [`mutual { hit A { a(u:B(a(u))):A } hit B:A->Type {} }`, `cyclic or forward`],
+        [`mutual { hit A(f:Type->Bool) { a(b:Bool):A(f) } hit B(f:Type->Bool):A(f)->Type { b:B(f,a(f,f(A(f)))) } }`, `nonrecursive index argument`],
+    ]
+    let pair = `mutual {
+    hit C { z:C, ext(g:C,t:T(g)):C }
+    hit T : C -> Type { unit(g:C):T(g), arr(g:C,t:T(g),s:T(ext(g,t))):T(g) }
+}
+`
+    let pair_bad = [
+        [`def bad:T(z) { arr(z,unit(z),unit(z)) }`, `type mismatch`],
+        [`def bad(g:C,t:T(g))->T(z) { t }`, `type mismatch`],
+        [`def bad(g:C,t:T(g))->C { ext(z,t) }`, `type mismatch`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(_,_) with (u,v)=>Bool} {} }`, `unexpected inductive index`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(g,_) with (g)=>Bool} {} }`, `duplicate pattern`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(_,_) with (u)=>u} {} }`, `expected a type`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(_,_)=>Bool} {z=>true,ext(_,_) with(x)=>x,unit(_)=>true,arr(_,_,_)=>true} }`, `missing induction`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(_,_) with (b)=>Path(Bool,b,b)} {z=>true,ext(_,_) with(x,h)=>h,unit(_)=>refl,arr(_,_,_)=>refl} }`, `type mismatch`],
+        [`def bad(g:C)->Bool { match g return {C(_)=>Bool,T(_,_) with (b)=>Path(Bool,b,b)} {z=>true,ext(_,_) with(x,h)=>!x,unit(_)=>refl,arr(_,_,_) with(x,h,p)=>p} }`, `type mismatch`],
+    ]
+    let prefix = "import \"@libmath/inductive.jhp\" *\n"
+    let lib_bad = [
+        [`def bad: Tm(emptyCtx,bitTy(emptyCtx)) {newest(emptyCtx,bitTy(emptyCtx))}`, `type mismatch`],
+        [`def bad: Tm(emptyCtx,bitTy(emptyCtx)) {idTm(bitTy(emptyCtx))}`, `type mismatch`],
+        [`def bad(g:Ctx,a:Ty(g),u:Tm(g,a))->El(a,startEnv) {evalTm(u,startEnv)}`, `type mismatch`],
+        [`def bad(u:EnvUnit)->Bool {match u {startEnv=>true, star=>false}}`, `duplicate pattern`],
+        [`def bad(u:One)->Bool {match u return {EnvUnit(_)=>Bool,One(_)=>Bool} {star=>true}}`, `duplicate motive`],
+        [`opaque hidden : One {star} def bad(u:One)->Bool {match u {hidden=>true}}`, `unexpected constructor`],
+        [`hit Bit {on:Bit,off:Bit} def lit : Bit {on} def bad(b:Bit)->Bool {match b {lit=>true}}`, `non-exhaustive`],
+        [`def bad(g:Ctx,a:Ty(g),b:Ty(g),u:Tm(g,a),env:Env(g))->El(b,env) {evalTm(u,env)}`, `type mismatch`],
+        [`def bad(g:Ctx)->Type {match g return {Ctx(_)=>Type, Ty(_,_) with(E)=>E->Type, Tm(_,_,_) with(E)=>E} {}}`, `missing inductive index`],
+        [`def bad(g:Ctx)->Type {match g return {Ctx(_)=>Type, Ty(_,_) with(E)=>E->Type, Tm(_,_,_) with(E,A)=>A} {}}`, `expected a type`],
+        [`theorem bad : Path(Bool,readState(ride(black)),true) {refl}`, `refl endpoints differ`],
+        [`def bad(w:World)->Type { match w return {World(_)=>Type, State(_,_) with(F)=>F} {hub=>Bool,spin(i)=>ua(colorSwap,i),shift(_,_) with(E,x)=>Path(E,x,x),black=>false,white=>false,switch(i)=>uaLine(colorSwap,true,i),switchBack(i)=>uaLine(colorSwap,false,i),next(_,_) with(E,x)=>refl(x)} }`, `boundary mismatch`],
+    ]
+    negatives(ctx, "", bad)
+    negatives(ctx, pair, pair_bad)
+    negatives(ctx, prefix, lib_bad)
+    expect_equal(bad.len + pair_bad.len + lib_bad.len, 42)
+    var lookups = 0
+    for n in 1..6 {
+        check(ctx, format(m, f"{prefix}{environments(m, n)}"), "")
+        lookups += n * (1 << n)
+    }
+    expect_equal(lookups, 258)
+    for n in [1, 2, 4, 8, 12] { check(ctx, tower(m, n), "") }
+    core(ctx, "examples/context.jhp", ["asFunction"], ["evalTm", "Env", "Tm", "El", "Ty"]);
+}

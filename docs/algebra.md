@@ -661,7 +661,7 @@ The adapter applies `ringProofUsing` to the actual proof terms.
 With the import renamed to `S`, select it with `ring C via S`.
 
 The [tactic examples](../tests/ring_tactic.jhp) also prove invariance of
-the quadric using `ring shearRing(K)`. Run `jbuild test ring-tactic` to
+the quadric using `ring shearRing(K)`. Run `jihoop test ring_tactic` to
 check the proofs and see the compiler reject a false multiplier and
 an equation that mixes two ring structures on the same type.
 
@@ -723,7 +723,7 @@ over a fixed base. No axiom of choice is needed.
 
 The [examples](../tests/tensorring.jhp) include the two distinct points of
 $\operatorname{Spec}(\mathbf F_2\times\mathbf F_2)$. Their fiber product
-has the zero ring as its coordinate ring. Run `jbuild test imports/tensorring`.
+has the zero ring as its coordinate ring. Run `jihoop test imports/tensorring`.
 
 ## From loops to a bit
 
@@ -760,7 +760,7 @@ Boolean function callable at runtime. Inspect the result with
 [CheckAlgebra.agda](../tests/CheckAlgebra.agda) transcribes the circle
 group isomorphism and the two-element field. [CheckGroupPath.agda](../tests/CheckGroupPath.agda)
 imports it and checks both round trips of group univalence and the
-nonconstant sign loop. Run [`jbuild test agda`](tests.md#independent-mathematical-checks)
+nonconstant sign loop. Run [`jihoop test agda`](tests.md#independent-mathematical-checks)
 with Cubical Agda 2.8.0.
 
 The manual translation checks the mathematical argument. The jihoop

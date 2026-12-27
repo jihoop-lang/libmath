@@ -138,7 +138,7 @@ at $(f,0)$. Send $x$ to the image of $(0,x)$ and use the equality
 criterion for ring fractions. For another $A[1/f]$-module with a
 linear map from $M$, these same two tests suffice to obtain the
 linear isomorphism `moduleAwayIso`. Its forward map evaluates pure
-tensors by computation. Run `jbuild test imports/moduleaway`.
+tensors by computation. Run `jihoop test imports/moduleaway`.
 
 The same argument works for a [multiplicative set](../algebra/moduleden.jhp)
 $S$ of denominators. Let $h:A\to B$ invert $S$, and suppose every element
@@ -156,7 +156,7 @@ linear map $l:M\to P$, the extension at $y$ is the
 [unique value](../algebra/denvalue.jhp) $z$ such that each representation
 $sy=i(x)$ gives $sz=l(x)$. The
 [chart construction](../constructive/basicchart.jhp) uses this directly
-with powers. Run `jbuild test imports/denmodule` for arbitrary denominators,
+with powers. Run `jihoop test imports/denmodule` for arbitrary denominators,
 including the case $0\in S$.
 
 ### Restriction between presentations
@@ -175,7 +175,7 @@ different presentation.
 with the restriction of scalars $A[1/f]\to A[1/g]$. On ordinary
 fractions the map induced by the identity agrees with `zRestrict`.
 The tensor isomorphisms commute with restriction by
-`chartComparisonNatural`. Run `jbuild test imports/chartmodule`.
+`chartComparisonNatural`. Run `jihoop test imports/chartmodule`.
 
 ### The sheaf condition on the basis
 
@@ -206,7 +206,7 @@ recovers the sections outside this subcover. Uniqueness lets the proof
 use mere existence of a finite subcover. No choice of points, prime
 ideals or representatives is required.
 
-Run `jbuild test imports/chartsheaf` for two generators with sum one
+Run `jihoop test imports/chartsheaf` for two generators with sum one
 and the empty cover of $D(\epsilon)$ in the dual numbers.
 
 For a cover of the entire affine, [globalChartDescent](../constructive/recovery.jhp)
@@ -214,7 +214,7 @@ recovers the unique element of $M$ itself. [unitChart](../constructive/global.jh
 uses the section on $D(1)$ to recover an element of $M$ by the identity.
 For ordinary fractions, `zGlobalDescent` uses the original maps
 $A\to A[1/g_i]$ to recover the unique $x\in A$ with the specified images.
-Run `jbuild test imports/globalcover`.
+Run `jihoop test imports/globalcover`.
 
 ### Extending from the basis to every open
 
@@ -242,7 +242,7 @@ gives a contractible section type on the bottom open.
   [zGlobalModule](../constructive/globalsections.jhp) sends each $x\in M$
   to the section with value given by the chart map at every $f$.
 
-Run `jbuild test imports/opensheaf` for the two gluing results and the
+Run `jihoop test imports/opensheaf` for the two gluing results and the
 computation of both global maps on basic opens.
 
 ### Rings of functions and quasi-coherence
@@ -274,7 +274,7 @@ commuting squares of evaluation on both scalars and sections. The
 base change assertion concerns nested **basic** opens. The sheaf
 condition above applies to arbitrary opens.
 
-Run `jbuild test imports/quasicoherent` to check the formula on
+Run `jihoop test imports/quasicoherent` to check the formula on
 generators and the universal property on sections.
 
 ### Pulling functions along ring maps
@@ -296,7 +296,7 @@ This works even if the refinement has no generator in the image of $h$.
 compatibility with restriction. The identity and composition laws
 compare sections on the same open using the induced inclusions.
 The [coordinate](../constructive/pullcoordinates.jhp) $a$ pulls back to
-the section on $V$ given by $h(a)$. Run `jbuild test imports/zariskipull`
+the section on $V$ given by $h(a)$. Run `jihoop test imports/zariskipull`
 to check these laws and the example $ε\mapsto 0$ on every open of the
 dual numbers.
 
@@ -665,7 +665,7 @@ elements, and calculates its stalks by the cross-product relation. It
 also checks existence and uniqueness of compatible germ assignments
 and the two-point gluing calculation. The general scheme construction
 and the local regularity argument are checked in jihoop. Run
-[`jbuild test agda`](tests.md#independent-mathematical-checks) for
+[`jihoop test agda`](tests.md#independent-mathematical-checks) for
 the independent calculations.
 
 [CheckZariski.agda](../tests/CheckZariski.agda) gives a second proof

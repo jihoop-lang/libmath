@@ -1,0 +1,57 @@
+import "../../testing/proofs.jhp" *
+import "../../testing/random.jhp" { choose }
+import std.task { read, set_env }
+import std.text { replace }
+
+// Check 120 indexed transports in batches of eight
+pub fn test_moves(ctx: *Context) {
+    client(ctx)
+    let mem = ctx.mem
+    let header = buffer(mem)
+    append(header, `import "@libmath/hit.jhp" *
+hit Ticket(A: Type) : Circle -> Type { issue(z: A): Ticket(A, base) }
+def redeem[x: Circle](v: Ticket(Int, x)) -> Cover(x) { match v { issue(z) => z } }
+`)
+    var deltas = zeroed([4]i64)
+    for a, label in [-1, 1] {
+        for b, index in [-1, 1] {
+            let k = a * 2 + b
+            deltas[k] = label + index
+            let i = if label > 0 { "i" } else { "~i" }
+            let j = if index > 0 { "i" } else { "~i" }
+            append(header, format(mem, f"def move{k}(v:Ticket(Int,base)) -> Ticket(Int,base) {{\n    transport(path i => Ticket(ua(successor,{i}),loop({j})),v)\n}}\n"))
+        }
+    }
+    let proofs = batch(ctx, text(header), 8)
+    var seed = 150
+    for i in 0..120 {
+        // First repeat one move, then mix the same four choices.
+        let count = 1 + if i < 60 { i / 4 } else { i % 15 }
+        var term: str = "issue(Int,Above(zero))"
+        var result = 0
+        for j in 0..count {
+            let k = if i < 60 { i % 4 } else { choose(&seed, 4) }
+            term = format(mem, f"move{k}({term})")
+            result += deltas[k]
+        }
+        equation(proofs, format(mem, f"Int, redeem({term}), {integer(mem, result)}"))
+    }
+    finish(proofs, 120)
+}
+
+// Reject a swapped square coordinate at the starting boundary
+pub fn test_square(ctx: *Context) {
+    client(ctx)
+    let source = read(ctx, "tests/families.jhp")
+    let wrong = replace(ctx.mem, source, "panel(_, i, j) => loop(j)", "panel(_, i, j) => loop(i)")
+    expect(wrong != source)
+    check(ctx, wrong, "boundary mismatch at i0 (loop(i) != base)")
+}
+
+// Erase family constructors and transport from grove and sheets
+pub fn test_erasure(ctx: *Context) {
+    set_env(ctx, "PATH", "")
+    for source in ["examples/grove.jhp", "examples/sheets.jhp"] {
+        core(ctx, str(source), zeroed([]str), ["Tree", "Forest", "Sheet", "transport", "match ", "uaLine"]);
+    }
+}

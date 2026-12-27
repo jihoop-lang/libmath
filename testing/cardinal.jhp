@@ -1,0 +1,142 @@
+// Check cardinal witnesses against finite computations outside the kernel.
+import "proofs.jhp" *
+import "checks.jhp" as cli
+import std.arena { push }
+import libjihoop.target { target_info }
+import libjihoop.platform { HOST_TARGET }
+
+fn display(m: *Arena, rows: []str) -> str {
+    let body = buffer(m)
+    let diagonal = buffer(m)
+    let missing = buffer(m)
+    for i, row in rows {
+        let rank = format(m, f"{i}")
+        let spaces = repeat(m, " ", 6 - rank.len)
+        append(body, format(m, f"row {rank}{spaces}{row}\n"))
+        push(diagonal, row[i] as i64)
+        append(missing, if row[i] == '0' { "1" } else { "0" })
+    }
+    for row in rows { expect(row != text(missing)) }
+    format(m, f"{text(body)}diagonal  {text(diagonal)}\nmissing   {text(missing)}\n")
+}
+
+fn diagonal(ctx: *Context) {
+    let m = ctx.mem
+    let example = "examples/cardinal.jhp"
+    let ext = target_info(HOST_TARGET).extension
+    let image = cli.scratch(ctx, format(m, f"diagonal{ext}"))
+    cli.verify(ctx, [ctx.compiler, "build", "--offline", "-O3", example, "-o", image], 0, "", "")
+    cli.verify(ctx, [image], 0, display(m, ["0101", "1110", "1000", "0110"]), "")
+    var squares = 0
+    for n in 1..4 {
+        for mask in 0..(1 << (n * n)) {
+            var rows = zeroed([3]str)
+            for i in 0..n {
+                let row = buffer(m)
+                for j in 0..n {
+                    let bit = 1 << (n * n - 1 - n * i - j)
+                    append(row, if (mask & bit) == 0 { "0" } else { "1" })
+                }
+                rows[i] = text(row)
+            }
+            cli.verify(ctx, cli.concat(ctx, [image], rows[..n]), 0, display(m, rows[..n]), "")
+            squares += 1
+        }
+    }
+    expect_equal(squares, 530)
+    var wide = zeroed([11]str)
+    for i in 0..11 { wide[i] = "00000000000" }
+    cli.verify(ctx, cli.concat(ctx, [image], wide), 0, display(m, wide), "")
+    cli.verify(ctx, [image, "01", "0"], 1, "", "n rows of n bits each")
+    cli.verify(ctx, [image, "0x", "00"], 1, "", "expected binary digits")
+    core(ctx, example, ["diagonalBit"], ["missingRow", "continuum", "Cardinal", "Injection"]);
+}
+
+fn power(base: i64, exponent: i64) -> i64 {
+    var result = 1
+    for i in 0..exponent { result *= base }
+    result
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let defs = buffer(m)
+    append(defs, "import \"@libmath/cardinal.jhp\" *\ndef n0 : Nat { zero }\n")
+    for i in 1..55 { append(defs, format(m, f"def n{i} : Nat {{ suc(n{i - 1}) }}\n")) }
+    let proofs = batch(ctx, text(defs), 552)
+    // Walk diagonals independently of the triangular-number formula.
+    var rank = 0
+    for d in 0..10 {
+        for x in 0..(d + 1) {
+            let y = d - x
+            let tag = if rank % 2 != 0 { "onRight" } else { "onLeft" }
+            let side = format(m, f"{tag}(Nat, Nat, n{rank / 2})")
+            equation(proofs, format(m, f"Nat, pairNat(n{x}, n{y}), n{rank}"))
+            equation(proofs, format(m, f"Prod(Nat, Nat), unpairNat(n{rank}), (n{x}, n{y})"))
+            equation(proofs, format(m, f"Nat, interleaveNat({side}), n{rank}"))
+            equation(proofs, format(m, f"Alternative(Nat, Nat), splitNat(n{rank}), {side}"))
+            rank += 1
+        }
+    }
+    expect_equal(rank, 55)
+    for i in 0..8 {
+        for j in 0..8 {
+            equation(proofs, format(m, f"Bool, verdict(decideNat(n{i}, n{j})), {i == j}"))
+            equation(proofs, format(m, f"Bool, natLess(n{i}, n{j}), {i < j}"))
+        }
+    }
+    for i in 0..5 {
+        for j in 0..5 {
+            equation(proofs, format(m, f"Nat, timesNat(n{i}, n{j}), n{i * j}"))
+            equation(proofs, format(m, f"Nat, natOfSlot(n{i + j + 1}, slotOfNat(n{i + j + 1}, n{i}, refl)), n{i}"))
+            let p = power(i, j)
+            if p < rank { equation(proofs, format(m, f"Nat, powNat(n{i}, n{j}), n{p}")) }
+        }
+    }
+    expect_equal(proofs.count, 420)
+    for i in 0..8 {
+        for j in (i + 1)..8 {
+            statement(proofs, format(m, f"theorem smaller{i}_{j} : CardLT(finiteCard(n{i}), finiteCard(n{j})) {{ finiteLT(n{i}, n{j}, refl) }}"))
+            for name in ["aleph", "beth"] {
+                statement(proofs, format(m, f"theorem grow{name}{i}_{j}(em: ExcludedMiddle) -> CardLT({name}(n{i}), {name}(n{j})) {{ {name}LT(em, n{i}, n{j}, refl) }}"))
+            }
+        }
+    }
+    for i in 0..4 {
+        for j in 0..4 {
+            let results = [i + j, i * j, power(i, j)]
+            for k, op in ["Add", "Mul", "Pow"] {
+                statement(proofs, format(m, f"theorem finite{op}{i}_{j} : Path(Cardinal, card{op}(finiteCard(n{i}), finiteCard(n{j})), finiteCard(n{results[k]})) {{ finite{op}(n{i}, n{j}) }}"))
+            }
+        }
+    }
+    finish(proofs, 420 + 132)
+    let bad = [
+        // The exponent is the domain of the function space.
+        [`arithmetic`, `theorem bad : Path(Cardinal, cardPow(cardTwo, cardZero), cardPow(cardZero, cardTwo)) { refl }`, `refl endpoints differ`],
+        [`countable`, `theorem bad : Path(Nat, pairNat(zero, suc(zero)), pairNat(suc(zero), zero)) { refl }`, `refl endpoints differ`],
+        [`finiteorder`, `theorem bad : CardLT(finiteCard(zero), finiteCard(zero)) { finiteLT(zero, zero, refl) }`, `refl endpoints differ`],
+        // The injection is in the wrong direction.
+        [`finite`, `theorem bad(n: Nat) -> CardLE(aleph0, finiteCard(n)) { fst(finiteLTAleph0(n)) }`, `type mismatch`],
+        // The caller must supply excluded middle.
+        [`beth`, `theorem bad : CardLT(aleph0, continuum) { cantorLT(aleph0) }`, `type mismatch`],
+        [`natorder`, `theorem bad : NatBefore(suc(zero), zero) { refl }`, `refl endpoints differ`],
+        [`limit`, `theorem bad(em: ExcludedMiddle, y: Cardinal, w: WellOrderable(y), h: (n: Nat) -> CardLE(beth(n), y)) -> CardLE(bethOmega, y) { bethOmegaLeast(em, y, w, h) }`, `type mismatch`],
+        [`hypothesis`, `theorem bad(em: ExcludedMiddle) -> CardLE(aleph1, continuum) { aleph1LEContinuum(em) }`, `type mismatch`],
+        [`exponent`, `theorem bad(em: ExcludedMiddle, x: Cardinal, y: Cardinal, h: CardLE(x, y)) -> CardLE(cardPow(cardZero, x), cardPow(cardZero, y)) { cardPowMonoExponent(em, cardZero, x, y, h) }`, `type mismatch`],
+        [`growth`, `theorem bad(em: ExcludedMiddle) -> CardLT(aleph1, aleph0) { alephLT(em, suc(zero), zero, refl) }`, `refl endpoints differ`],
+        [`stronglimit`, `theorem bad(em: ExcludedMiddle) -> StrongLimit(bethOmega) { bethOmegaStrongLimit(em) }`, `type mismatch`],
+        [`hypothesis`, `theorem bad(em: ExcludedMiddle, gch: GCHForWellOrders) -> Path(Cardinal, bethOmega, alephOmega) { gchBethAlephOmega(em, gch) }`, `type mismatch`],
+        // Neither CH nor an inverse function follows by reflexivity or projection.
+        [`aleph`, `import "@libmath/cardinal/continuum.jhp" *
+    theorem bad : Path(Cardinal, aleph1, continuum) { refl }`, `refl endpoints differ`],
+        [`basic`, `def bad(X: SetObject, Y: SetObject, p: Path(Cardinal, cardinality(X), cardinality(Y))) -> Equiv(fst(X), fst(Y)) { fst(cardinalEquality(X, Y))(p) }`, `type mismatch`],
+    ]
+    expect_equal(bad.len, 14)
+    for item in bad {
+        let code = format(m, f"import \"@libmath/cardinal.jhp\" *\nimport \"@libmath/cardinal/{item[0]}.jhp\" *\n{item[1]}\n")
+        check(ctx, code, item[2])
+    }
+    diagonal(ctx)
+}

@@ -1,0 +1,160 @@
+import std.task { Context }
+import "../../testing/checks.jhp" { snippet }
+
+// Reject extraction of an arbitrary representing object from truncated evidence
+pub fn test_choice(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category.jhp" *
+
+theorem bad[A: Type](C: Category(A), P: Rezk(C))
+    -> IsoFiber.{1}[A, Presheaf(C)](allPresheaves(C), representable(C), fst(P)) { snd(P) }
+`, "cubical type mismatch")
+}
+
+// Reject the identity action along the path of a Boolean swap
+pub fn test_constant(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def swap: Iso(C, false, true) { equivSetIso((Bool, boolSet), (Bool, boolSet), colorSwap) }
+def p: Path(Rezk(C), fst(rezkUnit(C))(false), fst(rezkUnit(C))(true)) { fst(rezkPaths(C, false, true))(swap) }
+theorem bad: Path(Bool, transport(path i => fst(fst(p(i)))(false), fn x => x)(true), true) { refl }
+`, "refl endpoints differ (false != true)")
+}
+
+// Reject evaluation of a representable colimit at a constant endomorphism
+pub fn test_wrong_leg(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def P: Presheaf(C) { representable(C, false) }
+def G: Functor[Bool, Bool](C, C) { idFunctor[Bool](C) }
+def K: WeightedColimit[Bool, Bool](C, C, G, P) { representableColimit[Bool, Bool](C, C, G, false) }
+def l: WeightedCocone[Bool, Bool](C, C, G, P, false) { colimitCocone[Bool, Bool](C, C, G, P, K) }
+theorem bad: Path(Bool, colimitMap[Bool, Bool](C, C, G, P, K, false, l)(false), fst(l)(false, fn _ => true)(false)) {
+    refl
+}
+`, "refl endpoints differ (false != true)")
+}
+
+// Reject negation after evaluating a constant Boolean map
+pub fn test_flip_last(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def X: SetObject { (Bool, boolSet) }
+def E: Category.{1, 0}(SetObject) { allSets }
+def I: Functor.{1, 0, 1, 0}[SetObject, SetObject](E, E) { idFunctor.{1, 0}[SetObject](E) }
+theorem bad: Path(Bool,
+    fst(fst(snd(snd(copowerYoneda.{1, 0}[SetObject](E, X, X, I))))(fn b => !b))(X, (fn b => true, false)),
+    false) { refl }
+`, "refl endpoints differ (true != false)")
+}
+
+// Reject replacing a Boolean equivalence by a constant without pointwise agreement
+pub fn test_wrong_forward(ctx: *Context) {
+    snippet(ctx, `import "@libmath/foundations/cubical.jhp" { idEquiv }
+import "@libmath/foundations/homotopy.jhp" { homotopicEquiv }
+
+theorem bad: Equiv(Bool, Bool) { homotopicEquiv[Bool, Bool](idEquiv(Bool), fn x => false, fn x => refl) }
+`, "refl endpoints differ")
+}
+
+// Reject keeping the universal property after replacing every leg by a constant
+pub fn test_stale_colimit(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def P: Presheaf(C) { representable(C, false) }
+def G: Functor[Bool, Bool](C, C) { idFunctor[Bool](C) }
+def k: WeightedCocone[Bool, Bool](C, C, G, P, false) {
+    (fn x => fn h => fn b => false, fn x => fn y => fn f => fn h => refl)
+}
+theorem bad: IsWeightedColimit[Bool, Bool](C, C, G, P, false, k) {
+    snd(snd(representableColimit[Bool, Bool](C, C, G, false)))
+}
+`, "cubical type mismatch")
+}
+
+// Reject a proof about source objects in place of target univalence
+pub fn test_target(ctx: *Context) {
+    snippet(ctx, `import "@libmath/rezk.jhp" *
+
+theorem bad[A: Type, T: Type](C: Category(A), E: Category(T), U: IsUnivalent(C), G: Functor[A, T](C, E))
+    -> Functor.{1, 0, 0, 0}[Rezk(C), T](rezkCompletion(C), E) {
+    rezkExtend[A, T](C, E, U, G)
+}
+`, "cubical type mismatch")
+}
+
+// Reject ignoring a change of presentation by Boolean negation
+pub fn test_presentation(ctx: *Context) {
+    snippet(ctx, `import "@libmath/rezk.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/topology/sheets.jhp" { colorSwap }
+
+def C: Category(Bool) { setCategory[Bool](fn _ => Bool, fn _ => boolSet) }
+def X: SetObject { (Bool, boolSet) }
+def swap: Iso(C, false, true) { equivSetIso(X, X, colorSwap) }
+def G: Functor.{0, 0, 1, 0}[Bool, SetObject](C, allSets) {
+    (fn _ => X, (fn x => fn y => fn h => h, (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+}
+theorem bad: {
+    let P = representable(C, true)
+    let y = rezkPresented(C, false, P, fst(yonedaIso(C, false, true))(swap))
+    let H = rezkExtend.{1, 0}[Bool, SetObject](C, allSets, allSetsUnivalent, G)
+    let m = mapArrow.{1, 0, 1, 0}[Rezk(C), SetObject](rezkCompletion(C), allSets, H)
+    Path(Bool, m(fst(rezkUnit(C))(true), y, idNat(C, P), false), false)
+} { refl }
+`, "refl endpoints differ (true != false)")
+}
+
+// Reject an extension of a transformation with the two endpoints exchanged
+pub fn test_reversed(ctx: *Context) {
+    snippet(ctx, `import "@libmath/rezk.jhp" *
+
+theorem bad[A: Type, T: Type](C: Category(A), E: Category(T), W: IsUnivalent(E),
+    G: Functor[A, T](C, E), J: Functor[A, T](C, E), t: Transformation[A, T](C, E, G, J))
+    -> Transformation.{1, 0, 0, 0}[Rezk(C), T](rezkCompletion(C), E,
+        rezkExtend[A, T](C, E, W, J), rezkExtend[A, T](C, E, W, G)) {
+    rezkExtendTransformation[A, T](C, E, W, G, J, t)
+}
+`, "cubical type mismatch")
+}
+
+// Reject changing the parameter h when extending Boolean negation
+pub fn test_wrong_coordinate(ctx: *Context) {
+    snippet(ctx, `import "@libmath/rezk.jhp" *
+import "@libmath/foundations/sets.jhp" { boolSet }
+import "@libmath/foundations/unit.jhp" { One }
+
+def X: SetObject { (Bool, boolSet) }
+def F: Functor.{0, 0, 1, 0}[One, SetObject](terminalCategory, allSets) {
+    pointFunctor.{1, 0}[SetObject](allSets, X)
+}
+def t: Transformation.{0, 0, 1, 0}[One, SetObject](terminalCategory, allSets, F, F) {
+    (fn z => fn b => !b, fn z => fn a => fn f => refl)
+}
+theorem bad: {
+    let E = allSets
+    let V = copowerDiagramValues.{1, 0}[SetObject](E, X)
+    let n = lanTransformation.{0, 0, 1, 0, 1, 0}[One, SetObject, SetObject](terminalCategory, E, E, F, V, F, F, t)
+    Path(Bool, fst(fst(n)(X, (fn b => !b, false)))(false), false)
+} { refl }
+`, "refl endpoints differ (true != false)")
+}
+
+// Reject deducing invertibility of the counit from full faithfulness of the left adjoint
+pub fn test_counit(ctx: *Context) {
+    snippet(ctx, `import "@libmath/rezk.jhp" *
+
+theorem bad[A: Type, B: Type](C: Category(A), D: Category(B), F: Functor[A, B](C, D),
+    G: Functor[B, A](D, C), s: Adjunction[A, B](C, D, F, G), full: FullyFaithful[A, B](C, D, F))
+    -> InvertibleCounit[A, B](C, D, F, G, s) {
+    fullyFaithfulUnit[A, B](C, D, F, G, s, full)
+}
+`, "cubical type mismatch")
+}

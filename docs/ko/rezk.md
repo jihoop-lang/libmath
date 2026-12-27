@@ -231,6 +231,6 @@ theorem change(b: Bool) -> {
 } { refl }
 ```
 
-예제와 거부 사례는 `jbuild test rezk rezk-errors`로 확인합니다.
-같은 버전의 `jihoop`과 `jproof`로 `jbuild test rezk-replay`를 실행하면
+예제와 거부 사례는 `jihoop test rezk rezk_errors`로 확인합니다.
+같은 버전의 `jihoop`과 `jproof`로 `jihoop test rezk_replay`를 실행하면
 완비화, 두 가지 연장 성질과 계산 법칙을 독립적으로 검사합니다.

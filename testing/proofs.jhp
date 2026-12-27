@@ -1,0 +1,75 @@
+// Generate ordinary Jihoop proofs, splitting large enumerations into files
+// whose reduction costs stay within the default per-file budget.
+pub import std.task { Context }
+pub import std.testing { expect, expect_equal }
+pub import std.arena { Arena, Buffer, buffer }
+pub import std.string { append }
+pub import std.text { repeat }
+import std.arena { alloc_one }
+import std.string { view }
+pub import "checks.jhp" { client, check, core }
+
+pub fn text(b: *Buffer) -> str = str(view(b))
+
+pub fn nat(mem: *Arena, n: i64) -> str {
+    expect(n >= 0)
+    format(mem, f"{repeat(mem, "suc(", n)}zero{repeat(mem, ")", n)}")
+}
+
+pub fn integer(mem: *Arena, n: i64) -> str {
+    if n < 0 { return format(mem, f"Below({nat(mem, -1 - n)})") }
+    format(mem, f"Above({nat(mem, n)})")
+}
+
+// The divisor is positive. Truncation toward zero differs from floor on
+// negative dividends with a nonzero remainder.
+pub fn floor_div(x: i64, d: i64) -> i64 {
+    if x % d < 0 { return x / d - 1 }
+    x / d
+}
+
+pub struct Batch {
+    ctx: *Context
+    header: str
+    code: *Buffer
+    size: i64
+    count: i64
+}
+
+pub fn batch(ctx: *Context, header: str, size: i64) -> *Batch {
+    let b = alloc_one(Batch, ctx.mem)
+    b.ctx = ctx
+    b.header = header
+    b.code = buffer(ctx.mem)
+    b.size = size
+    b
+}
+
+fn flush(b: *Batch) {
+    if b.code.len == 0 { return }
+    check(b.ctx, text(b.code), "")
+    b.code.len = 0
+}
+
+pub fn statement(b: *Batch, code: str) {
+    if b.code.len == 0 { append(b.code, b.header) }
+    append(b.code, code)
+    append(b.code, "\n")
+    b.count += 1
+    if b.count % b.size == 0 { flush(b) }
+}
+
+pub fn equation(b: *Batch, arguments: str) {
+    statement(b, format(b.ctx.mem, f"theorem t{b.count}: Path({arguments}) {{ refl }}"))
+}
+
+pub fn finish(b: *Batch, expected: i64) {
+    expect_equal(b.count, expected)
+    flush(b)
+}
+
+pub fn negatives(ctx: *Context, prefix: str, cases: [][2]str) {
+    for item in cases {
+        check(ctx, format(ctx.mem, f"{prefix}{item[0]}\n"), item[1])
+    }
+}

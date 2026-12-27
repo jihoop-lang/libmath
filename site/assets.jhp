@@ -1,0 +1,49 @@
+// Stage public sources under the import path used by the online worker.
+import std.arena { Buffer, buffer }
+import std.json { encode_string }
+import std.string { append, view }
+import std.task { Context, files, read, write }
+import std.text { ends_with }
+import "../scripts/library.jhp" { modules, stage }
+
+fn member(b: *Buffer, key: str, value: str) {
+    if b.len > 1 { append(b, ",") }
+    append(b, encode_string(b.arena, key))
+    append(b, ":")
+    append(b, encode_string(b.arena, value))
+}
+
+pub fn prepare(ctx: *Context, work: str, core: str) {
+    let library = buffer(ctx.mem)
+    append(library, "{")
+    for name in files(ctx, format(ctx.mem, f"{core}/lib")) {
+        if ends_with(name, ".jhp") {
+            member(library, name[core.len + 1..], read(ctx, name))
+        }
+    }
+    let sources = modules(ctx)
+    for source in sources {
+        let key = format(ctx.mem, f"lib/libmath/{source}")
+        let data = read(ctx, source)
+        member(library, key, data)
+        stage(ctx, format(ctx.mem, f"{work}/{key}"), data)
+    }
+    append(library, "}")
+    write(ctx, format(ctx.mem, f"{work}/dist/lib.json"), str(view(library)))
+
+    let examples = buffer(ctx.mem)
+    append(examples, "{")
+    for name in files(ctx, "examples") {
+        if ends_with(name, ".jhp") && name != "examples/project.jhp" {
+            member(examples, name, read(ctx, name))
+        }
+    }
+    append(examples, "}")
+    write(ctx, format(ctx.mem, f"{work}/dist/examples.json"), str(view(examples)))
+
+    for doc in files(ctx, "docs") {
+        if ends_with(doc, ".md") {
+            stage(ctx, format(ctx.mem, f"{work}/{doc}"), read(ctx, doc))
+        }
+    }
+}

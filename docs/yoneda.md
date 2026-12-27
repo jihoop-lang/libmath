@@ -272,7 +272,7 @@ theorem join[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, z: O,
 For [pairs of Booleans](../tests/automorphisms.jhp), swapping the two
 bits and then toggling the first sends $(a,b)$ to $(\neg b,a)$. Reversing
 the order gives $(b,\neg a)$. Transport of $(0,0)$ distinguishes the
-two loops. Run `jbuild test categorical-replay/automorphisms` with
+two loops. Run `jihoop test categorical_replay/automorphisms` with
 matching versions of `jihoop` and `jproof` to check the proof independently.
 
 ### Paths between representables
@@ -336,8 +336,8 @@ theorem recoverSwap(b: Bool) -> {
 ```
 
 With matching versions of `jihoop` and `jproof` on `PATH`, run
-`jbuild test categorical-replay/yoneda-paths`. The
-[check](../tests/category.jtest) also verifies the round trip for
+`jihoop test categorical_replay/yoneda_paths`. The
+[check](../tests/checks/categorical_replay.jhp) also verifies the round trip for
 arbitrary objects, keeping the object and arrow universes independent.
 
 ### Restricting the objects

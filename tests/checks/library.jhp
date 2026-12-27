@@ -1,0 +1,198 @@
+import std.task { Context, entries, read, replace_file }
+import std.testing { expect, expect_equal, fail }
+import std.text { ends_with, replace }
+import std.arena { buffer }
+import std.string { append, view }
+import std.json { encode_string }
+import "../../scripts/library.jhp" as sources
+import "../../testing/checks.jhp" { scratch, verify, client, check, proof_with, snippet }
+import "../../testing/manual.jhp" { snippets }
+
+// Suggest a finite proof for two toggles without accepting the hole
+pub fn test_switch_goal(ctx: *Context) {
+    client(ctx)
+    let lesson = read(ctx, "examples/switches.jhp")
+    check(ctx, replace(ctx.mem, lesson, "by decide", "by ?"), "try by decide")
+}
+
+// Give a starting light that disproves the one-toggle claim
+pub fn test_switch_once(ctx: *Context) {
+    client(ctx)
+    let lesson = read(ctx, "examples/switches.jhp")
+    let file = scratch(ctx, "once.jhp")
+    replace_file(ctx, file, replace(ctx.mem, lesson, "toggle(toggle(light))", "toggle(light)"))
+    verify(ctx, [ctx.compiler, "run", "--offline", file], 1, "", "light : Bool = true")
+}
+
+fn expected(file: str) -> str {
+    if file == "cardinal.md" { return "10\n" }
+    if file == "math.md" { return "false true false\n" }
+    fail("add the expected output for this runnable example")
+    ""
+}
+
+// Check matching English and Korean examples and execute runnable snippets
+pub fn test_examples(ctx: *Context) {
+    client(ctx)
+    let source = scratch(ctx, "example.jhp")
+    var total = 0
+    for file in entries(ctx, "docs") {
+        if !ends_with(file, ".md") { continue }
+        let examples = snippets(ctx, format(ctx.mem, f"docs/{file}"), false)
+        let translated = snippets(ctx, format(ctx.mem, f"docs/ko/{file}"), false)
+        if examples != translated { fail(format(ctx.mem, f"examples differ in {file}")) }
+        for snippet in examples {
+            replace_file(ctx, source, snippet.code)
+            let output = if snippet.mode == "run" { expected(file) } else { "" }
+            verify(ctx, [ctx.compiler, snippet.mode, "--offline", source], 0, output, "")
+            total += 1
+        }
+    }
+    expect(total > 0)
+    println(total, "bilingual examples passed")
+}
+
+fn modules_with_root(ctx: *Context) -> []str {
+    let modules = sources.modules(ctx)
+    for path in modules { if path == "mod.jhp" { return modules } }
+    fail("missing mod.jhp in public module list")
+    modules
+}
+
+// Type check each public module as an independent entry
+pub fn test_modules(ctx: *Context) {
+    client(ctx)
+    for path in modules_with_root(ctx) { verify(ctx, [ctx.compiler, "check", "--offline", path], 0, "", "") }
+}
+
+// Open every public name together in both forward and reverse order
+pub fn test_all(ctx: *Context) {
+    client(ctx)
+    let paths = modules_with_root(ctx)
+    let budget = format(ctx.mem, f"{500000 * paths.len}")
+    let source = scratch(ctx, "all.jhp")
+    ctx.timeout_ms = 300000
+    for reverse in [false, true] {
+        let code = buffer(ctx.mem)
+        for i in 0..paths.len {
+            let path = paths[if reverse { paths.len - i - 1 } else { i }]
+            append(code, format(ctx.mem, f"import \"@libmath/{path}\" *\n"))
+        }
+        replace_file(ctx, source, str(view(code)))
+        verify(ctx, [ctx.compiler, "check", "--offline", "--cubical-total", budget, source], 0, "", "")
+    }
+}
+
+// Check a Yoneda client after three different import orders
+pub fn test_order(ctx: *Context) {
+    client(ctx)
+    let source = scratch(ctx, "order.jhp")
+    let fixture = encode_string(ctx.mem, format(ctx.mem, f"{ctx.root}/tests/yoneda.jhp"))
+    for order in [
+        ["algebra", "topology/loopparity", "hit", "topology", "topology/abelianization", "topology/wordstack",
+            "families", "data/rose", "data/ackermann", "inductive", "category/yoneda", "category/groupcategory",
+            "category/writer", "category/kleisli"],
+        ["topology/abelianization", "data/ackermann", "topology", "data/rose", "category/groupcategory", "families",
+            "algebra", "topology/loopparity", "topology/wordstack", "category/yoneda", "inductive", "hit",
+            "category/kleisli", "category/writer"],
+        ["hit", "category/yoneda", "category/groupcategory", "inductive", "topology", "families", "algebra",
+            "topology/loopparity", "topology/wordstack", "category/writer", "category/kleisli", "data/ackermann",
+            "data/rose", "topology/abelianization"],
+    ] {
+        let code = buffer(ctx.mem)
+        for name in order { append(code, format(ctx.mem, f"import \"@libmath/{name}.jhp\" *\n")) }
+        check(ctx, str(view(code)), "")
+        append(code, format(ctx.mem, f"include {fixture}\n"))
+        replace_file(ctx, source, str(view(code)))
+        verify(ctx, [ctx.compiler, "check", "--offline", "--cubical-total", "4000000", source], 0, "", "")
+    }
+}
+
+// Keep optional names private in Writer and vector imports
+pub fn test_writer(ctx: *Context) {
+    snippet(ctx, `import "@libmath/category/writer.jhp" *
+import "@libmath/data/vector.jhp" *
+import "@libmath/geometry/space.jhp" *
+import "@libmath/data/nat.jhp" *
+import "@libmath/foundations/unit.jhp" *
+import "@libmath/foundations/product.jhp" *
+def Group : Type {Bool}
+def Int : Type {Bool}
+def univalence : Bool {true}
+theorem firstLog : Path(Type, Written(One, Bool, suc(zero)), Prod(One, Bool)) {refl}
+`, "")
+}
+
+// Check both tensor projections together with headroom for larger import orders
+pub fn test_tensor_projections(ctx: *Context) {
+    proof_with(ctx, ["--cubical-budget", "2600000", "algebra/tensorring.jhp"], 15)
+}
+
+// A set proof for the base does not suffice for the target fibers
+pub fn test_family_set_target(ctx: *Context) {
+    snippet(ctx, `import "@libmath/foundations.jhp" *
+def wrong(F: Bool -> Type, G: Bool -> Type) -> IsSet(Path(Bool -> Type, F, G)) {
+    familyPathSet[Bool](F, G, fn x => boolSet)
+}`, "cubical type mismatch")
+}
+
+// The inclusion must take each relation in the source to a relation in the target
+pub fn test_ideal_direction(ctx: *Context) {
+    snippet(ctx, `import "@libmath/commutative.jhp" *
+def wrong(A: Type, C: CommRing(A), P: A -> Type, I: Ideal(C, P), Q: A -> Type, J: Ideal(C, Q),
+    h: (x: A) -> Q(x) -> P(x)) -> ResidueReduction(C, P, I, Q, J) {
+    fst(residueReductions(C, P, I, Q, J))(h)
+}
+`, "cubical type mismatch")
+}
+
+// Expose additive maps without leaking group isomorphisms
+pub fn test_rings(ctx: *Context) {
+    snippet(ctx, `import "@libmath/derived/simplicial.jhp" *
+import "@libmath/algebra/grouphom.jhp" *
+import "@libmath/algebra/ring.jhp" *
+import "@libmath/algebra/ringhom.jhp" *
+def GroupIso : Type {Bool}
+def univalence : Bool {true}
+def underlying[A: Type](C: CommRing(A)) -> GroupHom(A, A, additive(fst(C)), additive(fst(C))) {addHom[A, A](C, C, idRingHom(C))}
+`, "")
+}
+
+// Use algebra without reserving the circle name
+pub fn test_algebra(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+hit Circle { base: Circle }
+theorem oddOne : Path(Bool, oddInt(up(intZero)), true) { refl }
+`, "")
+}
+
+// Import a single universe-polymorphic zero map from cochains and characters
+pub fn test_zero_hom(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/group.jhp" { Group, unit }
+import "@libmath/algebra/grouphom.jhp" { GroupHom }
+import "@libmath/cohomology/cochain.jhp" { zeroHom }
+import "@libmath/algebra/characters.jhp" { zeroHom }
+
+theorem zeroValue(A: Type, B: Type1, G: Group(A), H: Group(B), x: A)
+    -> Path(B, fst(zeroHom[A, B](G, H))(x), unit(H)) { refl }
+`, "")
+}
+
+// Reject zero as the image of one in a unital map from the integers to F2
+pub fn test_integer_map(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra.jhp" *
+def wrong : RingHom(Int, Bool, integerRing, f2CommRing) {
+    (fn n => false, (fn x => fn y => refl, (fn x => fn y => refl, refl)))
+}`, "refl endpoints differ")
+}
+
+// Use abelianization and the torus without reserving Sphere or Wedge
+pub fn test_topology(ctx: *Context) {
+    snippet(ctx, `import "@libmath/topology/abelianization.jhp" *
+import "@libmath/topology/eightgroup.jhp" *
+import "@libmath/topology/torusgroup.jhp" *
+hit Sphere { pole: Sphere }
+def Wedge : Type { Bool }
+theorem degree : Path(Lattice, fst(eightDegrees)(classA), eastDegree) { refl }
+`, "")
+}

@@ -64,7 +64,7 @@ theorem apply(h: Bool -> Bool, w: Bool)
 ```
 
 `pack`의 `(w, x)`를 `(x, w)`로 바꿔 보세요. 두 쌍의 타입은 같지만
-경로의 끝점들이 일치하지 않습니다. [테스트](../../tests/adjunction.jtest)는
+경로의 끝점들이 일치하지 않습니다. [테스트](../../tests/checks/adjunction.jhp)는
 곱의 불리언을 뒤집는 자연변환을 단위로 쓰거나 후합성에 대한 자연성을
 만족하지 않는 가역 함수족을 쓴 경우도 거부합니다.
 
@@ -104,7 +104,7 @@ $F$를 따라 올립니다. 삼각 항등식과 자연성에 의해 이 올림�
 [집합의 범주에서 끝 범주로 가는 유일한 함자](../../tests/initial_adjunction.jhp)를
 생각해 봅시다. 그 왼쪽 수반은 공집합을 고릅니다. 단위는 가역이지만
 `Bool`에서 여단위의 역 사상이 존재하면 `Bool -> Empty` 함수를 얻게
-됩니다. `jbuild test kan/arrows kan/initial`로 일반 구성과 예제를 검사합니다.
+됩니다. `jihoop test kan/arrows kan/initial`로 일반 구성과 예제를 검사합니다.
 
 ## 수반에서 모나드 복원하기
 
@@ -207,7 +207,7 @@ theorem applyLog(u: Bool, x: Bool)
 
 `jihoop run examples/writer_algebra.jhp`를 실행한 다음 `-- on`을 덧붙여
 다시 실행해 보세요. [예제](../../examples/writer_algebra.jhp)는 두 작용으로
-항등 함수를 각각 확장합니다. [실패 예제](../../tests/eilenberg.jtest)에서는
+항등 함수를 각각 확장합니다. [실패 예제](../../tests/checks/eilenberg_errors.jhp)에서는
 `true`이면 무조건 전등을 켜는 작용을 거부합니다. 이 작용을 두 번 적용하면
 합친 로그가 비어 있어도 전등이 항상 켜지기 때문입니다.
 
@@ -342,7 +342,7 @@ theorem assemble(h: Bool -> Bool) -> Path(Bool -> Bool,
 `setAlgebraTransport`는 집합 위의 임의의 모나드에 대해 원소의 운반을 계산합니다.
 상태와 결과가 모두 불리언일 때, 결과를 부정하는 동형을 따라 `h`를 운반하면
 `fn w => !h(w)`를 얻습니다. 입력을 부정하면 다른 상태를 읽게 됩니다.
-[실패 예제](../../tests/eilenberg.jtest)에서는 이 함수를 대수 사상으로 쓰는
+[실패 예제](../../tests/checks/eilenberg_errors.jhp)에서는 이 함수를 대수 사상으로 쓰는
 시도를 거부합니다.
 
 ## 자유 대수 사이의 사상으로 보는 클라이슬리 사상

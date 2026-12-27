@@ -1,0 +1,43 @@
+// Export proof terms and statements separately. The standalone checker
+// must replay every term and match exactly the requested statements.
+import std.task { Context, read, write }
+import std.testing { expect }
+import std.text { contains, replace }
+import "checks.jhp" { scratch, checked, verify }
+
+pub fn export_proof(ctx: *Context, source: str, theorem_name: str, flag: str, file: str) {
+    if theorem_name == "" {
+        verify(ctx, [ctx.compiler, "check", "--offline", flag, file, source], 0, "", "")
+    } else {
+        verify(ctx, [ctx.compiler, "check", "--offline", flag, file, source, "--theorem", theorem_name], 0, "", "")
+    }
+}
+
+pub fn replay(ctx: *Context, source: str, theorem_name: str, count: i64) {
+    let proof = scratch(ctx, "proof")
+    let goals = scratch(ctx, "goals")
+    export_proof(ctx, source, theorem_name, "--cubical-proof", proof)
+    export_proof(ctx, source, theorem_name, "--cubical-goals", goals)
+    let expected = format(ctx.mem, f"checked cubical theorems: {count}\nmatched expected cubical goals\n")
+    verify(ctx, ["jproof", proof, goals], 0, expected, "")
+}
+
+pub fn mutation(ctx: *Context, source: str, theorem_name: str, old: str, new: str, diagnostic: str) {
+    let proof = scratch(ctx, "proof")
+    let altered = scratch(ctx, "altered")
+    export_proof(ctx, source, theorem_name, "--cubical-proof", proof)
+    let original = read(ctx, proof)
+    let changed = replace(ctx.mem, original, old, new)
+    expect(original != changed)
+    write(ctx, altered, changed)
+    verify(ctx, ["jproof", altered], 1, "", diagnostic)
+}
+
+pub fn selection(ctx: *Context) {
+    let proof = scratch(ctx, "proof")
+    let goals = scratch(ctx, "goals")
+    export_proof(ctx, "topology/torus.jhp", "", "--cubical-goals", goals)
+    export_proof(ctx, "topology/torus.jhp", "joinSplit", "--cubical-proof", proof)
+    expect(contains(checked(ctx, ["jproof", proof]), "checked cubical theorems: 1"))
+    verify(ctx, ["jproof", proof, goals], 1, "", "do not match expected goals")
+}

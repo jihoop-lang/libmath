@@ -28,7 +28,7 @@ $D(a)\le\bigvee_j D(g_j)$와 어떤 $n$에 대해 $a^n$이 $g$로 생성한
 덮개에도 적용됩니다. 유한 목록 두 개를 이어 붙일 수 있으므로 유한 부분족으로
 덮이는 원소들은 근기 아이디얼을 이룹니다. 유한 부분덮개의 존재는 명제적
 절단으로 주어지므로 특정 목록을 선택하지 않습니다.
-`jbuild test imports/zariskiframe`으로 이원수 위의 $D(ε)=\bot$ 등
+`jihoop test imports/zariskiframe`으로 이원수 위의 $D(ε)=\bot$ 등
 예제를 확인하세요.
 
 환 준동형 $h:A\to B$에 따른 역상은 $D(a)$를 $D(h(a))$로 보냅니다.
@@ -74,7 +74,7 @@ $$
 [격자의 점](../../constructive/latticepoints.jhp)이 기존 소필터와 일치합니다.
 점으로 모든 덮개를 판정할 수 있는지는 별개의 문제입니다.
 
-`jbuild test imports/zariskilattice`로 이 대응과 모든 지지 함수가 $ε$을
+`jihoop test imports/zariskilattice`로 이 대응과 모든 지지 함수가 $ε$을
 최소 원소로 보낸다는 예제를 확인하세요.
 
 ### 기본 열린집합 안에서 계산하기
@@ -94,7 +94,7 @@ $a$가 가역원이 되고 $U$의 원소가 모두 0이 되는 작은 환으로 
 $D(g)\le D(f)$이면 [zRestrictAway](../../constructive/nested.jhp)는 제한 사상 자체가
 $g/1$에서의 국소화임을 증명합니다. 임의의 $f,g$에 대해 `zOverlapRing`은
 $A[1/f][1/(g/1)]\cong A[1/(fg)]$를 주며, $A[1/f]$에서 온 모든 분수에서
-그 사상은 제한 사상과 일치합니다. `jbuild test imports/zariskiprincipal`로
+그 사상은 제한 사상과 일치합니다. `jihoop test imports/zariskiprincipal`로
 $D(0)$과 $D(1)$을 포함한 예제를 검사할 수 있습니다.
 
 ## 거듭제곱이 아이디얼에 들어가는 조건
@@ -257,9 +257,9 @@ theorem composeCodes(d: Aut, e: Aut)
 ```
 
 [군 테스트](../../tests/twopointgroup.jhp)에서는 모든 자기동형의 제곱이
-항등임을 증명합니다. 전체 계산은 `jbuild test categorical/two-group`으로
+항등임을 증명합니다. 전체 계산은 `jihoop test categorical/two_group`으로
 확인합니다. 같은 버전의 `jihoop`과 `jproof`로
-`jbuild test categorical-replay/two-group spectrum-replay`를 실행하면
+`jihoop test categorical_replay/two_group spectrum_replay`를 실행하면
 소아이디얼에 대한 작용, 양방향 점 사상의 합성, 전역 좌표의 운반을 독립적으로
 검사합니다. 일반적인 좌표 운반을 검사하려면 큐비컬 증명서에서 서로 다른
 바인더 아래의 항을 공유할 수 있어야 합니다.

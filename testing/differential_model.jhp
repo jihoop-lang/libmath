@@ -1,0 +1,172 @@
+// Coefficients of 1, x, y and xy are bits. A basis product is zero
+// when its factors share a variable. Otherwise take their union.
+import std.arena { Arena, alloc_one }
+import std.testing { expect, expect_equal }
+
+pub struct Model {
+    size: i64
+    mul: [16][16]i64
+    defined: [256]bool
+    maps: [256][16]i64
+    count: i64
+}
+
+fn product(a: i64, b: i64, terms: i64) -> i64 {
+    var result = 0
+    for i in 0..terms {
+        for j in 0..terms {
+            if (a & (1 << i)) != 0 && (b & (1 << j)) != 0 && (i & j) == 0 {
+                result = result ^ (1 << (i | j))
+            }
+        }
+    }
+    result
+}
+
+fn leibniz(m: *Model, values: []i64) -> bool {
+    for a in 0..m.size {
+        for b in 0..m.size {
+            if values[m.mul[a][b]] != (m.mul[a][values[b]] ^ m.mul[b][values[a]]) { return false }
+        }
+    }
+    true
+}
+
+// Assign an image to each nonconstant monomial. Extend linearly and
+// validate the product rule on every pair before keeping the assignment.
+pub fn derivations(mem: *Arena, terms: i64) -> *Model {
+    let m = alloc_one(Model, mem)
+    m.size = 1 << terms
+    for a in 0..m.size {
+        for b in 0..m.size { m.mul[a][b] = product(a, b, terms) }
+    }
+    for code in 0..(1 << (terms * (terms - 1))) {
+        var values = zeroed([16]i64)
+        var rest = code
+        for i in 1..terms {
+            let image = rest % m.size
+            rest = rest / m.size
+            for x in 0..(1 << i) { values[(1 << i) + x] = values[x] ^ image }
+        }
+        if leibniz(m, values) {
+            let key = if terms == 2 { values[2] } else { values[2] * 16 + values[4] }
+            expect(!m.defined[key])
+            m.maps[key] = values
+            m.defined[key] = true
+            m.count += 1
+        }
+    }
+    expect_equal(m.count, if terms == 2 { 4 } else { 256 })
+    m
+}
+
+pub fn in_image(map: []i64, x: i64) -> bool {
+    for y in map { if x == y { return true } }
+    false
+}
+
+fn count(set: []bool) -> i64 {
+    var n = 0
+    for member in set { if member { n += 1 } }
+    n
+}
+
+// Two closed forms represent the same class precisely when their difference
+// is exact. Compare each coset with its coordinate fiber, including its size.
+fn coordinates(closed: []bool, boundaries: []bool, mask: i64, size: i64) {
+    var classes = zeroed([256]bool)
+    for x in 0..closed.len {
+        if boundaries[x] { expect(closed[x]) }
+        if !closed[x] { continue }
+        classes[x & mask] = true
+        for y in 0..closed.len {
+            expect_equal(boundaries[x ^ y], closed[y] && (x & mask) == (y & mask))
+        }
+    }
+    expect_equal(count(classes), size)
+}
+
+pub fn check_plane(mem: *Arena) {
+    let m = derivations(mem, 4)
+    let dx = m.maps[16]
+    let dy = m.maps[1]
+    for key in 0..256 {
+        for f in 0..16 {
+            expect_equal(m.maps[key][f], m.mul[key / 16][dx[f]] ^ m.mul[key % 16][dy[f]])
+        }
+    }
+    var boundaries = zeroed([256]bool)
+    var closed = zeroed([256]bool)
+    var curls = zeroed([16]bool)
+    var ring = zeroed([16]bool)
+    for f in 0..16 {
+        ring[f] = true
+        expect_equal(dx[f] == 0 && dy[f] == 0, f < 2)
+        boundaries[dx[f] | (dy[f] << 4)] = true
+        for g in 0..16 {
+            let curl = dy[f] ^ dx[g]
+            closed[f | (g << 4)] = curl == 0
+            curls[curl] = true
+        }
+    }
+    expect_equal(count(boundaries), 8)
+    expect_equal(count(closed), 32)
+    expect_equal(count(curls), 8)
+    coordinates(closed, boundaries, 66, 4)
+    coordinates(ring, curls, 8, 2)
+    let d = derivations(mem, 2).maps[1]
+    var image = zeroed([4]bool)
+    for f in 0..4 {
+        expect_equal(d[f] == 0, f < 2)
+        image[d[f]] = true
+    }
+    coordinates(ring[..4], image, 2, 2)
+}
+
+// Encode a + b e as a + n*b. Enumerate derivations D(a + b e) = b*m.
+fn add(x: i64, y: i64, n: i64) -> i64 = (x % n + y % n) % n + n * ((x / n + y / n) % n)
+fn mul(x: i64, y: i64, n: i64) -> i64 =
+    (x % n * (y % n)) % n + n * ((x % n * (y / n) + x / n * (y % n)) % n)
+
+pub fn modular(mem: *Arena, n: i64) -> *Model {
+    let m = alloc_one(Model, mem)
+    m.size = n * n
+    var relation = zeroed([16]bool)
+    var boundaries = zeroed([16]bool)
+    var classes = zeroed([16]bool)
+    for key in 0..m.size {
+        var d = zeroed([16]i64)
+        for z in 0..m.size { d[z] = mul(z / n, key, n) }
+        var valid = true
+        for a in 0..m.size {
+            for b in 0..m.size {
+                if d[mul(a, b, n)] != add(mul(a, d[b], n), mul(b, d[a], n), n) { valid = false }
+            }
+        }
+        expect_equal(valid, (2 * key) % n == 0)
+        if valid {
+            m.maps[key] = d
+            m.defined[key] = true
+            m.count += 1
+        }
+        relation[mul(2 * n, key, n)] = true
+    }
+    for r in 0..m.size {
+        if relation[r] {
+            for b in 0..n { boundaries[add(b, r, n)] = true }
+        }
+    }
+    for x in 0..m.size {
+        var least = x
+        for y in 0..m.size {
+            if boundaries[y] {
+                let candidate = add(x, y, n)
+                if candidate < least { least = candidate }
+            }
+        }
+        classes[least] = true
+    }
+    expect_equal(count(classes), if n == 3 { 1 } else { 2 })
+    expect_equal(m.count, m.size / count(relation))
+    m
+}

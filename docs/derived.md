@@ -391,7 +391,7 @@ last face is $bx$ minus the constant vertex times $x$.
 
 In $A\oplus M[1]$ any edge with scalar component $a$ acts on $\pi_1=M$
 by $x\mapsto ax$. For $a=1$ the [unit edge test](../tests/simplexaction.jhp)
-leaves the module coordinate arbitrary. Run `jbuild test imports/simplexaction`.
+leaves the module coordinate arbitrary. Run `jihoop test imports/simplexaction`.
 
 ### Localizing every homotopy module
 
@@ -420,7 +420,7 @@ power equalizes the original classes. Apply the
 [module criterion](geometry.md#localizing-a-module) to finish.
 
 Run `jihoop check --offline derived/locpi.jhp` for the general theorem
-and `jbuild test imports/locpi` for the [specialization](../tests/locpi.jhp).
+and `jihoop test imports/locpi` for the [specialization](../tests/locpi.jhp).
 The latter uses a combined budget of 32 million with the default
 per-declaration limit.
 
@@ -444,7 +444,7 @@ For a bounding chain the [last face](../derived/denboundary.jhp) of the
 denominator enters the boundary equation. Multiplication by one more
 degeneracy clears that equation while preserving normalization.
 
-Run `jbuild test imports/piden` for [the general image and the simplicial
+Run `jihoop test imports/piden` for [the general image and the simplicial
 stalk](../tests/piden.jhp) at any given prime filter of the component ring.
 
 The three tests form a `PiDenFractions` witness. With this witness,
@@ -464,7 +464,7 @@ property over $\pi_0(T)$ itself. Taking $U$ to be the prime filter of
 a point $p$ gives the homotopy of [the simplicial stalk](../derived/stalkpi.jhp)
 there.
 
-Run `jbuild test imports/pideniso imports/pistalkiso` for the
+Run `jihoop test imports/pideniso imports/pistalkiso` for the
 [comparison](../tests/pideniso.jhp) and its [stalk instance](../tests/pistalkiso.jhp).
 
 ### A simplicial ring on every basic open
@@ -494,7 +494,7 @@ that an arbitrary lift of a component unit is a unit in $S_0$.
 clearing and equality detection on homotopy groups. The
 [checked example](../tests/basicsections.jhp) changes the equation of
 an open in both directions and computes an operator on a fraction by
-reflexivity. Run `jbuild test imports/basicsections`.
+reflexivity. Run `jihoop test imports/basicsections`.
 
 ### Restricting homotopy modules
 
@@ -518,14 +518,14 @@ original classes and the $\pi_0(S)$-action. Together with `piTriangle`
 it identifies the module restriction with the map on homotopy groups
 induced by *any* strict map over $S$ between these localizations.
 [The joint check](../tests/pichart.jhp) also instantiates both canonical
-localizations and their strict restriction. Run `jbuild test imports/pichart`
+localizations and their strict restriction. Run `jihoop test imports/pichart`
 with the registered combined budget of 48 million.
 
 The [sheaf condition on the basis](geometry.md#the-sheaf-condition-on-the-basis)
 now applies for every $n$ with $M=\pi_n(S)$. The [checked client](../tests/pisheaf.jhp)
 uses `tensorSheaf` at `piModule` to construct this quasi-coherent sheaf.
 Together with `piChart` this describes the values at all specified
-principal localizations. Run `jbuild test imports/pisheaf`. Descent for
+principal localizations. Run `jihoop test imports/pisheaf`. Descent for
 the entire simplicial ring requires further homotopy coherence.
 
 Suppose localizations $S\to T_i$ are given and the $D([a_i])$ form
@@ -570,7 +570,7 @@ It leaves homotopy coherent descent of the whole simplicial ring open.
 Check the [canonical sheaf](../tests/pibasis.jhp), the
 [tensor isomorphism](../tests/piquasicoherent.jhp) and the
 [equality of sections and scalar actions](../tests/piopennatural.jhp)
-with `jbuild test imports/pibasis imports/piquasicoherent imports/piopennatural`.
+with `jihoop test imports/pibasis imports/piquasicoherent imports/piopennatural`.
 
 ### Pullback and weak equivalences
 
@@ -594,7 +594,7 @@ the target, so the same conclusion need not hold.
 
 Check the [pullback laws](../tests/basicpull.jhp) and the
 [weak equivalence on the actual localizations](../tests/weakopen.jhp)
-with `jbuild test imports/basicpull imports/weakopen`.
+with `jihoop test imports/basicpull imports/weakopen`.
 
 ### Comparing the two localizations
 
@@ -614,7 +614,7 @@ by [uniqueness out of a localization](../derived/localsquare.jhp).
 
 Check the [equivalence](../tests/weakvertex.jhp) and its
 [naturality](../tests/vertexnatural.jhp) with
-`jbuild test imports/weakvertex imports/vertexnatural`.
+`jihoop test imports/weakvertex imports/vertexnatural`.
 
 ## Resolved tensor products
 
@@ -946,7 +946,7 @@ intermediate rings. Even at n = 100, `refl` then works for arbitrary b.
 Run `jihoop check --offline --cubical-stats derived.jhp`
 to see the cost of each declaration in the proof.
 
-[The regression tests](../testing/derived.jhps) check 96 bar substitutions,
+[The regression tests](../tests/checks/derived.jhp) check 96 bar substitutions,
 a round trip in degree 100, 92 face, degeneracy and product calculations
 for a square-zero extension, 16 induced maps on classes, 16 scalar actions
 and four rejected claims. [Cubical Agda](../tests/CheckDerived.agda) independently checks
@@ -954,7 +954,7 @@ the normalized bar, differential, cycle lifts and quotient. For the
 shifted ideal it uses coordinates omitting the last vertex, proves
 vanishing in all degrees ≥ 2 and computes the two idempotent actions
 on the degree-one quotient. Run
-[`jbuild test agda`](tests.md#independent-mathematical-checks)
+[`jihoop test agda`](tests.md#independent-mathematical-checks)
 for these calculations.
 
 [CheckLocalization.agda](../tests/CheckLocalization.agda) checks the

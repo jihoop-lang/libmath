@@ -227,6 +227,6 @@ theorem flipFirst(Y: SetObject, h: Bool -> fst(Y), b: Bool) -> {
 $(h,b)$를 $h(b)$로 평가합니다. 부정의 연장 뒤에 이 여단위를 합성하면
 앞의 `flipFirst`가 나옵니다.
 
-성공과 거부 예제는 `jbuild test weighted kan rezk-errors`로 확인합니다.
+성공과 거부 예제는 `jihoop test weighted kan rezk_errors`로 확인합니다.
 같은 버전의 `jihoop`과 `jproof`를 사용해
-`jbuild test weighted-replay kan-replay`를 실행하면 증명을 독립적으로 검사합니다.
+`jihoop test weighted_replay kan_replay`를 실행하면 증명을 독립적으로 검사합니다.

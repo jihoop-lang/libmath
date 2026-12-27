@@ -33,7 +33,7 @@ $x$를 $[x]$로 보냅니다. 변수에 임의의 값을 배정하면 자유대�
 `polynomialMapCompose`입니다.
 
 [처음 두 차수와 함자성](../../tests/freediagonal.jhp)은
-`jbuild test imports/freediagonal`로 검사하세요.
+`jihoop test imports/freediagonal`로 검사하세요.
 
 [생성원에서의 공식](../../resolution/brackets.jhp)은 $d_0[x]=x$와
 $d_{i+1}[x]=[d_i x]$입니다. 가장 아래에서는 평가 사상을 씁니다.
@@ -68,7 +68,7 @@ $d_{i+1}[x]=[d_i x]$입니다. 가장 아래에서는 평가 사상을 씁니다
 `freeAugmentationWeak`를 적용하세요. [resolveWeak](../../resolution/invariance.jhp)는
 자연성과 셋 중 둘의 성질로 원래 사상이 약동치일 필요충분조건이
 `resolveMap`으로 얻은 사상이 약동치임을 증명합니다.
-[두 종류의 입력](../../tests/freeweak.jhp)은 `jbuild test imports/freeweak`로
+[두 종류의 입력](../../tests/freeweak.jhp)은 `jihoop test imports/freeweak`로
 검사하세요.
 
 ## 엄밀한 푸시아웃

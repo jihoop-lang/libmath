@@ -240,7 +240,7 @@ theorem change(b: Bool) -> {
 } { refl }
 ```
 
-Run `jbuild test rezk rezk-errors` for the examples and rejection cases.
-With matching versions of `jihoop` and `jproof`, `jbuild test rezk-replay`
+Run `jihoop test rezk rezk_errors` for the examples and rejection cases.
+With matching versions of `jihoop` and `jproof`, `jihoop test rezk_replay`
 checks the completion, both extension properties and the computation rules
 independently.

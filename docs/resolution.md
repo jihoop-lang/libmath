@@ -33,7 +33,7 @@ simplicial $R$-algebras induces [resolveMap](../resolution/functor.jhp).
 The degreewise identities and composition laws are `polynomialMapId`
 and `polynomialMapCompose`.
 
-Run `jbuild test imports/freediagonal` to check the [first two stages and
+Run `jihoop test imports/freediagonal` to check the [first two stages and
 functoriality](../tests/freediagonal.jhp).
 
 The [formulas on generators](../resolution/brackets.jhp) include
@@ -70,7 +70,7 @@ to a simplicial algebra or `weakOverConstants` to a simplicial ring over
 a constant base. For ordinary algebras use `freeAugmentationWeak`.
 By naturality and two out of three, [resolveWeak](../resolution/invariance.jhp)
 shows that `resolveMap` preserves and reflects weak equivalences.
-Run `jbuild test imports/freeweak` for [both forms of input](../tests/freeweak.jhp).
+Run `jihoop test imports/freeweak` for [both forms of input](../tests/freeweak.jhp).
 
 ## Strict pushouts
 

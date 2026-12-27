@@ -271,7 +271,7 @@ theorem join[O: Type](C: Category(O), U: IsUnivalent(C), x: O, y: O, z: O,
 [불리언 쌍](../../tests/automorphisms.jhp)에서 두 비트를 교환하고 첫 비트를
 뒤집으면 $(a,b)$가 $(\neg b,a)$로 갑니다. 반대 순서로 적용한 결과는
 $(b,\neg a)$입니다. 따라서 $(0,0)$을 운반해 두 루프를 구별할 수 있습니다.
-같은 버전의 `jihoop`과 `jproof`로 `jbuild test categorical-replay/automorphisms`를
+같은 버전의 `jihoop`과 `jproof`로 `jihoop test categorical_replay/automorphisms`를
 실행하면 이 증명을 독립적으로 확인할 수 있습니다.
 
 ### 표현 가능 전층 사이의 경로
@@ -334,8 +334,8 @@ theorem recoverSwap(b: Bool) -> {
 ```
 
 서로 맞는 버전의 `jihoop`과 `jproof`를 `PATH`에 두고
-`jbuild test categorical-replay/yoneda-paths`를 실행하세요.
-[검사](../../tests/category.jtest)에서는 대상 우주와 사상 우주를 독립적으로
+`jihoop test categorical_replay/yoneda_paths`를 실행하세요.
+[검사](../../tests/checks/categorical_replay.jhp)에서는 대상 우주와 사상 우주를 독립적으로
 둔 채 임의의 대상에 대해 두 방향을 거치면 원래 경로를 얻는다는 사실도
 검증합니다.
 

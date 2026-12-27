@@ -30,7 +30,7 @@ separation principle occurs in either theorem.
 arbitrary opens. The elements covered by a finite subfamily form a
 radical ideal, since two finite lists can be concatenated. Taking a
 subcover returns a propositional truncation. Consequently the proof
-does not select a preferred list. Run `jbuild test imports/zariskiframe`
+does not select a preferred list. Run `jihoop test imports/zariskiframe`
 for examples, including $D(ε)=\bot$ over the dual numbers.
 
 A ring map $h:A\to B$ sends $D(a)$ to $D(h(a))$ by inverse image.
@@ -78,7 +78,7 @@ ordered by implication as $L$ identifies [lattice points](../constructive/lattic
 with the existing prime filters. This classification leaves open the
 separate question of whether points detect every cover.
 
-Run `jbuild test imports/zariskilattice` to check the comparison,
+Run `jihoop test imports/zariskilattice` to check the comparison,
 including the fact that every support sends $ε$ to the bottom.
 
 ### Working inside a basic open
@@ -99,7 +99,7 @@ For $D(g)\le D(f)$, [zRestrictAway](../constructive/nested.jhp) proves
 that the restriction map itself is localization at $g/1$.
 For arbitrary $f,g$, `zOverlapRing` gives
 $A[1/f][1/(g/1)]\cong A[1/(fg)]$. Its map agrees with restriction
-on every fraction from $A[1/f]$. Run `jbuild test imports/zariskiprincipal`
+on every fraction from $A[1/f]$. Run `jihoop test imports/zariskiprincipal`
 to check these formulas, including the empty chart $D(0)$ and the unit chart $D(1)$.
 
 ## Detecting a power
@@ -265,9 +265,9 @@ theorem composeCodes(d: Aut, e: Aut)
 ```
 
 The [group tests](../tests/twopointgroup.jhp) show that every
-automorphism squares to the identity. Run `jbuild test categorical/two-group`
+automorphism squares to the identity. Run `jihoop test categorical/two_group`
 for the full calculation. With matching versions of `jihoop` and `jproof`,
-`jbuild test categorical-replay/two-group spectrum-replay` independently
+`jihoop test categorical_replay/two_group spectrum_replay` independently
 checks the action on primes, both composite point maps and transport
 of global coordinates. The general coordinate check requires support
 for sharing terms across binders in cubical certificates.

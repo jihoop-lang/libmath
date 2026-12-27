@@ -338,13 +338,13 @@ The formulas use the displayed polynomial resolution. They do not
 assert independence of the resolution, convergence of an unbounded
 total complex or analytic Hodge decomposition. The larger
 [proof clients](tests.md) assemble the individual imports and run with
-the checking budgets registered in [the test plan](../tests/imports.jtest).
+the checking budgets registered in [the test plan](../tests/checks/imports.jhp).
 
 ```sh
-jbuild test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
-jbuild test imports/hodgefunctions imports/hodgefree
-jbuild test imports/hodgecompare imports/hodgeone imports/hodgesymbol
-jbuild test imports/hodgedifferential imports/hodgesecond imports/hodgeline
-jbuild test imports/transgression imports/second imports/simplicialsecond
-jbuild test imports/hodgetransgression imports/hodgecollapse
+jihoop test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
+jihoop test imports/hodgefunctions imports/hodgefree
+jihoop test imports/hodgecompare imports/hodgeone imports/hodgesymbol
+jihoop test imports/hodgedifferential imports/hodgesecond imports/hodgeline
+jihoop test imports/transgression imports/second imports/simplicialsecond
+jihoop test imports/hodgetransgression imports/hodgecollapse
 ```

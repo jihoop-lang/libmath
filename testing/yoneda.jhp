@@ -1,0 +1,95 @@
+// A two-entry truth table encodes an arrow, false input first.
+// Test all 4^4 endomaps before comparing them with the Yoneda map.
+import "proofs.jhp" *
+
+fn value(arrow: i64, input: bool) -> bool {
+    if input { return (arrow & 1) != 0 }
+    (arrow & 2) != 0
+}
+
+fn compose(f: i64, g: i64) -> i64 {
+    let low = value(g, value(f, false))
+    let high = value(g, value(f, true))
+    (if low { 2 } else { 0 }) + (if high { 1 } else { 0 })
+}
+
+fn natural(t: [4]i64) -> bool {
+    for f in 0..4 {
+        for h in 0..4 {
+            if t[compose(f, h)] != compose(f, t[h]) { return false }
+        }
+    }
+    true
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    var tables = zeroed([4][4]i64)
+    var seen = zeroed([4]bool)
+    var count = 0
+    let identity = 1
+    for a in 0..4 {
+        for b in 0..4 {
+            for c in 0..4 {
+                for d in 0..4 {
+                    let t = [a, b, c, d]
+                    if natural(t) {
+                        expect(!seen[t[identity]])
+                        seen[t[identity]] = true
+                        tables[count] = t
+                        count += 1
+                    }
+                }
+            }
+        }
+    }
+    expect_equal(count, 4)
+    let prefix = `import "@libmath/category.jhp" *
+import "@libmath/foundations/unit.jhp" *
+import "@libmath/foundations/sets.jhp" *
+def C : Category(One) { setCategory[One](fn x => Bool, fn x => boolSet) }
+def Y : Presheaf(C) { representable(C, star) }
+def e : Equiv(NatTrans(C,Y,Y), Bool -> Bool) { yoneda(C, star, Y) }
+def neg(b: Bool) -> Bool { !b }
+`
+    let defs = buffer(m)
+    append(defs, prefix)
+    for i in 0..4 {
+        append(defs, format(m, f"def a{i}(b:Bool) -> Bool {{ if b {{ {value(i, true)} }} else {{ {value(i, false)} }} }}\n"))
+    }
+    for i, table in tables {
+        append(defs, format(m, f"def table{i} : NatTrans(C,Y,Y) {{ fst(snd(snd(e)))(a{table[identity]}) }}\n"))
+    }
+    let proofs = batch(ctx, text(defs), 72)
+    for i, table in tables {
+        let seed = table[identity]
+        for bit in [false, true] {
+            equation(proofs, format(m, f"Bool, fst(e)(table{i},{bit}), {value(seed, bit)}"))
+            for j in 0..4 {
+                equation(proofs, format(m, f"Bool, fst(table{i})(star,a{j},{bit}), {value(table[j], bit)}"))
+            }
+            for j, other in tables {
+                equation(proofs, format(m, f"Bool, fst(e)(composeNat(C,Y,Y,Y,table{i},table{j}),{bit}), {value(other[seed], bit)}"))
+            }
+        }
+    }
+    finish(proofs, 72)
+    let bad = [
+        [`def bad : Category(One) {
+            makeCategory[One](Hom(C), fn x => neg, compose(C), homSet(C), catLaws(C))
+        }`, `type mismatch`],
+        [`def bad : Functor[One, One](C, C) {
+            (fn x => x, (fn x => fn y => fn f => neg,
+                (fn x => refl, fn x => fn y => fn z => fn f => fn g => refl)))
+        }`, `refl endpoints differ`],
+        [`def bad : Presheaf(C) {
+            (fn x => Bool, (fn x => boolSet, (fn x => fn y => fn f => f,
+                (fn x => fn u => refl, fn x => fn y => fn z => fn f => fn g => fn u => refl))))
+        }`, `refl endpoints differ`],
+        [`theorem bad : Path(Bool, fst(yonedaMap(C,star,star,neg))(star,fn b => false,false), false) {refl}`, `refl endpoints differ (true != false)`],
+    ]
+    expect_equal(bad.len, 4)
+    negatives(ctx, prefix, bad)
+    core(ctx, "examples/yoneda.jhp", ["lit"], ["yoneda", "NatTrans", "representable", "lights", "restrict"]);
+}

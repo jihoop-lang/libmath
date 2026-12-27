@@ -327,13 +327,13 @@ $\mathrm dt$의 류는 0이고 $t\,\mathrm dt$의 좌표는 $1$입니다.
 위 공식은 주어진 다항식 분해를 사용합니다. 분해 선택에 대한 독립성,
 유계가 아닌 전체 복합체로의 수렴, 해석적 호지 분해는 여기서 다루지
 않습니다. 여러 모듈을 합치는 [통합 증명](tests.md)은
-[테스트 계획](../../tests/imports.jtest)에 등록된 검사 한도로 실행합니다.
+[테스트 계획](../../tests/checks/imports.jhp)에 등록된 검사 한도로 실행합니다.
 
 ```sh
-jbuild test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
-jbuild test imports/hodgefunctions imports/hodgefree
-jbuild test imports/hodgecompare imports/hodgeone imports/hodgesymbol
-jbuild test imports/hodgedifferential imports/hodgesecond imports/hodgeline
-jbuild test imports/transgression imports/second imports/simplicialsecond
-jbuild test imports/hodgetransgression imports/hodgecollapse
+jihoop test imports/derivedhodge imports/formsymbol imports/hodgezero imports/hodgerow
+jihoop test imports/hodgefunctions imports/hodgefree
+jihoop test imports/hodgecompare imports/hodgeone imports/hodgesymbol
+jihoop test imports/hodgedifferential imports/hodgesecond imports/hodgeline
+jihoop test imports/transgression imports/second imports/simplicialsecond
+jihoop test imports/hodgetransgression imports/hodgecollapse
 ```

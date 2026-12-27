@@ -1,0 +1,137 @@
+// Check points, fractions and sections over two four-element rings.
+import "proofs.jhp" *
+
+fn member(p: i64, x: i64) -> bool = (p & (1 << x)) != 0
+fn multiply(x: i64, y: i64, dual: bool) -> i64 {
+    if dual { return ((x & 1) * y) ^ ((y & 1) * (x & 2)) }
+    x & y
+}
+
+fn prime(p: i64, dual: bool) -> bool {
+    if !member(p, 0) || member(p, if dual { 1 } else { 3 }) { return false }
+    for x in 0..4 {
+        for y in 0..4 {
+            if member(p, x) && member(p, y) && !member(p, x ^ y) { return false }
+            if member(p, multiply(x, y, dual)) != (member(p, x) || member(p, y)) { return false }
+        }
+    }
+    true
+}
+
+// Compare with 0/1 and 1/1 using a multiplier. Cancellation can fail.
+fn equivalent(p: i64, x: i64, s: i64, y: i64) -> bool {
+    for u in 0..4 {
+        if !member(p, u) && (u & (x ^ (y & s))) == 0 { return true }
+    }
+    false
+}
+
+fn pair(m: *Arena, x: i64) -> str = format(m, f"({(x & 1) != 0}, {(x & 2) != 0})")
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    // The two points have kernels {0,2} and {0,1}. Only the first
+    // survives for the dual numbers.
+    for p in 0..16 {
+        expect_equal(prime(p, false), p == 5 || p == 3)
+        expect_equal(prime(p, true), p == 5)
+    }
+    let prefix = `import "@libmath/geometry.jhp" *
+import "@libmath/geometry/twocharts.jhp" *
+import "@libmath/geometry/twopoints.jhp" *
+import "@libmath/geometry/twosections.jhp" *
+import "@libmath/algebra/f2.jhp" *
+def T : Space { zariski(twoRing) }
+def O : RingSheaf(T) { structure(fst(twoScheme)) }
+def V : Open(T) { whole(T) }
+def glued : Bool -> Bool -> GlobalSections(twoScheme) { glueBits }
+def atChart(b: Bool, a: GlobalSections(twoScheme)) -> Bool {
+    fieldRead(fst(pullGlobal(fieldScheme, twoScheme, includePoint(b), a))(f2Point, star))
+}
+`
+    let proofs = batch(ctx, prefix, 98)
+    for i, p in [5, 3] {
+        let b = i != 0
+        equation(proofs, format(m, f"Bool, sideOf(twoPoint({b})), {b}"))
+        for a in 0..4 {
+            equation(proofs, format(m, f"Bool, coordinate({b}, {pair(m, a)}), {!member(p, a)}"))
+            equation(proofs, format(m, f"Bool, atChart({b}, glued{pair(m, a)}), {!member(p, a)}"))
+        }
+        for x in 0..4 {
+            for s in 0..4 {
+                if member(p, s) { continue }
+                let zero = equivalent(p, x, s, 0)
+                let one = equivalent(p, x, s, 3)
+                expect(zero != one)
+                let z = format(m, f"germ(twoRing, twoPoint({b}), {pair(m, x)}, {pair(m, s)}, trueNonzero)")
+                equation(proofs, format(m, f"Bool, readStalk({b}, {z}), {one}"))
+            }
+            for y in 0..4 {
+                let args = format(m, f"T, O, V, glued{pair(m, x)}, glued{pair(m, y)}")
+                equation(proofs, format(m, f"Bool, readSection({b}, sectionAdd({args})), {!member(p, x ^ y)}"))
+                equation(proofs, format(m, f"Bool, readSection({b}, sectionMul({args})), {!member(p, x & y)}"))
+            }
+        }
+    }
+    finish(proofs, 98)
+    let bad = [
+        // The zero map is additive and multiplicative, but fails the unit law.
+        [`def bad : RingHom(Bool, Bool, f2CommRing, f2CommRing) {
+            (fn x => false, (fn x => fn y => refl, (fn x => fn y => refl, refl)))
+        }`, `refl endpoints differ`],
+        // A vanishing product need not have zero first factor.
+        [`def bad : PrimeIdeal(twoRing, fn a => Path(F2Pair, a, (false, false))) {
+            let P = fn (a: F2Pair) => Path(F2Pair, a, (false, false));
+            (zeroIdeal(twoRing), (fn p => trueNonzero(path i => fst(p(i))),
+                fn x => fn y => fn u => orLeft[P(x), P(y)](u)))
+        }`, `type mismatch`],
+        // The right idempotent is zero in the left stalk, not a denominator.
+        [`def bad : Stalk(twoRing, twoPoint(false)) {
+            germ(twoRing, twoPoint(false), (true, true), idempotent(true), trueNonzero)
+        }`, `type mismatch`],
+        // The local maps go in the direction opposite to the original homomorphism.
+        [`def bad : SchemeMorphism(twoScheme, fieldScheme) {
+            affineMap[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(false))
+        }`, `type mismatch`],
+        // The same formulas that glue over disjoint opens disagree on two copies of the whole space.
+        [`def bad : CompatibleSections(T, fst(O), Bool, fn i => V,
+            fn i => globalElement(twoRing, (i, i))) {
+            fn i => fn j => fn p => fn u => fn v => refl
+        }`, `refl endpoints differ`],
+        // A projection does not interchange the two components.
+        [`theorem bad : Path(Bool, atChart(false, glued(false, true)), true) { refl }`, `refl endpoints differ (false != true)`],
+    ]
+    expect_equal(bad.len, 6)
+    negatives(ctx, prefix, bad)
+    core(ctx, "examples/scheme.jhp", ["row"], ["Scheme", "twoPoint", "sideOf", "glueBits", "pullGlobal"]);
+
+    let header = `import "@libmath/algebra/dual.jhp" *
+import "@libmath/geometry/fatpoint.jhp" *
+import "@libmath/geometry.jhp" *
+import "@libmath/geometry/twocharts.jhp" *
+import "@libmath/geometry/twopoints.jhp" *
+import "@libmath/geometry/twosections.jhp" *
+import "@libmath/algebra/f2.jhp" *
+def T : Space { zariski(dualRing) }
+def O : RingSheaf(T) { structure(fst(fatPoint)) }
+def V : Open(T) { whole(T) }
+def s : DualF2 -> GlobalSections(fatPoint) { globalElement(dualRing) }
+def readFat : GlobalSections(fatPoint) -> DualF2 { localValue(dualRing, dualLocal) }
+def reduce(x: DualF2) -> Bool {
+    fieldRead(fst(pullGlobal(fieldScheme, fatPoint, reducedPoint, s(x)))(f2Point, star))
+}
+`
+    let dual = batch(ctx, header, 36)
+    for x in 0..4 {
+        equation(dual, format(m, f"Bool, reduce({pair(m, x)}), {(x & 1) != 0}"))
+        for y in 0..4 {
+            let args = format(m, f"T, O, V, s({pair(m, x)}), s({pair(m, y)})")
+            equation(dual, format(m, f"DualF2, readFat(sectionAdd({args})), {pair(m, x ^ y)}"))
+            equation(dual, format(m, f"DualF2, readFat(sectionMul({args})), {pair(m, multiply(x, y, true))}"))
+        }
+    }
+    finish(dual, 36)
+    check(ctx, format(m, f"{header}theorem bad : Path(Bool, snd(readFat(infinitesimal)), false) {{ refl }}"),
+        "refl endpoints differ (true != false)")
+}

@@ -5,23 +5,27 @@ The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).
 
-Browse [the test plan](../build.jbuild) with [jbuild](https://github.com/jihoop-lang/jbuild). Run `jbuild test --groups` for an overview or `jbuild test --list` for names and locations.
+Browse the [default groups](../tests/main.jhp) and
+[optional groups](../tests/optional.jhp) in Jihoop. `jihoop test --groups`
+gives an overview. `jihoop test --list` shows names and locations.
+Select optional tests by name or use `jihoop test --all` with their
+external tools installed.
 
 ```sh
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
-jbuild test --show programs/winding
-jbuild test programs/winding
-jbuild test programs
-jbuild test
+jihoop test --show programs/winding
+jihoop test programs/winding
+jihoop test programs
+jihoop test
 ```
 
 ## Modules and integration tests
 
-`jbuild test` uses Jihoop Script to run the programs, reject invalid proofs
-and check the examples in both languages. Independent calculations
-cover [126 winding numbers](../testing/hit.jhps) and
-[120 indexed transports](../testing/families.jhps). Set `JIHOOP` to choose the compiler.
+`jihoop test` runs the programs, rejects invalid proofs
+and checks the examples in both languages. Independent calculations
+cover [126 winding numbers](../tests/checks/hit.jhp) and
+[120 indexed transports](../tests/checks/families.jhp).
 
 Each library module is checked on its own with the default
 limits. Two additional checks load all modules together in opposite
@@ -40,20 +44,20 @@ for all twists. Its combined limit is `--cubical-total 64000000` with
 the same 30-second timeout.
 
 The [cotangent complex](cotangent.md) has separate checks for normalized
-chains, degree zero and polynomial algebras. Run `jbuild test imports/simplicialmodule`
+chains, degree zero and polynomial algebras. Run `jihoop test imports/simplicialmodule`
 to check that the [boundary on normalized edges](../tests/simplicialmodule.jhp)
 reuses the last face's proofs of additivity and compatibility with scalar
 multiplication. The [split quotient
 comparison](../tests/cotangentone.jhp) and [dual-number
 calculation](../tests/cotangentdual.jhp) each use `--cubical-total 32000000`.
-Run `jbuild test imports/cotangentone imports/cotangentdual` to check them.
+Run `jihoop test imports/cotangentone imports/cotangentdual` to check them.
 
 The [derived Hodge calculations](hodge.md) combine the polynomial
 resolution with differential forms. The [affine line](../tests/hodgeline.jhp)
 distinguishes exact and nonexact forms, and the [split quotient](../tests/hodgesecond.jhp)
 detects a nonzero conormal class over $\mathbf F_2$. The third page uses
 three successive homology quotients. The larger cases have individual
-limits in [the plan](../tests/imports.jtest).
+limits in [the plan](../tests/checks/imports.jhp).
 
 | Case | Work per declaration | Total work | Timeout |
 | --- | ---: | ---: | ---: |
@@ -64,77 +68,77 @@ limits in [the plan](../tests/imports.jtest).
 
 The individual library modules retain the default limits. To compare
 a nonzero second differential with the calculation for split quotients,
-run `jbuild test imports/second imports/hodgetransgression`.
+run `jihoop test imports/second imports/hodgetransgression`.
 
 ## Generated proofs and cross-compilation
 
-Use jbuild 0.3.0 and Jihoop Script 0.5.0. Set `JIHOOP` to the
-absolute path of the native Jihoop 0.19.0 compiler to override the playground's
-Linux toolchain. If the compiler is on `PATH`, use
-`export JIHOOP="$(command -v jihoop)"` on Linux or macOS and
-`$env:JIHOOP = (Get-Command jihoop.exe).Source` in Windows PowerShell.
+Build and test with a Jihoop compiler that supports `project.jhp`. Tests
+use the compiler that ran `jihoop test`. `jihoop ci` runs the root build,
+the default tests, the proof generators and `targets/cross`.
 
-`jbuild test programs/switches library/switch-goal library/switch-once`
+`jihoop test programs/switches library/switch_goal library/switch_once`
 runs the [light switch lesson](math.md#first-proof), checks the hint for
 `by ?` and asks for a counterexample to the one-flip claim.
 
-`jbuild test programs/winding programs/cubical rejected/algebra` runs native
+`jihoop test programs/winding programs/cubical rejected/algebra` runs native
 examples and checks a rejected proof. The executable checks cover ELF on
 Linux x86-64 and AArch64, Mach-O on Apple Silicon and PE32+ on Windows x64.
 
-`jbuild test targets/cross` compiles the winding example for those four
+`jihoop test targets/cross` compiles the winding example for those four
 targets and WASI Preview 1. It inspects the outputs without running them.
 
-`jbuild test script` uses [Jihoop Script](https://jihoop-lang.github.io/jihoop-script/)
-to generate tests. Set `JIHOOP_SCRIPT` to select the executable.
-On Linux, `jbuild test cross` uses Node.js and QEMU to run examples on x86-64,
-AArch64 and WASI and check key proofs with each compiler host.
+`jihoop test generators` runs the [Jihoop generators](../tests/checks/generators.jhp).
+On Linux, `jihoop test cross` uses Node.js and QEMU to run examples on x86-64,
+AArch64 and WASI and check key proofs with each compiler host. For just
+the WASI clients, run `jihoop test cross/clients -- wasm32`. Host checks
+use the [pinned compiler source](../site/builder/jihoop.lock) or a local
+checkout specified by `JIHOOP_CORE`.
 
-[Tactic tests](../testing/tactics.jhps) check associativity and commutativity
+[Tactic tests](../testing/tactics.jhp) check associativity and commutativity
 against all 16 truth tables for binary operations on booleans. They also
 check the inputs printed for failed proofs. The [cross-target program](../tests/tactics.jhp)
 computes with paths built by `rw` and `trans`.
 
-[Algebra tests](../testing/algebra.jhps) compare 525 calculations of sums,
-negation, transport and loop parity with Jihoop Script. [Torus tests](../testing/torusgroup.jhps)
+[Algebra tests](../testing/algebra.jhp) compare 525 calculations of sums,
+negation, transport and loop parity with independent results. [Torus tests](../testing/torusgroup.jhp)
 compare both coordinates of 169 walks with independent signed counts,
 using the torus proof directly and via the general product theorem.
-[Cardinal tests](../testing/cardinal.jhps) check pairing, interleaving and
+[Cardinal tests](../testing/cardinal.jhp) check pairing, interleaving and
 natural number comparisons, exercise inequalities between finite stages
 and run the diagonal program on all 530 binary squares of sides one to
 three. The [client](../tests/cardinal.jhp) also checks iterated limits
 and the hypotheses of classical results.
 
-[Geometry tests](../testing/geometry.jhps) enumerate all 16 subsets of
+[Geometry tests](../testing/geometry.jhp) enumerate all 16 subsets of
 𝔽₂ × 𝔽₂ to find its primes and compare 98 computations of basic opens,
 fractions, chart pullbacks and arithmetic on glued sections.
 They repeat the enumeration for the dual numbers, which have just
 one prime, and check 36 computations of section arithmetic and residues.
-[Differential tests](../testing/differential.jhps) enumerate derivations of
+[Differential tests](../tests/checks/differential.jhp) enumerate derivations of
 two finite algebras, compare closed forms and boundaries by enumerating
 cosets, and generate 484 coordinate checks and four rejected claims.
 They compute the expected tangent vectors by multiplying dual numbers
 and the expected projective line residues from the exponents on the two charts.
-The [derived affine tests](../testing/derived.jhps) check 96 bar substitutions,
+The [derived affine tests](../tests/checks/derived.jhp) check 96 bar substitutions,
 16 scalar actions and a class in degree 100. They compare 92 calculations
 in a square-zero extension with vertex coordinates, and 16 induced maps
 on π₁ with the two coordinate projections.
 The [scheme client](../tests/scheme.jhp) also checks a quotient map,
 localization at zero divisors and an open subscheme on all three hosts.
-[Yoneda tests](../testing/yoneda.jhps) enumerate all 256 endomaps of the
+[Yoneda tests](../testing/yoneda.jhp) enumerate all 256 endomaps of the
 four functions on booleans. They compare the four natural ones and
 their composites with the results of the Yoneda equivalence.
-[Monad tests in Jihoop Script](../testing/monad.jhps) compare both ways of grouping all 27
+[Monad tests](../testing/monad.jhp) compare both ways of grouping all 27
 sequences of three button presses with direct execution. They also
 reject violations of naturality and each unit law. A [separate
 example](../tests/monad_bad.jhp) satisfies both unit laws but fails
 associativity.
-[Figure eight tests](../testing/eightgroup.jhps) compare 156 based loops
+[Figure eight tests](../testing/eightgroup.jhp) compare 156 based loops
 with reduced words and torus degrees. They also run the native stack
 on 1,371 words with and without optimization.
-[Quotient tests](../testing/quotient.jhps) check 588 equations for signed
+[Quotient tests](../testing/quotient.jhp) check 588 equations for signed
 division, residues, sums and witnesses of equality of classes.
-[Nested recursion tests](../testing/rose.jhps)
+[Nested recursion tests](../testing/rose.jhp)
 fold 120 generated trees in two ways and check 36 Ackermann values.
 The negative cases include functions that consume a recursive value
 in the first or a later argument. The Jihoop [list of branching
@@ -143,7 +147,7 @@ uses a positive result and requires a compiler that supports that form.
 The [group and field proofs](../tests/algebra.jhp)
 and [nested proofs](../tests/rose.jhp) run on all compiler hosts.
 
-[Inductive-inductive tests](../testing/inductive.jhps) check variable
+[Inductive-inductive tests](../testing/inductive.jhp) check variable
 lookup in every bit environment through five bindings and generate
 up to thirteen families indexed by earlier members of a single block.
 [The example proofs](../tests/inductive.jhp) also test moving indices,
@@ -151,22 +155,21 @@ parameter transport and nested recursion.
 
 ## Replay the cubical proof files
 
-Build the compiler and `jproof` from the same Jihoop 0.19.0 checkout.
+Build the compiler and `jproof` from the same Jihoop checkout.
 From the libmath root, start with the two light switch proofs.
 
 ```sh
-jbuild -C ../jihoop build
-jbuild -C ../jihoop build jproof
-export JIHOOP="$PWD/../jihoop/out/jihoop"
+(cd ../jihoop && ./bootstrap/stage1)
 export PATH="$PWD/../jihoop/out:$PATH"
-jbuild test replay/switches
+jihoop -C ../jihoop build jproof
+jihoop test replay/switches
 ```
 
 `jproof` checks two theorems against their exported goals. The first
 uses `decide`. The second uses associativity and two other laws of XOR.
-Run `jbuild test replay replay-errors` for both optional groups.
+Run `jihoop test replay replay_errors` for both optional groups.
 
-The [replay tests](../tests/replay.jtest) check natural number induction,
+The [replay tests](../tests/checks/replay.jhp) check natural number induction,
 lists, vectors, path laws, truncation, the circle, the torus and the sphere.
 The [rose tree proofs](../data/rose.jhp) start at a tree or at its
 list of children. The [nested client](../tests/rose.jhp) also changes
@@ -276,7 +279,7 @@ Run the optional translations with Agda 2.8.0 on `PATH`, or set
 `AGDA` to the path to its executable.
 
 ```sh
-jbuild test agda
+jihoop test agda
 ```
 
 The driver copies the modules into a fresh temporary directory, checks

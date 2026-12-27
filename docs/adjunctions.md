@@ -65,7 +65,7 @@ theorem apply(h: Bool -> Bool, w: Bool)
 
 Try switching `(w, x)` to `(x, w)` in `pack`. Both pairs have the same
 type, but the endpoints of the path no longer agree. The
-[tests](../tests/adjunction.jtest) also reject a natural unit that flips
+[tests](../tests/checks/adjunction.jhp) also reject a natural unit that flips
 the Boolean in the product and an invertible family that fails the
 postcomposition square.
 
@@ -105,7 +105,7 @@ natural isomorphisms.
 The [unique functor from sets to the terminal category](../tests/initial_adjunction.jhp)
 illustrates the distinction. Its left adjoint selects the empty set.
 The unit is invertible, while an inverse to the counit at `Bool` would
-give a function `Bool -> Empty`. Run `jbuild test kan/arrows kan/initial`
+give a function `Bool -> Empty`. Run `jihoop test kan/arrows kan/initial`
 to check the general construction and the example.
 
 ## Recovering a monad from an adjunction
@@ -213,7 +213,7 @@ theorem applyLog(u: Bool, x: Bool)
 
 Run `jihoop run examples/writer_algebra.jhp`, then add `-- on`. The
 [example](../examples/writer_algebra.jhp) extends the identity with
-both actions. The [negative tests](../tests/eilenberg.jtest) reject an
+both actions. The [negative tests](../tests/checks/eilenberg_errors.jhp) reject an
 action that always turns the lamp on for `true`. Two such actions would
 leave a lamp on even when the combined log is empty.
 
@@ -347,7 +347,7 @@ use the same argument.
 `setAlgebraTransport` computes transport of elements for any monad on sets.
 For Boolean states and results, changing the result by negation
 transports `h` to `fn w => !h(w)`. Negating the input instead would
-read a different state. The [negative tests](../tests/eilenberg.jtest)
+read a different state. The [negative tests](../tests/checks/eilenberg_errors.jhp)
 reject that map as an algebra morphism.
 
 ## Kleisli arrows as maps of free algebras

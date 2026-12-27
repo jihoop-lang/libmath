@@ -57,7 +57,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-[Install Jihoop 0.19.0](https://jihoop-lang.github.io/jihoop/#install).
+[Install Jihoop](https://jihoop-lang.github.io/jihoop/#install).
 Skip the first two commands if you already have a project.
 
 ```sh
@@ -67,9 +67,12 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-Save the first program as `switches.jhp` next to `jihoop.jihoop` and run
+With a current Jihoop build from `main`, the shorter `jihoop add libmath`
+selects the same Git URL and branch as the explicit `jihoop add` above.
+
+Save the first program as `switches.jhp` next to `project.jhp` and run
 `jihoop run --offline switches.jhp`. To pin libmath 0.2.1, replace
-`branch main` with `tag v0.2.1` above. Commit `jihoop.jihoop` and
+`branch main` with `tag v0.2.1` above. Commit `project.jhp` and
 `jihoop.lock` together.
 
 ## Is minus one odd?

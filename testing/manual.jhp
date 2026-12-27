@@ -1,0 +1,35 @@
+// Only annotated fences are proof clients. Keep the bytes of each line
+// while normalizing CRLF so translated chapters can be compared directly.
+import std.arena { Buffer, buffer }
+import std.string { append, view }
+import std.task { Context, read }
+import std.testing { expect, fail }
+import std.text { lines }
+import std.vec
+
+pub struct Snippet { mode: str, code: str }
+
+pub fn snippets(ctx: *Context, path: str, readme: bool) -> []Snippet {
+    let found = vec.new(Snippet, ctx.mem)
+    var code: *Buffer = null
+    var mode: str = ""
+    for line in lines(read(ctx, path)) {
+        if code != null {
+            if line == "```" {
+                vec.push(found, Snippet { mode, code: str(view(code)) })
+                code = null
+            } else {
+                append(code, line)
+                append(code, "\n")
+            }
+        } else if readme && line == "```jihoop" {
+            code = buffer(ctx.mem)
+            mode = "run"
+        } else if !readme && (line == "```jihoop check" || line == "```jihoop run") {
+            mode = line[10..]
+            code = buffer(ctx.mem)
+        }
+    }
+    if code != null { fail(format(ctx.mem, f"unterminated Jihoop example in {path}")) }
+    vec.view(found)
+}

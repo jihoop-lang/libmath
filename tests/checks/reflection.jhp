@@ -1,0 +1,121 @@
+import std.task { Context }
+import "../../testing/checks.jhp" { proof, snippet }
+
+// Normalize signs, powers, multiplicities, substitutions and weighted assumptions across universes
+pub fn test_general(ctx: *Context) {
+    proof(ctx, "tests/ring_reflection.jhp", 15)
+}
+
+// Normalize balanced sums and products of 64 variables with repeated factors in descending order
+pub fn test_wide(ctx: *Context) {
+    proof(ctx, "tests/ring_wide.jhp", 15)
+}
+
+// Type check the solver interface and its weighted proof on the pinned compiler
+pub fn test_adapter(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/ring.jhp" { CommRing, times }
+import "@libmath/algebra/ringsolver.jhp" { ringSolver as S }
+theorem scale.{u}[A:Type.{u}](C:CommRing(A), a:A, b:A, k:A, p:Path(A,a,b))
+    -> Path(A,times(fst(C),k,a),times(fst(C),k,b)) {
+    let v = S.push(C,a,S.push(C,b,S.push(C,k,S.empty(C))))
+    let x = S.atom(S.first)
+    let y = S.atom(S.next(S.first))
+    let z = S.atom(S.next(S.next(S.first)))
+    S.proveUsing(C,v,S.mulTerm(z,x),S.mulTerm(z,y),S.weight(z,x,y),p,refl)
+}
+`, "")
+}
+
+// Prove cancellation on all polynomials and involutivity over F2
+pub fn test_polynomials(ctx: *Context) {
+    proof(ctx, "tests/polynomial_reflection.jhp", 15)
+}
+
+// Lift each point through the zero equation and rule out every point on the unit equation
+pub fn test_principal(ctx: *Context) {
+    proof(ctx, "tests/principal_locus.jhp", 15)
+}
+
+// Restrict the shear to the hypersurface and distinguish the resulting scheme map from identity
+pub fn test_quadric(ctx: *Context) {
+    proof(ctx, "tests/quadric_shear.jhp", 15)
+}
+
+// Reject a claimed inverse that fails on a single variable
+pub fn test_inverse(ctx: *Context) {
+    snippet(ctx, `import "@libmath/affine/shearcoordinates.jhp" *
+import "@libmath/algebra/polynomialreflection.jhp" { SubstitutionCancels }
+import "@libmath/algebra/reflection.jhp" { RingExpr, rZero }
+def broken(k: ShearCoordinate) -> RingExpr {
+    match k { coordX => undoShear(coordX), coordY => undoShear(coordY), coordZ => undoShear(coordZ), coordT => rZero }
+}
+theorem bad : SubstitutionCancels(shearCodes, broken, shear) {
+    fn k => match k { coordX => refl, coordY => refl, coordZ => refl, coordT => refl }
+}
+`, "refl endpoints differ")
+}
+
+// Reject descent along the identity from the unit equation to the zero equation
+pub fn test_quotient(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/principaliso.jhp" { principalMap }
+import "@libmath/algebra/principalquotient.jhp" { PrincipalQuotient }
+import "@libmath/algebra/ringhom.jhp" { idRingHom }
+def bad : PrincipalQuotient(f2CommRing, true) -> PrincipalQuotient(f2CommRing, false) {
+    fst(principalMap[Bool, Bool](f2CommRing, f2CommRing, true, false, idRingHom(f2CommRing), refl))
+}
+`, "refl endpoints differ")
+}
+
+// Reject a binomial square missing a copy of its mixed term
+pub fn test_coefficient(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { suc, zero }
+def x : RingExpr { rVar(zero) }
+def y : RingExpr { rVar(suc(zero)) }
+def sq(e: RingExpr) -> RingExpr { rMul(e, e) }
+theorem bad : RingCertificate(sq(rAdd(x, y)), rAdd(sq(x), rAdd(rMul(x, y), sq(y)))) { refl }
+`, "refl endpoints differ")
+}
+
+// Keep the indices of formal variables distinct
+pub fn test_labels(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { suc, zero }
+theorem bad : RingCertificate(rVar(zero), rVar(suc(zero))) { refl }
+`, "refl endpoints differ")
+}
+
+// Require evidence for the characteristic even at a particular Boolean ring
+pub fn test_characteristic(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/f2.jhp" { f2CommRing }
+import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { plus }
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad(b: Bool) -> Path(Bool, plus(fst(f2CommRing), b, b), false) {
+    ringProof(f2CommRing, fn _ => b, rAdd(x, x), rZero, refl)
+}
+`, "refl endpoints differ")
+}
+
+// Reject a weighted equation with the sign reversed
+pub fn test_multiplier(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad : RingCertificateUsing(x, rOne, rScale(rNeg(rOne), x, rOne)) { refl }
+`, "refl endpoints differ")
+}
+
+// Reject a certificate supplied with evidence for a different equation
+pub fn test_premise(ctx: *Context) {
+    snippet(ctx, `import "@libmath/algebra/reflection.jhp" *
+import "@libmath/algebra/ring.jhp" { CommRing, ringZero }
+import "@libmath/data/nat.jhp" { zero }
+def x : RingExpr { rVar(zero) }
+theorem bad[A: Type](C: CommRing(A), a: A, b: A, p: Path(A, a, b)) -> Path(A, a, ringZero(fst(C))) {
+    ringProofUsing(C, fn _ => a, x, rZero, rScale(rOne, x, rZero), p, refl)
+}
+`, "first difference at endpoint i1")
+}

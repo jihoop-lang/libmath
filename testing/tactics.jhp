@@ -1,0 +1,221 @@
+// Exercise goal order, elaboration, diagnostics and finite proofs.
+import "proofs.jhp" *
+import "checks.jhp" as cli
+import std.task { read, replace_file, output }
+import std.text { contains }
+
+fn op(table: [4]bool, x: bool, y: bool) -> bool {
+    table[(if x { 2 } else { 0 }) + (if y { 1 } else { 0 })]
+}
+
+fn law(table: [4]bool, associative: bool, bits: i64) -> bool {
+    let x = (bits & 1) != 0
+    let y = (bits & 2) != 0
+    let z = (bits & 4) != 0
+    if !associative { return op(table, x, y) == op(table, y, x) }
+    op(table, op(table, x, y), z) == op(table, x, op(table, y, z))
+}
+
+fn finite(ctx: *Context, table: [4]bool, prefix: str, associative: bool) {
+    let m = ctx.mem
+    let binders = if associative { "(x:Bool) -> (y:Bool) -> (z:Bool) -> " } else { "(x:Bool) -> (y:Bool) -> " }
+    let sides = if associative { "op(op(x,y),z), op(x,op(y,z))" } else { "op(x,y), op(y,x)" }
+    let code = format(m, f"{prefix}theorem law : {binders}Path(Bool, {sides}) by {{ decide }}")
+    let n = if associative { 8 } else { 4 }
+    var valid = true
+    for bits in 0..n {
+        if !law(table, associative, bits) { valid = false }
+    }
+    if valid { check(ctx, code, ""); return }
+    let source = cli.scratch(ctx, "law.jhp")
+    replace_file(ctx, source, code)
+    let failed = output(ctx, [ctx.compiler, "check", "--offline", source])
+    expect_equal(failed.code, 1)
+    expect_equal(failed.stdout, "")
+    expect(contains(failed.stderr, "decide could not close"))
+
+    // Every assignment extending the displayed counterexample must fail.
+    var count = 0
+    for bits in 0..n {
+        var agrees = true
+        for i, name in ["x", "y", "z"] {
+            if i == 2 && !associative { continue }
+            let wrong = (bits & (1 << i)) == 0
+            if contains(failed.stderr, format(m, f"{name} : Bool = {wrong}")) { agrees = false }
+        }
+        if agrees {
+            expect(!law(table, associative, bits))
+            count += 1
+        }
+    }
+    expect(count > 0)
+}
+
+fn executable(ctx: *Context, body: str) -> str {
+    let source = cli.scratch(ctx, "runtime.jhp")
+    let image = cli.scratch(ctx, "image")
+    replace_file(ctx, source, format(ctx.mem, f"def neg(b:Bool) -> Bool {body}\nfn main(argc:i64) -> i64 {{ if neg(argc > 1) {{42}} else {{2}} }}"))
+    cli.verify(ctx, [ctx.compiler, "build", "--offline", source, "-o", image], 0, "", "")
+    read(ctx, image)
+}
+
+pub fn verify(ctx: *Context) {
+    client(ctx)
+    let m = ctx.mem
+    let valid = `
+def oldNames(by: Bool) -> Bool { if by { false } else { by } }
+def oldType(by: Type, x: by) -> by { x }
+def oldArrow(by: Type) -> by -> by { fn x => x }
+def read(by: Bool) -> Bool { match by { true => by, false => false } }
+def exact(assumption: Bool) -> Bool { assumption }
+def ordinary : Bool by { exact exact(true) }
+
+theorem localProof(A: Type, x: A) -> Path(A, x, x) {
+    let p: Path(A, x, x) = by { refl };
+    by { assumption }
+}
+def keep(A: Type, x: A) -> A by { let y = x; exact y }
+theorem partial(A: Type, x: A, f: A -> A -> A) -> A -> A by { apply f; exact x }
+theorem choose : Sigma(x: Bool, Path(Bool, x, true)) by { constructor; exact true; refl }
+theorem chooseAgain : Sigma(x: Bool, Path(Bool, x, true)) by { exists true; rfl }
+theorem dependency(f: (x: Bool) -> Path(Bool, x, x) -> Bool) -> Bool by {
+    apply f { exact true } { refl }
+}
+theorem identity : (A: Type) -> A -> A by { intro A x; assumption }
+theorem mixed(x: Bool) -> Path(Bool, !(!x), x) {
+    if x { by { refl } } else { by { rfl } }
+}
+theorem twice : Path(Bool -> Bool, fn x => !(!x), fn x => x) by {
+    funext b
+    cases b
+    let witness: Path(Bool, !(!b), b) = by { refl }
+    assumption
+}
+theorem twoArgs : Path(Bool -> Bool -> Bool, fn x => fn y => x, fn a => fn b => a)
+    by { funext x y; refl }
+theorem repeated : (x: Bool) -> (x: Bool) -> Path(Bool, !(!x), x) by { decide }
+def pick(b: Bool) -> Type { if b { Path(Bool, true, true) } else { Path(Bool, false, false) } }
+theorem choice : (b: Bool) -> pick(b) by { decide }
+theorem closure(A: Type, x: A, y: A, p: Path(A, x, y))
+    -> (b: Bool) -> Path(A, if b { x } else { y }, y) by { rw p; decide }
+theorem universe(A: Type17, B: Type17, p: Path(Type17, A, B)) -> Path(Type17, A, B) by { rw p; refl }
+theorem first(A: Type, B: Type, f: A -> B, x: A, y: A, p: Path(A, x, y))
+    -> Path(B, f(x), f(y)) by { rw p; refl }
+theorem dependent(A: Type, F: A -> Type, x: A, y: A, p: Path(A, x, y), u: F(x))
+    -> F(y) by { rw <- p via z => F(z); assumption }
+theorem splitSection(A: Type, B: Type, P: Path(Type, A, B), x: A, y: B, p: PathP(P, x, y))
+    -> PathP(P, x, y) by { trans x at i0; refl; trans y at i1; exact p; refl }
+theorem rewriteSection(A: Type, F: A -> Type, x: A, y: A, p: Path(A, x, y), v: F(x))
+    -> Path(F(x), v, v) by { rw p; refl }
+theorem rename(A: Type, x: A, y: A, p: Path(A, x, y), f: (a: A) -> Path(A, x, a))
+    -> (x: A) -> Path(A, y, x) by { rw <- p; exact f }
+theorem constantPath(A: Type, x: A, y: A, p: Path(A, x, y))
+    -> Path(A -> A, fn y => x, fn x => y) by { rw p; refl }
+opaque hidden[A: Type](x: A) -> A by { assumption }
+theorem underOpaque(x: Bool, y: Bool, p: Path(Bool, x, y))
+    -> Path(Bool, hidden(x), hidden(y)) by { rw p; refl }
+type Bit = Off | On
+def toggle(b: Bit) -> Bit { match b { Off => On, On => Off } }
+theorem underBit(x: Bit, y: Bit, p: Path(Bit, x, y))
+    -> Path(Bit, toggle(x), toggle(y)) by { rw p; refl }
+type Color = Red | Green | Blue
+def constant[A: Type](x: A, b: Bool) -> A { x }
+theorem constRed : Bool -> Color by { apply constant; exact Red }
+theorem partialComputes : Path(Color, constRed(false), Red) { refl }
+def turn(c: Color) -> Color { match c { Red => Green, Green => Blue, Blue => Red } }
+theorem underMatch(x: Color, y: Color, p: Path(Color, x, y))
+    -> Path(Color, turn(x), turn(y)) by { rw p; refl }
+theorem enum : (x: Color) -> Path(Color, turn(turn(turn(x))), x) by { intro x; cases x; refl }
+theorem both : Sigma(f: (x: Color) -> Path(Color, turn(turn(turn(x))), x), Bool) by {
+    split { intro x; cases x; refl } { exact false }
+}
+hit Empty {}
+theorem absurd(A: Type, e: Empty) -> A by { cases e {} }
+theorem forward : Bool by { apply later; exact true }
+def later(b: Bool) -> Bool by { assumption }
+`
+    check(ctx, valid, "")
+    let open = repeat(m, "{", 130)
+    let close = repeat(m, "}", 131)
+    let deep = format(m, f"theorem t : Bool by {{{open}exact true{close}")
+    let invalid = [
+        [`theorem t : Bool by {}`, `:1:22: error: unsolved goal
+  goal: Bool`],
+        [`theorem t : Bool by { sorry }`, `unknown tactic sorry`],
+        [`theorem t : Bool by { exact true; assumption }`, `no goals left`],
+        [`theorem t : Bool by { exact true exact false }`, `semicolon or newline between tactics`],
+        [`theorem t : Bool by { exact }`, `expected a cubical expression`],
+        [`theorem t : Bool { let x = by { exact true }; x }`, `by block needs an expected type`],
+        [`theorem t : Bool by { intro x; exact x }`, `intro needs a function or path`],
+        [`theorem t : Bool by { exact Bool }`, `cubical type mismatch`],
+        [`theorem t : Type by { exact Type }`, `Type1 != Type`],
+        [`theorem t : Bool by { assumption }`, `no matching assumption`],
+        [`theorem t(A:Type,x:A) -> Bool -> A by { intro x; assumption }`, `no matching assumption`],
+        [`theorem t(A:Type,x:A) -> A by { exact other } theorem other(A:Type)->A by { assumption }`, `no matching assumption`],
+        [`theorem t : Bool by { let x:Bool = by { assumption }; exact x }`, `no matching assumption`],
+        [`theorem t : Bool by { apply t }`, `recursive cubical declaration`],
+        [`fn f() -> bool {true} theorem t : Bool by { exact f() }`, `runtime name is unavailable`],
+        [`theorem t : Bool by { exact syscall(true) }`, `runtime name is unavailable`],
+        [`theorem t : Bool by { apply Type }`, `apply result mismatch`],
+        [`theorem t(A:Type,f:A->Bool)->A by {apply f}`, `apply result mismatch (Bool != A)`],
+        [`theorem t(f: (x:Bool) -> Path(Bool,x,x)) -> Path(Bool,true,true) by {apply f; exact false}`, `apply result mismatch`],
+        [`def discard[A:Type](x:A)->Bool {true} theorem t:Bool by {apply discard; exact true}`, `cannot infer from goal`],
+        [`def ident[A:Type](x:A)->A{x} theorem t:Type by {apply ident; exact Type}`, `cannot infer from goal`],
+        [`theorem t:Bool by {split}`, `expected a Sigma goal`],
+        [`theorem t:Sigma(x:Bool,Path(Bool,x,true)) by {exists false}`, `goal: Path(Bool, false, true)`],
+        [`theorem t:Sigma(x:Bool,Path(Bool,x,true)) by {split; exact false; refl}`, `false != true`],
+        [`theorem t:Sigma(x:Bool,Bool) by {split {let x = true; exact x} {exact x}}`, `unknown cubical name x`],
+        [`theorem t:Sigma(x:Bool,Bool) by {split {exact false; exact true}}`, `no goals left`],
+        [`theorem t(x:Bool)->Path(Bool,x,true) by {cases x;refl}`, `false != true`],
+        [`theorem t(x:Bool)->Bool by {cases x {true => {exact true}}}`, `non-exhaustive cubical match`],
+        [`theorem t(x:Bool)->Bool by {cases x {true => {exact true},true => {exact false}}}`, `duplicate pattern`],
+        [`theorem t:Bool by {cases true {true => {exact true},false => {}}}`, `unsolved goal`],
+        [`theorem t(x:Bool,p:Path(Bool,x,x))->Path(Bool,!(!x),x) by {cases x;refl}`, `abstract dependent`],
+        [`hit N {zero:N} theorem t(n:N)->N by {cases n;assumption}`, `explicit branches`],
+        [`hit D {a:D, b:D, p:Path(D,a,b)} def t(x:D)->Bool by {cases x {a=>{exact true},b=>{exact false},p(i)=>{exact true}}}`, `constructor boundary mismatch at i1`],
+        [`theorem t : Bool by { decide }`, `decide needs an equation`],
+        [`opaque b:Bool {true} theorem t:Path(Bool,b,true) by {decide}`, `goal: Path(Bool, b, true)`],
+        [`theorem t:Path(Bool,true,false) by {intro i; exact true}`, `path boundary mismatch at i1`],
+        [`theorem t:Path(Bool,true,true) by {intro i; assumption}`, `no matching assumption`],
+        [`theorem t:Path(Bool,true,true) by {intro i; exact i}`, `a dimension is not an ordinary value`],
+        [`theorem t : Bool by {symm;exact true}`, `expected a path goal`],
+        [`theorem t:Path(Bool,true,false) by {symm;refl}`, `false != true`],
+        [`theorem t:Path(Bool,true,true) by {trans Bool; refl; refl}`, `cubical type mismatch`],
+        [`theorem t:Path(Bool,true,false) by {trans true;refl;refl}`, `true != false`],
+        [`theorem t:Path(Bool,true,true) by {funext x;refl}`, `funext needs a path of functions`],
+        [`theorem t:Path(Bool -> Bool,fn b=>b,fn b=>!b) by {funext x;decide}`, `x : Bool = true`],
+        [`theorem t(A:Type,B:Type,p:Path(Type,A,B),x:A,y:B)->PathP(p,x,y) by {trans x}`, `trans needs at i0 or at i1 for a varying family`],
+        [`theorem t:Bool by {rw true;exact true}`, `rw needs a path`],
+        [`theorem t(A:Type,x:A,y:A,p:Path(A,x,y))->(b:Bool)->Path(A,if b {x} else {y},y) by {rw p}`, `goal: (b: Bool) -> Path(A, match b { ... }, y)`],
+        [`theorem t(x:Bool,y:Bool,p:Path(Bool,x,y))->Path(Bool,true,false) by {rw p;refl}`, `no occurrence`],
+        [`theorem t(x:Bool,y:Bool,p:Path(Bool,x,y))->Path(Bool,true,false) by {rw p via z => Path(Bool,true,true);refl}`, `rewrite family does not match`],
+        [`theorem t(A:Type,F:A->Type,x:A,y:A,p:Path(A,x,y),v:F(x),w:F(x))->Path(F(x),v,w) by {rw p;refl}`, `refl endpoints differ (v != w)`],
+        [deep, "tactic block too deep"],
+    ]
+    expect_equal(invalid.len, 51)
+    for item in invalid { check(ctx, item[0], item[1]) }
+
+    let rewrites = `
+theorem forward(x: Bool, y: Bool, p: Path(Bool, x, y))
+    -> Path(Bool, op(x, x), op(y, y)) by { rw p; refl }
+theorem backward(x: Bool, y: Bool, p: Path(Bool, x, y))
+    -> Path(Bool, op(x, x), op(y, y)) by { rw <- p; refl }
+theorem left(x: Bool, y: Bool, p: Path(Bool, x, y))
+    -> (z: Bool) -> Path(Bool, op(x, z), op(y, z)) by { rw p; decide }
+theorem right(x: Bool, y: Bool, p: Path(Bool, x, y))
+    -> (z: Bool) -> Path(Bool, op(z, x), op(z, y)) by { rw p; decide }
+`
+    for i in 0..16 {
+        let a = (i & 8) != 0
+        let b = (i & 4) != 0
+        let c = (i & 2) != 0
+        let d = (i & 1) != 0
+        let prefix = format(m, f"def op(x:Bool,y:Bool)->Bool {{ if x {{ if y {{ {d} }} else {{ {c} }} }} else {{ if y {{ {b} }} else {{ {a} }} }} }}\n")
+        check(ctx, format(m, f"{prefix}{rewrites}"), "")
+        for associative in [false, true] { finite(ctx, [a, b, c, d], prefix, associative) }
+    }
+    let explicit = executable(ctx, "{ if b {false} else {true} }")
+    let tactics = executable(ctx, "by { cases b {true => {exact false}, false => {exact true}} }")
+    expect(explicit == tactics)
+    core(ctx, "tests/tactics.jhp", ["toggle", "twice"], ["move", "flip", "transport", "cancel"]);
+}
