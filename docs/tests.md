@@ -1,6 +1,7 @@
 # Checking the proofs
 
-Run these commands from the libmath checkout with [jihoop](https://jihoop-lang.github.io/jihoop/#install).
+Run these commands from the libmath checkout with
+[Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install).
 The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).
@@ -72,8 +73,7 @@ run `jihoop test imports/second imports/hodgetransgression`.
 
 ## Generated proofs and cross-compilation
 
-Build and test with a Jihoop compiler that supports `project.jhp`. Tests
-use the compiler that ran `jihoop test`. `jihoop ci` runs the root build,
+Tests use the compiler that ran `jihoop test`. `jihoop ci` runs the root build,
 the default tests, the proof generators and `targets/cross`.
 
 `jihoop test programs/switches library/switch_goal library/switch_once`

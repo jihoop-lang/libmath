@@ -56,7 +56,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 설치 안내](https://jihoop-lang.github.io/jihoop/#install)를 따라 컴파일러를 설치하세요.
+[Jihoop 0.20.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh
@@ -66,8 +66,8 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-최신 `main` 브랜치에서 빌드한 Jihoop에서는 위의 `jihoop add` 명령을
-`jihoop add libmath`로 줄여도 같은 Git URL과 `main` 브랜치를 사용합니다.
+위의 `jihoop add` 명령을 `jihoop add libmath`로 줄여도 같은 Git URL과
+`main` 브랜치를 사용합니다.
 
 첫 프로그램을 `project.jhp` 옆에 `switches.jhp`로 저장한 뒤
 `jihoop run --offline switches.jhp`를 실행하세요. libmath 0.2.1을 사용하려면

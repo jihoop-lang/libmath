@@ -57,7 +57,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-[Install Jihoop](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install).
 Skip the first two commands if you already have a project.
 
 ```sh
@@ -67,8 +67,7 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-With a current Jihoop build from `main`, the shorter `jihoop add libmath`
-selects the same Git URL and branch as the explicit `jihoop add` above.
+The shorter `jihoop add libmath` selects the same Git URL and branch.
 
 Save the first program as `switches.jhp` next to `project.jhp` and run
 `jihoop run --offline switches.jhp`. To pin libmath 0.2.1, replace

@@ -6,8 +6,9 @@
 
 ## Build and test
 
-Run from the repository root on Linux with Jihoop, Git, gzip and a recent
-Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
+Run from the repository root on Linux with
+[Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
 
 ```sh

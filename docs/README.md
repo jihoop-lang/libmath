@@ -2,7 +2,8 @@
 
 Start with the [mathematics library](math.md) to check your first proof
 and find modules under `@libmath/`. Edit the examples online or
-[install jihoop](https://jihoop-lang.github.io/jihoop/#install) to check them locally.
+install [Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install)
+to check them locally.
 From this repository, run `export JIHOOP_DOCS="$PWD/docs"` to browse the manual
 with `jihoop doc math` and search it with `jihoop search Yoneda`.
 

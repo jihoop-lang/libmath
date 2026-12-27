@@ -1,7 +1,7 @@
 # 증명과 테스트
 
-libmath를 내려받은 디렉터리에서 [jihoop](https://jihoop-lang.github.io/jihoop/#install)과
-함께 예제를 실행해 보세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는
+[Jihoop 0.20.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치한 뒤
+libmath를 내려받은 디렉터리에서 예제를 실행하세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는
 프로젝트 파일이 있습니다. 새 파일에서 `@libmath/`를 쓰려면 `examples/`에 저장하거나
 [별도 프로젝트에 패키지를 추가](math.md)하세요.
 
@@ -68,8 +68,7 @@ jihoop test
 
 ## 생성한 증명과 교차 컴파일
 
-`project.jhp`를 지원하는 Jihoop 컴파일러를 사용하세요. 검사할 때는
-`jihoop test`를 실행한 컴파일러를 그대로 사용합니다. `jihoop ci`는 루트
+검사할 때는 `jihoop test`를 실행한 컴파일러를 그대로 사용합니다. `jihoop ci`는 루트
 빌드, 기본 검사, 증명 생성기와 `targets/cross`를 차례로 실행합니다.
 
 `jihoop test programs/switches library/switch_goal library/switch_once`는

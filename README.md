@@ -26,16 +26,15 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-[Install jihoop](https://jihoop-lang.github.io/jihoop/#install). From a
-project containing `project.jhp`, run the following commands.
+Install [Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+From a project containing `project.jhp`, run the following commands.
 
 ```sh
 jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-With a current Jihoop build from `main`, the shorter `jihoop add libmath`
-selects the same Git URL and branch as the explicit `jihoop add` above.
+The shorter `jihoop add libmath` selects the same Git URL and branch.
 
 For the 0.2.1 source release, replace `branch main` with `tag v0.2.1`.
 Commit `project.jhp` and `jihoop.lock` with your project. Existing
@@ -73,8 +72,7 @@ JIHOOP_DOCS=docs jihoop doc math
 JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
-Use a Jihoop compiler with native `project.jhp` support. `jihoop build`
-checks the root module. `jihoop ci` also runs the default tests,
+`jihoop build` checks the root module. `jihoop ci` also runs the default tests,
 the proof generators and the checks for all five targets.
 See [build.jhp](build.jhp), [ci.jhp](ci.jhp) and the [test guide](docs/tests.md).
 
