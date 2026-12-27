@@ -69,10 +69,14 @@ run `jbuild test imports/second imports/hodgetransgression`.
 ## Generated proofs and cross-compilation
 
 Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the
-absolute path of the native Jihoop 0.18.1 compiler to override the playground's
+absolute path of the native Jihoop 0.19.0 compiler to override the playground's
 Linux toolchain. If the compiler is on `PATH`, use
 `export JIHOOP="$(command -v jihoop)"` on Linux or macOS and
 `$env:JIHOOP = (Get-Command jihoop.exe).Source` in Windows PowerShell.
+
+`jbuild test programs/switches library/switch-goal library/switch-once`
+runs the [light switch lesson](math.md#first-proof), checks the hint for
+`by ?` and asks for a counterexample to the one-flip claim.
 
 `jbuild test programs/winding programs/cubical rejected/algebra` runs native
 examples and checks a rejected proof. The executable checks cover ELF on
@@ -147,16 +151,20 @@ parameter transport and nested recursion.
 
 ## Replay the cubical proof files
 
-Build the compiler and `jproof` from the same Jihoop 0.18.1 checkout.
-From the libmath root, run the two optional groups with the matching tools.
+Build the compiler and `jproof` from the same Jihoop 0.19.0 checkout.
+From the libmath root, start with the two light switch proofs.
 
 ```sh
 jbuild -C ../jihoop build
 jbuild -C ../jihoop build jproof
 export JIHOOP="$PWD/../jihoop/out/jihoop"
 export PATH="$PWD/../jihoop/out:$PATH"
-jbuild test replay replay-errors
+jbuild test replay/switches
 ```
+
+`jproof` checks two theorems against their exported goals. The first
+uses `decide`. The second uses associativity and two other laws of XOR.
+Run `jbuild test replay replay-errors` for both optional groups.
 
 The [replay tests](../tests/replay.jtest) check natural number induction,
 lists, vectors, path laws, truncation, the circle, the torus and the sphere.

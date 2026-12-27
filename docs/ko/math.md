@@ -1,30 +1,77 @@
 # 수학 라이브러리
 
-libmath는 jihoop으로 작성한 수학 구조와 증명의 모음입니다.
-[jihoop을 설치](https://jihoop-lang.github.io/jihoop/#install)한 뒤 다음 명령으로
-프로젝트에 추가하세요. 기존 프로젝트라면 처음 두 줄은 생략합니다.
+libmath는 Jihoop으로 작성한 수학 구조와 증명의 모음입니다.
+브라우저에서 바로 실행하거나 [내 컴퓨터에 설치](#내-컴퓨터에서-실행하기)해 보세요.
+
+## 첫 증명
+
+전등 스위치를 두 번 누르면 어떻게 될까요? **실행**을 눌러 처음 상태와
+스위치를 누를 때마다 전등이 어떻게 바뀌는지 확인하세요.
+
+```jihoop run
+import "@libmath/algebra/f2.jhp" { xor2 }
+
+def toggle(light: Bool) = xor2(light, true)
+theorem twice(light: Bool) ->
+    toggle(toggle(light)) == light by decide
+
+let start = false
+let once = toggle(start)
+println(start, once, toggle(once))
+```
+
+`false true false`가 출력됩니다. [`xor2`](../../algebra/f2.jhp)는 두 비트를 더한 뒤
+2로 나눈 나머지를 구합니다. `true`를 더하면 전등이 켜지거나 꺼집니다.
+`start`를 `true`로 바꾸면 어떤 값 세 개가 나올지 예상한 다음 다시 실행해 보세요.
+
+`twice`는 처음에 전등이 **켜져 있을 때와 꺼져 있을 때**를 모두 다룹니다.
+정리의 결론에 쓴 `==`는 `Path(Bool, toggle(toggle(light)), light)`의 증명을
+요구합니다. `decide` 전술이 가능한 입력을 하나씩 검사합니다.
+
+1. `by decide`를 `by ?`로 바꿔 보세요. Jihoop이 아직 증명할 목표를 보여 주고
+   `by decide`를 제안합니다. 제안대로 고치면 증명이 완성됩니다.
+2. 정리 안의 `toggle(toggle(light))`를 `toggle(light)`로 바꿔 보세요.
+   Jihoop이 프로그램을 실행하기 전에 반례를 찾습니다.
+   `light : Bool = true`일 때 한 번만 누르면 전등이 꺼집니다.
+
+## 두 번 누르면 원래대로 돌아오는 이유
+
+처음 상태 `x`에 같은 비트 `y`를 두 번 더하면 어떻게 될까요?
+`y`가 `false`이면 두 번 모두 `x`가 그대로입니다. `true`이면 첫 증명에서
+본 스위치와 같습니다. 두 경우를 한 번에 증명해 봅시다.
+
+```jihoop check
+import "@libmath/algebra/f2.jhp" { xor2, xorAssoc, xorSelf, xorZero }
+
+theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
+    rw xorAssoc(x, y, y)
+    rw xorSelf(y)
+    exact xorZero(x)
+}
+```
+
+`rw`는 라이브러리의 정리를 이용해 등식의 일부를 바꿉니다.
+`xorAssoc`로 두 `y`를 한데 묶고 `xorSelf`로 그 합을 `false`로 바꿉니다.
+남은 목표 `xor2(x, false) == x`는 `xorZero(x)`가 증명하는 등식과 정확히 같습니다.
+
+## 내 컴퓨터에서 실행하기
+
+[Jihoop 0.19.0을 설치](https://jihoop-lang.github.io/jihoop/#install)하세요.
+기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh
-jihoop init parity
-cd parity
+jihoop init switches
+cd switches
 jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-0.2.0 소스 릴리스를 사용하려면 위 명령에서 `branch main`을 `tag v0.2.0`으로 바꾸세요.
-`jihoop.jihoop`과 `jihoop.lock`을 함께 커밋하면 같은 버전으로 검사할 수 있습니다.
-가져온 뒤에는 `jihoop check --offline odd.jhp`로 오프라인 검사가 가능합니다.
-브라우저에서는 라이브러리가 이미 준비되어 있습니다.
+첫 프로그램을 `jihoop.jihoop` 옆에 `switches.jhp`로 저장한 뒤
+`jihoop run --offline switches.jhp`를 실행하세요. libmath 0.2.1을 사용하려면
+위 명령에서 `branch main`을 `tag v0.2.1`로 바꾸세요. `jihoop.jihoop`과
+`jihoop.lock`은 함께 커밋합니다.
 
-0.2.0에서는 [구면의 차수](algebra.md)로 π₂(S²) ≅ ℤ를 계산하고
-[연결된 원 덮개 사이의 사상](covermaps.md)을 분류합니다.
-[점별 왼쪽 Kan 연장](kan.md)과 [Rezk 완비화](rezk.md) 장에서는 보편 성질을 다룹니다.
-이원수의 ε 계수가 [여접 복합체](cotangent.md)에서
-[유도 호지 스펙트럼 열](hodge.md)의 셋째 페이지까지 어떻게 남는지도
-살펴보세요. Jihoop 0.18.1과 같은 버전의 `jproof`로
-[주요 정리를 다시 검사](tests.md#큐비컬-증명-파일-다시-검사하기)할 수 있습니다.
-
-## 첫 증명
+## 마이너스 1은 홀수일까?
 
 이 증명을 `odd.jhp`로 저장하고 `jihoop check odd.jhp`를 실행해 보세요. 첫 줄은
 홀짝성을 판정하는 연산을, 다음 두 줄은 정수와 자연수의 생성자를 가져옵니다.
@@ -39,7 +86,6 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## 보조정리 두 개로 1 더하기
 
-플레이그라운드는 Jihoop 0.18.1을 사용합니다.
 [자연수 모듈](../../data/nat.jhp)의 보조정리 두 개를
 [`simp` 전술](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/#등식-증명)에
 넘겨 보세요. `plusSucRight`가 `suc`를 덧셈 바깥으로 옮기고,
@@ -55,9 +101,23 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 
 `only` 뒤의 목록에서 `plusZeroRight`를 지우고 다시 검사해 남은 목표를 확인하세요.
 
+## 0.2.1에서 달라진 점
+
+새 스위치 예제는 Jihoop 0.19.0으로 함수를 실행하고 같은 코드의 성질을 증명합니다.
+[검사 안내](tests.md#큐비컬-증명-파일-다시-검사하기)에서는 같은 버전의 `jproof`로
+모든 입력을 살핀 증명과 등식을 바꿔 가며 만든 증명을 각각 다시 검사합니다.
+기존 모듈 경로와 증명은 그대로 사용할 수 있습니다.
+
+0.2.0에서는 [구면의 차수](algebra.md)로 π₂(S²) ≅ ℤ를 계산하고
+[연결된 원 덮개 사이의 사상](covermaps.md)을 분류합니다.
+[점별 왼쪽 Kan 연장](kan.md)과 [Rezk 완비화](rezk.md) 장에서는 보편 성질을 다룹니다.
+이원수의 ε 계수가 [여접 복합체](cotangent.md)에서
+[유도 호지 스펙트럼 열](hodge.md)의 셋째 페이지까지 어떻게 남는지도
+살펴보세요.
+
 ## 모듈 찾기
 
-첫 증명은 [불 값의 부정](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/)부터 시작하세요. 군에 익숙하면
+[불 값의 부정](https://jihoop-lang.github.io/jihoop/docs/ko/tactics/)으로 증명을 더 연습해 보세요. 군에 익숙하면
 [감김수](hit.md#감김수)에서 [기본군](algebra.md)으로 이어 가세요. 기하학이
 궁금하다면 [멱영원이 있는 점](geometry.md#0이-아닌-멱영원이-있는-점)과 그
 [유도 자기교차](derived.md#유도-자기교차)를 비교해 보세요.

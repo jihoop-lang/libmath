@@ -65,10 +65,14 @@ jbuild test
 
 ## 생성한 증명과 교차 컴파일
 
-jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.18.1
+jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.19.0
 컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
 컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
 Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
+
+`jbuild test programs/switches library/switch-goal library/switch-once`는
+[전등 스위치 예제](math.md#첫-증명)를 실행하고 `by ?`의 힌트를 확인합니다.
+한 번만 눌러도 원래 상태로 돌아온다는 주장에 대한 반례도 확인합니다.
 
 `jbuild test programs/winding programs/cubical rejected/algebra`는
 네이티브 예제를 실행하고 잘못된 증명이 거부되는지 확인합니다. 리눅스 x86-64와
@@ -139,16 +143,20 @@ Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=b
 
 ## 큐비컬 증명 파일 다시 검사하기
 
-Jihoop 0.18.1의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
-libmath 루트에서 다음 두 선택 검사 그룹을 실행하세요.
+Jihoop 0.19.0의 같은 소스에서 컴파일러와 `jproof`를 빌드합니다.
+libmath 루트에서 먼저 스위치 증명 두 개를 다시 검사하세요.
 
 ```sh
 jbuild -C ../jihoop build
 jbuild -C ../jihoop build jproof
 export JIHOOP="$PWD/../jihoop/out/jihoop"
 export PATH="$PWD/../jihoop/out:$PATH"
-jbuild test replay replay-errors
+jbuild test replay/switches
 ```
+
+`jproof`가 두 정리의 증명을 내보낸 목표와 대조합니다. 첫 증명은 `decide`를,
+둘째 증명은 결합 법칙을 비롯한 XOR의 세 가지 법칙을 사용합니다.
+선택 검사 두 그룹을 모두 실행하려면 `jbuild test replay replay-errors`를 쓰세요.
 
 [재검사 예제](../../tests/replay.jtest)는 자연수 귀납법, 리스트, 벡터, 경로 법칙,
 절단, 원, 토러스, 구면을 다룹니다.

@@ -1,31 +1,78 @@
 # Mathematics library
 
-libmath is a package of mathematical structures and proofs written in
-jihoop. [Install jihoop](https://jihoop-lang.github.io/jihoop/#install),
-then add libmath to a project. Skip the first two lines for an existing project.
+libmath is a collection of mathematical structures and proofs written in
+Jihoop. Try the examples in your browser or [set up a local project](#run-locally).
+
+## First proof
+
+What happens when you flip a light switch twice? Press **Run** to see
+the starting state and the result of each flip.
+
+```jihoop run
+import "@libmath/algebra/f2.jhp" { xor2 }
+
+def toggle(light: Bool) = xor2(light, true)
+theorem twice(light: Bool) ->
+    toggle(toggle(light)) == light by decide
+
+let start = false
+let once = toggle(start)
+println(start, once, toggle(once))
+```
+
+The output is `false true false`. [`xor2`](../algebra/f2.jhp) adds two bits
+modulo two. Adding `true` flips the light. Change `start` to `true` and
+predict the three values before you run it again.
+
+The theorem `twice` covers **both** starting states. The `==` in its
+conclusion asks for a proof of `Path(Bool, toggle(toggle(light)), light)`.
+The tactic `decide` checks each possible input.
+
+1. Replace `by decide` with `by ?`. Jihoop shows the unfinished goal and
+   suggests `by decide`. Restore it to finish the proof.
+2. Change `toggle(toggle(light))` to `toggle(light)` in the theorem.
+   Jihoop finds a counterexample before running the program. When
+   `light : Bool = true`, one flip leaves the light off.
+
+## Why two flips cancel
+
+What if we add the same bit `y` twice to a starting bit `x`?
+When `y` is `false`, neither step changes `x`. When `y` is `true`,
+we get the switch from the first proof. Here is one argument for both.
+
+```jihoop check
+import "@libmath/algebra/f2.jhp" { xor2, xorAssoc, xorSelf, xorZero }
+
+theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
+    rw xorAssoc(x, y, y)
+    rw xorSelf(y)
+    exact xorZero(x)
+}
+```
+
+Each `rw` rewrites part of the equation with a library theorem.
+`xorAssoc` groups the two copies of `y` together. `xorSelf` replaces their
+sum with `false`. The goal is now `xor2(x, false) == x`, exactly the
+statement of `xorZero(x)`.
+
+## Run locally
+
+[Install Jihoop 0.19.0](https://jihoop-lang.github.io/jihoop/#install).
+Skip the first two commands if you already have a project.
 
 ```sh
-jihoop init parity
-cd parity
+jihoop init switches
+cd switches
 jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-To use the 0.2.0 source release, replace `branch main` with `tag v0.2.0`.
-Commit both `jihoop.jihoop` and `jihoop.lock` to pin the revision.
-Once fetched, `jihoop check --offline odd.jhp` needs no network.
-The browser examples already have access to the library.
+Save the first program as `switches.jhp` next to `jihoop.jihoop` and run
+`jihoop run --offline switches.jhp`. To pin libmath 0.2.1, replace
+`branch main` with `tag v0.2.1` above. Commit `jihoop.jihoop` and
+`jihoop.lock` together.
 
-In 0.2.0, follow the [degree of a sphere](algebra.md) to compute
-π₂(S²) ≅ ℤ or classify [maps of connected circle covers](covermaps.md).
-The [Kan extension](kan.md) and [Rezk completion](rezk.md) chapters
-develop universal properties. For a calculation with dual numbers,
-follow the coefficient of ε from the [cotangent complex](cotangent.md)
-through the first three [derived Hodge pages](hodge.md).
-Jihoop 0.18.1 and its matching `jproof` can
-[recheck selected theorems](tests.md#replay-the-cubical-proof-files).
-
-## First proof
+## Is minus one odd?
 
 Save this proof as `odd.jhp` and run `jihoop check odd.jhp`. The first
 import supplies parity. The next two bring the integer and natural
@@ -41,7 +88,7 @@ theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
 
 ## Add one with two lemmas
 
-The playground uses Jihoop 0.18.1. Try its
+Try the
 [`simp` tactic](https://jihoop-lang.github.io/jihoop/docs/tactics/#equations)
 with two lemmas from [the natural numbers module](../data/nat.jhp).
 `plusSucRight` moves the successor outside the sum. Then `plusZeroRight`
@@ -58,9 +105,23 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 Remove `plusZeroRight` from the list after `only` and check again to see
 the remaining goal.
 
+## What's new in 0.2.1
+
+The switch example uses Jihoop 0.19.0 to run a function and prove a law
+about the same code. The [test guide](tests.md#replay-the-cubical-proof-files)
+shows how to replay both the finite proof and the proof by rewriting
+with the matching `jproof`. Existing imports and proofs still work.
+
+From 0.2.0, follow the [degree of a sphere](algebra.md) to compute
+π₂(S²) ≅ ℤ or classify [maps of connected circle covers](covermaps.md).
+The [Kan extension](kan.md) and [Rezk completion](rezk.md) chapters
+develop universal properties. For a calculation with dual numbers,
+follow the coefficient of ε from the [cotangent complex](cotangent.md)
+through the first three [derived Hodge pages](hodge.md).
+
 ## Find a module
 
-For a first proof, start with [Boolean negation](https://jihoop-lang.github.io/jihoop/docs/tactics/). If you
+For more practice, try [Boolean negation](https://jihoop-lang.github.io/jihoop/docs/tactics/). If you
 already know groups, follow [winding numbers](hit.md#winding-numbers) into
 [fundamental groups](algebra.md). For geometry, compare the
 [point with a nilpotent](geometry.md#a-point-with-a-nonzero-nilpotent)

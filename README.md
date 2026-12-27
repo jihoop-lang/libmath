@@ -1,4 +1,4 @@
-# libmath 0.2.0
+# libmath 0.2.1
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -11,11 +11,16 @@ algebra, topology, categories, algebraic geometry and derived geometry.
 [한국어 문서](https://jihoop-lang.github.io/libmath/docs/ko/) ·
 [API](https://jihoop-lang.github.io/libmath/docs/api/)
 
-Version 0.2.0 computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
+In 0.2.1, [flip a light switch twice](https://jihoop-lang.github.io/libmath/?example=switches#playground)
+and prove that the light returns to its starting state. Run the code in
+your browser or use Jihoop 0.19.0 locally. The [lesson](docs/math.md)
+explains both proofs and shows how to ask for a hint.
+
+The library computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
 [maps of connected circle covers](docs/covermaps.md) and constructs
 [pointwise left Kan extensions](docs/kan.md). Explore the
 [cotangent complex](docs/cotangent.md) and the first three
-[derived Hodge pages](docs/hodge.md). With Jihoop 0.18.1 you can
+[derived Hodge pages](docs/hodge.md). You can
 [recheck selected proofs](docs/tests.md#replay-the-cubical-proof-files)
 using the standalone `jproof` executable.
 
@@ -29,21 +34,26 @@ jihoop add libmath git https://github.com/jihoop-lang/libmath.git branch main
 jihoop fetch
 ```
 
-For the 0.2.0 source release, replace `branch main` with `tag v0.2.0`.
+For the 0.2.1 source release, replace `branch main` with `tag v0.2.1`.
 Commit `jihoop.jihoop` and `jihoop.lock` with your project. Existing
 `@libmath/` and `import libmath` paths keep working. Save the following as
-`odd.jhp` beside the project manifest.
+`switches.jhp` beside the project manifest.
 
 ```jihoop
-import "@libmath/algebra/parity.jhp" { oddInt }
-import "@libmath/data/integer.jhp" { Below }
-import "@libmath/data/nat.jhp" { zero }
+import "@libmath/algebra/f2.jhp" { xor2 }
 
-theorem minusOneIsOdd : Path(Bool, oddInt(Below(zero)), true) { refl }
+def toggle(light: Bool) = xor2(light, true)
+theorem twice(light: Bool) ->
+    toggle(toggle(light)) == light by decide
+
+let start = false
+let once = toggle(start)
+println(start, once, toggle(once))
 ```
 
-Run `jihoop check --offline odd.jhp`. Change `true` to `false` and check
-again to see which endpoints differ. If you track `main`, use
+Run `jihoop run --offline switches.jhp` to see `false true false`. Change
+`start` to `true` and try again. The theorem checks both starting states.
+Replace `by decide` with `by ?` to see the goal. If you track `main`, use
 `jihoop update libmath` to advance the pinned dependency.
 
 ## Explore this checkout
@@ -52,6 +62,7 @@ The package root is [mod.jhp](mod.jhp). The example and test projects
 use `dep libmath path ".."` so they see local changes immediately.
 
 ```sh
+jihoop run examples/switches.jhp
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
 jihoop run examples/yoneda.jhp
@@ -61,9 +72,9 @@ JIHOOP_DOCS=docs/ko jihoop search 요네다
 
 [jbuild 0.2.0](https://github.com/jihoop-lang/jbuild) checks the root module
 with `jbuild build`. The default Linux toolchain uses the bundled seed from
-[Jihoop 0.18.1](site/builder/jihoop.lock), the same revision used by the
+[Jihoop 0.19.0](site/builder/jihoop.lock), the same revision used by the
 proof playground. On macOS with Apple Silicon or Windows x64, set `JIHOOP`
-to the absolute path of the native Jihoop 0.18.1 compiler.
+to the absolute path of the native Jihoop 0.19.0 compiler.
 Run `jbuild test targets/cross` to check all five targets.
 [The test guide](docs/tests.md) explains the suites.
 
@@ -74,6 +85,7 @@ Run `jbuild test programs/winding` for just that case or `jbuild test programs` 
 | Command | Coverage | Additional tools |
 | --- | --- | --- |
 | `jbuild test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Jihoop Script |
+| `jbuild test replay/switches` | Check both light switch proofs against their exported goals | Matching `jproof` on `PATH` |
 | `jbuild test targets/cross` | Compile a winding-number client and inspect the output for all five targets | Current Jihoop and Jihoop Script |
 | `jbuild test cross` | Run Linux and WASI clients and compiler hosts on Linux | Jihoop Script, Node, QEMU |
 | `jbuild test script` | Proof generators and independent finite calculations | [Jihoop Script](https://github.com/jihoop-lang/jihoop-script) |
