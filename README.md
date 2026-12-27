@@ -70,7 +70,7 @@ JIHOOP_DOCS=docs jihoop doc math
 JIHOOP_DOCS=docs/ko jihoop search 요네다
 ```
 
-[jbuild 0.2.0](https://github.com/jihoop-lang/jbuild) checks the root module
+[jbuild 0.3.0](https://github.com/jihoop-lang/jbuild) checks the root module
 with `jbuild build`. The default Linux toolchain uses the bundled seed from
 [Jihoop 0.19.0](site/builder/jihoop.lock), the same revision used by the
 proof playground. On macOS with Apple Silicon or Windows x64, set `JIHOOP`

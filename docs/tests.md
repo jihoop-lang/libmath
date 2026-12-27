@@ -68,7 +68,7 @@ run `jbuild test imports/second imports/hodgetransgression`.
 
 ## Generated proofs and cross-compilation
 
-Use jbuild 0.2.0 and a current build of Jihoop Script. Set `JIHOOP` to the
+Use jbuild 0.3.0 and Jihoop Script 0.5.0. Set `JIHOOP` to the
 absolute path of the native Jihoop 0.19.0 compiler to override the playground's
 Linux toolchain. If the compiler is on `PATH`, use
 `export JIHOOP="$(command -v jihoop)"` on Linux or macOS and

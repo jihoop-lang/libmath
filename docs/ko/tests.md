@@ -65,7 +65,7 @@ jbuild test
 
 ## 생성한 증명과 교차 컴파일
 
-jbuild 0.2.0과 최신 Jihoop Script를 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.19.0
+jbuild 0.3.0과 Jihoop Script 0.5.0을 준비하세요. `JIHOOP`에 네이티브 Jihoop 0.19.0
 컴파일러의 절대 경로를 지정하면 실습용 리눅스 도구 대신 이 컴파일러를 사용합니다.
 컴파일러가 `PATH`에 있으면 리눅스와 macOS에서는 `export JIHOOP="$(command -v jihoop)"`을,
 Windows PowerShell에서는 `$env:JIHOOP = (Get-Command jihoop.exe).Source`를 실행하세요.
