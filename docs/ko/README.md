@@ -1,7 +1,7 @@
 # libmath 문서
 
 [수학 라이브러리](math.md)에서 첫 증명을 검사하고 `@libmath/` 아래의 모듈을 찾아보세요.
-웹에서 예제를 편집하거나 [Jihoop 0.20.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치해서
+웹에서 예제를 편집하거나 [Jihoop 0.20.1 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치해서
 직접 검사할 수 있습니다. 저장소 최상위에서 `export JIHOOP_DOCS="$PWD/docs/ko"`를 실행하면
 `jihoop doc math`와 `jihoop search 요네다`로 이 문서를 읽고 검색할 수 있습니다.
 
