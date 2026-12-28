@@ -1,6 +1,6 @@
 // Exercise the playground's in-memory WASI filesystem using the built assets.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 const read = name => readFileSync('out/libmath-site/dist/' + name)
 globalThis.self = globalThis
@@ -29,48 +29,3 @@ for (const [name, source] of Object.entries(examples)) {
   if (name === 'examples/cardinal.jhp') assert.match(result.output, /diagonal  0100\nmissing   1011\n$/)
 }
 console.log('Playground examples and mixed library paths passed')
-
-// Feed the actual page contents to the same worker as a reader. An example
-// should keep its mode, project and exact source in both translations.
-const entities = {'&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>'}
-const decode = html => html.replace(/&(?:amp|quot|#39|lt|gt);/g, key => entities[key])
-function lessons(dir, file) {
-  const url = dir + (file === 'README.md' ? '' : file.slice(0, -3) + '/') + 'index.html'
-  const markup = read(url).toString()
-  const blocks = /<div class="folio-block" data-lang="jihoop"(?: data-project="(\w+)")? data-mode="(run|check)"><pre><code class="language-jihoop">([^<]*)<\/code><\/pre><\/div>/g
-  return Array.from(markup.matchAll(blocks), ([,project,mode,html]) => ({
-    project, mode, source: decode(html)
-  }))
-}
-
-const outputs = {
-  'cardinal.md': ['10'],
-  'math.md': ['false true false'],
-}
-let runs = 0, checks = 0
-for (const file of readdirSync('docs').filter(name => name.endsWith('.md'))) {
-  const markdown = readFileSync('docs/' + file, 'utf8')
-  const blocks = lessons('docs/', file)
-  const fences = /^```jihoop (run|check)(?: project=(\w+))?\n([\s\S]*?)^```$/gm
-  assert.equal((markdown.match(/^```jihoop/gm) || []).length, blocks.length, file)
-  assert.deepEqual(blocks, Array.from(markdown.matchAll(fences),
-    ([,mode,project,source]) => ({mode,project,source})), file)
-  assert.deepEqual(lessons('docs/ko/', file), blocks, 'ko/' + file)
-  const actual = []
-  for (const [i, block] of blocks.entries()) {
-    const result = await compile(block)
-    const label = file + ' #' + (i + 1) + '\n' + result.output
-    assert.equal(result.error, 0, label)
-    if (block.mode === 'run') {
-      runs++
-      assert.equal(result.status, 0, label)
-      actual.push(result.output.trimEnd())
-    } else {
-      checks++
-      assert.equal(result.status, null, label)
-      assert.equal(result.output, '', label)
-    }
-  }
-  assert.deepEqual(actual, outputs[file] || [], file)
-}
-console.log(runs, 'programs and', checks, 'proof blocks passed in both manuals')

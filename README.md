@@ -8,7 +8,7 @@ algebra, topology, categories, algebraic geometry and derived geometry.
 
 [Try a proof](https://jihoop-lang.github.io/libmath/docs/math/) ·
 [English manual](https://jihoop-lang.github.io/libmath/docs/) ·
-[한국어 문서](https://jihoop-lang.github.io/libmath/docs/ko/) ·
+[Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/) ·
 [API](https://jihoop-lang.github.io/libmath/docs/api/)
 
 In 0.2.1, [flip a light switch twice](https://jihoop-lang.github.io/libmath/?example=switches#playground)
@@ -69,7 +69,7 @@ jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
 jihoop run examples/yoneda.jhp
 JIHOOP_DOCS=docs jihoop doc math
-JIHOOP_DOCS=docs/ko jihoop search 요네다
+JIHOOP_DOCS=docs jihoop search Yoneda
 ```
 
 `jihoop build` checks the root module. `jihoop ci` also runs the default tests,
@@ -83,7 +83,7 @@ or `jihoop test --show programs/winding` to read a case. Run it with
 
 | Command | Coverage | Additional tools |
 | --- | --- | --- |
-| `jihoop test` | Modules one at a time and together, examples, diagnostics and bilingual proofs | Git for the local package fixture |
+| `jihoop test` | Modules one at a time and together, example programs, diagnostics and proofs | Git for the local package fixture |
 | `jihoop test replay/switches` | Check both light switch proofs against their exported goals | Matching `jproof` on `PATH` |
 | `jihoop test targets/cross` | Compile a winding-number client and inspect the output for all five targets | None |
 | `jihoop test cross` | Run Linux and WASI clients and compiler hosts on Linux | Node, QEMU, Git for fetching the toolchain |

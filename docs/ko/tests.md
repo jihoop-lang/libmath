@@ -21,7 +21,7 @@ jihoop test
 
 ## 모듈과 전체 검사
 
-`jihoop test`는 실행 결과, 실패해야 하는 증명, 두 언어의 예제를 검사합니다.
+`jihoop test`는 예제 프로그램을 실행하고 잘못된 증명이 거부되는지 확인합니다.
 [원 위의 루프](../../tests/checks/hit.jhp)의 감김수 126개와 [인덱스 운반](../../tests/checks/families.jhp)
 120개를 독립 계산과 대조합니다.
 

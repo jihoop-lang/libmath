@@ -23,9 +23,8 @@ jihoop test
 
 ## Modules and integration tests
 
-`jihoop test` runs the programs, rejects invalid proofs
-and checks the examples in both languages. Independent calculations
-cover [126 winding numbers](../tests/checks/hit.jhp) and
+`jihoop test` runs example programs and checks that invalid proofs fail.
+Independent calculations cover [126 winding numbers](../tests/checks/hit.jhp) and
 [120 indexed transports](../tests/checks/families.jhp).
 
 Each library module is checked on its own with the default
