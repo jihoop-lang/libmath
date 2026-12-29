@@ -81,8 +81,75 @@ async function languageLinks() {
   console.log('Shared languages, saved choices, example links and editor drafts passed')
 }
 
+async function editorDrafts() {
+  const page = await browser.newPage({viewport: {width: 320, height: 680}, reducedMotion: 'reduce'})
+  page.on('pageerror', e => errors.push(e.message))
+  const editor = page.locator('#editor:enabled')
+  const note = page.locator('#draft')
+  const switches = page.locator('#examples [data-file=switches]')
+  const groups = () => page.locator('#more-examples').selectOption('modules/groups')
+  const url = base + '?lang=en&example=switches#playground'
+  await page.goto(url)
+  const original = await editor.inputValue()
+  const draft = original.replace('let start = false', 'let start = true') + '\n// 내 풀이'
+  await editor.fill(draft)
+  assert.equal(page.url(), url)
+  assert.equal(await note.textContent(), 'Draft saved in this tab')
+  await page.locator('#language').click()
+  assert.equal(await note.textContent(), '이 탭에 저장됨')
+  assert.equal(await page.locator('#output').innerText(), '실행하면 결과가 표시됩니다.')
+  await page.reload()
+  assert.equal(await editor.inputValue(), draft)
+  assert.equal(await page.locator('#output').innerText(), '실행하면 결과가 표시됩니다.')
+  await editor.press('Control+Enter')
+  await page.locator('#output').filter({hasText: 'true false true'}).waitFor()
+  await groups()
+  const other = await editor.inputValue()
+  await editor.fill('')
+  await page.reload()
+  assert.equal(await editor.inputValue(), '')
+  await switches.click()
+  assert.equal(await editor.inputValue(), draft)
+  await page.locator('#restore').click()
+  await page.reload()
+  assert.equal(await editor.inputValue(), original)
+  assert.equal(await note.textContent(), '')
+  await groups()
+  assert.equal(await editor.inputValue(), '')
+  await editor.fill(other)
+  assert.equal(await note.textContent(), '')
+
+  // An older edit must not silently replace a newer one after a quota error.
+  await switches.click()
+  await editor.fill(draft)
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+  await editor.fill(draft + ' 2')
+  assert.match(await note.textContent(), /저장 안 됨/)
+  await groups()
+  await switches.click()
+  assert.equal(await editor.inputValue(), draft + ' 2')
+  await page.reload()
+  assert.equal(await editor.inputValue(), original)
+  await editor.fill(draft)
+  await page.route('**/examples.json', async route => {
+    const response = await route.fetch()
+    const files = await response.json()
+    files['examples/switches.jhp'] = original + '\n// new lesson'
+    await route.fulfill({response, json: files})
+  }, {times: 1})
+  await page.reload()
+  assert.equal(await editor.inputValue(), original + '\n// new lesson')
+  await page.reload()
+  assert.equal(await editor.inputValue(), original)
+  await page.close()
+  console.log('Per-example drafts, reset, version changes and storage limits passed')
+}
+
 try {
   await languageLinks()
+  await editorDrafts()
   const p = await browser.newPage({
     locale: 'en-US', colorScheme: 'light', viewport: {width: 1440, height: 960},
     permissions: ['clipboard-write', 'clipboard-read']

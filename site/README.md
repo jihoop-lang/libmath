@@ -11,7 +11,12 @@ or [Korean](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#play
 The link sets the language for that visit. Without a valid `lang`, the
 playground uses the reader's saved choice or the browser language.
 Choose a language or example and copy the updated address to share it.
-The address contains the example name. Your edits stay in the current tab.
+The address contains the example name. Edits stay in the current tab.
+The playground restores each draft after a reload while the published
+example is unchanged. It waits for **Run** before executing a draft.
+**Reset example** discards that example's edits. If storage is blocked,
+full or the edit exceeds 65,536 UTF-16 code units, the editor keeps the
+draft in memory and asks you to copy it before leaving.
 
 ## Build and test
 
