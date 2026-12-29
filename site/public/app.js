@@ -7,7 +7,7 @@ const examples = document.querySelectorAll('#examples button')
 const moreExamples = $('#more-examples')
 const drafts = new Map()
 const runner = FolioJihoop.runner('worker.js')
-const guides = [...document.querySelectorAll('a[href^="docs/"]')].map(link => [link, link.getAttribute('href')])
+const guides = [...document.querySelectorAll('a[href^="docs/"], a[data-ko-href]')].map(link => [link, link.getAttribute('href')])
 let sources, current, running, korean
 
 const t = (en, ko) => korean ? ko : en

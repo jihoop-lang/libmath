@@ -60,7 +60,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치하세요.
+[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh

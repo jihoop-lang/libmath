@@ -1,6 +1,6 @@
 # 증명과 테스트
 
-[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치한 뒤
+[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치한 뒤
 libmath를 내려받은 디렉터리에서 예제를 실행하세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는
 프로젝트 파일이 있습니다. 새 파일에서 `@libmath/`를 쓰려면 `examples/`에 저장하거나
 [별도 프로젝트에 패키지를 추가](math.md)하세요.
@@ -134,7 +134,7 @@ WASI 예제만 실행하려면 `jihoop test cross/clients -- wasm32`를 쓰세�
 검사합니다. [중첩 재귀 테스트](../../testing/rose.jhp)는 생성한 트리 120개를 두
 방식으로 접고 아커만 함수의 값 36개를 검사합니다.
 재귀 값을 첫 인자나 뒤쪽 인자로 받는 함수를 거부하는지도 확인합니다.
-Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?example=branch_lists#playground)
+Jihoop의 [가지 함수 목록](https://jihoop-lang.github.io/jihoop/?lang=ko&example=branch_lists#playground)
 예제는 재귀 타입이 결과에 나타나는 경우이며 이 형태를 지원하는 컴파일러가 필요합니다.
 [군과 체의 증명](../../tests/algebra.jhp) 및
 [중첩 재귀 증명](../../tests/rose.jhp)은 모든 컴파일러 호스트에서 실행됩니다.

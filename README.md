@@ -11,7 +11,7 @@ algebra, topology, categories, algebraic geometry and derived geometry.
 [Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/) ·
 [API](https://jihoop-lang.github.io/libmath/docs/api/)
 
-In 0.2.1, [flip a light switch twice](https://jihoop-lang.github.io/libmath/?example=switches#playground)
+In 0.2.1, [flip a light switch twice](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
 and prove that the light returns to its starting state. Run the code in
 your browser or check it locally with Jihoop. The [lesson](docs/math.md)
 explains both proofs and shows how to ask for a hint.
@@ -26,7 +26,7 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 From a project containing `project.jhp`, run the following commands.
 
 ```sh

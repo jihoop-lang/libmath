@@ -1,7 +1,7 @@
 # Checking the proofs
 
 Run these commands from the libmath checkout with
-[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).
@@ -141,7 +141,7 @@ division, residues, sums and witnesses of equality of classes.
 fold 120 generated trees in two ways and check 36 Ackermann values.
 The negative cases include functions that consume a recursive value
 in the first or a later argument. The Jihoop [list of branching
-functions](https://jihoop-lang.github.io/jihoop/?example=branch_lists#playground)
+functions](https://jihoop-lang.github.io/jihoop/?lang=en&example=branch_lists#playground)
 uses a positive result and requires a compiler that supports that form.
 The [group and field proofs](../tests/algebra.jhp)
 and [nested proofs](../tests/rose.jhp) run on all compiler hosts.

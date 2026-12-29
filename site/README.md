@@ -16,7 +16,7 @@ The address contains the example name. Your edits stay in the current tab.
 ## Build and test
 
 Run from the repository root on Linux with
-[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install),
 Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
 

@@ -61,7 +61,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 Skip the first two commands if you already have a project.
 
 ```sh
