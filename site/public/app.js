@@ -6,11 +6,13 @@ const run = $('#run')
 const examples = document.querySelectorAll('#examples button')
 const moreExamples = $('#more-examples')
 const drafts = new Map()
+const draftLimit = 65536
 const runner = FolioJihoop.runner('worker.js')
 const guides = [...document.querySelectorAll('a[href^="docs/"], a[data-ko-href]')].map(link => [link, link.getAttribute('href')])
-let sources, current, running, korean
+let sources, current, running, korean, awaitingRun
 
 const t = (en, ko) => korean ? ko : en
+const runHint = () => t('Run to see the new output.', '실행하면 결과가 표시됩니다.')
 
 // Opening a shared example selects its language for this visit only.
 function initialLanguage() {
@@ -23,7 +25,7 @@ function initialLanguage() {
   return navigator.language.startsWith('ko') ? 'ko' : 'en'
 }
 
-// Keep the user's draft in this page. Only the example name is shared.
+// Only the language and example name belong in the shared address.
 function updateAddress(example) {
   const url = new URL(location.href)
   url.searchParams.set('lang', document.documentElement.lang)
@@ -63,6 +65,8 @@ function translate(language) {
   editor.ariaLabel = t('jihoop source code', 'jihoop 소스 코드')
   $('#examples').ariaLabel = t('Examples', '예제')
   moreExamples.ariaLabel = t('More examples', '예제 더 보기')
+  draftNote()
+  if (awaitingRun) output.textContent = runHint()
   controls()
 }
 
@@ -116,12 +120,76 @@ function highlight() {
 }
 editor.onscroll = scrollSource
 
+// Each example has its own draft in this tab. Keep a memory copy for
+// browsers that disallow storage or run out of space during an edit.
+function draftKey() {
+  return 'libmath:example:' + location.pathname + ':' + current
+}
+
+function draftNote() {
+  const draft = drafts.get(current)
+  const note = $('#draft')
+  const text = !draft ? '' : draft.saved ? t('Draft saved in this tab', '이 탭에 저장됨')
+    : t('Unsaved · copy before leaving', '저장 안 됨 · 이동 전 코드를 복사하세요')
+  if (note.textContent !== text) note.textContent = text
+  note.classList.toggle('unsaved', draft?.saved === false)
+}
+
+function clearDraft() {
+  drafts.delete(current)
+  try { sessionStorage.removeItem(draftKey()) } catch {}
+}
+
+function saveDraft(source) {
+  const original = sources[current].trimEnd()
+  if (source === original) return clearDraft()
+  const draft = {source, saved: false}
+  if (source.length <= draftLimit) {
+    try {
+      sessionStorage.setItem(draftKey(), JSON.stringify({original, source}))
+      draft.saved = true
+    } catch {}
+  }
+  // Never restore a stale partial edit after a failed write.
+  if (!draft.saved) clearDraft()
+  drafts.set(current, draft)
+}
+
+function readDraft() {
+  const cached = drafts.get(current)
+  if (cached && !cached.saved) return cached.source
+  let text
+  try { text = sessionStorage.getItem(draftKey()) } catch {
+    if (cached) cached.saved = false
+    return cached?.source
+  }
+  drafts.delete(current)
+  if (text === null) return
+  try {
+    const {original, source} = JSON.parse(text)
+    if (original === sources[current].trimEnd() && source !== original &&
+        typeof source === 'string' && source.length <= draftLimit) {
+      drafts.set(current, {source, saved: true})
+      return source
+    }
+  } catch {}
+  clearDraft()
+}
+
 function finish(message, status = '', error = false) {
   running = false
+  awaitingRun = false
   controls()
   output.textContent = message
   output.classList.toggle('error', Boolean(error))
   $('#status').textContent = status
+}
+
+function promptRun() {
+  // Avoid repeating a live announcement on every keystroke.
+  if (awaitingRun) return
+  finish(runHint())
+  awaitingRun = true
 }
 
 function execute() {
@@ -145,26 +213,37 @@ editor.onkeydown = e => {
 }
 editor.oninput = () => {
   runner.stop()
-  drafts.set(current, editor.value)
+  saveDraft(editor.value)
+  draftNote()
   highlight()
-  finish(t('Run to see the new output.', '실행하면 결과가 표시됩니다.'))
+  promptRun()
 }
 
 function select(button) {
   if (!sources) return
-  runner.stop()
   examples.forEach(el => el.setAttribute('aria-pressed', String(el === button)))
   if (button) moreExamples.value = ''
   const filename = (button?.dataset.file ?? moreExamples.value) + '.jhp'
   current = 'examples/' + filename
   $('#filename').textContent = filename.split('/').pop()
-  editor.value = drafts.get(current) ?? sources[current].trimEnd()
+  loadSource()
+}
+function loadSource(restoring = false) {
+  const draft = readDraft()
+  const source = draft ?? sources[current].trimEnd()
+  draftNote()
+  if (restoring && editor.value === source) return
+  runner.stop()
+  editor.value = source
   editor.scrollTop = editor.scrollLeft = 0
   highlight()
-  finish('')
-  if (!drafts.has(current)) execute()
-  else finish(t('Run to see the new output.', '실행하면 결과가 표시됩니다.'))
+  if (draft === undefined && !restoring) execute()
+  else promptRun()
 }
+// A cached page may predate a later edit or reset in the same tab.
+addEventListener('pageshow', event => {
+  if (event.persisted && current) loadSource(true)
+})
 function choose(button) {
   if (!sources) return
   select(button)
@@ -173,8 +252,9 @@ function choose(button) {
 examples.forEach(button => { button.onclick = () => choose(button) })
 moreExamples.onchange = () => choose()
 $('#restore').onclick = () => {
-  drafts.delete(current)
-  select($('#examples [aria-pressed=true]'))
+  if (!current) return
+  clearDraft()
+  loadSource()
 }
 fetch('examples.json').then(r => r.json()).then(files => {
   sources = files

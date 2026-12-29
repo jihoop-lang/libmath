@@ -26,7 +26,10 @@ predict the three values before you run it again.
 
 Open the [full switch example](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
 to share it. Choosing a language or another example updates the address.
-The link opens the original example. Your edits stay in this tab.
+The link shares the original example. When you see **Draft saved in this tab**,
+you can reload or switch examples and come back to your edits.
+Press **Run** to try a restored draft. **Reset example** discards only
+the current draft. If saving is unavailable, copy your code before leaving.
 
 The theorem `twice` covers **both** starting states. The `==` in its
 conclusion asks for a proof of `Path(Bool, toggle(toggle(light)), light)`.
