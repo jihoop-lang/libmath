@@ -86,6 +86,7 @@ try {
   await visit('docs/ko/derived/')
   assert(await find('.folio-menu nav').isHidden())
   assert(await find('span.folio-math').first().evaluate(node => node.getBoundingClientRect().height < 45))
+  assert.equal(await find('.folio-math annotation:visible').count(), 0)
   await find('.folio-menu summary').click()
   await find('.folio-menu a[href="../math/"]').click()
   await p.waitForURL('**/docs/ko/math/')
@@ -118,8 +119,22 @@ try {
   console.log('Mobile navigation, derived proof and homepage playground passed')
 
   const plain = await browser.newPage({javaScriptEnabled: false, viewport: {width: 375, height: 810}})
+  for (const chapter of ['docs/hodge/', 'docs/ko/hodge/']) {
+    await plain.goto(base + chapter)
+    await plain.evaluate(() => document.fonts.ready)
+    const formulas = plain.locator('.folio-math math')
+    assert(await formulas.count() > 0)
+    assert.equal(await formulas.locator('semantics > :first-child:visible').count(), await formulas.count())
+    assert.equal(await formulas.locator('annotation:visible').count(), 0)
+    assert(await plain.locator('table msubsup').first().evaluate(script => {
+      const [base, lower, upper] = [...script.children].map(el => el.getBoundingClientRect())
+      return [...document.fonts].some(f => f.family === 'Jihoop Gori Math' && f.status === 'loaded') &&
+        upper.top < base.top && base.bottom < lower.bottom && document.documentElement.scrollWidth <= innerWidth
+    }), chapter + ' shows both scripts on the first page of the spectral sequence')
+  }
   await plain.goto(base + 'docs/ko/yoneda/')
   assert(await plain.locator('.folio-math math semantics annotation[encoding="application/x-tex"]').count() > 0)
+  assert.equal(await plain.locator('.folio-math annotation:visible').count(), 0)
   assert.equal(await plain.locator('textarea').count(), 0)
   assert(await plain.locator('.folio-block[data-mode=check] code').first().isVisible())
   assert(await plain.locator('.folio-menu nav').isVisible())
