@@ -191,10 +191,53 @@ async function editorErrors() {
   console.log('Nested example names, UTF-8 columns and source navigation passed')
 }
 
+async function editorHistory() {
+  const page = await browser.newPage({viewport: {width: 1280, height: 800}, reducedMotion: 'reduce'})
+  page.on('pageerror', e => errors.push(e.message))
+  const start = base + '?lang=en&example=switches&from=manual#playground'
+  await page.goto(start)
+  const editor = page.locator('#editor:enabled')
+  const more = page.locator('#more-examples')
+  const switches = page.locator('#examples [data-file=switches]')
+  const draft = 'println(21357)'
+  await editor.fill(draft)
+  await page.locator('#nav a[href="#install"]').click()
+  await page.locator('#nav a[href="#playground"]').click()
+  await more.selectOption('modules/groups')
+  await editor.fill('// 다른 예제')
+  await page.locator('#language').click()
+  const last = page.url()
+  await page.goBack()
+  assert.equal(page.url(), start.replace('#playground', '#install'))
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await page.evaluate(() => localStorage.getItem('jihoop-lang')), 'ko')
+  assert.equal(await page.locator('#filename').textContent(), 'switches.jhp')
+  assert.equal(await switches.getAttribute('aria-pressed'), 'true')
+  assert.equal(await more.inputValue(), '')
+  assert.equal(await editor.inputValue(), draft)
+  await editor.press('Control+Enter')
+  const output = page.locator('#output')
+  await output.filter({hasText: '21357'}).waitFor()
+  await page.goBack()
+  assert.equal(page.url(), start)
+  assert.equal((await output.textContent()).trim(), '21357')
+  await page.goForward()
+  assert.equal((await output.textContent()).trim(), '21357')
+  await page.goForward()
+  assert.equal(page.url(), last)
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+  assert.equal(await switches.getAttribute('aria-pressed'), 'false')
+  assert.equal(await more.inputValue(), 'modules/groups')
+  assert.equal(await editor.inputValue(), '// 다른 예제')
+  await page.close()
+  console.log('Section history restored language, example and draft without rerunning the same example')
+}
+
 try {
   await languageLinks()
   await editorDrafts()
   await editorErrors()
+  await editorHistory()
   const p = await browser.newPage({
     locale: 'en-US', colorScheme: 'light', viewport: {width: 1440, height: 960},
     permissions: ['clipboard-write', 'clipboard-read']

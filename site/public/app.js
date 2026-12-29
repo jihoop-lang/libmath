@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector)
-const query = new URLSearchParams(location.search)
+const parameter = name => new URLSearchParams(location.search).get(name)
 const editor = $('#editor')
 const output = $('#output')
 const run = $('#run')
@@ -15,8 +15,8 @@ const t = (en, ko) => korean ? ko : en
 const runHint = () => t('Run to see the new output.', '실행하면 결과가 표시됩니다.')
 
 // Opening a shared example selects its language for this visit only.
-function initialLanguage() {
-  const requested = query.get('lang')
+function linkedLanguage() {
+  const requested = parameter('lang')
   if (requested === 'en' || requested === 'ko') return requested
   try {
     const saved = localStorage.getItem('jihoop-lang')
@@ -93,7 +93,7 @@ $('#language').onclick = () => {
   updateAddress()
 }
 
-translate(initialLanguage())
+translate(linkedLanguage())
 
 for (const button of document.querySelectorAll('[data-copy]')) {
   button.onclick = async () => {
@@ -255,11 +255,14 @@ editor.oninput = () => {
   promptRun()
 }
 
-function select(button) {
+function select(button, navigating = false) {
   if (!sources) return
   examples.forEach(el => el.setAttribute('aria-pressed', String(el === button)))
   if (button) moreExamples.value = ''
   const filename = (button?.dataset.file ?? moreExamples.value) + '.jhp'
+  // Visiting another section with the same example must leave the cursor,
+  // active run and output alone.
+  if (navigating && current === 'examples/' + filename) return
   current = 'examples/' + filename
   $('#filename').textContent = filename.split('/').pop()
   loadSource()
@@ -292,15 +295,24 @@ $('#restore').onclick = () => {
   clearDraft()
   loadSource()
 }
-fetch('examples.json').then(r => r.json()).then(files => {
-  sources = files
-  editor.disabled = run.disabled = moreExamples.disabled = false
-  const requested = query.get('example')
+function linkedExample() {
+  const requested = parameter('example')
   const option = [...moreExamples.options].find(o => o.value === requested && !o.disabled)
   if (option) {
     moreExamples.value = option.value
-    select()
+    select(null, true)
   } else {
-    select([...examples].find(b => b.dataset.file === requested) || examples[0])
+    select([...examples].find(b => b.dataset.file === requested) || examples[0], true)
   }
+}
+// The language and example can differ between same-page section links.
+addEventListener('popstate', () => {
+  const language = linkedLanguage()
+  if (language !== document.documentElement.lang) translate(language)
+  if (sources) linkedExample()
+})
+fetch('examples.json').then(r => r.json()).then(files => {
+  sources = files
+  editor.disabled = run.disabled = moreExamples.disabled = false
+  linkedExample()
 }).catch(() => finish(t('Could not load examples. Reload to retry.', '예제를 불러올 수 없어요. 새로고침해 주세요.'), '', true))
