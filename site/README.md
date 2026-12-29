@@ -50,11 +50,13 @@ NODE_PATH="$PWD/out/browser/node_modules" jihoop test browser
   [assets.jhp](assets.jhp) stages them under `lib/libmath/` for Folio and the in-memory
   filesystem used for proofs. Readers can use `@libmath/` paths both online
   and in a [project with the dependency installed](../docs/math.md).
-- Folio uses its bundled KaTeX to render math in advance. The
+- Folio converts the [TeX subset](https://jihoop-lang.github.io/folio/writing/#formulas)
+  to MathML and includes Gori Math for display. The
   [build](publish.jhp) runs `folio verify` on the staged manual before
   publication. The [site test](../tests/checks/site.jhp) checks that the worker
   includes the current library sources.
 
 The layout and rabbit icon come from the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/main/site).
-The snowy landscape was generated with ImageGen. Font licenses are included
-in [public/assets](public/assets/).
+The snowy landscape was generated with ImageGen. Folio bundles
+[Jihoop Gori and Gori Mono](https://github.com/jihoop-lang/fonts) for text and
+code. The published site includes their SIL Open Font License at `folio/gori/OFL.txt`.

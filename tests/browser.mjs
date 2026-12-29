@@ -119,7 +119,7 @@ try {
 
   const plain = await browser.newPage({javaScriptEnabled: false, viewport: {width: 375, height: 810}})
   await plain.goto(base + 'docs/ko/yoneda/')
-  assert(await plain.locator('.katex math').count() > 0)
+  assert(await plain.locator('.folio-math math semantics annotation[encoding="application/x-tex"]').count() > 0)
   assert.equal(await plain.locator('textarea').count(), 0)
   assert(await plain.locator('.folio-block[data-mode=check] code').first().isVisible())
   assert(await plain.locator('.folio-menu nav').isVisible())
