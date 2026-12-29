@@ -18,6 +18,11 @@ example is unchanged. It waits for **Run** before executing a draft.
 full or the edit exceeds 65,536 UTF-16 code units, the editor keeps the
 draft in memory and asks you to copy it before leaving.
 
+When compilation fails, click the underlined file and position in the
+output or focus it and press Enter. The editor selects the identifier or
+places the caret at the reported position. Only errors in the open example
+link back to the editor. Program output stays plain text.
+
 ## Build and test
 
 Run from the repository root on Linux with

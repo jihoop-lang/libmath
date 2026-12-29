@@ -36,7 +36,9 @@ conclusion asks for a proof of `Path(Bool, toggle(toggle(light)), light)`.
 The tactic `decide` checks each possible input.
 
 1. Replace `by decide` with `by ?`. Jihoop shows the unfinished goal and
-   suggests `by decide`. Restore it to finish the proof.
+   suggests `by decide`. In the playground output, select the underlined
+   file name and position to return to the error in the editor. Restore
+   `by decide` to finish the proof.
 2. Change `toggle(toggle(light))` to `toggle(light)` in the theorem.
    Jihoop finds a counterexample before running the program. When
    `light : Bool = true`, one flip leaves the light off.

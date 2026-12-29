@@ -147,9 +147,54 @@ async function editorDrafts() {
   console.log('Per-example drafts, reset, version changes and storage limits passed')
 }
 
+async function editorErrors() {
+  const page = await browser.newPage({viewport: {width: 320, height: 690}, reducedMotion: 'reduce'})
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(base + '?lang=en&example=modules/groups#playground')
+  const editor = page.locator('#editor:enabled')
+  const output = page.locator('#output')
+  const jump = output.getByRole('button')
+  const prefix = '\tprintln("' + '다🌱'.repeat(30) + '", '
+  const source = '// before\n'.repeat(25) + prefix + '알수없음)\n' + '// after\n'.repeat(20)
+  await editor.fill(source)
+  await editor.press('Control+Enter')
+  const label = 'examples/modules/groups.jhp:26:' + (Buffer.byteLength(prefix) + 1)
+  assert.equal(await jump.textContent(), label)
+  assert.equal(await jump.getAttribute('title'), 'Go to error on line 26')
+  assert((await output.textContent()).startsWith(label + ': error: unknown name'))
+  assert(await jump.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await page.locator('#language').click()
+  assert.equal(await jump.getAttribute('title'), '26행 오류로 이동')
+  await jump.press('Enter')
+  const selection = await editor.evaluate(el => {
+    const colors = document.querySelector('#colors')
+    const lines = document.querySelector('#lines')
+    return {
+      focused: document.activeElement === el,
+      name: el.value.slice(el.selectionStart, el.selectionEnd),
+      scrolled: el.scrollTop > 0 && el.scrollLeft > 0,
+      aligned: el.scrollTop === colors.scrollTop && el.scrollTop === lines.scrollTop && el.scrollLeft === colors.scrollLeft
+    }
+  })
+  assert.deepEqual(selection, {focused: true, name: '알수없음', scrolled: true, aligned: true})
+  await page.keyboard.insertText('42')
+  assert.equal(await jump.count(), 0)
+  assert.equal(await editor.inputValue(), source.replace('알수없음', '42'))
+
+  // Program output is ordinary text, even on failure.
+  await editor.fill('fn main() -> i64 { println("examples/modules/groups.jhp:1:1: error: test"); 1 }')
+  await editor.press('Control+Enter')
+  await page.locator('#status').filter({hasText: 'exit 1'}).waitFor()
+  assert.equal(await jump.count(), 0)
+  assert.match(await output.textContent(), /error: test/)
+  await page.close()
+  console.log('Nested example names, UTF-8 columns and source navigation passed')
+}
+
 try {
   await languageLinks()
   await editorDrafts()
+  await editorErrors()
   const p = await browser.newPage({
     locale: 'en-US', colorScheme: 'light', viewport: {width: 1440, height: 960},
     permissions: ['clipboard-write', 'clipboard-read']
@@ -250,6 +295,8 @@ try {
   await editor.fill(source.replace('by decide', 'by ?'))
   await find('#run').click()
   await find('#output').filter({hasText: 'try by decide'}).waitFor()
+  await find('#output button').click()
+  assert(await editor.evaluate(el => document.activeElement === el))
   await find('#language').click()
   await visit('?example=yoneda#playground')
   await p.waitForFunction(() => document.querySelector('#status')?.textContent === 'exit 0')

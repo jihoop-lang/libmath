@@ -67,6 +67,8 @@ function translate(language) {
   moreExamples.ariaLabel = t('More examples', '예제 더 보기')
   draftNote()
   if (awaitingRun) output.textContent = runHint()
+  const jump = output.querySelector('button')
+  if (jump) labelError(jump)
   controls()
 }
 
@@ -183,11 +185,42 @@ function readDraft() {
   clearDraft()
 }
 
-function finish(message, status = '', error = false) {
+function labelError(button) {
+  const line = button.dataset.line
+  button.title = t('Go to error on line ' + line, line + '행 오류로 이동')
+  button.ariaLabel = button.textContent + ', ' + button.title
+}
+
+function showError(message, location) {
+  const {index, label, line} = location
+  const jump = document.createElement('button')
+  jump.type = 'button'
+  // On a phone, wrap at directory boundaries before splitting line numbers.
+  const parts = label.split('/')
+  jump.append(parts.shift())
+  for (const part of parts) jump.append('/', document.createElement('wbr'), part)
+  jump.dataset.line = line
+  labelError(jump)
+  jump.onclick = () => {
+    FolioJihoop.revealError(editor, $('#colors'), location)
+    scrollSource()
+  }
+  output.replaceChildren(message.slice(0, index), jump, message.slice(index + label.length))
+  output.scrollTop = 0
+  // Leave the page alone if the reader moved on during compilation.
+  const active = document.activeElement
+  if (active === run || active === editor) {
+    const box = active.getBoundingClientRect()
+    if (box.bottom > 0 && box.top < innerHeight) jump.scrollIntoView({block: 'nearest'})
+  }
+}
+
+function finish(message, status = '', error = false, location) {
   running = false
   awaitingRun = false
   controls()
-  output.textContent = message
+  if (location) showError(message, location)
+  else output.textContent = message
   output.classList.toggle('error', Boolean(error))
   $('#status').textContent = status
 }
@@ -208,7 +241,10 @@ function execute() {
     if (data.stopped) return finish(t('Stopped.', '중지했습니다.'))
     if (data.timeout) return finish(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), '', true)
     const status = data.status == null ? '' : 'exit ' + data.status
-    finish(data.output || (data.error ? t('Could not start the compiler.', '컴파일러를 시작할 수 없어요.') : ''), status, data.error || data.status)
+    const message = data.output || (data.error ? t('Could not start the compiler.', '컴파일러를 시작할 수 없어요.') : '')
+    // Program output may also contain file names, even on a nonzero exit.
+    const location = data.error && FolioJihoop.errorLocation?.(editor.value, message, current)
+    finish(message, status, data.error || data.status, location)
   })
 }
 run.onclick = execute
