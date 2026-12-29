@@ -26,6 +26,8 @@ predict the three values before you run it again.
 
 Open the [full switch example](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
 to share it. Choosing a language or another example updates the address.
+When you use **Back** or **Forward** between sections, the playground
+shows the language and example in the restored address.
 The link shares the original example. When you see **Draft saved in this tab**,
 you can reload or switch examples and come back to your edits.
 Press **Run** to try a restored draft. **Reset example** discards only
