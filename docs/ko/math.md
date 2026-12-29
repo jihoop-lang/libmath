@@ -36,7 +36,9 @@ println(start, once, toggle(once))
 요구합니다. `decide` 전술이 가능한 입력을 하나씩 검사합니다.
 
 1. `by decide`를 `by ?`로 바꿔 보세요. Jihoop이 아직 증명할 목표를 보여 주고
-   `by decide`를 제안합니다. 제안대로 고치면 증명이 완성됩니다.
+   `by decide`를 제안합니다. 플레이그라운드 출력에서 밑줄 친 파일 이름과
+   위치를 누르면 편집기의 오류 지점으로 돌아갑니다. `by decide`로 고치면
+   증명이 완성됩니다.
 2. 정리 안의 `toggle(toggle(light))`를 `toggle(light)`로 바꿔 보세요.
    Jihoop이 프로그램을 실행하기 전에 반례를 찾습니다.
    `light : Bool = true`일 때 한 번만 누르면 전등이 꺼집니다.
