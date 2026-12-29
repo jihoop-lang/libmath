@@ -24,6 +24,10 @@ println(start, once, toggle(once))
 2로 나눈 나머지를 구합니다. `true`를 더하면 전등이 켜지거나 꺼집니다.
 `start`를 `true`로 바꾸면 어떤 값 세 개가 나올지 예상한 다음 다시 실행해 보세요.
 
+[스위치 예제 전체](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#playground)를
+열어 주소를 공유해 보세요. 언어나 예제를 바꾸면 주소도 바뀝니다.
+이 주소를 열면 원래 예제가 나옵니다. 편집한 내용은 현재 탭에만 남습니다.
+
 `twice`는 처음에 전등이 **켜져 있을 때와 꺼져 있을 때**를 모두 다룹니다.
 정리의 결론에 쓴 `==`는 `Path(Bool, toggle(toggle(light)), light)`의 증명을
 요구합니다. `decide` 전술이 가능한 입력을 하나씩 검사합니다.

@@ -4,6 +4,15 @@
 [Manual](https://jihoop-lang.github.io/libmath/docs/) ·
 [Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/)
 
+## Share a playground example
+
+Open the light switch in [English](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+or [Korean](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#playground).
+The link sets the language for that visit. Without a valid `lang`, the
+playground uses the reader's saved choice or the browser language.
+Choose a language or example and copy the updated address to share it.
+The address contains the example name. Your edits stay in the current tab.
+
 ## Build and test
 
 Run from the repository root on Linux with

@@ -7,7 +7,58 @@ const { chromium } = createRequire(import.meta.url)('playwright-core')
 const base = process.env.BASE || process.env.FOLIO_URL || 'http://127.0.0.1:4179/'
 const browser = await chromium.launch(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: 'chrome'})
 const errors = []
+
+async function languageLinks() {
+  const page = await browser.newPage({locale: 'ko-KR', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'})
+  page.on('pageerror', e => errors.push(e.message))
+  const editor = page.locator('#editor')
+  const language = page.locator('#language')
+  const saved = () => page.evaluate(() => localStorage.getItem('jihoop-lang'))
+  async function open(path, lang) {
+    await page.goto(base + path)
+    assert.equal(await page.locator('html').getAttribute('lang'), lang)
+    assert.equal(await language.locator('span').textContent(), lang.toUpperCase())
+    assert.equal(await page.locator('.hero .primary').getAttribute('href'), lang === 'ko' ? 'docs/ko/math/' : 'docs/math/')
+    await page.waitForSelector('#editor:enabled')
+  }
+  await open('?lang=en&example=switches#playground', 'en')
+  assert.equal(await saved(), null)
+  await page.evaluate(() => localStorage.setItem('jihoop-lang', 'en'))
+  await open('?lang=ko&example=modules/groups&from=manual#playground', 'ko')
+  assert.equal(await saved(), 'en')
+  assert.equal(await page.locator('#filename').textContent(), 'groups.jhp')
+  const draft = await editor.inputValue() + '\n// local edit'
+  await editor.fill(draft)
+  await language.click()
+  assert.equal(await editor.inputValue(), draft)
+  const bookmark = new URL(await page.evaluate(() => location.href))
+  assert.equal(bookmark.searchParams.get('lang'), 'en')
+  assert.equal(bookmark.searchParams.get('example'), 'modules/groups')
+  assert.equal(bookmark.searchParams.get('from'), 'manual')
+  assert.equal(bookmark.hash, '#playground')
+  await page.locator('#examples [data-file="switches"]').click()
+  assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get('example')), 'switches')
+  await page.locator('#more-examples').selectOption('modules/groups')
+  assert.equal(await editor.inputValue(), draft)
+  assert.equal(await page.evaluate(() => location.href), bookmark.href)
+  await open('?lang=invalid', 'en')
+  await language.click()
+  assert.equal(await saved(), 'ko')
+  await page.evaluate(() => localStorage.setItem('jihoop-lang', 'invalid'))
+  await open('?lang=invalid', 'ko')
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('Storage blocked', 'SecurityError') }})
+  })
+  await open('?lang=en&example=switches#playground', 'en')
+  await language.click()
+  await page.reload()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+  await page.close()
+  console.log('Shared languages, saved choices, example links and editor drafts passed')
+}
+
 try {
+  await languageLinks()
   const p = await browser.newPage({
     locale: 'en-US', colorScheme: 'light', viewport: {width: 1440, height: 960},
     permissions: ['clipboard-write', 'clipboard-read']
