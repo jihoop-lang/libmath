@@ -1,10 +1,9 @@
 // Coefficients of 1, x, y and xy are bits. A basis product is zero
 // when its factors share a variable. Otherwise take their union.
 import std.arena { Arena, alloc_one }
-import std.testing { expect, expect_equal }
+import std.testing { expect, expect_equal, fail }
 
 pub struct Model {
-    size: i64
     mul: [16][16]i64
     defined: [256]bool
     maps: [256][16]i64
@@ -23,10 +22,20 @@ fn product(a: i64, b: i64, terms: i64) -> i64 {
     result
 }
 
-fn leibniz(m: *Model, values: []i64) -> bool {
-    for a in 0..m.size {
-        for b in 0..m.size {
-            if values[m.mul[a][b]] != (m.mul[a][values[b]] ^ m.mul[b][values[a]]) { return false }
+// Each plane element has four binary coefficients. A generated value
+// outside the ring is a failure of the model, even when it fits in a byte.
+pub fn element(value: i64) -> i64 {
+    if value < 0 || value >= 16 { fail("invalid element of the 16-element ring") }
+    value
+}
+
+fn leibniz(m: *Model, values: [16]i64, size: i64) -> bool {
+    for a in 0..size {
+        let da = element(values[a])
+        for b in 0..size {
+            let db = element(values[b])
+            let ab = element(m.mul[a][b])
+            if values[ab] != (m.mul[a][db] ^ m.mul[b][da]) { return false }
         }
     }
     true
@@ -35,21 +44,23 @@ fn leibniz(m: *Model, values: []i64) -> bool {
 // Assign an image to each nonconstant monomial. Extend linearly and
 // validate the product rule on every pair before keeping the assignment.
 pub fn derivations(mem: *Arena, terms: i64) -> *Model {
+    if terms != 2 && terms != 4 { fail("expected the dual numbers or the plane") }
+    let size = if terms == 2 { 4 } else { 16 }
     let m = alloc_one(Model, mem)
-    m.size = 1 << terms
-    for a in 0..m.size {
-        for b in 0..m.size { m.mul[a][b] = product(a, b, terms) }
+    for a in 0..size {
+        for b in 0..size { m.mul[a][b] = product(a, b, terms) }
     }
     for code in 0..(1 << (terms * (terms - 1))) {
         var values = zeroed([16]i64)
-        var rest = code
-        for i in 1..terms {
-            let image = rest % m.size
-            rest = rest / m.size
-            for x in 0..(1 << i) { values[(1 << i) + x] = values[x] ^ image }
+        for x in 0..size {
+            var rest = code
+            for i in 1..terms {
+                if (x & (1 << i)) != 0 { values[x] = values[x] ^ (rest % size) }
+                rest = rest / size
+            }
         }
-        if leibniz(m, values) {
-            let key = if terms == 2 { values[2] } else { values[2] * 16 + values[4] }
+        if leibniz(m, values, size) {
+            let key = if terms == 2 { element(values[2]) } else { element(values[2]) * 16 + element(values[4]) }
             expect(!m.defined[key])
             m.maps[key] = values
             m.defined[key] = true
@@ -75,12 +86,15 @@ fn count(set: []bool) -> i64 {
 // is exact. Compare each coset with its coordinate fiber, including its size.
 fn coordinates(closed: []bool, boundaries: []bool, mask: i64, size: i64) {
     var classes = zeroed([256]bool)
+    if closed.len != boundaries.len || closed.len > classes.len { fail("incompatible cochain spaces") }
     for x in 0..closed.len {
         if boundaries[x] { expect(closed[x]) }
         if !closed[x] { continue }
         classes[x & mask] = true
         for y in 0..closed.len {
-            expect_equal(boundaries[x ^ y], closed[y] && (x & mask) == (y & mask))
+            let difference = x ^ y
+            if difference < 0 || difference >= boundaries.len { fail("cochains are not closed under addition") }
+            expect_equal(boundaries[difference], closed[y] && (x & mask) == (y & mask))
         }
     }
     expect_equal(count(classes), size)
@@ -92,7 +106,7 @@ pub fn check_plane(mem: *Arena) {
     let dy = m.maps[1]
     for key in 0..256 {
         for f in 0..16 {
-            expect_equal(m.maps[key][f], m.mul[key / 16][dx[f]] ^ m.mul[key % 16][dy[f]])
+            expect_equal(m.maps[key][f], m.mul[key / 16][element(dx[f])] ^ m.mul[key % 16][element(dy[f])])
         }
     }
     var boundaries = zeroed([256]bool)
@@ -102,9 +116,9 @@ pub fn check_plane(mem: *Arena) {
     for f in 0..16 {
         ring[f] = true
         expect_equal(dx[f] == 0 && dy[f] == 0, f < 2)
-        boundaries[dx[f] | (dy[f] << 4)] = true
+        boundaries[element(dx[f]) + 16 * element(dy[f])] = true
         for g in 0..16 {
-            let curl = dy[f] ^ dx[g]
+            let curl = element(dy[f] ^ dx[g])
             closed[f | (g << 4)] = curl == 0
             curls[curl] = true
         }
@@ -118,7 +132,9 @@ pub fn check_plane(mem: *Arena) {
     var image = zeroed([4]bool)
     for f in 0..4 {
         expect_equal(d[f] == 0, f < 2)
-        image[d[f]] = true
+        let df = d[f]
+        if df < 0 || df >= image.len { fail("derivative is not a dual number") }
+        image[df] = true
     }
     coordinates(ring[..4], image, 2, 2)
 }
@@ -129,18 +145,19 @@ fn mul(x: i64, y: i64, n: i64) -> i64 =
     (x % n * (y % n)) % n + n * ((x % n * (y / n) + x / n * (y % n)) % n)
 
 pub fn modular(mem: *Arena, n: i64) -> *Model {
+    if n < 3 || n > 4 { fail("expected coefficients modulo three or four") }
     let m = alloc_one(Model, mem)
-    m.size = n * n
+    let size = n * n
     var relation = zeroed([16]bool)
     var boundaries = zeroed([16]bool)
     var classes = zeroed([16]bool)
-    for key in 0..m.size {
+    for key in 0..size {
         var d = zeroed([16]i64)
-        for z in 0..m.size { d[z] = mul(z / n, key, n) }
+        for z in 0..size { d[z] = mul(z / n, key, n) }
         var valid = true
-        for a in 0..m.size {
-            for b in 0..m.size {
-                if d[mul(a, b, n)] != add(mul(a, d[b], n), mul(b, d[a], n), n) { valid = false }
+        for a in 0..size {
+            for b in 0..size {
+                if d[element(mul(a, b, n))] != add(mul(a, d[b], n), mul(b, d[a], n), n) { valid = false }
             }
         }
         expect_equal(valid, (2 * key) % n == 0)
@@ -149,24 +166,24 @@ pub fn modular(mem: *Arena, n: i64) -> *Model {
             m.defined[key] = true
             m.count += 1
         }
-        relation[mul(2 * n, key, n)] = true
+        relation[element(mul(2 * n, key, n))] = true
     }
-    for r in 0..m.size {
+    for r in 0..size {
         if relation[r] {
-            for b in 0..n { boundaries[add(b, r, n)] = true }
+            for b in 0..n { boundaries[element(add(b, r, n))] = true }
         }
     }
-    for x in 0..m.size {
+    for x in 0..size {
         var least = x
-        for y in 0..m.size {
+        for y in 0..size {
             if boundaries[y] {
                 let candidate = add(x, y, n)
                 if candidate < least { least = candidate }
             }
         }
-        classes[least] = true
+        classes[element(least)] = true
     }
     expect_equal(count(classes), if n == 3 { 1 } else { 2 })
-    expect_equal(m.count, m.size / count(relation))
+    expect_equal(m.count * count(relation), size)
     m
 }

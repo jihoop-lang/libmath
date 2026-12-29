@@ -4,7 +4,7 @@ import libjihoop.platform { HOST_TARGET }
 import libjihoop.target { target_info }
 import std.build { Context, getenv, set_env, cd, run, capture, files, mkdir, jihoop }
 import std.process { resolve }
-import std.string { to_c }
+import std.string { from_c, to_c }
 import std.testing { expect_image, fail }
 import std.text { ends_with, trim }
 import "checks.jhp" { concat, verify, scratch }
@@ -32,7 +32,7 @@ fn tool(ctx: *Context, variable: str, fallback: str) -> str {
 // Only the compiler gets a preopened directory. Its output programs have
 // the same capabilities as a standalone client.
 fn engine(ctx: *Context, target: str) -> []str {
-    if target == str(target_info(HOST_TARGET).suffix) { return zeroed([]str) }
+    if target == str(from_c(target_info(HOST_TARGET).suffix)) { return zeroed([]str) }
     if target == "wasm32" {
         return concat(ctx, [tool(ctx, "NODE", "node"), "--no-warnings"], [format(ctx.mem, f"{ctx.root}/scripts/wasi.cjs")])
     }
@@ -115,7 +115,9 @@ pub fn hosts(ctx: *Context, opt: str) {
         let host = if target == "wasm32" { concat(ctx, runner, ["--dir", ctx.tmp]) } else { runner }
         set_env(ctx, "PATH", "")
         ctx.timeout_ms = 90000
-        verify(ctx, [ctx.compiler, "build", "--offline", opt, "--target", target, format(ctx.mem, f"{core}/compiler/main.jhp"), "-o", exe], 0, "", "")
+        var compiler = *ctx
+        set_env(&compiler, "JIHOOP_LIB", format(ctx.mem, f"{core}/lib"))
+        verify(&compiler, [ctx.compiler, "build", "--offline", opt, "--target", target, format(ctx.mem, f"{core}/compiler/main.jhp"), "-o", exe], 0, "", "")
         expect_image(exe, target)
         cd(ctx, ctx.tmp)
         check_host(ctx, concat(ctx, host, [exe]), concat(ctx, runner, [scratch(ctx, "program")]), opt)

@@ -26,7 +26,7 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-Install [Jihoop 0.20.1 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
 From a project containing `project.jhp`, run the following commands.
 
 ```sh

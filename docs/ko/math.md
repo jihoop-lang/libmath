@@ -56,7 +56,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.20.1 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치하세요.
+[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh
@@ -106,7 +106,7 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 
 ## 0.2.1에서 달라진 점
 
-새 스위치 예제는 Jihoop 0.19.0으로 함수를 실행하고 같은 코드의 성질을 증명합니다.
+새 스위치 예제는 함수를 실행하고 같은 코드의 성질을 증명합니다.
 [검사 안내](tests.md#큐비컬-증명-파일-다시-검사하기)에서는 같은 버전의 `jproof`로
 모든 입력을 살핀 증명과 등식을 바꿔 가며 만든 증명을 각각 다시 검사합니다.
 기존 모듈 경로와 증명은 그대로 사용할 수 있습니다.

@@ -11,11 +11,16 @@ pub fn test_library(ctx: *Context) {
     }
 }
 
-fn mapping(code: *Buffer, name: str, table: [3]i64) {
-    let digit = ["One", "Two", "Three"]
-    let a = digit[table[0]]
-    let b = digit[table[1]]
-    let c = digit[table[2]]
+type Digit = One | Two | Three
+
+fn apply(table: [3]Digit, x: Digit) -> Digit {
+    match x { One => table[0], Two => table[1], Three => table[2] }
+}
+
+fn mapping(code: *Buffer, name: str, table: [3]Digit) {
+    let a = table[0]
+    let b = table[1]
+    let c = table[2]
     append(code, format(code.arena, f"def {name}(x: Digit) -> Digit {{ match x {{ One => {a}, Two => {b}, Three => {c} }} }}\n"))
 }
 
@@ -37,17 +42,24 @@ def cross(l: Path(Type, Digit, Digit), b: Path(Type, Digit, Digit), r: Path(Type
     path i => hcomp(Type, b(i), j => { i = i0 => l(j), i = i1 => r(j) })
 }
 `)
-    let digit = ["One", "Two", "Three"]
-    let tables = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+    let digit = [One, Two, Three]
+    let tables = [digit, [One, Three, Two], [Two, One, Three], [Two, Three, One],
+        [Three, One, Two], [Three, Two, One]]
     for i, perm in tables {
-        var inv = zeroed([3]i64)
-        for j, k in perm { inv[k] = j }
+        var inv = digit
+        for j, k in perm {
+            match k {
+                One => { inv[0] = digit[j] }
+                Two => { inv[1] = digit[j] }
+                Three => { inv[2] = digit[j] }
+            }
+        }
         mapping(code, format(mem, f"f{i}"), perm)
         mapping(code, format(mem, f"g{i}"), inv)
         let proof = "fn x => match x { Three => refl, Two => refl, One => refl }"
         append(code, format(mem, f"def e{i} : Equiv(Digit, Digit) {{ equiv(f{i}, g{i}, {proof}, {proof}) }}\n"))
         for j, x in digit {
-            let y = digit[perm[j]]
+            let y = perm[j]
             append(code, format(mem, f"theorem fw{i}{x} : Path(Digit, transport(ua(e{i}), {x}), {y}) {{ refl }}\n"))
             append(code, format(mem, f"theorem bw{i}{x} : Path(Digit, backwards(ua(e{i}), {y}), {x}) {{ refl }}\n"))
             append(code, format(mem, f"theorem up{i}{x} : Path(Digit, transport(upper(ua(e{i})), {x}), {y}) {{ refl }}\n"))
@@ -61,8 +73,8 @@ def cross(l: Path(Type, Digit, Digit), b: Path(Type, Digit, Digit), r: Path(Type
                 let name = format(mem, f"box{left}{base}{right}")
                 append(code, format(mem, f"def {name}: Path(Type,Digit,Digit) {{ cross(ua(e{left}),ua(e{base}),ua(e{right})) }}\n"))
                 for i in 0..3 {
-                    let x = digit[l[i]]
-                    let y = digit[r[b[i]]]
+                    let x = l[i]
+                    let y = apply(r, b[i])
                     append(code, format(mem, f"theorem {name}Up{x}: Path(Digit, transport({name}, {x}), {y}) {{ refl }}\n"))
                     append(code, format(mem, f"theorem {name}Dn{x}: Path(Digit, backwards({name}, {y}), {x}) {{ refl }}\n"))
                 }

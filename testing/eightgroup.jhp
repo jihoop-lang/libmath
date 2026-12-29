@@ -24,19 +24,30 @@ fn invert(m: *Arena, word: str) -> str {
     text(result)
 }
 
-// Remove adjacent inverse pairs simultaneously, repeating to a fixed point.
-fn reduce(m: *Arena, word: str) -> str {
-    let chars = clone(u8, m, word)
-    var n = chars.len
-    while true {
-        var i = 0
-        var j = 0
-        while i < n {
-            if i + 1 < n && chars[i] == inverse(chars[i + 1]) { i += 2 }
-            else { chars[j] = chars[i]; j += 1; i += 1 }
+// Remove disjoint adjacent inverse pairs together, in place.
+fn cancel(chars: [var]u8) -> [var]u8 {
+    var paired = false
+    var kept = 0
+    var i = 0
+    while i < chars.len {
+        let c = chars[i]
+        if paired { paired = false }
+        else if i + 1 < chars.len && c == inverse(chars[i + 1]) { paired = true }
+        else {
+            chars[kept] = c
+            kept += 1
         }
-        if j == n { return str(chars[..n]) }
-        n = j
+        i += 1
+    }
+    chars[..kept]
+}
+
+fn reduce(m: *Arena, word: str) -> str {
+    var chars = clone(u8, m, word)
+    while true {
+        let n = chars.len
+        chars = cancel(chars)
+        if chars.len == n { return str(chars) }
     }
     ""
 }
@@ -87,7 +98,7 @@ fn cases(m: *Arena, rng: *Random) -> []str {
     }
     for n in [63, 257, 4097] {
         let word = buffer(m)
-        for i in 0..n { push(word, letters[fraction(rng) >> 51] as i64) }
+        for i in 0..n { push(word, letters[(fraction(rng) >> 51) & 3] as i64) }
         vec.push(words, text(word))
     }
     vec.push(words, format(m, f"{repeat(m, "a", 4096)}{repeat(m, "A", 4096)}"))
@@ -105,17 +116,19 @@ fn native_words(ctx: *Context, words: []str) {
     let image = cli.scratch(ctx, format(m, f"eight{ext}"))
     for opt in ["-O0", "-O3"] {
         cli.verify(ctx, [ctx.compiler, "build", "--offline", opt, example, "-o", image], 0, "", "")
-        var start = 0
-        while start < words.len {
-            let end = if start + 128 > words.len { words.len } else { start + 128 }
+        var remaining = words
+        while true {
+            let tail = remaining
+            let group = if tail.len > 128 { tail[..128] } else { tail }
             let expected = buffer(m)
-            for s in words[start..end] {
+            for s in group {
                 let word = reduce(m, s)
                 let normal = if word == "" { str("1") } else { word }
                 append(expected, format(m, f"{s} -> {normal}\n"))
             }
-            cli.verify(ctx, cli.concat(ctx, [image], words[start..end]), 0, text(expected), "")
-            start = end
+            cli.verify(ctx, cli.concat(ctx, [image], group), 0, text(expected), "")
+            if tail.len <= 128 { break }
+            remaining = tail[128..]
         }
         cli.verify(ctx, [image, "aBx"], 1, "", "expected a, A, b or B")
     }

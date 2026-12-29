@@ -1,7 +1,7 @@
 // Generate ordinary Jihoop proofs, splitting large enumerations into files
 // whose reduction costs stay within the default per-file budget.
 pub import std.task { Context }
-pub import std.testing { expect, expect_equal }
+pub import std.testing { expect, expect_equal, fail }
 pub import std.arena { Arena, Buffer, buffer }
 pub import std.string { append }
 pub import std.text { repeat }
@@ -24,6 +24,7 @@ pub fn integer(mem: *Arena, n: i64) -> str {
 // The divisor is positive. Truncation toward zero differs from floor on
 // negative dividends with a nonzero remainder.
 pub fn floor_div(x: i64, d: i64) -> i64 {
+    if d <= 0 { fail("floor division requires a positive divisor") }
     if x % d < 0 { return x / d - 1 }
     x / d
 }
@@ -33,15 +34,18 @@ pub struct Batch {
     header: str
     code: *Buffer
     size: i64
+    next: i64
     count: i64
 }
 
 pub fn batch(ctx: *Context, header: str, size: i64) -> *Batch {
+    if size <= 0 { fail("proof batches must contain at least one statement") }
     let b = alloc_one(Batch, ctx.mem)
     b.ctx = ctx
     b.header = header
     b.code = buffer(ctx.mem)
     b.size = size
+    b.next = size
     b
 }
 
@@ -56,7 +60,10 @@ pub fn statement(b: *Batch, code: str) {
     append(b.code, code)
     append(b.code, "\n")
     b.count += 1
-    if b.count % b.size == 0 { flush(b) }
+    if b.count == b.next {
+        flush(b)
+        b.next += b.size
+    }
 }
 
 pub fn equation(b: *Batch, arguments: str) {

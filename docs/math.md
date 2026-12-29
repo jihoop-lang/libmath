@@ -57,7 +57,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-Install [Jihoop 0.20.1 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
 Skip the first two commands if you already have a project.
 
 ```sh
@@ -109,7 +109,7 @@ the remaining goal.
 
 ## What's new in 0.2.1
 
-The switch example uses Jihoop 0.19.0 to run a function and prove a law
+The switch example runs a function and proves a law
 about the same code. The [test guide](tests.md#replay-the-cubical-proof-files)
 shows how to replay both the finite proof and the proof by rewriting
 with the matching `jproof`. Existing imports and proofs still work.

@@ -1,16 +1,19 @@
 // Build and verify the staged tree before making it available to readers.
-import std.task { context, capture, getenv, jihoop, run }
+import std.arena { release }
+import std.task { context, capture, getenv, jihoop, run, set_env }
 import std.build { fresh_directory, mkdir }
-import std.testing { expect }
+import std.testing { expect, fail }
 import std.text { trim }
 import "../project.jhp" { project }
 import "assets.jhp" { prepare }
 
 fn main(argc: i64, argv: **u8) {
     let ctx = context(argc, argv)
-    expect(ctx.args.len == 1)
     let mem = ctx.mem
-    let work = ctx.args[0]
+    defer release(mem)
+    let args = ctx.args
+    if args.len != 1 { fail("expected the site staging directory") }
+    let work = args[0]
     expect(fresh_directory(ctx, "out/libmath-site", work))
     let dest = format(mem, f"{work}/dist")
     let builder = format(mem, f"{work}/folio")
@@ -21,9 +24,13 @@ fn main(argc: i64, argv: **u8) {
     let core = trim(capture(ctx, [ctx.compiler, "-C", "site/builder", "path", "jihoop"]))
     let local = getenv(ctx, "FOLIO_DIR")
     let folio = if local != "" { local } else { trim(capture(ctx, [ctx.compiler, "-C", "site/builder", "path", "folio"])) }
-    jihoop(ctx, ["build", "--offline", "-O3", format(mem, f"{folio}/src/main.jhp"), "-o", builder])
+    let entry = if local == "" { str("site/builder/src/main.jhp") } else { format(mem, f"{folio}/src/main.jhp") }
+    jihoop(ctx, ["build", "--offline", "-O3", entry, "-o", builder])
     let wasm = format(mem, f"{dest}/jihoop.wasm")
-    jihoop(ctx, ["build", "--offline", "-O3", "--target", "wasm32", format(mem, f"{core}/compiler/main.jhp"), "-o", wasm])
+    // Resolve allocation contracts from the same checkout as the Wasm compiler.
+    var compiler = *ctx
+    set_env(&compiler, "JIHOOP_LIB", format(mem, f"{core}/lib"))
+    jihoop(&compiler, ["build", "--offline", "-O3", "--target", "wasm32", format(mem, f"{core}/compiler/main.jhp"), "-o", wasm])
     run(ctx, ["chmod", "644", wasm])
     run(ctx, ["cp", "LICENSE", format(mem, f"{dest}/LICENSE.txt")])
     run(ctx, ["cp", "-R", "site/folio.toml", "site/layouts", "site/public", format(mem, f"{work}/site/")])

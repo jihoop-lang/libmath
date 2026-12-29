@@ -15,13 +15,14 @@ pub fn generator(mem: *Arena, seed: i64) -> *Random {
     for i in 1..624 {
         rng.state[i] = (1812433253 * mix(rng.state[i - 1]) + i) & mask
     }
-    var i = 1
-    for phase in [[624, 1664525], [623, 1566083941]] {
-        for n in 0..phase[0] {
-            let delta = if phase[0] == 624 { seed } else { -i }
-            rng.state[i] = ((rng.state[i] ^ (mix(rng.state[i - 1]) * phase[1])) + delta) & mask
-            i += 1
-            if i == 624 { rng.state[0] = rng.state[623]; i = 1 }
+    // Both rounds finish at slot 1, so the second round starts at slot 2.
+    for round in 0..2 {
+        let multiplier = if round == 0 { 1664525 } else { 1566083941 }
+        for step in round..624 {
+            let i = if step < 623 { step + 1 } else { 1 }
+            let delta = if round == 0 { seed } else { -i }
+            rng.state[i] = ((rng.state[i] ^ (mix(rng.state[i - 1]) * multiplier)) + delta) & mask
+            if i == 623 { rng.state[0] = rng.state[623] }
         }
     }
     rng.state[0] = 0x80000000
@@ -30,16 +31,17 @@ pub fn generator(mem: *Arena, seed: i64) -> *Random {
 }
 
 fn word(rng: *Random) -> i64 {
-    if rng.index == 624 {
+    var index = rng.index
+    if index < 0 || index >= rng.state.len {
         for j in 0..624 {
             let v = (rng.state[j] & 0x80000000) | (rng.state[(j + 1) % 624] & 0x7fffffff)
             let twist = if (v & 1) == 0 { 0 } else { 0x9908b0df }
             rng.state[j] = rng.state[(j + 397) % 624] ^ (v >> 1) ^ twist
         }
-        rng.index = 0
+        index = 0
     }
-    var y = rng.state[rng.index]
-    rng.index += 1
+    var y = rng.state[index]
+    rng.index = index + 1
     y = y ^ (y >> 11)
     y = y ^ ((y << 7) & 0x9d2c5680)
     y = y ^ ((y << 15) & 0xefc60000)
