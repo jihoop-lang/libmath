@@ -4,10 +4,19 @@
 [Manual](https://jihoop-lang.github.io/libmath/docs/) ·
 [Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/)
 
+## Share a playground example
+
+Open the light switch in [English](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+or [Korean](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#playground).
+The link sets the language for that visit. Without a valid `lang`, the
+playground uses the reader's saved choice or the browser language.
+Choose a language or example and copy the updated address to share it.
+The address contains the example name. Your edits stay in the current tab.
+
 ## Build and test
 
 Run from the repository root on Linux with
-[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install),
 Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
 

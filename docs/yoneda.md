@@ -11,7 +11,7 @@ $$
 
 The forward map evaluates a transformation $\alpha$ at $\mathrm{id}_a$.
 The inverse takes $u\in P(a)$ and sends each arrow $f:x\to a$ to
-$P(f)(u)$. Try [changing the wiring](https://jihoop-lang.github.io/libmath/?example=yoneda#playground)
+$P(f)(u)$. Try [changing the wiring](https://jihoop-lang.github.io/libmath/?lang=en&example=yoneda#playground)
 and watch the two lamps change places.
 
 Check the proof and run the [two-lamp example](../examples/yoneda.jhp)

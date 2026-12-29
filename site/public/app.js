@@ -1,4 +1,5 @@
 const $ = selector => document.querySelector(selector)
+const query = new URLSearchParams(location.search)
 const editor = $('#editor')
 const output = $('#output')
 const run = $('#run')
@@ -6,10 +7,32 @@ const examples = document.querySelectorAll('#examples button')
 const moreExamples = $('#more-examples')
 const drafts = new Map()
 const runner = FolioJihoop.runner('worker.js')
-const guides = [...document.querySelectorAll('a[href^="docs/"]')].map(link => [link, link.getAttribute('href')])
+const guides = [...document.querySelectorAll('a[href^="docs/"], a[data-ko-href]')].map(link => [link, link.getAttribute('href')])
 let sources, current, running, korean
 
 const t = (en, ko) => korean ? ko : en
+
+// Opening a shared example selects its language for this visit only.
+function initialLanguage() {
+  const requested = query.get('lang')
+  if (requested === 'en' || requested === 'ko') return requested
+  try {
+    const saved = localStorage.getItem('jihoop-lang')
+    if (saved === 'en' || saved === 'ko') return saved
+  } catch {}
+  return navigator.language.startsWith('ko') ? 'ko' : 'en'
+}
+
+// Keep the user's draft in this page. Only the example name is shared.
+function updateAddress(example) {
+  const url = new URL(location.href)
+  url.searchParams.set('lang', document.documentElement.lang)
+  if (example) {
+    url.searchParams.set('example', example)
+    url.hash = 'playground'
+  }
+  history.replaceState(history.state, '', url)
+}
 
 function controls() {
   $('#run use').setAttribute('href', running ? '#stop' : '#play')
@@ -61,11 +84,10 @@ $('#language').onclick = () => {
   const language = t('ko', 'en')
   translate(language)
   try { localStorage.setItem('jihoop-lang', language) } catch {}
+  updateAddress()
 }
 
-let language = navigator.language.startsWith('ko') ? 'ko' : 'en'
-try { language = localStorage.getItem('jihoop-lang') || language } catch {}
-translate(language)
+translate(initialLanguage())
 
 for (const button of document.querySelectorAll('[data-copy]')) {
   button.onclick = async () => {
@@ -143,8 +165,13 @@ function select(button) {
   if (!drafts.has(current)) execute()
   else finish(t('Run to see the new output.', '실행하면 결과가 표시됩니다.'))
 }
-examples.forEach(button => { button.onclick = () => select(button) })
-moreExamples.onchange = () => select()
+function choose(button) {
+  if (!sources) return
+  select(button)
+  updateAddress(button?.dataset.file ?? moreExamples.value)
+}
+examples.forEach(button => { button.onclick = () => choose(button) })
+moreExamples.onchange = () => choose()
 $('#restore').onclick = () => {
   drafts.delete(current)
   select($('#examples [aria-pressed=true]'))
@@ -152,7 +179,7 @@ $('#restore').onclick = () => {
 fetch('examples.json').then(r => r.json()).then(files => {
   sources = files
   editor.disabled = run.disabled = moreExamples.disabled = false
-  const requested = new URLSearchParams(location.search).get('example')
+  const requested = query.get('example')
   const option = [...moreExamples.options].find(o => o.value === requested && !o.disabled)
   if (option) {
     moreExamples.value = option.value

@@ -7,7 +7,82 @@ const { chromium } = createRequire(import.meta.url)('playwright-core')
 const base = process.env.BASE || process.env.FOLIO_URL || 'http://127.0.0.1:4179/'
 const browser = await chromium.launch(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: 'chrome'})
 const errors = []
+
+async function languageLinks() {
+  const page = await browser.newPage({locale: 'ko-KR', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'})
+  page.on('pageerror', e => errors.push(e.message))
+  const editor = page.locator('#editor')
+  const language = page.locator('#language')
+  const saved = () => page.evaluate(() => localStorage.getItem('jihoop-lang'))
+  const portal = lang => lang === 'ko' ? 'https://jihoop-lang.github.io/ko/' : 'https://jihoop-lang.github.io/'
+  const portalLink = page.locator('footer').getByRole('link', {name: 'jihoop-lang', exact: true})
+  async function open(path, lang) {
+    await page.goto(base + path)
+    assert.equal(await page.locator('html').getAttribute('lang'), lang)
+    assert.equal(await language.locator('span').textContent(), lang.toUpperCase())
+    assert.equal(await page.locator('.hero .primary').getAttribute('href'), lang === 'ko' ? 'docs/ko/math/' : 'docs/math/')
+    assert.equal(await page.locator('.install-links a').first().getAttribute('href'),
+      'https://jihoop-lang.github.io/jihoop/?lang=' + lang + '#install')
+    assert.equal(await portalLink.getAttribute('href'), portal(lang))
+    await page.waitForSelector('#editor:enabled')
+  }
+  await open('?lang=en&example=switches#playground', 'en')
+  assert.equal(await saved(), null)
+  await page.evaluate(() => localStorage.setItem('jihoop-lang', 'en'))
+  await open('?lang=ko&example=modules/groups&from=manual#playground', 'ko')
+  assert.equal(await saved(), 'en')
+  assert.equal(await page.locator('#filename').textContent(), 'groups.jhp')
+  const draft = await editor.inputValue() + '\n// local edit'
+  await editor.fill(draft)
+  await language.click()
+  assert.equal(await editor.inputValue(), draft)
+  const bookmark = new URL(await page.evaluate(() => location.href))
+  assert.equal(bookmark.searchParams.get('lang'), 'en')
+  assert.equal(bookmark.searchParams.get('example'), 'modules/groups')
+  assert.equal(bookmark.searchParams.get('from'), 'manual')
+  assert.equal(bookmark.hash, '#playground')
+  await page.locator('#examples [data-file="switches"]').click()
+  assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get('example')), 'switches')
+  await page.locator('#more-examples').selectOption('modules/groups')
+  assert.equal(await editor.inputValue(), draft)
+  assert.equal(await page.evaluate(() => location.href), bookmark.href)
+  await open('?lang=invalid', 'en')
+  await language.click()
+  assert.equal(await saved(), 'ko')
+  await page.evaluate(() => localStorage.setItem('jihoop-lang', 'invalid'))
+  await open('?lang=invalid', 'ko')
+  await page.evaluate(() => localStorage.setItem('jihoop-lang', 'en'))
+  for (const [path, lang] of [['docs/derived/', 'en'], ['docs/ko/derived/', 'ko']]) {
+    await page.goto(base + path)
+    const home = base + '?lang=' + lang
+    assert.equal(await page.locator('.folio-brand').evaluate(a => a.href), home)
+    assert.equal(await page.locator('.try').evaluate(a => a.href), home + '#playground')
+    assert.equal(await portalLink.getAttribute('href'), portal(lang))
+    const example = page.locator('article a[href*="example=derived"]')
+    const url = new URL(await example.evaluate(a => a.href))
+    assert.equal(url.origin + url.pathname, base)
+    assert.equal(url.searchParams.get('lang'), lang)
+    assert.equal(url.hash, '#playground')
+  }
+  await page.locator('article a[href*="example=derived"]').click()
+  await page.waitForURL(base + '?lang=ko&example=derived#playground')
+  await page.waitForSelector('#editor:enabled')
+  assert.equal(await page.locator('#filename').textContent(), 'derived.jhp')
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+  assert.equal(await saved(), 'en')
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('Storage blocked', 'SecurityError') }})
+  })
+  await open('?lang=en&example=switches#playground', 'en')
+  await language.click()
+  await page.reload()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+  await page.close()
+  console.log('Shared languages, saved choices, example links and editor drafts passed')
+}
+
 try {
+  await languageLinks()
   const p = await browser.newPage({
     locale: 'en-US', colorScheme: 'light', viewport: {width: 1440, height: 960},
     permissions: ['clipboard-write', 'clipboard-read']
@@ -94,7 +169,7 @@ try {
   await visit('docs/ko/derived/')
   assert.match(await activate(proof), /통과/)
   await find('.folio-brand').click()
-  await p.waitForURL(base)
+  await p.waitForURL(base + '?lang=ko')
   assert.equal(await find('html').getAttribute('lang'), 'ko')
   await p.waitForFunction(() => document.querySelector('#status')?.textContent === 'exit 0')
   assert.equal(await find('#filename').innerText(), 'switches.jhp')
@@ -133,6 +208,7 @@ try {
     }), chapter + ' shows both scripts on the first page of the spectral sequence')
   }
   await plain.goto(base + 'docs/ko/yoneda/')
+  assert.equal(await plain.locator('.try').evaluate(a => a.href), base + '?lang=ko#playground')
   assert(await plain.locator('.folio-math math semantics annotation[encoding="application/x-tex"]').count() > 0)
   assert.equal(await plain.locator('.folio-math annotation:visible').count(), 0)
   assert.equal(await plain.locator('textarea').count(), 0)

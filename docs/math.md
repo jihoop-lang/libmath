@@ -24,6 +24,10 @@ The output is `false true false`. [`xor2`](../algebra/f2.jhp) adds two bits
 modulo two. Adding `true` flips the light. Change `start` to `true` and
 predict the three values before you run it again.
 
+Open the [full switch example](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+to share it. Choosing a language or another example updates the address.
+The link opens the original example. Your edits stay in this tab.
+
 The theorem `twice` covers **both** starting states. The `==` in its
 conclusion asks for a proof of `Path(Bool, toggle(toggle(light)), light)`.
 The tactic `decide` checks each possible input.
@@ -57,7 +61,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 Skip the first two commands if you already have a project.
 
 ```sh

@@ -19,7 +19,7 @@ Both examples work for any small commutative ring A. In the first,
 M can be any small A-module. The identifications π₁ ≅ M in the first
 row and πₙ ≅ A in the second preserve the A-module structure.
 
-After [installing jihoop](https://jihoop-lang.github.io/jihoop/#install), run these commands from the
+After [installing jihoop](https://jihoop-lang.github.io/jihoop/?lang=en#install), run these commands from the
 repository root. Save each proof block in its own file and use
 `jihoop check --offline FILE.jhp` to check it.
 
@@ -682,7 +682,7 @@ k\otimes_R k &\cong k,\\
 \end{aligned}
 $$
 
-[Run the computation](https://jihoop-lang.github.io/libmath/?example=derived#playground)
+[Run the computation](https://jihoop-lang.github.io/libmath/?lang=en&example=derived#playground)
 or check the complete example from the repository root.
 
 ```sh
