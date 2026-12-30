@@ -24,12 +24,23 @@ println(start, once, toggle(once))
 2로 나눈 나머지를 구합니다. `true`를 더하면 전등이 켜지거나 꺼집니다.
 `start`를 `true`로 바꾸면 어떤 값 세 개가 나올지 예상한 다음 다시 실행해 보세요.
 
+[스위치 예제 전체](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#playground)를
+열어 주소를 공유해 보세요. 언어나 예제를 바꾸면 주소도 바뀝니다.
+섹션 사이를 **뒤로** 또는 **앞으로** 이동하면 주소에 표시된 언어와
+예제로 돌아갑니다.
+주소에는 원래 예제만 담깁니다. **이 탭에 저장됨**이 보이면 새로고침하거나
+다른 예제를 열었다가 돌아와도 편집한 내용이 남습니다. **실행**을 눌러
+이어서 확인하세요. **예제 초기화**는 현재 예제의 수정 내용만 지웁니다.
+저장할 수 없다는 안내가 보이면 페이지를 떠나기 전에 코드를 복사하세요.
+
 `twice`는 처음에 전등이 **켜져 있을 때와 꺼져 있을 때**를 모두 다룹니다.
 정리의 결론에 쓴 `==`는 `Path(Bool, toggle(toggle(light)), light)`의 증명을
 요구합니다. `decide` 전술이 가능한 입력을 하나씩 검사합니다.
 
 1. `by decide`를 `by ?`로 바꿔 보세요. Jihoop이 아직 증명할 목표를 보여 주고
-   `by decide`를 제안합니다. 제안대로 고치면 증명이 완성됩니다.
+   `by decide`를 제안합니다. 플레이그라운드 출력에서 밑줄 친 파일 이름과
+   위치를 누르면 편집기의 오류 지점으로 돌아갑니다. `by decide`로 고치면
+   증명이 완성됩니다.
 2. 정리 안의 `toggle(toggle(light))`를 `toggle(light)`로 바꿔 보세요.
    Jihoop이 프로그램을 실행하기 전에 반례를 찾습니다.
    `light : Bool = true`일 때 한 번만 누르면 전등이 꺼집니다.
@@ -56,7 +67,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을 설치하세요.
+[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh

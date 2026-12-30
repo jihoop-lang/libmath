@@ -24,12 +24,23 @@ The output is `false true false`. [`xor2`](../algebra/f2.jhp) adds two bits
 modulo two. Adding `true` flips the light. Change `start` to `true` and
 predict the three values before you run it again.
 
+Open the [full switch example](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+to share it. Choosing a language or another example updates the address.
+When you use **Back** or **Forward** between sections, the playground
+shows the language and example in the restored address.
+The link shares the original example. When you see **Draft saved in this tab**,
+you can reload or switch examples and come back to your edits.
+Press **Run** to try a restored draft. **Reset example** discards only
+the current draft. If saving is unavailable, copy your code before leaving.
+
 The theorem `twice` covers **both** starting states. The `==` in its
 conclusion asks for a proof of `Path(Bool, toggle(toggle(light)), light)`.
 The tactic `decide` checks each possible input.
 
 1. Replace `by decide` with `by ?`. Jihoop shows the unfinished goal and
-   suggests `by decide`. Restore it to finish the proof.
+   suggests `by decide`. In the playground output, select the underlined
+   file name and position to return to the error in the editor. Restore
+   `by decide` to finish the proof.
 2. Change `toggle(toggle(light))` to `toggle(light)` in the theorem.
    Jihoop finds a counterexample before running the program. When
    `light : Bool = true`, one flip leaves the light off.
@@ -57,7 +68,7 @@ statement of `xorZero(x)`.
 
 ## Run locally
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install).
+Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 Skip the first two commands if you already have a project.
 
 ```sh

@@ -4,10 +4,32 @@
 [Manual](https://jihoop-lang.github.io/libmath/docs/) ·
 [Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/)
 
+## Share a playground example
+
+Open the light switch in [English](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+or [Korean](https://jihoop-lang.github.io/libmath/?lang=ko&example=switches#playground).
+The link sets the language for that visit. Without a valid `lang`, the
+playground uses the reader's saved choice or the browser language.
+Choose a language or example and copy the updated address to share it.
+When you use Back and Forward between sections, the playground follows
+the restored address. Moving between sections of the same example keeps
+your current output.
+The address contains the example name. Edits stay in the current tab.
+The playground restores each draft after a reload while the published
+example is unchanged. It waits for **Run** before executing a draft.
+**Reset example** discards that example's edits. If storage is blocked,
+full or the edit exceeds 65,536 UTF-16 code units, the editor keeps the
+draft in memory and asks you to copy it before leaving.
+
+When compilation fails, click the underlined file and position in the
+output or focus it and press Enter. The editor selects the identifier or
+places the caret at the reported position. Only errors in the open example
+link back to the editor. Program output stays plain text.
+
 ## Build and test
 
 Run from the repository root on Linux with
-[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install),
 Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
 

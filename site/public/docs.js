@@ -12,9 +12,17 @@ button.onclick = () => {
   try { localStorage.setItem('jihoop-theme', root.dataset.theme) } catch {}
 }
 
-for (const link of document.querySelectorAll('.folio-locale, .folio-brand, .try')) {
+for (const link of document.querySelectorAll('.folio-locale')) {
   link.addEventListener('click', () => {
-    // The homepage has one URL for both languages, including its playground.
-    try { localStorage.setItem('jihoop-lang', link.hreflang || root.lang) } catch {}
+    try { localStorage.setItem('jihoop-lang', link.hreflang) } catch {}
   })
+}
+
+// The Markdown also lives on GitHub. In a built manual, open the matching
+// playground beside that manual, including in a local preview or subdirectory.
+const home = document.querySelector('.folio-brand')
+for (const link of document.querySelectorAll('article a[href^="https://jihoop-lang.github.io/libmath/?"]')) {
+  const target = new URL(link.search + link.hash, home.href)
+  if (!target.searchParams.has('lang')) target.searchParams.set('lang', root.lang)
+  link.href = target.href
 }

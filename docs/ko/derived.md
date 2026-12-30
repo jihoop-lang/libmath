@@ -16,7 +16,7 @@
 A-가군이어도 됩니다. 첫 행의 π₁ ≅ M과 둘째 행의 πₙ ≅ A는 모두 A-가군 구조를
 보존합니다.
 
-[jihoop을 설치](https://jihoop-lang.github.io/jihoop/#install)한 뒤 저장소 최상위 디렉터리에서 아래 명령을
+[jihoop을 설치](https://jihoop-lang.github.io/jihoop/?lang=ko#install)한 뒤 저장소 최상위 디렉터리에서 아래 명령을
 실행하세요. 각 증명 블록은 별개의 파일로 저장하고
 `jihoop check --offline FILE.jhp`로 검사합니다.
 
@@ -652,7 +652,7 @@ k\otimes_R k &\cong k,\\
 \end{aligned}
 $$
 
-[계산을 실행](https://jihoop-lang.github.io/libmath/?example=derived#playground)하거나
+[계산을 실행](https://jihoop-lang.github.io/libmath/?lang=ko&example=derived#playground)하거나
 저장소 최상위 디렉터리에서 예제 전체를 검사하세요.
 
 ```sh

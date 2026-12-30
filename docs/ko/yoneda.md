@@ -11,7 +11,7 @@ $$
 
 정방향 사상은 자연변환 $\alpha$를 $\mathrm{id}_a$에서 평가합니다.
 역방향 사상은 $u\in P(a)$를 받아 각 화살표 $f:x\to a$를 $P(f)(u)$로
-보냅니다. [배선을 바꿔 가며](https://jihoop-lang.github.io/libmath/?example=yoneda#playground)
+보냅니다. [배선을 바꿔 가며](https://jihoop-lang.github.io/libmath/?lang=ko&example=yoneda#playground)
 두 전등의 상태를 확인해 보세요.
 
 저장소 최상위 디렉터리에서 증명을 검사하고 [전등 두 개 예제](../../examples/yoneda.jhp)를
