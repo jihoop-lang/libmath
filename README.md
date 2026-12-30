@@ -1,4 +1,4 @@
-# libmath 0.2.1
+# libmath 0.2.2
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -11,7 +11,10 @@ algebra, topology, categories, algebraic geometry and derived geometry.
 [Korean manual](https://jihoop-lang.github.io/libmath/docs/ko/) ·
 [API](https://jihoop-lang.github.io/libmath/docs/api/)
 
-In 0.2.1, [flip a light switch twice](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
+The 0.2.2 playground keeps a draft for each example in your browser.
+Switch examples or languages and return with Back to resume editing.
+
+[Flip a light switch twice](https://jihoop-lang.github.io/libmath/?lang=en&example=switches#playground)
 and prove that the light returns to its starting state. Run the code in
 your browser or check it locally with Jihoop. The [lesson](docs/math.md)
 explains both proofs and shows how to ask for a hint.
@@ -36,7 +39,7 @@ jihoop fetch
 
 The shorter `jihoop add libmath` selects the same Git URL and branch.
 
-For the 0.2.1 source release, replace `branch main` with `tag v0.2.1`.
+For the 0.2.2 source release, replace `branch main` with `tag v0.2.2`.
 Commit `project.jhp` and `jihoop.lock` with your project. Existing
 `@libmath/` and `import libmath` paths keep working. Save the following as
 `switches.jhp` beside the project manifest.

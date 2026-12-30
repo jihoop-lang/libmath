@@ -81,8 +81,8 @@ jihoop fetch
 The shorter `jihoop add libmath` selects the same Git URL and branch.
 
 Save the first program as `switches.jhp` next to `project.jhp` and run
-`jihoop run --offline switches.jhp`. To pin libmath 0.2.1, replace
-`branch main` with `tag v0.2.1` above. Commit `project.jhp` and
+`jihoop run --offline switches.jhp`. To pin libmath 0.2.2, replace
+`branch main` with `tag v0.2.2` above. Commit `project.jhp` and
 `jihoop.lock` together.
 
 ## Is minus one odd?
@@ -117,6 +117,12 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 
 Remove `plusZeroRight` from the list after `only` and check again to see
 the remaining goal.
+
+## What's new in 0.2.2
+
+On the [playground](https://jihoop-lang.github.io/libmath/?lang=en#playground),
+switch between examples without losing edits. Use Back and Forward to revisit
+a draft. A diagnostic can take you to its source location in the editor.
 
 ## What's new in 0.2.1
 

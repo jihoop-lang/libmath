@@ -81,8 +81,8 @@ jihoop fetch
 `main` 브랜치를 사용합니다.
 
 첫 프로그램을 `project.jhp` 옆에 `switches.jhp`로 저장한 뒤
-`jihoop run --offline switches.jhp`를 실행하세요. libmath 0.2.1을 사용하려면
-위 명령에서 `branch main`을 `tag v0.2.1`로 바꾸세요. `project.jhp`와
+`jihoop run --offline switches.jhp`를 실행하세요. libmath 0.2.2을 사용하려면
+위 명령에서 `branch main`을 `tag v0.2.2`로 바꾸세요. `project.jhp`와
 `jihoop.lock`은 함께 커밋합니다.
 
 ## 마이너스 1은 홀수일까?
@@ -114,6 +114,12 @@ theorem addOne(n: Nat) -> Path(Nat, plusNat(n, suc(zero)), suc(n)) by {
 ```
 
 `only` 뒤의 목록에서 `plusZeroRight`를 지우고 다시 검사해 남은 목표를 확인하세요.
+
+## 0.2.2에서 달라진 점
+
+[실습 창](https://jihoop-lang.github.io/libmath/?lang=ko#playground)에서 예제를
+바꿔도 편집 내용이 남습니다. 브라우저의 뒤로 가기와 앞으로 가기로 작업하던
+예제로 돌아가거나 오류 메시지를 선택해 해당 코드 위치로 이동할 수 있습니다.
 
 ## 0.2.1에서 달라진 점
 
