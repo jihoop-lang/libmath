@@ -27,6 +27,11 @@ async function languageLinks() {
     await page.waitForSelector('#editor:enabled')
   }
   await open('?lang=en&example=switches#playground', 'en')
+  await page.locator('#more-examples').selectOption('lamps.jihoop')
+  assert.equal(await page.locator('#filename').textContent(), 'lamps.jihoop')
+  await page.waitForFunction(() => document.getElementById('output').textContent.trim() === '5\n6\n5')
+  await open('?lang=ko&example=lamps.jihoop#playground', 'ko')
+  assert.equal(await page.locator('#filename').textContent(), 'lamps.jihoop')
   assert.equal(await saved(), null)
   await page.evaluate(() => localStorage.setItem('jihoop-lang', 'en'))
   await open('?lang=ko&example=modules/groups&from=manual#playground', 'ko')

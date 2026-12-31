@@ -1,6 +1,6 @@
 # 증명과 테스트
 
-[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치한 뒤
+[Jihoop 0.30.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치한 뒤
 libmath를 내려받은 디렉터리에서 예제를 실행하세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는
 프로젝트 파일이 있습니다. 새 파일에서 `@libmath/`를 쓰려면 `examples/`에 저장하거나
 [별도 프로젝트에 패키지를 추가](math.md)하세요.

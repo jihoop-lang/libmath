@@ -66,9 +66,23 @@ Each `rw` rewrites part of the equation with a library theorem.
 sum with `false`. The goal is now `xor2(x, false) == x`, exactly the
 statement of `xorZero(x)`.
 
+## A panel of 64 lights
+
+[Select a group of lights](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps.jihoop#playground)
+by putting a 1 in each matching bit of a 64-bit mask.
+With the last three lights in state `101` and mask `011`, flipping the two
+rightmost switches gives `110`. Flip the same switches again to restore `101`.
+In decimal, the program prints 5, 6 and 5.
+
+The [checked module](../algebra/lamps.jihoop) uses bitwise exclusive or
+to add in each copy of the two-element group. `bv_decide` proves cancellation
+for every pair of words. It also proves that unselected lights stay unchanged.
+Replace the second mask in `twice` with `1u64` to see why the masks must agree.
+Run `jihoop test --offline lamps` in the checkout to test both claims.
+
 ## Run locally
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
+Install [Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 Skip the first two commands if you already have a project.
 
 ```sh

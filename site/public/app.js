@@ -266,7 +266,8 @@ function select(button, navigating = false) {
   if (!sources) return
   examples.forEach(el => el.setAttribute('aria-pressed', String(el === button)))
   if (button) moreExamples.value = ''
-  const filename = (button?.dataset.file ?? moreExamples.value) + '.jhp'
+  const id = button?.dataset.file ?? moreExamples.value
+  const filename = id.endsWith('.jihoop') ? id : id + '.jhp'
   // Visiting another section with the same example must leave the cursor,
   // active run and output alone.
   if (navigating && current === 'examples/' + filename) return

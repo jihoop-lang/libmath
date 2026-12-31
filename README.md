@@ -19,6 +19,10 @@ and prove that the light returns to its starting state. Run the code in
 your browser or check it locally with Jihoop. The [lesson](docs/math.md)
 explains both proofs and shows how to ask for a hint.
 
+In the [64-light example](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps.jihoop#playground),
+one machine word represents the lights and another selects the switches.
+The [proof](algebra/lamps.jihoop) covers every starting pattern and every selection.
+
 The library computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
 [maps of connected circle covers](docs/covermaps.md) and constructs
 [pointwise left Kan extensions](docs/kan.md). Explore the
@@ -29,7 +33,7 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-Install [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
+Install [Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 From a project containing `project.jhp`, run the following commands.
 
 ```sh
@@ -68,6 +72,7 @@ use `path("libmath", "..")` so they see local changes immediately.
 
 ```sh
 jihoop run examples/switches.jhp
+jihoop run examples/lamps.jihoop
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
 jihoop run examples/yoneda.jhp

@@ -1,7 +1,7 @@
 # Checking the proofs
 
 Run these commands from the libmath checkout with
-[Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
+[Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
 The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).

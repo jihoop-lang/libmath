@@ -65,9 +65,24 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 `xorAssoc`로 두 `y`를 한데 묶고 `xorSelf`로 그 합을 `false`로 바꿉니다.
 남은 목표 `xor2(x, false) == x`는 `xorZero(x)`가 증명하는 등식과 정확히 같습니다.
 
+## 전등 64개 켜고 끄기
+
+[전등을 여러 개 고르려면](https://jihoop-lang.github.io/libmath/?lang=ko&example=lamps.jihoop#playground)
+64비트 마스크에서 해당하는 자리를 1로 표시하세요.
+마지막 세 전등이 `101`이고 마스크가 `011`이면 오른쪽 두 스위치를
+눌렀을 때 `110`이 됩니다. 같은 스위치를 다시 누르면 `101`로 돌아옵니다.
+프로그램은 이 값을 십진수로 5, 6, 5 순서로 출력합니다.
+
+[검증한 모듈](../algebra/lamps.jihoop)은 비트별 배타적 논리합으로
+각 자리에서 두 원소를 가진 군의 덧셈을 계산합니다.
+`bv_decide`는 모든 초기 상태와 마스크에 대해 두 번 누르면 원래 상태로
+돌아오고 선택하지 않은 전등은 그대로임을 증명합니다.
+`twice`에서 두 번째 마스크를 `1u64`로 바꿔 두 마스크가 같아야 하는 이유를
+확인하세요. 저장소에서 `jihoop test --offline lamps`로 두 경우를 검사합니다.
+
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치하세요.
+[Jihoop 0.30.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh

@@ -23,6 +23,7 @@ for (const [name, source] of Object.entries(examples)) {
   assert.equal(result.status, 0, name)
   if (name === 'mixed.jhp') assert.match(result.output, /^identity    on   off\n/)
   if (name === 'examples/switches.jhp') assert.equal(result.output, 'false true false\n')
+  if (name === 'examples/lamps.jihoop') assert.equal(result.output, '5\n6\n5\n')
   if (name === 'examples/derived.jhp') assert.match(result.output, /2 +e +0 +0 +1\n$/)
   if (name === 'examples/shift.jhp') assert.match(result.output, /\(1,0\) +0 +1\n\(0,1\) +0 +0\n/)
   if (name === 'examples/scheme.jhp') assert.match(result.output, /\(1,1\)   \{L, R\}  \(1,1\)\n$/)
