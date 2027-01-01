@@ -17,13 +17,14 @@ jihoop check --offline mod.jhp
 jihoop run --offline examples/switches.jhp
 jihoop run --offline examples/lamps.jhp
 jihoop test --offline lamps
+jihoop test --offline package
 jihoop test --offline
 ```
 
 `switches`는 `false true false`, `lamps`는 각 줄에 `5`, `6`, `5`를 출력합니다.
 전등의 `cancelMask`, `combineMasks`, `leaveUnselected`는
 64비트 XOR의 성질을 `bv_decide`로 검사합니다. 두 번째 반전 마스크를
-바꾼 잘못된 정리는 반례와 함께 거부되어야 합니다.
+바꾼 잘못된 정리는 반례와 함께 거부되어야 합니다. 오프라인 Git 패키지 소비자 검사도 동일한 `.jhp` 예제를 실행합니다.
 
 ## 연구 이력과 제한
 
