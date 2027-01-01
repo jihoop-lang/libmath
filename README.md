@@ -1,6 +1,6 @@
 # libmath
 
-[Jihoop package guide](ORIGINAL.md) · [Lambda guide](LAMBDA.md) · [Lambda 한국어 사용법](LAMBDA.ko.md) · [Proof checks](https://github.com/jihoop-lang/libmath/actions/workflows/test.yml)
+[Jihoop package guide](ORIGINAL.md) · [복구 통합 안내](RECOVERY.ko.md) · [Lambda guide](LAMBDA.md) · [Lambda 한국어 사용법](LAMBDA.ko.md) · [Proof checks](https://github.com/jihoop-lang/libmath/actions/workflows/test.yml)
 
 Machine-checked mathematics for [Jihoop](https://github.com/jihoop-lang/jihoop), from cubical foundations and algebra to topology and derived geometry.
 
