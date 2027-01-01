@@ -28,6 +28,10 @@ link back to the editor. Program output stays plain text.
 
 ## Build and test
 
+This website intentionally retains the earlier Wasm compiler and Aleph `.jihoop`
+playground examples. The primary library source tests use recovered Jihoop 0.33;
+the online playground still demonstrates the historic 0.30-era toolchain.
+
 Run from the repository root on Linux with
 [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0),
 Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
