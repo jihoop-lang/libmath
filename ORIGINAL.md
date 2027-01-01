@@ -1,7 +1,10 @@
-# Original libmath 0.2.2 package
+# Original libmath JHP package
 
-These instructions use Jihoop 0.30 and its `.jhp` toolchain. For the
-current version, use the [Jihoop 0.32 guide](LAMBDA.md).
+The current source integration uses the recovered `.jhp` toolchain, pinned in CI
+to [Jihoop 0.33.0 candidate](https://github.com/jihoop-lang/jihoop/tree/bbb30e4bd93c099b958e2214d8534cecc19d0c50).
+The existing libmath v0.2.2 release remains unchanged. For the separate
+`.jhl` edition, use the [Jihoop Lambda guide](LAMBDA.md). The online playground
+and website build below intentionally retain their historical 0.30-era toolchain.
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -24,7 +27,8 @@ explains both proofs and shows how to ask for a hint.
 
 In the [64-light example](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps.jihoop#playground),
 one machine word represents the lights and another selects the switches.
-The [proof](algebra/lamps.jihoop) covers every starting pattern and every selection.
+The [historical proof](algebra/lamps.jihoop) covers every starting pattern and every selection.
+For Jihoop 0.33 use the equivalent [JHP proof](algebra/lamps.jhp) and [JHP program](examples/lamps.jhp), not the earlier `.jihoop` file.
 
 The library computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
 [maps of connected circle covers](docs/covermaps.md) and constructs
@@ -36,7 +40,7 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-Install [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0).
+Use the matching [Jihoop 0.33.0 recovery toolchain](https://github.com/jihoop-lang/jihoop/blob/bbb30e4bd93c099b958e2214d8534cecc19d0c50/RECOVERY.md).
 From a project containing `project.jhp`, run the following commands.
 
 ```sh
@@ -46,7 +50,7 @@ jihoop fetch
 
 The shorter `jihoop add libmath` selects the same Git URL and branch.
 
-For the 0.2.2 source release, replace `branch main` with `tag v0.2.2`.
+For the unchanged historical 0.2.2 source release, replace `branch main` with `tag v0.2.2` and use its documented historical toolchain.
 Commit `project.jhp` and `jihoop.lock` with your project. Existing
 `@libmath/` and `import libmath` paths keep working. Save the following as
 `switches.jhp` beside the project manifest.
@@ -75,7 +79,7 @@ use `path("libmath", "..")` so they see local changes immediately.
 
 ```sh
 jihoop run examples/switches.jhp
-jihoop run examples/lamps.jihoop
+jihoop run examples/lamps.jhp
 jihoop check foundations/univalence.jhp
 jihoop run examples/winding.jhp
 jihoop run examples/yoneda.jhp
@@ -100,7 +104,7 @@ or `jihoop test --show programs/winding` to read a case. Run it with
 | `jihoop test cross` | Run Linux and WASI clients and compiler hosts on Linux | Node, QEMU, Git for fetching the toolchain |
 | `jihoop test generators` | Proof generators and independent finite calculations | None |
 | `jihoop test agda` | Independent Cubical Agda translations | Agda |
-| `jihoop ci site` | [Website](site/README.md), reference and playground | Node, Git |
+| `jihoop ci site` | [Historical website](site/README.md), reference and playground | Jihoop 0.30, Node, Git |
 
 The original modules and their documentation were split from
 [jihoop](https://github.com/jihoop-lang/jihoop). The history records

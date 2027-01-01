@@ -1,11 +1,13 @@
-# Jihoop 0.32로 libmath 사용하기
+# Jihoop Lambda 0.32로 libmath 사용하기
 
 [English](LAMBDA.md) · [기본 모듈](mod.jhl) · [증명 파일](tests/) · [실행 예제](examples/)
 
 ## 설치하기
 
+이 보존된 연구판은 별도 [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda) 컴파일러를 사용합니다. 기본 `.jhp` 패키지는 Jihoop 0.33을 사용하며, [해당 안내](ORIGINAL.md)를 참고하세요. 두 도구 모음을 혼용하지 마세요.
+
 Linux x86-64와 ARM64, Windows x64, Apple Silicon용 macOS 중 사용 환경에
-맞는 [Jihoop 0.32.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.32.0)을
+맞는 [기존 Jihoop Lambda 0.32.0 릴리스](https://github.com/jihoop-lang/jihoop/releases/tag/v0.32.0)을
 받으세요. 압축을 풀고 `lib`과 `bin`을 같은 상위 폴더에 둔 채 `bin`을
 `PATH`에 추가하세요. 기본 브랜치에 `.jhl` 라이브러리가 들어 있습니다.
 새 폴더에서 아래 명령을 실행하세요. 저장소를 받을 때만 네트워크가 필요합니다.
@@ -152,7 +154,7 @@ jihoop prove -- "${files[@]}"
 변환 과정에서 문법과 가져오기 경로를 바꾸고 Lambda 예약어와 겹치는 이름을
 조정했습니다. 원래 언어에서 펼칠 수 있는 증명은 Lambda의 `lemma`로 옮깁니다.
 
-원본 `.jhp` 파일도 그대로 사용할 수 있습니다. 기존 실행 도구와
+원본 `.jhp` 파일은 Jihoop 0.33의 기본 패키지로 남아 있습니다. 기존 실행 도구와
 `tests/`에서 `fn main`을 사용하는 프로그램 19개, 의도적으로 잘못 작성한
 증명 파일 13개는 Lambda의 성공 사례 집계에서 제외했습니다. 별도의
 [램프 증명](algebra/lamps.jihoop)과 [실행 예제](examples/lamps.jihoop)는
