@@ -1,10 +1,12 @@
-# libmath for Jihoop 0.32
+# libmath for Jihoop Lambda 0.32
 
 [한국어](LAMBDA.ko.md) · [Public root](mod.jhl) · [Proof files](tests/) · [Examples](examples/)
 
 ## Install
 
-Get [Jihoop 0.32.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.32.0)
+This preserved edition uses the separate [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda) compiler. The original package targets Jihoop 0.33; see [its guide](ORIGINAL.md). Keep the two toolchains separate.
+
+Get the historical [Jihoop Lambda 0.32.0 release](https://github.com/jihoop-lang/jihoop/releases/tag/v0.32.0)
 for Linux x86-64 or ARM64, Windows x64 or macOS on Apple Silicon. Unpack
 the archive, keep `lib` next to `bin` and put `bin` on your `PATH`.
 The default branch contains the native `.jhl` library. From a new directory
@@ -150,7 +152,7 @@ The other six examples come from the [compiler examples](https://github.com/jiho
 with local import paths. Four of them were converted from pure Jihoop.
 The port changes syntax, names reserved by Lambda and import paths.
 A transparent proof in the original language becomes a `lemma`.
-The existing `.jhp` files remain available for earlier versions of Jihoop. The runtime harnesses,
+The `.jhp` files remain the primary Jihoop 0.33 package; they are not replaced by this edition. The runtime harnesses,
 19 programs using `fn main` in `tests/`, and 13 intentionally invalid
 proof files are excluded from the positive Lambda checks. The separate
 [`.jihoop` lamp proofs](algebra/lamps.jihoop) and [lamp program](examples/lamps.jihoop)
