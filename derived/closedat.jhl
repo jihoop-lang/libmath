@@ -1,0 +1,45 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/ring.jhl" { ringZero }
+import "../data/nat.jhl" { Nat, predNat, suc }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "moore.jhl" { InMoore, MooreChains, mooreD, mooreExt, mooreGroup }
+import "pi.jhl" { mooreOut }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act }
+
+pub def KilledFace[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: X(suc(n)), r: SimplexOp(suc(n), n)): Type =
+    Path(X(n), fst(act[X](S, suc(n), n, r))(x), ringZero(fst(fst(S)(n))))
+
+// Separate the cycle condition on the underlying simplex from its
+// packaging as a normalized chain with zero differential.
+pub def ClosedAt[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: X(n)): Type =
+    Sigma(u: InMoore[X](S, n, x), Path(
+        MooreChains[X](S, predNat(n)),
+        mooreOut[X](S, n, (x, u)),
+        unit[MooreChains[X](S, predNat(n))](fst(mooreGroup[X](S, predNat(n))))
+    ))
+
+pub def allFaces(n: Nat, i: Slot(suc(suc(n)))): SimplexOp(suc(n), n) =
+    match i {
+        firstSlot => finalOp(n),
+        laterSlot(j) => faceOp(n, j)
+    }
+
+pub opaque closedAtSuccessor[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    x: X(suc(n)),
+    h: Pi(i: Slot(suc(suc(n))), KilledFace[X](S, n, x, allFaces(n, i)))
+): ClosedAt[X](S, suc(n), x) =
+    let u: InMoore[X](S, suc(n), x) = λ j => h(laterSlot(Slot(suc(n)), j)) in
+    (
+        u,
+        mooreExt[X](
+            S,
+            n,
+            mooreD[X](S, n, (x, u)),
+            unit[MooreChains[X](S, n)](fst(mooreGroup[X](S, n))),
+            h(firstSlot(Slot(suc(n))))
+        )
+    )

@@ -1,0 +1,153 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/quotient.jhl" { relate }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/surjection.jhl" { byPairs, bySurjection, byTriples }
+import "../foundations/truncation.jhl" { truncRec }
+import "bernstein.jhl" { ExcludedMiddle }
+import "comparison.jhl" { boundInInitial, compareOrders }
+import "embedding.jhl" { BoundedMap, OrdLE, OrdLT, belowBound, ordIrrefl, ordLELT, ordLTLE, ordLTWeak }
+import "ordercode.jhl" {
+    Hartogs,
+    HartogsLT,
+    OrderCode,
+    codeEquiv,
+    hartogsLTProp,
+    hartogsSet,
+    orderType,
+    orderTypeOnto,
+    readOrder
+}
+import "wellorder.jhl" {
+    Before,
+    Holds,
+    InductiveOrder,
+    PointsOf,
+    StrictOrder,
+    WellOrder,
+    WellOrdered,
+    decidedYes,
+    initialSegment,
+    orderBit,
+    orderBitLaws,
+    orderInd
+}
+
+pub opaque hartogsStrict(em: ExcludedMiddle, X: SetObject): StrictOrder(Hartogs(X), HartogsLT(X)) =
+    let H = Hartogs(X) in
+    let R = HartogsLT(X) in
+    let W = readOrder(X) in
+    let f = orderType(X) in
+    let onto = orderTypeOnto(X) in
+    let irr = bySurjection(
+            f,
+            onto,
+            λ a => R(a, a) -> Empty,
+            λ a => negationProp(R(a, a)),
+            λ u => ordIrrefl(em, W(u))
+        ) in
+    let tr = byTriples(
+            f,
+            onto,
+            λ a => λ b => λ c => R(a, b) -> R(b, c) -> R(a, c),
+            λ a => λ b => λ c => λ p => λ q => path i => λ r => λ s => hartogsLTProp(X, a, c, p(r, s), q(r, s), i),
+            λ u => λ v => λ w => λ r => λ s => ordLELT(W(u), W(v), W(w), ordLTWeak(W(u), W(v), r), s)
+        ) in
+    let conn = byPairs(
+            f,
+            onto,
+            λ a => λ b => (R(a, b) -> Empty) -> (R(b, a) -> Empty) -> Path(H, a, b),
+            λ a => λ b => λ p => λ q => path i => λ r => λ s => snd(hartogsSet(X))(a)(b)(p(r, s))(q(r, s))(i),
+            λ u => λ v => λ r => λ s => relate(
+                OrderCode(X),
+                codeEquiv(X),
+                u,
+                v,
+                (compareOrders(em, W(v), W(u), s), compareOrders(em, W(u), W(v), r))
+            )
+        ) in
+    (irr, (tr, conn))
+
+// Induct inside a single well-order U. At x, prove the claim for
+// every code mapping into the segment below x. Each strict predecessor
+// is bounded by some earlier y, where the induction hypothesis applies.
+pub opaque hartogsIndCode(
+    em: ExcludedMiddle,
+    X: SetObject,
+    p: Hartogs(X) -> Bool,
+    step: Pi(c: OrderCode(X), (Pi(d: OrderCode(X), OrdLT(readOrder(X, d), readOrder(X, c)) -> Holds(p(orderType(X, d))))) -> Holds(p(orderType(X, c)))),
+    u: OrderCode(X)
+): Holds(p(orderType(X, u))) =
+    let C = OrderCode(X) in
+    let W = readOrder(X) in
+    let U = W(u) in
+    let S = initialSegment(em, U) in
+    let t = λ c: C => p(orderType(X, c)) in
+    let P = λ x: PointsOf(U) => Pi(c: C, OrdLE(W(c), S(x)) -> Holds(t(c))) in
+    let s: Pi(x: PointsOf(U), IsProp(P(x))) = λ x => λ f => λ g => path i => λ c => λ r => boolSet(t(c), true, f(c, r), g(c, r), i) in
+    let all = orderInd(
+            em,
+            U,
+            P,
+            s,
+            λ x => λ ih => λ c => λ q => step(
+                c,
+                λ d => λ r => truncRec[BoundedMap(W(d), S(x)), Holds(t(d))](
+                    λ b => ih(fst(fst(b)), snd(fst(b)), d, boundInInitial(em, W(d), U, x, b)),
+                    boolSet(t(d), true),
+                    ordLTLE(W(d), W(c), S(x), r, q)
+                )
+            )
+        ) in
+    step(
+        u,
+        λ d => λ r => truncRec[BoundedMap(W(d), U), Holds(t(d))](λ b => all(fst(b), d, belowBound(em, W(d), U, b)), boolSet(t(d), true), r)
+    )
+
+pub opaque hartogsInd(em: ExcludedMiddle, X: SetObject): InductiveOrder(Hartogs(X), HartogsLT(X)) =
+    let R = HartogsLT(X) in
+    let f = orderType(X) in
+    let onto = orderTypeOnto(X) in
+    λ p => λ step => bySurjection(
+        f,
+        onto,
+        λ a => Holds(p(a)),
+        λ a => boolSet(p(a), true),
+        hartogsIndCode(
+            em,
+            X,
+            p,
+            λ c => λ below => step(
+                f(c),
+                bySurjection(
+                    f,
+                    onto,
+                    λ b => R(b, f(c)) -> Holds(p(b)),
+                    λ b => λ u => λ v => path i => λ r => boolSet(p(b), true, u(r), v(r), i),
+                    below
+                )
+            )
+        )
+    )
+
+pub def hartogsOrder(em: ExcludedMiddle, X: SetObject): WellOrder(Hartogs(X)) =
+    (
+        orderBit[Hartogs(X)](em, HartogsLT(X), hartogsLTProp(X)),
+        orderBitLaws[Hartogs(X)](em, HartogsLT(X), hartogsLTProp(X), (hartogsStrict(em, X), hartogsInd(em, X)))
+    )
+
+pub def hartogsOrdinal(em: ExcludedMiddle, X: SetObject): WellOrdered =
+    (hartogsSet(X), hartogsOrder(em, X))
+
+pub opaque orderTypeLT(
+    em: ExcludedMiddle,
+    X: SetObject,
+    u: OrderCode(X),
+    v: OrderCode(X),
+    p: OrdLT(readOrder(X, u), readOrder(X, v))
+): Before(hartogsOrdinal(em, X), orderType(X, u), orderType(X, v)) =
+    let a = orderType(X, u) in
+    let b = orderType(X, v) in
+    decidedYes[HartogsLT(X, a, b)](em(HartogsLT(X, a, b), hartogsLTProp(X, a, b)), p)

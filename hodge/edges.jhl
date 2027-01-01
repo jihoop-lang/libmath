@@ -1,0 +1,162 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derham/readsymbol.jhl" { readFormSymbol }
+import "../derived/edge.jhl" { constantEdge, edgeRetract }
+import "../derived/simplex.jhl" { SimplexOp, degenerateOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" { RAlgebra, algBase, algRing }
+import "../resolution/diagram.jhl" { AlgFamily, Augmentation, SimplicialAlgebra, forgetAlgebra }
+import "../resolution/edges.jhl" { SectionEdges }
+import "../simplicial/module.jhl" { moduleAct, moduleEdgeRetract }
+import "columns.jhl" { HodgeLevels, simplicialForms }
+import "pull.jhl" { AlgebraForms, algebraWedgeD, pullForm, pullFormWedge }
+import "symbols.jhl" { FormFactor, OnForms, SymbolFactor }
+
+private def one(): Nat = suc(zero)
+
+pub def EqualFormEdges[R: Type, N: Type](
+    K: CommRing(R),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, F(zero), G, p)
+): Type =
+    let d = λ r: SimplexOp(one, zero) => pullForm(K, F(one), F(zero), fst(S)(one)(zero)(r), p) in
+    Pi(x: AlgebraForms(K, F(one), p), Path(N, fst(t)(d(initialFaceOp, x)), fst(t)(d(finalOp(zero), x))))
+
+// Apply the two face equations to a single edge db ∧ y. The two
+// entries are independent and can be varied one at a time.
+private opaque symbolEdges[R: Type, N: Type](
+    K: CommRing(R),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t),
+    b: fst(F(one)),
+    y: AlgebraForms(K, F(one), p)
+): let P = F(zero) in
+let a = fst(S)(one)(zero) in
+let w = algebraWedgeD(K, P, p) in
+let z = λ r: SimplexOp(one, zero) => fst(t)(w(fst(fst(a(r)))(b), pullForm(K, F(one), P, a(r), p, y))) in
+Path(N, z(initialFaceOp), z(finalOp(zero))) =
+    let a = fst(S)(one)(zero) in
+    let x = algebraWedgeD(K, F(one), p, b, y) in
+    let h = λ r: SimplexOp(one, zero) => pullFormWedge(K, F(one), F(zero), a(r), p, b, y) in
+    path i => hcomp(
+        N,
+        e(x, i),
+        rev(i),
+        path j => fst(t)(h(initialFaceOp, j)),
+        i,
+        path j => fst(t)(h(finalOp(zero), j))
+    )
+
+// Hold b fixed with a degenerate edge. Then y ↦ t(db ∧ y)
+// coequalizes the faces in degree p.
+private opaque lowerEqualizes[R: Type, N: Type](
+    K: CommRing(R),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t),
+    b: fst(F(zero))
+): EqualFormEdges[R, N](
+    K,
+    F,
+    S,
+    G,
+    p,
+    readFormSymbol[R, fst(F(zero)), N](K, algRing(K, F(zero)), algBase(K, F(zero)), G, p, t, b)
+) =
+    let P = F(zero) in
+    let T = forgetAlgebra(K, F, S) in
+    let c = constantEdge[AlgFamily(K, F)](T, b) in
+    let w = algebraWedgeD(K, P, p) in
+    let v = λ r: SimplexOp(one, zero) => pullForm(K, F(one), P, fst(S)(one)(zero)(r), p) in
+    let h = λ r: SimplexOp(one, zero) => edgeRetract[AlgFamily(K, F)](T, r, b) in
+    λ y => path i => hcomp(
+        N,
+        symbolEdges[R, N](K, F, S, G, p, t, e, c, y, i),
+        rev(i),
+        path j => fst(t)(w(h(initialFaceOp, j), v(initialFaceOp, y))),
+        i,
+        path j => fst(t)(w(h(finalOp(zero), j), v(finalOp(zero), y)))
+    )
+
+// Conversely hold y fixed by degeneracy, and move b to the chosen
+// lift of its image in A. The section s is only a function of sets.
+private opaque changeEntry[R: Type, N: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t),
+    b: fst(F(zero)),
+    y: AlgebraForms(K, F(zero), p)
+): let w = algebraWedgeD(K, F(zero), p) in
+Path(N, fst(t)(w(b, y)), fst(t)(w(s(fst(fst(fst(u)(zero)))(b)), y))) =
+    let X = HodgeLevels(K, F, p) in
+    let T = simplicialForms(K, F, S, p) in
+    let c = moduleAct[R, X](K, T, zero, one, degenerateOp(one), y) in
+    let h = λ r: SimplexOp(one, zero) => moduleEdgeRetract[R, X](K, T, r, y) in
+    let w = algebraWedgeD(K, F(zero), p) in
+    let a = edges(b) in
+    path i => hcomp(
+        N,
+        symbolEdges[R, N](K, F, S, G, p, t, e, fst(a), c, i),
+        rev(i),
+        path j => fst(t)(w(fst(snd(a))(j), h(initialFaceOp, j))),
+        i,
+        path j => fst(t)(w(snd(snd(a))(j), h(finalOp(zero), j)))
+    )
+
+pub def FormDescent[R: Type, N: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    G: AbelianGroup(N),
+    p: Nat
+): Type =
+    Pi(t: OnForms[R, N](K, F(zero), G, p), EqualFormEdges[R, N](K, F, S, G, p, t) -> FormFactor[R, N](K, F(zero), A, fst(u)(zero), G, p, t))
+
+pub opaque descendProducts[R: Type, N: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    G: AbelianGroup(N),
+    p: Nat,
+    ih: FormDescent[R, N](K, A, F, S, u, G, p),
+    t: OnForms[R, N](K, F(zero), G, suc(p)),
+    e: EqualFormEdges[R, N](K, F, S, G, suc(p), t)
+): SymbolFactor[R, N](K, F(zero), A, fst(u)(zero), G, p, t) =
+    let P = F(zero) in
+    let z = readFormSymbol[R, fst(P), N](K, algRing(K, P), algBase(K, P), G, p, t) in
+    let g = λ a: fst(A) => ih(z(s(a)), lowerEqualizes[R, N](K, F, S, G, p, t, e, s(a))) in
+    let h = fst(fst(fst(u)(zero))) in
+    (
+        λ a => fst(g(a)),
+        λ b => λ x => concat(
+            snd(g(h(b)))(x),
+            fst(z(b))(x),
+            sym(changeEntry[R, N](K, A, F, S, u, s, edges, G, p, t, e, b, x))
+        )
+    )

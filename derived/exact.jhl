@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension }
+import "../algebra/group.jhl" { unit }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { FiberOf }
+import "bar.jhl" { simplicialBar }
+import "differential.jhl" { barBoundary, boundaryFormula, finalMap, lastOnTop }
+import "moore.jhl" { MooreChains, mooreD, mooreExt, mooreGroup }
+import "normal.jhl" { Moore, normalForm, topChain, topCoefficient, topTerm }
+import "pi.jhl" { SimplicialPi, exactPi }
+import "power.jhl" { Bar, Root, barRing }
+import "resolution.jhl" { epsilonRoot, resolutionExact }
+import "simplicial.jhl" { SimplicialRing }
+
+// Compare the differential on the actual subgroup with its expression
+// in the rank-one coordinates, in both directions.
+pub opaque readBoundary[A: Type](C: CommRing(A), z: Root(C), n: Nat, x: Moore(C, z, suc(n))): Path(
+    A,
+    barBoundary(C, z, n, topCoefficient(A, suc(n), fst(x))),
+    topCoefficient(A, n, finalMap(C, z, n, fst(x)))
+) =
+    path i => topCoefficient(A, n, finalMap(C, z, n, normalForm(C, z, suc(n), fst(x), snd(x), i)))
+
+pub opaque writeBoundary[A: Type](C: CommRing(A), z: Root(C), n: Nat, a: A): Path(
+    Bar(A, n),
+    finalMap(C, z, n, topTerm(C, suc(n), a)),
+    topTerm(C, n, barBoundary(C, z, n, a))
+) =
+    let p = lastOnTop(C, z, n, a) in
+    concat(
+        p,
+        topTerm(C, n, barBoundary(C, z, n, a)),
+        path i => topTerm(C, n, boundaryFormula(C, z, n, a, rev(i)))
+    )
+
+pub opaque readZero[A: Type](C: CommRing(A), n: Nat): Path(A, topCoefficient(A, n, ringZero(fst(barRing(C, n)))), ringZero(fst(C))) =
+    match n {
+        zero => refl,
+        suc(_) with (p) => p
+    }
+
+pub def oneSided[A: Type](C: CommRing(A)): SimplicialRing(Bar(Dual(A))) =
+    simplicialBar(dualExtension(C), epsilonRoot(C))
+
+// Translate a lift on coefficients back into a lift in the Moore complex.
+pub opaque resolutionMooreExact[A: Type](
+    C: CommRing(A),
+    n: Nat,
+    x: MooreChains[Bar(Dual(A))](oneSided(C), suc(n)),
+    p: Path(
+        MooreChains[Bar(Dual(A))](oneSided(C), n),
+        mooreD[Bar(Dual(A))](oneSided(C), n, x),
+        unit[MooreChains[Bar(Dual(A))](oneSided(C), n)](fst(mooreGroup[Bar(Dual(A))](oneSided(C), n)))
+    )
+): FiberOf(
+    MooreChains[Bar(Dual(A))](oneSided(C), suc(suc(n))),
+    MooreChains[Bar(Dual(A))](oneSided(C), suc(n)),
+    mooreD[Bar(Dual(A))](oneSided(C), suc(n)),
+    x
+) =
+    let R = dualExtension(C) in
+    let e = epsilonRoot(C) in
+    let h = path i => hcomp(
+            Dual(A),
+            topCoefficient(Dual(A), n, fst(p(i))),
+            rev(i),
+            path j => readBoundary(R, e, n, x, rev(j)),
+            i,
+            path j => readZero(R, n, j)
+        ) in
+    let l = resolutionExact(C, n, topCoefficient(Dual(A), suc(n), fst(x)), h) in
+    let y = topChain(R, e, suc(suc(n)), fst(l)) in
+    let q = path i => hcomp(
+            Bar(Dual(A), suc(n)),
+            topTerm(R, suc(n), snd(l)(i)),
+            rev(i),
+            path j => writeBoundary(R, e, suc(n), fst(l), rev(j)),
+            i,
+            path j => normalForm(R, e, suc(n), fst(x), snd(x), j)
+        ) in
+    (
+        y,
+        mooreExt[Bar(Dual(A))](oneSided(C), suc(n), mooreD[Bar(Dual(A))](oneSided(C), suc(n), y), x, q)
+    )
+
+pub opaque resolutionHigher[A: Type](C: CommRing(A), n: Nat): IsContr(SimplicialPi[Bar(Dual(A))](oneSided(C), suc(n))) =
+    exactPi[Bar(Dual(A))](oneSided(C), n, resolutionMooreExact(C, n))

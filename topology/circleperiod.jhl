@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgenerator.jhl" { IntegerGenerator, integerGeneratorProp }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/intsubgroups.jhl" { multiplesSubgroup }
+import "../algebra/subgroups.jhl" { Subgroups, subgroupsSet }
+import "../data/integer.jhl" { Above, Int }
+import "../data/nat.jhl" { Nat }
+import "../foundations/component.jhl" { Mere, mereProp }
+import "../foundations/cubical.jhl" { concat3, sym }
+import "../foundations/proposition.jhl" { IsProp, propEquiv, propOfEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { subtypePath }
+import "circle.jhl" { Circle_ }
+import "circleclassification.jhl" { ConnectedCircleCovers, IsConnectedCircleCover, connectedCircleCoverProp }
+import "circlecomponents.jhl" { cosetRepresentative, cosetRepresentativeAt, sameCircleCover }
+import "circlestabilizer.jhl" { circleStabilizer }
+import "cycliccover.jhl" { CyclicCover }
+
+private opaque coverFromFamily(
+    C: ConnectedCircleCovers,
+    D: ConnectedCircleCovers,
+    u: Mere(Path(Circle_ -> Type, fst(C), fst(D)))
+): Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D)) =
+    let A = Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D)) in
+    let s = subgroupsSet(integerGroup, circleStabilizer(C), circleStabilizer(D)) in
+    u(
+        A,
+        s,
+        λ p => let e = subtypePath.{1, 0}[Circle_ -> Type](IsConnectedCircleCover, connectedCircleCoverProp, C, D, p) in
+        path i => circleStabilizer(e(i))
+    )
+
+private opaque familyFromCover(
+    C: ConnectedCircleCovers,
+    D: ConnectedCircleCovers,
+    p: Path(Subgroups(integerGroup), circleStabilizer(C), circleStabilizer(D))
+): Mere(Path(Circle_ -> Type, fst(C), fst(D))) =
+    λ P => λ t => λ f => fst(sameCircleCover(C, D))(p)(P)(t)(λ q => f(path i => fst(q(i))))
+
+private opaque familyAt(
+    C: ConnectedCircleCovers,
+    H: Subgroups(integerGroup),
+    h: Path(Subgroups(integerGroup), circleStabilizer(C), H),
+    K: Subgroups(integerGroup)
+): BiEquiv(
+    Path(Subgroups(integerGroup), H, K),
+    Mere(Path(Circle_ -> Type, fst(C), fst(cosetRepresentative(K))))
+) =
+    let R = cosetRepresentative(K) in
+    let A = Path(Subgroups(integerGroup), H, K) in
+    let B = Path(Circle_ -> Type, fst(C), fst(R)) in
+    let s = subgroupsSet(integerGroup, H, K) in
+    let q = cosetRepresentativeAt(K) in
+    propEquiv.{1, 2}[A, Mere(B)](
+        s,
+        mereProp(B),
+        λ a => familyFromCover(C, R, concat3(h, K, a, circleStabilizer(R), sym(q))),
+        λ u => concat3(sym(h), circleStabilizer(R), coverFromFamily(C, R, u), K, q)
+    )
+
+// The subgroup test for a specified modulus requires no decision
+// procedure. Forgetting the marking leaves only a mere path.
+pub lemma circleCyclicAt(C: ConnectedCircleCovers, m: Int): BiEquiv(
+    Path(Subgroups(integerGroup), circleStabilizer(C), multiplesSubgroup(m)),
+    Mere(Path(Circle_ -> Type, fst(C), CyclicCover(m)))
+) =
+    familyAt(C, circleStabilizer(C), refl, multiplesSubgroup(m))
+
+// The period is nonnegative. Zero denotes the universal cover.
+pub def CirclePeriod(C: ConnectedCircleCovers): Type(2) =
+    Sigma(n: Nat, Mere(Path(Circle_ -> Type, fst(C), CyclicCover(Above(n)))))
+
+pub def circlePeriodAt(
+    C: ConnectedCircleCovers,
+    H: Subgroups(integerGroup),
+    h: Path(Subgroups(integerGroup), circleStabilizer(C), H)
+): BiEquiv(IntegerGenerator(H), CirclePeriod(C)) =
+    let P = λ n: Nat => Path(Subgroups(integerGroup), H, multiplesSubgroup(Above(n))) in
+    let Q = λ n: Nat => Mere(Path(Circle_ -> Type, fst(C), CyclicCover(Above(n)))) in
+    fiberwiseSigma.{0, 1, 2}[Nat](P, Q, λ n => familyAt(C, H, h, multiplesSubgroup(Above(n))))
+
+pub lemma circlePeriodGenerator(C: ConnectedCircleCovers): BiEquiv(IntegerGenerator(circleStabilizer(C)), CirclePeriod(C)) =
+    circlePeriodAt(C, circleStabilizer(C), refl)
+
+pub opaque circlePeriodProp(C: ConnectedCircleCovers): IsProp(CirclePeriod(C)) =
+    propOfEquiv.{1, 2}[IntegerGenerator(circleStabilizer(C)), CirclePeriod(C)](circlePeriodGenerator(C), integerGeneratorProp(circleStabilizer(C)))

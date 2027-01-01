@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { Away, awayHom }
+import "../algebra/module.jhl" { Module, regularModule }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../foundations/contractible.jhl" { IsContr }
+import "basiccover.jhl" { BasicCover }
+import "basis.jhl" { zBasic, zGreatest }
+import "basissheaf.jhl" { BasisMatching }
+import "global.jhl" { unitChart }
+import "module.jhl" { ModuleChart, chartImage, fractionChart }
+import "moduleglue.jhl" { ModuleGlue }
+import "presheaf.jhl" { restrictModule, restrictModuleBase }
+import "restriction.jhl" { zLeft, zRestrict, zRight }
+import "ringcomparison.jhl" { restrictFraction }
+import "sheaf.jhl" { ChartMatching, chartDescent }
+
+private opaque glueMapPath[M: Type, J: Type, T: J -> Type](
+    r: Pi(i: J, M -> T(i)),
+    s: Pi(i: J, M -> T(i)),
+    e: Pi(i: J, Pi(x: M, Path(T(i), r(i, x), s(i, x)))),
+    y: Pi(i: J, T(i)),
+    a: IsContr(ModuleGlue[M, J, T](r, y))
+): IsContr(ModuleGlue[M, J, T](s, y)) =
+    transport(path t => IsContr(ModuleGlue[M, J, T](λ i => λ x => e(i, x, t), y)), a)
+
+// A compatible family over the whole affine comes from a unique
+// element of M, even when the charts use different presentations.
+pub opaque globalChartDescent[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    J: Type,
+    g: J -> A,
+    h: BasicCover(C, ringOne(fst(C)), J, g),
+    T: Pi(i: J, ModuleChart[A, M](C, V, g(i))),
+    H: Pi(i: J, Pi(j: J, ModuleChart[A, M](C, V, times(fst(C), g(i), g(j))))),
+    y: Pi(i: J, fst(T(i))),
+    e: ChartMatching[A, M](C, V, J, g, T, H, y)
+): IsContr(ModuleGlue[M, J, λ i => fst(T(i))](λ i => chartImage[A, M](C, V, g(i), T(i)), y)) =
+    let a = ringOne(fst(C)) in
+    let u = λ i: J => zGreatest(C, zBasic(C, g(i))) in
+    let U = unitChart[A, M](C, V) in
+    let r = λ i: J => restrictModule[A, M](C, V, a, g(i), U, T(i), u(i)) in
+    glueMapPath[M, J, λ i => fst(T(i))](
+        r,
+        λ i => chartImage[A, M](C, V, g(i), T(i)),
+        λ i => restrictModuleBase[A, M](C, V, a, g(i), U, T(i), u(i)),
+        y,
+        chartDescent[A, M](C, V, a, J, g, u, h, U, T, H, y, e)
+    )
+
+pub opaque zGlobalDescent[A: Type](
+    C: CommRing(A),
+    J: Type,
+    g: J -> A,
+    h: BasicCover(C, ringOne(fst(C)), J, g),
+    y: Pi(i: J, Away(C, g(i))),
+    e: BasisMatching(C, Away(C), λ f => λ b => λ j => fst(zRestrict(C, f, b, j)), J, g, y)
+): IsContr(Sigma(x: A, Pi(i: J, Path(Away(C, g(i)), fst(awayHom(C, g(i)))(x), y(i))))) =
+    let b = λ i: J => λ j: J => times(fst(C), g(i), g(j)) in
+    globalChartDescent[A, A](
+        C,
+        regularModule(C),
+        J,
+        g,
+        h,
+        λ i => fractionChart(C, g(i)),
+        λ i => λ j => fractionChart(C, b(i, j)),
+        y,
+        λ i => λ j => path t => hcomp(
+            Away(C, b(i, j)),
+            e(i, j, t),
+            rev(t),
+            path k => restrictFraction(C, g(i), b(i, j), zLeft(C, g(i), g(j)), y(i), rev(k)),
+            t,
+            path k => restrictFraction(C, g(j), b(i, j), zRight(C, g(i), g(j)), y(j), rev(k))
+        )
+    )

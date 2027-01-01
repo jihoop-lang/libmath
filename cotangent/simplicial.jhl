@@ -1,0 +1,140 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/linear.jhl" { composeLinear, idLinear }
+import "../algebra/module.jhl" { Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat }
+import "../derived/simplex.jhl" { SimplexOp, simplexCompose, simplexId }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algRing }
+pub import "../resolution/diagram.jhl" { Augmentation }
+import "../resolution/diagram.jhl" { SimplicialAlgebra }
+import "../simplicial/module.jhl" { ModuleAction, ModuleActionLaws, SimplicialModule, moduleAct }
+import "forms.jhl" { FormsAt, dAt, formsAtExt, formsAtModule }
+import "maps.jhl" { mapFormsAt }
+
+pub def FormLevels[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    u: Pi(n: Nat, AlgMap(K, F(n), A)),
+    n: Nat
+): Type =
+    FormsAt(K, A, F(n), u(n))
+
+pub def formLevelModule[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    u: Pi(n: Nat, AlgMap(K, F(n), A)),
+    n: Nat
+): Module(fst(A), FormLevels(K, A, F, u, n), algRing(K, A)) =
+    formsAtModule(K, A, F(n), u(n))
+
+pub def formAction[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): ModuleAction[fst(A), FormLevels(K, A, F, fst(u))](algRing(K, A), formLevelModule(K, A, F, fst(u))) =
+    λ n => λ m => λ r => mapFormsAt(K, A, F(n), F(m), fst(u)(n), fst(u)(m), fst(S)(n)(m)(r), snd(u)(n)(m)(r))
+
+// Verify both functor laws on 1 ⊗ dx. In particular, no choice of
+// equality witness for the augmentation enters the resulting maps.
+pub opaque formActionLaws[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): ModuleActionLaws[fst(A), FormLevels(K, A, F, fst(u))](algRing(K, A), formLevelModule(K, A, F, fst(u)), formAction(K, A, F, S, u)) =
+    let C = algRing(K, A) in
+    let X = FormLevels(K, A, F, fst(u)) in
+    let V = formLevelModule(K, A, F, fst(u)) in
+    let d = formAction(K, A, F, S, u) in
+    let gen = λ n: Nat => dAt(K, A, F(n), fst(u)(n)) in
+    (
+        λ n => let p = formsAtExt[R, X(n)](
+                K,
+                A,
+                F(n),
+                fst(u)(n),
+                V(n),
+                d(n, n, simplexId(n)),
+                idLinear[fst(A), X(n)](C, V(n)),
+                λ x => path i => gen(n, fst(snd(S))(n)(x)(i))
+            ) in
+        λ y => path i => fst(fst(p(i)))(y),
+        λ n => λ m => λ k => λ r => λ s => let f = composeLinear[fst(A), X(n), X(m), X(k)](C, V(n), V(m), V(k), d(n, m, r), d(m, k, s)) in
+        let g = d(n, k, simplexCompose(n, m, k, r, s)) in
+        let p = formsAtExt[R, X(k)](
+                K,
+                A,
+                F(n),
+                fst(u)(n),
+                V(k),
+                f,
+                g,
+                λ x => path i => gen(k, snd(snd(S))(n)(m)(k)(r)(s)(x)(i))
+            ) in
+        λ y => path i => fst(fst(p(i)))(y)
+    )
+
+// Share the action and its laws across all degrees of normalization.
+// The equality exposes the original map for any calculation on forms.
+private opaque checkedAction[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): let C = algRing(K, A) in
+let X = FormLevels(K, A, F, fst(u)) in
+let V = formLevelModule(K, A, F, fst(u)) in
+let T = ModuleAction[fst(A), X](C, V) in
+Sigma(d: T, Sigma(laws: ModuleActionLaws[fst(A), X](C, V, d), Path(T, d, formAction(K, A, F, S, u)))) =
+    (formAction(K, A, F, S, u), (formActionLaws(K, A, F, S, u), refl))
+
+pub def simplicialFormsAt[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): SimplicialModule(algRing(K, A), FormLevels(K, A, F, fst(u))) =
+    let a = checkedAction(K, A, F, S, u) in
+    (formLevelModule(K, A, F, fst(u)), (fst(a), fst(snd(a))))
+
+pub opaque formActionPath[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): let X = FormLevels(K, A, F, fst(u)) in
+let V = formLevelModule(K, A, F, fst(u)) in
+Path(
+    ModuleAction[fst(A), X](algRing(K, A), V),
+    fst(snd(simplicialFormsAt(K, A, F, S, u))),
+    formAction(K, A, F, S, u)
+) =
+    snd(snd(checkedAction(K, A, F, S, u)))
+
+pub opaque formActionD[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    n: Nat,
+    m: Nat,
+    r: SimplexOp(n, m),
+    x: fst(F(n))
+): let X = FormLevels(K, A, F, fst(u)) in
+let d = moduleAct[fst(A), X](algRing(K, A), simplicialFormsAt(K, A, F, S, u)) in
+Path(
+    X(m),
+    d(n, m, r, dAt(K, A, F(n), fst(u)(n), x)),
+    dAt(K, A, F(m), fst(u)(m), fst(fst(fst(S)(n)(m)(r)))(x))
+) =
+    let p = formActionPath(K, A, F, S, u) in
+    path i => fst(fst(p(i, n, m, r)))(dAt(K, A, F(n), fst(u)(n), x))

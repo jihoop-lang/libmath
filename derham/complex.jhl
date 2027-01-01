@@ -1,0 +1,72 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { inverse, inverseInverse, unit }
+import "../algebra/grouphom.jhl" { composeHom, homInverse, homUnit }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../cohomology/cochain.jhl" { Cochain, zeroHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+pub import "operator.jhl" { exteriorD, exteriorHom, exteriorWedgeD }
+import "forms.jhl" { Forms, formsModule, wedgeD, wedgeDLinear }
+import "generators.jhl" { formsHomExt }
+
+// In degree zero this is d(da) = 0 by construction. In degree n+1
+// compare d² and zero on each generator da ∧ y. The two signs cancel,
+// and da ∧ d²y vanishes by the induction hypothesis in degree n.
+pub opaque exteriorSquared[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Pi(x: Forms[R, A](K, C, h, n), Path(
+    Forms[R, A](K, C, h, suc(suc(n))),
+    exteriorD[R, A](K, C, h, suc(n), exteriorD[R, A](K, C, h, n, x)),
+    unit(fst(fst(formsModule[R, A](K, C, h, suc(suc(n))))))
+)) =
+    let X = Forms[R, A](K, C, h) in
+    let G = λ k: Nat => fst(fst(formsModule[R, A](K, C, h, k))) in
+    let d = exteriorHom[R, A](K, C, h) in
+    let w = wedgeD[R, A](K, C, h) in
+    let cross = exteriorWedgeD[R, A](K, C, h) in
+    match n {
+        zero => λ x => refl,
+        suc(k) with (ih) => let l = suc(k) in
+            let m = suc(l) in
+            let r = suc(m) in
+            let f = composeHom[X(l), X(m), X(r)](G(l), G(m), G(r), d(l), d(m)) in
+            let z = zeroHom[X(l), X(r)](G(l), G(r)) in
+            formsHomExt[R, A, X(r)](
+                K,
+                C,
+                h,
+                fst(formsModule[R, A](K, C, h, r)),
+                k,
+                f,
+                z,
+                λ a => λ y => let v = fst(d(k))(y) in
+                let t = w(m, a, fst(d(l))(v)) in
+                let p = concat(
+                        inverseInverse[X(r)](G(r), t),
+                        unit[X(r)](G(r)),
+                        concat(
+                            path i => w(m, a, ih(y, i)),
+                            unit[X(r)](G(r)),
+                            homUnit[X(m), X(r)](G(m), G(r), fst(wedgeDLinear[R, A](K, C, h, m, a)))
+                        )
+                    ) in
+                let q = concat(
+                        path i => inverse[X(r)](G(r), cross(l, a, v, i)),
+                        unit[X(r)](G(r)),
+                        p
+                    ) in
+                path i => hcomp(
+                    X(r),
+                    homInverse[X(m), X(r)](G(m), G(r), d(m), w(l, a, v), i),
+                    rev(i),
+                    path j => fst(d(m))(cross(k, a, y, rev(j))),
+                    i,
+                    path j => q(j)
+                )
+            )
+    }
+
+pub def deRham[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): Cochain(Forms[R, A](K, C, h)) =
+    (
+        λ n => fst(formsModule[R, A](K, C, h, n)),
+        (exteriorHom[R, A](K, C, h), exteriorSquared[R, A](K, C, h))
+    )

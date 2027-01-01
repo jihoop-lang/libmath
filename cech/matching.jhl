@@ -1,0 +1,89 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" {
+    AbelianGroup,
+    groupSet,
+    invMul,
+    inverse,
+    makeGroup,
+    mul,
+    mulAssoc,
+    mulInv,
+    mulUnit,
+    unit,
+    unitMul
+}
+import "../algebra/grouphom.jhl" { GroupHom, homInverse, homUnit }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../algebra/product.jhl" { prodAbelian }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { subtypeSet }
+import "pair.jhl" { MatchingPair, matchingPairExt }
+
+// The group structure on compatible sections computes coordinatewise,
+// also for the large groups of sections of a ring sheaf.
+pub def matchingPairGroup.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    G: AbelianGroup(A),
+    H: AbelianGroup(B),
+    L: AbelianGroup(W),
+    f: GroupHom(A, W, fst(G), fst(L)),
+    g: GroupHom(B, W, fst(H), fst(L))
+): AbelianGroup(MatchingPair[A, B, W](fst(f), fst(g))) =
+    let P = prodAbelian[A, B](G, H) in
+    let K = fst(P) in
+    let X = MatchingPair[A, B, W](fst(f), fst(g)) in
+    let U = fst(L) in
+    let set = groupSet(U) in
+    let ext = matchingPairExt[A, B, W](fst(f), fst(g), set) in
+    let s = subtypeSet.{max(u, v), w}[Prod(A, B)](
+            λ x => Path(W, fst(f)(fst(x)), fst(g)(snd(x))),
+            λ x => set(fst(f)(fst(x)), fst(g)(snd(x))),
+            groupSet(K)
+        ) in
+    let z: X = (
+            unit(K),
+            concat(
+                homUnit[A, W](fst(G), U, f),
+                fst(g)(unit(fst(H))),
+                sym(homUnit[B, W](fst(H), U, g))
+            )
+        ) in
+    let add: X -> X -> X = λ x => λ y => (
+            mul(K, fst(x), fst(y)),
+            path i => hcomp(
+                W,
+                mul(U, snd(x)(i), snd(y)(i)),
+                rev(i),
+                path j => snd(f)(fst(fst(x)))(fst(fst(y)))(rev(j)),
+                i,
+                path j => snd(g)(snd(fst(x)))(snd(fst(y)))(rev(j))
+            )
+        ) in
+    let neg: X -> X = λ x => (
+            inverse(K, fst(x)),
+            path i => hcomp(
+                W,
+                inverse(U, snd(x)(i)),
+                rev(i),
+                path j => homInverse[A, W](fst(G), U, f, fst(fst(x)), rev(j)),
+                i,
+                path j => homInverse[B, W](fst(H), U, g, snd(fst(x)), rev(j))
+            )
+        ) in
+    let M = makeMonoid[X](
+            add,
+            s,
+            λ x => λ y => λ t => ext(add(add(x, y), t), add(x, add(y, t)), mulAssoc(K, fst(x), fst(y), fst(t))),
+            z,
+            λ x => ext(add(z, x), x, unitMul(K, fst(x))),
+            λ x => ext(add(x, z), x, mulUnit(K, fst(x)))
+        ) in
+    (
+        makeGroup[X](
+            M,
+            neg,
+            λ x => ext(add(neg(x), x), z, invMul(K, fst(x))),
+            λ x => ext(add(x, neg(x)), z, mulInv(K, fst(x)))
+        ),
+        λ x => λ y => ext(add(x, y), add(y, x), snd(P)(fst(x))(fst(y)))
+    )

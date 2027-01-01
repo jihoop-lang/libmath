@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/truncation.jhl" { truncRec }
+import "away.jhl" { mapPowerUnit, ringPower }
+import "field.jhl" { Field, fieldRing, oneNonzero }
+import "localring.jhl" { IsUnit }
+import "nilquotient.jhl" { mapNilpotent, reducedQuotient }
+import "quotring.jhl" { QuotRing, liftResidue, quotientRing, residueExt, residueHom, residueKernel }
+import "radical.jhl" { IsReduced, Nilpotent, nilradical, radicalIdempotent }
+import "ring.jhl" { CommRing, ringOne, ringZero, times, zeroTimes }
+import "ringhom.jhl" { RingHom, composeRingHom, idRingHom, ringHomExt, ringSet }
+
+pub def ReductionRing[A: Type](C: CommRing(A)): Type = QuotRing(C, Nilpotent(C))
+
+pub def reducedRing[A: Type](C: CommRing(A)): CommRing(ReductionRing(C)) =
+    quotientRing(C, Nilpotent(C), nilradical(C))
+
+pub def toReduced[A: Type](C: CommRing(A)): RingHom(A, ReductionRing(C), C, reducedRing(C)) =
+    residueHom(C, Nilpotent(C), nilradical(C))
+
+pub def reductionIsReduced[A: Type](C: CommRing(A)): IsReduced(reducedRing(C)) =
+    reducedQuotient(
+        C,
+        Nilpotent(C),
+        nilradical(C),
+        radicalIdempotent(C, λ a => Path(A, a, ringZero(fst(C))))
+    )
+
+pub def reductionVanishes[A: Type](C: CommRing(A), a: A): BiEquiv(
+    Path(ReductionRing(C), fst(toReduced(C))(a), ringZero(fst(reducedRing(C)))),
+    Nilpotent(C, a)
+) =
+    residueKernel(C, Nilpotent(C), nilradical(C), a)
+
+pub def liftReduced[A: Type, B: Type](C: CommRing(A), D: CommRing(B), d: IsReduced(D), h: RingHom(A, B, C, D)): RingHom(ReductionRing(C), B, reducedRing(C), D) =
+    liftResidue[A, B](
+        C,
+        D,
+        Nilpotent(C),
+        nilradical(C),
+        h,
+        λ a => λ u => d(fst(h)(a), mapNilpotent[A, B](C, D, h, a, u))
+    )
+
+// Every map to a reduced ring descends uniquely. The induced map
+// applied to a residue class computes on its representative.
+pub def reducedUniversal[A: Type, B: Type](C: CommRing(A), D: CommRing(B), d: IsReduced(D)): BiEquiv(RingHom(ReductionRing(C), B, reducedRing(C), D), RingHom(A, B, C, D)) =
+    let f = composeRingHom[A, ReductionRing(C), B](C, reducedRing(C), D, toReduced(C)) in
+    let g = liftReduced[A, B](C, D, d) in
+    equiv_(
+        f,
+        g,
+        λ k => residueExt[A, B](C, D, Nilpotent(C), nilradical(C), g(f(k)), k, λ x => refl),
+        λ h => ringHomExt[A, B](C, D, f(g(h)), h, λ x => refl)
+    )
+
+pub opaque noNilpotentUnit[A: Type](C: CommRing(A), a: A, u: IsUnit(C, a), v: Nilpotent(C, a)): Path(A, ringOne(fst(C)), ringZero(fst(C))) =
+    let R = fst(C) in
+    let z = ringZero(R) in
+    let T = Path(A, ringOne(fst(C)), z) in
+    truncRec[Sigma(n: Nat, Path(A, ringPower(C, a, n), z)), T](
+        λ w => let p = mapPowerUnit[A, A](C, C, idRingHom(C), a, u, fst(w)) in
+        path i => hcomp(
+            A,
+            times(R, snd(w)(i), fst(p)),
+            rev(i),
+            path j => snd(p)(j),
+            i,
+            path j => zeroTimes(R, fst(p), j)
+        ),
+        ringSet(C, ringOne(fst(C)), z),
+        v
+    )
+
+pub def fieldReduced[A: Type](F: Field(A), test: Pi(a: A, Decidable(Path(A, a, ringZero(fieldRing(F)))))): IsReduced(fst(F)) =
+    λ x => λ v => match test(x) {
+        proved(p) => p,
+        refuted(h) => match oneNonzero(F, noNilpotentUnit(fst(F), x, snd(snd(F))(x)(h), v)) {}
+    }

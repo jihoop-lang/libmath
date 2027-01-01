@@ -1,0 +1,245 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/operation.jhl" { BinOp, Commutative }
+import "../category/category.jhl" { SetObject }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/unit.jhl" { One, star }
+import "arithmetic.jhl" {
+    cardAdd,
+    cardMul,
+    cardOne,
+    cardPow,
+    cardZero,
+    emptyObject,
+    expObject,
+    prodObject,
+    sumObject
+}
+import "basic.jhl" {
+    CardProfile,
+    Cardinal,
+    cardExt,
+    cardInd,
+    cardPath,
+    cardProp,
+    cardProp2,
+    cardProp3,
+    cardinality,
+    evaluateSet,
+    profileSet
+}
+import "laws.jhl" { cardAddComm, cardMulComm }
+import "order.jhl" { CardLE, Injection, cardLE, cardLEProp, cardLETrans, embeds }
+
+// Coproduct injections and adding a summand preserve size comparisons.
+pub def leftInjection(A: Type, B: Type): Injection(A, Alternative(A, B)) =
+    let drop = λ a: A => λ z: Alternative(A, B) => match z {
+            onLeft(x) => x,
+            onRight(_) => a
+        } in
+    (onLeft(A, B), λ a => λ b => λ p => path i => drop(a, p(i)))
+
+pub lemma cardLEAdd(x: Cardinal, y: Cardinal): CardLE(x, cardAdd(x, y)) =
+    cardProp2(
+        λ a => λ b => CardLE(a, cardAdd(a, b)),
+        λ a => λ b => cardLEProp(a, cardAdd(a, b)),
+        λ X => λ Y => cardLE(X, sumObject(X, Y), leftInjection(fst(X), fst(Y))),
+        x,
+        y
+    )
+
+pub def sumInjection[A: Type, B: Type, C: Type](f: Injection(A, B)): Injection(Alternative(C, A), Alternative(C, B)) =
+    let put = λ x: Alternative(C, A) => match x {
+            onLeft(c) => onLeft(C, B, c),
+            onRight(a) => onRight(C, B, fst(f)(a))
+        } in
+    let tag = λ z: Alternative(C, B) => match z {
+            onLeft(_) => false,
+            onRight(_) => true
+        } in
+    let take = λ b: B => λ z: Alternative(C, B) => match z {
+            onLeft(_) => b,
+            onRight(y) => y
+        } in
+    (
+        put,
+        λ x => λ y => match x {
+            onLeft(c) => match y {
+                    onLeft(d) => λ p => path i => onLeft(C, A, snd(leftInjection(C, B))(c)(d)(p)(i)),
+                    onRight(_) => λ p => match boolApart(false, path i => tag(p(i))) {}
+                },
+            onRight(a) => match y {
+                    onLeft(_) => λ p => match boolApart(true, path i => tag(p(i))) {},
+                    onRight(b) => λ p => path i => onRight(C, A, snd(f)(a)(b)(path j => take(fst(f)(a), p(j)))(i))
+                }
+        }
+    )
+
+pub def prodInjection[A: Type, B: Type, C: Type](f: Injection(A, B)): Injection(Prod(C, A), Prod(C, B)) =
+    (
+        λ t => (fst(t), fst(f)(snd(t))),
+        λ x => λ y => λ p => path i => (fst(p(i)), snd(f)(snd(x))(snd(y))(path j => snd(p(j)))(i))
+    )
+
+pub def expInjection[A: Type, B: Type, C: Type](f: Injection(A, B)): Injection(C -> A, C -> B) =
+    (
+        λ h => λ c => fst(f)(h(c)),
+        λ h => λ k => λ p => path i => λ c => snd(f)(h(c))(k(c))(path j => p(j, c))(i)
+    )
+
+// A construction that preserves injections in one input descends to
+// a monotone operation, even when the other input is an arbitrary size.
+pub opaque cardMono(
+    op: Cardinal -> Cardinal -> Cardinal,
+    F: SetObject -> SetObject -> SetObject,
+    computes: Pi(X: SetObject, Pi(Y: SetObject, Path(Cardinal, cardinality(F(X, Y)), op(cardinality(X), cardinality(Y))))),
+    lift: Pi(X: SetObject, Pi(Y: SetObject, Pi(Z: SetObject, Injection(fst(Y), fst(Z)) -> Injection(fst(F(X, Y)), fst(F(X, Z)))))),
+    x: Cardinal,
+    y: Cardinal,
+    z: Cardinal
+): CardLE(y, z) -> CardLE(op(x, y), op(x, z)) =
+    let P = λ a: Cardinal => λ b: Cardinal => λ c: Cardinal => CardLE(b, c) -> CardLE(op(a, b), op(a, c)) in
+    cardProp3(
+        P,
+        λ a => λ b => λ c => λ f => λ g => path i => λ p => cardLEProp(op(a, b), op(a, c), f(p), g(p), i),
+        λ X => λ Y => λ Z => λ p => let D = fst(embeds(F(X, Y), F(X, Z))) in
+        let r = truncRec[Injection(fst(Y), fst(Z)), D](
+                λ f => cardLE(F(X, Y), F(X, Z), lift(X, Y, Z, f)),
+                snd(embeds(F(X, Y), F(X, Z))),
+                p
+            ) in
+        transport(path i => CardLE(computes(X, Y, i), computes(X, Z, i)), r),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardAddMonoR(x: Cardinal, y: Cardinal, z: Cardinal): CardLE(y, z) -> CardLE(cardAdd(x, y), cardAdd(x, z)) =
+    cardMono(
+        cardAdd,
+        sumObject,
+        λ X => λ Y => refl,
+        λ X => λ Y => λ Z => λ f => sumInjection[fst(Y), fst(Z), fst(X)](f),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardMulMonoR(x: Cardinal, y: Cardinal, z: Cardinal): CardLE(y, z) -> CardLE(cardMul(x, y), cardMul(x, z)) =
+    cardMono(
+        cardMul,
+        prodObject,
+        λ X => λ Y => refl,
+        λ X => λ Y => λ Z => λ f => prodInjection[fst(Y), fst(Z), fst(X)](f),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardPowMonoBase(x: Cardinal, y: Cardinal, z: Cardinal): CardLE(x, y) -> CardLE(cardPow(x, z), cardPow(y, z)) =
+    cardMono(
+        λ c => λ a => cardPow(a, c),
+        λ C => λ A => expObject(A, C),
+        λ C => λ A => refl,
+        λ C => λ A => λ B => λ f => expInjection[fst(A), fst(B), fst(C)](f),
+        z,
+        x,
+        y
+    )
+
+pub opaque cardMonoBoth(
+    op: BinOp(Cardinal),
+    comm: Commutative(Cardinal, op),
+    mono: Pi(a: Cardinal, Pi(b: Cardinal, Pi(c: Cardinal, CardLE(b, c) -> CardLE(op(a, b), op(a, c))))),
+    x: Cardinal,
+    y: Cardinal,
+    a: Cardinal,
+    b: Cardinal,
+    p: CardLE(x, a),
+    q: CardLE(y, b)
+): CardLE(op(x, y), op(a, b)) =
+    cardLETrans(
+        op(x, y),
+        op(x, b),
+        op(a, b),
+        mono(x, y, b, q),
+        transport(path i => CardLE(comm(b, x, i), comm(b, a, i)), mono(b, x, a, p))
+    )
+
+pub lemma cardAddMono(x: Cardinal, y: Cardinal, a: Cardinal, b: Cardinal, p: CardLE(x, a), q: CardLE(y, b)): CardLE(cardAdd(x, y), cardAdd(a, b)) =
+    cardMonoBoth(cardAdd, cardAddComm, cardAddMonoR, x, y, a, b, p, q)
+
+pub lemma cardMulMono(x: Cardinal, y: Cardinal, a: Cardinal, b: Cardinal, p: CardLE(x, a), q: CardLE(y, b)): CardLE(cardMul(x, y), cardMul(a, b)) =
+    cardMonoBoth(cardMul, cardMulComm, cardMulMonoR, x, y, a, b, p, q)
+
+pub lemma cardZeroLE(x: Cardinal): CardLE(cardZero, x) =
+    cardProp(
+        CardLE(cardZero),
+        cardLEProp(cardZero),
+        λ X => cardLE(emptyObject, X, (absurd(fst(X)), λ e => match e {})),
+        x
+    )
+
+// A map to the empty set suffices to produce an equivalence with it.
+// This special case of antisymmetry is constructive.
+pub opaque cardLEZero(x: Cardinal, p: CardLE(x, cardZero)): Path(Cardinal, x, cardZero) =
+    let P = λ a: Cardinal => CardLE(a, cardZero) -> Path(CardProfile, fst(a), fst(cardZero)) in
+    let h: Pi(a: Cardinal, IsProp(P(a))) = λ a => λ u => λ v => path i => λ q => profileSet(fst(a), fst(cardZero), u(q), v(q), i) in
+    cardExt(
+        x,
+        cardZero,
+        cardInd(
+            P,
+            h,
+            λ X => λ q => truncRec.{1}[
+                Injection(fst(X), Empty),
+                Path(CardProfile, evaluateSet(X), evaluateSet(emptyObject))
+            ](
+                λ f => path i => fst(cardPath(
+                        X,
+                        emptyObject,
+                        equiv_[fst(X), Empty](
+                            fst(f),
+                            absurd(fst(X)),
+                            λ z => match fst(f)(z) {},
+                            λ e => match e {}
+                        ),
+                        i
+                    )),
+                profileSet(evaluateSet(X), evaluateSet(emptyObject)),
+                q
+            ),
+            x,
+            p
+        )
+    )
+
+// Evaluate an impossible function at the specified point of its domain.
+pub lemma cardZeroPow(x: Cardinal, pos: CardLE(cardOne, x)): Path(Cardinal, cardPow(cardZero, x), cardZero) =
+    let P = λ a: Cardinal => CardLE(cardOne, a) -> CardLE(cardPow(cardZero, a), cardZero) in
+    cardLEZero(
+        cardPow(cardZero, x),
+        cardProp(
+            P,
+            λ a => λ u => λ v => path i => λ p => cardLEProp(cardPow(cardZero, a), cardZero, u(p), v(p), i),
+            λ X => λ p => truncRec[
+                Injection(One, fst(X)),
+                CardLE(cardPow(cardZero, cardinality(X)), cardZero)
+            ](
+                λ f => cardLE(
+                    expObject(emptyObject, X),
+                    emptyObject,
+                    (λ g => g(fst(f)(star)), λ g => match g(fst(f)(star)) {})
+                ),
+                cardLEProp(cardPow(cardZero, cardinality(X)), cardZero),
+                p
+            ),
+            x,
+            pos
+        )
+    )

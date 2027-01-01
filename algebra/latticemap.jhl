@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "distributive.jhl" {
+    BoundedDistributive,
+    latticeExt,
+    latticeJoin,
+    latticeLe,
+    latticeMeet,
+    latticeRefl,
+    latticeSet,
+    latticeTop,
+    meetBounds,
+    meetDistributes,
+    meetSymmetry
+}
+
+pub def PreservesJoins.{u = 0, v = 0}[L: Type(u), M: Type(v)](C: BoundedDistributive(L), D: BoundedDistributive(M), f: L -> M): Type(max(u, v)) =
+    Pi(n: Nat, Pi(g: Slot(n) -> L, Path(M, f(latticeJoin(C, n, g)), latticeJoin(D, n, λ i => f(g(i))))))
+
+pub def LatticeMapLaws.{u = 0, v = 0}[L: Type(u), M: Type(v)](C: BoundedDistributive(L), D: BoundedDistributive(M), f: L -> M): Type(max(u, v)) =
+    Sigma(top: Path(M, f(latticeTop(C)), latticeTop(D)), Sigma(meet_: Pi(x: L, Pi(y: L, Path(M, f(latticeMeet(C, x, y)), latticeMeet(D, f(x), f(y))))), PreservesJoins.{u, v}[L, M](C, D, f)))
+
+pub def LatticeHom.{u = 0, v = 0}[L: Type(u), M: Type(v)](C: BoundedDistributive(L), D: BoundedDistributive(M)): Type(max(u, v)) =
+    Sigma(f: L -> M, LatticeMapLaws.{u, v}[L, M](C, D, f))
+
+pub opaque latticeMapProp.{u = 0, v = 0}[L: Type(u), M: Type(v)](C: BoundedDistributive(L), D: BoundedDistributive(M), f: L -> M): IsProp(LatticeMapLaws.{u, v}[L, M](C, D, f)) =
+    let s = latticeSet(D) in
+    λ a => λ b => path i => (
+        s(f(latticeTop(C)), latticeTop(D), fst(a), fst(b), i),
+        (
+            λ x => λ y => s(
+                f(latticeMeet(C, x, y)),
+                latticeMeet(D, f(x), f(y)),
+                fst(snd(a))(x)(y),
+                fst(snd(b))(x)(y),
+                i
+            ),
+            λ n => λ g => s(
+                f(latticeJoin(C, n, g)),
+                latticeJoin(D, n, λ j => f(g(j))),
+                snd(snd(a))(n)(g),
+                snd(snd(b))(n)(g),
+                i
+            )
+        )
+    )
+
+// To prove preservation of meets for a join map, it suffices to
+// check a join-generating family in each argument.
+pub opaque meetOfJoin.{u = 0, v = 0}[L: Type(u), M: Type(v)](
+    C: BoundedDistributive(L),
+    D: BoundedDistributive(M),
+    f: L -> M,
+    h: PreservesJoins.{u, v}[L, M](C, D, f),
+    n: Nat,
+    g: Slot(n) -> L,
+    y: L,
+    p: Pi(i: Slot(n), Path(M, f(latticeMeet(C, g(i), y)), latticeMeet(D, f(g(i)), f(y))))
+): Path(
+    M,
+    f(latticeMeet(C, latticeJoin(C, n, g), y)),
+    latticeMeet(D, f(latticeJoin(C, n, g)), f(y))
+) =
+    let a = λ i: Slot(n) => latticeMeet(C, g(i), y) in
+    let b = λ i: Slot(n) => f(g(i)) in
+    let r = concat(
+            h(n, a),
+            latticeJoin(D, n, λ i => latticeMeet(D, b(i), f(y))),
+            path t => latticeJoin(D, n, λ i => p(i, t))
+        ) in
+    let q = concat(
+            r,
+            latticeMeet(D, latticeJoin(D, n, b), f(y)),
+            sym(meetDistributes(D, n, b, f(y)))
+        ) in
+    path t => hcomp(
+        M,
+        q(t),
+        rev(t),
+        path k => f(meetDistributes(C, n, g, y, rev(k))),
+        t,
+        path k => latticeMeet(D, h(n, g, rev(k)), f(y))
+    )
+
+pub opaque meetSwapped.{u = 0, v = 0}[L: Type(u), M: Type(v)](
+    C: BoundedDistributive(L),
+    D: BoundedDistributive(M),
+    f: L -> M,
+    x: L,
+    y: L,
+    p: Path(M, f(latticeMeet(C, y, x)), latticeMeet(D, f(y), f(x)))
+): Path(M, f(latticeMeet(C, x, y)), latticeMeet(D, f(x), f(y))) =
+    path t => hcomp(
+        M,
+        p(t),
+        rev(t),
+        path k => f(meetSymmetry(C, y, x, k)),
+        t,
+        path k => meetSymmetry(D, f(y), f(x), k)
+    )
+
+pub opaque latticeMonotone.{u = 0, v = 0}[L: Type(u), M: Type(v)](
+    C: BoundedDistributive(L),
+    D: BoundedDistributive(M),
+    h: LatticeHom.{u, v}[L, M](C, D),
+    x: L,
+    y: L,
+    p: latticeLe(C, x, y)
+): latticeLe(D, fst(h)(x), fst(h)(y)) =
+    let f = fst(h) in
+    let b = meetBounds(C, x, y) in
+    let q = latticeExt(C, latticeMeet(C, x, y), x, fst(b), snd(snd(b))(x)(latticeRefl(C, x))(p)) in
+    let t = concat(path i => f(q(rev(i))), latticeMeet(D, f(x), f(y)), fst(snd(snd(h)))(x)(y)) in
+    transport(path i => latticeLe(D, t(rev(i)), f(y)), fst(snd(meetBounds(D, f(x), f(y)))))

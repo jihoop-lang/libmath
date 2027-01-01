@@ -1,0 +1,70 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category.jhl" *
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet }
+
+private def bit(): SetObject = (Bool, boolSet)
+
+private def F(): Endofunctor(allSets) = productFunctor(bit)
+
+private def G(): Endofunctor(allSets) = exponentialFunctor(bit)
+
+private def Choices(): Type(1) =
+    Adjunction.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F, G)
+
+private def usual(): Choices = exponentialAdjunction(bit)
+
+private def undo(x: Bool): Path(Bool, not(not(x)), x) = if x { refl } else { refl }
+
+// Change the unit and the counit together. Each triangle now flips twice.
+private def swapped(): Choices =
+    (
+        (λ X => λ x => λ w => (not(w), x), λ X => λ Y => λ f => refl),
+        (
+            (λ Y => λ p => snd(p)(not(fst(p))), λ X => λ Y => λ f => refl),
+            (
+                λ X => path i => λ p => (undo(fst(p), i), snd(p)),
+                λ Y => path i => λ h => λ w => h(undo(w, i))
+            )
+        )
+    )
+
+// A path in the fiber over G would identify false with true.
+private lemma fixed(): IsProp(Choices) -> Empty =
+    λ same_ => boolApart(false, path i => fst(fst(fst(same_(usual, swapped, i)))(bit)(true)(false)))
+
+private def comparison(): NaturalIso.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, G, G) =
+    rightAdjointIso.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F, G, G, usual, swapped)
+
+private lemma action(h: Bool -> Bool, b: Bool): Path(Bool, fst(fst(comparison))(bit)(h)(b), h(not(b))) =
+    refl
+
+// The path of pairs instead carries a nontrivial loop of right adjoints.
+private def Right(): Type(1) =
+    RightAdjoint.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, F)
+
+private def move(): Path(Right, (G, usual), (G, swapped)) =
+    rightAdjointProp.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, allSetsUnivalent, F, (G, usual), (G, swapped))
+
+private def loop(): Path(Type, Bool -> Bool, Bool -> Bool) =
+    path i => fst(fst(fst(move(i)))(bit))
+
+private lemma motion(h: Bool -> Bool): Path(Bool -> Bool, transport(loop, h), λ b => h(not(b))) =
+    let d = naturalIsoAt.{1, 0, 1, 0}[SetObject, SetObject](allSets, allSets, G, G, comparison, bit) in
+    setIsoAction(fst(G)(bit), fst(G)(bit), d, h)
+
+private lemma moves(): Path(Path(Type, Bool -> Bool, Bool -> Bool), loop, refl) -> Empty =
+    let id = λ b: Bool => b in
+    λ p => boolApart(
+        true,
+        path i => hcomp(
+            Bool,
+            transport(p(i), id)(false),
+            rev(i),
+            path j => motion(id, j, false),
+            i,
+            path j => transp(path jhl_unused2455 => Bool -> Bool, j, id)(false)
+        )
+    )

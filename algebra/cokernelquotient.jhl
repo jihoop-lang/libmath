@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc, truncRec }
+import "cokernel.jhl" { IsCokernel, LinearFactor, ZeroComposite, linearFactorExt }
+import "group.jhl" { groupSet, unit }
+import "image.jhl" { InImage }
+import "module.jhl" { LinearMap, Module }
+import "quotmodule.jhl" {
+    QuotModule,
+    imageSubmodule,
+    liftModuleQuotient,
+    moduleClassKernel,
+    moduleProjection,
+    moduleQuotient,
+    moduleQuotientExt
+}
+import "ring.jhl" { CommRing }
+
+// Concrete presentation of the cokernel as M / im(f).
+pub def Cokernel[A: Type, L: Type, M: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C), f: LinearMap[A, L, M](C, U, V)): Type =
+    QuotModule[A, M](C, V, InImage[L, M](fst(fst(f))))
+
+pub def cokernelModule[A: Type, L: Type, M: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C), f: LinearMap[A, L, M](C, U, V)): Module(A, Cokernel[A, L, M](C, U, V, f), C) =
+    moduleQuotient[A, M](C, V, InImage[L, M](fst(fst(f))), imageSubmodule[A, L, M](C, U, V, f))
+
+pub def cokernelMap[A: Type, L: Type, M: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C), f: LinearMap[A, L, M](C, U, V)): LinearMap[A, M, Cokernel[A, L, M](C, U, V, f)](C, V, cokernelModule[A, L, M](C, U, V, f)) =
+    moduleProjection[A, M](C, V, InImage[L, M](fst(fst(f))), imageSubmodule[A, L, M](C, U, V, f))
+
+pub opaque cokernelZero[A: Type, L: Type, M: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C), f: LinearMap[A, L, M](C, U, V)): ZeroComposite[A, L, M, Cokernel[A, L, M](C, U, V, f)](C, U, V, cokernelModule[A, L, M](C, U, V, f), f, cokernelMap[A, L, M](C, U, V, f)) =
+    let a = fst(fst(f)) in
+    let S = imageSubmodule[A, L, M](C, U, V, f) in
+    λ x => fst(snd(snd(moduleClassKernel[A, M](C, V, InImage[L, M](a), S, a(x)))))(inc(FiberOf(L, M, a, a(x)), (x, refl)))
+
+pub opaque killLinearImage[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    t: LinearMap[A, M, N](C, V, W),
+    kills: ZeroComposite[A, L, M, N](C, U, V, W, f, t),
+    y: M
+): InImage[L, M](fst(fst(f)), y) -> Path(N, fst(fst(t))(y), unit(fst(fst(W)))) =
+    let z = unit(fst(fst(W))) in
+    let g = fst(fst(t)) in
+    truncRec[FiberOf(L, M, fst(fst(f)), y), Path(N, g(y), z)](
+        λ w => concat(path i => g(snd(w)(rev(i))), z, kills(fst(w))),
+        groupSet(fst(fst(W)), g(y), z)
+    )
+
+pub def cokernelUniversal[A: Type, L: Type, M: Type](C: CommRing(A), U: Module(A, L, C), V: Module(A, M, C), f: LinearMap[A, L, M](C, U, V)): IsCokernel[A, L, M, Cokernel[A, L, M](C, U, V, f)](C, U, V, cokernelModule[A, L, M](C, U, V, f), f, cokernelMap[A, L, M](C, U, V, f)) =
+    let Q = Cokernel[A, L, M](C, U, V, f) in
+    let T = cokernelModule[A, L, M](C, U, V, f) in
+    let q = cokernelMap[A, L, M](C, U, V, f) in
+    let P = InImage[L, M](fst(fst(f))) in
+    let S = imageSubmodule[A, L, M](C, U, V, f) in
+    (
+        cokernelZero[A, L, M](C, U, V, f),
+        λ N => λ W => λ t => λ kills => let h = liftModuleQuotient[A, M, N](C, V, P, S, W, t, killLinearImage[A, L, M, N](C, U, V, W, f, t, kills)) in
+        let c: LinearFactor[A, M, Q, N](C, V, T, W, q, t) = (h, λ y => refl) in
+        (
+            c,
+            λ v => linearFactorExt[A, M, Q, N](
+                C,
+                V,
+                T,
+                W,
+                q,
+                t,
+                c,
+                v,
+                moduleQuotientExt[A, M, N](C, V, P, S, W, h, fst(v), λ y => sym(snd(v)(y)))
+            )
+        )
+    )

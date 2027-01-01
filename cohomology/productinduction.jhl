@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, inverse }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../data/nat.jhl" { Nat, plusNat, plusSucRight, suc, zero }
+import "productrule.jhl" { GradedDifferential, GradedLeibniz, GradedRight, commutatorStep, rightCommutator }
+import "sign.jhl" { signHom, signNatural }
+
+// Additive maps out of a positive degree are detected on elements
+// obtained by prepending one generator. The degrees m and n need
+// only agree along a given path.
+pub def GeneratesDegrees[A: Type, X: Nat -> Type](G: Pi(n: Nat, AbelianGroup(X(n))), t: A -> GradedDifferential[X](G)): Type =
+    Pi(m: Nat, Pi(n: Nat, Pi(e: Path(Nat, m, n), Pi(k: Nat, Pi(f: GroupHom(X(suc(k)), X(m), fst(G(suc(k))), fst(G(m))), Pi(g: GroupHom(X(suc(k)), X(n), fst(G(suc(k))), fst(G(n))), (Pi(a: A, Pi(x: X(k), PathP(path i => X(e(i)), fst(f)(fst(t(a, k))(x)), fst(g)(fst(t(a, k))(x)))))) -> Pi(x: X(suc(k)), PathP(path i => X(e(i)), fst(f)(x), fst(g)(x)))))))))
+
+pub def CommutesWithSteps[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    q: Nat,
+    r: GradedRight[X](G, q)
+): Type =
+    Pi(p: Nat, Pi(a: A, Pi(x: X(p), Path(
+        X(suc(plusNat(p, q))),
+        fst(r(suc(p)))(fst(t(a, p))(x)),
+        fst(t(a, plusNat(p, q)))(fst(r(p))(x))
+    ))))
+
+pub def AnticommutesWithSteps[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    d: GradedDifferential[X](G)
+): Type =
+    Pi(p: Nat, Pi(a: A, Pi(x: X(p), Path(
+        X(suc(suc(p))),
+        fst(d(suc(p)))(fst(t(a, p))(x)),
+        inverse(fst(G(suc(suc(p)))), fst(t(a, suc(p)))(fst(d(p))(x)))
+    ))))
+
+// If right multiplication by y and by dy commute with all generators,
+// and d anticommutes with them, Leibniz in degree zero suffices.
+pub opaque productRuleInduction[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    ext: GeneratesDegrees[A, X](G, t),
+    d: GradedDifferential[X](G),
+    anti: AnticommutesWithSteps[A, X](G, t, d),
+    q: Nat,
+    r: GradedRight[X](G, q),
+    s: GradedRight[X](G, suc(q)),
+    u: CommutesWithSteps[A, X](G, t, q, r),
+    v: CommutesWithSteps[A, X](G, t, suc(q), s),
+    base: Pi(x: X(zero), Path(X(suc(q)), fst(s(zero))(x), fst(rightCommutator[X](G, d, q, r, zero))(x)))
+): GradedLeibniz[X](G, d, q, r, s) =
+    let f = rightCommutator[X](G, d, q, r) in
+    λ p => match p {
+        zero => base,
+        suc(k) with (ih) => let l = plusNat(k, suc(q)) in
+            let m = suc(plusNat(k, q)) in
+            let e = plusSucRight(k, q) in
+            let w = signHom[X(suc(l))](G(suc(l)), suc(k)) in
+            let j = composeHom[X(suc(k)), X(suc(l)), X(suc(l))](fst(G(suc(k))), fst(G(suc(l))), fst(G(suc(l))), s(suc(k)), w) in
+            ext(
+                suc(l),
+                suc(m),
+                path i => suc(e(i)),
+                k,
+                j,
+                f(suc(k)),
+                λ a => λ x => let z = fst(s(k))(x) in
+                let left = path i => hcomp(
+                        X(suc(l)),
+                        inverse[X(suc(l))](
+                            fst(G(suc(l))),
+                            signNatural[X(l), X(suc(l))](G(l), G(suc(l)), t(a, l), k, z, rev(i))
+                        ),
+                        rev(i),
+                        path jhl_3122_j => fst(w)(v(k, a, x, rev(jhl_3122_j))),
+                        i,
+                        path jhl_3179_j => inverse[X(suc(l))](fst(G(suc(l))), fst(t(a, l))(ih(x, i0)))
+                    ) in
+                path i => hcomp(
+                    X(suc(e(i))),
+                    inverse[X(suc(e(i)))](fst(G(suc(e(i)))), fst(t(a, e(i)))(ih(x, i))),
+                    rev(i),
+                    path jhl_3438_j => left(rev(jhl_3438_j)),
+                    i,
+                    path jhl_3481_j => commutatorStep[X](
+                        G,
+                        d,
+                        q,
+                        r,
+                        t(a),
+                        λ n => anti(n, a),
+                        λ n => u(n, a),
+                        k,
+                        x,
+                        rev(jhl_3481_j)
+                    )
+                )
+            )
+    }

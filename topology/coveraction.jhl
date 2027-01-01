@@ -1,0 +1,165 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { homExt }
+import "../foundations/cubical.jhl" { backTransport, backwards, concat, concat3, sym, transportMap }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" { setTruncExt }
+import "../foundations/univalence.jhl" { equivExt }
+import "coverrepresentation.jhl" {
+    CoverRepresentation,
+    MarkedCover,
+    classifyMarkedCovers,
+    coverRepresentation,
+    markedFrames
+}
+import "fundamental.jhl" { Pi1, fundamentalGroup, loopClass }
+import "monodromy.jhl" { BasedConnected, diffAct, liftOrigin }
+import "pointed.jhl" { precomposePointed, pullRep }
+import "setuniverse.jhl" { equivalencesIntoSet, permutationGroup }
+
+// Carry a label into the fiber, transport it around the loop and read
+// the resulting label. Both uses of the marking are essential.
+pub def liftLabel[X: Type](a: X, A: Type, F: MarkedCover(X, a, A), p: Path(X, a, a), z: A): A =
+    transport(snd(F), transport(path i => fst(F)(p(i)), backwards(snd(F), z)))
+
+pub opaque coverAction[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    p: Path(X, a, a),
+    z: A
+): Path(
+    A,
+    fst(fst(coverRepresentation(a, c, A, s, F))(loopClass(X, a, p)))(z),
+    liftLabel(a, A, F, p, z)
+) =
+    let G = permutationGroup(A, s) in
+    let M = markedFrames(a, c, A, s, F) in
+    let u = snd(M) in
+    let v = liftOrigin(G, fst(M), a, u, a, p) in
+    let k = diffAct(G, fst(M)(a), u, v) in
+    let w = fst(fst(coverRepresentation(a, c, A, s, F))(loopClass(X, a, p)))(z) in
+    let L = snd(F) in
+    let t = transportMap.{0, 0, 0}[X](λ x => BiEquiv(A, fst(F)(x)), fst(F), λ x => λ e => fst(e)(z), a, a, p, u) in
+    concat3(
+        sym(backTransport(L, w)),
+        transport(L, fst(v)(z)),
+        path i => transport(L, fst(k(i))(z)),
+        liftLabel(a, A, F, p, z),
+        path i => transport(L, t(rev(i)))
+    )
+
+private opaque representationExt[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    f: CoverRepresentation(X, a, A, s),
+    g: CoverRepresentation(X, a, A, s),
+    h: Pi(p: Path(X, a, a), Pi(z: A, Path(A, fst(fst(f)(loopClass(X, a, p)))(z), fst(fst(g)(loopClass(X, a, p)))(z))))
+): Path(CoverRepresentation(X, a, A, s), f, g) =
+    let k = setTruncExt[Path(X, a, a), BiEquiv(A, A)](
+            equivalencesIntoSet(A, A, s),
+            fst(f),
+            fst(g),
+            λ p => let x = loopClass(X, a, p) in
+            equivExt(fst(f)(x), fst(g)(x), h(p))
+        ) in
+    homExt[Pi1(X, a), BiEquiv(A, A)](fundamentalGroup(X, a), permutationGroup(A, s), f, g, λ x => path i => k(i, x))
+
+// Agreement on every transported label is sufficient for a path
+// of marked covers. The base paths are tested before truncation.
+pub opaque coverExt[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, A),
+    h: Pi(p: Path(X, a, a), Pi(z: A, Path(A, liftLabel(a, A, F, p, z), liftLabel(a, A, G, p, z))))
+): Path(MarkedCover(X, a, A), F, G) =
+    let e = classifyMarkedCovers(a, c, A, s) in
+    let f = fst(e)(F) in
+    let g = fst(e)(G) in
+    biInjective(
+        fst(e),
+        snd(e),
+        F,
+        G,
+        representationExt(
+            a,
+            A,
+            s,
+            f,
+            g,
+            λ p => λ z => concat3(
+                coverAction(a, c, A, s, F, p, z),
+                liftLabel(a, A, G, p, z),
+                h(p, z),
+                fst(fst(g)(loopClass(X, a, p)))(z),
+                sym(coverAction(a, c, A, s, G, p, z))
+            )
+        )
+    )
+
+pub opaque coverPull[X: Type, Y: Type](
+    f: X -> Y,
+    a: X,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, f(a)),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(Y, f(a), A)
+): Path(
+    CoverRepresentation(X, a, A, s),
+    coverRepresentation(a, c, A, s, precomposePointed.{0, 0, 1}[X, Y, Type](f, a, A, F)),
+    pullRep(f, a, permutationGroup(A, s), coverRepresentation(f(a), d, A, s, F))
+) =
+    let H = precomposePointed.{0, 0, 1}[X, Y, Type](f, a, A, F) in
+    let k = coverRepresentation(a, c, A, s, H) in
+    let g = pullRep(f, a, permutationGroup(A, s), coverRepresentation(f(a), d, A, s, F)) in
+    representationExt(
+        a,
+        A,
+        s,
+        k,
+        g,
+        λ p => λ z => concat(
+            coverAction(a, c, A, s, H, p, z),
+            fst(fst(g)(loopClass(X, a, p)))(z),
+            sym(coverAction(f(a), d, A, s, F, path i => f(p(i)), z))
+        )
+    )
+
+// The inverse construction realizes every permutation representation.
+pub def coverFromRep[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    k: CoverRepresentation(X, a, A, s)
+): MarkedCover(X, a, A) =
+    fst(snd(snd(classifyMarkedCovers(a, c, A, s))))(k)
+
+pub opaque coverFromRepAction[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    k: CoverRepresentation(X, a, A, s),
+    p: Path(X, a, a),
+    z: A
+): Path(
+    A,
+    liftLabel(a, A, coverFromRep(a, c, A, s, k), p, z),
+    fst(fst(k)(loopClass(X, a, p)))(z)
+) =
+    let F = coverFromRep(a, c, A, s, k) in
+    let t = snd(snd(snd(classifyMarkedCovers(a, c, A, s))))(k) in
+    let x = loopClass(X, a, p) in
+    concat(
+        sym(coverAction(a, c, A, s, F, p, z)),
+        fst(fst(k)(x))(z),
+        path i => fst(fst(t(i))(x))(z)
+    )

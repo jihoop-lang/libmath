@@ -1,0 +1,148 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../category/functor.jhl" {
+    ArrowMap,
+    Functor,
+    FunctorOn,
+    Transformation,
+    mapArrow,
+    mapCompose,
+    mapId,
+    transformationExt
+}
+import "../category/ringcategory.jhl" { RingObject, ringCategory, ringFunctorOn, ringTransformation }
+import "../data/nat.jhl" { Nat }
+import "simplex.jhl" { SimplexOp, simplexCompose, simplexId, simplexOpposite }
+
+// A simplicial commutative ring is a functor Δᵒᵖ -> CRing.
+// Fixing the carriers keeps degreewise calculations definitionally simple.
+pub def degreeRings.{u = 0}[X: Nat -> Type(u)](R: Pi(n: Nat, CommRing(X(n)))): Nat -> RingObject.{u} =
+    λ n => (X(n), R(n))
+
+pub def SimplexAction.{u = 0}[X: Nat -> Type(u)](R: Pi(n: Nat, CommRing(X(n)))): Type(u) =
+    ArrowMap.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}, degreeRings.{u}[X](R))
+
+pub def SimplicialRing.{u = 0}(X: Nat -> Type(u)): Type(u) =
+    Sigma(R: Pi(n: Nat, CommRing(X(n))), FunctorOn.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}, degreeRings.{u}[X](R)))
+
+pub def simplicialFunctor.{u = 0}[X: Nat -> Type(u)](S: SimplicialRing.{u}(X)): Functor.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}) =
+    (degreeRings.{u}[X](fst(S)), snd(S))
+
+pub def act.{u = 0}[X: Nat -> Type(u)](S: SimplicialRing.{u}(X)): SimplexAction.{u}[X](fst(S)) =
+    mapArrow.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}, simplicialFunctor.{u}[X](S))
+
+pub def makeSimplicialRing.{u = 0}[X: Nat -> Type(u)](
+    R: Pi(n: Nat, CommRing(X(n))),
+    f: SimplexAction.{u}[X](R),
+    id: Pi(n: Nat, Pi(x: X(n), Path(X(n), fst(f(n, n, simplexId(n)))(x), x))),
+    law: Pi(n: Nat, Pi(m: Nat, Pi(k: Nat, Pi(r: SimplexOp(n, m), Pi(s: SimplexOp(m, k), Pi(x: X(n), Path(
+        X(k),
+        fst(f(m, k, s))(fst(f(n, m, r))(x)),
+        fst(f(n, k, simplexCompose(n, m, k, r, s)))(x)
+    )))))))
+): SimplicialRing.{u}(X) =
+    (
+        R,
+        ringFunctorOn.{0, 0, u}[Nat](simplexOpposite, degreeRings.{u}[X](R), f, id, law)
+    )
+
+pub lemma actId.{u = 0}[X: Nat -> Type(u)](S: SimplicialRing.{u}(X), n: Nat, x: X(n)): Path(X(n), fst(act.{u}[X](S, n, n, simplexId(n)))(x), x) =
+    path i => fst(mapId.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}, simplicialFunctor.{u}[X](S), n, i))(x)
+
+pub lemma actCompose.{u = 0}[X: Nat -> Type(u)](
+    S: SimplicialRing.{u}(X),
+    n: Nat,
+    m: Nat,
+    k: Nat,
+    r: SimplexOp(n, m),
+    s: SimplexOp(m, k),
+    x: X(n)
+): Path(
+    X(k),
+    fst(act.{u}[X](S, m, k, s))(fst(act.{u}[X](S, n, m, r))(x)),
+    fst(act.{u}[X](S, n, k, simplexCompose(n, m, k, r, s)))(x)
+) =
+    path i => fst(mapCompose.{0, 0, u + 1, u}[Nat, RingObject.{u}](
+            simplexOpposite,
+            ringCategory.{u},
+            simplicialFunctor.{u}[X](S),
+            n,
+            m,
+            k,
+            r,
+            s,
+            rev(i)
+        ))(x)
+
+pub def SimplicialHom.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](R: SimplicialRing.{u}(X), S: SimplicialRing.{u}(Y)): Type(u) =
+    Transformation.{0, 0, u + 1, u}[Nat, RingObject.{u}](
+        simplexOpposite,
+        ringCategory.{u},
+        simplicialFunctor.{u}[X](R),
+        simplicialFunctor.{u}[Y](S)
+    )
+
+pub def makeSimplicialHom.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](
+    R: SimplicialRing.{u}(X),
+    S: SimplicialRing.{u}(Y),
+    h: Pi(n: Nat, RingHom(X(n), Y(n), fst(R)(n), fst(S)(n))),
+    square: Pi(n: Nat, Pi(m: Nat, Pi(r: SimplexOp(n, m), Pi(x: X(n), Path(
+        Y(m),
+        fst(h(m))(fst(act.{u}[X](R, n, m, r))(x)),
+        fst(act.{u}[Y](S, n, m, r))(fst(h(n))(x))
+    )))))
+): SimplicialHom.{u}[X, Y](R, S) =
+    ringTransformation.{0, 0, u}[Nat](
+        simplexOpposite,
+        simplicialFunctor.{u}[X](R),
+        simplicialFunctor.{u}[Y](S),
+        h,
+        square
+    )
+
+pub lemma simplicialNatural.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](
+    R: SimplicialRing.{u}(X),
+    S: SimplicialRing.{u}(Y),
+    h: SimplicialHom.{u}[X, Y](R, S),
+    n: Nat,
+    m: Nat,
+    r: SimplexOp(n, m),
+    x: X(n)
+): Path(
+    Y(m),
+    fst(fst(h)(m))(fst(act.{u}[X](R, n, m, r))(x)),
+    fst(act.{u}[Y](S, n, m, r))(fst(fst(h)(n))(x))
+) =
+    path i => fst(snd(h)(n)(m)(r)(rev(i)))(x)
+
+pub lemma simplicialExt.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](
+    S: SimplicialRing.{u}(X),
+    T: SimplicialRing.{u}(Y),
+    p: SimplicialHom.{u}[X, Y](S, T),
+    q: SimplicialHom.{u}[X, Y](S, T),
+    e: Pi(n: Nat, Path(RingHom(X(n), Y(n), fst(S)(n), fst(T)(n)), fst(p)(n), fst(q)(n)))
+): Path(SimplicialHom.{u}[X, Y](S, T), p, q) =
+    transformationExt.{0, 0, u + 1, u}[Nat, RingObject.{u}](
+        simplexOpposite,
+        ringCategory.{u},
+        simplicialFunctor.{u}[X](S),
+        simplicialFunctor.{u}[Y](T),
+        p,
+        q,
+        e
+    )
+
+pub def constantFamily.{u = 0}(A: Type(u), n: Nat): Type(u) = A
+
+pub def constantRing.{u = 0}[A: Type(u)](C: CommRing(A)): SimplicialRing.{u}(constantFamily(A)) =
+    makeSimplicialRing.{u}[constantFamily(A)](
+        λ n => C,
+        λ n => λ m => λ r => idRingHom(C),
+        λ n => λ x => refl,
+        λ n => λ m => λ k => λ r => λ s => λ x => refl
+    )
+
+// A presentation of an affine derived scheme by its ring of functions.
+// We keep the particular model, with no quotient by weak equivalences.
+pub def AffinePresentation(): Type(1) = Sigma(X: Nat -> Type, SimplicialRing(X))

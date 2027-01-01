@@ -1,0 +1,192 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/sets.jhl" { arrowSet, subtypeSet }
+import "../foundations/surjection.jhl" { Injective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "aleph.jhl" { aleph, alephLEOmega, alephOmega, alephOrder, alephSet, alephStep }
+import "arithmetic.jhl" { cardMul, prodObject }
+import "basic.jhl" { Cardinal, cardProp, cardinality }
+import "bernstein.jhl" { ExcludedMiddle }
+import "beth.jhl" { beth, bethOmega, bethOmegaSet, bethSet, bethStep }
+import "comparison.jhl" { smallerInjection }
+import "countable.jhl" { DedekindInfinite, aleph0, natObject }
+import "embedding.jhl" { increasingInjection }
+import "family.jhl" { cardSum, sameTag, sumFamily, sumIntoProduct }
+import "hartogs.jhl" { hartogsBound }
+import "hartogsorder.jhl" { hartogsOrdinal }
+import "lex.jhl" { lexOrder }
+import "monotone.jhl" { cardMulMono }
+import "natorder.jhl" { omegaOrder }
+import "order.jhl" { CardLE, CardLT, Injection, cardLE, cardLEProp, cardLERefl, cardLETrans, cardLTLE }
+import "square.jhl" { infiniteSquare, infiniteSquareLE }
+import "successor.jhl" { WellOrderable, cardSucc, cardSuccLT, orderedSize }
+import "wellorder.jhl" { PointsOf, WellOrder, WellOrdered, pullOrder }
+
+// Given actual well-orders, embed all fibers in a common well-order
+// using their initial segments. Lexicographic comparison with the tag
+// then well-orders the sum, without countable choice.
+pub opaque wellOrderSum(
+    em: ExcludedMiddle,
+    I_: WellOrdered,
+    X: PointsOf(I_) -> SetObject,
+    w: Pi(i: PointsOf(I_), WellOrder(fst(X(i))))
+): WellOrder(fst(sumFamily(fst(I_), X))) =
+    let S = sumFamily(fst(I_), X) in
+    let H = hartogsOrdinal(em, S) in
+    let W: PointsOf(I_) -> WellOrdered = λ i => (X(i), w(i)) in
+    let j = λ i: PointsOf(I_) => hartogsBound(em, S, W(i), (λ x => (i, x), sameTag(fst(I_), X, i))) in
+    let f = sumIntoProduct(fst(I_), X, fst(H), λ i => increasingInjection(W(i), H, fst(snd(j(i))))) in
+    pullOrder(em, lexOrder(em, I_, H), fst(S), fst(f), snd(f))
+
+pub lemma alephOmegaOrdered(em: ExcludedMiddle): WellOrderable(alephOmega) =
+    orderedSize((
+            sumFamily(natObject, alephSet),
+            wellOrderSum(em, omegaOrder, alephSet, alephOrder(em))
+        ))
+
+pub lemma alephOmegaSquare(em: ExcludedMiddle): Path(Cardinal, cardMul(alephOmega, alephOmega), alephOmega) =
+    infiniteSquare(em, alephOmega, alephOmegaOrdered(em), alephLEOmega(zero))
+
+pub lemma alephOmegaStep(em: ExcludedMiddle): CardLT(alephOmega, cardSucc(alephOmega)) =
+    cardSuccLT(em, alephOmega, alephOmegaOrdered(em))
+
+// Passing from a family of mere comparisons to simultaneous injections
+// is the one place the following least-upper-bound argument uses choice.
+pub def CountableChoice(): Type(1) =
+    Pi(X: Nat -> SetObject, (Pi(n: Nat, Trunc(fst(X(n))))) -> Trunc(Pi(n: Nat, fst(X(n)))))
+
+pub def injectionObject(X: SetObject, Y: SetObject): SetObject =
+    let A = fst(X) in
+    let B = fst(Y) in
+    (
+        Injection(A, B),
+        subtypeSet[A -> B](
+            Injective(A, B),
+            λ f => λ p => λ q => path i => λ x => λ y => λ r => snd(X)(x)(y)(p(x, y, r))(q(x, y, r))(i),
+            arrowSet[A, B](snd(Y))
+        )
+    )
+
+// It suffices to choose the injections together into each well-ordered
+// upper bound. The square law then absorbs the natural number tag.
+pub opaque sumBoundFrom(
+    em: ExcludedMiddle,
+    X: Nat -> SetObject,
+    y: Cardinal,
+    select: Pi(V: WellOrdered, (Pi(n: Nat, CardLE(cardinality(X(n)), cardinality(fst(V))))) -> Trunc(Pi(n: Nat, Injection(fst(X(n)), PointsOf(V)))))
+): WellOrderable(y) -> DedekindInfinite(y) -> (Pi(n: Nat, CardLE(cardinality(X(n)), y))) -> CardLE(cardSum(natObject, X), y) =
+    let s = cardSum(natObject, X) in
+    let P = λ a: Cardinal => WellOrderable(a) -> DedekindInfinite(a) -> (Pi(n: Nat, CardLE(cardinality(X(n)), a))) -> CardLE(s, a) in
+    cardProp(
+        P,
+        λ a => λ u => λ v => path i => λ w => λ inf => λ h => cardLEProp(s, a, u(w, inf, h), v(w, inf, h), i),
+        λ Y => λ w => λ inf => λ h => let a = cardinality(Y) in
+        let b = cardMul(aleph0, a) in
+        let D = Pi(n: Nat, Injection(fst(X(n)), fst(Y))) in
+        let both = truncRec[WellOrder(fst(Y)), Trunc(D)](λ r => select((Y, r), h), truncIsProp(D), w) in
+        let bound = cardLETrans(
+                b,
+                cardMul(a, a),
+                a,
+                cardMulMono(aleph0, a, a, a, inf, cardLERefl(a)),
+                infiniteSquareLE(em, a, w, inf)
+            ) in
+        truncRec[D, CardLE(s, a)](
+            λ f => cardLETrans(
+                s,
+                b,
+                a,
+                cardLE(
+                    sumFamily(natObject, X),
+                    prodObject(natObject, Y),
+                    sumIntoProduct(natObject, X, Y, f)
+                ),
+                bound
+            ),
+            cardLEProp(s, a),
+            both
+        ),
+        y
+    )
+
+pub lemma countableSumBound(em: ExcludedMiddle, choice: CountableChoice, X: Nat -> SetObject, y: Cardinal): WellOrderable(y) -> DedekindInfinite(y) -> (Pi(n: Nat, CardLE(cardinality(X(n)), y))) -> CardLE(cardSum(natObject, X), y) =
+    sumBoundFrom(em, X, y, λ V => choice(λ n => injectionObject(X(n), fst(V))))
+
+// In a strictly increasing series, the next term shows that each
+// term is strictly below the upper bound. Given the orders, the least
+// bounds of initial segments supply simultaneous injections directly.
+pub opaque orderedSumBound(
+    em: ExcludedMiddle,
+    X: Nat -> SetObject,
+    orders: Pi(n: Nat, WellOrder(fst(X(n)))),
+    step: Pi(n: Nat, CardLT(cardinality(X(n)), cardinality(X(suc(n))))),
+    y: Cardinal
+): WellOrderable(y) -> DedekindInfinite(y) -> (Pi(n: Nat, CardLE(cardinality(X(n)), y))) -> CardLE(cardSum(natObject, X), y) =
+    sumBoundFrom(
+        em,
+        X,
+        y,
+        λ V => λ h => inc(
+            Pi(n: Nat, Injection(fst(X(n)), PointsOf(V))),
+            λ n => smallerInjection(
+                em,
+                (X(n), orders(n)),
+                V,
+                snd(cardLTLE(
+                        cardinality(X(n)),
+                        cardinality(X(suc(n))),
+                        cardinality(fst(V)),
+                        step(n),
+                        h(suc(n))
+                    ))
+            )
+        )
+    )
+
+pub lemma alephOmegaLeast(
+    em: ExcludedMiddle,
+    y: Cardinal,
+    w: WellOrderable(y),
+    h: Pi(n: Nat, CardLE(aleph(n), y))
+): CardLE(alephOmega, y) =
+    orderedSumBound(em, alephSet, alephOrder(em), alephStep(em), y, w, h(zero), h)
+
+pub lemma bethOmegaLeast(
+    em: ExcludedMiddle,
+    choice: CountableChoice,
+    y: Cardinal,
+    w: WellOrderable(y),
+    h: Pi(n: Nat, CardLE(beth(n), y))
+): CardLE(bethOmega, y) =
+    countableSumBound(em, choice, bethSet, y, w, h(zero), h)
+
+// A single well-ordering of the entire sum restricts to all the
+// summands at once. This gives an alternative to countable choice.
+pub lemma bethOmegaLeastOrdered(
+    em: ExcludedMiddle,
+    w: WellOrderable(bethOmega),
+    y: Cardinal,
+    wy: WellOrderable(y),
+    h: Pi(n: Nat, CardLE(beth(n), y))
+): CardLE(bethOmega, y) =
+    truncRec[WellOrder(fst(bethOmegaSet)), CardLE(bethOmega, y)](
+        λ r => orderedSumBound(
+            em,
+            bethSet,
+            λ n => pullOrder(
+                em,
+                (bethOmegaSet, r),
+                fst(bethSet(n)),
+                λ x => (n, x),
+                sameTag(natObject, bethSet, n)
+            ),
+            bethStep(em),
+            y,
+            wy,
+            h(zero),
+            h
+        ),
+        cardLEProp(bethOmega, y),
+        w
+    )

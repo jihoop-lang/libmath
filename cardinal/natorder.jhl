@@ -1,0 +1,51 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+pub import "../data/natorder.jhl" *
+import "../foundations/decidable.jhl" { proved, refuted }
+import "basic.jhl" { Cardinal }
+import "countable.jhl" { decideNat, natObject }
+import "order.jhl" { CardLT, cardLELT, cardLEPath, cardLTTrans }
+import "wellorder.jhl" { Holds, WellOrder, WellOrdered }
+
+// In the successor case apply induction to the shifted predicate.
+// Its predecessor at zero is supplied by the original base case.
+pub def NatProgress(p: Nat -> Bool): Type =
+    Pi(x: Nat, (Pi(y: Nat, NatBefore(y, x) -> Holds(p(y)))) -> Holds(p(x)))
+
+pub opaque natStrongInd(n: Nat): Pi(p: Nat -> Bool, NatProgress(p) -> Holds(p(n))) =
+    match n {
+        zero => λ p => λ step => step(zero, λ y => λ r => match nothingBeforeZero(y, r) {}),
+        suc(_) with (ih) => λ p => λ step => ih(
+                λ k => p(suc(k)),
+                λ k => λ prev => step(
+                    suc(k),
+                    λ y => match y {
+                        zero => λ r => step(zero, λ z => λ q => match nothingBeforeZero(z, q) {}),
+                        suc(l) => prev(l)
+                    }
+                )
+            )
+    }
+
+pub def natWellOrder(): WellOrder(Nat) =
+    (
+        natLess,
+        (
+            (natIrrefl, (natTrans, natConnected)),
+            λ p => λ step => λ n => natStrongInd(n, p, step)
+        )
+    )
+
+pub def omegaOrder(): WellOrdered = (natObject, natWellOrder)
+
+// A sequence growing at every successor grows across any nonempty
+// interval. Removing its last point either ends the interval or leaves
+// a smaller instance of the same statement.
+pub opaque strictSequence(f: Nat -> Cardinal, step: Pi(n: Nat, CardLT(f(n), f(suc(n)))), x: Nat, y: Nat): NatBefore(x, y) -> CardLT(f(x), f(y)) =
+    match y {
+        zero => λ p => match nothingBeforeZero(x, p) {},
+        suc(k) with (ih) => λ p => match decideNat(x, k) {
+                proved(e) => cardLELT(f(x), f(k), f(suc(k)), cardLEPath(path i => f(e(i))), step(k)),
+                refuted(no) => cardLTTrans(f(x), f(k), f(suc(k)), ih(shortenBefore(x, k, p, no)), step(k))
+            }
+    }

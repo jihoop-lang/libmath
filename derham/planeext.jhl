@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { suc, zero }
+import "../differential/derivation.jhl" { Derivation, mapDerivation }
+import "../differential/kahler.jhl" { differential, kahlerD }
+import "../differential/represent.jhl" { kahlerExt }
+import "eliminate.jhl" { nextExt }
+import "module.jhl" { nextModule }
+import "plane.jhl" { Plane, planeRing, planeScalar, planeX, planeY }
+import "planeexpansion.jhl" { planeDerivationExt }
+import "planeforms.jhl" { planeForms, planeModule }
+import "step.jhl" { FormPair, NextForms, attachBase, attachD, attachProduct, attachSum, topForms }
+
+// For fixed ω the operation a ↦ da ∧ ω is a derivation into the next
+// exterior power. Scalars act on the final factor by construction.
+pub def attachDerivation[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    S: FormPair(C),
+    w: topForms(C, S)
+): Derivation[R, A, NextForms(R, A, C, fst(h), S)](K, C, h, nextModule[R, A](C, fst(h), S)) =
+    let j = fst(h) in
+    (
+        (
+            λ a => attachD(R, A, C, j, S, a, w),
+            λ a => λ b => attachSum(R, A, C, j, S, a, b, w)
+        ),
+        (
+            λ a => λ b => attachProduct(R, A, C, j, S, a, b, w),
+            λ r => attachBase(R, A, C, j, S, r, w)
+        )
+    )
+
+// Agreement on dx and dy suffices for linear maps on Ω¹.
+pub opaque planeOneExt[A: Type, N: Type](
+    C: CommRing(A),
+    V: Module(Plane(A), N, planeRing(C)),
+    f: LinearMap[Plane(A), planeForms(C, suc(zero)), N](planeRing(C), planeModule(C, suc(zero)), V),
+    g: LinearMap[Plane(A), planeForms(C, suc(zero)), N](planeRing(C), planeModule(C, suc(zero)), V)
+): let d = differential(A, Plane(A), planeRing(C), fst(planeScalar(C))) in
+let P = λ w: planeForms(C, suc(zero)) => Path(N, fst(fst(f))(w), fst(fst(g))(w)) in
+P(d(planeX(C))) -> P(d(planeY(C))) -> Pi(w: planeForms(C, suc(zero)), P(w)) =
+    let B = planeRing(C) in
+    let j = planeScalar(C) in
+    let d = kahlerD[A, Plane(A)](C, B, j) in
+    let t = mapDerivation[A, Plane(A), planeForms(C, suc(zero)), N](C, B, j, planeModule(C, suc(zero)), V) in
+    λ x => λ y => λ w => let p = kahlerExt[A, Plane(A), N](C, B, j, V, f, g, planeDerivationExt[A, N](C, V, t(f, d), t(g, d), x, y)) in
+    path i => fst(fst(p(i)))(w)
+
+// In each higher degree compare the generators with first factor dx or dy.
+pub opaque planeWedgeExt[A: Type, N: Type](C: CommRing(A), S: FormPair(planeRing(C)), V: Module(Plane(A), N, planeRing(C))): let B = planeRing(C) in
+let j = fst(planeScalar(C)) in
+let T = NextForms(A, Plane(A), B, j, S) in
+let F = LinearMap[Plane(A), T, N](B, nextModule[A, Plane(A)](B, j, S), V) in
+let d = attachD(A, Plane(A), B, j, S) in
+let P = λ f: F => λ g: F => λ w: T => Path(N, fst(fst(f))(w), fst(fst(g))(w)) in
+Pi(f: F, Pi(g: F, (Pi(w: topForms(B, S), P(f, g, d(planeX(C), w)))) -> (Pi(w: topForms(B, S), P(f, g, d(planeY(C), w)))) -> Pi(w: T, P(f, g, w)))) =
+    let B = planeRing(C) in
+    let h = planeScalar(C) in
+    let j = fst(h) in
+    let T = NextForms(A, Plane(A), B, j, S) in
+    let t = mapDerivation[A, Plane(A), T, N](C, B, h, nextModule[A, Plane(A)](B, j, S), V) in
+    let d = attachDerivation[A, Plane(A)](C, B, h, S) in
+    λ f => λ g => λ x => λ y => nextExt[A, Plane(A), N](
+        B,
+        j,
+        S,
+        fst(V),
+        fst(f),
+        fst(g),
+        λ a => λ w => planeDerivationExt[A, N](C, V, t(f, d(w)), t(g, d(w)), x(w), y(w), a)
+    )

@@ -1,0 +1,118 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/alternating.jhl" { diagonalSum }
+import "../algebra/bilinear.jhl" { BilinearMap, bilinearLeft, bilinearRight }
+import "../algebra/group.jhl" { groupSet, inverse, inverseInverse, mul, unit }
+import "../algebra/grouphom.jhl" { homInverse, homUnit }
+import "../algebra/linear.jhl" { zeroLinear }
+import "../algebra/module.jhl" { Module, scalar, scalarZero }
+import "../algebra/moduleproduct.jhl" { sumLinear }
+import "../algebra/ring.jhl" { CommRing, plus }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { concat, sym }
+import "kahler.jhl" { Kahler, dSum, differential, kahlerModule }
+import "represent.jhl" { formsInd, kahlerExt }
+
+pub def FormPairing[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), W: Module(A, N, C)): Type =
+    let L = Kahler[R, A](K, C, h) in
+    let U = kahlerModule[R, A](K, C, h) in
+    BilinearMap[A, L, L, N](C, U, U, W)
+
+pub def ExactDiagonal[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    W: Module(A, N, C),
+    f: FormPairing[R, A, N](K, C, h, W)
+): Type =
+    let d = differential(R, A, C, fst(h)) in
+    Pi(a: A, Path(N, fst(f)(d(a))(d(a)), unit(fst(fst(W)))))
+
+// Polarize on da, db using d(a+b), then apply Kähler uniqueness in
+// the second and first slots of the symmetric sum in turn.
+pub opaque pairingCancel[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    W: Module(A, N, C),
+    f: FormPairing[R, A, N](K, C, h, W),
+    t: ExactDiagonal[R, A, N](K, C, h, W, f),
+    x: Kahler[R, A](K, C, h),
+    y: Kahler[R, A](K, C, h)
+): Path(N, mul(fst(fst(W)), fst(f)(x)(y), fst(f)(y)(x)), unit(fst(fst(W)))) =
+    let L = Kahler[R, A](K, C, h) in
+    let U = kahlerModule[R, A](K, C, h) in
+    let H = fst(fst(W)) in
+    let z = unit(H) in
+    let d = differential(R, A, C, fst(h)) in
+    let l = bilinearLeft[A, L, L, N](C, U, U, W, f) in
+    let r = bilinearRight[A, L, L, N](C, U, U, W, f) in
+    let s = λ u: L => sumLinear[A, L, N](C, U, W, l(u), r(u)) in
+    let n = zeroLinear[A, L, N](C, U, W) in
+    let ext = kahlerExt[R, A, N](K, C, h, W) in
+    let p = λ a: A => ext(
+            s(d(a)),
+            n,
+            λ b => let e = dSum(R, A, C, fst(h), a, b) in
+            let v = diagonalSum[A, L, N](C, U, W, f, d(a), d(b), t(a), t(b)) in
+            concat(
+                sym(v),
+                z,
+                concat(path i => fst(f)(e(rev(i)))(e(rev(i))), z, t(plus(fst(C), a, b)))
+            )
+        ) in
+    let q = ext(
+            s(x),
+            n,
+            λ a => concat(
+                snd(fst(W))(fst(f)(x)(d(a)))(fst(f)(d(a))(x)),
+                z,
+                path i => fst(fst(p(a, i)))(x)
+            )
+        ) in
+    path i => fst(fst(q(i)))(y)
+
+// Testing just the diagonal da ∧ da suffices, even in characteristic two.
+pub opaque pairingAlternates[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    W: Module(A, N, C),
+    f: FormPairing[R, A, N](K, C, h, W),
+    t: ExactDiagonal[R, A, N](K, C, h, W, f)
+): Pi(x: Kahler[R, A](K, C, h), Path(N, fst(f)(x)(x), unit(fst(fst(W))))) =
+    let L = Kahler[R, A](K, C, h) in
+    let U = kahlerModule[R, A](K, C, h) in
+    let G = fst(fst(U)) in
+    let H = fst(fst(W)) in
+    let z = unit(H) in
+    let l = bilinearLeft[A, L, L, N](C, U, U, W, f) in
+    let r = bilinearRight[A, L, L, N](C, U, U, W, f) in
+    let v = fst(f) in
+    let s = scalar[A, N](C, W) in
+    formsInd[R, A](
+        C,
+        fst(h),
+        λ x => Path(N, v(x, x), z),
+        λ x => groupSet(H, v(x, x), z),
+        t,
+        homUnit[L, N](G, H, fst(l(unit(G)))),
+        λ x => λ p => let u = homInverse[L, N](G, H, fst(r(inverse(G, x))), x) in
+        let w = homInverse[L, N](G, H, fst(l(x)), x) in
+        concat(
+            u,
+            z,
+            concat(path i => inverse(H, w(i)), z, concat(inverseInverse(H, v(x, x)), z, p))
+        ),
+        λ x => λ y => λ p => λ q => concat(
+            diagonalSum[A, L, N](C, U, W, f, x, y, p, q),
+            z,
+            pairingCancel[R, A, N](K, C, h, W, f, t, x, y)
+        ),
+        λ a => λ x => λ p => let u = snd(r(scalar[A, L](C, U, a, x)))(a)(x) in
+        let w = concat(
+                snd(l(x))(a)(x),
+                z,
+                concat(path i => s(a, p(i)), z, scalarZero[A, N](C, W, a))
+            ) in
+        concat(u, z, concat(path i => s(a, w(i)), z, scalarZero[A, N](C, W, a)))
+    )

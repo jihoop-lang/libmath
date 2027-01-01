@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/principal.jhl" {
+    PrincipalSections,
+    awayFraction,
+    principalFractionValue,
+    principalSection,
+    principalSectionBiInv,
+    principalSectionEquiv,
+    principalSectionRing
+}
+import "../affine/principalproduct.jhl" { principalProductFraction, principalProductSub }
+import "../affine/principalrestriction.jhl" { principalRestriction, principalRestrictionMap }
+import "../affine/radical.jhl" { RadicalDetection }
+import "../algebra/away.jhl" { Away, awayRing, ringPower }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/equivalence.jhl" { biInjective, inverseLeft }
+import "../geometry/twopoints.jhl" { F2Pair, coordinate, idempotent, sameSide, twoPoint, twoRing }
+import "../geometry/twosections.jhl" { readStalk }
+
+private def comparison[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A): RingEquiv(Away(C, f), PrincipalSections(C, f), awayRing(C, f), principalSectionRing(C, f)) =
+    principalSectionEquiv(C, h, f)
+
+private def recover[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A, s: PrincipalSections(C, f)): Away(C, f) =
+    fst(snd(snd(comparison(C, h, f))))(s)
+
+private lemma recoverFraction[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A, a: A, n: Nat): let x = awayFraction(C, f, a, n) in
+Path(Away(C, f), recover(C, h, f, principalSection(C, f, x)), x) =
+    inverseLeft[Away(C, f), PrincipalSections(C, f)](principalSection(C, f), snd(comparison(C, h, f)), awayFraction(C, f, a, n))
+
+private lemma recoverSection[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A, s: PrincipalSections(C, f)): Path(PrincipalSections(C, f), principalSection(C, f, recover(C, h, f, s)), s) =
+    snd(snd(snd(comparison(C, h, f))))(s)
+
+// Compare restriction of sections with the explicit map on fractions.
+private lemma restrictFraction[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A, g: A, a: A, n: Nat): let d = times(fst(C), f, g) in
+let k = principalRestrictionMap(C, h, f, d, principalProductSub(C, f, g)) in
+Path(
+    Away(C, d),
+    fst(k)(awayFraction(C, f, a, n)),
+    awayFraction(C, d, times(fst(C), a, ringPower(C, g, n)), n)
+) =
+    let d = times(fst(C), f, g) in
+    let j = principalProductSub(C, f, g) in
+    let k = principalRestrictionMap(C, h, f, d, j) in
+    let x = awayFraction(C, f, a, n) in
+    let y = awayFraction(C, d, times(fst(C), a, ringPower(C, g, n)), n) in
+    biInjective[Away(C, d), PrincipalSections(C, d)](
+        principalSection(C, d),
+        principalSectionBiInv(C, h, d),
+        fst(k)(x),
+        y,
+        joinFunctorLaw(
+            sym(principalRestriction(C, h, f, d, j, x)),
+            principalSection(C, d, y),
+            principalProductFraction(C, f, g, a, n)
+        )
+    )
+
+// On either principal chart of Spec(F₂ × F₂), the idempotent is
+// the unit and only the corresponding coordinate of the numerator survives.
+private def readSide(b: Bool, a: F2Pair, n: Nat): Bool =
+    let f = idempotent(b) in
+    let s = principalSection(twoRing, f, awayFraction(twoRing, f, a, n)) in
+    readStalk(b, fst(s)(twoPoint(b))(sameSide(b)))
+
+private lemma fractionSide(b: Bool, a: F2Pair, n: Nat): Path(Bool, readSide(b, a, n), coordinate(b, a)) =
+    path i => readStalk(
+        b,
+        principalFractionValue(twoRing, idempotent(b), a, n, twoPoint(b), sameSide(b), i)
+    )
+
+private lemma leftValue(): Path(Bool, readSide(false, (true, false), suc(suc(zero))), true) =
+    fractionSide(false, (true, false), suc(suc(zero)))
+
+private lemma rightValue(): Path(Bool, readSide(true, (true, false), suc(suc(zero))), false) =
+    fractionSide(true, (true, false), suc(suc(zero)))

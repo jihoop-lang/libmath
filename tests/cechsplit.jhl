@@ -1,0 +1,199 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, xor2, xorZero }
+import "../algebra/functions.jhl" { functionAbelian }
+import "../algebra/group.jhl" { AbelianGroup }
+import "../algebra/grouphom.jhl" { GroupHom, homUnit }
+import "../algebra/product.jhl" { prodAbelian }
+import "../cech/rowtable.jhl" { splitRowTable }
+import "../cech/split.jhl" { splitRows }
+import "../cech/table.jhl" { cechTwoHigher, splitTotalOne, splitTotalTable }
+import "../cech/tablevalues.jhl" { splitMatchingClass, splitOverlapClass, splitOverlapCriterion }
+import "../cech/twoterm.jhl" {
+    CechTwoTerms,
+    SplitCechRows,
+    TwoRestriction,
+    cechTwoTotal,
+    lowerDifference,
+    upperDifference
+}
+import "../cohomology/complex.jhl" { Cohomology, cohomologyClass }
+import "../cohomology/product.jhl" { productMapHom }
+import "../cohomology/twoterm.jhl" { TwoTerm, twoTerm }
+import "../cohomology/twotermmap.jhl" { twoTermMap }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { FiberOf, Injective }
+
+// A nontrivial diagram on streams over F₂. Tail is surjective with
+// kernel the first bit. Prefixing zero is injective with cokernel
+// the first bit. Both chart and overlap differentials are nonzero.
+private def P(): Type = Nat -> Bool
+
+private def W(): Type = Prod(P, P)
+
+private def G(): AbelianGroup(P) = functionAbelian[Bool](f2Add, Nat)
+
+private def H(): AbelianGroup(W) = prodAbelian[P, P](G, G)
+
+private def z(): P = λ n => false
+
+private def cons_(v: Bool, x: P, n: Nat): Bool =
+    match n {
+        zero => v,
+        suc(k) => x(k)
+    }
+
+private def tail_(x: P, n: Nat): Bool = x(suc(n))
+
+private def d(): GroupHom(P, P, fst(G), fst(G)) = (tail_, λ x => λ y => refl)
+
+private opaque prefixAdd(x: P, y: P, n: Nat): Path(
+    Bool,
+    cons_(false, λ k => xor2(x(k), y(k)), n),
+    xor2(cons_(false, x, n), cons_(false, y, n))
+) =
+    match n {
+        zero => refl,
+        suc(_) => refl
+    }
+
+private def j(): GroupHom(P, P, fst(G), fst(G)) =
+    (cons_(false), λ x => λ y => path i => λ n => prefixAdd(x, y, n, i))
+
+private def e(): GroupHom(W, W, fst(H), fst(H)) =
+    productMapHom[P, P, P, P](fst(G), fst(G), fst(G), fst(G), d, j)
+
+private def left(): GroupHom(P, W, fst(G), fst(H)) = (λ x => (x, z), λ x => λ y => refl)
+
+private def right(t: GroupHom(P, P, fst(G), fst(G))): GroupHom(P, W, fst(G), fst(H)) =
+    (λ x => (z, fst(t)(x)), λ x => λ y => path i => (z, snd(t)(x)(y)(i)))
+
+private def f(): TwoRestriction[P, W](G, H, d, e) =
+    twoTermMap[P, P, W, W](
+        G,
+        G,
+        H,
+        H,
+        d,
+        e,
+        left,
+        left,
+        λ x => path i => (tail_(x), homUnit[P, P](fst(G), fst(G), j, rev(i)))
+    )
+
+private def g(): TwoRestriction[P, W](G, H, d, e) =
+    twoTermMap[P, P, W, W](G, G, H, H, d, e, right(d), right(j), λ y => refl)
+
+private def a(): W -> W = fst(lowerDifference[P, W](G, H, d, e, f, g))
+
+private def b(): W -> W = fst(upperDifference[P, W](G, H, d, e, f, g))
+
+private def read(): GroupHom(W, Bool, fst(H), fst(f2Add)) =
+    (λ u => snd(u)(zero), λ u => λ v => refl)
+
+private def bit(r: Bool): W = (z, cons_(r, z))
+
+private opaque first(x: P): Path(P, λ n => xor2(x(n), false), x) =
+    path i => λ n => xorZero(x(n), i)
+
+private opaque kernel(x: W, h: Path(W, a(x), (z, z)), p: Path(Bool, fst(read)(x), false)): Path(W, x, (z, z)) =
+    let u = concat(sym(first(fst(x))), z, path i => fst(h(i))) in
+    let v: Pi(n: Nat, Path(Bool, snd(x)(n), false)) = λ n => match n {
+            zero => p,
+            suc(k) => path i => snd(h(i))(k)
+        } in
+    path i => (u(i), λ n => v(n, i))
+
+private opaque inject(): Injective(W, W, b) =
+    λ x => λ y => λ h => path i => (
+        hcomp(
+            P,
+            fst(h(i)),
+            rev(i),
+            path j => first(fst(x), j),
+            i,
+            path j => first(fst(y), j)
+        ),
+        tail_(snd(h(i)))
+    )
+
+private opaque primitive(w: W, p: Path(Bool, fst(read)(w), false)): FiberOf(W, W, b, w) =
+    let x: W = (fst(w), tail_(snd(w))) in
+    let v: Pi(n: Nat, Path(Bool, snd(b(x))(n), snd(w)(n))) = λ n => match n {
+            zero => sym(p),
+            suc(_) => refl
+        } in
+    (x, path i => (first(fst(w), i), λ n => v(n, i)))
+
+private def s(): SplitCechRows[P, W, Bool](G, H, fst(f2Add), d, e, f, g) =
+    splitRows[W, W, Bool](
+        fst(H),
+        fst(H),
+        fst(f2Add),
+        a,
+        b,
+        read,
+        λ r => (bit(r), (refl, refl)),
+        kernel,
+        λ w => ((fst(w), cons_(false, snd(w))), path i => (first(fst(w), i), snd(w))),
+        inject,
+        read,
+        λ x => refl,
+        primitive,
+        λ r => (bit(r), refl)
+    )
+
+private def one(): Nat = suc(zero)
+
+private def two(): Nat = suc(one)
+
+private def T(n: Nat): Type =
+    Cohomology[CechTwoTerms(P, W)](cechTwoTotal[P, W](G, H, d, e, f, g), n)
+
+private def overlap(w: W): T(two) = splitOverlapClass[P, W](G, H, d, e, f, g, w)
+
+private lemma constantValue(r: Bool): Path(
+    Bool,
+    fst(fst(splitTotalTable[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, zero)))(splitMatchingClass[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, (bit(r), refl))),
+    r
+) =
+    refl
+
+private lemma middle(): IsContr(T(one)) =
+    splitTotalOne[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s)
+
+private lemma residueValue(w: W): Path(
+    Bool,
+    fst(fst(splitTotalTable[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, two)))(overlap(w)),
+    snd(w)(zero)
+) =
+    refl
+
+private lemma higher(n: Nat): IsContr(T(suc(suc(suc(n))))) =
+    cechTwoHigher[P, W](G, H, d, e, f, g, n)
+
+// Removing all but the first overlap bit does not change the class.
+private lemma reduceOverlap(w: W): Path(T(two), overlap(w), overlap(bit(snd(w)(zero)))) =
+    let t = splitOverlapCriterion[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, w, bit(snd(w)(zero))) in
+    fst(fst(snd(t)))(refl)
+
+// Both E₁ diagonal group isomorphisms read the same bits as the total.
+private lemma functions(r: Bool): let C = twoTerm[W, W](H, H, lowerDifference[P, W](G, H, d, e, f, g)) in
+let x = cohomologyClass[TwoTerm(W, W)](C, zero, (bit(r), refl)) in
+Path(
+    Bool,
+    fst(fst(splitRowTable[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, zero, zero)))(x),
+    r
+) =
+    refl
+
+private lemma forms(w: W): let C = twoTerm[W, W](H, H, upperDifference[P, W](G, H, d, e, f, g)) in
+let x = cohomologyClass[TwoTerm(W, W)](C, one, (w, refl)) in
+Path(
+    Bool,
+    fst(fst(splitRowTable[P, W, Bool](G, H, fst(f2Add), d, e, f, g, s, one, one)))(x),
+    snd(w)(zero)
+) =
+    refl

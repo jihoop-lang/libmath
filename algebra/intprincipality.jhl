@@ -1,0 +1,130 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int, addInt, intZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/natorder.jhl" { nothingBeforeZero }
+import "../foundations/decidable.jhl" {
+    Decidable,
+    ExcludedMiddle,
+    decisionProp,
+    excludedMiddleProp,
+    mapDecision,
+    proved,
+    refuted
+}
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/truncation.jhl" { truncIsProp }
+import "firstmultiple.jhl" { firstMemberDivides, positiveMember }
+import "intdomain.jhl" { decideIntZero, nonzeroInt }
+import "intgenerator.jhl" {
+    HasPositiveMember,
+    IntegerGenerator,
+    decideMembers,
+    findIntegerGenerator,
+    integerGeneratorProp
+}
+import "intgroup.jhl" { integerGroup, negInt }
+import "intperiod.jhl" { zeroIntDivides }
+import "intpower.jhl" { intOne }
+import "intsubgroups.jhl" { multiplesSubgroup }
+import "subgroup.jhl" { Subgroup }
+import "subgroups.jhl" { Subgroups, subgroupPath }
+
+// Every nonzero member yields P. Deciding whether a proposed
+// summand is zero proves closure without deciding P.
+private def truthMember(P: Type, z: Int): Type = (Path(Int, z, intZero) -> Empty) -> P
+
+private opaque truthSubgroupLaws(P: Type, s: IsProp(P)): Subgroup(Int, integerGroup, truthMember(P)) =
+    (
+        λ z => λ p => λ q => path i => λ d => s(p(d), q(d), i),
+        (
+            λ d => absurd(P, d(refl)),
+            (
+                λ x => λ y => λ p => λ q => λ d => match decideIntZero(x) {
+                    proved(e) => q(λ f => d(path i => addInt(e(i), f(i)))),
+                    refuted(n) => p(n)
+                },
+                λ x => λ p => λ d => p(λ e => d(path i => negInt(e(i))))
+            )
+        )
+    )
+
+pub def truthSubgroup(P: Type, s: IsProp(P)): Subgroups(integerGroup) =
+    (truthMember(P), truthSubgroupLaws(P, s))
+
+pub lemma truthAtOne(P: Type, s: IsProp(P)): BiEquiv(fst(truthSubgroup(P, s))(intOne), P) =
+    propEquiv[truthMember(P, intOne), P](
+        fst(truthSubgroupLaws(P, s))(intOne),
+        s,
+        λ f => f(nonzeroInt(intOne, refl)),
+        λ p => λ d => p
+    )
+
+private def fromDecision(P: Type, s: IsProp(P), d: Decidable(P)): IntegerGenerator(truthSubgroup(P, s)) =
+    let H = truthSubgroup(P, s) in
+    match d {
+        proved(p) => (
+                suc(zero),
+                subgroupPath(
+                    integerGroup,
+                    H,
+                    multiplesSubgroup(intOne),
+                    firstMemberDivides(
+                        H,
+                        zero,
+                        λ u => p,
+                        λ k => λ b => λ h => nothingBeforeZero(k, b)
+                    ),
+                    λ z => λ h => λ u => p
+                )
+            ),
+        refuted(n) => (
+                zero,
+                subgroupPath(
+                    integerGroup,
+                    H,
+                    multiplesSubgroup(intZero),
+                    λ z => λ f => fst(snd(snd(zeroIntDivides(z))))(match decideIntZero(z) {
+                        proved(e) => e,
+                        refuted(k) => absurd(Path(Int, z, intZero), n(f(k)))
+                    }),
+                    λ z => λ h => λ jhl_2634_d => absurd(P, jhl_2634_d(fst(zeroIntDivides(z))(h)))
+                )
+            )
+    }
+
+// The generator of the conditional subgroup is 1 when P holds
+// and 0 when P is false. A generator in turn decides membership at 1.
+pub lemma truthGenerator(P: Type, s: IsProp(P)): BiEquiv(IntegerGenerator(truthSubgroup(P, s)), Decidable(P)) =
+    let H = truthSubgroup(P, s) in
+    let e = truthAtOne(P, s) in
+    propEquiv.{1, 0}[IntegerGenerator(H), Decidable(P)](
+        integerGeneratorProp(H),
+        decisionProp[P](s),
+        λ g => mapDecision[fst(H)(intOne), P](fst(e), fst(snd(snd(e))), decideMembers(H, g, intOne)),
+        fromDecision(P, s)
+    )
+
+pub def IntegerPrincipality(): Type(1) =
+    Pi(H: Subgroups(integerGroup), IntegerGenerator(H))
+
+pub opaque integerPrincipalityProp(): IsProp(IntegerPrincipality) =
+    λ f => λ g => path i => λ H => integerGeneratorProp(H, f(H), g(H), i)
+
+private opaque generatorsFromMiddle(em: ExcludedMiddle): IntegerPrincipality =
+    λ H => findIntegerGenerator(
+        H,
+        λ z => em(fst(H)(z), fst(snd(H))(z)),
+        em(HasPositiveMember(H), truncIsProp(Sigma(k: Nat, positiveMember(H, k))))
+    )
+
+private opaque middleFromGenerators(g: IntegerPrincipality): ExcludedMiddle =
+    λ P => λ s => fst(truthGenerator(P, s))(g(truthSubgroup(P, s)))
+
+pub lemma integerPrincipality(): BiEquiv(ExcludedMiddle, IntegerPrincipality) =
+    propEquiv.{1, 1}[ExcludedMiddle, IntegerPrincipality](
+        excludedMiddleProp,
+        integerPrincipalityProp,
+        generatorsFromMiddle,
+        middleFromGenerators
+    )

@@ -1,0 +1,125 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/hom.jhl" { isoEquiv }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/integerring.jhl" { mulInt }
+import "../algebra/intpower.jhl" { intOne }
+import "../data/integer.jhl" { Int, intZero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhl" { pathEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/truncation.jhl" { truncRec }
+import "circle.jhl" { Circle_, base }
+import "circlecenter.jhl" { circleGroupoid, circleUniverseGroup, circleUniversePi2Iso }
+import "connected.jhl" { circleConnected }
+import "hopf.jhl" { Hopf, degreeConstant, degreeSurface, degreeTurns, sphereTurns }
+import "pointed.jhl" { PointedMap }
+import "pointedaction.jhl" { pointedPullByDegree }
+import "sphere.jhl" { Sphere, pole, surface }
+import "spherefamily.jhl" { SphereFamily, pullSphereFamily, sphereFamilies }
+import "spheremaps.jhl" { sphereDegreeMap, sphereMapDegree }
+import "spheresections.jhl" { sphereFixedPoints }
+import "sphereuniversal.jhl" { pointedSphereBeta, pointedSphereEquiv }
+import "universecenter.jhl" { HomotopyCenter, UniverseSquares }
+import "winding.jhl" { circleLoops, winding }
+
+// The invariant uses the specified identification of the pole fiber.
+// With that identification fixed, it classifies actual paths of bundles.
+pub def CircleBundle(): Type(1) = SphereFamily(Circle_)
+
+pub def circleBundleClass(F: CircleBundle): Int =
+    winding(fst(sphereFamilies(Circle_))(F)(base))
+
+pub def hopfBundle(): CircleBundle = (Hopf, refl)
+
+pub def productBundle(): CircleBundle = (λ z => Circle_, refl)
+
+pub def circleBundle(n: Int): CircleBundle = (λ z => Hopf(sphereDegreeMap(n, z)), refl)
+
+pub lemma hopfBundleClass(): Path(Int, circleBundleClass(hopfBundle), intOne) =
+    let p = path i => path j => Hopf(surface(i, j)) in
+    concat(
+        path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle_, p, i)),
+        intOne,
+        degreeSurface
+    )
+
+pub lemma productBundleClass(): Path(Int, circleBundleClass(productBundle), intZero) =
+    let p = refl(refl(Circle_)) in
+    concat(
+        path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle_, p, i)),
+        intZero,
+        degreeConstant
+    )
+
+pub lemma circleBundleBeta(n: Int): Path(Int, circleBundleClass(circleBundle(n)), n) =
+    let p = path i => path j => Hopf(sphereTurns(n, i, j)) in
+    concat(
+        path i => fst(fst(circleUniversePi2Iso))(pointedSphereBeta(Circle_, p, i)),
+        n,
+        degreeTurns(n)
+    )
+
+pub opaque circleBundleEta(F: CircleBundle): Path(CircleBundle, circleBundle(circleBundleClass(F)), F) =
+    let U = UniverseSquares(Circle_) in
+    let e = composeEquiv[CircleBundle, U, Int](
+            pointedSphereEquiv(Circle_),
+            isoEquiv[U, Int, circleUniverseGroup, integerGroup](circleUniversePi2Iso)
+        ) in
+    biInjective(
+        fst(e),
+        snd(e),
+        circleBundle(circleBundleClass(F)),
+        F,
+        circleBundleBeta(circleBundleClass(F))
+    )
+
+pub def circleBundles(): BiEquiv(CircleBundle, Int) =
+    equiv_[CircleBundle, Int](circleBundleClass, circleBundle, circleBundleEta, circleBundleBeta)
+
+pub def sameCircleBundle(F: CircleBundle, G: CircleBundle): BiEquiv(Path(Int, circleBundleClass(F), circleBundleClass(G)), Path(CircleBundle, F, G)) =
+    reverseEquiv[Path(CircleBundle, F, G), Path(Int, circleBundleClass(F), circleBundleClass(G))](pathEquiv(circleBundles, F, G))
+
+pub lemma circleBundlePull(F: CircleBundle, g: PointedMap(Sphere, pole, Sphere, pole)): Path(
+    Int,
+    circleBundleClass(pullSphereFamily(Circle_, F, g)),
+    mulInt(circleBundleClass(F), sphereMapDegree(fst(g)))
+) =
+    pointedPullByDegree.{1, 0}[Type, Int](
+        Circle_,
+        integerGroup,
+        fst(fst(circleUniversePi2Iso)),
+        snd(fst(circleUniversePi2Iso)),
+        F,
+        g
+    )
+
+// For a circle fiber the contraction is a proposition. Connectedness
+// lets us check it at base, where winding detects the constant loop.
+private opaque orbitZero(p: HomotopyCenter(Circle_), x: Circle_): BiEquiv(Path(Path(Circle_, x, x), p(x), refl(x)), Path(Int, winding(p(base)), intZero)) =
+    let P = λ z: Circle_ => Path(Path(Circle_, z, z), p(z), refl(z)) in
+    let s = λ z: Circle_ => circleGroupoid(z, z, p(z), refl(z)) in
+    let a = λ u: P(x) => truncRec[Path(Circle_, base, x), P(base)](λ q => transport(path i => P(q(rev(i))), u), s(base), circleConnected(x)) in
+    let b = λ v: P(base) => truncRec[Path(Circle_, base, x), P(x)](λ q => transport(path i => P(q(i)), v), s(x), circleConnected(x)) in
+    composeEquiv[P(x), P(base), Path(Int, winding(p(base)), intZero)](
+        equiv_[P(x), P(base)](a, b, λ u => s(x, b(a(u)), u), λ v => s(base, a(b(v)), v)),
+        pathEquiv(circleLoops, p(base), refl)
+    )
+
+pub def circleBundleSections(F: CircleBundle): BiEquiv(Pi(z: Sphere, fst(F)(z)), Prod(Circle_, Path(Int, circleBundleClass(F), intZero))) =
+    let p = fst(sphereFamilies(Circle_))(F) in
+    let P = λ x: Circle_ => Path(Path(Circle_, x, x), p(x), refl(x)) in
+    let Z = Path(Int, circleBundleClass(F), intZero) in
+    composeEquiv[Pi(z: Sphere, fst(F)(z)), Sigma(x: Circle_, P(x)), Prod(Circle_, Z)](sphereFixedPoints(Circle_, F), fiberwiseSigma[Circle_](P, λ x => Z, orbitZero(p)))
+
+pub def circleBundleSection(F: CircleBundle, h: Path(Int, circleBundleClass(F), intZero)): Pi(z: Sphere, fst(F)(z)) =
+    fst(snd(snd(circleBundleSections(F))))((base, h))
+
+pub def circleSectionZero(F: CircleBundle, f: Pi(z: Sphere, fst(F)(z))): Path(Int, circleBundleClass(F), intZero) =
+    snd(fst(circleBundleSections(F))(f))
+
+// A single section suffices to construct a path to the product
+// preserving the chosen identification at the pole.
+pub lemma trivializeCircleBundle(F: CircleBundle, f: Pi(z: Sphere, fst(F)(z))): Path(CircleBundle, F, productBundle) =
+    fst(sameCircleBundle(F, productBundle))(concat(circleSectionZero(F, f), circleBundleClass(productBundle), sym(productBundleClass)))

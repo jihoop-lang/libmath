@@ -1,0 +1,95 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, concat3, concatSym, equiv_, sym, pathToEquiv, transportMap }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/pathequiv.jhl" { pathEquiv }
+import "../foundations/product.jhl" { Prod }
+import "fundamental.jhl" { mapLoop, mapLoopConcat }
+import "loopgroup.jhl" { concatAssoc, reflConcat }
+
+// A pointed map gives a map on loops even when f(x) and y only
+// agree by a path. Keep the action independent of any inverse.
+pub def pointedLoopMap.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, x: X, y: Y, p: Path(Y, f(x), y), q: Path(X, x, x)): Path(Y, y, y) =
+    transport(path i => Path(Y, p(i), p(i)), mapLoop(f, x, q))
+
+pub lemma pointedLoopMapBeta.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, x: X, q: Path(X, x, x)): Path(Path(Y, f(x), f(x)), pointedLoopMap(f, x, f(x), refl, q), mapLoop(f, x, q)) =
+    path i => transp(refl(Path(Y, f(x), f(x))), i, mapLoop(f, x, q))
+
+// Applying a pointed equivalence to loops includes the change of
+// basepoint from e(x) to y. Keep both actions on paths explicit.
+pub def pointedLoops.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, y: Y, p: Path(Y, fst(e)(x), y)): BiEquiv(Path(X, x, x), Path(Y, y, y)) =
+    composeEquiv[Path(X, x, x), Path(Y, fst(e)(x), fst(e)(x)), Path(Y, y, y)](pathEquiv(e, x, x), pathToEquiv(path i => Path(Y, p(i), p(i))))
+
+pub opaque pointedLoopBiInv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, y: Y, p: Path(Y, fst(e)(x), y)): BiInv(Path(X, x, x), Path(Y, y, y), pointedLoopMap(fst(e), x, y, p)) =
+    snd(pointedLoops(e, x, y, p))
+
+pub lemma pointedLoopsBeta.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, q: Path(X, x, x)): Path(
+    Path(Y, fst(e)(x), fst(e)(x)),
+    fst(pointedLoops(e, x, fst(e)(x), refl))(q),
+    mapLoop(fst(e), x, q)
+) =
+    pointedLoopMapBeta(fst(e), x, q)
+
+pub opaque shiftConcat.{u = 0}[X: Type(u), x: X, y: X](p: Path(X, x, y), q: Path(X, x, x), r: Path(X, x, x)): Path(
+    Path(X, y, y),
+    transport(path i => Path(X, p(i), p(i)), concat(q, x, r)),
+    concat(
+        transport(path i => Path(X, p(i), p(i)), q),
+        y,
+        transport(path i => Path(X, p(i), p(i)), r)
+    )
+) =
+    let L = λ z: X => Path(X, z, z) in
+    transportMap.{u, u, u}[X](
+        λ z => Prod(L(z), L(z)),
+        L,
+        λ z => λ t => concat(fst(t), z, snd(t)),
+        x,
+        y,
+        p,
+        (q, r)
+    )
+
+pub opaque pointedLoopMapConcat.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, x: X, y: Y, p: Path(Y, f(x), y), q: Path(X, x, x), r: Path(X, x, x)): Path(
+    Path(Y, y, y),
+    pointedLoopMap(f, x, y, p, concat(q, x, r)),
+    concat(pointedLoopMap(f, x, y, p, q), y, pointedLoopMap(f, x, y, p, r))
+) =
+    let g = pointedLoopMap(f, x, y, p) in
+    concat(
+        path i => transport(path j => Path(Y, p(j), p(j)), mapLoopConcat(f, x, q, r, i)),
+        concat(g(q), y, g(r)),
+        shiftConcat(p, mapLoop(f, x, q), mapLoop(f, x, r))
+    )
+
+pub opaque pointedLoopsConcat.{u = 0, v = 0}[X: Type(u), Y: Type(v)](
+    e: BiEquiv(X, Y),
+    x: X,
+    y: Y,
+    p: Path(Y, fst(e)(x), y),
+    q: Path(X, x, x),
+    r: Path(X, x, x)
+): Path(
+    Path(Y, y, y),
+    fst(pointedLoops(e, x, y, p))(concat(q, x, r)),
+    concat(fst(pointedLoops(e, x, y, p))(q), y, fst(pointedLoops(e, x, y, p))(r))
+) =
+    pointedLoopMapConcat(fst(e), x, y, p, q, r)
+
+pub opaque cancelPrefix.{u = 0}[X: Type(u), x: X, y: X](p: Path(X, x, y), z: X, q: Path(X, x, z)): Path(Path(X, x, z), concat(p, z, concat(sym(p), z, q)), q) =
+    concat3(
+        sym(concatAssoc(p, x, sym(p), z, q)),
+        concat(refl(x), z, q),
+        path i => concat(concatSym(p, i), z, q),
+        q,
+        reflConcat(q)
+    )
+
+// Every alternative marking is obtained by postcomposing the given
+// marking with a unique change of fiber, up to all higher paths.
+pub def prefixEquiv.{u = 0}[X: Type(u), x: X, y: X](p: Path(X, x, y), z: X): BiEquiv(Path(X, y, z), Path(X, x, z)) =
+    equiv_[Path(X, y, z), Path(X, x, z)](
+        λ q => concat(p, z, q),
+        λ r => concat(sym(p), z, r),
+        cancelPrefix(sym(p), z),
+        cancelPrefix(p, z)
+    )

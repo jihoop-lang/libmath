@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../geometry/gluing.jhl" { CompatibleSections, Glues, LocalSections, glueRestricts, glueSections }
+import "../geometry/ringsheaf.jhl" { RingSheaf }
+import "../geometry/sheaf.jhl" { Section, Sheaf }
+import "../geometry/space.jhl" { Open, OpenCover, Points, Space, intersectOpen, whole }
+import "restriction.jhl" { patchSubOpen }
+import "transition.jhl" { Transition }
+
+pub def patchFamily(T: Space, I_: Type, V: I_ -> Open(T), W: Open(T)): I_ -> Open(T) =
+    λ i => intersectOpen(T, V(i), W)
+
+// Intersect a small open cover with W without choosing covering indices.
+pub def patchCover(
+    T: Space,
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    W: Open(T)
+): OpenCover(T, intersectOpen(T, U, W), I_, patchFamily(T, I_, V, W)) =
+    let B = patchFamily(T, I_, V, W) in
+    (
+        λ i => patchSubOpen(T, U, V(i), fst(c)(i), W),
+        λ x => λ u => let A = Sigma(i: I_, fst(V(i))(x)) in
+        let D = Sigma(i: I_, fst(B(i))(x)) in
+        truncRec[A, Trunc(D)](λ v => inc(D, (fst(v), (snd(v), snd(u)))), truncIsProp(D), snd(c)(x)(fst(u)))
+    )
+
+pub def PatchGluing(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    W: Open(T),
+    a: LocalSections(T, H, I_, patchFamily(T, I_, V, W))
+): Type(1) =
+    let B = patchFamily(T, I_, V, W) in
+    let D = intersectOpen(T, U, W) in
+    Sigma(s: Section(T, H, D), Glues(T, H, D, I_, B, patchCover(T, U, I_, V, c, W), a, s))
+
+pub def gluePatch(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    W: Open(T),
+    a: LocalSections(T, H, I_, patchFamily(T, I_, V, W)),
+    e: CompatibleSections(T, H, I_, patchFamily(T, I_, V, W), a)
+): PatchGluing(T, H, U, I_, V, c, W, a) =
+    let B = patchFamily(T, I_, V, W) in
+    let D = intersectOpen(T, U, W) in
+    let h = patchCover(T, U, I_, V, c, W) in
+    (glueSections(T, H, D, I_, B, h, a, e), glueRestricts(T, H, D, I_, B, h, a, e))
+
+pub opaque patchValue(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    W: Open(T),
+    a: LocalSections(T, H, I_, patchFamily(T, I_, V, W)),
+    t: PatchGluing(T, H, U, I_, V, c, W, a),
+    x: Points(T),
+    u: fst(U)(x),
+    w: fst(W)(x),
+    i: I_,
+    v: fst(V(i))(x)
+): Path(fst(H)(x), fst(fst(t))(x)((u, w)), fst(a(i))(x)((v, w))) =
+    concat(
+        path j => fst(fst(t))(x)((fst(snd(U))(x)(u)(fst(c)(i)(x)(v))(j), w)),
+        fst(a(i))(x)((v, w)),
+        path j => fst(snd(t)(i)(j))(x)((v, w))
+    )
+
+pub def twoOpenCover(T: Space, V: Open(T), W: Open(T), b: Bool): Open(T) =
+    if b { W } else { V }
+
+pub def CoversPair(T: Space, V: Open(T), W: Open(T)): Type(1) =
+    OpenCover(T, whole(T), Bool, twoOpenCover(T, V, W))
+
+pub def CoversTransition(T: Space, O: RingSheaf(T), d: Transition(T, O)): Type(1) =
+    CoversPair(T, fst(d), fst(snd(d)))

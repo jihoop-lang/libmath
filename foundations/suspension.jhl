@@ -1,0 +1,60 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_ }
+
+// A meridian for each point of A joins the two poles.
+pub hit Susp(A: Type) {
+    north: Susp(A)
+    south: Susp(A)
+    merid(a: A): Path(Susp(A), north(A), south(A))
+}
+
+pub def suspRec.{u = 0}(A: Type, B: Type(u), n: B, s: B, m: Pi(x: A, Path(B, n, s)), z: Susp(A)): B =
+    match z {
+        north => n,
+        south => s,
+        merid(a, i) => m(a, i)
+    }
+
+pub def suspMap[A: Type, B: Type](f: A -> B, z: Susp(A)): Susp(B) =
+    match z {
+        north => north(B),
+        south => south(B),
+        merid(a, i) => merid(B, f(a), i)
+    }
+
+pub lemma suspId(A: Type, z: Susp(A)): Path(Susp(A), suspMap[A, A](λ x => x, z), z) =
+    match z {
+        north => refl,
+        south => refl,
+        merid(_, _) => refl
+    }
+
+pub def suspInd.{u = 0}[A: Type](
+    P: Susp(A) -> Type(u),
+    n: P(north(A)),
+    s: P(south(A)),
+    m: Pi(x: A, PathP(path i => P(merid(A, x, i)), n, s)),
+    z: Susp(A)
+): P(z) =
+    match z {
+        north => n,
+        south => s,
+        merid(a, i) => m(a, i)
+    }
+
+pub def SuspData.{u = 0}(A: Type, B: Type(u)): Type(u) =
+    Sigma(n: B, Sigma(s: B, A -> Path(B, n, s)))
+
+pub def suspFromData.{u = 0}(A: Type, B: Type(u), d: SuspData.{u}(A, B)): Susp(A) -> B =
+    suspRec.{u}(A, B, fst(d), fst(snd(d)), snd(snd(d)))
+
+pub def suspData.{u = 0}(A: Type, B: Type(u), f: Susp(A) -> B): SuspData.{u}(A, B) =
+    (f(north(A)), (f(south(A)), λ x => path i => f(merid(A, x, i))))
+
+pub lemma suspEta.{u = 0}(A: Type, B: Type(u), f: Susp(A) -> B): Path(Susp(A) -> B, suspFromData.{u}(A, B, suspData.{u}(A, B, f)), f) =
+    let g = suspFromData.{u}(A, B, suspData.{u}(A, B, f)) in
+    path i => λ z => suspInd.{u}[A](λ t => Path(B, g(t), f(t)), refl, refl, λ x => path j => refl, z, i)
+
+// Two points and a family of meridians freely determine a map.
+pub def suspUniversal.{u = 0}(A: Type, B: Type(u)): BiEquiv(SuspData.{u}(A, B), Susp(A) -> B) =
+    equiv_[SuspData.{u}(A, B), Susp(A) -> B](suspFromData.{u}(A, B), suspData.{u}(A, B), λ d => refl, suspEta.{u}(A, B))

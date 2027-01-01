@@ -1,0 +1,194 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/disjunction.jhl" { Or, orLeft, orProp, orRec, orRight }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet }
+import "arithmetic.jhl" { prodObject }
+import "bernstein.jhl" { ExcludedMiddle }
+import "wellorder.jhl" {
+    Before,
+    Holds,
+    InductiveOrder,
+    PointsOf,
+    StrictOrder,
+    WellOrdered,
+    decidedYes,
+    orderBit,
+    orderBitLaws,
+    orderConnected,
+    orderInd,
+    orderIrrefl,
+    orderTrans
+}
+
+// Lexicographic order. Encode a disjunction as a proposition first,
+// then use excluded middle to obtain the Boolean comparison.
+pub def LexPairs(U: WellOrdered, V: WellOrdered): Type = Prod(PointsOf(U), PointsOf(V))
+
+pub def LexTie(U: WellOrdered, V: WellOrdered, a: LexPairs(U, V), b: LexPairs(U, V)): Type =
+    Prod(Path(PointsOf(U), fst(a), fst(b)), Before(V, snd(a), snd(b)))
+
+pub def LexLT(U: WellOrdered, V: WellOrdered, a: LexPairs(U, V), b: LexPairs(U, V)): Type =
+    Or(Before(U, fst(a), fst(b)), LexTie(U, V, a, b))
+
+pub lemma lexProp(U: WellOrdered, V: WellOrdered, a: LexPairs(U, V), b: LexPairs(U, V)): IsProp(LexLT(U, V, a, b)) =
+    orProp(Before(U, fst(a), fst(b)), LexTie(U, V, a, b))
+
+pub def lexFirst(
+    U: WellOrdered,
+    V: WellOrdered,
+    a: LexPairs(U, V),
+    b: LexPairs(U, V),
+    r: Before(U, fst(a), fst(b))
+): LexLT(U, V, a, b) =
+    orLeft[Before(U, fst(a), fst(b)), LexTie(U, V, a, b)](r)
+
+pub def lexSecond(
+    U: WellOrdered,
+    V: WellOrdered,
+    a: LexPairs(U, V),
+    b: LexPairs(U, V),
+    p: Path(PointsOf(U), fst(a), fst(b)),
+    q: Before(V, snd(a), snd(b))
+): LexLT(U, V, a, b) =
+    orRight[Before(U, fst(a), fst(b)), LexTie(U, V, a, b)]((p, q))
+
+pub def lexCases(
+    U: WellOrdered,
+    V: WellOrdered,
+    a: LexPairs(U, V),
+    b: LexPairs(U, V),
+    P: Type,
+    h: IsProp(P),
+    l: Before(U, fst(a), fst(b)) -> P,
+    r: LexTie(U, V, a, b) -> P
+): LexLT(U, V, a, b) -> P =
+    orRec[Before(U, fst(a), fst(b)), LexTie(U, V, a, b), P](h, l, r)
+
+pub opaque lexStrict(U: WellOrdered, V: WellOrdered): StrictOrder(LexPairs(U, V), LexLT(U, V)) =
+    let D = LexPairs(U, V) in
+    let R = LexLT(U, V) in
+    let tr: Pi(a: D, Pi(b: D, Pi(c: D, R(a, b) -> R(b, c) -> R(a, c)))) = λ a => λ b => λ c => λ p => λ q => let h = lexProp(U, V, a, c) in
+        let l = lexFirst(U, V, a, c) in
+        lexCases(
+            U,
+            V,
+            a,
+            b,
+            R(a, c),
+            h,
+            λ r => lexCases(
+                U,
+                V,
+                b,
+                c,
+                R(a, c),
+                h,
+                λ s => l(orderTrans(U, fst(a), fst(b), fst(c), r, s)),
+                λ t => l(transport(path i => Before(U, fst(a), fst(t)(i)), r)),
+                q
+            ),
+            λ t => lexCases(
+                U,
+                V,
+                b,
+                c,
+                R(a, c),
+                h,
+                λ s => l(transport(path i => Before(U, fst(t)(rev(i)), fst(c)), s)),
+                λ u => lexSecond(
+                    U,
+                    V,
+                    a,
+                    c,
+                    concat(fst(t), fst(c), fst(u)),
+                    orderTrans(V, snd(a), snd(b), snd(c), snd(t), snd(u))
+                ),
+                q
+            ),
+            p
+        ) in
+    (
+        λ a => lexCases(
+            U,
+            V,
+            a,
+            a,
+            Empty,
+            emptyProp,
+            orderIrrefl(U, fst(a)),
+            λ t => orderIrrefl(V, snd(a), snd(t))
+        ),
+        (
+            tr,
+            λ a => λ b => λ p => λ q => let r = orderConnected(
+                    U,
+                    fst(a),
+                    fst(b),
+                    λ h => p(lexFirst(U, V, a, b, h)),
+                    λ h => q(lexFirst(U, V, b, a, h))
+                ) in
+            let s = orderConnected(
+                    V,
+                    snd(a),
+                    snd(b),
+                    λ h => p(lexSecond(U, V, a, b, r, h)),
+                    λ h => q(lexSecond(U, V, b, a, sym(r), h))
+                ) in
+            path i => (r(i), s(i))
+        )
+    )
+
+pub opaque lexInd(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered): InductiveOrder(LexPairs(U, V), LexLT(U, V)) =
+    λ t => λ step => let P = λ x: PointsOf(U) => λ y: PointsOf(V) => Holds(t((x, y))) in
+    let s = λ x: PointsOf(U) => λ y: PointsOf(V) => boolSet(t((x, y)), true) in
+    let all = orderInd(
+            em,
+            U,
+            λ x => Pi(y: PointsOf(V), P(x, y)),
+            λ x => λ f => λ g => path i => λ y => s(x, y, f(y), g(y), i),
+            λ x => λ outer => orderInd(
+                em,
+                V,
+                P(x),
+                s(x),
+                λ y => λ inner => step(
+                    (x, y),
+                    λ z => lexCases(
+                        U,
+                        V,
+                        z,
+                        (x, y),
+                        Holds(t(z)),
+                        boolSet(t(z), true),
+                        λ r => outer(fst(z), r, snd(z)),
+                        λ p => transport(path i => P(fst(p)(rev(i)), snd(z)), inner(snd(z), snd(p)))
+                    )
+                )
+            )
+        ) in
+    λ a => all(fst(a), snd(a))
+
+pub def lexOrder(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered): WellOrdered =
+    let D = LexPairs(U, V) in
+    let R = LexLT(U, V) in
+    let h = lexProp(U, V) in
+    (
+        prodObject(fst(U), fst(V)),
+        (
+            orderBit[D](em, R, h),
+            orderBitLaws[D](em, R, h, (lexStrict(U, V), lexInd(em, U, V)))
+        )
+    )
+
+pub lemma lexFirstBefore(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    a: LexPairs(U, V),
+    b: LexPairs(U, V),
+    r: Before(U, fst(a), fst(b))
+): Before(lexOrder(em, U, V), a, b) =
+    decidedYes[LexLT(U, V, a, b)](em(LexLT(U, V, a, b), lexProp(U, V, a, b)), lexFirst(U, V, a, b, r))

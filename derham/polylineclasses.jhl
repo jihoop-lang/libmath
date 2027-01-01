@@ -1,0 +1,83 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times }
+import "../cohomology/complex.jhl" { Cocycle, cocycleExt, cocycleGroup, cohomologyClass, cohomologyGroup, degreeZeroIso }
+import "../cohomology/split.jhl" { splitCohomology }
+import "../cohomology/twoterm.jhl" { TwoTerm }
+import "../data/nat.jhl" { suc, zero }
+import "../differential/dualforms.jhl" { TwoIsZero }
+import "../differential/formal.jhl" { differentiate, polyDerivative }
+import "../foundations/unit.jhl" { One }
+import "polylinederivative.jhl" { polyPrimitive, polySecondDerivative }
+import "polylinemodel.jhl" { PolyCohomology, polyDeRham }
+
+pub def ClosedPolynomials[R: Type](K: CommRing(R)): Type =
+    Cocycle[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K), zero)
+
+pub def closedPolynomialGroup[R: Type](K: CommRing(R)): Group(ClosedPolynomials(K)) =
+    cocycleGroup[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K), zero)
+
+// Over every ring H⁰ is the kernel of formal differentiation.
+pub def polyHZero[R: Type](K: CommRing(R)): GroupIso(
+    PolyCohomology(K, zero),
+    ClosedPolynomials(K),
+    cohomologyGroup[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K), zero),
+    closedPolynomialGroup(K)
+) =
+    degreeZeroIso[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K))
+
+private def closedDerivative[R: Type](K: CommRing(R), h: TwoIsZero(K)): GroupHom(
+    Univariate(K),
+    ClosedPolynomials(K),
+    additive(fst(polyRing(K, One))),
+    closedPolynomialGroup(K)
+) =
+    let X = TwoTerm(Univariate(K), Univariate(K)) in
+    let g: Univariate(K) -> ClosedPolynomials(K) = λ f => (differentiate(K, f), polySecondDerivative(K, h, f)) in
+    (
+        g,
+        λ f => λ b => cocycleExt[X](
+            polyDeRham(K),
+            zero,
+            g(plus(fst(polyRing(K, One)), f, b)),
+            mul(closedPolynomialGroup(K), g(f), g(b)),
+            snd(fst(polyDerivative(K)))(f)(b)
+        )
+    )
+
+// In characteristic two H¹ is another copy of ker D. Send [f dt]
+// to Df. Exact forms have zero coordinate since D² = 0, and every
+// element g of the kernel occurs as the coordinate of [t g dt].
+pub def polyHOne[R: Type](K: CommRing(R), h: TwoIsZero(K)): GroupIso(
+    PolyCohomology(K, suc(zero)),
+    ClosedPolynomials(K),
+    cohomologyGroup[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K), suc(zero)),
+    closedPolynomialGroup(K)
+) =
+    let X = TwoTerm(Univariate(K), Univariate(K)) in
+    let C = polyDeRham(K) in
+    let H = closedPolynomialGroup(K) in
+    let m = times(fst(polyRing(K, One)), polyT(K)) in
+    let q = closedDerivative(K, h) in
+    splitCohomology[X, ClosedPolynomials(K)](
+        C,
+        suc(zero),
+        H,
+        q,
+        λ f => cocycleExt[X](C, zero, fst(q)(differentiate(K, f)), unit(H), polySecondDerivative(K, h, f)),
+        λ z => λ e => (m(fst(z)), polyPrimitive(K, fst(z), path i => fst(e(i)))),
+        λ a => (
+            (m(fst(a)), refl),
+            cocycleExt[X](C, zero, fst(q)(m(fst(a))), a, polyPrimitive(K, fst(a), snd(a)))
+        )
+    )
+
+pub def polyFormClass[R: Type](K: CommRing(R), f: Univariate(K)): PolyCohomology(K, suc(zero)) =
+    cohomologyClass[TwoTerm(Univariate(K), Univariate(K))](polyDeRham(K), suc(zero), (f, refl))
+
+pub lemma polyHOneBeta[R: Type](K: CommRing(R), h: TwoIsZero(K), f: Univariate(K)): Path(Univariate(K), fst(fst(fst(polyHOne(K, h)))(polyFormClass(K, f))), differentiate(K, f)) =
+    refl

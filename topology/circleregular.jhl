@@ -1,0 +1,50 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, pathToEquiv }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "circlemaps.jhl" { rotateBase, rotateBy }
+import "fundamental.jhl" { mapLoopConcat }
+import "monodromy.jhl" { BasedConnected }
+import "regularcover.jhl" { RegularCover, regularCoverCriterion, regularDeckOrbit }
+import "universaldeck.jhl" { DeckLoops, deckAt }
+import "winding.jhl" { Loops }
+
+// Rotate the entire base along p. Pulling a family back along this
+// path gives a loop of families, including for higher fibers.
+pub def circleTransportDeck.{u = 0}(P: Circle_ -> Type(u), p: Loops): DeckLoops.{0, u}[Circle_](P) =
+    path i => λ t => P(fst(rotateBy(p(i)))(t))
+
+pub lemma circleTransportAt.{u = 0}(P: Circle_ -> Type(u), p: Loops, x: P(base)): Path(
+    P(base),
+    deckAt.{0, u}[Circle_](P, circleTransportDeck.{u}(P, p), base, x),
+    transport(path i => P(p(i)), x)
+) =
+    path j => transport(path i => P(rotateBase(p(i), j)), x)
+
+pub lemma circleTransportConcat.{u = 0}(P: Circle_ -> Type(u), p: Loops, q: Loops): Path(
+    DeckLoops.{0, u}[Circle_](P),
+    circleTransportDeck.{u}(P, concat(p, base, q)),
+    concat(circleTransportDeck.{u}(P, p), P, circleTransportDeck.{u}(P, q))
+) =
+    mapLoopConcat.{0, u + 1}[Circle_, Circle_ -> Type(u)](λ x => λ t => P(fst(rotateBy(x))(t)), base, p, q)
+
+// With a connected total space and a set of sheets, the rotation
+// witnesses regularity without needing an exact period.
+pub opaque regularCircle(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r))
+): RegularCover(P) =
+    let k = λ p: Loops => λ t: Circle_ => pathToEquiv[P(t), P(t)](path i => circleTransportDeck(P, p, i, t)) in
+    fst(snd(snd(regularCoverCriterion[Circle_](base, P, r, c, s))))(λ p => (k(p), circleTransportAt(P, p, r)))
+
+pub def connectedCircleOrbit(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    t: Circle_,
+    x: P(t)
+): BiEquiv(DeckLoops(P), P(t)) =
+    regularDeckOrbit(P, regularCircle(P, s, r, c), t, x)

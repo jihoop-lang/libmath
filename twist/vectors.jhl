@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/functions.jhl" { functionModule }
+import "../algebra/group.jhl" { mul, mulUnit, unitMul }
+import "../algebra/module.jhl" { LinearMap, Module, regularModule, scalar }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringOne, ringZero, times, timesOne, timesZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "block.jhl" { CoefficientBlock, blockGroup }
+
+pub def blockModule[R: Type](K: CommRing(R), m: Nat): Module(R, CoefficientBlock(R, m), K) =
+    functionModule[R, R](K, regularModule(K), Slot(m))
+
+pub def blockCons[R: Type](m: Nat, c: R, v: CoefficientBlock(R, m)): CoefficientBlock(R, suc(m)) =
+    λ i => match i {
+        firstSlot => c,
+        laterSlot(j) => v(j)
+    }
+
+pub def blockTail[R: Type](m: Nat, v: CoefficientBlock(R, suc(m))): CoefficientBlock(R, m) =
+    λ i => v(laterSlot(Slot(m), i))
+
+pub def blockTailLinear[R: Type](K: CommRing(R), m: Nat): LinearMap[R, CoefficientBlock(R, suc(m)), CoefficientBlock(R, m)](K, blockModule(K, suc(m)), blockModule(K, m)) =
+    ((blockTail[R](m), λ x => λ y => refl), λ a => λ x => refl)
+
+pub def blockExtendLinear[R: Type](K: CommRing(R), m: Nat): LinearMap[R, CoefficientBlock(R, m), CoefficientBlock(R, suc(m))](K, blockModule(K, m), blockModule(K, suc(m))) =
+    let S = fst(K) in
+    let z = ringZero(S) in
+    let G = blockGroup(additive(S), m) in
+    let f = blockCons[R](m, z) in
+    (
+        (
+            f,
+            λ x => λ y => let p: Pi(j: Slot(suc(m)), Path(R, f(mul(G, x, y), j), plus(S, f(x, j), f(y, j)))) = λ j => match j {
+                    firstSlot => sym(unitMul(additive(S), z)),
+                    laterSlot(_) => refl
+                } in
+            path i => λ j => p(j, i)
+        ),
+        λ a => λ x => let p: Pi(j: Slot(suc(m)), Path(R, f(λ i => times(S, a, x(i)), j), times(S, a, f(x, j)))) = λ j => match j {
+                firstSlot => sym(timesZero(S, a)),
+                laterSlot(_) => refl
+            } in
+        path i => λ j => p(j, i)
+    )
+
+pub def blockBasis[R: Type](K: CommRing(R), m: Nat): Slot(m) -> CoefficientBlock(R, m) =
+    let S = fst(K) in
+    match m {
+        zero => λ i => match i {},
+        suc(n) with (e) => λ i => match i {
+                firstSlot => blockCons[R](n, ringOne(S), λ j => ringZero(S)),
+                laterSlot(j) => blockCons[R](n, ringZero(S), e(j))
+            }
+    }
+
+// A vector is the sum of its first basis component and its tail
+// extended by a zero at the first position.
+pub opaque blockDecompose[R: Type](K: CommRing(R), n: Nat, x: CoefficientBlock(R, suc(n))): let V = CoefficientBlock(R, suc(n)) in
+let a = x(firstSlot(Slot(n))) in
+let t = fst(fst(blockExtendLinear(K, n)))(blockTail[R](n, x)) in
+let s = scalar[R, V](K, blockModule(K, suc(n)), a, blockBasis(K, suc(n), firstSlot(Slot(n)))) in
+Path(V, mul(blockGroup(additive(fst(K)), suc(n)), s, t), x) =
+    let S = fst(K) in
+    let G = additive(S) in
+    let i = firstSlot(Slot(n)) in
+    let a = x(i) in
+    let t = fst(fst(blockExtendLinear(K, n)))(blockTail[R](n, x)) in
+    let e = blockBasis(K, suc(n), i) in
+    let p: Pi(j: Slot(suc(n)), Path(R, plus(S, times(S, a, e(j)), t(j)), x(j))) = λ j => match j {
+            firstSlot => concat(mulUnit(G, times(S, a, ringOne(S))), a, timesOne(S, a)),
+            laterSlot(k) => let y = x(laterSlot(Slot(n), k)) in
+                concat(path r => plus(S, timesZero(S, a, r), y), y, unitMul(G, y))
+        } in
+    path r => λ j => p(j, r)

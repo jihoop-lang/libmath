@@ -1,0 +1,85 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category.jhl" *
+import "../foundations/sets.jhl" { boolSet }
+import "../topology/sheets.jhl" { colorSwap }
+
+private def flags(): SetObject = (Bool, boolSet)
+
+private def P(): Type(1) = Presheaf.{1, 0, 0}(allSets)
+
+private def C(): Category.{1, 1}(P) = allPresheaves.{1, 0, 0}(allSets)
+
+private def Y(): P = representable(allSets, flags)
+
+private def swap(): Iso(allSets, flags, flags) = equivSetIso(flags, flags, colorSwap)
+
+private def permute(): Iso(C, Y, Y) = fst(yonedaIso(allSets, flags, flags))(swap)
+
+// Build just the inverse path. The theorem below checks it against
+// isoToPath through presheafIsoAction.
+private def loop(): Path(P, Y, Y) = presheafIsoPath.{1, 0, 0}(allSets, Y, Y, permute)
+
+// On maps into Bool the loop acts by postcomposition with negation,
+// even when the test set and its section are both variables.
+private lemma postcompose(X: SetObject, f: fst(X) -> Bool): Path(fst(X) -> Bool, transport(path i => fst(loop(i))(X), f), λ x => not(f(x))) =
+    presheafIsoAction.{1, 0, 0}(allSets, Y, Y, permute, X, f)
+
+private lemma inverseComponent(X: SetObject, f: fst(X) -> Bool): let d = presheafIsoAt.{1, 0, 0}(allSets, Y, Y, permute, X) in
+Path(fst(X) -> Bool, fst(snd(d))(f), λ x => not(f(x))) =
+    refl
+
+private lemma readIdentity(): Path(Bool, transport(path i => fst(loop(i))(flags), λ x => x)(true), false) =
+    refl
+
+private def embedding(): BiEquiv(Path(SetObject, flags, flags), Path(P, Y, Y)) =
+    yonedaPaths(allSets, allSetsUnivalent, flags, flags)
+
+private lemma canonical(p: Path(SetObject, flags, flags)): Path(Path(P, Y, Y), fst(embedding)(p), path i => representable(allSets, p(i))) =
+    refl
+
+// Recover arbitrary representing objects at independent universe levels.
+// The Boolean presheaf above specializes this to a loop of sets.
+private lemma recover.{o = 0, h = 0}[O: Type(o)](
+    D: Category.{o, h}(O),
+    V: IsUnivalent(D),
+    x: O,
+    y: O,
+    q: Path(Presheaf.{o, h, h}(D), representable(D, x), representable(D, y))
+): let e = yonedaPaths(D, V, x, y) in
+let a = idToIso(allPresheaves.{o, h, h}(D), representable(D, x), representable(D, y), q) in
+Path(
+    Path(O, x, y),
+    fst(snd(snd(e)))(q),
+    isoToPath(D, V, x, y, fst(snd(snd(yonedaIso(D, x, y))))(a))
+) =
+    refl
+
+private lemma complete.{o = 0, h = 0}[O: Type(o)](
+    D: Category.{o, h}(O),
+    V: IsUnivalent(D),
+    x: O,
+    y: O,
+    q: Path(Presheaf.{o, h, h}(D), representable(D, x), representable(D, y))
+): let e = yonedaPaths(D, V, x, y) in
+Path(
+    Path(Presheaf.{o, h, h}(D), representable(D, x), representable(D, y)),
+    fst(e)(fst(snd(snd(e)))(q)),
+    q
+) =
+    snd(snd(snd(yonedaPaths(D, V, x, y))))(q)
+
+// The inverse sends a loop of Boolean representables to the
+// permutation obtained by evaluating its action on the identity.
+private lemma recoverValue(q: Path(P, Y, Y), b: Bool): Path(
+    Bool,
+    transport(path i => fst(fst(snd(snd(embedding)))(q)(i)), b),
+    fst(fst(idToIso(C, Y, Y, q)))(flags)(λ x => x)(b)
+) =
+    let d = fst(snd(snd(yonedaIso(allSets, flags, flags))))(idToIso(C, Y, Y, q)) in
+    setIsoAction(flags, flags, d, b)
+
+private lemma recoverSwap(b: Bool): Path(Bool, transport(path i => fst(fst(snd(snd(embedding)))(loop)(i)), b), not(b)) =
+    refl
+
+private lemma presheaves.{o = 0, h = 0, v = 0}[O: Type(o)](D: Category.{o, h}(O)): IsUnivalent(allPresheaves.{o, h, v}(D)) =
+    allPresheavesUnivalent.{o, h, v}(D)

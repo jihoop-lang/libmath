@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { denOne }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { star }
+import "closedat.jhl" { ClosedAt, KilledFace, allFaces, closedAtSuccessor }
+import "simplicialden.jhl" { DegreeDen, DegreeDenFractions, SimplicialDen }
+import "denfaces.jhl" { FaceSection, clearDenFaces, denTimes }
+import "facesection.jhl" { earlyRepeat, finalRepeat }
+import "identities.jhl" { endSlot }
+import "moore.jhl" { InMoore }
+import "simplex.jhl" { degeneracyOp, faceOp }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing }
+
+pub opaque normalizeDen[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat
+): Pi(x: X(n), InMoore[Y](T, n, fst(fst(h)(n))(x)) -> Trunc(Sigma(t: DegreeDen[X](S, D, n), InMoore[X](S, n, denTimes[X](S, D, n, x, t))))) =
+    match n {
+        zero => λ x => λ p => inc(
+                Sigma(t: DegreeDen[X](S, D, zero), InMoore[X](S, zero, denTimes[X](S, D, zero, x, t))),
+                (denOne(fst(S)(zero), fst(D)(zero)), star)
+            ),
+        suc(l) => λ x => clearDenFaces[X, Y](
+                S,
+                T,
+                h,
+                D,
+                d,
+                l,
+                x,
+                suc(l),
+                faceOp(l),
+                λ i => (degeneracyOp(l, i), earlyRepeat[X](S, l, i))
+            )
+    }
+
+private def splitAllFaces[X: Nat -> Type](S: SimplicialRing(X), n: Nat, i: Slot(suc(suc(n)))): FaceSection[X](S, n, allFaces(n, i)) =
+    match i {
+        firstSlot => (degeneracyOp(n, endSlot(n)), finalRepeat[X](S, n)),
+        laterSlot(j) => (degeneracyOp(n, j), earlyRepeat[X](S, n, j))
+    }
+
+pub opaque closeDen[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat
+): Pi(x: X(n), ClosedAt[Y](T, n, fst(fst(h)(n))(x)) -> Trunc(Sigma(t: DegreeDen[X](S, D, n), ClosedAt[X](S, n, denTimes[X](S, D, n, x, t))))) =
+    match n {
+        zero => λ x => λ p => inc(
+                Sigma(t: DegreeDen[X](S, D, zero), ClosedAt[X](S, zero, denTimes[X](S, D, zero, x, t))),
+                (denOne(fst(S)(zero), fst(D)(zero)), (star, refl))
+            ),
+        suc(l) => λ x => λ p => let m = suc(l) in
+            let s = denTimes[X](S, D, m, x) in
+            let E = Sigma(t: DegreeDen[X](S, D, m), Pi(i: Slot(suc(m)), KilledFace[X](S, l, s(t), allFaces(l, i)))) in
+            let P = Sigma(t: DegreeDen[X](S, D, m), ClosedAt[X](S, m, s(t))) in
+            truncRec[E, Trunc(P)](
+                λ w => inc(P, (fst(w), closedAtSuccessor[X](S, l, s(fst(w)), snd(w)))),
+                truncIsProp(P),
+                clearDenFaces[X, Y](
+                    S,
+                    T,
+                    h,
+                    D,
+                    d,
+                    l,
+                    x,
+                    suc(m),
+                    allFaces(l),
+                    splitAllFaces[X](S, l),
+                    λ i => match i {
+                        firstSlot => path j => fst(snd(p)(j)),
+                        laterSlot(t) => fst(p)(t)
+                    }
+                )
+            )
+    }

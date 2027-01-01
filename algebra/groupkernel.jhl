@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/effective.jhl" { effective }
+import "../foundations/quotient.jhl" { quotientSet, relate }
+import "../foundations/surjection.jhl" { Injective }
+import "cosets.jhl" { CosetRel, Cosets, coset, cosetEquivalence, cosetGroup, projection }
+import "group.jhl" {
+    Group,
+    cancelLeft,
+    groupSet,
+    invMul,
+    inverse,
+    inverseUnit,
+    mul,
+    mulInv,
+    mulUnit,
+    unit,
+    unitMul
+}
+import "grouphom.jhl" { GroupHom, homInverse, homUnit, idHom }
+import "subgroup.jhl" { Normal, Subgroup, difference }
+
+pub def Kernel[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H), x: A): Type =
+    Path(B, fst(h)(x), unit(H))
+
+pub opaque kernelNormal[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): Normal(A, G, Kernel[A, B](G, H, h)) =
+    let P = Kernel[A, B](G, H, h) in
+    let f = fst(h) in
+    let m = mul(H) in
+    let e = unit(H) in
+    let mapInv = homInverse[A, B](G, H, h) in
+    let S: Subgroup(A, G, P) = (
+            λ x => groupSet(H, f(x), e),
+            (
+                homUnit[A, B](G, H, h),
+                (
+                    λ x => λ y => λ p => λ q => path i => hcomp(
+                        B,
+                        m(p(i), q(i)),
+                        rev(i),
+                        path j => snd(h)(x)(y)(rev(j)),
+                        i,
+                        path j => unitMul(H, e, j)
+                    ),
+                    λ x => λ p => path i => hcomp(
+                        B,
+                        inverse(H, p(i)),
+                        rev(i),
+                        path j => mapInv(x, rev(j)),
+                        i,
+                        path j => inverseUnit(H, j)
+                    )
+                )
+            )
+        ) in
+    let fixes = λ g: A => λ x: A => λ p: P(x) => path i => hcomp(
+            B,
+            m(f(g), p(i)),
+            rev(i),
+            path j => snd(h)(g)(x)(rev(j)),
+            i,
+            path j => mulUnit(H, f(g), j)
+        ) in
+    (
+        S,
+        λ g => λ x => λ p => path i => hcomp(
+            B,
+            m(fixes(g, x, p, i), mapInv(g, i)),
+            rev(i),
+            path j => snd(h)(mul(G, g, x))(inverse(G, g))(rev(j)),
+            i,
+            path j => mulInv(H, f(g), j)
+        )
+    )
+
+pub opaque mapDifference[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H), x: A, y: A): Path(B, fst(h)(difference(G, x, y)), difference(H, fst(h)(x), fst(h)(y))) =
+    concat(
+        snd(h)(inverse(G, x))(y),
+        difference(H, fst(h)(x), fst(h)(y)),
+        path i => mul(H, homInverse[A, B](G, H, h, x, i), fst(h)(y))
+    )
+
+pub opaque intoKernel[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    h: GroupHom(A, B, G, H),
+    x: A,
+    y: A,
+    p: Path(B, fst(h)(x), fst(h)(y))
+): Kernel[A, B](G, H, h, difference(G, x, y)) =
+    path i => hcomp(
+        B,
+        difference(H, fst(h)(x), p(rev(i))),
+        rev(i),
+        path j => mapDifference[A, B](G, H, h, x, y, rev(j)),
+        i,
+        path j => invMul(H, fst(h)(x), j)
+    )
+
+pub opaque fromKernel[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    h: GroupHom(A, B, G, H),
+    x: A,
+    y: A,
+    p: Kernel[A, B](G, H, h, difference(G, x, y))
+): Path(B, fst(h)(x), fst(h)(y)) =
+    let a = fst(h)(x) in
+    let b = fst(h)(y) in
+    let q = concat(sym(mapDifference[A, B](G, H, h, x, y)), unit(H), p) in
+    cancelLeft(H, inverse(H, a), a, b, concat(invMul(H, a), difference(H, a, b), sym(q)))
+
+// A homomorphism is injective when it kills only the unit.
+pub opaque injectiveByKernel[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    h: GroupHom(A, B, G, H),
+    k: Pi(x: A, Kernel[A, B](G, H, h, x) -> Path(A, x, unit(G)))
+): Injective(A, B, fst(h)) =
+    λ x => λ y => λ p => fromKernel[A, A](G, G, idHom(G), x, y, k(difference(G, x, y), intoKernel[A, B](G, H, h, x, y, p)))
+
+// The kernel of the projection is the original normal subgroup.
+pub lemma projectionKernel[A: Type](G: Group(A), P: A -> Type, N: Normal(A, G, P), x: A): BiEquiv(Kernel[A, Cosets(G, P)](G, cosetGroup(G, P, N), projection(G, P, N), x), P(x)) =
+    let Q = Cosets(G, P) in
+    let K = Path(Q, coset(G, P, x), coset(G, P, unit(G))) in
+    let D = concat(path i => mul(G, inverseUnit(G, i), x), x, unitMul(G, x)) in
+    let get = λ p: K => transport(
+            path i => P(D(i)),
+            effective[A](CosetRel(G, P), cosetEquivalence(G, P, fst(N)), unit(G), x, sym(p))
+        ) in
+    let put = λ h: P(x) => sym(relate(A, CosetRel(G, P), unit(G), x, transport(path i => P(D(rev(i))), h))) in
+    equiv_[K, P(x)](
+        get,
+        put,
+        λ p => quotientSet(A, CosetRel(G, P), coset(G, P, x), coset(G, P, unit(G)), put(get(p)), p),
+        λ h => fst(fst(N))(x)(get(put(h)))(h)
+    )

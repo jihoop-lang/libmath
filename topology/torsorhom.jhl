@@ -1,0 +1,72 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul, unit }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, subtypePath, subtypeSet }
+import "equivariant.jhl" { Equivariant }
+import "monodromy.jhl" { composeActions, diffAct, diffUnique, torsorDiff }
+import "torsor.jhl" { K1, torsorAct, torsorAssoc, torsorIsSet, torsorSet, torsorUnit }
+
+pub def TorsorHom[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G)): Type =
+    Sigma(f: torsorSet(G, X) -> torsorSet(G, Y), Equivariant(G, X, Y, f))
+
+pub def idTorsorHom[A: Type](G: Group(A), X: K1(A, G)): TorsorHom(G, X, X) =
+    (λ x => x, λ a => λ x => refl)
+
+pub opaque equivariantProp[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G), f: torsorSet(G, X) -> torsorSet(G, Y)): IsProp(Equivariant(G, X, Y, f)) =
+    λ p => λ q => path i => λ a => λ x => torsorIsSet(G, Y, f(torsorAct(G, X, a, x)), torsorAct(G, Y, a, f(x)), p(a, x), q(a, x), i)
+
+pub opaque torsorHomSet[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G)): IsSet(TorsorHom(G, X, Y)) =
+    subtypeSet[torsorSet(G, X) -> torsorSet(G, Y)](
+        Equivariant(G, X, Y),
+        equivariantProp(G, X, Y),
+        arrowSet[torsorSet(G, X), torsorSet(G, Y)](torsorIsSet(G, Y))
+    )
+
+pub opaque torsorHomExt[A: Type](
+    G: Group(A),
+    X: K1(A, G),
+    Y: K1(A, G),
+    f: TorsorHom(G, X, Y),
+    g: TorsorHom(G, X, Y),
+    h: Pi(x: torsorSet(G, X), Path(torsorSet(G, Y), fst(f)(x), fst(g)(x)))
+): Path(TorsorHom(G, X, Y), f, g) =
+    subtypePath[torsorSet(G, X) -> torsorSet(G, Y)](Equivariant(G, X, Y), equivariantProp(G, X, Y), f, g, path i => λ x => h(x, i))
+
+// Specify the value v at u. Equivariance then forces the value at x
+// to be the translate of v by the unique element sending u to x.
+pub def torsorHomAt[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G), u: torsorSet(G, X), v: torsorSet(G, Y)): TorsorHom(G, X, Y) =
+    let act = torsorAct(G, Y) in
+    let d = torsorDiff(G, X, u) in
+    (
+        λ x => act(d(x), v),
+        λ g => λ x => let t = torsorAct(G, X, g, x) in
+        let p = composeActions(G, X, u, x, t, g, d(x), refl, diffAct(G, X, u, x)) in
+        concat(
+            path i => act(diffUnique(G, X, u, t, mul(G, g, d(x)), p, i), v),
+            act(g, act(d(x), v)),
+            torsorAssoc(G, Y, g, d(x), v)
+        )
+    )
+
+pub def evaluateTorsorHom[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G), u: torsorSet(G, X)): BiEquiv(TorsorHom(G, X, Y), torsorSet(G, Y)) =
+    let read = λ f: TorsorHom(G, X, Y) => fst(f)(u) in
+    let extend = torsorHomAt(G, X, Y, u) in
+    let e = diffUnique(G, X, u, u, unit(G), torsorUnit(G, X, u)) in
+    equiv_[TorsorHom(G, X, Y), torsorSet(G, Y)](
+        read,
+        extend,
+        λ f => torsorHomExt(
+            G,
+            X,
+            Y,
+            extend(read(f)),
+            f,
+            λ x => concat(
+                sym(snd(f)(torsorDiff(G, X, u, x))(u)),
+                fst(f)(x),
+                path i => fst(f)(diffAct(G, X, u, x, i))
+            )
+        ),
+        λ v => concat(path i => torsorAct(G, Y, e(i), v), v, torsorUnit(G, Y, v))
+    )

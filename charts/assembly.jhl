@@ -1,0 +1,69 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/radical.jhl" { RadicalDetection }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen }
+import "../geometry/morphism.jhl" { Global }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/scheme.jhl" { Scheme, schemeSpace }
+import "../geometry/structure.jhl" { globalElement }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../laurent/core.jhl" { Laurent, laurentRing }
+import "../projective/charts.jhl" { projectiveLeftChart, projectiveRightChart }
+import "atlas.jhl" { ProjectiveAtlas, ProjectiveModel, coversPairFromOr }
+import "projectiveunits.jhl" { ProjectiveChartRings }
+import "recovery.jhl" { projectiveRecovery }
+
+// These two inputs are supplied by projectiveGluing(K) and
+// projectiveChartSections(K). Keeping them separate lets results on
+// sections use the atlas without unfolding the construction of the scheme.
+pub def StandardProjectiveGluing[R: Type](K: CommRing(R)): Type(2) =
+    let X = affineSpace(polyRing(K, One)) in
+    let Z = affineSpace(laurentRing(K)) in
+    Sigma(S: Scheme, Sigma(l: OpenImmersion(X, fst(S)), Sigma(r: OpenImmersion(X, fst(S)), GlueDiagram(Z, X, X, projectiveLeftChart(K), projectiveRightChart(K), fst(S), l, r))))
+
+pub def ProjectiveChartRule[R: Type](K: CommRing(R)): Type(2) =
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let X = affineSpace(C) in
+    let Z = affineSpace(D) in
+    Pi(S: LocallyRingedSpace, Pi(l: OpenImmersion(X, S), Pi(r: OpenImmersion(X, S), GlueDiagram(Z, X, X, projectiveLeftChart(K), projectiveRightChart(K), S, l, r) -> BiInv(Univariate(K), Global(X), globalElement(C)) -> BiInv(Laurent(K), Global(Z), globalElement(D)) -> ProjectiveChartRings(K, fst(S), structure(S), imageOpen(X, S, l), imageOpen(X, S, r)))))
+
+// The projected opens of this atlas are the actual two open images.
+// Only the polynomial ring needs a radical detection hypothesis.
+pub def realizeProjectiveAtlas[R: Type](
+    K: CommRing(R),
+    h: RadicalDetection(polyRing(K, One)),
+    g: StandardProjectiveGluing(K),
+    c: ProjectiveChartRule(K)
+): ProjectiveAtlas(K, fst(g)) =
+    let S = fst(g) in
+    let X = affineSpace(polyRing(K, One)) in
+    let l = fst(snd(g)) in
+    let r = fst(snd(snd(g))) in
+    let d = snd(snd(snd(g))) in
+    let V = imageOpen(X, fst(S), l) in
+    let W = imageOpen(X, fst(S), r) in
+    let a = projectiveRecovery(K, h) in
+    (
+        V,
+        (
+            W,
+            (
+                coversPairFromOr(schemeSpace(S), V, W, fst(d)),
+                c(fst(S), l, r, d, fst(a), snd(a))
+            )
+        )
+    )
+
+pub def realizeProjectiveModel[R: Type](
+    K: CommRing(R),
+    h: RadicalDetection(polyRing(K, One)),
+    g: StandardProjectiveGluing(K),
+    c: ProjectiveChartRule(K)
+): ProjectiveModel(K) =
+    (fst(g), realizeProjectiveAtlas(K, h, g, c))

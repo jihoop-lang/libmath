@@ -1,0 +1,80 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { idEquiv }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/fibers.jhl" { contrAlong }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/totalspace.jhl" { outgoingPathsContr }
+import "../foundations/truncation.jhl" { truncMap }
+import "../foundations/typecomponent.jhl" { TypeComponent, typeBase, typeComponentPaths, typeComponentSet }
+import "../foundations/univalence.jhl" { equivExt, univalence }
+import "setuniverse.jhl" { equivalencesIntoSet, permutationGroup }
+import "torsor.jhl" { K1, kBase, kFrame, makeTorsor }
+import "torsorcriterion.jhl" { torsorCriterion }
+
+// A frame of X is an equivalence from the reference type A. A
+// permutation of A acts on frames by precomposition.
+private opaque frameOrbit[A: Type, X: Type](e: BiEquiv(A, X)): BiInv(BiEquiv(A, A), BiEquiv(A, X), λ p => composeEquiv(p, e)) =
+    let back = λ f: BiEquiv(A, X) => composeEquiv(f, reverseEquiv(e)) in
+    let read = λ p: BiEquiv(A, A) => composeEquiv(p, e) in
+    (
+        (
+            back,
+            λ p => equivExt(back(read(p)), p, λ a => inverseLeft(fst(e), snd(e), fst(p)(a)))
+        ),
+        (back, λ f => equivExt(read(back(f)), f, λ a => snd(snd(snd(e)))(fst(f)(a))))
+    )
+
+pub def frameTorsor(A: Type, s: IsSet(A), X: TypeComponent(A)): K1(BiEquiv(A, A), permutationGroup(A, s)) =
+    let B = fst(X) in
+    let G = permutationGroup(A, s) in
+    let E = BiEquiv(A, B) in
+    let m = λ p: BiEquiv(A, A) => λ e: E => composeEquiv(p, e) in
+    let t = truncMap[BiEquiv(B, A), E](λ p => reverseEquiv(p), snd(X)) in
+    makeTorsor(
+        G,
+        E,
+        equivalencesIntoSet(A, B, typeComponentSet(A, s, X)),
+        m,
+        (
+            t,
+            (
+                λ e => equivExt(m(idEquiv(A), e), e, λ a => refl),
+                (
+                    λ p => λ q => λ e => equivExt(m(composeEquiv(p, q), e), m(p, m(q, e)), λ a => refl),
+                    λ e => frameOrbit[A, B](e)
+                )
+            )
+        )
+    )
+
+// A type together with a frame is just a path out of the chosen
+// base type. The total space of all such pairs therefore contracts.
+pub opaque framedTypesContr(A: Type): IsContr(Sigma(X: TypeComponent(A), BiEquiv(A, fst(X)))) =
+    let U = TypeComponent(A) in
+    let a = typeBase(A) in
+    let P = λ X: U => Path(U, a, X) in
+    let Q = λ X: U => BiEquiv(A, fst(X)) in
+    let e = fiberwiseSigma.{1, 1, 0}[U](
+            P,
+            Q,
+            λ X => composeEquiv[P(X), Path(Type, A, fst(X)), Q(X)](typeComponentPaths(A, a, X), univalence(A, fst(X)))
+        ) in
+    contrAlong(reverseEquiv[Sigma(X: U, P(X)), Sigma(X: U, Q(X))](e), outgoingPathsContr(a))
+
+private opaque frameBiInv(A: Type, s: IsSet(A)): BiInv(TypeComponent(A), K1(BiEquiv(A, A), permutationGroup(A, s)), frameTorsor(A, s)) =
+    let G = permutationGroup(A, s) in
+    let e = torsorCriterion.{1}[TypeComponent(A), BiEquiv(A, A)](G, frameTorsor(A, s)) in
+    fst(snd(snd(e)))(framedTypesContr(A))
+
+// The entire component is a delooping of the permutation group.
+pub def permutationDelooping(A: Type, s: IsSet(A)): BiEquiv(TypeComponent(A), K1(BiEquiv(A, A), permutationGroup(A, s))) =
+    (frameTorsor(A, s), frameBiInv(A, s))
+
+pub lemma permutationDeloopingBase(A: Type, s: IsSet(A)): Path(
+    K1(BiEquiv(A, A), permutationGroup(A, s)),
+    kBase(permutationGroup(A, s)),
+    frameTorsor(A, s, typeBase(A))
+) =
+    kFrame(permutationGroup(A, s), frameTorsor(A, s, typeBase(A)), idEquiv(A))

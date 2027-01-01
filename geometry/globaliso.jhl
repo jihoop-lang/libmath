@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv, composeRingEquiv, reverseRingEquiv }
+import "affine.jhl" { affineSpace }
+import "global.jhl" { globalCoordinates }
+import "isomorphism.jhl" { LRIso, SchemeIso }
+import "localspec.jhl" { localGlobalSections }
+import "morphism.jhl" { Global, LRMorphism, composeLR, globalExt, globalRing, idLR, pullGlobalHom }
+import "ringsheaf.jhl" { LocallyRingedSpace }
+import "scheme.jhl" { affineScheme }
+
+private opaque pullRetraction(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    f: LRMorphism(X, Y),
+    g: LRMorphism(Y, X),
+    h: Path(LRMorphism(X, X), composeLR(X, Y, X, f, g), idLR(X)),
+    a: Global(X)
+): Path(Global(X), fst(pullGlobalHom(X, Y, f))(fst(pullGlobalHom(Y, X, g))(a)), a) =
+    let b = fst(pullGlobalHom(X, Y, f))(fst(pullGlobalHom(Y, X, g))(a)) in
+    path i => hcomp(
+        Global(X),
+        fst(pullGlobalHom(X, X, h(i)))(a),
+        rev(i),
+        path j => globalExt(X, fst(pullGlobalHom(X, X, h(i0)))(a), b, λ x => refl, j),
+        i,
+        path j => globalExt(X, fst(pullGlobalHom(X, X, h(i1)))(a), a, λ x => refl, j)
+    )
+
+pub def pullGlobalIso(X: LocallyRingedSpace, Y: LocallyRingedSpace, e: LRIso(X, Y)): RingEquiv(Global(Y), Global(X), globalRing(Y), globalRing(X)) =
+    let f = fst(e) in
+    let g = fst(snd(e)) in
+    let b = fst(pullGlobalHom(Y, X, g)) in
+    (
+        pullGlobalHom(X, Y, f),
+        (
+            (b, pullRetraction(Y, X, g, f, snd(snd(snd(e))))),
+            (b, pullRetraction(X, Y, f, g, fst(snd(snd(e)))))
+        )
+    )
+
+pub def localGlobalIso[A: Type](C: CommRing(A), c: IsLocal(C)): RingEquiv(A, Global(affineSpace(C)), C, globalRing(affineSpace(C))) =
+    (globalCoordinates(C), snd(localGlobalSections(C, c)))
+
+pub def localSpectrumIso[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    c: IsLocal(C),
+    d: IsLocal(D),
+    e: SchemeIso(affineScheme(C), affineScheme(D))
+): RingEquiv(B, A, D, C) =
+    let X = affineSpace(C) in
+    let Y = affineSpace(D) in
+    let h = composeRingEquiv[B, Global(Y), Global(X)](D, globalRing(Y), globalRing(X), localGlobalIso(D, d), pullGlobalIso(X, Y, e)) in
+    composeRingEquiv[B, Global(X), A](
+        D,
+        globalRing(X),
+        C,
+        h,
+        reverseRingEquiv[A, Global(X)](C, globalRing(X), localGlobalIso(C, c))
+    )

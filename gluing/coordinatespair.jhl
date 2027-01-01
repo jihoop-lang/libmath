@@ -1,0 +1,158 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../cech/pair.jhl" { MatchingPair, matchingPairExt }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, inverseLeft }
+import "../foundations/sets.jhl" { IsSet }
+
+// A commuting map of two cospans acts componentwise on matching pairs.
+// Keep the six universes independent so that coordinates can map to
+// global sections, whose type lives in a higher universe.
+pub def mapMatchingPair.{a = 0, b = 0, c = 0, d = 0, e = 0, w = 0}[A: Type(a), B: Type(b), C: Type(c), D: Type(d), E: Type(e), W: Type(w)](
+    u: A -> C,
+    v: B -> C,
+    f: D -> W,
+    g: E -> W,
+    i: A -> D,
+    j: B -> E,
+    k: C -> W,
+    p: Pi(x: A, Path(W, f(i(x)), k(u(x)))),
+    q: Pi(y: B, Path(W, g(j(y)), k(v(y)))),
+    z: MatchingPair[A, B, C](u, v)
+): MatchingPair[D, E, W](f, g) =
+    let x = fst(fst(z)) in
+    let y = snd(fst(z)) in
+    (
+        (i(x), j(y)),
+        path t => hcomp(W, k(snd(z)(t)), rev(t), path s => p(x, rev(s)), t, path s => q(y, rev(s)))
+    )
+
+// For injectivity it suffices to detect equality in each chart. No
+// hypothesis on the comparison of overlap values is needed here.
+pub opaque mapMatchingPairInjective.{a = 0, b = 0, c = 0, d = 0, e = 0, w = 0}[A: Type(a), B: Type(b), C: Type(c), D: Type(d), E: Type(e), W: Type(w)](
+    u: A -> C,
+    v: B -> C,
+    f: D -> W,
+    g: E -> W,
+    i: A -> D,
+    j: B -> E,
+    k: C -> W,
+    p: Pi(x: A, Path(W, f(i(x)), k(u(x)))),
+    q: Pi(y: B, Path(W, g(j(y)), k(v(y)))),
+    sC: IsSet(C),
+    ii: Pi(x: A, Pi(y: A, Path(D, i(x), i(y)) -> Path(A, x, y))),
+    jj: Pi(x: B, Pi(y: B, Path(E, j(x), j(y)) -> Path(B, x, y))),
+    z: MatchingPair[A, B, C](u, v),
+    r: MatchingPair[A, B, C](u, v),
+    h: Path(
+        MatchingPair[D, E, W](f, g),
+        mapMatchingPair[A, B, C, D, E, W](u, v, f, g, i, j, k, p, q, z),
+        mapMatchingPair[A, B, C, D, E, W](u, v, f, g, i, j, k, p, q, r)
+    )
+): Path(MatchingPair[A, B, C](u, v), z, r) =
+    let left = ii(fst(fst(z)), fst(fst(r)), path t => fst(fst(h(t)))) in
+    let right = jj(snd(fst(z)), snd(fst(r)), path t => snd(fst(h(t)))) in
+    matchingPairExt[A, B, C](u, v, sC, z, r, path t => (left(t), right(t)))
+
+// To recover matching coordinates, invert the chart maps and reflect
+// the compatibility equation along k. Injectivity on the overlap suffices.
+pub opaque mapMatchingPairBiInv.{a = 0, b = 0, c = 0, d = 0, e = 0, w = 0}[A: Type(a), B: Type(b), C: Type(c), D: Type(d), E: Type(e), W: Type(w)](
+    u: A -> C,
+    v: B -> C,
+    f: D -> W,
+    g: E -> W,
+    i: A -> D,
+    j: B -> E,
+    k: C -> W,
+    p: Pi(x: A, Path(W, f(i(x)), k(u(x)))),
+    q: Pi(y: B, Path(W, g(j(y)), k(v(y)))),
+    sC: IsSet(C),
+    sW: IsSet(W),
+    ii: BiInv(A, D, i),
+    jj: BiInv(B, E, j),
+    inj: Pi(x: C, Pi(y: C, Path(W, k(x), k(y)) -> Path(C, x, y)))
+): BiInv(
+    MatchingPair[A, B, C](u, v),
+    MatchingPair[D, E, W](f, g),
+    mapMatchingPair[A, B, C, D, E, W](u, v, f, g, i, j, k, p, q)
+) =
+    let L = MatchingPair[A, B, C](u, v) in
+    let R = MatchingPair[D, E, W](f, g) in
+    let forward_ = mapMatchingPair[A, B, C, D, E, W](u, v, f, g, i, j, k, p, q) in
+    let back: R -> L = λ z => let l = fst(fst(z)) in
+        let r = snd(fst(z)) in
+        let x = fst(snd(ii))(l) in
+        let y = fst(snd(jj))(r) in
+        let h = path t => hcomp(
+                W,
+                snd(z)(t),
+                rev(t),
+                path s => f(snd(snd(ii))(l)(rev(s))),
+                t,
+                path s => g(snd(snd(jj))(r)(rev(s)))
+            ) in
+        (
+            (x, y),
+            inj(
+                u(x),
+                v(y),
+                path t => hcomp(W, h(t), rev(t), path s => p(x, s), t, path s => q(y, s))
+            )
+        ) in
+    snd(equiv_[L, R](
+            forward_,
+            back,
+            λ z => matchingPairExt[A, B, C](
+                u,
+                v,
+                sC,
+                back(forward_(z)),
+                z,
+                path t => (
+                    inverseLeft[A, D](i, ii, fst(fst(z)), t),
+                    inverseLeft[B, E](j, jj, snd(fst(z)), t)
+                )
+            ),
+            λ z => matchingPairExt[D, E, W](
+                f,
+                g,
+                sW,
+                forward_(back(z)),
+                z,
+                path t => (snd(snd(ii))(fst(fst(z)))(t), snd(snd(jj))(snd(fst(z)))(t))
+            )
+        ))
+
+// An equivalence of the two charts and the overlap identifies the
+// matching pairs. The forward function keeps both chart values visible.
+pub def mapMatchingPairEquiv.{a = 0, b = 0, c = 0, d = 0, e = 0, w = 0}[A: Type(a), B: Type(b), C: Type(c), D: Type(d), E: Type(e), W: Type(w)](
+    u: A -> C,
+    v: B -> C,
+    f: D -> W,
+    g: E -> W,
+    i: BiEquiv(A, D),
+    j: BiEquiv(B, E),
+    k: BiEquiv(C, W),
+    p: Pi(x: A, Path(W, f(fst(i)(x)), fst(k)(u(x)))),
+    q: Pi(y: B, Path(W, g(fst(j)(y)), fst(k)(v(y)))),
+    sC: IsSet(C),
+    sW: IsSet(W)
+): BiEquiv(MatchingPair[A, B, C](u, v), MatchingPair[D, E, W](f, g)) =
+    (
+        mapMatchingPair[A, B, C, D, E, W](u, v, f, g, fst(i), fst(j), fst(k), p, q),
+        mapMatchingPairBiInv[A, B, C, D, E, W](
+            u,
+            v,
+            f,
+            g,
+            fst(i),
+            fst(j),
+            fst(k),
+            p,
+            q,
+            sC,
+            sW,
+            snd(i),
+            snd(j),
+            biInjective[C, W](fst(k), snd(k))
+        )
+    )

@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, mul }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../algebra/ring.jhl" { CommRing, distribLeft, makeCommRing, oneTimes, ringOne, times, timesAssoc, timesOne }
+import "../algebra/ringhom.jhl" { RingHom, RingLaws, ringSet }
+import "../foundations/cubical.jhl" { concat }
+import "additive.jhl" { zSectionGroup }
+import "basis.jhl" { ZIncl }
+import "basissheaf.jhl" { BasisRestriction }
+import "opens.jhl" { BelowOpen, ZOpen }
+import "sections.jhl" { ZSection, zSectionExt, zSectionRestrict }
+
+pub def ZRingMaps[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), D: Pi(f: A, CommRing(F(f)))): Type =
+    Pi(f: A, Pi(g: A, Pi(j: ZIncl(C, g, f), RingLaws[F(f), F(g)](D(f), D(g), r(f, g, j)))))
+
+pub def zSectionOne[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    D: Pi(f: A, CommRing(F(f))),
+    h: ZRingMaps(C, F, r, D),
+    U: ZOpen(C)
+): ZSection(C, F, r, U) =
+    (
+        λ f => λ p => ringOne(fst(D(f))),
+        λ f => λ g => λ p => λ q => λ j => snd(snd(h(f, g, j)))
+    )
+
+pub def zSectionMul[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    D: Pi(f: A, CommRing(F(f))),
+    h: ZRingMaps(C, F, r, D),
+    U: ZOpen(C),
+    x: ZSection(C, F, r, U),
+    y: ZSection(C, F, r, U)
+): ZSection(C, F, r, U) =
+    (
+        λ f => λ p => times(fst(D(f)), fst(x)(f)(p), fst(y)(f)(p)),
+        λ f => λ g => λ p => λ q => λ j => concat(
+            fst(snd(h(f, g, j)))(fst(x)(f)(p))(fst(y)(f)(p)),
+            times(fst(D(g)), fst(x)(g)(q), fst(y)(g)(q)),
+            path i => times(fst(D(g)), snd(x)(f)(g)(p)(q)(j)(i), snd(y)(f)(g)(p)(q)(j)(i))
+        )
+    )
+
+// A compatible family of rings has pointwise operations. Evaluation
+// on any basic subopen therefore preserves all three ring laws by refl.
+pub def zSectionRing[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    D: Pi(f: A, CommRing(F(f))),
+    h: ZRingMaps(C, F, r, D),
+    U: ZOpen(C)
+): CommRing(ZSection(C, F, r, U)) =
+    let S = ZSection(C, F, r, U) in
+    let e = zSectionExt(C, F, r, λ f => ringSet(D(f)), U) in
+    let t = zSectionOne(C, F, r, D, h, U) in
+    let m = zSectionMul(C, F, r, D, h, U) in
+    let B = zSectionGroup(C, F, r, λ f => fst(fst(D(f))), λ f => λ g => λ j => fst(h(f, g, j)), U) in
+    let a = mul(fst(B)) in
+    let M = makeMonoid[S](
+            m,
+            groupSet(fst(B)),
+            λ x => λ y => λ z => e(
+                m(m(x, y), z),
+                m(x, m(y, z)),
+                λ f => λ p => timesAssoc(fst(D(f)), fst(x)(f)(p), fst(y)(f)(p), fst(z)(f)(p))
+            ),
+            t,
+            λ x => e(m(t, x), x, λ f => λ p => oneTimes(fst(D(f)), fst(x)(f)(p))),
+            λ x => e(m(x, t), x, λ f => λ p => timesOne(fst(D(f)), fst(x)(f)(p)))
+        ) in
+    makeCommRing[S](
+        B,
+        M,
+        λ x => λ y => e(m(x, y), m(y, x), λ f => λ p => snd(D(f))(fst(x)(f)(p))(fst(y)(f)(p))),
+        λ x => λ y => λ z => e(
+            m(x, a(y, z)),
+            a(m(x, y), m(x, z)),
+            λ f => λ p => distribLeft(fst(D(f)), fst(x)(f)(p), fst(y)(f)(p), fst(z)(f)(p))
+        )
+    )
+
+pub def zEvaluate[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    D: Pi(f: A, CommRing(F(f))),
+    h: ZRingMaps(C, F, r, D),
+    U: ZOpen(C),
+    f: A,
+    p: fst(U)(f)
+): RingHom(ZSection(C, F, r, U), F(f), zSectionRing(C, F, r, D, h, U), D(f)) =
+    (λ x => fst(x)(f)(p), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub def zRingRestrict[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    D: Pi(f: A, CommRing(F(f))),
+    h: ZRingMaps(C, F, r, D),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    j: BelowOpen(C, V, U)
+): RingHom(
+    ZSection(C, F, r, U),
+    ZSection(C, F, r, V),
+    zSectionRing(C, F, r, D, h, U),
+    zSectionRing(C, F, r, D, h, V)
+) =
+    (
+        zSectionRestrict(C, F, r, U, V, j),
+        (λ x => λ y => refl, (λ x => λ y => refl, refl))
+    )

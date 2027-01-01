@@ -1,0 +1,134 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../algebra/module.jhl" { LinearMap, restrictScalars, scalar, scalarHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul }
+import "../foundations/cubical.jhl" { concat }
+import "eliminate.jhl" { extendForms, nextExt }
+import "module.jhl" { nextModule, nextFormPair }
+import "step.jhl" *
+
+// Two consecutive semilinear maps preserving da ∧ x. Remembering the
+// preceding map lets us carry the alternating relation to the next degree.
+pub def FormPairMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D), S: FormPair(C), T: FormPair(D)): Type =
+    Sigma(f: LinearMap[A, prevForms(C, S), prevForms(D, T)](
+        C,
+        prevModule(C, S),
+        restrictScalars[A, B, prevForms(D, T)](C, D, k, prevModule(D, T))
+    ), Sigma(g: LinearMap[A, topForms(C, S), topForms(D, T)](
+        C,
+        topModule(C, S),
+        restrictScalars[A, B, topForms(D, T)](C, D, k, topModule(D, T))
+    ), Pi(a: A, Pi(x: prevForms(C, S), Path(
+        topForms(D, T),
+        fst(fst(g))(prepend(C, S, a, x)),
+        prepend(D, T, fst(k)(a), fst(fst(f))(x))
+    )))))
+
+pub def pullNextHom[R: Type, A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    j: R -> A,
+    k: RingHom(A, B, C, D),
+    S: FormPair(C),
+    T: FormPair(D),
+    F: FormPairMap[A, B](C, D, k, S, T)
+): GroupHom(
+    NextForms(R, A, C, j, S),
+    NextForms(R, B, D, λ r => fst(k)(j(r)), T),
+    fst(nextAbelian[R, A](C, j, S)),
+    fst(nextAbelian[R, B](D, λ r => fst(k)(j(r)), T))
+) =
+    let u = fst(k) in
+    let l: R -> B = λ r => u(j(r)) in
+    let N = NextForms(R, B, D, l, T) in
+    let d = attachD(R, B, D, l, T) in
+    let p = nextAdd(R, B, D, l, T) in
+    let f = fst(fst(fst(F))) in
+    let g = fst(snd(F)) in
+    let v = fst(fst(g)) in
+    let m = extendForms[R, A, N](
+            C,
+            j,
+            S,
+            nextAbelian[R, B](D, l, T),
+            λ a => λ y => d(u(a), v(y)),
+            λ a => λ b => λ y => concat(
+                path i => d(mapAdd[A, B](C, D, k, a, b, i), v(y)),
+                p(d(u(a), v(y)), d(u(b), v(y))),
+                attachSum(R, B, D, l, T, u(a), u(b), v(y))
+            ),
+            λ a => λ b => λ y => let q = path i => p(d(u(b), snd(g)(a)(y)(rev(i))), d(u(a), snd(g)(b)(y)(rev(i)))) in
+            concat(
+                path i => d(mapMul[A, B](C, D, k, a, b, i), v(y)),
+                q(i1),
+                concat(attachProduct(R, B, D, l, T, u(a), u(b), v(y)), q(i1), q)
+            ),
+            λ r => λ y => attachBase(R, B, D, l, T, r, v(y)),
+            λ a => λ x => λ y => concat(
+                path i => d(u(a), snd(fst(g))(x)(y)(i)),
+                p(d(u(a), v(x)), d(u(a), v(y))),
+                attachAdd(R, B, D, l, T, u(a), v(x), v(y))
+            ),
+            λ a => λ x => concat(
+                path i => d(u(a), snd(snd(F))(a)(x)(i)),
+                nextZero(R, B, D, l, T),
+                attachRepeat(R, B, D, l, T, u(a), f(x))
+            )
+        ) in
+    (m, λ x => λ y => refl)
+
+private opaque pullNextScalars[R: Type, A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    j: R -> A,
+    k: RingHom(A, B, C, D),
+    S: FormPair(C),
+    T: FormPair(D),
+    F: FormPairMap[A, B](C, D, k, S, T)
+): let l = λ r: R => fst(k)(j(r)) in
+let M = NextForms(R, A, C, j, S) in
+let N = NextForms(R, B, D, l, T) in
+let f = fst(pullNextHom[R, A, B](C, D, j, k, S, T, F)) in
+Pi(c: A, Pi(x: M, Path(
+    N,
+    f(scalar[A, M](C, nextModule[R, A](C, j, S), c, x)),
+    scalar[B, N](D, nextModule[R, B](D, l, T), fst(k)(c), f(x))
+))) =
+    let u = fst(k) in
+    let l: R -> B = λ r => u(j(r)) in
+    let M = NextForms(R, A, C, j, S) in
+    let N = NextForms(R, B, D, l, T) in
+    let G = fst(nextAbelian[R, A](C, j, S)) in
+    let H = fst(nextAbelian[R, B](D, l, T)) in
+    let m = pullNextHom[R, A, B](C, D, j, k, S, T, F) in
+    let g = fst(snd(F)) in
+    λ c => nextExt[R, A, N](
+        C,
+        j,
+        S,
+        nextAbelian[R, B](D, l, T),
+        composeHom[M, M, N](G, G, H, scalarHom[A, M](C, nextModule[R, A](C, j, S), c), m),
+        composeHom[M, N, N](G, H, H, m, scalarHom[B, N](D, nextModule[R, B](D, l, T), u(c))),
+        λ a => λ y => path i => attachD(R, B, D, l, T, u(a), snd(g)(c)(y)(i))
+    )
+
+pub def pullNextPair[R: Type, A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    j: R -> A,
+    k: RingHom(A, B, C, D),
+    S: FormPair(C),
+    T: FormPair(D),
+    F: FormPairMap[A, B](C, D, k, S, T)
+): FormPairMap[A, B](C, D, k, nextFormPair[R, A](C, j, S), nextFormPair[R, B](D, λ r => fst(k)(j(r)), T)) =
+    (
+        fst(snd(F)),
+        (
+            (
+                pullNextHom[R, A, B](C, D, j, k, S, T, F),
+                pullNextScalars[R, A, B](C, D, j, k, S, T, F)
+            ),
+            λ a => λ y => refl
+        )
+    )

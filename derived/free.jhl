@@ -1,0 +1,85 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualProduct, dualScalar }
+import "../algebra/group.jhl" { mulUnit }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times, zeroTimes }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "power.jhl" { Bar, barRing, constantBar }
+
+// Square-free monomials are indexed by n bits. A true bit includes
+// that variable. This gives an explicit finite free module in each
+// degree of the bar, before taking the normalized subgroups.
+pub def Monomial(n: Nat): Type =
+    match n {
+        zero => One,
+        suc(_) with (M) => Prod(Bool, M)
+    }
+
+pub def coefficients(A: Type, n: Nat): Bar(A, n) -> Monomial(n) -> A =
+    match n {
+        zero => λ x => λ m => x,
+        suc(k) with (get) => λ x => λ m => get(if fst(m) { snd(x) } else { fst(x) }, snd(m))
+    }
+
+pub def polynomial(A: Type, n: Nat): (Monomial(n) -> A) -> Bar(A, n) =
+    match n {
+        zero => λ f => f(star),
+        suc(k) with (put) => λ f => (put(λ m => f((false, m))), put(λ m => f((true, m))))
+    }
+
+pub opaque recoverBar(A: Type, n: Nat): Pi(x: Bar(A, n), Path(Bar(A, n), polynomial(A, n, coefficients(A, n, x)), x)) =
+    match n {
+        zero => λ x => refl,
+        suc(k) with (ih) => λ x => path i => (ih(fst(x), i), ih(snd(x), i))
+    }
+
+pub opaque recoverCoefficients(A: Type, n: Nat): Pi(f: Monomial(n) -> A, Path(Monomial(n) -> A, coefficients(A, n, polynomial(A, n, f)), f)) =
+    match n {
+        zero => λ f => path i => λ m => f(onePath(m, i)),
+        suc(k) with (ih) => λ f => let branch: Pi(b: Bool, Pi(m: Monomial(k), Path(A, coefficients(A, suc(k), polynomial(A, suc(k), f), (b, m)), f((b, m))))) = λ b => λ m => if b { path i => ih(λ r => f((true, r)), i, m) } else { path i => ih(λ r => f((false, r)), i, m) } in
+            path i => λ m => branch(fst(m), snd(m), i)
+    }
+
+pub lemma barBasis(A: Type, n: Nat): BiEquiv(Monomial(n) -> A, Bar(A, n)) =
+    equiv_[Monomial(n) -> A, Bar(A, n)](polynomial(A, n), coefficients(A, n), recoverCoefficients(A, n), recoverBar(A, n))
+
+pub opaque polynomialAdd[A: Type](C: CommRing(A), n: Nat): Pi(f: Monomial(n) -> A, Pi(g: Monomial(n) -> A, Path(
+    Bar(A, n),
+    polynomial(A, n, λ m => plus(fst(C), f(m), g(m))),
+    plus(fst(barRing(C, n)), polynomial(A, n, f), polynomial(A, n, g))
+))) =
+    match n {
+        zero => λ f => λ g => refl,
+        suc(k) with (ih) => λ f => λ g => path i => (
+                ih(λ m => f((false, m)), λ m => g((false, m)), i),
+                ih(λ m => f((true, m)), λ m => g((true, m)), i)
+            )
+    }
+
+pub opaque scaleDual[A: Type](C: CommRing(A), a: A, x: Dual(A)): Path(
+    Dual(A),
+    dualProduct(fst(C), fst(dualScalar(C))(a), x),
+    (times(fst(C), a, fst(x)), times(fst(C), a, snd(x)))
+) =
+    let R = fst(C) in
+    let b = times(R, a, snd(x)) in
+    path i => (
+        times(R, a, fst(x)),
+        concat(path j => plus(R, b, zeroTimes(R, fst(x), j)), b, mulUnit(additive(R), b), i)
+    )
+
+pub opaque polynomialScale[A: Type](C: CommRing(A), n: Nat, a: A): Pi(f: Monomial(n) -> A, Path(
+    Bar(A, n),
+    times(fst(barRing(C, n)), constantBar(C, n, a), polynomial(A, n, f)),
+    polynomial(A, n, λ m => times(fst(C), a, f(m)))
+)) =
+    match n {
+        zero => λ f => refl,
+        suc(k) with (ih) => λ f => concat(
+                scaleDual(barRing(C, k), constantBar(C, k, a), polynomial(A, suc(k), f)),
+                polynomial(A, suc(k), λ m => times(fst(C), a, f(m))),
+                path i => (ih(λ m => f((false, m)), i), ih(λ m => f((true, m)), i))
+            )
+    }

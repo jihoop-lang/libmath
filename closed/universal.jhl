@@ -1,0 +1,126 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { quotientRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affineuniversal.jhl" { toCoordinates }
+import "../geometry/morphism.jhl" { LRMorphism }
+import "../geometry/morphismlaws.jhl" { morphismSet }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "coordinates.jhl" { satisfiesIdealProp }
+pub import "factor.jhl" {
+    SatisfiesEquations,
+    closedProjection,
+    closedProjectionEquations,
+    liftClosedBeta,
+    liftClosedMorphism
+}
+import "immersion.jhl" { quotientImmersion }
+import "mono.jhl" { closedImmersionMono }
+
+pub def SolutionMaps[A: Type](C: CommRing(A), P: A -> Type, X: LocallyRingedSpace): Type(1) =
+    Sigma(m: LRMorphism(X, affineSpace(C)), SatisfiesEquations(C, P, X, m))
+
+pub opaque equationsProp[A: Type](C: CommRing(A), P: A -> Type, X: LocallyRingedSpace, m: LRMorphism(X, affineSpace(C))): IsProp(SatisfiesEquations(C, P, X, m)) =
+    satisfiesIdealProp(C, P, X, toCoordinates(C, X, m))
+
+pub opaque closedProjectionInjective[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    f: LRMorphism(X, affineSpace(quotientRing(C, P, I_))),
+    g: LRMorphism(X, affineSpace(quotientRing(C, P, I_))),
+    p: Path(
+        LRMorphism(X, affineSpace(C)),
+        closedProjection(C, P, I_, X, f),
+        closedProjection(C, P, I_, X, g)
+    )
+): Path(LRMorphism(X, affineSpace(quotientRing(C, P, I_))), f, g) =
+    closedImmersionMono(
+        X,
+        affineSpace(quotientRing(C, P, I_)),
+        affineSpace(C),
+        quotientImmersion(C, P, I_),
+        f,
+        g,
+        p
+    )
+
+// Maps X → Spec(A/I) are exactly the solutions of I in maps X → Spec(A).
+pub def closedUniversal[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), X: LocallyRingedSpace): BiEquiv(LRMorphism(X, affineSpace(quotientRing(C, P, I_))), SolutionMaps(C, P, X)) =
+    let H = LRMorphism(X, affineSpace(quotientRing(C, P, I_))) in
+    let S = SolutionMaps(C, P, X) in
+    let put: H -> S = λ f => (closedProjection(C, P, I_, X, f), closedProjectionEquations(C, P, I_, X, f)) in
+    let get = λ s: S => liftClosedMorphism(C, P, I_, X, fst(s), snd(s)) in
+    let eq = λ s: S => liftClosedBeta(C, P, I_, X, fst(s), snd(s)) in
+    equiv_[H, S](
+        put,
+        get,
+        λ f => closedProjectionInjective(C, P, I_, X, get(put(f)), f, eq(put(f))),
+        λ s => subtypePath.{1, 1}[LRMorphism(X, affineSpace(C))](SatisfiesEquations(C, P, X), equationsProp(C, P, X), put(get(s)), s, eq(s))
+    )
+
+pub opaque factorThroughQuotient[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    m: LRMorphism(X, affineSpace(C)),
+    e: SatisfiesEquations(C, P, X, m)
+): FiberOf(
+    LRMorphism(X, affineSpace(quotientRing(C, P, I_))),
+    LRMorphism(X, affineSpace(C)),
+    closedProjection(C, P, I_, X),
+    m
+) =
+    (liftClosedMorphism(C, P, I_, X, m, e), liftClosedBeta(C, P, I_, X, m, e))
+
+private def imageCriterion[H: Type(1), M: Type(1)](
+    k: H -> M,
+    P: M -> Type(1),
+    s: IsSet(M),
+    j: Injective(H, M, k),
+    prop: Pi(m: M, IsProp(P(m))),
+    holds: Pi(x: H, P(k(x))),
+    m: M,
+    back: P(m) -> FiberOf(H, M, k, m)
+): BiEquiv(FiberOf(H, M, k, m), P(m)) =
+    let F = FiberOf(H, M, k, m) in
+    let v = fiberProp[H, M](k, s, j, m) in
+    let out: F -> P(m) = λ w => transport(path i => P(snd(w)(i)), holds(fst(w))) in
+    equiv_[F, P(m)](out, back, λ w => v(back(out(w)), w), λ t => prop(m, out(back(t)), t))
+
+// For a specified map m, its type of factorizations through Spec(A/I)
+// is a proposition equivalent to the vanishing of all the equations.
+pub opaque closedFactorCriterion[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    m: LRMorphism(X, affineSpace(C))
+): BiEquiv(
+    FiberOf(
+        LRMorphism(X, affineSpace(quotientRing(C, P, I_))),
+        LRMorphism(X, affineSpace(C)),
+        closedProjection(C, P, I_, X),
+        m
+    ),
+    SatisfiesEquations(C, P, X, m)
+) =
+    let H = LRMorphism(X, affineSpace(quotientRing(C, P, I_))) in
+    let M = LRMorphism(X, affineSpace(C)) in
+    imageCriterion[H, M](
+        closedProjection(C, P, I_, X),
+        SatisfiesEquations(C, P, X),
+        morphismSet(X, affineSpace(C)),
+        closedProjectionInjective(C, P, I_, X),
+        equationsProp(C, P, X),
+        closedProjectionEquations(C, P, I_, X),
+        m,
+        factorThroughQuotient(C, P, I_, X, m)
+    )

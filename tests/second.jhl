@@ -1,0 +1,192 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add }
+import "../algebra/group.jhl" { AbelianGroup, groupSet, unit }
+import "../cohomology/complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cocycleExt,
+    cohomologyClass,
+    cohomologyExt,
+    cohomologyGroup,
+    zeroHom
+}
+import "../cohomology/exactrows.jhl" { ExactRows, rowSecondD, rowSecondSquare, rowSecondValue }
+import "../cohomology/morphism.jhl" { CochainMap, idCochain }
+import "../cohomology/second.jhl" { SecondComplex, secondSquareFrom }
+import "../cohomology/third.jhl" { ThirdPageTerm, thirdIsoEnds }
+import "../cohomology/transgression.jhl" { CochainCokernel }
+import "../cohomology/zerodifferential.jhl" { zeroDifferentialIso }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { FiberOf, sectionOnto }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "transgression.jhl" { arrow, cokernel, ends, kernel, left, middle, movesClass, nonzero, outer, pairs, right }
+
+// Put A² in rows 0 and 1 with d = ∂ = (x,y) ↦ (y,0).
+// Above them put copies of A with both differentials zero.
+// Every term on E₁ is A and every d₁ is zero.
+private def Z(A: Type, q: Nat): Nat -> Type =
+    match q {
+        zero => pairs(A),
+        suc(k) => ends(A)
+    }
+
+private def M(A: Type, q: Nat): Nat -> Type =
+    match q {
+        zero => pairs(A),
+        suc(k) => Z(A, k)
+    }
+
+private def H(A: Type, q: Nat): Nat -> Type = ends(A)
+
+private def C[A: Type](G: AbelianGroup(A), q: Nat): Cochain(Z(A, q)) =
+    match q {
+        zero => middle(G),
+        suc(k) => outer(G)
+    }
+
+private def D[A: Type](G: AbelianGroup(A), q: Nat): Cochain(M(A, q)) =
+    match q {
+        zero => middle(G),
+        suc(k) => C(G, k)
+    }
+
+private def E[A: Type](G: AbelianGroup(A), q: Nat): Cochain(H(A, q)) = outer(G)
+
+private def projection[A: Type](G: AbelianGroup(A), q: Nat): CochainMap[Z(A, q), H(A, q)](C(G, q), E(G, q)) =
+    match q {
+        zero => right(G),
+        suc(k) => idCochain[ends(A)](outer(G))
+    }
+
+private def trivial[A: Type](G: AbelianGroup(A)): CochainMap[ends(A), ends(A)](outer(G), outer(G)) =
+    (λ n => zeroHom[A, A](fst(G), fst(G)), λ n => λ x => refl)
+
+private opaque trivialQuotient[A: Type](G: AbelianGroup(A)): CochainCokernel[ends(A), ends(A), ends(A)](outer(G), outer(G), outer(G), trivial(G), idCochain[ends(A)](outer(G))) =
+    let z = unit(fst(G)) in
+    λ n => (
+        sectionOnto[A, A](λ x => x, λ x => x, λ x => refl),
+        λ x => let F = FiberOf(A, A, λ a => z, x) in
+        let P = Path(A, x, z) in
+        let h = groupSet(fst(G), x, z) in
+        let f = λ e: P => inc(F, (z, sym(e))) in
+        let g = truncRec[F, P](λ t => sym(snd(t)), h) in
+        equiv_[P, Trunc(F)](f, g, λ e => h(g(f(e)), e), λ t => truncIsProp(F, f(g(t)), t))
+    )
+
+private def rows[A: Type](G: AbelianGroup(A)): ExactRows[M(A), Z(A), H(A)](D(G), C(G), E(G)) =
+    (
+        projection(G),
+        λ q => match q {
+            zero => (left(G), (arrow(G), (kernel(G), cokernel(G)))),
+            suc(k) => (
+                    idCochain[ends(A)](outer(G)),
+                    (
+                        trivial(G),
+                        (
+                            λ n => (
+                                λ x => λ y => λ p => p,
+                                (λ w => refl, λ y => λ e => (y, refl))
+                            ),
+                            trivialQuotient(G)
+                        )
+                    )
+                )
+        }
+    )
+
+private def page[A: Type](G: AbelianGroup(A)): SecondComplex[H(A)](E(G)) =
+    let f = rowSecondD[M(A), Z(A), H(A)](D(G), C(G), E(G), rows(G)) in
+    (
+        f,
+        secondSquareFrom[H(A)](E(G), f, rowSecondSquare[M(A), Z(A), H(A)](D(G), C(G), E(G), rows(G)))
+    )
+
+// In every starting column the new differential has coordinate x.
+private lemma sendsClass[A: Type](G: AbelianGroup(A), n: Nat, x: A): let c = λ m: Nat => cohomologyClass[ends(A)](outer(G), m, (x, refl)) in
+Path(
+    Cohomology[ends(A)](outer(G), suc(suc(n))),
+    fst(fst(page(G))(zero)(n))(c(n)),
+    c(suc(suc(n)))
+) =
+    let s: Prod(A, A) = (unit(fst(G)), x) in
+    rowSecondValue[M(A), Z(A), H(A)](
+        D(G),
+        C(G),
+        E(G),
+        rows(G),
+        zero,
+        n,
+        (x, refl),
+        (x, refl),
+        s,
+        s,
+        (x, refl),
+        refl,
+        refl,
+        refl,
+        refl
+    )
+
+private lemma nonzeroDTwo(n: Nat): let F = outer(f2Add) in
+let x = cohomologyClass[ends(Bool)](F, n, (true, refl)) in
+let m = suc(suc(n)) in
+Path(
+    Cohomology[ends(Bool)](F, m),
+    fst(fst(page(f2Add))(zero)(n))(x),
+    unit(cohomologyGroup[ends(Bool)](F, m))
+) -> Empty =
+    let F = outer(f2Add) in
+    let z = unit(cohomologyGroup[ends(Bool)](F, suc(suc(n)))) in
+    λ e => nonzero(
+        n,
+        concat(movesClass(f2Add, n, true), z, concat(sym(sendsClass(f2Add, n, true)), z, e))
+    )
+
+// The calculation on coordinates makes d₂ an isomorphism. Both
+// affected terms must therefore disappear on the third page.
+private lemma disappears[A: Type](G: AbelianGroup(A), n: Nat): let T = ThirdPageTerm[H(A)](E(G), page(G)) in
+Sigma(source: IsContr(T(zero, n)), IsContr(T(suc(zero), suc(suc(n))))) =
+    let F = outer(G) in
+    let P = ends(A) in
+    let T = Cohomology[P](F) in
+    let m = suc(suc(n)) in
+    let d = fst(fst(page(G))(zero)(n)) in
+    let c = λ p: Nat => λ x: A => cohomologyClass[P](F, p, (x, refl)) in
+    let read = fst(fst(zeroDifferentialIso[P](F, λ k => λ x => refl, m))) in
+    let g = λ x: T(m) => c(n, read(x)) in
+    let r = λ p: Nat => λ x: Cocycle[P](F, p) => path i => cohomologyClass[P](F, p, cocycleExt[P](F, p, (fst(x), refl), x, refl, i)) in
+    let left = cohomologyExt[P, T(n)](
+            F,
+            n,
+            groupSet(cohomologyGroup[P](F, n)),
+            λ x => g(d(x)),
+            λ x => x,
+            λ z => path i => hcomp(
+                T(n),
+                g(sendsClass(G, n, fst(z), i)),
+                rev(i),
+                path j => g(d(r(n, z, j))),
+                i,
+                path j => r(n, z, j)
+            )
+        ) in
+    let right = cohomologyExt[P, T(m)](
+            F,
+            m,
+            groupSet(cohomologyGroup[P](F, m)),
+            λ x => d(g(x)),
+            λ x => x,
+            λ z => concat(sendsClass(G, n, fst(z)), cohomologyClass[P](F, m, z), r(m, z))
+        ) in
+    thirdIsoEnds[H(A)](
+        E(G),
+        page(G),
+        zero,
+        n,
+        ((g, λ x => path i => left(i, x)), (g, λ y => path i => right(i, y)))
+    )

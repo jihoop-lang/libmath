@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/descent.jhl" { groupOn }
+import "../algebra/group.jhl" { Group, groupSet, mul, unit }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "../foundations/cubical.jhl" { concat, idEquiv, pathToEquiv, ua_ }
+import "../foundations/equivalence.jhl" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/reindex.jhl" { precomposeEquiv }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" {
+    SetTrunc,
+    inc0,
+    inc0Onto,
+    setTruncExt2,
+    setTruncMap,
+    setTruncRec2,
+    setTruncUniversal,
+    truncIsSet
+}
+import "../foundations/univalence.jhl" { equivExt, uaRight, univalence }
+import "cover.jhl" { transportAlongConcat }
+
+// Univalence gives a small model of the loops in the universe at X.
+// Taking components of the self-equivalences stays in the small universe.
+pub def UniversePi1(X: Type): Type = SetTrunc(BiEquiv(X, X))
+
+pub def universeClass(X: Type, p: Path(Type, X, X)): UniversePi1(X) =
+    inc0(BiEquiv(X, X), pathToEquiv(p))
+
+pub lemma universeClassUa(X: Type, e: BiEquiv(X, X)): Path(UniversePi1(X), universeClass(X, ua_(e)), inc0(BiEquiv(X, X), e)) =
+    path i => inc0(BiEquiv(X, X), uaRight(e, i))
+
+// Every invariant of universe loops with values in a set factors
+// uniquely through the small model, at any target universe level.
+pub def universeUniversal.{v = 0}[B: Type(v)](X: Type, s: IsSet(B)): BiEquiv(UniversePi1(X) -> B, Path(Type, X, X) -> B) =
+    composeEquiv[UniversePi1(X) -> B, BiEquiv(X, X) -> B, Path(Type, X, X) -> B](
+        setTruncUniversal.{v}(BiEquiv(X, X), B, s),
+        precomposeEquiv.{1, 0, v}[Path(Type, X, X), BiEquiv(X, X)](univalence(X, X), B)
+    )
+
+pub def composeAutClasses(X: Type): UniversePi1(X) -> UniversePi1(X) -> UniversePi1(X) =
+    let E = BiEquiv(X, X) in
+    setTruncRec2[E, E, UniversePi1(X)](λ e => λ f => inc0(E, composeEquiv(e, f)), truncIsSet(E))
+
+// The first loop acts first. Unit, associativity and inverse laws
+// descend from pointwise equalities on equivalences.
+pub def universeGroup(X: Type): Group(UniversePi1(X)) =
+    let E = BiEquiv(X, X) in
+    let c = inc0(E) in
+    let id = idEquiv(X) in
+    let back = λ e: E => reverseEquiv(e) in
+    let compose = λ e: E => λ f: E => composeEquiv(e, f) in
+    groupOn[E, UniversePi1(X)](
+        c,
+        inc0Onto(E),
+        truncIsSet(E),
+        composeAutClasses(X),
+        c(id),
+        setTruncMap[E, E](back),
+        λ e => λ f => λ g => path i => c(equivExt(compose(compose(e, f), g), compose(e, compose(f, g)), λ x => refl, i)),
+        λ e => path i => c(equivExt(compose(id, e), e, λ x => refl, i)),
+        λ e => path i => c(equivExt(compose(e, id), e, λ x => refl, i)),
+        λ e => path i => c(equivExt(compose(back(e), e), id, snd(snd(snd(e))), i)),
+        λ e => path i => c(equivExt(compose(e, back(e)), id, inverseLeft(fst(e), snd(e)), i))
+    )
+
+pub lemma pathToEquivRefl.{u = 0}(X: Type(u)): Path(BiEquiv(X, X), pathToEquiv(refl(X)), idEquiv(X)) =
+    equivExt(pathToEquiv(refl(X)), idEquiv(X), λ x => path j => transp(refl(X), j, x))
+
+pub lemma universeClassRefl(X: Type): Path(UniversePi1(X), universeClass(X, refl), unit(universeGroup(X))) =
+    path i => inc0(BiEquiv(X, X), pathToEquivRefl(X, i))
+
+pub lemma pathToEquivConcat.{u = 0}[X: Type(u), Y: Type(u), Z: Type(u)](p: Path(Type(u), X, Y), q: Path(Type(u), Y, Z)): Path(
+    BiEquiv(X, Z),
+    pathToEquiv(concat(p, Z, q)),
+    composeEquiv[X, Y, Z](pathToEquiv(p), pathToEquiv(q))
+) =
+    let a = pathToEquiv(concat(p, Z, q)) in
+    let b = composeEquiv[X, Y, Z](pathToEquiv(p), pathToEquiv(q)) in
+    equivExt(
+        a,
+        b,
+        λ x => transportAlongConcat.{u + 1, u}[Type(u), X, Y](λ A => A, x, p, Z, q)
+    )
+
+pub lemma universeClassConcat(X: Type, p: Path(Type, X, X), q: Path(Type, X, X)): Path(
+    UniversePi1(X),
+    universeClass(X, concat(p, X, q)),
+    mul(universeGroup(X), universeClass(X, p), universeClass(X, q))
+) =
+    path i => inc0(BiEquiv(X, X), pathToEquivConcat(p, q, i))
+
+// To compute the fundamental group at X it suffices to check
+// multiplication on representatives, in the order of traversal.
+pub def universeGroupIso[A: Type](
+    X: Type,
+    G: Group(A),
+    e: BiEquiv(UniversePi1(X), A),
+    h: Pi(p: BiEquiv(X, X), Pi(q: BiEquiv(X, X), Path(
+        A,
+        fst(e)(inc0(BiEquiv(X, X), composeEquiv(p, q))),
+        mul(G, fst(e)(inc0(BiEquiv(X, X), p)), fst(e)(inc0(BiEquiv(X, X), q)))
+    )))
+): GroupIso(UniversePi1(X), A, universeGroup(X), G) =
+    let E = BiEquiv(X, X) in
+    let H = universeGroup(X) in
+    let r = fst(e) in
+    let p = setTruncExt2[E, E, A](
+            groupSet(G),
+            λ x => λ y => r(mul(H, x, y)),
+            λ x => λ y => mul(G, r(x), r(y)),
+            h
+        ) in
+    groupIsoOfEquiv[UniversePi1(X), A](H, G, e, λ x => λ y => path i => p(i, x, y))
+
+pub def universeInvariants.{v = 0}[A: Type, B: Type(v)](X: Type, e: BiEquiv(UniversePi1(X), A), s: IsSet(B)): BiEquiv(A -> B, Path(Type, X, X) -> B) =
+    let U = UniversePi1(X) in
+    composeEquiv[A -> B, U -> B, Path(Type, X, X) -> B](precomposeEquiv.{0, 0, v}[U, A](e, B), universeUniversal.{v}[B](X, s))

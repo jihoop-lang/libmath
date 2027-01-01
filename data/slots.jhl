@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { IsSet, setFromNormalizer }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "nat.jhl" { Nat, suc, zero }
+
+// Slot(n) has exactly n positions. More adjoins a new first position.
+pub data More(S: Type) = firstSlot | laterSlot(i: S)
+
+pub def Slot(n: Nat): Type =
+    match n {
+        zero => Empty,
+        suc(_) with (S) => More(S)
+    }
+
+// On a path of later slots, project to the predecessor. The default
+// branch is irrelevant at either endpoint.
+pub def unshiftSlot[S: Type](s: S, i: More(S)): S =
+    match i {
+        firstSlot => s,
+        laterSlot(j) => j
+    }
+
+pub def normalizeMore(S: Type, i: More(S), j: More(S)): Path(More(S), i, j) -> Path(More(S), i, j) =
+    match i {
+        firstSlot => match j {
+                firstSlot => λ p => refl,
+                laterSlot(_) => λ p => p
+            },
+        laterSlot(x) => match j {
+                firstSlot => λ p => p,
+                laterSlot(y) => λ p => path t => laterSlot(S, unshiftSlot(x, p(t)))
+            }
+    }
+
+pub opaque moreSet(S: Type, h: IsSet(S)): IsSet(More(S)) =
+    setFromNormalizer(
+        More(S),
+        normalizeMore(S),
+        λ i => match i {
+            firstSlot => λ p => refl,
+            laterSlot(x) => λ p => path s => path t => laterSlot(S, h(x, x, path j => unshiftSlot(x, p(j)), refl, s, t))
+        }
+    )
+
+pub opaque slotSet(n: Nat): IsSet(Slot(n)) =
+    match n {
+        zero => λ x => match x {},
+        suc(k) with (h) => moreSet(Slot(k), h)
+    }
+
+pub def singleSlot(): BiEquiv(Slot(suc(zero)), One) =
+    equiv_[Slot(suc(zero)), One](
+        λ i => star,
+        λ x => firstSlot(Empty),
+        λ i => match i {
+            firstSlot => refl,
+            laterSlot(j) => match j {}
+        },
+        onePath
+    )

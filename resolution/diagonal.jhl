@@ -1,0 +1,51 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat }
+import "../derived/simplex.jhl" { simplexCompose, simplexId }
+import "../derived/simplicial.jhl" { SimplicialRing }
+import "action.jhl" { polynomialAction, polynomialActionCompose, polynomialActionId, polynomialLevel }
+import "algebra.jhl" { RAlgebra, algCompose, algExt, algId }
+import "diagram.jhl" { AlgAction, AlgActionLaws, AlgFamily, SimplicialAlgebra, constantAlgebra, forgetAlgebra }
+
+pub def FreeDiagonal[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), n: Nat): RAlgebra(K) =
+    polynomialLevel(K, F(n), n)
+
+pub def diagonalAction[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F)): AlgAction(K, FreeDiagonal(K, F)) =
+    λ n => λ m => λ r => polynomialAction(K, F(n), F(m), fst(S)(n)(m)(r), n, m, r)
+
+pub opaque diagonalLaws[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F)): AlgActionLaws(K, FreeDiagonal(K, F), diagonalAction(K, F, S)) =
+    let d = fst(S) in
+    (
+        λ n => polynomialActionId(
+            K,
+            F(n),
+            d(n, n, simplexId(n)),
+            algExt(K, F(n), F(n), d(n, n, simplexId(n)), algId(K, F(n)), fst(snd(S))(n)),
+            n
+        ),
+        λ n => λ m => λ k => λ r => λ s => let u = d(n, m, r) in
+        let v = d(m, k, s) in
+        let w = d(n, k, simplexCompose(n, m, k, r, s)) in
+        let e = algExt(
+                K,
+                F(n),
+                F(k),
+                algCompose(K, F(n), F(m), F(k), u, v),
+                w,
+                snd(snd(S))(n)(m)(k)(r)(s)
+            ) in
+        polynomialActionCompose(K, F(n), F(m), F(k), u, v, w, e, n, m, k, r, s)
+    )
+
+pub def freeDiagonal[R: Type](K: CommRing(R), F: Nat -> RAlgebra(K), S: SimplicialAlgebra(K, F)): SimplicialAlgebra(K, FreeDiagonal(K, F)) =
+    (diagonalAction(K, F, S), diagonalLaws(K, F, S))
+
+// Specialize the diagonal to an ordinary algebra.
+pub def FreeStages[R: Type](K: CommRing(R), A: RAlgebra(K)): Nat -> Type =
+    AlgFamily(K, polynomialLevel(K, A))
+
+pub def freeAlgebraDiagram[R: Type](K: CommRing(R), A: RAlgebra(K)): SimplicialAlgebra(K, polynomialLevel(K, A)) =
+    freeDiagonal(K, λ n => A, constantAlgebra(K, A))
+
+pub def freeSimplicialRing[R: Type](K: CommRing(R), A: RAlgebra(K)): SimplicialRing(FreeStages(K, A)) =
+    forgetAlgebra(K, polynomialLevel(K, A), freeAlgebraDiagram(K, A))

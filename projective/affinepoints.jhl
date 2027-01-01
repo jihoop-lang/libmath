@@ -1,0 +1,118 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar, polyVar }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/unit.jhl" { One, onePath }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "affinepointslocal.jhl" { localAffineBeta, localAffineCompose, localAffineCoordinates, localAffineDetermine }
+pub import "affinepointsmap.jhl" { lineValueBase, lineValueMap }
+
+// Read the pulled-back coordinate t in the source ring.
+pub def lineValueRead[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    c: IsLocal(C),
+    m: LRMorphism(affineSpace(C), affineSpace(polyRing(K, One)))
+): A =
+    fst(localAffineCoordinates[Univariate(K), A](polyRing(K, One), C, c, m))(polyT(K))
+
+pub opaque lineValueReadBack[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), c: IsLocal(C), a: A): Path(A, lineValueRead[R, A](K, C, c, lineValueMap[R, A](K, C, h, a)), a) =
+    localAffineBeta[Univariate(K), A](polyRing(K, One), C, c, evalAt[R, A](K, C, h, a), polyT(K))
+
+pub opaque lineValueInjective[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    c: IsLocal(C),
+    a: A,
+    b: A,
+    e: Path(
+        LRMorphism(affineSpace(C), affineSpace(polyRing(K, One))),
+        lineValueMap[R, A](K, C, h, a),
+        lineValueMap[R, A](K, C, h, b)
+    )
+): Path(A, a, b) =
+    path i => hcomp(
+        A,
+        lineValueRead[R, A](K, C, c, e(i)),
+        rev(i),
+        path t => lineValueReadBack[R, A](K, C, h, c, a, t),
+        i,
+        path t => lineValueReadBack[R, A](K, C, h, c, b, t)
+    )
+
+// The condition of lying over Spec(h) fixes all constants. A homomorphism
+// out of the polynomial ring is then determined by the value of t.
+pub opaque lineValueEta[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    c: IsLocal(C),
+    m: LRMorphism(affineSpace(C), affineSpace(polyRing(K, One))),
+    e: Path(
+        LRMorphism(affineSpace(C), affineSpace(K)),
+        composeLR(
+            affineSpace(C),
+            affineSpace(polyRing(K, One)),
+            affineSpace(K),
+            m,
+            affineMap[R, Univariate(K)](K, polyRing(K, One), polyScalar(K, One))
+        ),
+        affineMap[R, A](K, C, h)
+    )
+): Path(
+    LRMorphism(affineSpace(C), affineSpace(polyRing(K, One))),
+    lineValueMap[R, A](K, C, h, lineValueRead[R, A](K, C, c, m)),
+    m
+) =
+    let P = Univariate(K) in
+    let D = polyRing(K, One) in
+    let g = localAffineCoordinates[P, A](D, C, c, m) in
+    let a = fst(g)(polyT(K)) in
+    let f = evalAt[R, A](K, C, h, a) in
+    let t = polyExt[R, A](
+            K,
+            One,
+            C,
+            f,
+            g,
+            λ r => path i => hcomp(
+                A,
+                fst(localAffineCoordinates[R, A](K, C, c, e(rev(i))))(r),
+                rev(i),
+                path w => localAffineBeta[R, A](K, C, c, h, r, w),
+                i,
+                path w => localAffineCompose[R, P, A](K, D, C, c, polyScalar(K, One), m, r, w)
+            ),
+            λ x => path i => fst(g)(polyVar(R, K, One, onePath(x, i)))
+        ) in
+    localAffineDetermine[P, A](D, C, c, f, m, λ b => path i => fst(t(i))(b))
+
+pub def lineValueOnto[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    c: IsLocal(C),
+    m: LRMorphism(affineSpace(C), affineSpace(polyRing(K, One))),
+    e: Path(
+        LRMorphism(affineSpace(C), affineSpace(K)),
+        composeLR(
+            affineSpace(C),
+            affineSpace(polyRing(K, One)),
+            affineSpace(K),
+            m,
+            affineMap[R, Univariate(K)](K, polyRing(K, One), polyScalar(K, One))
+        ),
+        affineMap[R, A](K, C, h)
+    )
+): Sigma(a: A, Path(
+    LRMorphism(affineSpace(C), affineSpace(polyRing(K, One))),
+    lineValueMap[R, A](K, C, h, a),
+    m
+)) =
+    (lineValueRead[R, A](K, C, c, m), lineValueEta[R, A](K, C, h, c, m, e))

@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { homInverse }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times }
+import "../algebra/ringhom.jhl" { mapZero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentRing, laurentScalar }
+import "../laurent/derivative.jhl" { logDerivative, logDiff }
+import "../laurent/logsquare.jhl" { laurentLeftSquare, laurentRightSquare }
+import "../laurent/parts.jhl" {
+    LaurentParts,
+    laurentCombine,
+    laurentLeftShift,
+    laurentNegative,
+    laurentNegativeHom,
+    laurentPositive,
+    laurentRightShift
+}
+import "logparts.jhl" { partsDerivative, shiftedDerivative }
+
+// In the coordinates (c,x,y), both polynomials have had their lowest
+// factor t or u removed. Differentiate t·x and u·y before reassembling.
+pub opaque combineDerivative[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(
+    Laurent(K),
+    laurentCombine(K, fst(partsDerivative(K))(z)),
+    logDiff(K, laurentCombine(K, z))
+) =
+    let S = fst(polyRing(K, One)) in
+    let H = laurentRing(K) in
+    let a = plus(fst(H)) in
+    let d = logDerivative(K) in
+    let c = fst(z) in
+    let x = fst(snd(z)) in
+    let y = snd(snd(z)) in
+    let s = fst(laurentScalar(K))(c) in
+    let b = laurentPositive(K, x) in
+    let e = laurentNegative(K, y) in
+    let p = concat(
+            laurentLeftSquare(K, times(S, polyT(K), x)),
+            logDiff(K, b),
+            path i => logDiff(K, laurentLeftShift(K, x, i))
+        ) in
+    let neg = homInverse[Univariate(K), Laurent(K)](
+            additive(S),
+            additive(fst(H)),
+            laurentNegativeHom(K),
+            fst(shiftedDerivative(K))(y)
+        ) in
+    let q = concat(
+            neg,
+            logDiff(K, e),
+            concat(
+                laurentRightSquare(K, times(S, polyT(K), y)),
+                logDiff(K, e),
+                path i => logDiff(K, laurentRightShift(K, y, i))
+            )
+        ) in
+    let r = concat(
+            mapZero[R, Laurent(K)](K, H, laurentScalar(K)),
+            logDiff(K, s),
+            path i => snd(snd(d))(c)(rev(i))
+        ) in
+    let u = snd(fst(d))(s)(a(b, e)) in
+    let v = snd(fst(d))(b)(e) in
+    concat(
+        path i => a(r(i), a(p(i), q(i))),
+        logDiff(K, laurentCombine(K, z)),
+        concat(path i => a(logDiff(K, s), v(rev(i))), u(i0), path i => u(rev(i)))
+    )

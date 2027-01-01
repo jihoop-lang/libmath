@@ -1,0 +1,66 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { homInverse, homUnit }
+import "../algebra/module.jhl" { oneScalar, scalar, scalarAssoc, scalarHom }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/subgroup.jhl" { Subgroup }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../differential/kahler.jhl" { Kahler, kahlerModule }
+import "../differential/represent.jhl" { formsInd }
+import "eliminate.jhl" { nextInd }
+import "forms.jhl" { Forms, formPair, formsModule, wedgeD }
+
+// A subgroup containing every b da contains every one-form. Strengthen
+// the motive to all multiples so the scalar constructor needs no
+// assumption that the subgroup is a submodule.
+private opaque spanOne[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: Kahler[R, A](K, C, h) -> Type,
+    U: Subgroup(Kahler[R, A](K, C, h), fst(fst(kahlerModule[R, A](K, C, h))), P),
+    gen: Pi(a: A, Pi(b: A, P(wedgeD[R, A](K, C, h, zero, a, b)))),
+    x: Kahler[R, A](K, C, h)
+): P(x) =
+    let L = Kahler[R, A](K, C, h) in
+    let V = kahlerModule[R, A](K, C, h) in
+    let G = fst(fst(V)) in
+    let s = scalar[A, L](C, V) in
+    let f = scalarHom[A, L](C, V) in
+    let t = formsInd[R, A](
+            C,
+            fst(h),
+            λ y => Pi(a: A, P(s(a, y))),
+            λ y => λ u => λ v => path i => λ a => fst(U)(s(a, y))(u(a))(v(a))(i),
+            gen,
+            λ a => transport(path i => P(homUnit[L, L](G, G, f(a), rev(i))), fst(snd(U))),
+            λ y => λ u => λ a => transport(
+                path i => P(homInverse[L, L](G, G, f(a), y, rev(i))),
+                snd(snd(snd(U)))(s(a, y))(u(a))
+            ),
+            λ y => λ z => λ u => λ v => λ a => transport(
+                path i => P(snd(f(a))(y)(z)(rev(i))),
+                fst(snd(snd(U)))(s(a, y))(s(a, z))(u(a))(v(a))
+            ),
+            λ b => λ y => λ u => λ a => transport(path i => P(scalarAssoc[A, L](C, V, a, b, y, i)), u(times(fst(C), a, b))),
+            x,
+            ringOne(fst(C))
+        ) in
+    transport(path i => P(oneScalar[A, L](C, V, x, i)), t)
+
+pub opaque formsSpan[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), p: Nat): let X = Forms[R, A](K, C, h) in
+Pi(P: X(suc(p)) -> Type, Subgroup(X(suc(p)), fst(fst(formsModule[R, A](K, C, h, suc(p)))), P) -> (Pi(a: A, Pi(x: X(p), P(wedgeD[R, A](K, C, h, p, a, x))))) -> Pi(y: X(suc(p)), P(y))) =
+    match p {
+        zero => spanOne[R, A](K, C, h),
+        suc(n) => λ P => λ U => λ gen => nextInd[R, A](
+                C,
+                fst(h),
+                formPair[R, A](K, C, h, n),
+                P,
+                fst(U),
+                gen,
+                fst(snd(U)),
+                snd(snd(snd(U))),
+                fst(snd(snd(U)))
+            )
+    }

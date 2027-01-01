@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { sumHom }
+import "../algebra/group.jhl" { AbelianGroup, mul }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "cupdata.jhl" { GradedAction, GradedAdd, GradedRule }
+import "productinduction.jhl" { AnticommutesWithSteps, CommutesWithSteps, GeneratesDegrees, productRuleInduction }
+import "productrule.jhl" { GradedDifferential, rightCommutator }
+
+pub def ProductSteps[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    r: GradedAction[X](G)
+): Type =
+    Pi(q: Nat, Pi(y: X(q), CommutesWithSteps[A, X](G, t, q, r(q, y))))
+
+pub def AddAtZero[X: Nat -> Type](G: Pi(n: Nat, AbelianGroup(X(n))), r: GradedAction[X](G)): Type =
+    Pi(q: Nat, Pi(a: X(zero), Pi(y: X(q), Pi(z: X(q), Path(
+        X(q),
+        fst(r(q, mul(fst(G(q)), y, z), zero))(a),
+        mul(fst(G(q)), fst(r(q, y, zero))(a), fst(r(q, z, zero))(a))
+    )))))
+
+pub def LeibnizAtZero[X: Nat -> Type](G: Pi(n: Nat, AbelianGroup(X(n))), d: GradedDifferential[X](G), r: GradedAction[X](G)): Type =
+    Pi(q: Nat, Pi(y: X(q), Pi(a: X(zero), Path(
+        X(suc(q)),
+        fst(r(suc(q), fst(d(q))(y), zero))(a),
+        fst(rightCommutator[X](G, d, q, r(q, y), zero))(a)
+    ))))
+
+// Right operators that commute with the generators preserve sums
+// in their parameter once they do so on scalars.
+pub opaque generatedAdd[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    ext: GeneratesDegrees[A, X](G, t),
+    r: GradedAction[X](G),
+    step: ProductSteps[A, X](G, t, r),
+    base: AddAtZero[X](G, r)
+): GradedAdd[X](G, r) =
+    λ p => match p {
+        zero => base,
+        suc(k) with (ih) => λ q => λ x => λ y => λ z => let m = plusNat(k, q) in
+            let n = suc(m) in
+            let plus = mul[X(n)](fst(G(n))) in
+            let b = mul[X(q)](fst(G(q)), y, z) in
+            let f = r(q, b, suc(k)) in
+            let g = sumHom[X(suc(k)), X(n)](fst(G(suc(k))), G(n), r(q, y, suc(k)), r(q, z, suc(k))) in
+            ext(
+                n,
+                n,
+                refl,
+                k,
+                f,
+                g,
+                λ a => λ u => let d = t(a, m) in
+                let h = path i => hcomp(
+                        X(n),
+                        plus(step(q, y, k, a, u, i), step(q, z, k, a, u, i)),
+                        rev(i),
+                        path j => fst(g)(fst(t(a, k))(u)),
+                        i,
+                        path j => snd(d)(fst(r(q, y, k))(u))(fst(r(q, z, k))(u))(rev(j))
+                    ) in
+                path i => hcomp(
+                    X(n),
+                    fst(d)(ih(q, u, y, z, i)),
+                    rev(i),
+                    path j => step(q, b, k, a, u, rev(j)),
+                    i,
+                    path j => h(rev(j))
+                ),
+                x
+            )
+    }
+
+// Check both remaining product laws from degree-zero calculations.
+pub opaque generatedProduct[A: Type, X: Nat -> Type](
+    G: Pi(n: Nat, AbelianGroup(X(n))),
+    t: A -> GradedDifferential[X](G),
+    ext: GeneratesDegrees[A, X](G, t),
+    d: GradedDifferential[X](G),
+    anti: AnticommutesWithSteps[A, X](G, t, d),
+    r: GradedAction[X](G),
+    step: ProductSteps[A, X](G, t, r),
+    add: AddAtZero[X](G, r),
+    rule: LeibnizAtZero[X](G, d, r)
+): Sigma(a: GradedAdd[X](G, r), GradedRule[X](G, d, r)) =
+    (
+        generatedAdd[A, X](G, t, ext, r, step, add),
+        λ q => λ y => let n = suc(q) in
+        let z = fst(d(q))(y) in
+        productRuleInduction[A, X](G, t, ext, d, anti, q, r(q, y), r(n, z), step(q, y), step(n, z), rule(q, y))
+    )

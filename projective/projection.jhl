@@ -1,0 +1,85 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/affinetriangle.jhl" { affinePointTriangle }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../gluing/universal.jhl" { glueMorphism }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRight, laurentRing }
+pub import "base.jhl" { LineProjection, affineLineProjection }
+import "charts.jhl" { projectiveLeftChart, projectiveRightChart }
+
+// Two maps out of the same affine chart agree over the base if the
+// corresponding homomorphisms agree on scalars.
+pub opaque affineOverBase[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    u: RingHom(A, B, C, D),
+    v: RingHom(A, B, C, D),
+    p: Pi(r: R, Path(B, fst(u)(fst(h)(r)), fst(v)(fst(h)(r))))
+): let f = affineMap[R, A](K, C, h) in
+let g = composeLR(affineSpace(D), affineSpace(C), affineSpace(K)) in
+Path(
+    LRMorphism(affineSpace(D), affineSpace(K)),
+    g(affineMap[A, B](C, D, u), f),
+    g(affineMap[A, B](C, D, v), f)
+) =
+    let d = composeRingHom[R, A, B](K, C, D, h, v) in
+    let e = affinePointTriangle[R, A, B](K, C, D, h, u, d, p) in
+    let t = affinePointTriangle[R, A, B](K, C, D, h, v, d, λ r => refl) in
+    joinFunctorLaw(e, t(i0), sym(t))
+
+// The two scalar maps glue to the structural morphism P¹_R -> Spec R.
+pub opaque projectiveProjection[R: Type](
+    K: CommRing(R),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(affineSpace(polyRing(K, One)), S),
+    r: OpenImmersion(affineSpace(polyRing(K, One)), S),
+    d: GlueDiagram(
+        affineSpace(laurentRing(K)),
+        affineSpace(polyRing(K, One)),
+        affineSpace(polyRing(K, One)),
+        projectiveLeftChart(K),
+        projectiveRightChart(K),
+        S,
+        l,
+        r
+    )
+): LineProjection(K, S, l, r) =
+    let A = polyRing(K, One) in
+    let X = affineSpace(A) in
+    let M = laurentRing(K) in
+    let f = affineLineProjection(K) in
+    let q = affineOverBase[R, Univariate(K), Laurent(K)](
+            K,
+            A,
+            M,
+            polyScalar(K, One),
+            laurentLeft(K),
+            laurentRight(K),
+            λ jhl_2547_r => refl
+        ) in
+    glueMorphism(
+        affineSpace(M),
+        X,
+        X,
+        projectiveLeftChart(K),
+        projectiveRightChart(K),
+        S,
+        l,
+        r,
+        d,
+        affineSpace(K),
+        ((f, f), q)
+    )

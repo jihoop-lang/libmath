@@ -1,0 +1,156 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, plus, ringNeg, ringOne, times }
+import "../algebra/ringequiv.jhl" { idRingEquiv }
+import "../algebra/ringhom.jhl" { idRingHom }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/truncation.jhl" { inc }
+import "../foundations/unit.jhl" { One, star }
+import "../geometry/immersion.jhl" { idImmersion }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt, structure }
+import "../geometry/sheaf.jhl" {
+    Section,
+    Sheaf,
+    Values,
+    allGerms,
+    domainOf,
+    generatorSection,
+    generators,
+    sectionExt,
+    valueAt
+}
+import "../geometry/space.jhl" { Open, Points, Space, continuousId }
+import "../gluing/atoms.jhl" { atomDomain, atomOnto, atomPreimage, atomRegular, atomValue, atomValueBeta }
+import "../gluing/chart.jhl" { ChartEquivalence }
+import "../gluing/generatorcode.jhl" { genAtom, genNeg, genOne, genProduct, genSum }
+import "../gluing/generatorpresentation.jhl" { generatorPresentation, regularFromGenerators }
+import "../gluing/generators.jhl" {
+    ChartBijective,
+    ChartCover,
+    ChartFamily,
+    ChartRegular,
+    ChartValues,
+    RingPresentation,
+    presentedRings
+}
+
+// Use the whole space as one chart and its original sheaf generators
+// as atoms. Closing the presentation under ring expressions must not
+// change the sections on any open.
+private module Recover(Y: LocallyRingedSpace) {
+    private def S(): Space = fst(Y)
+
+    private def F(): Points(S) -> Type = stalkAt(Y)
+
+    private def R(): Pi(x: Points(S), CommRing(F(x))) = ringAt(Y)
+
+    private def H(): Sheaf(S) = fst(structure(Y))
+
+    private def G(): Type = generators(S, H)
+
+    private def D(): G -> Open(S) = domainOf(S, H)
+
+    private def v(): Values(S, F, G, D) = valueAt(S, H)
+
+    private def X(): One -> LocallyRingedSpace = λ i => Y
+
+    private def e(): ChartFamily(S, One, X) =
+        λ i => (λ x => x, (continuousId(S), fst(snd(idImmersion(Y)))))
+
+    private def k(): ChartValues(S, F, R, One, X, e) = λ i => λ x => idRingHom(R(x))
+
+    private def iso(): ChartBijective(S, F, R, One, X, e, k) =
+        λ i => snd(snd(idImmersion(Y)))
+
+    private def top(): ChartCover(S, One, X, e) =
+        λ x => inc(Sigma(i: One, One), (star, star))
+
+    private def result(): Sigma(p: RingPresentation(S, F, R), ChartRegular(S, F, R, One, X, e, k, p)) =
+        generatorPresentation(
+            S,
+            F,
+            R,
+            One,
+            X,
+            e,
+            k,
+            iso,
+            top,
+            G,
+            D,
+            v,
+            allGerms(S, H),
+            λ i => λ g => snd(generatorSection(S, H, g))
+        )
+
+    private def J(): Sheaf(S) = fst(presentedRings(S, F, R, fst(result)))
+
+    private def forget(U: Open(S), a: Section(S, J, U)): Section(S, H, U) =
+        (fst(a), snd(result)(star)(U)(a))
+
+    private def expand(U: Open(S), a: Section(S, H, U)): Section(S, J, U) =
+        (
+            fst(a),
+            regularFromGenerators(
+                S,
+                H,
+                S,
+                J,
+                λ x => x,
+                continuousId(S),
+                λ x => λ b => b,
+                λ g => snd(generatorSection(S, J, genAtom(G, g))),
+                U,
+                a
+            )
+        )
+
+    private lemma sameSections(U: Open(S)): BiEquiv(Section(S, J, U), Section(S, H, U)) =
+        equiv_.{1, 1}[Section(S, J, U), Section(S, H, U)](
+            forget(U),
+            expand(U),
+            λ a => sectionExt(S, J, U, expand(U, forget(U, a)), a, λ x => λ t => refl),
+            λ b => sectionExt(S, H, U, forget(U, expand(U, b)), b, λ x => λ t => refl)
+        )
+
+    // Both open-domain witnesses occur in the product. The formula
+    // computes in the original stalk ring without any transports.
+    private lemma evaluate(g: G, h: G, x: Points(S), a: fst(D(g))(x), b: fst(D(h))(x)): let t = genProduct(G, genSum(G, genAtom(G, g), genOne(G)), genNeg(G, genAtom(G, h))) in
+    let A = fst(R(x)) in
+    Path(
+        F(x),
+        valueAt(S, J, t, x, ((a, star), b)),
+        times(A, plus(A, v(g, x, a), ringOne(A)), ringNeg(A, v(h, x, b)))
+    ) =
+        refl
+
+    // Repeat the construction with the actual open images. The
+    // inverse stalk map and the transport of the chosen preimage
+    // must recover the original value upon return to the chart.
+    private def chart(): ChartEquivalence(S, F, R, Y, e(star)) = λ x => idRingEquiv(R(x))
+
+    private def byImages(): Sigma(p: RingPresentation(S, F, R), ChartRegular(S, F, R, One, X, e, k, p)) =
+        generatorPresentation(
+            S,
+            F,
+            R,
+            One,
+            X,
+            e,
+            k,
+            iso,
+            top,
+            G,
+            atomDomain(S, Y, e(star)),
+            atomValue(S, F, R, Y, e(star), chart),
+            atomOnto(S, F, R, Y, e(star), chart),
+            λ i => atomRegular(S, F, R, Y, e(star), chart)
+        )
+
+    private lemma imagePoint(g: G, x: Points(S), u: fst(D(g))(x)): Path(Points(S), fst(atomPreimage(S, Y, e(star), g, x, u)), x) =
+        refl
+
+    private lemma imageValue(g: G, x: Points(S), u: fst(D(g))(x)): let A = fst(presentedRings(S, F, R, fst(byImages))) in
+    let a = generatorSection(S, A, genAtom(G, g)) in
+    Path(F(x), fst(a)(x)(u), v(g, x, u)) =
+        atomValueBeta(S, F, R, Y, e(star), chart, g, x, u, u)
+}

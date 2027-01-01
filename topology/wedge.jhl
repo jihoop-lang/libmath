@@ -1,0 +1,149 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/freegroup.jhl" { freeGroup, generatorA, generatorB }
+import "../algebra/group.jhl" { Group, groupSet }
+import "../algebra/hom.jhl" { GroupIso, composeIso }
+import "../algebra/word.jhl" { Word }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/pushout.jhl" { Pushout, bridge, inL, inR }
+import "../foundations/settrunc.jhl" { setTruncExt }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "circle.jhl" { Circle_, base, circleRec_, loop }
+import "eight.jhl" { EightLoops, FigureEight, crossing, eightRec, loopA, loopB }
+import "eightcover.jhl" { readLoop }
+import "eightgroup.jhl" { EightPi1, eightGroup, eightPi1Iso }
+import "fundamental.jhl" { Pi1, fundamentalGroup, loopClass, pi1Hom, pi1Map }
+
+// A wedge as the pushout of the two basepoint inclusions.
+pub def pin(t: One): Circle_ = base
+
+pub def Wedge(): Type = Pushout(Circle_, Circle_, One, pin, pin)
+
+pub def leftCircle(x: Circle_): Wedge = inL(Circle_, Circle_, One, pin, pin, x)
+
+pub def rightCircle(y: Circle_): Wedge = inR(Circle_, Circle_, One, pin, pin, y)
+
+pub def seam(t: One): Path(Wedge, leftCircle(base), rightCircle(base)) =
+    bridge(Circle_, Circle_, One, pin, pin, t)
+
+pub def wedgeBase(): Wedge = leftCircle(base)
+
+pub def wedgeA(): Path(Wedge, wedgeBase, wedgeBase) = path i => leftCircle(loop(i))
+
+// Slide the basepoint of the second circle down the seam. The whole
+// square is needed later for a homotopy on the right circle.
+pub def wedgeB(): Path(Wedge, wedgeBase, wedgeBase) =
+    path i => hcomp(
+        Wedge,
+        rightCircle(loop(i)),
+        rev(i),
+        path j => seam(star, rev(j)),
+        i,
+        path j => seam(star, rev(j))
+    )
+
+pub lemma slideRight(): PathP(
+    path t => Path(Wedge, seam(star, t), seam(star, t)),
+    wedgeB,
+    path i => rightCircle(loop(i))
+) =
+    path t => path i => hcomp(
+        Wedge,
+        rightCircle(loop(i)),
+        rev(i),
+        path j => seam(star, t | rev(j)),
+        i,
+        path j => seam(star, t | rev(j)),
+        t,
+        path j => rightCircle(loop(i))
+    )
+
+pub def collapseSeam(w: Wedge): FigureEight =
+    match w {
+        inL(x) => circleRec_(crossing, loopA, x),
+        inR(y) => circleRec_(crossing, loopB, y),
+        bridge(_, _) => crossing
+    }
+
+pub def expandSeam(t: FigureEight): Wedge = eightRec(wedgeBase, wedgeA, wedgeB, t)
+
+pub lemma collapseExpand(t: FigureEight): Path(FigureEight, collapseSeam(expandSeam(t)), t) =
+    match t {
+        crossing => refl,
+        loopA(_) => refl,
+        loopB(i) => path j => collapseSeam(slideRight(j, i))
+    }
+
+pub lemma expandCollapse(w: Wedge): Path(Wedge, expandSeam(collapseSeam(w)), w) =
+    match w {
+        inL(x) => match x {
+                base => refl,
+                loop(_) => refl
+            },
+        inR(y) => match y {
+                base => seam(star),
+                loop(i) => path j => slideRight(j, i)
+            },
+        bridge(t, i) => path j => hcomp(
+                Wedge,
+                seam(t, i & j),
+                rev(i),
+                path k => wedgeBase,
+                i,
+                path k => seam(onePath(t, rev(k)), j),
+                rev(j),
+                path k => wedgeBase,
+                j,
+                path k => seam(t, i)
+            )
+    }
+
+pub def wedgeEquiv(): BiEquiv(Wedge, FigureEight) =
+    equiv_(collapseSeam, expandSeam, expandCollapse, collapseExpand)
+
+// Both homotopies fix the chosen basepoint by computation. Apply
+// them pointwise to representatives, then extend to all classes.
+pub def WedgePi1(): Type = Pi1(Wedge, wedgeBase)
+
+pub def wedgeGroup(): Group(WedgePi1) = fundamentalGroup(Wedge, wedgeBase)
+
+pub opaque roundWedge(): Path(
+    WedgePi1 -> WedgePi1,
+    λ z => pi1Map(expandSeam, crossing, pi1Map(collapseSeam, wedgeBase, z)),
+    λ z => z
+) =
+    setTruncExt[Path(Wedge, wedgeBase, wedgeBase), WedgePi1](
+        groupSet(wedgeGroup),
+        λ z => pi1Map(expandSeam, crossing, pi1Map(collapseSeam, wedgeBase, z)),
+        λ z => z,
+        λ p => path i => loopClass(Wedge, wedgeBase, path j => expandCollapse(p(j), i))
+    )
+
+pub opaque roundEight(): Path(
+    EightPi1 -> EightPi1,
+    λ z => pi1Map(collapseSeam, wedgeBase, pi1Map(expandSeam, crossing, z)),
+    λ z => z
+) =
+    setTruncExt[EightLoops, EightPi1](
+        groupSet(eightGroup),
+        λ z => pi1Map(collapseSeam, wedgeBase, pi1Map(expandSeam, crossing, z)),
+        λ z => z,
+        λ p => path i => loopClass(FigureEight, crossing, path j => collapseExpand(p(j), i))
+    )
+
+pub def wedgeToEight(): GroupIso(WedgePi1, EightPi1, wedgeGroup, eightGroup) =
+    (
+        pi1Hom(collapseSeam, wedgeBase),
+        (
+            pi1Hom(expandSeam, crossing),
+            (λ z => path i => roundWedge(i, z), λ z => path i => roundEight(i, z))
+        )
+    )
+
+pub def wedgePi1Iso(): GroupIso(WedgePi1, Word, wedgeGroup, freeGroup) =
+    composeIso[WedgePi1, EightPi1, Word](wedgeGroup, eightGroup, freeGroup, wedgeToEight, eightPi1Iso)
+
+pub lemma wedgeGeneratorA(): Path(Word, fst(fst(wedgePi1Iso))(loopClass(Wedge, wedgeBase, wedgeA)), generatorA) =
+    refl
+
+pub lemma wedgeGeneratorB(): Path(Word, fst(fst(wedgePi1Iso))(loopClass(Wedge, wedgeBase, wedgeB)), generatorB) =
+    path i => readLoop(path j => collapseSeam(slideRight(i, j)))

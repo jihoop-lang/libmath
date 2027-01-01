@@ -1,0 +1,229 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { truncRec }
+import "sheaf.jhl" { Formula, Section, Sheaf, fiberSet, restrictSection, sectionExt }
+import "space.jhl" { Open, OpenCover, Points, Space, nearBoth, nearMap, unionOpen }
+
+pub def LocalSections(T: Space, H: Sheaf(T), I_: Type, V: I_ -> Open(T)): Type(1) =
+    Pi(i: I_, Section(T, H, V(i)))
+
+pub def CompatibleSections(T: Space, H: Sheaf(T), I_: Type, V: I_ -> Open(T), a: LocalSections(T, H, I_, V)): Type(1) =
+    Pi(i: I_, Pi(j: I_, Pi(x: Points(T), Pi(v: fst(V(i))(x), Pi(w: fst(V(j))(x), Path(fst(H)(x), fst(a(i))(x)(v), fst(a(j))(x)(w)))))))
+
+pub def MatchingValue(
+    T: Space,
+    H: Sheaf(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    a: LocalSections(T, H, I_, V),
+    x: Points(T)
+): Type =
+    Sigma(z: fst(H)(x), Pi(i: I_, Pi(u: fst(V(i))(x), Path(fst(H)(x), z, fst(a(i))(x)(u)))))
+
+// At a covered point a matching value is unique. This is what lets
+// us use a merely inhabited cover without any form of choice.
+pub opaque matchingProp(
+    T: Space,
+    H: Sheaf(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    a: LocalSections(T, H, I_, V),
+    x: Points(T),
+    t: fst(unionOpen(T, I_, V))(x)
+): IsProp(MatchingValue(T, H, I_, V, a, x)) =
+    let F = fst(H)(x) in
+    let s = fiberSet(T, H, x) in
+    let P = λ z: F => Pi(i: I_, Pi(u: fst(V(i))(x), Path(F, z, fst(a(i))(x)(u)))) in
+    let unique = λ z: F => λ p: P(z) => λ q: P(z) => path r => λ i: I_ => λ u: fst(V(i))(x) => s(z, fst(a(i))(x)(u), p(i, u), q(i, u), r) in
+    λ b => λ c => subtypePath[F](
+        P,
+        unique,
+        b,
+        c,
+        truncRec[Sigma(i: I_, fst(V(i))(x)), Path(F, fst(b), fst(c))](
+            λ w => concat(snd(b)(fst(w))(snd(w)), fst(c), sym(snd(c)(fst(w))(snd(w)))),
+            s(fst(b), fst(c)),
+            t
+        )
+    )
+
+pub def matchingValue(
+    T: Space,
+    H: Sheaf(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    a: LocalSections(T, H, I_, V),
+    h: CompatibleSections(T, H, I_, V, a),
+    x: Points(T),
+    t: fst(unionOpen(T, I_, V))(x)
+): MatchingValue(T, H, I_, V, a, x) =
+    truncRec[Sigma(i: I_, fst(V(i))(x)), MatchingValue(T, H, I_, V, a, x)](
+        λ w => (fst(a(fst(w)))(x)(snd(w)), λ j => λ v => h(fst(w), j, x, snd(w), v)),
+        matchingProp(T, H, I_, V, a, x, t),
+        t
+    )
+
+// Locally the chosen global value is the given section. Intersect its
+// neighborhood of definition with the corresponding member of the cover.
+pub def glueSections(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: LocalSections(T, H, I_, V),
+    h: CompatibleSections(T, H, I_, V, a)
+): Section(T, H, U) =
+    let m = λ x: Points(T) => λ u: fst(U)(x) => matchingValue(T, H, I_, V, a, h, x, snd(c)(x)(u)) in
+    let b = λ x: Points(T) => λ u: fst(U)(x) => fst(m(x, u)) in
+    (
+        b,
+        λ x => λ u => λ Q => λ s => λ k => truncRec[Sigma(i: I_, fst(V(i))(x)), Q](
+            λ w => let i = fst(w) in
+            let W = V(i) in
+            let inside = snd(snd(W))(x)(snd(w)) in
+            snd(a(i))(x)(snd(w))(Q)(s)(λ g => λ n => let P = Formula(T, H, W, fst(a(i)), g) in
+            k(
+                g,
+                nearMap(
+                    T,
+                    x,
+                    λ y => Prod(fst(W)(y), P(y)),
+                    Formula(T, H, U, b, g),
+                    λ y => λ t => (
+                        fst(snd(t)),
+                        λ v => concat(snd(snd(t))(fst(t)), b(y, v), sym(snd(m(y, v))(i)(fst(t))))
+                    ),
+                    nearBoth(T, x, fst(W), P, inside, n)
+                )
+            )),
+            s,
+            snd(c)(x)(u)
+        )
+    )
+
+pub def Glues(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: LocalSections(T, H, I_, V),
+    b: Section(T, H, U)
+): Type(1) =
+    Pi(i: I_, Path(Section(T, H, V(i)), restrictSection(T, H, U, V(i), fst(c)(i), b), a(i)))
+
+pub opaque glueRestricts(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: LocalSections(T, H, I_, V),
+    h: CompatibleSections(T, H, I_, V, a)
+): Glues(T, H, U, I_, V, c, a, glueSections(T, H, U, I_, V, c, a, h)) =
+    let b = glueSections(T, H, U, I_, V, c, a, h) in
+    λ i => sectionExt(
+        T,
+        H,
+        V(i),
+        restrictSection(T, H, U, V(i), fst(c)(i), b),
+        a(i),
+        λ x => λ v => snd(matchingValue(T, H, I_, V, a, h, x, snd(c)(x)(fst(c)(i)(x)(v))))(i)(v)
+    )
+
+pub opaque glueUnique(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: LocalSections(T, H, I_, V),
+    b: Section(T, H, U),
+    d: Section(T, H, U),
+    r: Glues(T, H, U, I_, V, c, a, b),
+    s: Glues(T, H, U, I_, V, c, a, d)
+): Path(Section(T, H, U), b, d) =
+    sectionExt(
+        T,
+        H,
+        U,
+        b,
+        d,
+        λ x => λ u => let F = fst(H)(x) in
+        let left = fst(b)(x)(u) in
+        let right = fst(d)(x)(u) in
+        let part = λ t: Section(T, H, U) => λ h: Glues(T, H, U, I_, V, c, a, t) => λ i: I_ => λ v: fst(V(i))(x) => concat(
+                path j => fst(t)(x)(fst(snd(U))(x)(u)(fst(c)(i)(x)(v))(j)),
+                fst(a(i))(x)(v),
+                path j => fst(h(i, j))(x)(v)
+            ) in
+        truncRec[Sigma(i: I_, fst(V(i))(x)), Path(F, left, right)](
+            λ w => concat(part(b, r, fst(w), snd(w)), right, sym(part(d, s, fst(w), snd(w)))),
+            fiberSet(T, H, x, left, right),
+            snd(c)(x)(u)
+        )
+    )
+
+// The sheaf condition as an equivalence, including agreement data.
+pub def MatchingFamily(T: Space, H: Sheaf(T), I_: Type, V: I_ -> Open(T)): Type(1) =
+    Sigma(a: LocalSections(T, H, I_, V), CompatibleSections(T, H, I_, V, a))
+
+pub def restrictCover(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    s: Section(T, H, U)
+): MatchingFamily(T, H, I_, V) =
+    (
+        λ i => restrictSection(T, H, U, V(i), fst(c)(i), s),
+        λ i => λ j => λ x => λ u => λ v => path k => fst(s)(x)(fst(snd(U))(x)(fst(c)(i)(x)(u))(fst(c)(j)(x)(v))(k))
+    )
+
+pub opaque compatibleProp(T: Space, H: Sheaf(T), I_: Type, V: I_ -> Open(T), a: LocalSections(T, H, I_, V)): IsProp(CompatibleSections(T, H, I_, V, a)) =
+    λ h => λ k => path r => λ i => λ j => λ x => λ u => λ v => fiberSet(T, H, x, fst(a(i))(x)(u), fst(a(j))(x)(v), h(i, j, x, u, v), k(i, j, x, u, v), r)
+
+pub lemma sheafEquiv(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V)
+): BiEquiv(Section(T, H, U), MatchingFamily(T, H, I_, V)) =
+    let f = restrictCover(T, H, U, I_, V, c) in
+    let g = λ a: MatchingFamily(T, H, I_, V) => glueSections(T, H, U, I_, V, c, fst(a), snd(a)) in
+    let r = λ a: MatchingFamily(T, H, I_, V) => glueRestricts(T, H, U, I_, V, c, fst(a), snd(a)) in
+    (
+        f,
+        (
+            (
+                g,
+                λ s => glueUnique(T, H, U, I_, V, c, fst(f(s)), g(f(s)), s, r(f(s)), λ i => refl)
+            ),
+            (
+                g,
+                λ a => let p: Path(LocalSections(T, H, I_, V), fst(f(g(a))), fst(a)) = path k => λ i => r(a, i, k) in
+                path k => (
+                    p(k),
+                    propLine(
+                        path j => CompatibleSections(T, H, I_, V, p(j)),
+                        snd(f(g(a))),
+                        snd(a),
+                        compatibleProp(T, H, I_, V, fst(a)),
+                        k
+                    )
+                )
+            )
+        )
+    )

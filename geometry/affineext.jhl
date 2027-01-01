@@ -1,0 +1,129 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/localring.jhl" { IsLocalMap, IsUnit, mapUnit, unitProp }
+import "../algebra/loclift.jhl" { localizationExt }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, ringSet }
+import "../foundations/cubical.jhl" { concat, concatTypes, sym }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { subtypePath }
+import "affine.jhl" { affineSpace }
+import "morphism.jhl" { LRMorphism, morphismExt, stalkMap }
+import "ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt }
+import "space.jhl" { Points }
+import "spectrum.jhl" { Spec, pointDen, specExt }
+import "stalk.jhl" { Stalk, stalkRing, unitLocus }
+
+// The value of a map out of the stalk on the image of the original
+// ring determines all its values. The proof works over a moving prime.
+pub def StalkExtension[A: Type, B: Type](C: CommRing(A), D: CommRing(B), p: Spec(C), f: A -> B): Type =
+    Sigma(h: RingHom(Stalk(C, p), B, stalkRing(C, p), D), Pi(a: A, Path(B, fst(h)(localize(C, pointDen(C, p), a)), f(a))))
+
+pub opaque stalkExtensionProp[A: Type, B: Type](C: CommRing(A), D: CommRing(B), p: Spec(C), f: A -> B): IsProp(StalkExtension[A, B](C, D, p, f)) =
+    let S = pointDen(C, p) in
+    let H = RingHom(Stalk(C, p), B, stalkRing(C, p), D) in
+    let P = λ h: H => Pi(a: A, Path(B, fst(h)(localize(C, S, a)), f(a))) in
+    λ u => λ v => subtypePath[H](
+        P,
+        λ h => λ a => λ b => path i => λ x => ringSet(D, fst(h)(localize(C, S, x)), f(x), a(x), b(x), i),
+        u,
+        v,
+        localizationExt[A, B](
+            C,
+            S,
+            D,
+            fst(u),
+            fst(v),
+            λ x => concat(snd(u)(x), fst(fst(v))(localize(C, S, x)), sym(snd(v)(x)))
+        )
+    )
+
+// A local map to B detects membership in D(a) by invertibility in B.
+pub opaque unitDetects[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    p: Spec(C),
+    h: RingHom(Stalk(C, p), B, stalkRing(C, p), D),
+    l: IsLocalMap[Stalk(C, p), B](stalkRing(C, p), D, h),
+    a: A
+): Path(Type, IsUnit(D, fst(h)(localize(C, pointDen(C, p), a))), fst(p)(a)) =
+    let x = localize(C, pointDen(C, p), a) in
+    let R = stalkRing(C, p) in
+    let e = propExt(
+            (IsUnit(D, fst(h)(x)), unitProp(D, fst(h)(x))),
+            (IsUnit(R, x), unitProp(R, x)),
+            l(x),
+            mapUnit[Stalk(C, p), B](R, D, h, x)
+        ) in
+    concatTypes(path i => fst(e(i)), fst(p)(a), unitLocus(C, p, a))
+
+// Carry the unique extension across a moving point without unfolding
+// the transport of the entire localized ring in later comparisons.
+pub opaque extensionLine[X: Type, Y: Type](p: Path(Type, X, Y), x: X, y: Y, h: IsProp(Y)): PathP(p, x, y) =
+    propLine(p, x, y, h)
+
+pub opaque stalkLine[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    p: Spec(C),
+    q: Spec(C),
+    r: Path(Spec(C), p, q),
+    h: RingHom(Stalk(C, p), B, stalkRing(C, p), D),
+    k: RingHom(Stalk(C, q), B, stalkRing(C, q), D),
+    e: Pi(a: A, Path(B, fst(h)(localize(C, pointDen(C, p), a)), fst(k)(localize(C, pointDen(C, q), a))))
+): PathP(path i => RingHom(Stalk(C, r(i)), B, stalkRing(C, r(i)), D), h, k) =
+    let f = λ a: A => fst(k)(localize(C, pointDen(C, q), a)) in
+    path i => fst(extensionLine(
+            path j => StalkExtension[A, B](C, D, r(j), f),
+            (h, e),
+            (k, λ a => refl),
+            stalkExtensionProp[A, B](C, D, q, f),
+            i
+        ))
+
+// Points agree because their filters agree. The stalk maps then agree
+// by the preceding uniqueness theorem for maps out of a localization.
+pub opaque affineExt[A: Type](
+    C: CommRing(A),
+    X: LocallyRingedSpace,
+    m: LRMorphism(X, affineSpace(C)),
+    n: LRMorphism(X, affineSpace(C)),
+    e: Pi(x: Points(fst(X)), Pi(a: A, Path(
+        stalkAt(X, x),
+        fst(fst(snd(snd(m)))(x))(localize(C, pointDen(C, fst(m)(x)), a)),
+        fst(fst(snd(snd(n)))(x))(localize(C, pointDen(C, fst(n)(x)), a))
+    )))
+): Path(LRMorphism(X, affineSpace(C)), m, n) =
+    let Y = affineSpace(C) in
+    let f = fst(m) in
+    let g = fst(n) in
+    let h = stalkMap(X, Y, m) in
+    let k = stalkMap(X, Y, n) in
+    let p = λ x: Points(fst(X)) => let B = stalkAt(X, x) in
+        let D = ringAt(X, x) in
+        let l = unitDetects[A, B](C, D, f(x), h(x), fst(snd(snd(snd(m))))(x)) in
+        let r = unitDetects[A, B](C, D, g(x), k(x), fst(snd(snd(snd(n))))(x)) in
+        let line = λ a: A => path i => hcomp(
+                Type,
+                IsUnit(D, e(x, a, i)),
+                rev(i),
+                path j => l(a, j),
+                i,
+                path j => r(a, j)
+            ) in
+        specExt(
+            C,
+            f(x),
+            g(x),
+            λ a => λ u => transport(line(a), u),
+            λ a => λ v => transport(path i => line(a, rev(i)), v)
+        ) in
+    morphismExt(
+        X,
+        Y,
+        m,
+        n,
+        path i => λ x => p(x, i),
+        path i => λ x => stalkLine[A, stalkAt(X, x)](C, ringAt(X, x), f(x), g(x), p(x), h(x), k(x), e(x), i)
+    )

@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, oneTimes, ringOne, times }
+import "../algebra/ringhom.jhl" { mapOne }
+import "../cohomology/complex.jhl" { cocycleExt, cohomologyClass, cohomologyExt, cohomologyGroup }
+import "../cohomology/maps.jhl" { mapCocycle }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing }
+import "action.jhl" { TwistH, twistAction, twistReadSection }
+import "classes.jhl" { twistSectionClass }
+import "complex.jhl" { TwistTerms, twistComplex }
+import "multiply.jhl" { twistSectionMap }
+import "products.jhl" { twistUnitSection }
+
+pub def twistUnitClass[R: Type](K: CommRing(R)): TwistH(K, ringOne(fst(laurentRing(K))), zero) =
+    twistSectionClass(K, ringOne(fst(laurentRing(K))), twistUnitSection(K))
+
+private opaque unitComponent[R: Type](K: CommRing(R), b: Laurent(K), q: Nat): let S = fst(laurentRing(K)) in
+let a = ringOne(S) in
+let u = twistReadSection(K, a, twistUnitClass(K)) in
+let f = twistSectionMap(K, a, b, b, oneTimes(S, b), u) in
+Pi(z: TwistTerms(K, q), Path(TwistTerms(K, q), fst(fst(f)(q))(z), z)) =
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let l = oneTimes(fst(C)) in
+    match q {
+        zero => λ z => path i => (l(fst(z), i), l(snd(z), i)),
+        suc(n) => match n {
+                zero => λ z => let e = mapOne[Univariate(K), Laurent(K)](C, D, laurentLeft(K)) in
+                    concat(path i => times(fst(D), e(i), z), z, oneTimes(fst(D), z)),
+                suc(_) => λ z => refl
+            }
+    }
+
+// The constant section (1,1) of O(0) acts as the identity.
+pub opaque twistActionUnit[R: Type](K: CommRing(R), b: Laurent(K), q: Nat, y: TwistH(K, b, q)): let S = fst(laurentRing(K)) in
+Path(
+    TwistH(K, b, q),
+    twistAction(K, ringOne(S), b, b, oneTimes(S, b), q, twistUnitClass(K), y),
+    y
+) =
+    let X = TwistTerms(K) in
+    let C = twistComplex(K, b) in
+    let T = TwistH(K, b, q) in
+    let S = fst(laurentRing(K)) in
+    let a = ringOne(S) in
+    let p = oneTimes(S, b) in
+    let u = twistReadSection(K, a, twistUnitClass(K)) in
+    let h = twistSectionMap(K, a, b, b, p, u) in
+    let f = twistAction(K, a, b, b, p, q, twistUnitClass(K)) in
+    let eq = cohomologyExt[X, T](
+            C,
+            q,
+            groupSet[T](cohomologyGroup[X](C, q)),
+            f,
+            λ z => z,
+            λ z => let v = mapCocycle[X, X](C, C, h, q, z) in
+            path i => cohomologyClass[X](C, q, cocycleExt[X](C, q, v, z, unitComponent(K, b, q, fst(z)), i))
+        ) in
+    path i => eq(i, y)

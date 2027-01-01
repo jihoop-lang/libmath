@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int }
+import "../data/intset.jhl" { intSet }
+import "../foundations/cubical.jhl" { concat, idEquiv }
+import "../foundations/equivalence.jhl" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reflection.jhl" { classPath, connectedFactor }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/settrunc.jhl" { SetTrunc }
+import "../foundations/truncation.jhl" { Trunc }
+import "basechange.jhl" { pointedLoops, pointedLoopsBeta }
+import "circle.jhl" { Circle_, base, circleRec_, loop }
+import "circleuniversal.jhl" { freeLoops }
+import "connected.jhl" { circleConnected }
+import "hopf.jhl" { rotations }
+import "winding.jhl" { Loops, circleLoops, encodeDecode, turns, winding }
+
+// Extend the loop of rotations to the whole circle. This gives a
+// preferred way to compare the loops at any point with those at base.
+pub def rotateBy(): Circle_ -> BiEquiv(Circle_, Circle_) =
+    circleRec_(idEquiv(Circle_), rotations)
+
+pub lemma rotateBase(x: Circle_): Path(Circle_, fst(rotateBy(x))(base), x) =
+    match x {
+        base => refl,
+        loop(_) => refl
+    }
+
+pub def rotateLoops(x: Circle_): BiEquiv(Loops, Path(Circle_, x, x)) =
+    pointedLoops(rotateBy(x), base, x, rotateBase(x))
+
+pub lemma rotateLoopsBeta(p: Loops): Path(Loops, fst(rotateLoops(base))(p), p) =
+    pointedLoopsBeta(idEquiv(Circle_), base, p)
+
+pub def windingAt(x: Circle_): BiEquiv(Path(Circle_, x, x), Int) =
+    let L = Path(Circle_, x, x) in
+    composeEquiv[L, Loops, Int](reverseEquiv[Loops, L](rotateLoops(x)), circleLoops)
+
+pub opaque windingAtBase(p: Loops): Path(Int, fst(windingAt(base))(p), winding(p)) =
+    let e = rotateLoops(base) in
+    let g = fst(snd(snd(e))) in
+    concat(
+        path i => winding(g(rotateLoopsBeta(p, rev(i)))),
+        winding(p),
+        path i => winding(inverseLeft(fst(e), snd(e), p, i))
+    )
+
+// A self-map is its base value and an integer. The base value varies
+// over the circle, so it still records the loops of the mapping space.
+pub def circleMaps(): BiEquiv(Circle_ -> Circle_, Prod(Circle_, Int)) =
+    let P = λ x: Circle_ => Path(Circle_, x, x) in
+    let U = Sigma(x: Circle_, P(x)) in
+    composeEquiv[Circle_ -> Circle_, U, Prod(Circle_, Int)](
+        reverseEquiv[U, Circle_ -> Circle_](freeLoops(Circle_)),
+        fiberwiseSigma[Circle_](P, λ x => Int, windingAt)
+    )
+
+pub def circleMapDegree(f: Circle_ -> Circle_): Int = snd(fst(circleMaps)(f))
+
+pub def circleDegreeMap(n: Int): Circle_ -> Circle_ = circleRec_(base, turns(n))
+
+pub lemma circleDegreeMapBeta(n: Int): Path(Int, circleMapDegree(circleDegreeMap(n)), n) =
+    concat(windingAtBase(turns(n)), n, encodeDecode(n))
+
+// Only the position of the image of base needs a mere path.
+pub def circleMapClasses(): BiEquiv(SetTrunc(Circle_ -> Circle_), Int) =
+    connectedFactor[Circle_ -> Circle_, Circle_, Int](circleMaps, base, circleConnected, intSet)
+
+pub def sameCircleDegree(f: Circle_ -> Circle_, g: Circle_ -> Circle_): BiEquiv(
+    Path(Int, circleMapDegree(f), circleMapDegree(g)),
+    Trunc(Path(Circle_ -> Circle_, f, g))
+) =
+    classPath[Circle_ -> Circle_, Int](circleMapClasses, f, g)
+
+pub opaque circleMapNormal(f: Circle_ -> Circle_): Trunc(Path(Circle_ -> Circle_, circleDegreeMap(circleMapDegree(f)), f)) =
+    let n = circleMapDegree(f) in
+    fst(sameCircleDegree(circleDegreeMap(n), f))(circleDegreeMapBeta(n))

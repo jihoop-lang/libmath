@@ -1,0 +1,260 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { Denominators, Multiplicative }
+import "../algebra/localring.jhl" { IsLocal, IsUnit, mulUnitPair, oneUnit, unitFactor, unitProp }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, ringZero, times, zeroTimes }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom, mapAdd, mapMul, mapOne, mapZero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym, ua_ }
+import "../foundations/disjunction.jhl" { Or, orProp }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/product.jhl" { Prod }
+pub import "../foundations/product.jhl" { pairProp }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { isPropProp, propSet, sigmaPathExt }
+import "../foundations/univalence.jhl" { typePathExt }
+
+// A point records the *positive* predicate "f is a denominator here".
+// Classically this is the complement of a prime ideal. The last law
+// gives the constructive disjunction needed for a local ring.
+pub def PrimeFilter[A: Type](C: CommRing(A), S: A -> Type): Type =
+    Sigma(M: Multiplicative(C, S), Sigma(proper: S(ringZero(fst(C))) -> Empty, Sigma(factors: Pi(x: A, Pi(y: A, S(times(fst(C), x, y)) -> Prod(S(x), S(y)))), Pi(x: A, Pi(y: A, S(plus(fst(C), x, y)) -> Or(S(x), S(y)))))))
+
+pub def Spec[A: Type](C: CommRing(A)): Type(1) = Sigma(S: A -> Type, PrimeFilter(C, S))
+
+pub def pointDen[A: Type](C: CommRing(A), p: Spec(C)): Denominators(C) =
+    (fst(p), fst(snd(p)))
+
+pub def basicOpen[A: Type](C: CommRing(A), f: A, p: Spec(C)): Type = fst(p)(f)
+
+pub lemma basicProp[A: Type](C: CommRing(A), f: A, p: Spec(C)): IsProp(basicOpen(C, f, p)) =
+    fst(fst(snd(p)))(f)
+
+pub lemma basicOne[A: Type](C: CommRing(A), p: Spec(C)): basicOpen(C, ringOne(fst(C)), p) =
+    fst(snd(fst(snd(p))))
+
+pub lemma basicZero[A: Type](C: CommRing(A), p: Spec(C)): basicOpen(C, ringZero(fst(C)), p) -> Empty =
+    fst(snd(snd(p)))
+
+pub lemma basicProduct[A: Type](C: CommRing(A), p: Spec(C), f: A, g: A): fst(p)(f) -> fst(p)(g) -> fst(p)(times(fst(C), f, g)) =
+    snd(snd(fst(snd(p))))(f)(g)
+
+pub lemma basicFactors[A: Type](C: CommRing(A), p: Spec(C), f: A, g: A): fst(p)(times(fst(C), f, g)) -> Prod(fst(p)(f), fst(p)(g)) =
+    fst(snd(snd(snd(p))))(f)(g)
+
+pub lemma basicSum[A: Type](C: CommRing(A), p: Spec(C), f: A, g: A): fst(p)(plus(fst(C), f, g)) -> Or(fst(p)(f), fst(p)(g)) =
+    snd(snd(snd(snd(p))))(f)(g)
+
+// Univalence turns the two implications into D(fg) = D(f) intersection D(g).
+pub lemma basicOpenMul[A: Type](C: CommRing(A), f: A, g: A): Path(
+    Spec(C) -> Type,
+    basicOpen(C, times(fst(C), f, g)),
+    λ p => Prod(basicOpen(C, f, p), basicOpen(C, g, p))
+) =
+    path i => λ p => let S = fst(p) in
+    let fg = times(fst(C), f, g) in
+    let l = basicFactors(C, p, f, g) in
+    let r = λ w: Prod(S(f), S(g)) => basicProduct(C, p, f, g, fst(w), snd(w)) in
+    let both = pairProp[S(f), S(g)](basicProp(C, f, p), basicProp(C, g, p)) in
+    ua_[S(fg), Prod(S(f), S(g))](
+        equiv_[S(fg), Prod(S(f), S(g))](l, r, λ w => basicProp(C, fg, p, r(l(w)), w), λ w => both(l(r(w)), w)),
+        i
+    )
+
+pub opaque filterProp[A: Type](C: CommRing(A), S: A -> Type): IsProp(PrimeFilter(C, S)) =
+    let R = fst(C) in
+    λ u => λ v => let h = fst(fst(u)) in
+    let a = fst(snd(snd(u))) in
+    let b = fst(snd(snd(v))) in
+    path i => (
+        (
+            λ x => isPropProp(S(x), h(x), fst(fst(v))(x), i),
+            (
+                h(ringOne(R), fst(snd(fst(u))), fst(snd(fst(v))), i),
+                λ x => λ y => λ r => λ t => h(
+                    times(R, x, y),
+                    snd(snd(fst(u)))(x)(y)(r)(t),
+                    snd(snd(fst(v)))(x)(y)(r)(t),
+                    i
+                )
+            )
+        ),
+        (
+            negationProp(S(ringZero(R)), fst(snd(u)), fst(snd(v)), i),
+            (
+                λ x => λ y => λ t => pairProp[S(x), S(y)](h(x), h(y), a(x, y, t), b(x, y, t), i),
+                λ x => λ y => λ t => orProp(S(x), S(y), snd(snd(snd(u)))(x)(y)(t), snd(snd(snd(v)))(x)(y)(t), i)
+            )
+        )
+    )
+
+pub opaque specExt[A: Type](
+    C: CommRing(A),
+    p: Spec(C),
+    q: Spec(C),
+    f: Pi(x: A, fst(p)(x) -> fst(q)(x)),
+    g: Pi(x: A, fst(q)(x) -> fst(p)(x))
+): Path(Spec(C), p, q) =
+    let line: Path(A -> Type, fst(p), fst(q)) = path i => λ x => fst(propExt(
+                (fst(p)(x), basicProp(C, x, p)),
+                (fst(q)(x), basicProp(C, x, q)),
+                f(x),
+                g(x),
+                i
+            )) in
+    path i => (
+        line(i),
+        propLine(path j => PrimeFilter(C, line(j)), snd(p), snd(q), filterProp(C, fst(q)), i)
+    )
+
+pub opaque specSet[A: Type](C: CommRing(A), p: Spec(C), q: Spec(C), u: Path(Spec(C), p, q), v: Path(Spec(C), p, q)): Path(Path(Spec(C), p, q), u, v) =
+    sigmaPathExt.{1, 0}[A -> Type](
+        PrimeFilter(C),
+        λ S => propSet[PrimeFilter(C, S)](filterProp(C, S)),
+        p,
+        q,
+        u,
+        v,
+        path i => path j => λ x => typePathExt(
+            path k => fst(u(k))(x),
+            path k => fst(v(k))(x),
+            λ a => basicProp(
+                C,
+                x,
+                q,
+                transport(path k => fst(u(k))(x), a),
+                transport(path k => fst(v(k))(x), a)
+            ),
+            i,
+            j
+        )
+    )
+
+pub opaque preMultiplicative[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), p: Spec(D)): Multiplicative(C, λ x => fst(p)(fst(h)(x))) =
+    let f = fst(h) in
+    let S = fst(p) in
+    (
+        λ x => basicProp(D, f(x), p),
+        (
+            transport(path i => S(mapOne[A, B](C, D, h, rev(i))), basicOne(D, p)),
+            λ x => λ y => λ r => λ t => transport(
+                path i => S(mapMul[A, B](C, D, h, x, y, rev(i))),
+                basicProduct(D, p, f(x), f(y), r, t)
+            )
+        )
+    )
+
+pub opaque preProper[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: Spec(D),
+    t: fst(p)(fst(h)(ringZero(fst(C))))
+): Empty =
+    basicZero(D, p, transport(path i => fst(p)(mapZero[A, B](C, D, h, i)), t))
+
+pub opaque preFactors[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: Spec(D),
+    x: A,
+    y: A,
+    t: fst(p)(fst(h)(times(fst(C), x, y)))
+): Prod(fst(p)(fst(h)(x)), fst(p)(fst(h)(y))) =
+    basicFactors(
+        D,
+        p,
+        fst(h)(x),
+        fst(h)(y),
+        transport(path i => fst(p)(mapMul[A, B](C, D, h, x, y, i)), t)
+    )
+
+// Contravariance on points. The preimage of a basic open is basic
+// by computation, even at an unknown ring homomorphism.
+pub def specMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), p: Spec(D)): Spec(C) =
+    let f = fst(h) in
+    (
+        λ x => fst(p)(f(x)),
+        (
+            preMultiplicative[A, B](C, D, h, p),
+            (
+                preProper[A, B](C, D, h, p),
+                (
+                    preFactors[A, B](C, D, h, p),
+                    λ x => λ y => λ t => basicSum(
+                        D,
+                        p,
+                        f(x),
+                        f(y),
+                        transport(path i => fst(p)(mapAdd[A, B](C, D, h, x, y, i)), t)
+                    )
+                )
+            )
+        )
+    )
+
+pub lemma basicPreimage[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), f: A): Path(
+    Spec(D) -> Type,
+    λ p => basicOpen(C, f, specMap[A, B](C, D, h, p)),
+    basicOpen(D, fst(h)(f))
+) =
+    refl
+
+pub lemma specMapId[A: Type](C: CommRing(A), p: Spec(C)): Path(Spec(C), specMap[A, A](C, C, idRingHom(C), p), p) =
+    specExt(C, specMap[A, A](C, C, idRingHom(C), p), p, λ x => λ t => t, λ x => λ t => t)
+
+pub lemma specMapCompose[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, K),
+    p: Spec(K)
+): Path(
+    Spec(C),
+    specMap[A, E](C, K, composeRingHom[A, B, E](C, D, K, h, k), p),
+    specMap[A, B](C, D, h, specMap[B, E](D, K, k, p))
+) =
+    specExt(
+        C,
+        specMap[A, E](C, K, composeRingHom[A, B, E](C, D, K, h, k), p),
+        specMap[A, B](C, D, h, specMap[B, E](D, K, k, p)),
+        λ x => λ t => t,
+        λ x => λ t => t
+    )
+
+// Every unit belongs to every filter, since its product with its
+// inverse is one.
+pub opaque unitBasic[A: Type](C: CommRing(A), p: Spec(C), f: A, u: IsUnit(C, f)): fst(p)(f) =
+    fst(basicFactors(C, p, f, fst(u), transport(path i => fst(p)(snd(u)(rev(i))), basicOne(C, p))))
+
+// In a local ring the units define a point. Keep 1's inverse
+// transparent so evaluating a/1 computes as multiplication by 1.
+pub def closedPoint[A: Type](C: CommRing(A), l: IsLocal(C)): Spec(C) =
+    let R = fst(C) in
+    let U = IsUnit(C) in
+    let M: Multiplicative(C, U) = (unitProp(C), (oneUnit(C), mulUnitPair(C))) in
+    let proper = λ t: U(ringZero(R)) => fst(l)(concat(sym(snd(t)), ringZero(R), zeroTimes(R, fst(t)))) in
+    (
+        U,
+        (
+            M,
+            (
+                proper,
+                (
+                    λ x => λ y => λ t => (
+                        unitFactor(C, x, y, t),
+                        unitFactor(C, y, x, transport(path i => U(snd(C)(x)(y)(i)), t))
+                    ),
+                    snd(l)
+                )
+            )
+        )
+    )
+
+// Only membership needs to compute in the geometric construction.
+pub opaque localFilter[A: Type, B: Type](C: CommRing(A), D: CommRing(B), l: IsLocal(D), h: RingHom(A, B, C, D)): PrimeFilter(C, λ a => IsUnit(D, fst(h)(a))) =
+    snd(specMap[A, B](C, D, h, closedPoint(D, l)))
+
+pub def localPoint[A: Type, B: Type](C: CommRing(A), D: CommRing(B), l: IsLocal(D), h: RingHom(A, B, C, D)): Spec(C) =
+    (λ a => IsUnit(D, fst(h)(a)), localFilter[A, B](C, D, l, h))

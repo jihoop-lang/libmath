@@ -1,0 +1,129 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualeval.jhl" { SquareZero, atDual, dualExt, evalDualLaws, evalScalar, evalVariable, squareZeroMap }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar, dualVariable, timesVariable }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, RingLaws, composeRingHom, idRingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+
+// A[t1,...,tn]/(ti²). The outer pair separates terms that contain
+// the first variable from those that do not.
+pub def Bar(A: Type, n: Nat): Type =
+    match n {
+        zero => A,
+        suc(_) with (B) => Dual(B)
+    }
+
+pub def barRing[A: Type](C: CommRing(A), n: Nat): CommRing(Bar(A, n)) =
+    match n {
+        zero => C,
+        suc(k) with (D) => dualExtension[Bar(A, k)](D)
+    }
+
+// Keep the maps computational. Prove their laws separately, so
+// substituting into a map never has to copy its proof at each variable.
+pub def constantBar[A: Type](C: CommRing(A), n: Nat): A -> Bar(A, n) =
+    match n {
+        zero => λ a => a,
+        suc(k) with (f) => λ a => (f(a), ringZero(fst(barRing(C, k))))
+    }
+
+pub opaque constantBarLaws[A: Type](C: CommRing(A), n: Nat): RingLaws[A, Bar(A, n)](C, barRing(C, n), constantBar(C, n)) =
+    match n {
+        zero => snd(idRingHom(C)),
+        suc(k) with (l) => snd(composeRingHom[A, Bar(A, k), Bar(A, suc(k))](
+                    C,
+                    barRing(C, k),
+                    barRing(C, suc(k)),
+                    (constantBar(C, k), l),
+                    dualScalar(barRing(C, k))
+                ))
+    }
+
+pub def barScalar[A: Type](C: CommRing(A), n: Nat): RingHom(A, Bar(A, n), C, barRing(C, n)) =
+    (constantBar(C, n), constantBarLaws(C, n))
+
+pub def Root[A: Type](C: CommRing(A)): Type = Sigma(t: A, SquareZero(C, t))
+
+pub def rootMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), z: Root(C)): Root(D) =
+    (fst(h)(fst(z)), squareZeroMap[A, B](C, D, h, fst(z), snd(z)))
+
+pub def variableBar[A: Type](C: CommRing(A), n: Nat): Slot(n) -> Bar(A, n) =
+    match n {
+        zero => λ i => match i {},
+        suc(k) with (v) => λ i => match i {
+                firstSlot => dualVariable(barRing(C, k)),
+                laterSlot(j) => (v(j), ringZero(fst(barRing(C, k))))
+            }
+    }
+
+pub opaque variableSquare[A: Type](C: CommRing(A), n: Nat): Pi(i: Slot(n), SquareZero(barRing(C, n), variableBar(C, n, i))) =
+    match n {
+        zero => λ i => match i {},
+        suc(k) with (ih) => λ i => let D = barRing(C, k) in
+            match i {
+                firstSlot => timesVariable(D, dualVariable(D)),
+                laterSlot(j) => squareZeroMap[Bar(A, k), Bar(A, suc(k))](D, dualExtension(D), dualScalar(D), variableBar(C, k, j), ih(j))
+            }
+    }
+
+pub def barVariable[A: Type](C: CommRing(A), n: Nat, i: Slot(n)): Root(barRing(C, n)) =
+    (variableBar(C, n, i), variableSquare(C, n, i))
+
+pub def evalBar[A: Type, B: Type](D: CommRing(B), h: A -> B, n: Nat): (Slot(n) -> B) -> Bar(A, n) -> B =
+    match n {
+        zero => λ v => h,
+        suc(k) with (prev) => λ v => λ x => let f = prev(λ j => v(laterSlot(Slot(k), j))) in
+            atDual(fst(D), v(firstSlot(Slot(k))), f(fst(x)), f(snd(x)))
+    }
+
+pub opaque barEvalLaws[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), n: Nat): Pi(v: Slot(n) -> Root(D), RingLaws[Bar(A, n), B](barRing(C, n), D, evalBar[A, B](D, fst(h), n, λ j => fst(v(j))))) =
+    match n {
+        zero => λ v => snd(h),
+        suc(k) with (prev) => λ v => let z = v(firstSlot(Slot(k))) in
+            let w = λ j: Slot(k) => v(laterSlot(Slot(k), j)) in
+            let f = evalBar[A, B](D, fst(h), k, λ j => fst(w(j))) in
+            evalDualLaws[Bar(A, k), B](barRing(C, k), D, (f, prev(w)), fst(z), snd(z))
+    }
+
+pub def barEval[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), n: Nat, v: Slot(n) -> Root(D)): RingHom(Bar(A, n), B, barRing(C, n), D) =
+    (evalBar[A, B](D, fst(h), n, λ j => fst(v(j))), barEvalLaws[A, B](C, D, h, n, v))
+
+pub opaque barEvalScalar[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), n: Nat): Pi(v: Slot(n) -> Root(D), Pi(a: A, Path(B, fst(barEval[A, B](C, D, h, n, v))(fst(barScalar(C, n))(a)), fst(h)(a)))) =
+    match n {
+        zero => λ v => λ a => refl,
+        suc(k) with (ih) => λ v => λ a => let tail_ = λ j: Slot(k) => v(laterSlot(Slot(k), j)) in
+            let g = barEval[A, B](C, D, h, k, tail_) in
+            let z = fst(v(firstSlot(Slot(k)))) in
+            concat(
+                evalScalar[Bar(A, k), B](barRing(C, k), D, g, z, fst(barScalar(C, k))(a)),
+                fst(h)(a),
+                ih(tail_, a)
+            )
+    }
+
+pub opaque barEvalVariable[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), n: Nat): Pi(v: Slot(n) -> Root(D), Pi(i: Slot(n), Path(B, fst(barEval[A, B](C, D, h, n, v))(fst(barVariable(C, n, i))), fst(v(i))))) =
+    match n {
+        zero => λ v => λ i => match i {},
+        suc(k) with (ih) => λ v => λ i => let tail_ = λ j: Slot(k) => v(laterSlot(Slot(k), j)) in
+            let g = barEval[A, B](C, D, h, k, tail_) in
+            let z = fst(v(firstSlot(Slot(k)))) in
+            match i {
+                firstSlot => evalVariable[Bar(A, k), B](barRing(C, k), D, g, z),
+                laterSlot(j) => concat(
+                        evalScalar[Bar(A, k), B](barRing(C, k), D, g, z, fst(barVariable(C, k, j))),
+                        fst(tail_(j)),
+                        ih(tail_, j)
+                    )
+            }
+    }
+
+pub opaque barExt[A: Type, B: Type](C: CommRing(A), D: CommRing(B), n: Nat): Pi(h: RingHom(Bar(A, n), B, barRing(C, n), D), Pi(g: RingHom(Bar(A, n), B, barRing(C, n), D), (Pi(a: A, Path(B, fst(h)(fst(barScalar(C, n))(a)), fst(g)(fst(barScalar(C, n))(a))))) -> (Pi(i: Slot(n), Path(B, fst(h)(fst(barVariable(C, n, i))), fst(g)(fst(barVariable(C, n, i)))))) -> Pi(x: Bar(A, n), Path(B, fst(h)(x), fst(g)(x))))) =
+    match n {
+        zero => λ h => λ g => λ p => λ q => p,
+        suc(k) with (ih) => λ h => λ g => λ p => λ q => let S = barRing(C, k) in
+            let restrict = composeRingHom[Bar(A, k), Bar(A, suc(k)), B](S, dualExtension(S), D, dualScalar(S)) in
+            let l = ih(restrict(h), restrict(g), p, λ j => q(laterSlot(Slot(k), j))) in
+            dualExt[Bar(A, k), B](S, D, h, g, l, q(firstSlot(Slot(k))))
+    }

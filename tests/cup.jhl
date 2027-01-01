@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { invMul, inverse, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/ring.jhl" { Ring, additive, distribLeft, rightScale, ringZero, times, timesZero, zeroTimes }
+import "../algebra/subgroup.jhl" { difference }
+import "../cohomology/boundary.jhl" { asCoboundary, exactClassZero }
+import "../cohomology/complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cochainD,
+    cochainGroup,
+    cochainWindow,
+    cohomologyClass,
+    cohomologyGroup,
+    zeroHom
+}
+import "../cohomology/cup.jhl" { CupAction, CupAdd, CupRule, cupCocycle, cupDRight, cupDRightSign, cupProduct }
+import "../cohomology/sign.jhl" { signHom }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../derived/homology.jhl" { zeroDifferentials }
+import "../foundations/cubical.jhl" { concat }
+
+// One copy of an arbitrary ring in each degree, d = 0. Coefficients
+// multiply in their given order, even when R is noncommutative.
+private def T(A: Type, n: Nat): Type = A
+
+private def D[A: Type](R: Ring(A)): Cochain(T(A)) =
+    (
+        λ n => fst(R),
+        (λ n => zeroHom[A, A](additive(R), additive(R)), λ n => λ x => refl)
+    )
+
+private def act[A: Type](R: Ring(A)): CupAction[T(A)](D(R)) =
+    λ q => λ y => λ p => rightScale(R, y)
+
+private def add[A: Type](R: Ring(A)): CupAdd[T(A)](D(R), act(R)) =
+    λ p => λ q => distribLeft(R)
+
+private opaque rule[A: Type](R: Ring(A)): CupRule[T(A)](D(R), act(R)) =
+    λ q => λ y => λ p => λ x => let G = additive(R) in
+    let z = ringZero(R) in
+    let s = signHom[A](fst(R), p) in
+    let u = concat(path i => fst(s)(timesZero(R, x, i)), z, homUnit[A, A](G, G, s)) in
+    let v = concat(path i => difference(G, zeroTimes(R, y, i), z), z, invMul(G, z)) in
+    path i => hcomp(A, z, rev(i), path j => u(rev(j)), i, path j => v(rev(j)))
+
+private lemma readProduct[A: Type](R: Ring(A), k: Nat, q: Nat, x: A, y: A): let p = suc(k) in
+let X = T(A) in
+let C = D(R) in
+let a = cohomologyClass[X](C, p, (x, refl)) in
+let b = cohomologyClass[X](C, q, (y, refl)) in
+let c = cupProduct[X](C, act(R), add(R), rule(R), p, q, a, b) in
+let e = zeroDifferentials[A, A, A](
+        additive(R),
+        fst(R),
+        additive(R),
+        cochainWindow[X](C, plusNat(p, q)),
+        λ z => refl,
+        λ z => refl
+    ) in
+Path(A, fst(fst(e))(c), times(R, x, y)) =
+    refl
+
+// In degree one the sign in the primitive must be negative.
+private lemma oddPrimitive[X: Nat -> Type](
+    C: Cochain(X),
+    r: CupAction[X](C),
+    h: CupRule[X](C, r),
+    q: Nat,
+    x: Cocycle[X](C, suc(zero)),
+    y: X(q)
+): Path(
+    X(suc(suc(q))),
+    fst(r(suc(q), cochainD[X](C, q, y), suc(zero)))(fst(x)),
+    cochainD[X](C, suc(q), inverse(cochainGroup[X](C, suc(q)), fst(r(q, y, suc(zero)))(fst(x))))
+) =
+    cupDRightSign[X](C, r, h, suc(zero), q, x, y)
+
+// The right boundary vanishes in the quotient in arbitrary degrees.
+private lemma productBoundary[X: Nat -> Type](
+    C: Cochain(X),
+    r: CupAction[X](C),
+    a: CupAdd[X](C, r),
+    h: CupRule[X](C, r),
+    p: Nat,
+    q: Nat,
+    x: Cocycle[X](C, p),
+    y: X(q)
+): let m = plusNat(p, suc(q)) in
+let t = cohomologyClass[X](C, suc(q), asCoboundary[X](C, q, y)) in
+Path(
+    Cohomology[X](C, m),
+    cupProduct[X](C, r, a, h, p, suc(q), cohomologyClass[X](C, p, x), t),
+    unit[Cohomology[X](C, m)](cohomologyGroup[X](C, m))
+) =
+    let u = cupCocycle[X](C, r, a, h, p, suc(q), x, asCoboundary[X](C, q, y)) in
+    let z = cupDRight[X](C, r, h, p, q, x, y) in
+    exactClassZero[X](C, plusNat(p, suc(q)), u, fst(z), snd(z))

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/quotient.jhl" { Quotient, quotMap, quotMapEquiv, quotientTrivial }
+import "group.jhl" { AbelianGroup, Group, cancelRight, groupSet, mul }
+import "grouphom.jhl" { GroupHom, composeHom, groupHomSet, homExt }
+import "hom.jhl" { GroupIso, precomposeGroupIso }
+
+// x and y are conjugate when x.d = d.y for some d. Conjugating
+// homomorphisms requires a single d that works on every input.
+pub def Conjugate[A: Type](G: Group(A), x: A, y: A): Type =
+    Sigma(d: A, Path(A, mul(G, x, d), mul(G, d, y)))
+
+pub def ConjugateHom[A: Type, B: Type](G: Group(A), H: Group(B), f: GroupHom(A, B, G, H), g: GroupHom(A, B, G, H)): Type =
+    Sigma(d: B, Pi(x: A, Path(B, mul(H, fst(f)(x), d), mul(H, d, fst(g)(x)))))
+
+pub def ConjugacyClasses[A: Type](G: Group(A)): Type = Quotient(A, Conjugate(G))
+
+pub def HomClasses[A: Type, B: Type](G: Group(A), H: Group(B)): Type =
+    Quotient(GroupHom(A, B, G, H), ConjugateHom[A, B](G, H))
+
+pub opaque conjugateEqual[A: Type](D: AbelianGroup(A), x: A, y: A, r: Conjugate(fst(D), x, y)): Path(A, x, y) =
+    let d = fst(r) in
+    cancelRight(fst(D), d, x, y, concat(snd(r), mul(fst(D), y, d), snd(D)(d)(y)))
+
+pub opaque conjugateHomEqual[A: Type, B: Type](
+    G: Group(A),
+    D: AbelianGroup(B),
+    f: GroupHom(A, B, G, fst(D)),
+    g: GroupHom(A, B, G, fst(D)),
+    r: ConjugateHom[A, B](G, fst(D), f, g)
+): Path(GroupHom(A, B, G, fst(D)), f, g) =
+    homExt[A, B](
+        G,
+        fst(D),
+        f,
+        g,
+        λ x => conjugateEqual(D, fst(f)(x), fst(g)(x), (fst(r), snd(r)(x)))
+    )
+
+pub def abelianHomClasses[A: Type, B: Type](G: Group(A), D: AbelianGroup(B)): BiEquiv(HomClasses[A, B](G, fst(D)), GroupHom(A, B, G, fst(D))) =
+    quotientTrivial[GroupHom(A, B, G, fst(D))](
+        ConjugateHom[A, B](G, fst(D)),
+        groupHomSet[A, B](G, fst(D)),
+        conjugateHomEqual[A, B](G, D)
+    )
+
+pub def abelianConjugacy[A: Type](D: AbelianGroup(A)): BiEquiv(ConjugacyClasses(fst(D)), A) =
+    quotientTrivial[A](Conjugate(fst(D)), groupSet(fst(D)), conjugateEqual(D))
+
+// Both precomposition maps preserve the same conjugator.
+pub def homClassesPreIso[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), K: Group(C), e: GroupIso(A, B, G, H)): BiEquiv(HomClasses[B, C](H, K), HomClasses[A, C](G, K)) =
+    quotMapEquiv[GroupHom(B, C, H, K), GroupHom(A, C, G, K)](
+        ConjugateHom[B, C](H, K),
+        ConjugateHom[A, C](G, K),
+        precomposeGroupIso[A, B, C](G, H, K, e),
+        λ f => λ g => λ r => (fst(r), λ x => snd(r)(fst(fst(e))(x))),
+        λ f => λ g => λ r => (fst(r), λ x => snd(r)(fst(fst(snd(e)))(x)))
+    )
+
+// Postcomposition by k sends a simultaneous conjugator d to k(d).
+pub def homClassesPost[A: Type, B: Type, C: Type](G: Group(A), H: Group(B), L: Group(C), k: GroupHom(B, C, H, L)): HomClasses[A, B](G, H) -> HomClasses[A, C](G, L) =
+    quotMap[GroupHom(A, B, G, H), GroupHom(A, C, G, L)](
+        ConjugateHom[A, B](G, H),
+        ConjugateHom[A, C](G, L),
+        λ f => composeHom[A, B, C](G, H, L, f, k),
+        λ f => λ g => λ r => let d = fst(r) in
+        let u = fst(k) in
+        (
+            u(d),
+            λ x => concat3(
+                sym(snd(k)(fst(f)(x))(d)),
+                u(mul(H, d, fst(g)(x))),
+                path i => u(snd(r)(x)(i)),
+                mul(L, u(d), u(fst(g)(x))),
+                snd(k)(d)(fst(g)(x))
+            )
+        )
+    )

@@ -1,0 +1,73 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, groupSet }
+import "../algebra/hom.jhl" { GroupIso, composeIso }
+import "../data/nat.jhl" { Nat }
+pub import "cochainiso.jhl" *
+import "complex.jhl" { Cochain, Cohomology, cocycleExt, cohomologyClass, cohomologyExt, cohomologyGroup }
+import "maps.jhl" { CochainMap, mapCocycle, mapCohomology }
+
+// If g ∘ f is the identity in degree n it induces the identity on Hⁿ.
+// No information about inverses in neighboring degrees is needed.
+pub opaque cohomologyRetract[X: Nat -> Type, Y: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    f: CochainMap[X, Y](C, D),
+    g: CochainMap[Y, X](D, C),
+    n: Nat,
+    r: Pi(x: X(n), Path(X(n), fst(fst(g)(n))(fst(fst(f)(n))(x)), x))
+): Pi(u: Cohomology[X](C, n), Path(
+    Cohomology[X](C, n),
+    fst(mapCohomology[Y, X](D, C, g, n))(fst(mapCohomology[X, Y](C, D, f, n))(u)),
+    u
+)) =
+    let P = Cohomology[X](C, n) in
+    let get = fst(mapCohomology[X, Y](C, D, f, n)) in
+    let back = fst(mapCohomology[Y, X](D, C, g, n)) in
+    let a = mapCocycle[X, Y](C, D, f, n) in
+    let b = mapCocycle[Y, X](D, C, g, n) in
+    let p = cohomologyExt[X, P](
+            C,
+            n,
+            groupSet[P](cohomologyGroup[X](C, n)),
+            λ u => back(get(u)),
+            λ u => u,
+            λ z => path i => cohomologyClass[X](C, n, cocycleExt[X](C, n, b(a(z)), z, r(fst(z)), i))
+        ) in
+    λ u => path i => p(i, u)
+
+pub def cohomologyIso[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), e: CochainIso[X, Y](C, D), n: Nat): GroupIso(
+    Cohomology[X](C, n),
+    Cohomology[Y](D, n),
+    cohomologyGroup[X](C, n),
+    cohomologyGroup[Y](D, n)
+) =
+    let f = forwardCochain[X, Y](C, D, e) in
+    let g = inverseCochain[X, Y](C, D, e) in
+    (
+        mapCohomology[X, Y](C, D, f, n),
+        (
+            mapCohomology[Y, X](D, C, g, n),
+            (
+                cohomologyRetract[X, Y](C, D, f, g, n, fst(snd(snd(fst(e)(n))))),
+                cohomologyRetract[Y, X](D, C, g, f, n, snd(snd(snd(fst(e)(n)))))
+            )
+        )
+    )
+
+// Combine a cochain isomorphism with a calculation in the target
+// complex. Users need only state the answer for the original complex.
+pub def computeCohomology[X: Nat -> Type, Y: Nat -> Type, T: Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    G: Group(T),
+    f: CochainIso[X, Y](C, D),
+    n: Nat,
+    e: GroupIso(Cohomology[Y](D, n), T, cohomologyGroup[Y](D, n), G)
+): GroupIso(Cohomology[X](C, n), T, cohomologyGroup[X](C, n), G) =
+    composeIso[Cohomology[X](C, n), Cohomology[Y](D, n), T](
+        cohomologyGroup[X](C, n),
+        cohomologyGroup[Y](D, n),
+        G,
+        cohomologyIso[X, Y](C, D, f, n),
+        e
+    )

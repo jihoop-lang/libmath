@@ -1,0 +1,80 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/empty.jhl" { Empty }
+import "arithmetic.jhl" { cardMul, cardPow, cardTwo, expObject, prodObject, twoObject }
+import "basic.jhl" { Cardinal, cardProp, cardinality }
+import "bernstein.jhl" { ExcludedMiddle, cardLTOfNe }
+import "cantor.jhl" { cantorDistinct, cardLEPower }
+import "continuum.jhl" { continuum }
+import "countable.jhl" { DedekindInfinite, aleph0, natObject }
+import "family.jhl" { cardLESum, sumFamily, sumIntoProduct }
+import "iteration.jhl" { iterateSets }
+import "order.jhl" { CardLE, CardLT, Injection, cardLE, cardLEProp, cardLERefl, cardLETrans, cardLTLE }
+
+// Boolean powers classify decidable subsets. Excluded middle supplies
+// decidable equality at every stage and turns inequality into strict order.
+pub lemma cantorLT(em: ExcludedMiddle, x: Cardinal): CardLT(x, cardPow(cardTwo, x)) =
+    cardLTOfNe(
+        em,
+        x,
+        cardPow(cardTwo, x),
+        cardProp(
+            λ a => CardLE(a, cardPow(cardTwo, a)),
+            λ a => cardLEProp(a, cardPow(cardTwo, a)),
+            λ X => cardLEPower(X, λ u => λ v => em(Path(fst(X), u, v), snd(X)(u)(v))),
+            x
+        ),
+        cantorDistinct(x)
+    )
+
+pub def bethSet(n: Nat): SetObject = iterateSets(expObject(twoObject), natObject, n)
+
+pub def beth(n: Nat): Cardinal = cardinality(bethSet(n))
+
+pub lemma bethZero(): Path(Cardinal, beth(zero), aleph0) = refl
+
+pub lemma bethOne(): Path(Cardinal, beth(suc(zero)), continuum) = refl
+
+pub lemma bethSuc(n: Nat): Path(Cardinal, beth(suc(n)), cardPow(cardTwo, beth(n))) = refl
+
+pub lemma bethDistinct(n: Nat): Path(Cardinal, beth(n), beth(suc(n))) -> Empty =
+    cantorDistinct(beth(n))
+
+pub lemma bethStep(em: ExcludedMiddle, n: Nat): CardLT(beth(n), beth(suc(n))) =
+    cantorLT(em, beth(n))
+
+pub lemma bethInfinite(em: ExcludedMiddle, n: Nat): DedekindInfinite(beth(n)) =
+    match n {
+        zero => cardLERefl(aleph0),
+        suc(k) with (p) => cardLETrans(aleph0, beth(k), beth(suc(k)), p, fst(bethStep(em, k)))
+    }
+
+// A concrete countable sum presents the first limit stage. Keep the
+// index so that each inclusion and each element's stage are explicit.
+pub def bethOmegaSet(): SetObject = sumFamily(natObject, bethSet)
+
+pub def bethOmega(): Cardinal = cardinality(bethOmegaSet)
+
+pub lemma bethLEOmega(n: Nat): CardLE(beth(n), bethOmega) =
+    cardLESum(natObject, bethSet, n)
+
+pub lemma bethLTOmega(em: ExcludedMiddle, n: Nat): CardLT(beth(n), bethOmega) =
+    cardLTLE(beth(n), beth(suc(n)), bethOmega, bethStep(em, n), bethLEOmega(suc(n)))
+
+pub lemma bethOmegaBound(
+    Y: SetObject,
+    h: Pi(n: Nat, Injection(fst(bethSet(n)), fst(Y))),
+    absorb: CardLE(cardMul(aleph0, cardinality(Y)), cardinality(Y))
+): CardLE(bethOmega, cardinality(Y)) =
+    cardLETrans(
+        bethOmega,
+        cardMul(aleph0, cardinality(Y)),
+        cardinality(Y),
+        cardLE(
+            bethOmegaSet,
+            prodObject(natObject, Y),
+            sumIntoProduct(natObject, bethSet, Y, h)
+        ),
+        absorb
+    )

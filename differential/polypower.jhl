@@ -1,0 +1,96 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/group.jhl" { mul }
+import "../algebra/localring.jhl" { mulSwap }
+import "../algebra/module.jhl" { Module, oneScalar, regularModule, scalar, scalarAssoc }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, distribRight, oneTimes, plus, ringOne, times, timesOne }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/unit.jhl" { One }
+import "derivation.jhl" { Derivation }
+import "formal.jhl" { differentiate, polyDerivative }
+
+// Image of the positive integer n+1 in the ring.
+pub def positiveNumeral[A: Type](C: CommRing(A), n: Nat): A =
+    let e = ringOne(fst(C)) in
+    match n {
+        zero => e,
+        suc(_) with (r) => plus(fst(C), r, e)
+    }
+
+// The power rule d(a^(n+1)) = ((n+1) a^n) · d(a) holds for derivations
+// to an arbitrary module, including in positive characteristic.
+pub opaque derivePower[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    V: Module(A, M, C),
+    d: Derivation[R, A, M](K, C, h, V),
+    a: A,
+    n: Nat
+): Path(
+    M,
+    fst(fst(d))(ringPower(C, a, suc(n))),
+    scalar[A, M](C, V, times(fst(C), positiveNumeral(C, n), ringPower(C, a, n)), fst(fst(d))(a))
+) =
+    let T = fst(C) in
+    let e = ringOne(T) in
+    let t = times(T) in
+    let p = mul(fst(fst(V))) in
+    let s = scalar[A, M](C, V) in
+    let da = fst(fst(d))(a) in
+    match n {
+        zero => concat(
+                path i => fst(fst(d))(timesOne(T, a, i)),
+                s(t(e, e), da),
+                concat(
+                    sym(oneScalar[A, M](C, V, da)),
+                    s(t(e, e), da),
+                    path i => s(timesOne(T, e, rev(i)), da)
+                )
+            ),
+        suc(k) with (ih) => let b = ringPower(C, a, k) in
+            let v = t(a, b) in
+            let r = positiveNumeral(C, k) in
+            let f = concat(
+                    path i => s(a, ih(i)),
+                    s(t(r, v), da),
+                    concat(
+                        sym(scalarAssoc[A, M](C, V, a, t(r, b), da)),
+                        s(t(r, v), da),
+                        path i => s(mulSwap(C, a, r, b, i), da)
+                    )
+                ) in
+            let g = path i => s(oneTimes(T, v, rev(i)), da) in
+            let q = path i => hcomp(
+                    M,
+                    p(f(i), g(i)),
+                    rev(i),
+                    path j => fst(snd(d))(a)(v)(rev(j)),
+                    i,
+                    path j => fst(snd(snd(snd(V))))(da)(t(r, v))(t(e, v))(rev(j))
+                ) in
+            concat(
+                q,
+                s(t(plus(T, r, e), v), da),
+                path i => s(distribRight(T, v, r, e, rev(i)), da)
+            )
+    }
+
+pub lemma derivativePower[R: Type](K: CommRing(R), n: Nat): let B = polyRing(K, One) in
+Path(
+    Univariate(K),
+    differentiate(K, ringPower(B, polyT(K), suc(n))),
+    times(fst(B), positiveNumeral(B, n), ringPower(B, polyT(K), n))
+) =
+    let B = polyRing(K, One) in
+    let a = polyT(K) in
+    let t = times(fst(B), positiveNumeral(B, n), ringPower(B, a, n)) in
+    concat(
+        derivePower[R, Univariate(K), Univariate(K)](K, B, polyScalar(K, One), regularModule(B), polyDerivative(K), a, n),
+        t,
+        timesOne(fst(B), t)
+    )

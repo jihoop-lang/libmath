@@ -1,0 +1,115 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { mapAdd, mapMul, mapNeg, mapOne, mapZero }
+import "../geometry/ringsheaf.jhl" {
+    LocallyRingedSpace,
+    ringAt,
+    sectionAdd,
+    sectionMul,
+    sectionNeg,
+    sectionOne,
+    sectionZero,
+    stalkAt,
+    structure
+}
+import "../geometry/sheaf.jhl" { Assignment, Regular, Section, Sheaf, Values, restrictSection }
+import "../geometry/space.jhl" { Open, Points, Space, preOpen }
+import "generatorcode.jhl" {
+    SectionExpr,
+    exprDomain,
+    exprValue,
+    genAtom,
+    genNeg,
+    genOne,
+    genProduct,
+    genSum,
+    genZero
+}
+import "generators.jhl" { AtomRegular, ChartFamily, ChartValues }
+
+private opaque regularByValues(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    a: Assignment(T, H, U),
+    b: Section(T, H, U),
+    h: Pi(x: Points(T), Pi(u: fst(U)(x), Path(fst(H)(x), a(x, u), fst(b)(x)(u))))
+): Regular(T, H, U, a) =
+    transport(path i => Regular(T, H, U, λ x => λ u => h(x, u, rev(i))), snd(b))
+
+// Each expression pulls back to a section. For a binary operation
+// first restrict both inputs to the preimage of the common domain.
+pub opaque exprRegular(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    k: ChartValues(S, F, R, I_, X, e),
+    G: Type,
+    D: G -> Open(S),
+    v: Values(S, F, G, D),
+    reg: AtomRegular(S, F, R, I_, X, e, k, G, D, v)
+): AtomRegular(S, F, R, I_, X, e, k, SectionExpr(G), exprDomain(S, G, D), exprValue(S, F, R, G, D, v)) =
+    λ i => let T = fst(X(i)) in
+    let O = structure(X(i)) in
+    let H = fst(O) in
+    let f = fst(e(i)) in
+    let h = k(i) in
+    let B = stalkAt(X(i)) in
+    let L = ringAt(X(i)) in
+    let E = SectionExpr(G) in
+    let U = exprDomain(S, G, D) in
+    let w = exprValue(S, F, R, G, D, v) in
+    let V = λ t: E => preOpen(T, S, f, fst(snd(e(i))), U(t)) in
+    let a: Pi(t: E, Assignment(T, H, V(t))) = λ t => λ x => λ u => fst(h(x))(w(t, f(x), u)) in
+    λ t => match t {
+        genAtom(g) => reg(i, g),
+        genZero => regularByValues(
+                T,
+                H,
+                V(genZero(G)),
+                a(genZero(G)),
+                sectionZero(T, O, V(genZero(G))),
+                λ x => λ u => mapZero[F(f(x)), B(x)](R(f(x)), L(x), h(x))
+            ),
+        genOne => regularByValues(
+                T,
+                H,
+                V(genOne(G)),
+                a(genOne(G)),
+                sectionOne(T, O, V(genOne(G))),
+                λ x => λ u => mapOne[F(f(x)), B(x)](R(f(x)), L(x), h(x))
+            ),
+        genNeg(r) with (b) => regularByValues(
+                T,
+                H,
+                V(r),
+                a(genNeg(G, r)),
+                sectionNeg(T, O, V(r), (a(r), b)),
+                λ x => λ u => mapNeg[F(f(x)), B(x)](R(f(x)), L(x), h(x), w(r, f(x), u))
+            ),
+        genSum(r, s) with (b, c) => let A = V(genSum(G, r, s)) in
+            let l = restrictSection(T, H, V(r), A, λ x => λ u => fst(u), (a(r), b)) in
+            let m = restrictSection(T, H, V(s), A, λ x => λ u => snd(u), (a(s), c)) in
+            regularByValues(
+                T,
+                H,
+                A,
+                a(genSum(G, r, s)),
+                sectionAdd(T, O, A, l, m),
+                λ x => λ u => mapAdd[F(f(x)), B(x)](R(f(x)), L(x), h(x), w(r, f(x), fst(u)), w(s, f(x), snd(u)))
+            ),
+        genProduct(r, s) with (b, c) => let A = V(genProduct(G, r, s)) in
+            let l = restrictSection(T, H, V(r), A, λ x => λ u => fst(u), (a(r), b)) in
+            let m = restrictSection(T, H, V(s), A, λ x => λ u => snd(u), (a(s), c)) in
+            regularByValues(
+                T,
+                H,
+                A,
+                a(genProduct(G, r, s)),
+                sectionMul(T, O, A, l, m),
+                λ x => λ u => mapMul[F(f(x)), B(x)](R(f(x)), L(x), h(x), w(r, f(x), fst(u)), w(s, f(x), snd(u)))
+            )
+    }

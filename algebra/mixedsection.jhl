@@ -1,0 +1,58 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "dualextension.jhl" { Dual, dualExtension }
+import "field.jhl" { Nonzero }
+import "group.jhl" { mulUnit, unitMul }
+import "mixeddual.jhl" { FirstOrderPlane, firstOrderPlane, mixedQuotient, planeDirections, withMixed }
+import "ring.jhl" { CommRing, additive, oneTimes, plus, ringOne, ringZero, times, timesZero, zeroTimes }
+import "ringhom.jhl" { RingHom, mapMul, mapZero }
+import "trivialextension.jhl" { splitSquareZero }
+
+// Arbitrary lifts of x and y always have product with xy-coordinate 1.
+pub opaque mixedProductOne[A: Type](C: CommRing(A), u: A, v: A): let z = ringZero(fst(C)) in
+let e = ringOne(fst(C)) in
+let x = withMixed[A]((z, (e, z)), u) in
+let y = withMixed[A]((z, (z, e)), v) in
+Path(A, snd(snd(times(fst(dualExtension(dualExtension(C))), x, y))), e) =
+    let R = fst(C) in
+    let z = ringZero(R) in
+    let e = ringOne(R) in
+    let p = plus(R) in
+    let G = additive(R) in
+    let a = concat(path i => p(zeroTimes(R, v, i), oneTimes(R, e, i)), e, unitMul(G, e)) in
+    let b = concat(path i => p(zeroTimes(R, z, i), timesZero(R, u, i)), z, unitMul(G, z)) in
+    concat(path i => p(a(i), b(i)), e, mulUnit(G, e))
+
+// Multiplicative lifts would instead have product zero, since xy
+// vanishes in the first-order plane. The set section cannot be
+// replaced by any ring section over a nonzero coefficient ring.
+pub opaque noMixedSection[A: Type](
+    C: CommRing(A),
+    nz: Nonzero(fst(C), ringOne(fst(C))),
+    h: RingHom(
+        FirstOrderPlane(A),
+        Dual(Dual(A)),
+        firstOrderPlane(C),
+        dualExtension(dualExtension(C))
+    ),
+    s: Pi(a: FirstOrderPlane(A), Path(FirstOrderPlane(A), fst(mixedQuotient(C))(fst(h)(a)), a))
+): Empty =
+    let P = FirstOrderPlane(A) in
+    let B = Dual(Dual(A)) in
+    let D = firstOrderPlane(C) in
+    let K = dualExtension(dualExtension(C)) in
+    let z = ringZero(fst(C)) in
+    let e = ringOne(fst(C)) in
+    let x: P = (z, (e, z)) in
+    let y: P = (z, (z, e)) in
+    let d = λ a: B => snd(snd(a)) in
+    let a = d(fst(h)(x)) in
+    let b = d(fst(h)(y)) in
+    let t = path i => d(times(fst(K), withMixed[A](s(x, i), a), withMixed[A](s(y, i), b))) in
+    let w = splitSquareZero[A, Prod(A, A)](C, planeDirections(C), snd(x), snd(y)) in
+    let q = concat(path i => fst(h)(w(i)), ringZero(fst(K)), mapZero[P, B](D, K, h)) in
+    let r = concat(sym(mapMul[P, B](D, K, h, x, y)), ringZero(fst(K)), q) in
+    let v = concat(t, e, mixedProductOne(C, a, b)) in
+    nz(concat(sym(v), z, path i => d(r(i))))

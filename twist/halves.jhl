@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulAssoc }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso }
+import "../algebra/ring.jhl" { CommRing, additive, plus }
+import "../foundations/cubical.jhl" { concat }
+import "../laurent/core.jhl" { Laurent, laurentRing, laurentScalar }
+import "../laurent/division.jhl" { polyCons, polyExpansion, polyHead, polyHeadCons, polyTail, polyTailCons }
+import "../laurent/expand.jhl" { expandLeftChart }
+import "../laurent/split.jhl" {
+    LaurentParts,
+    combineParts,
+    laurentCombine,
+    laurentNegative,
+    laurentParts,
+    laurentPositive,
+    partsCombine
+}
+import "../projective/basic.jhl" { ChartPair, chartPairGroup }
+import "join.jhl" { joinLaurent, joinLaurentHom }
+
+private def separateConstant[R: Type](K: CommRing(R), z: ChartPair(K)): LaurentParts(K) =
+    (polyHead(K, fst(z)), (polyTail(K, fst(z)), snd(z)))
+
+private def absorbConstant[R: Type](K: CommRing(R), p: LaurentParts(K)): ChartPair(K) =
+    (polyCons(K, fst(p), fst(snd(p))), snd(snd(p)))
+
+private opaque joinParts[R: Type](K: CommRing(R), z: ChartPair(K)): Path(Laurent(K), joinLaurent(K, z), laurentCombine(K, separateConstant(K, z))) =
+    let S = fst(laurentRing(K)) in
+    let x = fst(z) in
+    let b = laurentNegative(K, snd(z)) in
+    concat(
+        path i => plus(S, expandLeftChart(K, x, i), b),
+        laurentCombine(K, separateConstant(K, z)),
+        mulAssoc(
+            additive(S),
+            fst(laurentScalar(K))(polyHead(K, x)),
+            laurentPositive(K, polyTail(K, x)),
+            b
+        )
+    )
+
+pub def laurentHalves[R: Type](K: CommRing(R), w: Laurent(K)): ChartPair(K) =
+    absorbConstant(K, laurentParts(K, w))
+
+pub opaque halvesJoin[R: Type](K: CommRing(R), z: ChartPair(K)): Path(ChartPair(K), laurentHalves(K, joinLaurent(K, z)), z) =
+    let p = separateConstant(K, z) in
+    let e = concat(path i => laurentParts(K, joinParts(K, z, i)), p, partsCombine(K, p)) in
+    concat(
+        path i => absorbConstant(K, e(i)),
+        z,
+        path i => (polyExpansion(K, fst(z), i), snd(z))
+    )
+
+pub opaque joinHalves[R: Type](K: CommRing(R), w: Laurent(K)): Path(Laurent(K), joinLaurent(K, laurentHalves(K, w)), w) =
+    let p = laurentParts(K, w) in
+    let c = fst(p) in
+    let x = fst(snd(p)) in
+    let y = snd(snd(p)) in
+    let e = path i => laurentCombine(K, (polyHeadCons(K, c, x, i), (polyTailCons(K, c, x, i), y))) in
+    concat(joinParts(K, laurentHalves(K, w)), w, concat(e, w, combineParts(K, w)))
+
+// Every Laurent polynomial splits uniquely as x(t) + u·y(u).
+pub def joinLaurentIso[R: Type](K: CommRing(R)): GroupIso(ChartPair(K), Laurent(K), chartPairGroup(K), additive(fst(laurentRing(K)))) =
+    makeGroupIso[ChartPair(K), Laurent(K)](
+        chartPairGroup(K),
+        additive(fst(laurentRing(K))),
+        joinLaurentHom(K),
+        laurentHalves(K),
+        halvesJoin(K),
+        joinHalves(K)
+    )

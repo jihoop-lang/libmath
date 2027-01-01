@@ -1,0 +1,133 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "basis.jhl" {
+    ZIncl,
+    zBasic,
+    zBasicLeast,
+    zFamily,
+    zFamilyLeast,
+    zGenerator,
+    zIntoJoin,
+    zJoin,
+    zMember
+}
+import "basissheaf.jhl" { BasisRestriction, BasisSheaf }
+import "extend.jhl" { pasteSections, zSectionsSeparated }
+import "opens.jhl" { zMeet, zProp }
+import "sections.jhl" { ZSection, extendBasis, sectionFromBasic, zSectionExt, zSectionRestrict }
+import "site.jhl" { ZCover, ZMatching, zMeetLeft, zMeetRight }
+
+pub def zFamilyCover[A: Type](C: CommRing(A), J: Type, f: J -> A): ZCover(C, zFamily(C, J, f), J, λ i => zBasic(C, f(i))) =
+    let V = λ i: J => zBasic(C, f(i)) in
+    (
+        λ i => zBasicLeast(C, f(i), zFamily(C, J, f), zMember(C, J, f, i)),
+        zFamilyLeast(
+            C,
+            J,
+            f,
+            zJoin(C, J, V),
+            λ i => zIntoJoin(C, J, V, i, f(i), zGenerator(C, f(i)))
+        )
+    )
+
+// Check equality only at the generators of this open.
+pub opaque zFamilyExt[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    J: Type,
+    f: J -> A,
+    x: ZSection(C, F, r, zFamily(C, J, f)),
+    y: ZSection(C, F, r, zFamily(C, J, f)),
+    p: Pi(i: J, Path(F(f(i)), fst(x)(f(i))(zMember(C, J, f, i)), fst(y)(f(i))(zMember(C, J, f, i))))
+): Path(ZSection(C, F, r, zFamily(C, J, f)), x, y) =
+    let U = zFamily(C, J, f) in
+    let V = λ i: J => zBasic(C, f(i)) in
+    let h = zFamilyCover(C, J, f) in
+    let k = λ i: J => zSectionRestrict(C, F, r, U, V(i), fst(h)(i)) in
+    zSectionsSeparated(
+        C,
+        F,
+        r,
+        S,
+        U,
+        J,
+        V,
+        h,
+        x,
+        y,
+        λ i => zSectionExt(
+            C,
+            F,
+            r,
+            fst(S),
+            V(i),
+            k(i, x),
+            k(i, y),
+            λ b => λ t => let j = zBasicLeast(C, b, V(i), t) in
+            let u = zMember(C, J, f, i) in
+            let v = fst(h)(i)(b)(t) in
+            path l => hcomp(
+                F(b),
+                r(f(i), b, j, p(i, l)),
+                rev(l),
+                path a => snd(x)(f(i))(b)(u)(v)(j)(a),
+                l,
+                path a => snd(y)(f(i))(b)(u)(v)(j)(a)
+            )
+        )
+    )
+
+pub def CompatibleOnBasics[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    J: Type,
+    f: J -> A,
+    y: Pi(i: J, F(f(i)))
+): Type =
+    Pi(i: J, Pi(j: J, Pi(b: A, Pi(u: ZIncl(C, b, f(i)), Pi(v: ZIncl(C, b, f(j)), Path(F(b), r(f(i), b, u, y(i)), r(f(j), b, v, y(j))))))))
+
+// Sections on a family of basic opens that agree on common
+// refinements determine one section on the union.
+pub opaque zFamilyGlue[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    J: Type,
+    f: J -> A,
+    y: Pi(i: J, F(f(i))),
+    p: CompatibleOnBasics(C, F, r, J, f, y)
+): Sigma(x: ZSection(C, F, r, zFamily(C, J, f)), Pi(i: J, Path(F(f(i)), fst(x)(f(i))(zMember(C, J, f, i)), y(i)))) =
+    let U = zFamily(C, J, f) in
+    let V = λ i: J => zBasic(C, f(i)) in
+    let h = zFamilyCover(C, J, f) in
+    let t = λ i: J => sectionFromBasic(C, F, r, S, f(i), y(i)) in
+    let m: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, t) = λ i => λ j => let W = zMeet(C, V(i), V(j)) in
+        zSectionExt(
+            C,
+            F,
+            r,
+            fst(S),
+            W,
+            zSectionRestrict(C, F, r, V(i), W, zMeetLeft(C, V(i), V(j)), t(i)),
+            zSectionRestrict(C, F, r, V(j), W, zMeetRight(C, V(i), V(j)), t(j)),
+            λ b => λ q => p(i, j, b, zBasicLeast(C, b, V(i), fst(q)), zBasicLeast(C, b, V(j), snd(q)))
+        ) in
+    let s = pasteSections(C, F, r, S, U, J, V, h, t, m) in
+    (
+        fst(s),
+        λ i => let a = f(i) in
+        let q = zGenerator(C, a) in
+        let l = zProp(C, U, a, fst(h)(i)(a)(q), zMember(C, J, f, i)) in
+        path j => hcomp(
+            F(a),
+            fst(snd(s)(i)(j))(a)(q),
+            rev(j),
+            path k => fst(fst(s))(a)(l(k)),
+            j,
+            path k => fst(snd(S))(a)(zBasicLeast(C, a, V(i), q))(y(i))(k)
+        )
+    )

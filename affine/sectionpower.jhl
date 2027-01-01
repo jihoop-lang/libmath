@@ -1,0 +1,188 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../data/nat.jhl" { Nat }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/morphism.jhl" { Global, globalExt, globalRing }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, basicOne, pointDen }
+import "../geometry/stalk.jhl" { Stalk }
+import "../geometry/structure.jhl" { globalElement }
+import "bounds.jhl" { AgreeOnBasic, PowerBound, ScaledAt, powerBoundIdeal }
+import "equalizer.jhl" { Equalizing, equalizingPower }
+import "numerator.jhl" { NumeratorOn, byCommonDenominator, globalAt }
+import "radical.jhl" { RadicalDetection, detectOne }
+import "scalars.jhl" { cancelGermPower, cancelGermScale, germScale, germScaleNumerator, germScaleSwap }
+
+// On a common chart with denominator r, an equalizer of the two
+// numerators equalizes the original germs too, since r is invertible.
+private opaque equalizedGerms[A: Type](
+    C: CommRing(A),
+    s: Global(affineSpace(C)),
+    t: Global(affineSpace(C)),
+    r: A,
+    x: A,
+    y: A,
+    a: NumeratorOn(C, s, r, x),
+    b: NumeratorOn(C, t, r, y),
+    z: A,
+    e: Equalizing(C, x, y, z),
+    q: Spec(C),
+    v: fst(q)(r)
+): ScaledAt(C, s, t, z, q) =
+    let D = Stalk(C, q) in
+    let m = germScale(C, q) in
+    let u = globalAt(C, s, q) in
+    let w = globalAt(C, t, q) in
+    let p = path i => hcomp(
+            D,
+            localize(C, pointDen(C, q), e(i)),
+            rev(i),
+            path j => germScaleNumerator(C, q, z, x, rev(j)),
+            i,
+            path j => germScaleNumerator(C, q, z, y, rev(j))
+        ) in
+    let d = path i => hcomp(
+            D,
+            p(i),
+            rev(i),
+            path j => m(z, a(q, v, rev(j))),
+            i,
+            path j => m(z, b(q, v, rev(j)))
+        ) in
+    cancelGermScale(
+        C,
+        q,
+        r,
+        v,
+        m(z, u),
+        m(z, w),
+        path i => hcomp(
+            D,
+            d(i),
+            rev(i),
+            path j => germScaleSwap(C, q, z, r, u, j),
+            i,
+            path j => germScaleSwap(C, q, z, r, w, j)
+        )
+    )
+
+// On D(rf) the two numerators agree. A power of rf equalizes them
+// in the ring itself. On D(r) cancel the factor r^n in each stalk.
+pub opaque boundOnChart[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    s: Global(affineSpace(C)),
+    t: Global(affineSpace(C)),
+    f: A,
+    e: AgreeOnBasic(C, s, t, f),
+    r: A,
+    x: A,
+    y: A,
+    a: NumeratorOn(C, s, r, x),
+    b: NumeratorOn(C, t, r, y)
+): PowerBound(C, s, t, f, r) =
+    let z = times(fst(C), r, f) in
+    let w = equalizingPower(
+            C,
+            h,
+            z,
+            x,
+            y,
+            λ q => λ v => let d = basicFactors(C, q, r, f, v) in
+            path i => hcomp(
+                Stalk(C, q),
+                germScale(C, q, r, e(q, snd(d), i)),
+                rev(i),
+                path j => a(q, fst(d), j),
+                i,
+                path j => b(q, fst(d), j)
+            )
+        ) in
+    let E = Sigma(n: Nat, Equalizing(C, x, y, ringPower(C, z, n))) in
+    λ Q => λ u => λ k => truncRec[E, Q](
+        λ d => k(
+            fst(d),
+            λ q => λ v => cancelGermPower(
+                C,
+                q,
+                r,
+                f,
+                v,
+                fst(d),
+                globalAt(C, s, q),
+                globalAt(C, t, q),
+                equalizedGerms(C, s, t, r, x, y, a, b, ringPower(C, z, fst(d)), snd(d), q, v)
+            )
+        ),
+        u,
+        w
+    )
+
+// The ideal of opens with a uniform bound meets every point. Thus
+// it contains 1, giving a single bound on the whole spectrum.
+pub opaque wholeBound[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    s: Global(affineSpace(C)),
+    t: Global(affineSpace(C)),
+    f: A,
+    e: AgreeOnBasic(C, s, t, f)
+): PowerBound(C, s, t, f, ringOne(fst(C))) =
+    detectOne(
+        C,
+        h,
+        PowerBound(C, s, t, f),
+        powerBoundIdeal(C, s, t, f),
+        λ p => λ Q => λ u => λ k => byCommonDenominator(
+            C,
+            s,
+            t,
+            p,
+            Q,
+            u,
+            λ r => λ v => λ x => λ y => λ a => λ b => k(r, v, boundOnChart(C, h, s, t, f, e, r, x, y, a, b))
+        )
+    )
+
+pub def globalScale[A: Type](C: CommRing(A), a: A, s: Global(affineSpace(C))): Global(affineSpace(C)) =
+    times(fst(globalRing(affineSpace(C))), globalElement(C, a), s)
+
+// Equality on D(f) implies equality on Spec A after multiplication
+// by a single power of f. No exponent is selected canonically.
+pub opaque bySectionPower[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    s: Global(affineSpace(C)),
+    t: Global(affineSpace(C)),
+    f: A,
+    e: AgreeOnBasic(C, s, t, f),
+    Q: Type,
+    u: IsProp(Q),
+    k: Pi(n: Nat, Path(
+        Global(affineSpace(C)),
+        globalScale(C, ringPower(C, f, n), s),
+        globalScale(C, ringPower(C, f, n), t)
+    ) -> Q)
+): Q =
+    wholeBound(
+        C,
+        h,
+        s,
+        t,
+        f,
+        e,
+        Q,
+        u,
+        λ n => λ a => k(
+            n,
+            globalExt(
+                affineSpace(C),
+                globalScale(C, ringPower(C, f, n), s),
+                globalScale(C, ringPower(C, f, n), t),
+                λ p => a(p, basicOne(C, p))
+            )
+        )
+    )

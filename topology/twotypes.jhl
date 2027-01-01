@@ -1,0 +1,139 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, xor2 }
+import "../algebra/hom.jhl" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhl" { homotopyBiInv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, boolSet }
+import "../foundations/typecomponent.jhl" { TypeComponent, typeBase, typeComponentInd, typeComponentSet }
+import "boolaut.jhl" { boolAction, boolCode, boolCodeEta, boolPermutations }
+import "circle.jhl" { circleCover }
+import "doublecover.jhl" { doubleCoverCode, doubleCoverCodeBeta }
+import "ordinarycover.jhl" { coverCode, coverCodeAt }
+import "setuniverse.jhl" { permutationGroup, universeLoopGroup, universeLoopIso }
+
+// Every such type is merely equivalent to Bool. A choice of names
+// for its elements is not part of the structure.
+pub def TwoElement(): Type(1) = TypeComponent(Bool)
+
+pub def twoElementSet(T: TwoElement): IsSet(fst(T)) = typeComponentSet(Bool, boolSet, T)
+
+// Read the permutation as the monodromy of a double cover. Its code
+// makes sense without first choosing names for the two elements.
+pub def permutationBit(T: TwoElement, e: BiEquiv(fst(T), fst(T))): Bool =
+    coverCode((circleCover(e), snd(T)))
+
+pub lemma permutationBitBool(e: BiEquiv(Bool, Bool)): Path(Bool, permutationBit(typeBase(Bool), e), boolCode(e)) =
+    let b = boolCode(e) in
+    let k = λ f: BiEquiv(Bool, Bool) => doubleCoverCode((circleCover(f), refl)) in
+    concat3(
+        coverCodeAt((circleCover(e), snd(typeBase(Bool))), refl),
+        k(boolCodeEta(e, i0)),
+        path i => k(boolCodeEta(e, rev(i))),
+        b,
+        doubleCoverCodeBeta(b)
+    )
+
+private opaque bitBiInv(T: TwoElement): BiInv(BiEquiv(fst(T), fst(T)), Bool, permutationBit(T)) =
+    let E = λ X: TwoElement => BiEquiv(fst(X), fst(X)) in
+    let d = homotopyBiInv[BiEquiv(Bool, Bool), Bool](
+            boolCode,
+            permutationBit(typeBase(Bool)),
+            λ e => sym(permutationBitBool(e)),
+            snd(boolPermutations)
+        ) in
+    typeComponentInd.{0}(
+        Bool,
+        λ X => BiInv(E(X), Bool, permutationBit(X)),
+        λ X => isBiInvProp[E(X), Bool](permutationBit(X)),
+        d,
+        T
+    )
+
+pub opaque permutationBitCompose(T: TwoElement, e: BiEquiv(fst(T), fst(T)), f: BiEquiv(fst(T), fst(T))): Path(
+    Bool,
+    permutationBit(T, composeEquiv(e, f)),
+    xor2(permutationBit(T, e), permutationBit(T, f))
+) =
+    let E = λ X: TwoElement => BiEquiv(fst(X), fst(X)) in
+    let P = λ X: TwoElement => Pi(g: E(X), Pi(k: E(X), Path(
+            Bool,
+            permutationBit(X, composeEquiv(g, k)),
+            xor2(permutationBit(X, g), permutationBit(X, k))
+        ))) in
+    let b = typeBase(Bool) in
+    let d: P(b) = λ g => λ k => concat3(
+            permutationBitBool(composeEquiv(g, k)),
+            xor2(boolCode(g), boolCode(k)),
+            boolAction(k, boolCode(g)),
+            xor2(permutationBit(b, g), permutationBit(b, k)),
+            path i => xor2(permutationBitBool(g, rev(i)), permutationBitBool(k, rev(i)))
+        ) in
+    typeComponentInd.{0}(
+        Bool,
+        P,
+        λ X => λ p => λ q => path i => λ g => λ k => boolSet(
+            permutationBit(X, composeEquiv(g, k)),
+            xor2(permutationBit(X, g), permutationBit(X, k)),
+            p(g, k),
+            q(g, k),
+            i
+        ),
+        d,
+        T,
+        e,
+        f
+    )
+
+pub def twoElementIso(T: TwoElement): GroupIso(BiEquiv(fst(T), fst(T)), Bool, permutationGroup(fst(T), twoElementSet(T)), fst(f2Add)) =
+    groupIsoOfEquiv[BiEquiv(fst(T), fst(T)), Bool](
+        permutationGroup(fst(T), twoElementSet(T)),
+        fst(f2Add),
+        (permutationBit(T), bitBiInv(T)),
+        permutationBitCompose(T)
+    )
+
+pub def twoElementLoopIso(T: TwoElement): GroupIso(
+    Path(Type, fst(T), fst(T)),
+    Bool,
+    universeLoopGroup(fst(T), twoElementSet(T)),
+    fst(f2Add)
+) =
+    let X = fst(T) in
+    let s = twoElementSet(T) in
+    composeIso[Path(Type, X, X), BiEquiv(X, X), Bool](
+        universeLoopGroup(X, s),
+        permutationGroup(X, s),
+        fst(f2Add),
+        universeLoopIso(X, s),
+        twoElementIso(T)
+    )
+
+private opaque reverseBit(x: Bool): Path(Bool, xor2(x, true), not(x)) =
+    if x { refl } else { refl }
+
+pub opaque transpositionFree(
+    T: TwoElement,
+    e: BiEquiv(fst(T), fst(T)),
+    h: Path(Bool, permutationBit(T, e), true),
+    x: fst(T),
+    p: Path(fst(T), fst(e)(x), x)
+): Empty =
+    let P = λ X: TwoElement => Pi(f: BiEquiv(fst(X), fst(X)), Path(Bool, permutationBit(X, f), true) -> Pi(y: fst(X), Path(fst(X), fst(f)(y), y) -> Empty)) in
+    let d: P(typeBase(Bool)) = λ f => λ k => λ y => λ q => let b = concat(sym(permutationBitBool(f)), true, k) in
+        let a = concat(sym(q), xor2(y, boolCode(f)), boolAction(f, y)) in
+        boolApart(y, concat3(a, xor2(y, true), path i => xor2(y, b(i)), not(y), reverseBit(y))) in
+    typeComponentInd.{0}(
+        Bool,
+        P,
+        λ X => λ f => λ g => path i => λ r => λ k => λ y => λ q => emptyProp(f(r, k, y, q), g(r, k, y, q), i),
+        d,
+        T,
+        e,
+        h,
+        x,
+        p
+    )

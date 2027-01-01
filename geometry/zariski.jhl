@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/subgroup.jhl" { Subtype }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/empty.jhl" { Empty, emptyProp, negationProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncRec }
+import "space.jhl" { Continuous, Open, Space, basisOpen, continuousOnBasis, nearPatch, unionOpen }
+import "spectrum.jhl" { Spec, basicFactors, basicOne, basicOpen, basicProduct, basicProp, specMap, specSet }
+
+pub def zariski[A: Type](C: CommRing(A)): Space =
+    (
+        Spec(C),
+        (
+            specSet(C),
+            (
+                A,
+                (
+                    basicOpen(C),
+                    (
+                        basicProp(C),
+                        (
+                            (ringOne(fst(C)), basicOne(C)),
+                            λ f => λ g => (
+                                times(fst(C), f, g),
+                                λ p => (basicProduct(C, p, f, g), basicFactors(C, p, f, g))
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+pub def distinguished[A: Type](C: CommRing(A), f: A): Open(zariski(C)) =
+    basisOpen(zariski(C), f)
+
+pub opaque specContinuous[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): Continuous(zariski(D), zariski(C), specMap[A, B](C, D, h)) =
+    continuousOnBasis(
+        zariski(D),
+        zariski(C),
+        specMap[A, B](C, D, h),
+        λ p => λ a => nearPatch(zariski(D), p, fst(h)(a))
+    )
+
+// The complement of V(I) is the union of D(f) for f in I.
+pub def complementV[A: Type](C: CommRing(A), P: A -> Type): Open(zariski(C)) =
+    unionOpen(zariski(C), Subtype(A, P), λ t => distinguished(C, fst(t)))
+
+pub def vanishingLocus[A: Type](C: CommRing(A), P: A -> Type, p: Spec(C)): Type =
+    Pi(x: A, P(x) -> fst(p)(x) -> Empty)
+
+pub lemma closedLocus[A: Type](C: CommRing(A), P: A -> Type, p: Spec(C)): Path(Type, vanishingLocus(C, P, p), fst(complementV(C, P))(p) -> Empty) =
+    let W = Sigma(t: Subtype(A, P), fst(p)(fst(t))) in
+    let U = vanishingLocus(C, P, p) in
+    let prop: IsProp(U) = λ u => λ v => path i => λ x => λ t => negationProp(fst(p)(x), u(x, t), v(x, t), i) in
+    path i => fst(propExt(
+            (U, prop),
+            (Trunc(W) -> Empty, negationProp(Trunc(W))),
+            λ u => truncRec[W, Empty](λ w => u(fst(fst(w)), snd(fst(w)), snd(w)), emptyProp),
+            λ v => λ x => λ t => λ h => v(inc(W, ((x, t), h))),
+            i
+        ))

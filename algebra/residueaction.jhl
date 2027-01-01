@@ -1,0 +1,176 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { Surjective, byPairs, bySurjection }
+import "cosets.jhl" { CosetRel }
+import "group.jhl" { groupSet, mul, unit }
+import "ideal.jhl" { Ideal }
+import "linear.jhl" { fromRegular, linearExt, restrictLinear }
+import "module.jhl" {
+    LinearMap,
+    Module,
+    ModuleLaws,
+    oneScalar,
+    restrictScalars,
+    scalar,
+    scalarAssoc,
+    zeroScalar
+}
+import "quotlinear.jhl" { liftLinearResidue }
+import "quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "ring.jhl" { CommRing, additive, times }
+
+pub lemma residueOnto[A: Type](C: CommRing(A), P: A -> Type): Surjective(A, QuotRing(C, P), residue(C, P)) =
+    classOnto(A, CosetRel(additive(fst(C)), P))
+
+pub def AnnihilatedBy[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): Type =
+    Pi(a: A, P(a) -> Pi(x: M, Path(M, scalar[A, M](C, V, a, x), unit(fst(fst(V))))))
+
+// Any A/I-module has trivial action by every element of I.
+pub opaque residueActsZero[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): AnnihilatedBy[A, M](
+    C,
+    restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W),
+    P
+) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    λ a => λ u => λ x => concat(
+        path i => scalar[B, M](D, W, fst(snd(snd(residueKernel(C, P, I_, a))))(u)(i), x),
+        unit(fst(fst(W))),
+        zeroScalar[B, M](D, W, x)
+    )
+
+private def residueAction[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: AnnihilatedBy[A, M](C, V, P),
+    a: QuotRing(C, P),
+    x: M
+): M =
+    fst(fst(liftLinearResidue[A, M](C, P, I_, V, fromRegular[A, M](C, V, x), λ b => λ u => h(b, u, x))))(a)
+
+private opaque residueActionLaws[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: AnnihilatedBy[A, M](C, V, P)
+): ModuleLaws[QuotRing(C, P), M](quotientRing(C, P, I_), fst(V), residueAction[A, M](C, V, P, I_, h)) =
+    let q = residue(C, P) in
+    let onto = residueOnto(C, P) in
+    let g = fst(fst(V)) in
+    let set = groupSet(g) in
+    let m = mul(g) in
+    let s = residueAction[A, M](C, V, P, I_, h) in
+    let t = times(fst(quotientRing(C, P, I_))) in
+    (
+        λ a => λ x => λ y => bySurjection(
+            q,
+            onto,
+            λ b => Path(M, s(b, m(x, y)), m(s(b, x), s(b, y))),
+            λ b => set(s(b, m(x, y)), m(s(b, x), s(b, y))),
+            λ b => fst(snd(snd(V)))(b)(x)(y),
+            a
+        ),
+        (
+            λ x => snd(fst(liftLinearResidue[A, M](
+                        C,
+                        P,
+                        I_,
+                        V,
+                        fromRegular[A, M](C, V, x),
+                        λ b => λ u => h(b, u, x)
+                    ))),
+            (
+                λ a => λ b => λ x => byPairs(
+                    q,
+                    onto,
+                    λ u => λ v => Path(M, s(t(u, v), x), s(u, s(v, x))),
+                    λ u => λ v => set(s(t(u, v), x), s(u, s(v, x))),
+                    λ u => λ v => scalarAssoc[A, M](C, V, u, v, x),
+                    a,
+                    b
+                ),
+                oneScalar[A, M](C, V)
+            )
+        )
+    )
+
+// Conversely an A-module annihilated by I has a descended action,
+// with [a]·x computing to a·x.
+pub def residueModule[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: AnnihilatedBy[A, M](C, V, P)
+): Module(QuotRing(C, P), M, quotientRing(C, P, I_)) =
+    (
+        fst(V),
+        (residueAction[A, M](C, V, P, I_, h), residueActionLaws[A, M](C, V, P, I_, h))
+    )
+
+// An A-linear map between A/I-modules is automatically A/I-linear.
+pub def residueLinearMap[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    V: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    W: Module(QuotRing(C, P), N, quotientRing(C, P, I_)),
+    f: LinearMap[A, M, N](
+        C,
+        restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), V),
+        restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+): LinearMap[QuotRing(C, P), M, N](quotientRing(C, P, I_), V, W) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let g = fst(fst(f)) in
+    let s = scalar[B, M](D, V) in
+    let t = scalar[B, N](D, W) in
+    (
+        fst(f),
+        λ a => λ x => bySurjection(
+            residue(C, P),
+            residueOnto(C, P),
+            λ b => Path(N, g(s(b, x)), t(b, g(x))),
+            λ b => groupSet(fst(fst(W)), g(s(b, x)), t(b, g(x))),
+            λ b => snd(f)(b)(x),
+            a
+        )
+    )
+
+pub def residueLinearEquiv[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    V: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    W: Module(QuotRing(C, P), N, quotientRing(C, P, I_))
+): BiEquiv(
+    LinearMap[QuotRing(C, P), M, N](quotientRing(C, P, I_), V, W),
+    LinearMap[A, M, N](
+        C,
+        restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), V),
+        restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let q = residueHom(C, P, I_) in
+    let U = restrictScalars[A, B, M](C, D, q, V) in
+    let T = restrictScalars[A, B, N](C, D, q, W) in
+    let get = restrictLinear[A, B, M, N](C, D, q, V, W) in
+    let put = residueLinearMap[A, M, N](C, P, I_, V, W) in
+    equiv_[LinearMap[B, M, N](D, V, W), LinearMap[A, M, N](C, U, T)](
+        get,
+        put,
+        λ f => linearExt[B, M, N](D, V, W, put(get(f)), f, λ x => refl),
+        λ g => linearExt[A, M, N](C, U, T, get(put(g)), g, λ x => refl)
+    )

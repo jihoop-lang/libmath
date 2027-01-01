@@ -1,0 +1,191 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { SetObject, subtypePath, subtypeSet }
+import "category.jhl" { allSets }
+import "eilenbergmoore.jhl" {
+    MonadAlgebra,
+    PreservesAction,
+    algebraAction,
+    algebraMultiplication,
+    algebraUnit,
+    eilenbergMoore
+}
+import "isomorphism.jhl" { Iso }
+import "state.jhl" { stateMonad }
+import "statealgebra.jhl" { stateAlgebra }
+import "univalentalgebras.jhl" { algebraSquarePath, monadAlgebraIso }
+import "univalent.jhl" { isoToPath }
+import "univalentsets.jhl" { allSetsUnivalent, setIsoAction }
+
+// A state algebra interprets "set the state to w and return x".
+pub def stateWrite.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    w: fst(W),
+    x: fst(fst(X))
+): fst(fst(X)) =
+    algebraAction(allSets.{u}, stateMonad.{u}(W), X, λ jhl_unused933 => (w, x))
+
+// Multiplication for a write followed by a computation p. In
+// particular a second write overrides the first.
+pub lemma stateWriteAction.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    w: fst(W),
+    p: fst(W) -> Prod(fst(W), fst(fst(X)))
+): let put = stateWrite.{u}(W, X) in
+let a = algebraAction(allSets.{u}, stateMonad.{u}(W), X) in
+Path(fst(fst(X)), put(w, a(p)), put(fst(p(w)), snd(p(w)))) =
+    path i => algebraMultiplication(allSets.{u}, stateMonad.{u}(W), X, rev(i), λ jhl_unused1462 => (w, p))
+
+private def Fixed.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)), x: fst(fst(X))): Type(u) =
+    Pi(w: fst(W), Path(fst(fst(X)), stateWrite.{u}(W, X, w, x), x))
+
+private opaque fixedProp.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)), x: fst(fst(X))): IsProp(Fixed.{u}(W, X, x)) =
+    λ p => λ q => path i => λ w => snd(fst(X))(stateWrite.{u}(W, X, w, x))(x)(p(w))(q(w))(i)
+
+// The values independent of the state form the parameter set Y
+// in a representation of X as the algebra of functions W -> Y.
+pub def stateInvariants.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W))): SetObject.{u} =
+    let P = Fixed.{u}(W, X) in
+    (
+        Sigma(x: fst(fst(X)), P(x)),
+        subtypeSet.{u, u}[fst(fst(X))](P, fixedProp.{u}(W, X), snd(fst(X)))
+    )
+
+private def invariantPath.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    x: fst(stateInvariants.{u}(W, X)),
+    y: fst(stateInvariants.{u}(W, X)),
+    p: Path(fst(fst(X)), fst(x), fst(y))
+): Path(fst(stateInvariants.{u}(W, X)), x, y) =
+    subtypePath.{u, u}[fst(fst(X))](Fixed.{u}(W, X), fixedProp.{u}(W, X), x, y, p)
+
+pub def stateObserve.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    x: fst(fst(X)),
+    w: fst(W)
+): fst(stateInvariants.{u}(W, X)) =
+    (
+        stateWrite.{u}(W, X, w, x),
+        λ v => stateWriteAction.{u}(W, X, v, λ jhl_unused2852 => (w, x))
+    )
+
+pub def stateAssemble.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    h: fst(W) -> fst(stateInvariants.{u}(W, X))
+): fst(fst(X)) =
+    algebraAction(allSets.{u}, stateMonad.{u}(W), X, λ w => (w, fst(h(w))))
+
+// Observe an element in each possible state, then put it back
+// together by reading the current state once.
+pub lemma stateAssembleObserve.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)), x: fst(fst(X))): Path(fst(fst(X)), stateAssemble.{u}(W, X, stateObserve.{u}(W, X, x)), x) =
+    let M = stateMonad.{u}(W) in
+    let p = path i => algebraMultiplication(allSets.{u}, M, X, rev(i), λ w => (w, λ jhl_unused3532 => (w, x))) in
+    concat(p, x, path i => algebraUnit(allSets.{u}, M, X, i, x))
+
+pub lemma stateObserveAssemble.{u = 0}(
+    W: SetObject.{u},
+    X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    h: fst(W) -> fst(stateInvariants.{u}(W, X))
+): Path(
+    fst(W) -> fst(stateInvariants.{u}(W, X)),
+    stateObserve.{u}(W, X, stateAssemble.{u}(W, X, h)),
+    h
+) =
+    let g = stateObserve.{u}(W, X, stateAssemble.{u}(W, X, h)) in
+    path i => λ w => let p = stateWriteAction.{u}(W, X, w, λ v => (v, fst(h(v)))) in
+    invariantPath.{u}(W, X, g(w), h(w), concat(p, fst(h(w)), snd(h(w))(w)), i)
+
+private opaque stateObserveSquare.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W))): let Y = stateAlgebra.{u}(W, stateInvariants.{u}(W, X)) in
+PreservesAction(allSets.{u}, stateMonad.{u}(W), X, Y, stateObserve.{u}(W, X)) =
+    let a = algebraAction(allSets.{u}, stateMonad.{u}(W), X) in
+    let f = stateObserve.{u}(W, X) in
+    path i => λ p => λ w => invariantPath.{u}(W, X, f(a(p), w), f(snd(p(w)), fst(p(w))), stateWriteAction.{u}(W, X, w, p), i)
+
+private def stateCarrierIso.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W))): let Y = stateAlgebra.{u}(W, stateInvariants.{u}(W, X)) in
+Iso(allSets.{u}, fst(X), fst(Y)) =
+    (
+        stateObserve.{u}(W, X),
+        (
+            stateAssemble.{u}(W, X),
+            (
+                path i => λ x => stateAssembleObserve.{u}(W, X, x, i),
+                path i => λ h => stateObserveAssemble.{u}(W, X, h, i)
+            )
+        )
+    )
+
+pub def stateRepresentation.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W))): let E = eilenbergMoore(allSets.{u}, stateMonad.{u}(W)) in
+Iso(E, X, stateAlgebra.{u}(W, stateInvariants.{u}(W, X))) =
+    let Y = stateAlgebra.{u}(W, stateInvariants.{u}(W, X)) in
+    monadAlgebraIso(
+        allSets.{u},
+        stateMonad.{u}(W),
+        X,
+        Y,
+        stateCarrierIso.{u}(W, X),
+        stateObserveSquare.{u}(W, X)
+    )
+
+// This representation needs no chosen state, including when W is empty.
+pub lemma stateRepresentationPath.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W))): Path(
+    MonadAlgebra(allSets.{u}, stateMonad.{u}(W)),
+    X,
+    stateAlgebra.{u}(W, stateInvariants.{u}(W, X))
+) =
+    let Y = stateAlgebra.{u}(W, stateInvariants.{u}(W, X)) in
+    algebraSquarePath(
+        allSets.{u},
+        stateMonad.{u}(W),
+        allSetsUnivalent.{u},
+        X,
+        Y,
+        stateCarrierIso.{u}(W, X),
+        stateObserveSquare.{u}(W, X)
+    )
+
+pub lemma stateRepresentationTransport.{u = 0}(W: SetObject.{u}, X: MonadAlgebra(allSets.{u}, stateMonad.{u}(W)), x: fst(fst(X))): let p = stateRepresentationPath.{u}(W, X) in
+Path(
+    fst(W) -> fst(stateInvariants.{u}(W, X)),
+    transport(path i => fst(fst(p(i))), x),
+    stateObserve.{u}(W, X, x)
+) =
+    let Y = stateAlgebra.{u}(W, stateInvariants.{u}(W, X)) in
+    setIsoAction.{u}(fst(X), fst(Y), stateCarrierIso.{u}(W, X), x)
+
+// A function W -> Y is fixed by all writes exactly when each
+// evaluation gives its constant value. Now we can use a state w0.
+pub def stateConstant.{u = 0}(W: SetObject.{u}, Y: SetObject.{u}, y: fst(Y)): fst(stateInvariants.{u}(W, stateAlgebra.{u}(W, Y))) =
+    (λ jhl_unused6601 => y, λ jhl_unused6612 => refl)
+
+pub lemma stateParameterPath.{u = 0}(W: SetObject.{u}, w0: fst(W), Y: SetObject.{u}): Path(SetObject.{u}, stateInvariants.{u}(W, stateAlgebra.{u}(W, Y)), Y) =
+    let A = stateAlgebra.{u}(W, Y) in
+    let X = stateInvariants.{u}(W, A) in
+    let c = stateConstant.{u}(W, Y) in
+    let d: Iso(allSets.{u}, X, Y) = (
+            λ f => fst(f)(w0),
+            (
+                c,
+                (
+                    path i => λ f => invariantPath.{u}(W, A, c(fst(f)(w0)), f, snd(f)(w0), i),
+                    refl
+                )
+            )
+        ) in
+    isoToPath(allSets.{u}, allSetsUnivalent.{u}, X, Y, d)
+
+// This is the object map of the fully faithful state comparison.
+// Both functions remain transparent, including the recovered parameter.
+pub def stateClassification.{u = 0}(W: SetObject.{u}, w0: fst(W)): BiEquiv(SetObject.{u}, MonadAlgebra(allSets.{u}, stateMonad.{u}(W))) =
+    equiv_[SetObject.{u}, MonadAlgebra(allSets.{u}, stateMonad.{u}(W))](
+        stateAlgebra.{u}(W),
+        stateInvariants.{u}(W),
+        stateParameterPath.{u}(W, w0),
+        λ X => sym(stateRepresentationPath.{u}(W, X))
+    )

@@ -1,0 +1,95 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup }
+import "../algebra/ring.jhl" { CommRing, plus }
+import "../algebra/ringhom.jhl" { mapAdd }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { sectionOnto }
+import "../resolution/algebra.jhl" { RAlgebra, algRing }
+import "../resolution/diagram.jhl" { Augmentation, SimplicialAlgebra }
+import "../resolution/edges.jhl" { SectionEdges }
+import "edges.jhl" { FormDescent, descendProducts }
+import "pull.jhl" { pullFormZero }
+import "symbols.jhl" { factorOnSymbols }
+
+// In weight zero, descend an additive map along a set section by
+// evaluating on a chosen lift. An edge supplies independence of the
+// lift, which in turn proves additivity.
+private opaque descendFunctions[R: Type, N: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    split: Pi(a: fst(A), Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    G: AbelianGroup(N)
+): FormDescent[R, N](K, A, F, S, u, G, zero) =
+    let P = F(zero) in
+    let Q = F(suc(zero)) in
+    let B = algRing(K, P) in
+    let C = algRing(K, A) in
+    let h = fst(u)(zero) in
+    let g = fst(fst(h)) in
+    λ t => λ e => let w = λ b: fst(A) => fst(t)(s(b)) in
+    let same_ = λ x: fst(P) => let b = edges(x) in
+        let q = fst(b) in
+        let z = λ r: SimplexOp(suc(zero), zero) => pullFormZero(K, Q, P, fst(S)(suc(zero))(zero)(r), q) in
+        path i => hcomp(
+            N,
+            e(q, rev(i)),
+            rev(i),
+            path j => fst(t)(concat(z(finalOp(zero)), s(g(x)), snd(snd(b)), j)),
+            i,
+            path j => fst(t)(concat(z(initialFaceOp), x, fst(snd(b)), j))
+        ) in
+    let sum = λ x: fst(A) => λ y: fst(A) => concat(
+            mapAdd[fst(P), fst(A)](B, C, fst(h), s(x), s(y)),
+            plus(fst(C), x, y),
+            path i => plus(fst(C), split(x, i), split(y, i))
+        ) in
+    (
+        (
+            w,
+            λ x => λ y => path i => hcomp(
+                N,
+                same_(plus(fst(B), s(x), s(y)), i),
+                rev(i),
+                path j => w(sum(x, y, j)),
+                i,
+                path j => snd(t)(s(x))(s(y))(j)
+            )
+        ),
+        λ x => concat(path i => w(pullFormZero(K, P, A, h, x, i)), fst(t)(x), same_(x))
+    )
+
+pub opaque descendForms[R: Type, N: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    split: Pi(a: fst(A), Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    G: AbelianGroup(N),
+    p: Nat
+): FormDescent[R, N](K, A, F, S, u, G, p) =
+    let h = fst(u)(zero) in
+    let onto = sectionOnto(fst(fst(h)), s, split) in
+    match p {
+        zero => descendFunctions[R, N](K, A, F, S, u, s, split, edges, G),
+        suc(n) with (ih) => λ t => λ e => factorOnSymbols[R, N](
+                K,
+                F(zero),
+                A,
+                h,
+                onto,
+                G,
+                n,
+                t,
+                descendProducts[R, N](K, A, F, S, u, s, edges, G, n, ih, t, e)
+            )
+    }

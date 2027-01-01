@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, ringOne }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "block.jhl" { CoefficientBlock }
+import "coefficienttrace.jhl" { coefficientTrace }
+import "dot.jhl" { blockDotBasis, blockDotComm }
+import "representatives.jhl" { blockOverlap, blockPolynomialRead, blockSection }
+import "residues.jhl" { blockOverlapRead }
+import "reverse.jhl" { reverseBlock, reverseSlot }
+import "trace.jhl" { traceProduct }
+import "traceformula.jhl" { twistTraceFormula }
+import "vectors.jhl" { blockBasis }
+
+pub opaque blockTraceProduct[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m), w: CoefficientBlock(R, m)): Path(
+    R,
+    traceProduct(K, fst(fst(blockSection(K, m, v))), blockOverlap(K, m, w)),
+    coefficientTrace(K, m, v, w)
+) =
+    let p = twistTraceFormula(K, m, blockSection(K, m, v), blockOverlap(K, m, w)) in
+    concat(
+        p,
+        coefficientTrace(K, m, v, w),
+        path i => coefficientTrace(K, m, fst(blockPolynomialRead(K, m, v, i)), blockOverlapRead(K, m, w, i))
+    )
+
+// The matrix of the trace on the explicit chart and overlap
+// representatives is the reversal permutation matrix.
+pub opaque blockTraceBasis[R: Type](K: CommRing(R), m: Nat, i: Slot(m), j: Slot(m)): Path(
+    R,
+    traceProduct(
+        K,
+        fst(fst(blockSection(K, m, blockBasis(K, m, i)))),
+        blockOverlap(K, m, blockBasis(K, m, j))
+    ),
+    blockBasis(K, m, j, reverseSlot(m, i))
+) =
+    let a = blockBasis(K, m, i) in
+    let b = blockBasis(K, m, j) in
+    let c = reverseBlock[R](m, b) in
+    concat(
+        blockTraceProduct(K, m, a, b),
+        c(i),
+        concat(blockDotComm(K, m, a, c), c(i), blockDotBasis(K, m, c, i))
+    )
+
+private opaque basisSelf[R: Type](K: CommRing(R), m: Nat): Pi(i: Slot(m), Path(R, blockBasis(K, m, i, i), ringOne(fst(K)))) =
+    match m {
+        zero => λ i => match i {},
+        suc(n) with (ih) => λ i => match i {
+                firstSlot => refl,
+                laterSlot(j) => ih(j)
+            }
+    }
+
+pub opaque blockTraceNormalized[R: Type](K: CommRing(R), m: Nat, i: Slot(m)): Path(
+    R,
+    traceProduct(
+        K,
+        fst(fst(blockSection(K, m, blockBasis(K, m, i)))),
+        blockOverlap(K, m, blockBasis(K, m, reverseSlot(m, i)))
+    ),
+    ringOne(fst(K))
+) =
+    let j = reverseSlot(m, i) in
+    concat(blockTraceBasis(K, m, i, j), ringOne(fst(K)), basisSelf(K, m, j))

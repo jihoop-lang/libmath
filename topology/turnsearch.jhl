@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/firstmultiple.jhl" { belowFirstMember, firstMemberDivides }
+import "../algebra/intdivision.jhl" { differenceBound }
+import "../algebra/intdomain.jhl" { absZeroInt }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/intperiod.jhl" { magnitudeDivides }
+import "../algebra/intunits.jhl" { absInt }
+import "../algebra/subgroup.jhl" { difference, mulDifference }
+import "../cardinal/finite.jhl" { pigeonhole }
+import "../cardinal/order.jhl" { Injection }
+import "../data/integer.jhl" { Above, addInt }
+import "../data/nat.jhl" { Nat, suc }
+import "../data/natorder.jhl" { NatBefore }
+import "../data/natsearch.jhl" { FirstBefore, NoneBefore, firstBefore }
+import "../data/slotindex.jhl" { decideSlot, natOfSlot, slotBelow, slotIndexInjective }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/decidable.jhl" { decidableSet, decideBy }
+import "../foundations/disjunction.jhl" { onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit }
+import "exactturn.jhl" { ExactTurnPeriod, turnMultiple }
+import "turndifference.jhl" { turnDifference }
+import "turnsubgroup.jhl" { turnSubgroup }
+
+// Search the positive return times 1,...,n by indexing them at 0,...,n-1.
+private def returnsAfter(P: Circle_ -> Type, r: P(base), k: Nat): Type =
+    TurnFixed(Above(suc(k)), P, r)
+
+// Without an early return, the first n+1 destinations are distinct.
+// A collision yields a signed return of magnitude at most n.
+private opaque mustReturn(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    n: Nat,
+    e: Injection(P(base), Slot(n)),
+    h: NoneBefore(returnsAfter(P, r), n)
+): Empty =
+    let m = suc(n) in
+    let X = Slot(m) in
+    let t = natOfSlot(m) in
+    let f = λ i: X => turnOrbit(P, r, Above(t(i))) in
+    let inj: Pi(i: X, Pi(j: X, Path(P(base), f(i), f(j)) -> Path(X, i, j))) = λ i => λ j => λ p => let x = Above(t(i)) in
+        let y = Above(t(j)) in
+        let z = difference(integerGroup, x, y) in
+        let b = differenceBound(m, t(i), t(j), slotBelow(m, i), slotBelow(m, j)) in
+        let w = fst(turnDifference(P, r, x, y))(p) in
+        let u = turnMultiple(
+                z,
+                P,
+                s,
+                r,
+                w,
+                Above(absInt(z)),
+                magnitudeDivides(z, Above(absInt(z)), refl)
+            ) in
+        let v = absZeroInt(z, belowFirstMember(turnSubgroup(P, s, r), n, h, absInt(z), b, u)) in
+        let q = concat(path k => addInt(x, v(rev(k))), y, mulDifference(integerGroup, x, y)) in
+        slotIndexInjective(m, i, j, path k => absInt(q(k))) in
+    pigeonhole(
+        n,
+        (λ i => fst(e)(f(i)), λ i => λ j => λ p => inj(i, j, snd(e)(f(i))(f(j))(p)))
+    )
+
+pub lemma firstTurnExact(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    n: Nat,
+    h: TurnFixed(Above(suc(n)), P, r),
+    k: Pi(x: Nat, NatBefore(x, n) -> TurnFixed(Above(suc(x)), P, r) -> Empty)
+): ExactTurnPeriod(Above(suc(n)), P, r) =
+    (h, firstMemberDivides(turnSubgroup(P, s, r), n, h, k))
+
+// Even for a disconnected cover an injection into n slots bounds
+// the exact positive period of each individual sheet.
+pub def boundedTurnPeriod(P: Circle_ -> Type, r: P(base), n: Nat, e: Injection(P(base), Slot(n))): Sigma(k: Nat, Prod(NatBefore(k, n), ExactTurnPeriod(Above(suc(k)), P, r))) =
+    let f = returnsAfter(P, r) in
+    let d = decideBy[P(base), Slot(n)](fst(e), snd(e), decideSlot(n)) in
+    let s = decidableSet[P(base)](d) in
+    let h: FirstBefore(f, n) = match firstBefore(f, λ k => d(turnOrbit(P, r, Above(suc(k))), r), n) {
+            onLeft(t) => t,
+            onRight(k) => absurd(FirstBefore(f, n), mustReturn(P, s, r, n, e, k))
+        } in
+    let q = snd(snd(h)) in
+    (fst(h), (fst(snd(h)), firstTurnExact(P, s, r, fst(h), fst(q), snd(q))))

@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, inverse, inverseInverse, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/product.jhl" { prodGroup }
+import "../cech/split.jhl" { ResidueCoordinate }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { Injective }
+import "triangular.jhl" { blockProjection }
+
+pub def blockResidue[P: Type, V: Type, W: Type](
+    G: Group(P),
+    K: Group(V),
+    L: Group(W),
+    e: GroupIso(P, Prod(V, P), G, prodGroup[V, P](K, G)),
+    j: GroupIso(Prod(P, P), W, prodGroup[P, P](G, G), L)
+): GroupHom(W, V, L, K) =
+    composeHom[W, Prod(P, P), V](L, prodGroup[P, P](G, G), K, fst(snd(j)), blockProjection[P, V](G, K, e))
+
+// The map (x,y) ↦ (−x, fill(0,y)) is injective. Its image consists
+// precisely of pairs whose second component has a zero initial block.
+// The missing block is the entire cokernel.
+pub def gapRow[P: Type, V: Type, W: Type](
+    G: Group(P),
+    K: Group(V),
+    L: Group(W),
+    e: GroupIso(P, Prod(V, P), G, prodGroup[V, P](K, G)),
+    j: GroupIso(Prod(P, P), W, prodGroup[P, P](G, G), L),
+    d: Prod(P, P) -> W,
+    eq: Pi(z: Prod(P, P), Path(W, d(z), fst(fst(j))((inverse(G, fst(z)), fst(fst(snd(e)))((unit(K), snd(z)))))))
+): Prod(Injective(Prod(P, P), W, d), ResidueCoordinate[Prod(P, P), W, V](L, K, d)) =
+    let U = Prod(P, P) in
+    let cut = fst(fst(e)) in
+    let fill = fst(fst(snd(e))) in
+    let join_ = fst(fst(j)) in
+    let halves = fst(fst(snd(j))) in
+    let raw: U -> U = λ z => (inverse(G, fst(z)), fill((unit(K), snd(z)))) in
+    let recover = λ z: U => concat(path i => halves(eq(z, i)), raw(z), fst(snd(snd(j)))(raw(z))) in
+    let read = λ z: U => concat(
+            path i => cut(snd(recover(z, i))),
+            (unit(K), snd(z)),
+            snd(snd(snd(e)))((unit(K), snd(z)))
+        ) in
+    let restore = λ z: U => concat(path i => inverse(G, fst(recover(z, i))), fst(z), inverseInverse(G, fst(z))) in
+    let residue = blockResidue[P, V, W](G, K, L, e, j) in
+    (
+        λ z => λ t => λ h => path i => hcomp(
+            U,
+            (inverse(G, fst(halves(h(i)))), snd(cut(snd(halves(h(i)))))),
+            rev(i),
+            path s => (restore(z, s), snd(read(z, s))),
+            i,
+            path s => (restore(t, s), snd(read(t, s)))
+        ),
+        (
+            residue,
+            (
+                λ z => path i => fst(read(z, i)),
+                (
+                    λ w => λ p => let u = halves(w) in
+                    let y = snd(cut(snd(u))) in
+                    let z: U = (inverse(G, fst(u)), y) in
+                    let q = concat(
+                            path i => fill((p(rev(i)), y)),
+                            snd(u),
+                            fst(snd(snd(e)))(snd(u))
+                        ) in
+                    let pathBack = path i => join_((inverseInverse(G, fst(u), i), q(i))) in
+                    (z, concat(eq(z), w, concat(pathBack, w, snd(snd(snd(j)))(w)))),
+                    λ v => let a: Prod(V, P) = (v, unit(G)) in
+                    let u: U = (unit(G), fill(a)) in
+                    let p = concat(
+                            path i => cut(snd(fst(snd(snd(j)))(u)(i))),
+                            a,
+                            snd(snd(snd(e)))(a)
+                        ) in
+                    (join_(u), path i => fst(p(i)))
+                )
+            )
+        )
+    )

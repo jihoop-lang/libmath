@@ -1,0 +1,60 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/conjugacy.jhl" { ConjugacyClasses, Conjugate, ConjugateHom, HomClasses, homClassesPreIso }
+import "../algebra/group.jhl" { Group, cancelRight, mul, unit }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { quotMapEquiv }
+import "circle.jhl" { Circle_, base }
+import "circlecharacter.jhl" {
+    circleCharacter,
+    circleGenerator,
+    circleHomExt,
+    circleRead,
+    circleUniversal,
+    turnFamily
+}
+import "conjugation.jhl" { changeMark }
+import "fundamental.jhl" { Pi1, fundamentalGroup }
+import "monodromy.jhl" { LoopRepresentation, monodromy }
+import "presentation.jhl" { ComplexPi1, complexGroup, groupPoint }
+import "presentationcover.jhl" { complexPi1Iso }
+import "unpointed.jhl" { FreeClasses }
+
+// On the circle, conjugating the image of its one generator is enough.
+// Mark the family for y at d. Its character agrees with that of x
+// on the generator by the equation x.d = d.y.
+pub opaque conjugateTurns[A: Type](G: Group(A), x: A, y: A, r: Conjugate(G, x, y)): ConjugateHom[Pi1(Circle_, base), A](fundamentalGroup(Circle_, base), G, circleCharacter(G, x), circleCharacter(G, y)) =
+    let d = fst(r) in
+    let F = fst(turnFamily(G, y)) in
+    let v = mul(G, d, unit(G)) in
+    let h = monodromy(base, G, (F, v)) in
+    let t = changeMark(base, G, F, unit(G), v, d, refl) in
+    let q = concat(t(circleGenerator), mul(G, d, y), path i => mul(G, d, circleRead(G, y, i))) in
+    let b = cancelRight(G, d, fst(h)(circleGenerator), x, concat(q, mul(G, x, d), sym(snd(r)))) in
+    let e = circleHomExt(
+            G,
+            h,
+            circleCharacter(G, x),
+            concat(b, fst(circleCharacter(G, x))(circleGenerator), sym(circleRead(G, x)))
+        ) in
+    (
+        d,
+        λ z => concat(
+            path i => mul(G, fst(e(rev(i)))(z), d),
+            mul(G, d, fst(circleCharacter(G, y))(z)),
+            t(z)
+        )
+    )
+
+pub def circleFreeClasses[A: Type](G: Group(A)): BiEquiv(FreeClasses(base, G), ConjugacyClasses(G)) =
+    quotMapEquiv[LoopRepresentation(Circle_, base, A, G), A](
+        ConjugateHom[Pi1(Circle_, base), A](fundamentalGroup(Circle_, base), G),
+        Conjugate(G),
+        circleUniversal(G),
+        λ f => λ g => λ r => (fst(r), snd(r)(circleGenerator)),
+        conjugateTurns(G)
+    )
+
+// A presentation complex recovers arbitrary homomorphisms up to
+// conjugacy in the target group.
+pub def complexFreeClasses[A: Type, B: Type](G: Group(A), H: Group(B)): BiEquiv(HomClasses[A, B](G, H), FreeClasses(groupPoint(A, G), H)) =
+    homClassesPreIso[ComplexPi1(G), A, B](complexGroup(G), G, H, complexPi1Iso(G))

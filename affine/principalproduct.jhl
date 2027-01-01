@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/fraction.jhl" { Den, Fraction, expandEq, expandFrac, fraction, fractionPath }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { sym }
+import "../geometry/sheaf.jhl" { restrictSection, sectionExt }
+import "../geometry/space.jhl" { SubOpen }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, pointDen }
+import "../geometry/stalk.jhl" { Stalk, germ }
+import "../geometry/structure.jhl" { structureSheaf }
+import "../geometry/zariski.jhl" { distinguished, zariski }
+import "principalsections.jhl" { PrincipalSections, awayFraction, principalFractionValue, principalSection }
+import "scalars.jhl" { basicPower, powerProduct }
+
+pub def principalProductSub[A: Type](C: CommRing(A), f: A, g: A): SubOpen(zariski(C), distinguished(C, times(fst(C), f, g)), distinguished(C, f)) =
+    λ p => λ u => fst(basicFactors(C, p, f, g, u))
+
+// At a point of D(fg) expand numerator and denominator by g^n.
+private opaque expandAtProduct[A: Type](C: CommRing(A), f: A, g: A, a: A, n: Nat, p: Spec(C), u: fst(p)(times(fst(C), f, g))): let d = times(fst(C), f, g) in
+let b = times(fst(C), a, ringPower(C, g, n)) in
+let v = principalProductSub(C, f, g, p, u) in
+Path(
+    Stalk(C, p),
+    germ(C, p, a, ringPower(C, f, n), basicPower(C, p, f, v, n)),
+    germ(C, p, b, ringPower(C, d, n), basicPower(C, p, d, u, n))
+) =
+    let S = pointDen(C, p) in
+    let m = times(fst(C)) in
+    let d = m(f, g) in
+    let v = basicFactors(C, p, f, g, u) in
+    let t = ringPower(C, g, n) in
+    let r = ringPower(C, f, n) in
+    let z = ringPower(C, d, n) in
+    let s: Den(C, S) = (t, basicPower(C, p, g, snd(v), n)) in
+    let x: Fraction(C, S) = (a, (r, basicPower(C, p, f, fst(v), n))) in
+    let y: Fraction(C, S) = (m(a, t), (z, basicPower(C, p, d, u, n))) in
+    let e = fractionPath(
+            C,
+            S,
+            expandFrac(C, S, s, x),
+            y,
+            snd(C)(t)(a),
+            joinFunctorLaw(snd(C)(t)(r), z, sym(powerProduct(C, f, g, n)))
+        ) in
+    joinFunctorLaw(sym(expandEq(C, S, s, x)), fraction(C, S, y), path i => fraction(C, S, e(i)))
+
+// Restriction from D(f) to D(fg) sends a/f^n to (a g^n)/(fg)^n.
+// This calculation holds over every ring, with no detection assumption.
+pub opaque principalProductFraction[A: Type](C: CommRing(A), f: A, g: A, a: A, n: Nat): let d = times(fst(C), f, g) in
+let b = times(fst(C), a, ringPower(C, g, n)) in
+Path(
+    PrincipalSections(C, d),
+    restrictSection(
+        zariski(C),
+        structureSheaf(C),
+        distinguished(C, f),
+        distinguished(C, d),
+        principalProductSub(C, f, g),
+        principalSection(C, f, awayFraction(C, f, a, n))
+    ),
+    principalSection(C, d, awayFraction(C, d, b, n))
+) =
+    let d = times(fst(C), f, g) in
+    let b = times(fst(C), a, ringPower(C, g, n)) in
+    let T = zariski(C) in
+    let H = structureSheaf(C) in
+    let V = distinguished(C, d) in
+    let j = principalProductSub(C, f, g) in
+    let x = principalSection(C, f, awayFraction(C, f, a, n)) in
+    let y = principalSection(C, d, awayFraction(C, d, b, n)) in
+    sectionExt(
+        T,
+        H,
+        V,
+        restrictSection(T, H, distinguished(C, f), V, j, x),
+        y,
+        λ p => λ u => path i => hcomp(
+            Stalk(C, p),
+            expandAtProduct(C, f, g, a, n, p, u, i),
+            rev(i),
+            path k => principalFractionValue(C, f, a, n, p, j(p, u), rev(k)),
+            i,
+            path k => principalFractionValue(C, d, b, n, p, u, rev(k))
+        )
+    )

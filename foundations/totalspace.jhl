@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "contractible.jhl" { IsContr, contrProp }
+import "cubical.jhl" { concat, equiv_, pathToEquiv, sym }
+import "equivalence.jhl" { composeEquiv, inverseLeft }
+import "reindex.jhl" { reindexSigma }
+import "sets.jhl" { propSet }
+import "surjection.jhl" { FiberOf }
+
+// The fiber of the projection of a dependent pair is the given
+// family. Move the second component along the chosen path in the base.
+pub def projectionFiber.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), x: X): BiEquiv(Sigma(t: Sigma(y: X, P(y)), Path(X, fst(t), x)), P(x)) =
+    let F = Sigma(t: Sigma(y: X, P(y)), Path(X, fst(t), x)) in
+    let read = λ t: F => transport(path i => P(snd(t)(i)), snd(fst(t))) in
+    let back: P(x) -> F = λ z => ((x, z), refl) in
+    equiv_[F, P(x)](
+        read,
+        back,
+        λ t => let p = snd(t) in
+        path i => (
+            (p(rev(i)), transp(path j => P(p(rev(i) & j)), i, snd(fst(t)))),
+            path j => p(rev(i) | j)
+        ),
+        λ z => path i => transp(refl(P(x)), i, z)
+    )
+
+// A model of the total space gives the same fibers after projection.
+pub def realizedFiber.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v)](P: X -> Type(w), e: BiEquiv(Y, Sigma(x: X, P(x))), x: X): BiEquiv(FiberOf(Y, X, λ y => fst(fst(e)(y)), x), P(x)) =
+    let V = Sigma(t: X, P(t)) in
+    let S = FiberOf(Y, X, λ y => fst(fst(e)(y)), x) in
+    let T = FiberOf(V, X, λ t => fst(t), x) in
+    composeEquiv[S, T, P(x)](
+        reindexSigma.{v, max(u, w), u}[Y, V](e, λ t => Path(X, fst(t), x)),
+        projectionFiber.{u, w}[X](P, x)
+    )
+
+pub def realizedFiberAlong.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v)](
+    P: X -> Type(w),
+    e: BiEquiv(Y, Sigma(x: X, P(x))),
+    f: Y -> X,
+    h: Pi(y: Y, Path(X, fst(fst(e)(y)), f(y))),
+    x: X
+): BiEquiv(FiberOf(Y, X, f, x), P(x)) =
+    let T = FiberOf(Y, X, λ y => fst(fst(e)(y)), x) in
+    let p = path i => FiberOf(Y, X, λ y => h(y, rev(i)), x) in
+    composeEquiv[FiberOf(Y, X, f, x), T, P(x)](pathToEquiv(p), realizedFiber.{u, v, w}[X, Y](P, e, x))
+
+// Abstract the two laws separately so specializing the base to a
+// space of structured families leaves the two maps computational.
+private opaque centerFiberLeft.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), c: IsContr(X), z: P(fst(c))): Path(P(fst(c)), transport(path i => P(snd(c)(fst(c))(rev(i))), z), z) =
+    let a = fst(c) in
+    let e = propSet[X](contrProp[X](c), a, a, snd(c)(a), refl) in
+    concat(
+        path i => transport(path j => P(e(i, rev(j))), z),
+        z,
+        path i => transp(refl(P(a)), i, z)
+    )
+
+private opaque centerFiberRight.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), c: IsContr(X), t: Sigma(x: X, P(x))): Path(Sigma(x: X, P(x)), (fst(c), transport(path i => P(snd(c)(fst(t))(rev(i))), snd(t))), t) =
+    let p = snd(c)(fst(t)) in
+    path i => (p(i), transp(path j => P(p(i | rev(j))), i, snd(t)))
+
+// Over a contractible base, inclusion of the central fiber is
+// an equivalence. Keep the inclusion transparent.
+pub def centerFiber.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), c: IsContr(X)): BiEquiv(P(fst(c)), Sigma(x: X, P(x))) =
+    let a = fst(c) in
+    let S = Sigma(x: X, P(x)) in
+    let back = λ t: S => transport(path i => P(snd(c)(fst(t))(rev(i))), snd(t)) in
+    equiv_[P(a), S](
+        λ z => (a, z),
+        back,
+        centerFiberLeft.{u, v}[X](P, c),
+        centerFiberRight.{u, v}[X](P, c)
+    )
+
+// Over a contractible base, evaluating a section at the center
+// determines all its values. Transport along the contraction builds
+// the section back, including when P has higher paths.
+pub def centerSections.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), c: IsContr(X)): BiEquiv(Pi(x: X, P(x)), P(fst(c))) =
+    let a = fst(c) in
+    let p = snd(c) in
+    let e = propSet[X](contrProp[X](c), a, a, p(a), refl) in
+    let build = λ z: P(a) => λ x: X => transport(path i => P(p(x, i)), z) in
+    equiv_[Pi(x: X, P(x)), P(a)](
+        λ f => f(a),
+        build,
+        λ f => path i => λ x => transp(path j => P(p(x, i | j)), i, f(p(x, i))),
+        λ z => concat(
+            path i => transport(path j => P(e(i, j)), z),
+            z,
+            path i => transp(refl(P(a)), i, z)
+        )
+    )
+
+pub def outgoingPathsContr.{u = 0}[X: Type(u)](x: X): IsContr(Sigma(y: X, Path(X, x, y))) =
+    ((x, refl), λ t => path i => (snd(t)(i), path j => snd(t)(i & j)))
+
+// A path in the base ending under t is a path in the total space
+// ending at t with a free choice of starting lift. Slide the section
+// of a lifted path backwards from its moving endpoint for the first law.
+pub def projectionPaths.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), x: X, t: Sigma(y: X, P(y))): BiEquiv(Sigma(a: P(x), Path(Sigma(y: X, P(y)), (x, a), t)), Path(X, x, fst(t))) =
+    let S = Sigma(a: P(x), Path(Sigma(y: X, P(y)), (x, a), t)) in
+    let T = Path(X, x, fst(t)) in
+    let read = λ s: S => path i => fst(snd(s)(i)) in
+    let lift: T -> S = λ p => (
+            transport(path j => P(p(rev(j))), snd(t)),
+            path i => (p(i), transp(path j => P(p(i | rev(j))), i, snd(t)))
+        ) in
+    equiv_[S, T](
+        read,
+        lift,
+        λ s => let p = read(s) in
+        let q = snd(s) in
+        path k => (
+            transp(path j => P(p(rev(k) & rev(j))), k, snd(q(rev(k)))),
+            path i => (
+                p(i),
+                transp(path j => P(p(i | (rev(k) & rev(j)))), k | i, snd(q(i | rev(k))))
+            )
+        ),
+        λ p => refl
+    )
+
+// Lift a path with its starting point fixed. The first coordinate
+// is transport of the chosen element, the inverse is projection.
+pub def projectionPathsFrom.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), t: Sigma(x: X, P(x)), y: X): BiEquiv(Path(X, fst(t), y), Sigma(b: P(y), Path(Sigma(x: X, P(x)), t, (y, b)))) =
+    let T = Sigma(x: X, P(x)) in
+    let A = Sigma(b: P(y), Path(T, (y, b), t)) in
+    let B = Sigma(b: P(y), Path(T, t, (y, b))) in
+    let e = projectionPaths.{u, v}[X](P, y, t) in
+    let back: B -> A = λ d => (fst(d), sym(snd(d))) in
+    let front: A -> B = λ d => (fst(d), sym(snd(d))) in
+    equiv_[Path(X, fst(t), y), B](
+        λ p => front(fst(snd(snd(e)))(sym(p))),
+        λ d => sym(fst(e)(back(d))),
+        λ p => path i => sym(snd(snd(snd(e)))(sym(p))(i)),
+        λ d => path i => front(inverseLeft[A, Path(X, y, fst(t))](fst(e), snd(e), back(d), i))
+    )

@@ -1,0 +1,132 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "ideal.jhl" { Ideal }
+import "idealproduct.jhl" { IdealProduct, idealProduct, idealProductLeast, inIdealProduct }
+import "linear.jhl" { fromRegular }
+import "module.jhl" { multiplyLinear, regularModule }
+import "multiples.jhl" { Multiples, principalGenerator, principalIdeal }
+pub import "multiples.jhl" { principalLeast }
+import "ring.jhl" { CommRing, times, timesAssoc }
+import "submodule.jhl" { preSubmodule }
+
+// The ideal quotient (I : a) tests whether multiplication by a
+// carries an element into I.
+pub opaque colonIdeal[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), a: A): Ideal(C, λ x => P(times(fst(C), x, a))) =
+    let V = regularModule(C) in
+    preSubmodule[A, A, A](C, V, V, fromRegular[A, A](C, V, a), P, I_)
+
+private opaque leftColon[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), a: A): Ideal(C, λ x => P(times(fst(C), a, x))) =
+    let V = regularModule(C) in
+    preSubmodule[A, A, A](C, V, V, multiplyLinear[A, A](C, V, a), P, I_)
+
+pub opaque idealProductAssoc[A: Type](C: CommRing(A), P: A -> Type, Q: A -> Type, T: A -> Type, x: A): BiEquiv(
+    IdealProduct(C, IdealProduct(C, P, Q), T, x),
+    IdealProduct(C, P, IdealProduct(C, Q, T), x)
+) =
+    let m = times(fst(C)) in
+    let pq = IdealProduct(C, P, Q) in
+    let qt = IdealProduct(C, Q, T) in
+    let L = IdealProduct(C, pq, T) in
+    let R = IdealProduct(C, P, qt) in
+    let I_ = idealProduct(C, pq, T) in
+    let J = idealProduct(C, P, qt) in
+    let get = idealProductLeast(
+            C,
+            pq,
+            T,
+            R,
+            J,
+            λ y => λ c => λ u => λ v => idealProductLeast(
+                C,
+                P,
+                Q,
+                λ t => R(m(t, c)),
+                colonIdeal(C, R, J, c),
+                λ a => λ b => λ p => λ q => transport(
+                    path i => R(timesAssoc(fst(C), a, b, c, rev(i))),
+                    inIdealProduct(C, P, qt, a, m(b, c), p, inIdealProduct(C, Q, T, b, c, q, v))
+                ),
+                y,
+                u
+            ),
+            x
+        ) in
+    let put = idealProductLeast(
+            C,
+            P,
+            qt,
+            L,
+            I_,
+            λ a => λ y => λ u => λ v => idealProductLeast(
+                C,
+                Q,
+                T,
+                λ t => L(m(a, t)),
+                leftColon(C, L, I_, a),
+                λ b => λ c => λ p => λ q => transport(
+                    path i => L(timesAssoc(fst(C), a, b, c, i)),
+                    inIdealProduct(C, pq, T, m(a, b), c, inIdealProduct(C, P, Q, a, b, u, p), q)
+                ),
+                y,
+                v
+            ),
+            x
+        ) in
+    equiv_[L(x), R(x)](
+        get,
+        put,
+        λ p => fst(fst(I_))(x)(put(get(p)))(p),
+        λ q => fst(fst(J))(x)(get(put(q)))(q)
+    )
+
+// (a)(b) = (ab), including for zero divisors.
+pub opaque principalProduct[A: Type](C: CommRing(A), a: A, b: A, x: A): BiEquiv(
+    IdealProduct(C, Multiples(C, a), Multiples(C, b), x),
+    Multiples(C, times(fst(C), a, b), x)
+) =
+    let m = times(fst(C)) in
+    let P = Multiples(C, a) in
+    let Q = Multiples(C, b) in
+    let L = IdealProduct(C, P, Q) in
+    let R = Multiples(C, m(a, b)) in
+    let I_ = idealProduct(C, P, Q) in
+    let J = principalIdeal(C, m(a, b)) in
+    let get = idealProductLeast(
+            C,
+            P,
+            Q,
+            R,
+            J,
+            λ u => λ v => λ p => λ q => principalLeast(
+                C,
+                a,
+                λ t => R(m(t, v)),
+                colonIdeal(C, R, J, v),
+                principalLeast(
+                    C,
+                    b,
+                    λ t => R(m(a, t)),
+                    leftColon(C, R, J, a),
+                    principalGenerator(C, m(a, b)),
+                    v,
+                    q
+                ),
+                u,
+                p
+            ),
+            x
+        ) in
+    let put = principalLeast(
+            C,
+            m(a, b),
+            L,
+            I_,
+            inIdealProduct(C, P, Q, a, b, principalGenerator(C, a), principalGenerator(C, b)),
+            x
+        ) in
+    equiv_[L(x), R(x)](
+        get,
+        put,
+        λ p => fst(fst(I_))(x)(put(get(p)))(p),
+        λ q => fst(fst(J))(x)(get(put(q)))(q)
+    )

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/inversestalk.jhl" { movingSource, stalkNaturality }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR, morphismExt, stalkMap }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt }
+import "../geometry/space.jhl" { Points }
+
+// To compare the two pullbacks on a germ a, represent a by a germ
+// upstairs at the image point. Transport of this representative is
+// compatible with the stalk homomorphisms of the immersion.
+private opaque cancelOnGerm(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    f: LRMorphism(W, X),
+    g: LRMorphism(W, X),
+    e: Path(LRMorphism(W, S), composeLR(W, X, S, f, fst(l)), composeLR(W, X, S, g, fst(l))),
+    w: Points(fst(W)),
+    p: Path(Points(fst(X)), fst(f)(w), fst(g)(w)),
+    a: stalkAt(X, fst(f)(w))
+): Path(
+    stalkAt(W, w),
+    fst(stalkMap(W, X, f, w))(a),
+    fst(stalkMap(W, X, g, w))(transport(path i => stalkAt(X, p(i)), a))
+) =
+    let x = fst(f)(w) in
+    let y = fst(g)(w) in
+    let q = path i => fst(e(i))(w) in
+    let d = snd(snd(l))(x) in
+    let b = fst(snd(d))(a) in
+    let eq = snd(snd(d))(a) in
+    let t = path i => fst(stalkMap(W, S, e(i), w))(transp(path k => stalkAt(S, q(i & k)), rev(i), b)) in
+    let h = stalkNaturality(X, S, fst(l), x, y, p, q, b) in
+    let u = concat(
+            h,
+            transport(path i => stalkAt(X, p(i)), a),
+            path k => transport(path i => stalkAt(X, p(i)), eq(k))
+        ) in
+    path i => hcomp(
+        stalkAt(W, w),
+        t(i),
+        rev(i),
+        path k => fst(stalkMap(W, X, f, w))(eq(k)),
+        i,
+        path k => fst(stalkMap(W, X, g, w))(u(k))
+    )
+
+// An open immersion is a monomorphism of locally ringed spaces.
+pub opaque immersionMono(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    f: LRMorphism(W, X),
+    g: LRMorphism(W, X),
+    e: Path(LRMorphism(W, S), composeLR(W, X, S, f, fst(l)), composeLR(W, X, S, g, fst(l)))
+): Path(LRMorphism(W, X), f, g) =
+    let p = λ w: Points(fst(W)) => fst(fst(snd(l)))(fst(f)(w))(fst(g)(w))(path i => fst(e(i))(w)) in
+    morphismExt(
+        W,
+        X,
+        f,
+        g,
+        path i => λ w => p(w, i),
+        path i => λ w => movingSource[stalkAt(W, w)](
+            X,
+            fst(f)(w),
+            fst(g)(w),
+            p(w),
+            ringAt(W, w),
+            stalkMap(W, X, f, w),
+            stalkMap(W, X, g, w),
+            cancelOnGerm(W, X, S, l, f, g, e, w, p(w)),
+            i
+        )
+    )

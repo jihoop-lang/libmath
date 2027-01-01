@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { GroupHom, homUnit }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive, distribRight, plus, ringZero, times, timesAssoc, zeroTimes }
+import "../algebra/ringhom.jhl" { mapZero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing, laurentScalar, laurentT }
+import "../laurent/division.jhl" { polyCons, polyHead }
+import "../laurent/parts.jhl" { laurentPositive }
+import "../laurent/shift.jhl" { laurentLeftCons }
+import "halves.jhl" { joinLaurentIso, laurentHalves }
+import "halvesscalar.jhl" { laurentHalvesScale }
+import "scalar.jhl" { commuteFactors, laurentScale }
+
+// The coefficient of t⁻¹ in a Laurent polynomial. Under dt this
+// is the residue used for the Čech trace H¹(O(−2)) → R.
+pub def laurentResidue[R: Type](K: CommRing(R), w: Laurent(K)): R =
+    polyHead(K, snd(laurentHalves(K, w)))
+
+pub def laurentResidueHom[R: Type](K: CommRing(R)): GroupHom(Laurent(K), R, additive(fst(laurentRing(K))), additive(fst(K))) =
+    let add = snd(fst(snd(joinLaurentIso(K)))) in
+    (laurentResidue(K), λ w => λ v => path i => polyHead(K, snd(add(w, v, i))))
+
+pub opaque laurentResidueScale[R: Type](K: CommRing(R), a: R, w: Laurent(K)): Path(R, laurentResidue(K, laurentScale(K, a, w)), times(fst(K), a, laurentResidue(K, w))) =
+    path i => polyHead(K, snd(laurentHalvesScale(K, a, w, i)))
+
+pub def traceProduct[R: Type](K: CommRing(R), x: Univariate(K), w: Laurent(K)): R =
+    laurentResidue(K, times(fst(laurentRing(K)), fst(laurentLeft(K))(x), w))
+
+pub opaque traceProductZero[R: Type](K: CommRing(R), w: Laurent(K)): Path(R, traceProduct(K, ringZero(fst(polyRing(K, One))), w), ringZero(fst(K))) =
+    let D = laurentRing(K) in
+    let h = mapZero[Univariate(K), Laurent(K)](polyRing(K, One), D, laurentLeft(K)) in
+    let p = concat(path i => times(fst(D), h(i), w), ringZero(fst(D)), zeroTimes(fst(D), w)) in
+    concat(
+        path i => laurentResidue(K, p(i)),
+        ringZero(fst(K)),
+        homUnit[Laurent(K), R](additive(fst(D)), additive(fst(K)), laurentResidueHom(K))
+    )
+
+// Res((c + t·x)w) = c·Res(w) + Res(x·(t·w)).
+pub opaque traceProductCons[R: Type](K: CommRing(R), c: R, x: Univariate(K), w: Laurent(K)): Path(
+    R,
+    traceProduct(K, polyCons(K, c, x), w),
+    plus(
+        fst(K),
+        times(fst(K), c, laurentResidue(K, w)),
+        traceProduct(K, x, times(fst(laurentRing(K)), laurentT(K), w))
+    )
+) =
+    let D = laurentRing(K) in
+    let S = fst(D) in
+    let a = fst(laurentScalar(K))(c) in
+    let b = fst(laurentLeft(K))(x) in
+    let t = laurentT(K) in
+    let u = times(S, a, w) in
+    let v = times(S, b, times(S, t, w)) in
+    let r = concat(timesAssoc(S, t, b, w), v, commuteFactors(D, t, b, w)) in
+    let e = concat(
+            path i => times(S, laurentLeftCons(K, c, x, i), w),
+            plus(S, u, v),
+            concat(
+                distribRight(S, w, a, laurentPositive(K, x)),
+                plus(S, u, v),
+                path i => plus(S, u, r(i))
+            )
+        ) in
+    let eq = concat(
+            path i => laurentResidue(K, e(i)),
+            plus(fst(K), laurentResidue(K, u), laurentResidue(K, v)),
+            snd(laurentResidueHom(K))(u)(v)
+        ) in
+    let scale = path i => plus(fst(K), laurentResidueScale(K, c, w, i), laurentResidue(K, v)) in
+    concat(eq, scale(i1), scale)

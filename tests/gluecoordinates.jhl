@@ -1,0 +1,177 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../cech/pair.jhl" { MatchingPair }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/disjunction.jhl" { orLeft }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { idImmersion, imageOpen, intoImage }
+import "../geometry/localspec.jhl" { localGlobalSections }
+import "../geometry/morphism.jhl" { Global, globalRing, pullGlobalHom }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/specfunctor.jhl" { affineMapId }
+import "../geometry/structure.jhl" { globalElement }
+import "../gluing/coordinatesaffine.jhl" { affineGlobalComparison, affineGlobalHom, affineGlobalRingEquiv }
+import "../gluing/coordinatesvalues.jhl" { affineGlobalInjective, affineGlobalValues }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../gluing/globalmatching.jhl" { matchingPairRing }
+
+// The repeated cover of Spec K works over any ring. For local K the
+// inverse of the coordinate map is supplied by evaluation at its closed point.
+private def repeatedChartSquare(X: LocallyRingedSpace): let i = idImmersion(X) in
+GlueDiagram(X, X, X, i, i, X, i, i) =
+    let i = idImmersion(X) in
+    let U = imageOpen(X, X, i) in
+    (
+        λ x => orLeft[fst(U)(x), fst(U)(x)](intoImage(X, X, i, x)),
+        (refl, λ x => λ y => λ p => (x, (refl, p)))
+    )
+
+private module RepeatedAffine[A: Type](K: CommRing(A)) {
+    private def P(): Type = MatchingPair[A, A, A](λ x => x, λ y => y)
+
+    private def H(): CommRing(P) =
+        matchingPairRing[A, A, A](K, K, K, idRingHom(K), idRingHom(K))
+
+    private def X(): LocallyRingedSpace = affineSpace(K)
+
+    private def section(): RingHom(P, Global(X), H, globalRing(X)) =
+        let j = idImmersion(X) in
+        let e = sym(affineMapId(K)) in
+        affineGlobalHom[A, A, A](
+            K,
+            K,
+            K,
+            idRingHom(K),
+            idRingHom(K),
+            j,
+            j,
+            e,
+            e,
+            X,
+            j,
+            j,
+            repeatedChartSquare(X)
+        )
+
+    private def restrict(z: P): Global(X) =
+        fst(pullGlobalHom(X, X, fst(idImmersion(X))))(fst(section)(z))
+
+    private lemma values(z: P): Sigma(left: Path(Global(X), restrict(z), globalElement(K, fst(fst(z)))), Path(Global(X), restrict(z), globalElement(K, snd(fst(z))))) =
+        let j = idImmersion(X) in
+        let e = sym(affineMapId(K)) in
+        affineGlobalValues[A, A, A](
+            K,
+            K,
+            K,
+            idRingHom(K),
+            idRingHom(K),
+            j,
+            j,
+            e,
+            e,
+            X,
+            j,
+            j,
+            repeatedChartSquare(X),
+            z
+        )
+
+    // Recover the equation between the coordinates using both projection
+    // laws and injectivity, independently of the witness stored in z.
+    private lemma matchAgain(l: IsLocal(K), z: P): Path(A, fst(fst(z)), snd(fst(z))) =
+        let t = snd(localGlobalSections(K, l)) in
+        let p = values(z) in
+        biInjective[A, Global(X)](
+            globalElement(K),
+            t,
+            fst(fst(z)),
+            snd(fst(z)),
+            path i => hcomp(
+                Global(X),
+                restrict(z),
+                rev(i),
+                path m => fst(p)(m),
+                i,
+                path m => snd(p)(m)
+            )
+        )
+
+    private lemma reflect(l: IsLocal(K), z: P, w: P, h: Path(Global(X), fst(section)(z), fst(section)(w))): Path(P, z, w) =
+        let j = idImmersion(X) in
+        let e = sym(affineMapId(K)) in
+        let inj = biInjective[A, Global(X)](globalElement(K), snd(localGlobalSections(K, l))) in
+        affineGlobalInjective[A, A, A](
+            K,
+            K,
+            K,
+            idRingHom(K),
+            idRingHom(K),
+            j,
+            j,
+            e,
+            e,
+            inj,
+            inj,
+            X,
+            j,
+            j,
+            repeatedChartSquare(X),
+            z,
+            w,
+            h
+        )
+
+    private def comparison(l: IsLocal(K)): RingEquiv(P, Global(X), H, globalRing(X)) =
+        let j = idImmersion(X) in
+        let e = sym(affineMapId(K)) in
+        let t = snd(localGlobalSections(K, l)) in
+        affineGlobalRingEquiv[A, A, A](
+            K,
+            K,
+            K,
+            idRingHom(K),
+            idRingHom(K),
+            j,
+            j,
+            e,
+            e,
+            t,
+            t,
+            biInjective[A, Global(X)](globalElement(K), t),
+            X,
+            j,
+            j,
+            repeatedChartSquare(X)
+        )
+
+    private lemma same_(l: IsLocal(K)): Path(RingHom(P, Global(X), H, globalRing(X)), fst(comparison(l)), section) =
+        refl
+
+    private lemma compareValues(l: IsLocal(K), z: P): Sigma(left: Path(Global(X), restrict(z), globalElement(K, fst(fst(z)))), Path(Global(X), restrict(z), globalElement(K, snd(fst(z))))) =
+        let j = idImmersion(X) in
+        let e = sym(affineMapId(K)) in
+        let t = snd(localGlobalSections(K, l)) in
+        let h = affineGlobalComparison[A, A, A](
+                K,
+                K,
+                K,
+                idRingHom(K),
+                idRingHom(K),
+                j,
+                j,
+                e,
+                e,
+                t,
+                t,
+                biInjective[A, Global(X)](globalElement(K), t),
+                X,
+                j,
+                j,
+                repeatedChartSquare(X)
+            ) in
+        snd(h)(z)
+}

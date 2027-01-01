@@ -1,0 +1,106 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, xor2 }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/intunits.jhl" { intNegative, integerUnitSign, signedOne }
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, pathToEquiv, ua_ }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reflection.jhl" { connectedFactor }
+import "../foundations/sets.jhl" { IsSet, boolSet }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/univalence.jhl" { uaRight, univalence }
+import "circle.jhl" { Circle_, base }
+import "circledegree.jhl" { circleMapDegreeId }
+import "circlemaps.jhl" { circleMapClasses, circleMapDegree, rotateBy }
+import "circleorientation.jhl" {
+    circleAutomorphisms,
+    circleDegreeLaws,
+    circleReflection,
+    circleReflectionDegree,
+    reversesCircle
+}
+import "connected.jhl" { circleConnected }
+import "degree.jhl" { degreeSignCompose, degreeUnit }
+import "universegroup.jhl" {
+    UniversePi1,
+    pathToEquivConcat,
+    universeClassRefl,
+    universeGroup,
+    universeGroupIso,
+    universeInvariants
+}
+
+pub lemma circleDegreeSign(e: BiEquiv(Circle_, Circle_)): Path(Int, circleMapDegree(fst(e)), signedOne(reversesCircle(e))) =
+    integerUnitSign(
+        circleMapDegree(fst(e)),
+        degreeUnit[Circle_](circleMapClasses, circleDegreeLaws, fst(e), snd(e))
+    )
+
+pub lemma reversesCircleCompose(e: BiEquiv(Circle_, Circle_), f: BiEquiv(Circle_, Circle_)): Path(Bool, reversesCircle(composeEquiv(e, f)), xor2(reversesCircle(e), reversesCircle(f))) =
+    degreeSignCompose[Circle_](circleMapClasses, circleDegreeLaws, e, f)
+
+pub lemma rotationSign(x: Circle_): Path(Bool, reversesCircle(rotateBy(x)), false) =
+    let b = reversesCircle(rotateBy(x)) in
+    let a = path i => intNegative(circleMapDegreeId(i)) in
+    truncRec[Path(Circle_, base, x), Path(Bool, b, false)](
+        λ p => concat(path i => reversesCircle(rotateBy(p(rev(i)))), false, a),
+        boolSet(b, false),
+        circleConnected(x)
+    )
+
+// The first coordinate retains the image of base. Passing to the
+// components forgets that coordinate and leaves the sign.
+pub def circleUniverseLoops(): BiEquiv(Path(Type, Circle_, Circle_), Prod(Circle_, Bool)) =
+    composeEquiv[Path(Type, Circle_, Circle_), BiEquiv(Circle_, Circle_), Prod(Circle_, Bool)](univalence(Circle_, Circle_), circleAutomorphisms)
+
+pub def circleOrientations(): BiEquiv(UniversePi1(Circle_), Bool) =
+    connectedFactor[BiEquiv(Circle_, Circle_), Circle_, Bool](circleAutomorphisms, base, circleConnected, boolSet)
+
+pub def circleAutIso(): GroupIso(UniversePi1(Circle_), Bool, universeGroup(Circle_), fst(f2Add)) =
+    universeGroupIso[Bool](Circle_, fst(f2Add), circleOrientations, reversesCircleCompose)
+
+pub def circleLoopSign(p: Path(Type, Circle_, Circle_)): Bool =
+    reversesCircle(pathToEquiv(p))
+
+pub lemma circleLoopSignConcat(p: Path(Type, Circle_, Circle_), q: Path(Type, Circle_, Circle_)): Path(
+    Bool,
+    circleLoopSign(concat(p, Circle_, q)),
+    xor2(circleLoopSign(p), circleLoopSign(q))
+) =
+    concat(
+        path i => reversesCircle(pathToEquivConcat(p, q, i)),
+        xor2(circleLoopSign(p), circleLoopSign(q)),
+        reversesCircleCompose(pathToEquiv(p), pathToEquiv(q))
+    )
+
+pub lemma circleLoopSignUa(e: BiEquiv(Circle_, Circle_)): Path(Bool, circleLoopSign(ua_(e)), reversesCircle(e)) =
+    path i => reversesCircle(uaRight(e, i))
+
+pub lemma circleLoopSignRefl(): Path(Bool, circleLoopSign(refl), false) =
+    concat(
+        path i => fst(circleOrientations)(universeClassRefl(Circle_, i)),
+        false,
+        rotationSign(base)
+    )
+
+pub lemma circleLoopSignReflection(): Path(Bool, circleLoopSign(ua_(circleReflection)), true) =
+    concat(
+        circleLoopSignUa(circleReflection),
+        true,
+        path i => intNegative(circleReflectionDegree(i))
+    )
+
+pub lemma circleLoopExt(
+    p: Path(Type, Circle_, Circle_),
+    q: Path(Type, Circle_, Circle_),
+    a: Path(Circle_, transport(p, base), transport(q, base)),
+    d: Path(Bool, circleLoopSign(p), circleLoopSign(q))
+): Path(Path(Type, Circle_, Circle_), p, q) =
+    biInjective(fst(circleUniverseLoops), snd(circleUniverseLoops), p, q, path i => (a(i), d(i)))
+
+pub def circleLoopUniversal.{v = 0}[B: Type(v)](s: IsSet(B)): BiEquiv(Bool -> B, Path(Type, Circle_, Circle_) -> B) =
+    universeInvariants.{v}[Bool, B](Circle_, circleOrientations, s)
+
+pub lemma circleLoopUniversalBeta.{v = 0}[B: Type(v)](s: IsSet(B), k: Bool -> B, p: Path(Type, Circle_, Circle_)): Path(B, fst(circleLoopUniversal.{v}[B](s))(k)(p), k(circleLoopSign(p))) =
+    refl

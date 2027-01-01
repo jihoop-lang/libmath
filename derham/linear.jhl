@@ -1,0 +1,48 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, unitMul }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc }
+import "differential.jhl" { exteriorD, exteriorHom, exteriorScale }
+import "forms.jhl" { Forms, formsModule }
+import "symbol.jhl" { wedgeDBase }
+
+// Restrict the coefficients of Ωⁿ to the base ring R. Here the extra
+// term d(h r) ∧ x in the product rule vanishes.
+pub def relativeModule[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Module(R, Forms[R, A](K, C, h, n), K) =
+    restrictScalars[R, A, Forms[R, A](K, C, h, n)](K, C, h, formsModule[R, A](K, C, h, n))
+
+pub opaque exteriorBase[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    n: Nat,
+    r: R,
+    x: Forms[R, A](K, C, h, n)
+): Path(
+    Forms[R, A](K, C, h, suc(n)),
+    exteriorD[R, A](
+        K,
+        C,
+        h,
+        n,
+        scalar[R, Forms[R, A](K, C, h, n)](K, relativeModule[R, A](K, C, h, n), r, x)
+    ),
+    scalar[R, Forms[R, A](K, C, h, suc(n))](K, relativeModule[R, A](K, C, h, suc(n)), r, exteriorD[R, A](K, C, h, n, x))
+) =
+    let M = Forms[R, A](K, C, h, suc(n)) in
+    let U = relativeModule[R, A](K, C, h, suc(n)) in
+    let G = fst(fst(U)) in
+    let t = scalar[R, M](K, U, r, exteriorD[R, A](K, C, h, n, x)) in
+    path i => hcomp(
+        M,
+        mul[M](G, wedgeDBase[R, A](K, C, h, n, r, x, i), t),
+        rev(i),
+        path j => exteriorScale[R, A](K, C, h, n, fst(h)(r), x, rev(j)),
+        i,
+        path j => unitMul[M](G, t, j)
+    )
+
+pub def exteriorLinear[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): LinearMap[R, Forms[R, A](K, C, h, n), Forms[R, A](K, C, h, suc(n))](K, relativeModule[R, A](K, C, h, n), relativeModule[R, A](K, C, h, suc(n))) =
+    (exteriorHom[R, A](K, C, h, n), exteriorBase[R, A](K, C, h, n))

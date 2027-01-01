@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, pathToEquiv, sym, ua_ }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/reindex.jhl" { reindexSigma }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/truncation.jhl" { truncIsProp }
+import "../foundations/univalence.jhl" { uaEta, uaRight }
+import "coverclass.jhl" { classifyCovers, coverClass, coverFrames }
+import "monodromy.jhl" { BasedConnected, LoopRepresentation, MarkedTorsors, monodromy, torsorFiber }
+import "pointed.jhl" { PointedMap }
+import "representation.jhl" { monodromyEquiv }
+import "setuniverse.jhl" { permutationGroup }
+import "torsor.jhl" { K1 }
+import "unmarked.jhl" { UnmarkedFamily, forgetFamilyMark }
+import "unpointed.jhl" { FreeClasses, freeClass, unpointedMark }
+
+pub def MarkedCover(X: Type, a: X, A: Type): Type(1) = PointedMap.{0, 1}(X, a, Type, A)
+
+pub def CoverRepresentation(X: Type, a: X, A: Type, s: IsSet(A)): Type =
+    LoopRepresentation(X, a, BiEquiv(A, A), permutationGroup(A, s))
+
+// A marking of the underlying family is exactly a frame of the
+// reference fiber, with the direction of the path reversed.
+private def chosenFrame[X: Type](a: X, A: Type): BiEquiv(MarkedCover(X, a, A), Sigma(F: UnmarkedFamily(X, a, A), BiEquiv(A, fst(F)(a)))) =
+    let U = MarkedCover(X, a, A) in
+    let V = Sigma(F: UnmarkedFamily(X, a, A), BiEquiv(A, fst(F)(a))) in
+    let f: U -> V = λ F => (forgetFamilyMark(a, A, F), pathToEquiv(sym(snd(F)))) in
+    let g: V -> U = λ t => (fst(fst(t)), sym(ua_(snd(t)))) in
+    equiv_[U, V](
+        f,
+        g,
+        λ F => path i => (fst(F), sym(uaEta(sym(snd(F)), i))),
+        λ t => path i => (
+            (
+                fst(fst(t)),
+                truncIsProp(BiEquiv(fst(fst(t))(a), A), snd(fst(f(g(t)))), snd(fst(t)), i)
+            ),
+            uaRight(snd(t), i)
+        )
+    )
+
+pub def markedFrames[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): MarkedTorsors(X, a, BiEquiv(A, A), permutationGroup(A, s)) =
+    (coverFrames(a, c, A, s, forgetFamilyMark(a, A, F)), pathToEquiv(sym(snd(F))))
+
+private opaque markedFrameBiInv[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A)): BiInv(
+    MarkedCover(X, a, A),
+    MarkedTorsors(X, a, BiEquiv(A, A), permutationGroup(A, s)),
+    markedFrames(a, c, A, s)
+) =
+    let G = permutationGroup(A, s) in
+    let K = K1(BiEquiv(A, A), G) in
+    let U = UnmarkedFamily(X, a, A) in
+    let V = Sigma(F: U, BiEquiv(A, fst(F)(a))) in
+    let W = MarkedTorsors(X, a, BiEquiv(A, A), G) in
+    let e = reindexSigma.{1, 1, 0}[U, X -> K](classifyCovers(a, c, A, s), λ f => torsorFiber(G, f, a)) in
+    snd(composeEquiv[MarkedCover(X, a, A), V, W](chosenFrame(a, A), e))
+
+pub def coverRepresentation[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): CoverRepresentation(X, a, A, s) =
+    monodromy(a, permutationGroup(A, s), markedFrames(a, c, A, s, F))
+
+private opaque representationBiInv[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A)): BiInv(MarkedCover(X, a, A), CoverRepresentation(X, a, A, s), coverRepresentation(a, c, A, s)) =
+    let G = permutationGroup(A, s) in
+    let V = MarkedTorsors(X, a, BiEquiv(A, A), G) in
+    snd(composeEquiv[MarkedCover(X, a, A), V, CoverRepresentation(X, a, A, s)](
+            (markedFrames(a, c, A, s), markedFrameBiInv(a, c, A, s)),
+            monodromyEquiv(a, G, c)
+        ))
+
+pub def classifyMarkedCovers[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A)): BiEquiv(MarkedCover(X, a, A), CoverRepresentation(X, a, A, s)) =
+    (coverRepresentation(a, c, A, s), representationBiInv(a, c, A, s))
+
+pub lemma coverClassForget[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): Path(
+    FreeClasses(a, permutationGroup(A, s)),
+    coverClass(a, c, A, s, forgetFamilyMark(a, A, F)),
+    freeClass(a, permutationGroup(A, s), coverRepresentation(a, c, A, s, F))
+) =
+    let M = markedFrames(a, c, A, s, F) in
+    unpointedMark(a, permutationGroup(A, s), fst(M), snd(M))

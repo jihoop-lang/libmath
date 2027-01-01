@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/powers.jhl" { doubleNat, powerTwo }
+import "../data/slots.jhl" { More, Slot, firstSlot, laterSlot, singleSlot }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { composeBiInv, inverseLeft }
+import "../foundations/product.jhl" { Prod }
+import "basis.jhl" { FiniteBasis }
+import "free.jhl" { Monomial }
+
+// Interlace the two copies by taking the even and odd slots together.
+pub def pairedSlots(n: Nat): BiEquiv(Slot(doubleNat(n)), Prod(Bool, Slot(n))) =
+    match n {
+        zero => equiv_[Empty, Prod(Bool, Empty)](
+                λ i => match i {},
+                λ x => snd(x),
+                λ i => match i {},
+                λ x => match snd(x) {}
+            ),
+        suc(k) with (ih) => let J = Slot(doubleNat(k)) in
+            let D = More(More(J)) in
+            let B = Prod(Bool, Slot(suc(k))) in
+            let f: D -> B = λ i => match i {
+                    firstSlot => (false, firstSlot(Slot(k))),
+                    laterSlot(j) => match j {
+                            firstSlot => (true, firstSlot(Slot(k))),
+                            laterSlot(l) => (fst(fst(ih)(l)), laterSlot(Slot(k), snd(fst(ih)(l))))
+                        }
+                } in
+            let g = fst(snd(snd(ih))) in
+            let pair = λ b: Bool => λ i: Slot(suc(k)) => match i {
+                    firstSlot => if b { laterSlot(More(J), firstSlot(J)) } else { firstSlot(More(J)) },
+                    laterSlot(l) => laterSlot(More(J), laterSlot(J, g((b, l))))
+                } in
+            let h: B -> D = λ x => pair(fst(x), snd(x)) in
+            let back = inverseLeft[J, Prod(Bool, Slot(k))](fst(ih), snd(ih)) in
+            let right: Pi(b: Bool, Pi(j: Slot(suc(k)), Path(B, f(pair(b, j)), (b, j)))) = λ b => λ j => match j {
+                    firstSlot => if b { refl } else { refl },
+                    laterSlot(l) => let p = snd(snd(snd(ih)))((b, l)) in
+                        path t => (fst(p(t)), laterSlot(Slot(k), snd(p(t))))
+                } in
+            equiv_[D, B](
+                f,
+                h,
+                λ i => match i {
+                    firstSlot => refl,
+                    laterSlot(j) => match j {
+                            firstSlot => refl,
+                            laterSlot(l) => path t => laterSlot(More(J), laterSlot(J, back(l, t)))
+                        }
+                },
+                λ x => right(fst(x), snd(x))
+            )
+    }
+
+pub def monomialSlots(n: Nat): BiEquiv(Slot(powerTwo(n)), Monomial(n)) =
+    match n {
+        zero => singleSlot,
+        suc(k) with (ih) => let I_ = Slot(powerTwo(k)) in
+            let Y = Prod(Bool, I_) in
+            let Z = Monomial(suc(k)) in
+            let u = pairedSlots(powerTwo(k)) in
+            let v = equiv_[Y, Z](
+                    λ x => (fst(x), fst(ih)(snd(x))),
+                    λ x => (fst(x), fst(snd(snd(ih)))(snd(x))),
+                    λ x => path t => (fst(x), inverseLeft[I_, Monomial(k)](fst(ih), snd(ih), snd(x), t)),
+                    λ x => path t => (fst(x), snd(snd(snd(ih)))(snd(x))(t))
+                ) in
+            (
+                λ i => fst(v)(fst(u)(i)),
+                composeBiInv[Slot(powerTwo(suc(k))), Y, Z](fst(u), fst(v), snd(u), snd(v))
+            )
+    }
+
+pub def barIndices(): FiniteBasis = (Monomial, λ n => (powerTwo(n), monomialSlots(n)))

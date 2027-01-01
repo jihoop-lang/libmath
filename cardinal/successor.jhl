@@ -1,0 +1,126 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/effective.jhl" { Props }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "basic.jhl" { Cardinal, cardProp, cardProp2, cardinality, mapCard }
+import "bernstein.jhl" { ExcludedMiddle }
+import "hartogs.jhl" { hartogs, hartogsLE, hartogsLT }
+import "hartogsorder.jhl" { hartogsOrder }
+import "order.jhl" { CardLE, CardLT, Injection, cardLEPath, cardLEProp, cardLETrans, cardLTLE, cardLTProp }
+import "ordercode.jhl" { Hartogs, hartogsSet }
+import "wellorder.jhl" { PointsOf, WellOrder, WellOrdered, pullOrder }
+
+// Seal the quotient at each iteration. Otherwise every successor adds
+// the entire definition of a well-order to the depth of the normal form.
+pub opaque hartogsStages(): Sigma(f: SetObject -> SetObject, Pi(X: SetObject, Path(SetObject, hartogsSet(X), f(X)))) =
+    (hartogsSet, λ X => refl)
+
+pub def successorSet(X: SetObject): SetObject = fst(hartogsStages)(X)
+
+pub opaque moveWellOrder(A: Type, B: Type, p: Path(Type, A, B), s: WellOrder(A)): WellOrder(B) =
+    transport(path i => WellOrder(p(i)), s)
+
+pub opaque successorOrder(em: ExcludedMiddle, X: SetObject): WellOrder(fst(successorSet(X))) =
+    moveWellOrder(
+        Hartogs(X),
+        fst(successorSet(X)),
+        path i => fst(snd(hartogsStages)(X)(i)),
+        hartogsOrder(em, X)
+    )
+
+// Hartogs descends to sizes, even when the input lacks a chosen
+// well-order. Its successor property uses well-orderability explicitly.
+pub def cardSucc(): Cardinal -> Cardinal = mapCard(successorSet)
+
+pub lemma cardSuccHartogs(X: SetObject): Path(Cardinal, cardSucc(cardinality(X)), hartogs(X)) =
+    path i => cardinality(snd(hartogsStages)(X)(rev(i)))
+
+pub def wellOrdering(X: SetObject): Props =
+    (Trunc(WellOrder(fst(X))), truncIsProp(WellOrder(fst(X))))
+
+pub def WellOrderable(x: Cardinal): Type = fst(fst(x)(wellOrdering))
+
+pub lemma wellOrderableProp(x: Cardinal): IsProp(WellOrderable(x)) =
+    snd(fst(x)(wellOrdering))
+
+pub lemma orderedSize(W: WellOrdered): WellOrderable(cardinality(fst(W))) =
+    inc(WellOrder(PointsOf(W)), snd(W))
+
+pub opaque wellOrderableLE(em: ExcludedMiddle, x: Cardinal, y: Cardinal): CardLE(x, y) -> WellOrderable(y) -> WellOrderable(x) =
+    let P = λ a: Cardinal => λ b: Cardinal => CardLE(a, b) -> WellOrderable(b) -> WellOrderable(a) in
+    cardProp2(
+        P,
+        λ a => λ b => λ u => λ v => path i => λ f => λ h => wellOrderableProp(a, u(f, h), v(f, h), i),
+        λ X => λ Y => λ e => λ w => let T = WellOrderable(cardinality(X)) in
+        let s = wellOrderableProp(cardinality(X)) in
+        truncRec[Injection(fst(X), fst(Y)), T](
+            λ f => truncRec[WellOrder(fst(Y)), T](
+                λ r => inc(WellOrder(fst(X)), pullOrder(em, (Y, r), fst(X), fst(f), snd(f))),
+                s,
+                w
+            ),
+            s,
+            e
+        ),
+        x,
+        y
+    )
+
+pub opaque cardSuccOrdered(em: ExcludedMiddle, x: Cardinal): WellOrderable(cardSucc(x)) =
+    cardProp(
+        λ a => WellOrderable(cardSucc(a)),
+        λ a => wellOrderableProp(cardSucc(a)),
+        λ X => orderedSize((successorSet(X), successorOrder(em, X))),
+        x
+    )
+
+pub opaque cardSuccLT(em: ExcludedMiddle, x: Cardinal): WellOrderable(x) -> CardLT(x, cardSucc(x)) =
+    cardProp(
+        λ a => WellOrderable(a) -> CardLT(a, cardSucc(a)),
+        λ a => λ u => λ v => path i => λ h => cardLTProp(a, cardSucc(a), u(h), v(h), i),
+        λ X => λ w => cardLTLE(
+            cardinality(X),
+            hartogs(X),
+            cardSucc(cardinality(X)),
+            truncRec[WellOrder(fst(X)), CardLT(cardinality(X), hartogs(X))](λ r => hartogsLT(em, (X, r)), cardLTProp(cardinality(X), hartogs(X)), w),
+            cardLEPath(sym(cardSuccHartogs(X)))
+        ),
+        x
+    )
+
+pub opaque cardSuccLeast(em: ExcludedMiddle, x: Cardinal, y: Cardinal): WellOrderable(y) -> (CardLE(y, x) -> Empty) -> CardLE(cardSucc(x), y) =
+    let P = λ a: Cardinal => λ b: Cardinal => WellOrderable(b) -> (CardLE(b, a) -> Empty) -> CardLE(cardSucc(a), b) in
+    cardProp2(
+        P,
+        λ a => λ b => λ u => λ v => path i => λ h => λ n => cardLEProp(cardSucc(a), b, u(h, n), v(h, n), i),
+        λ X => λ Y => λ h => λ n => cardLETrans(
+            cardSucc(cardinality(X)),
+            hartogs(X),
+            cardinality(Y),
+            cardLEPath(cardSuccHartogs(X)),
+            truncRec[WellOrder(fst(Y)), CardLE(hartogs(X), cardinality(Y))](
+                λ r => hartogsLE(em, X, (Y, r), n),
+                cardLEProp(hartogs(X), cardinality(Y)),
+                h
+            )
+        ),
+        x,
+        y
+    )
+
+// Any purported intermediate size embeds into a well-ordered set.
+// Thus the argument rules out arbitrary intermediate cardinals.
+pub def NoIntermediate(x: Cardinal, y: Cardinal): Type(2) =
+    Pi(z: Cardinal, CardLT(x, z) -> CardLT(z, y) -> Empty)
+
+pub lemma cardSuccGap(em: ExcludedMiddle, x: Cardinal): NoIntermediate(x, cardSucc(x)) =
+    λ z => λ p => λ q => snd(q)(cardSuccLeast(
+        em,
+        x,
+        z,
+        wellOrderableLE(em, z, cardSucc(x), fst(q), cardSuccOrdered(em, x)),
+        snd(p)
+    ))

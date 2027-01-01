@@ -1,0 +1,176 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/truncation.jhl" { truncRec }
+import "germs.jhl" { AgreeAt, sameGerm }
+import "immersion.jhl" { CoversSpace, OpenImmersion, OpenInjection, fromImage }
+import "morphism.jhl" { inverseOpen, pullSection, stalkMap }
+import "ringsheaf.jhl" { LocallyRingedSpace, stalkAt, structure }
+import "sheaf.jhl" {
+    Assignment,
+    Formula,
+    Regular,
+    RegularAt,
+    Represents,
+    Section,
+    allGerms,
+    domainOf,
+    generatorSection,
+    generators,
+    valueAt
+}
+import "space.jhl" { Continuous, Near, Open, Points, Space, basisOpen, nearBoth, nearMap }
+
+// A condition that holds near x after precomposition by an open map
+// holds near f(x). Take the open image of a witnessing basic open.
+pub opaque openNear(
+    T: Space,
+    W: Space,
+    f: Points(T) -> Points(W),
+    h: OpenInjection(T, W, f),
+    x: Points(T),
+    P: Points(W) -> Type,
+    n: Near(T, x, λ z => P(f(z)))
+): Near(W, f(x), P) =
+    λ Q => λ s => λ k => n(
+        Q,
+        s,
+        λ b => λ u => λ a => let w = snd(h)(basisOpen(T, b)) in
+        let V = fst(w) in
+        nearMap(
+            W,
+            f(x),
+            fst(V),
+            P,
+            λ y => λ v => let t = snd(snd(w))(y)(v) in
+            transport(path i => P(snd(snd(t))(i)), a(fst(t), fst(snd(t)))),
+            snd(snd(V))(f(x))(fst(snd(w))(x)(u)),
+            Q,
+            s,
+            k
+        )
+    )
+
+// If the pullback of an assignment is regular, it is regular at every
+// point of the image. Represent the desired germ by a local formula.
+// Compare after pullback, then reflect equality using stalk injectivity.
+pub opaque reflectRegular(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    U: Open(fst(Y)),
+    b: Assignment(fst(Y), fst(structure(Y)), U),
+    a: Regular(
+        fst(X),
+        fst(structure(X)),
+        inverseOpen(X, Y, fst(j), U),
+        λ x => λ u => fst(stalkMap(X, Y, fst(j), x))(b(fst(fst(j))(x), u))
+    ),
+    x: Points(fst(X))
+): RegularAt(fst(Y), fst(structure(Y)), U, b, fst(fst(j))(x)) =
+    let T = fst(X) in
+    let W = fst(Y) in
+    let H = fst(structure(X)) in
+    let K = fst(structure(Y)) in
+    let f = fst(fst(j)) in
+    let h = stalkMap(X, Y, fst(j)) in
+    let V = inverseOpen(X, Y, fst(j), U) in
+    let c: Section(T, H, V) = (λ z => λ u => fst(h(z))(b(f(z), u)), a) in
+    λ u => λ Q => λ s => λ k => truncRec[
+        Represents(W, fst(K), generators(W, K), domainOf(W, K), valueAt(W, K), f(x), b(f(x), u)),
+        Q
+    ](
+        λ w => let g = fst(w) in
+        let D = domainOf(W, K, g) in
+        let E = inverseOpen(X, Y, fst(j), D) in
+        let d = pullSection(X, Y, fst(j), D, generatorSection(W, K, g)) in
+        let t = fst(snd(w)) in
+        let n = sameGerm(T, H, E, V, d, c, x, t, u, path i => fst(h(x))(snd(snd(w))(i))) in
+        let R = AgreeAt(T, H, E, V, d, c) in
+        let P = Formula(W, K, U, b, g) in
+        let m = nearBoth(T, x, fst(E), R, snd(snd(E))(x)(t), n) in
+        k(
+            g,
+            openNear(
+                T,
+                W,
+                f,
+                fst(snd(j)),
+                x,
+                P,
+                nearMap(
+                    T,
+                    x,
+                    λ z => Prod(fst(E)(z), R(z)),
+                    λ z => P(f(z)),
+                    λ z => λ r => (
+                        fst(r),
+                        λ v => biInjective[stalkAt(Y, f(z)), stalkAt(X, z)](
+                            fst(h(z)),
+                            snd(snd(j))(z),
+                            valueAt(W, K, g, f(z), fst(r)),
+                            b(f(z), v),
+                            snd(r)(fst(r))(v)
+                        )
+                    ),
+                    m
+                )
+            )
+        ),
+        s,
+        allGerms(W, K, f(x), b(f(x), u))
+    )
+
+// For a surjective open immersion, the inverse on points comes directly
+// from the open image data. No choice principle is used.
+pub def inversePoint(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    t: CoversSpace(X, Y, j),
+    y: Points(fst(Y))
+): Points(fst(X)) =
+    fst(fromImage(X, Y, j, y, t(y)))
+
+pub def pointRetract(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    t: CoversSpace(X, Y, j),
+    y: Points(fst(Y))
+): Path(Points(fst(Y)), fst(fst(j))(inversePoint(X, Y, j, t, y)), y) =
+    snd(fromImage(X, Y, j, y, t(y)))
+
+pub def pointSection(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    t: CoversSpace(X, Y, j),
+    x: Points(fst(X))
+): Path(Points(fst(X)), inversePoint(X, Y, j, t, fst(fst(j))(x)), x) =
+    let y = fst(fst(j))(x) in
+    fst(fst(snd(j)))(inversePoint(X, Y, j, t, y))(x)(pointRetract(X, Y, j, t, y))
+
+pub opaque inverseContinuous(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    t: CoversSpace(X, Y, j)
+): Continuous(fst(Y), fst(X), inversePoint(X, Y, j, t)) =
+    let T = fst(X) in
+    let W = fst(Y) in
+    let f = fst(fst(j)) in
+    let g = inversePoint(X, Y, j, t) in
+    λ y => λ P => λ n => let R = λ z: Points(W) => P(g(z)) in
+    let v = nearMap(
+            T,
+            g(y),
+            P,
+            λ z => R(f(z)),
+            λ z => λ u => transport(path i => P(pointSection(X, Y, j, t, z, rev(i))), u),
+            n
+        ) in
+    transport(
+        path i => Near(W, pointRetract(X, Y, j, t, y, i), R),
+        openNear(T, W, f, fst(snd(j)), g(y), R, v)
+    )

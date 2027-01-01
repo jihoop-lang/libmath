@@ -1,0 +1,102 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, concatSym, sym }
+import "empty.jhl" { Empty, absurd, negationProp }
+import "proposition.jhl" { IsProp }
+import "sets.jhl" { IsSet, setFromNormalizer }
+
+pub data Decidable(P: Type) = proved(p: P) | refuted(n: P -> Empty)
+
+pub def verdict[P: Type](d: Decidable(P)): Bool =
+    match d {
+        proved(_) => true,
+        refuted(_) => false
+    }
+
+pub def DecEq(A: Type): Type = Pi(x: A, Pi(y: A, Decidable(Path(A, x, y))))
+
+// A hypothesis on small propositions, never a global instance.
+pub def ExcludedMiddle(): Type(1) = Pi(P: Type, IsProp(P) -> Decidable(P))
+
+pub def mapDecision[P: Type, Q: Type](f: P -> Q, g: Q -> P, d: Decidable(P)): Decidable(Q) =
+    match d {
+        proved(p) => proved(Q, f(p)),
+        refuted(n) => refuted(Q, λ q => n(g(q)))
+    }
+
+// Use a Boolean observation that takes opposite values at two points
+// to rule out any path between them.
+pub opaque boolApart(x: Bool): Path(Bool, x, not(x)) -> Empty =
+    if x { λ p => transport(path i => if p(i) { Bool } else { Empty }, true) } else { λ p => transport(path i => if p(i) { Empty } else { Bool }, true) }
+
+pub def apartByBool[A: Type](x: A, y: A, f: A -> Bool, p: Path(Bool, f(x), not(f(y)))): Decidable(Path(A, x, y)) =
+    refuted(
+        Path(A, x, y),
+        λ q => boolApart(f(y), concat(path i => f(q(rev(i))), not(f(y)), p))
+    )
+
+pub def verdictTrue[P: Type](d: Decidable(P)): Path(Bool, verdict(d), true) -> P =
+    match d {
+        proved(p) => λ q => p,
+        refuted(_) => λ q => absurd(P, boolApart(false, q))
+    }
+
+pub def verdictFalse[P: Type](d: Decidable(P)): Path(Bool, verdict(d), false) -> P -> Empty =
+    match d {
+        proved(_) => λ q => λ p => boolApart(true, q),
+        refuted(n) => λ q => n
+    }
+
+pub def decideBy[A: Type, B: Type](
+    f: A -> B,
+    reflect: Pi(x: A, Pi(y: A, Path(B, f(x), f(y)) -> Path(A, x, y))),
+    d: DecEq(B)
+): DecEq(A) =
+    λ x => λ y => mapDecision[Path(B, f(x), f(y)), Path(A, x, y)](reflect(x, y), λ p => path i => f(p(i)), d(f(x), f(y)))
+
+// On an inhabited type a decision always yields the same witness.
+pub def decideWitness[P: Type](d: Decidable(P), p: P): P =
+    match d {
+        proved(q) => q,
+        refuted(n) => absurd(P, n(p))
+    }
+
+pub opaque choiceConstant[P: Type](d: Decidable(P), p: P, q: P): Path(P, decideWitness(d, p), decideWitness(d, q)) =
+    match d {
+        proved(_) => refl,
+        refuted(n) => match n(p) {}
+    }
+
+// Hedberg's theorem. Correct the chosen path by the loop chosen
+// at reflexivity, so every loop normalizes to refl up to a path.
+pub opaque decidableSet[A: Type](d: DecEq(A)): IsSet(A) =
+    let c = λ x: A => decideWitness(d(x, x), refl) in
+    setFromNormalizer(
+        A,
+        λ x => λ y => λ p => concat(sym(c(x)), y, decideWitness(d(x, y), p)),
+        λ x => λ p => concat(
+            path i => concat(sym(c(x)), x, choiceConstant(d(x, x), p, refl, i)),
+            refl(x),
+            concatSym(sym(c(x)))
+        )
+    )
+
+pub def decideNegation[P: Type](d: Decidable(P)): Decidable(P -> Empty) =
+    match d {
+        proved(p) => refuted(P -> Empty, λ n => n(p)),
+        refuted(n) => proved(P -> Empty, n)
+    }
+
+pub opaque decisionProp[P: Type](h: IsProp(P)): IsProp(Decidable(P)) =
+    λ u => λ v => match u {
+        proved(x) => match v {
+                proved(y) => path i => proved(P, h(x, y, i)),
+                refuted(n) => match n(x) {}
+            },
+        refuted(m) => match v {
+                proved(y) => match m(y) {},
+                refuted(n) => path i => refuted(P, negationProp(P, m, n, i))
+            }
+    }
+
+pub opaque excludedMiddleProp(): IsProp(ExcludedMiddle) =
+    λ f => λ g => path i => λ P => λ s => decisionProp[P](s, f(P, s), g(P, s), i)

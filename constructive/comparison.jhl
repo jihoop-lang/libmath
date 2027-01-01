@@ -1,0 +1,216 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, times }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "basis.jhl" { BasicCover, zBasic, zBasicLeast, zGenerator, zIntoJoin, zJoin, zJoinBasis }
+import "basissheaf.jhl" { BasisRestriction, BasisSheaf }
+import "frame.jhl" { zLeft, zProduct, zRight }
+import "opens.jhl" { BelowOpen, ZOpen, belowProp, zBottom, zLeast, zMeet, zRefl, zTrans }
+import "sections.jhl" { ZSection, zSectionExt, zSectionRestrict }
+import "site.jhl" { ZCover, ZPresheaf, ZSheaf, zMeetLeft, zMeetRight, zRestriction }
+
+pub opaque zRestrictVia[A: Type](
+    C: CommRing(A),
+    P: ZPresheaf(C),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    W: ZOpen(C),
+    i: BelowOpen(C, V, U),
+    j: BelowOpen(C, W, V),
+    k: BelowOpen(C, W, U),
+    x: fst(P)(U)
+): Path(
+    fst(P)(W),
+    zRestriction(C, P, V, W, j, zRestriction(C, P, U, V, i, x)),
+    zRestriction(C, P, U, W, k, x)
+) =
+    let q = belowProp(C, W, U, zTrans(C, W, V, U, j, i), k) in
+    concat(
+        sym(snd(snd(snd(snd(P))))(W)(V)(U)(j)(i)(x)),
+        zRestriction(C, P, U, W, k, x),
+        path t => zRestriction(C, P, U, W, q(t), x)
+    )
+
+pub def basisOf[A: Type](C: CommRing(A), P: ZPresheaf(C), f: A): Type =
+    fst(P)(zBasic(C, f))
+
+pub def onBasics[A: Type](C: CommRing(A), P: ZPresheaf(C)): BasisRestriction(C, basisOf(C, P)) =
+    λ f => λ g => zRestriction(C, P, zBasic(C, f), zBasic(C, g))
+
+// Transport only the common domain of an overlap equation. Any two
+// choices of the inclusion witnesses induce the same restrictions.
+pub opaque meetFromProduct[A: Type](
+    C: CommRing(A),
+    P: ZPresheaf(C),
+    f: A,
+    g: A,
+    x: basisOf(C, P, f),
+    y: basisOf(C, P, g),
+    p: let b = times(fst(C), f, g) in
+    Path(
+        basisOf(C, P, b),
+        onBasics(C, P, f, b, zLeft(C, f, g), x),
+        onBasics(C, P, g, b, zRight(C, f, g), y)
+    )
+): let U = zBasic(C, f) in
+let V = zBasic(C, g) in
+let W = zMeet(C, U, V) in
+Path(
+    fst(P)(W),
+    zRestriction(C, P, U, W, zMeetLeft(C, U, V), x),
+    zRestriction(C, P, V, W, zMeetRight(C, U, V), y)
+) =
+    let U = zBasic(C, f) in
+    let V = zBasic(C, g) in
+    let W = zMeet(C, U, V) in
+    let D = zBasic(C, times(fst(C), f, g)) in
+    let E = λ Z: ZOpen(C) => Pi(i: BelowOpen(C, Z, U), Pi(j: BelowOpen(C, Z, V), Path(fst(P)(Z), zRestriction(C, P, U, Z, i, x), zRestriction(C, P, V, Z, j, y)))) in
+    let l: E(D) = λ i => λ j => path t => hcomp(
+            fst(P)(D),
+            p(t),
+            rev(t),
+            path k => zRestriction(C, P, U, D, belowProp(C, D, U, zLeft(C, f, g), i, k), x),
+            t,
+            path k => zRestriction(C, P, V, D, belowProp(C, D, V, zRight(C, f, g), j, k), y)
+        ) in
+    transport(path t => E(zProduct(C, f, g, t)), l)(zMeetLeft(C, U, V))(zMeetRight(C, U, V))
+
+pub def basicZCover[A: Type](
+    C: CommRing(A),
+    f: A,
+    J: Type,
+    g: J -> A,
+    i: Pi(j: J, BelowOpen(C, zBasic(C, g(j)), zBasic(C, f))),
+    h: BasicCover(C, f, J, g)
+): ZCover(C, zBasic(C, f), J, λ j => zBasic(C, g(j))) =
+    (i, transport(path t => BelowOpen(C, zBasic(C, f), zJoinBasis(C, J, g, rev(t))), h))
+
+pub opaque restrictBasisSheaf[A: Type](C: CommRing(A), P: ZPresheaf(C), S: ZSheaf(C, P)): BasisSheaf(C, basisOf(C, P), onBasics(C, P)) =
+    let D = zBasic(C) in
+    (
+        λ f => fst(snd(P))(D(f)),
+        (
+            λ f => λ i => λ x => concat(
+                path t => onBasics(C, P, f, f, belowProp(C, D(f), D(f), i, zRefl(C, D(f)), t), x),
+                x,
+                fst(snd(snd(snd(P))))(D(f))(x)
+            ),
+            (
+                λ f => λ g => λ b => zRestrictVia(C, P, D(f), D(g), D(b)),
+                λ f => λ J => λ g => λ i => λ h => λ y => λ e => S(
+                    D(f),
+                    J,
+                    λ j => D(g(j)),
+                    basicZCover(C, f, J, g, i, h),
+                    y,
+                    λ a => λ b => meetFromProduct(C, P, g(a), g(b), y(a), y(b), e(a, b))
+                )
+            )
+        )
+    )
+
+pub def zPrincipalCover[A: Type](C: CommRing(A), U: ZOpen(C)): ZCover(C, U, Sigma(f: A, fst(U)(f)), λ w => zBasic(C, fst(w))) =
+    let J = Sigma(f: A, fst(U)(f)) in
+    (
+        λ w => zBasicLeast(C, fst(w), U, snd(w)),
+        λ f => λ p => zIntoJoin(C, J, λ w => zBasic(C, fst(w)), (f, p), f, zGenerator(C, f))
+    )
+
+pub def zOnAllBasics[A: Type](C: CommRing(A), P: ZPresheaf(C), U: ZOpen(C), x: fst(P)(U)): ZSection(C, basisOf(C, P), onBasics(C, P), U) =
+    let r = λ f: A => zBasicLeast(C, f, U) in
+    (
+        λ f => λ p => zRestriction(C, P, U, zBasic(C, f), r(f, p), x),
+        λ f => λ g => λ p => λ q => λ i => zRestrictVia(C, P, U, zBasic(C, f), zBasic(C, g), r(f, p), i, r(g, q), x)
+    )
+
+pub def zReconstruct[A: Type](C: CommRing(A), P: ZPresheaf(C), S: ZSheaf(C, P), U: ZOpen(C)): BiEquiv(fst(P)(U), ZSection(C, basisOf(C, P), onBasics(C, P), U)) =
+    let F = basisOf(C, P) in
+    let r = onBasics(C, P) in
+    let E = ZSection(C, F, r, U) in
+    let J = Sigma(f: A, fst(U)(f)) in
+    let g = λ w: J => zBasic(C, fst(w)) in
+    let y = λ x: E => λ w: J => fst(x)(fst(w))(snd(w)) in
+    let a = zOnAllBasics(C, P, U) in
+    let h = λ x: E => S(
+            U,
+            J,
+            g,
+            zPrincipalCover(C, U),
+            y(x),
+            λ i => λ j => let f = fst(i) in
+            let b = fst(j) in
+            let t = times(fst(C), f, b) in
+            let l = zLeft(C, f, b) in
+            let q = zBasicLeast(C, f, U, snd(i), t, l(t, zGenerator(C, t))) in
+            let p = snd(x)(b)(t)(snd(j))(q)(zRight(C, f, b)) in
+            meetFromProduct(
+                C,
+                P,
+                f,
+                b,
+                y(x, i),
+                y(x, j),
+                concat(snd(x)(f)(t)(snd(i))(q)(l), p(i0), sym(p))
+            )
+        ) in
+    let b = λ x: E => fst(fst(h(x))) in
+    equiv_[fst(P)(U), E](
+        a,
+        b,
+        λ x => path i => fst(snd(h(a(x)))((x, λ j => refl))(i)),
+        λ x => zSectionExt(
+            C,
+            F,
+            r,
+            λ f => fst(snd(P))(zBasic(C, f)),
+            U,
+            a(b(x)),
+            x,
+            λ f => λ p => snd(fst(h(x)))((f, p))
+        )
+    )
+
+pub opaque zReconstructNatural[A: Type](
+    C: CommRing(A),
+    P: ZPresheaf(C),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    i: BelowOpen(C, V, U),
+    x: fst(P)(U)
+): let F = basisOf(C, P) in
+let r = onBasics(C, P) in
+Path(
+    ZSection(C, F, r, V),
+    zOnAllBasics(C, P, V, zRestriction(C, P, U, V, i, x)),
+    zSectionRestrict(C, F, r, U, V, i, zOnAllBasics(C, P, U, x))
+) =
+    let F = basisOf(C, P) in
+    let r = onBasics(C, P) in
+    zSectionExt(
+        C,
+        F,
+        r,
+        λ f => fst(snd(P))(zBasic(C, f)),
+        V,
+        zOnAllBasics(C, P, V, zRestriction(C, P, U, V, i, x)),
+        zSectionRestrict(C, F, r, U, V, i, zOnAllBasics(C, P, U, x)),
+        λ f => λ p => zRestrictVia(
+            C,
+            P,
+            U,
+            V,
+            zBasic(C, f),
+            i,
+            zBasicLeast(C, f, V, p),
+            zBasicLeast(C, f, U, i(f, p)),
+            x
+        )
+    )
+
+pub def zEmptySections[A: Type](C: CommRing(A), P: ZPresheaf(C), S: ZSheaf(C, P)): IsContr(fst(P)(zBottom(C))) =
+    let U = zBottom(C) in
+    let V: Empty -> ZOpen(C) = λ i => U in
+    let h: ZCover(C, U, Empty, V) = (λ i => match i {}, zLeast(C, zJoin(C, Empty, V))) in
+    let t = S(U, Empty, V, h, λ i => match i {}, λ i => match i {}) in
+    (fst(fst(t)), λ x => path i => fst(snd(t)((x, λ j => match j {}))(i)))

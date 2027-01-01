@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { star }
+import "../geometry/presheaf.jhl" { subOpenProp }
+import "../geometry/space.jhl" { Open, OpenCover, Space, SubOpen, intersectOpen }
+import "../line/cover.jhl" { CoversPair, twoOpenCover }
+import "../sheaves/condition.jhl" { CompatibleOnOpens, IsSheafOnOpens, OpenFamily, OpenPresheaf, restrictOpen }
+import "../sheaves/descent.jhl" { restrictVia, sheafExt }
+
+// Pull the two opens back along U ⊆ T. Membership in a covering
+// open is only needed under truncation.
+pub def patchPairCover(T: Space, V: Open(T), W: Open(T), c: CoversPair(T, V, W), U: Open(T)): OpenCover(T, U, Bool, twoOpenCover(T, intersectOpen(T, U, V), intersectOpen(T, U, W))) =
+    let A = twoOpenCover(T, V, W) in
+    let B = twoOpenCover(T, intersectOpen(T, U, V), intersectOpen(T, U, W)) in
+    (
+        λ b => if b { λ x => λ t => fst(t) } else { λ x => λ t => fst(t) },
+        λ x => λ u => let D = Sigma(b: Bool, fst(B(b))(x)) in
+        let put: Pi(b: Bool, fst(A(b))(x) -> fst(B(b))(x)) = λ b => if b { λ v => (u, v) } else { λ v => (u, v) } in
+        truncRec[Sigma(b: Bool, fst(A(b))(x)), Trunc(D)](λ t => inc(D, (fst(t), put(fst(t), snd(t)))), truncIsProp(D), snd(c)(x)(star))
+    )
+
+private def twoSections(T: Space, P: OpenPresheaf(T), A: Open(T), B: Open(T), a: fst(P)(A), b: fst(P)(B)): OpenFamily(T, P, Bool, twoOpenCover(T, A, B)) =
+    λ i => if i { b } else { a }
+
+private opaque sameRestriction(T: Space, P: OpenPresheaf(T), A: Open(T), a: fst(P)(A)): let D = intersectOpen(T, A, A) in
+let r = restrictOpen(T, P, A, D) in
+Path(fst(P)(D), r(λ x => λ t => fst(t), a), r(λ x => λ t => snd(t), a)) =
+    let D = intersectOpen(T, A, A) in
+    let e = subOpenProp(T, D, A, λ x => λ t => fst(t), λ x => λ t => snd(t)) in
+    path k => restrictOpen(T, P, A, D, e(k), a)
+
+private opaque compatiblePair(
+    T: Space,
+    P: OpenPresheaf(T),
+    A: Open(T),
+    B: Open(T),
+    a: fst(P)(A),
+    b: fst(P)(B),
+    e: Pi(D: Open(T), Pi(i: SubOpen(T, D, A), Pi(j: SubOpen(T, D, B), Path(fst(P)(D), restrictOpen(T, P, A, D, i, a), restrictOpen(T, P, B, D, j, b)))))
+): CompatibleOnOpens(T, P, Bool, twoOpenCover(T, A, B), twoSections(T, P, A, B, a, b)) =
+    λ i => if i { λ j => if j { sameRestriction(T, P, B, b) } else { sym(e(intersectOpen(T, B, A), λ x => λ t => snd(t), λ x => λ t => fst(t))) } } else { λ j => if j { e(intersectOpen(T, A, B), λ x => λ t => fst(t), λ x => λ t => snd(t)) } else { sameRestriction(T, P, A, a) } }
+
+// For a pair of patches of U, checking agreement on U ∩ (V ∩ W)
+// suffices, even when the presheaf does not compute restrictions strictly.
+pub def patchPairGlue(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    V: Open(T),
+    W: Open(T),
+    c: CoversPair(T, V, W),
+    U: Open(T),
+    a: fst(P)(intersectOpen(T, U, V)),
+    b: fst(P)(intersectOpen(T, U, W)),
+    e: let C = intersectOpen(T, U, intersectOpen(T, V, W)) in
+    Path(
+        fst(P)(C),
+        restrictOpen(T, P, intersectOpen(T, U, V), C, λ x => λ t => (fst(t), fst(snd(t))), a),
+        restrictOpen(T, P, intersectOpen(T, U, W), C, λ x => λ t => (fst(t), snd(snd(t))), b)
+    )
+): let A = intersectOpen(T, U, V) in
+let B = intersectOpen(T, U, W) in
+let r = restrictOpen(T, P, U) in
+Sigma(s: fst(P)(U), Sigma(l: Path(fst(P)(A), r(A, λ x => λ t => fst(t), s), a), Path(fst(P)(B), r(B, λ x => λ t => fst(t), s), b))) =
+    let A = intersectOpen(T, U, V) in
+    let B = intersectOpen(T, U, W) in
+    let C = intersectOpen(T, U, intersectOpen(T, V, W)) in
+    let p: SubOpen(T, C, A) = λ x => λ t => (fst(t), fst(snd(t))) in
+    let q: SubOpen(T, C, B) = λ x => λ t => (fst(t), snd(snd(t))) in
+    let m = compatiblePair(
+            T,
+            P,
+            A,
+            B,
+            a,
+            b,
+            λ D => λ i => λ j => let d: SubOpen(T, D, C) = λ x => λ t => (fst(i(x, t)), (snd(i(x, t)), snd(j(x, t)))) in
+            path k => hcomp(
+                fst(P)(D),
+                restrictOpen(T, P, C, D, d, e(k)),
+                rev(k),
+                path r => restrictVia(T, P, A, C, D, p, d, i, a, r),
+                k,
+                path r => restrictVia(T, P, B, C, D, q, d, j, b, r)
+            )
+        ) in
+    let g = fst(h(
+                U,
+                Bool,
+                twoOpenCover(T, A, B),
+                patchPairCover(T, V, W, c, U),
+                twoSections(T, P, A, B, a, b),
+                m
+            )) in
+    (fst(g), (snd(g)(false), snd(g)(true)))
+
+pub opaque patchPairExt(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    V: Open(T),
+    W: Open(T),
+    c: CoversPair(T, V, W),
+    U: Open(T),
+    s: fst(P)(U),
+    t: fst(P)(U),
+    p: let A = intersectOpen(T, U, V) in
+    let r = restrictOpen(T, P, U, A, λ x => λ z => fst(z)) in
+    Path(fst(P)(A), r(s), r(t)),
+    q: let B = intersectOpen(T, U, W) in
+    let r = restrictOpen(T, P, U, B, λ x => λ z => fst(z)) in
+    Path(fst(P)(B), r(s), r(t))
+): Path(fst(P)(U), s, t) =
+    let F = twoOpenCover(T, intersectOpen(T, U, V), intersectOpen(T, U, W)) in
+    sheafExt(
+        T,
+        P,
+        h,
+        U,
+        Bool,
+        F,
+        patchPairCover(T, V, W, c, U),
+        s,
+        t,
+        λ b => if b { q } else { p }
+    )

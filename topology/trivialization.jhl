@@ -1,0 +1,59 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, pathToEquiv }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma, isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, isSetProp }
+import "fixedsections.jhl" { ConnectedInto, fixedAlong }
+
+pub def ConnectedAt.{u = 0}[X: Type(u)](a: X): Type(u + 1) = ConnectedInto.{u, u}[X](a)
+
+pub def pairConnected.{u = 0}[X: Type(u), Y: Type(u)](a: X, b: Y, c: ConnectedAt(a), d: ConnectedAt(b)): ConnectedAt[Prod(X, Y)]((a, b)) =
+    λ z => λ P => λ s => λ f => c(fst(z), P, s, λ p => d(snd(z), P, s, λ q => f(path i => (p(i), q(i)))))
+
+pub def TrivialMonodromy.{u = 0}[X: Type(u)](P: X -> Type(u), a: X): Type(u) =
+    Pi(p: Path(X, a, a), Pi(z: P(a), Path(P(a), transport(path i => P(p(i)), z), z)))
+
+// From a single set fiber and trivial monodromy, transport to every
+// other fiber is well defined. The transports agree by fixedAlong.
+// Their common value is an equivalence since this is a proposition.
+pub opaque trivialize.{u = 0}[X: Type(u)](
+    P: X -> Type(u),
+    a: X,
+    c: ConnectedAt(a),
+    s: IsSet(P(a)),
+    h: TrivialMonodromy(P, a),
+    x: X
+): Sigma(e: BiEquiv(P(a), P(x)), Pi(p: Path(X, a, x), Pi(z: P(a), Path(P(x), fst(e)(z), transport(path i => P(p(i)), z))))) =
+    let t = c(
+            x,
+            IsSet(P(x)),
+            isSetProp(P(x)),
+            λ p => transport(path i => IsSet(P(p(i))), s)
+        ) in
+    let f = λ z: P(a) => fixedAlong.{u, u}[X](a, c, P, z, λ l => h(l, z), x, t) in
+    let g = λ z: P(a) => fst(f(z)) in
+    let m = c(
+            x,
+            BiInv(P(a), P(x), g),
+            isBiInvProp[P(a), P(x)](g),
+            λ p => transport(
+                path i => BiInv(P(a), P(x), λ z => snd(f(z))(p)(rev(i))),
+                snd(pathToEquiv(path i => P(p(i))))
+            )
+        ) in
+    ((g, m), λ p => λ z => snd(f(z))(p))
+
+pub def trivializeTotal.{u = 0}[X: Type(u)](P: X -> Type(u), a: X, c: ConnectedAt(a), s: IsSet(P(a)), h: TrivialMonodromy(P, a)): BiEquiv(Prod(X, P(a)), Sigma(x: X, P(x))) =
+    fiberwiseSigma.{u, u, u}[X](λ x => P(a), P, λ x => fst(trivialize(P, a, c, s, h, x)))
+
+pub lemma trivializeBeta.{u = 0}[X: Type(u)](
+    P: X -> Type(u),
+    a: X,
+    c: ConnectedAt(a),
+    s: IsSet(P(a)),
+    h: TrivialMonodromy(P, a),
+    z: P(a)
+): Path(Sigma(x: X, P(x)), fst(trivializeTotal(P, a, c, s, h))((a, z)), (a, z)) =
+    let v = snd(trivialize(P, a, c, s, h, a))(refl)(z) in
+    path i => (a, concat(v, z, h(refl, z), i))

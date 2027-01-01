@@ -1,0 +1,139 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/principalrestriction.jhl" { principalRestrictionAlong }
+import "../affine/principalsections.jhl" { PrincipalSections, principalSection }
+import "../affine/radical.jhl" { RadicalDetection, detectSmall }
+import "../affine/scalars.jhl" { basicPower }
+import "../algebra/away.jhl" { Away, ringPower }
+import "../algebra/generatedideal.jhl" { GeneratedIdeal, generatedBy, generatedIdeal }
+import "../algebra/ring.jhl" { CommRing, negTimes, oneTimes, ringNeg, ringOne, times }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/disjunction.jhl" { orRec }
+import "../foundations/empty.jhl" { absurd }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, basicProp, basicSum, basicZero }
+import "../geometry/structure.jhl" { structureSheaf }
+import "../geometry/zariski.jhl" { distinguished, zariski }
+import "basis.jhl" { zBasic, zBasicLeast, zFamily, zFamilyLeast, zGenerator }
+import "opens.jhl" { BelowOpen, ZOpen }
+import "restriction.jhl" { ZIncl, zRestrict, zRestrictBase }
+
+// For a prime filter p and a proposition Q, the elements whose
+// membership in p implies Q form a radical ideal. This avoids
+// replacing the positive filter by a double-negated complement.
+private def testFilter[A: Type](C: CommRing(A), p: Spec(C), Q: Type, q: IsProp(Q)): ZOpen(C) =
+    let R = fst(C) in
+    let S = fst(p) in
+    let P = λ x: A => S(x) -> Q in
+    let scale = λ a: A => λ x: A => λ h: P(x) => λ v: S(times(R, a, x)) => h(snd(basicFactors(C, p, a, x, v))) in
+    let neg = λ x: A => λ h: P(x) => let e = concat(
+                negTimes(R, ringOne(R), x),
+                ringNeg(R, x),
+                path i => ringNeg(R, oneTimes(R, x, i))
+            ) in
+        transport(path i => P(e(i)), scale(ringNeg(R, ringOne(R)), x, h)) in
+    (
+        P,
+        (
+            (
+                (
+                    λ x => λ u => λ v => path i => λ t => q(u(t), v(t), i),
+                    (
+                        λ t => absurd(Q, basicZero(C, p, t)),
+                        (
+                            λ x => λ y => λ u => λ v => λ t => orRec[S(x), S(y), Q](q, u, v, basicSum(C, p, x, y, t)),
+                            neg
+                        )
+                    )
+                ),
+                scale
+            ),
+            λ x => λ h => λ t => truncRec[Sigma(n: Nat, P(ringPower(C, x, n))), Q](λ w => snd(w)(basicPower(C, p, x, t, fst(w))), q, h)
+        )
+    )
+
+pub def zPointInclusion[A: Type](C: CommRing(A), g: A, f: A, h: ZIncl(C, g, f), p: Spec(C), u: fst(p)(g)): fst(p)(f) =
+    zBasicLeast(
+        C,
+        f,
+        testFilter(C, p, fst(p)(f), basicProp(C, f, p)),
+        λ t => t,
+        g,
+        h(g, zGenerator(C, g)),
+        u
+    )
+
+pub def PointCover[A: Type](C: CommRing(A), a: A, J: Type, f: J -> A): Type(1) =
+    Pi(p: Spec(C), fst(p)(a) -> Trunc(Sigma(j: J, fst(p)(f(j)))))
+
+pub opaque zPointCover[A: Type](
+    C: CommRing(A),
+    a: A,
+    J: Type,
+    f: J -> A,
+    h: BelowOpen(C, zBasic(C, a), zFamily(C, J, f))
+): PointCover(C, a, J, f) =
+    λ p => λ u => let B = Sigma(j: J, fst(p)(f(j))) in
+    zFamilyLeast(
+        C,
+        J,
+        f,
+        testFilter(C, p, Trunc(B), truncIsProp(B)),
+        λ j => λ v => inc(B, (j, v)),
+        a,
+        h(a, zGenerator(C, a)),
+        u
+    )
+
+// Only reflection of covers needs an assumption about the supply of points.
+pub opaque zReflectCover[A: Type](
+    C: CommRing(A),
+    d: RadicalDetection(C),
+    a: A,
+    J: Type,
+    f: J -> A,
+    h: PointCover(C, a, J, f)
+): BelowOpen(C, zBasic(C, a), zFamily(C, J, f)) =
+    let I_ = generatedIdeal(C, J, f) in
+    let S = fst(I_) in
+    zBasicLeast(
+        C,
+        a,
+        zFamily(C, J, f),
+        detectSmall(
+            C,
+            d,
+            GeneratedIdeal(C, J, f),
+            (fst(S), (fst(snd(S)), (fst(snd(snd(S))), snd(I_)))),
+            a,
+            λ p => λ t => λ Q => λ q => λ k => truncRec[Sigma(j: J, fst(p)(f(j))), Q](
+                λ w => k(f(fst(w)), snd(w), fst(generatedBy(C, J, f))(fst(w))),
+                q,
+                h(p, t)
+            )
+        )
+    )
+
+pub opaque zRestrictAtPoints[A: Type](C: CommRing(A), f: A, g: A, h: ZIncl(C, g, f), x: Away(C, f)): Path(
+    PrincipalSections(C, g),
+    restrictSection(
+        zariski(C),
+        structureSheaf(C),
+        distinguished(C, f),
+        distinguished(C, g),
+        zPointInclusion(C, g, f, h),
+        principalSection(C, f, x)
+    ),
+    principalSection(C, g, fst(zRestrict(C, f, g, h))(x))
+) =
+    principalRestrictionAlong(
+        C,
+        f,
+        g,
+        zPointInclusion(C, g, f, h),
+        zRestrict(C, f, g, h),
+        zRestrictBase(C, f, g, h),
+        x
+    )

@@ -1,0 +1,147 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/based.jhl" { functionGroup }
+import "../algebra/group.jhl" { Group, mul }
+import "../algebra/grouphom.jhl" { GroupHom, Preserves }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso }
+import "../algebra/product.jhl" { prodGroup }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+
+// Cut m coefficients from a sequence P equipped with a head and a
+// remainder. The most recently removed coefficient goes in the first
+// slot. On the u-chart this orders the corresponding powers of t
+// increasingly, since u = t⁻¹.
+pub def CoefficientBlock(R: Type, m: Nat): Type = Slot(m) -> R
+
+pub def blockGroup[R: Type](K: Group(R), m: Nat): Group(CoefficientBlock(R, m)) =
+    functionGroup(K, Slot(m))
+
+private def cutStep[R: Type, P: Type](head: P -> R, tail_: P -> P, m: Nat, z: Prod(CoefficientBlock(R, m), P)): Prod(CoefficientBlock(R, suc(m)), P) =
+    (
+        λ i => match i {
+            firstSlot => head(snd(z)),
+            laterSlot(j) => fst(z)(j)
+        },
+        tail_(snd(z))
+    )
+
+private def joinStep[R: Type, P: Type](cons_: R -> P -> P, m: Nat, z: Prod(CoefficientBlock(R, suc(m)), P)): Prod(CoefficientBlock(R, m), P) =
+    (λ i => fst(z)(laterSlot(Slot(m), i)), cons_(fst(z)(firstSlot(Slot(m))), snd(z)))
+
+pub def blockCut[R: Type, P: Type](head: P -> R, tail_: P -> P, m: Nat): P -> Prod(CoefficientBlock(R, m), P) =
+    match m {
+        zero => λ x => (λ i => match i {}, x),
+        suc(n) with (cut) => λ x => cutStep[R, P](head, tail_, n, cut(x))
+    }
+
+pub def blockInsert[R: Type, P: Type](cons_: R -> P -> P, m: Nat): Prod(CoefficientBlock(R, m), P) -> P =
+    match m {
+        zero => λ z => snd(z),
+        suc(n) with (put) => λ z => put(joinStep[R, P](cons_, n, z))
+    }
+
+private opaque insertAfterCut[R: Type, P: Type](
+    head: P -> R,
+    tail_: P -> P,
+    cons_: R -> P -> P,
+    expand: Pi(x: P, Path(P, cons_(head(x), tail_(x)), x)),
+    m: Nat
+): Pi(x: P, Path(P, blockInsert[R, P](cons_, m, blockCut[R, P](head, tail_, m, x)), x)) =
+    match m {
+        zero => λ x => refl,
+        suc(n) with (ih) => λ x => let z = blockCut[R, P](head, tail_, n, x) in
+            concat(
+                path i => blockInsert[R, P](cons_, n, (fst(z), expand(snd(z), i))),
+                x,
+                ih(x)
+            )
+    }
+
+private opaque cutAfterInsert[R: Type, P: Type](
+    head: P -> R,
+    tail_: P -> P,
+    cons_: R -> P -> P,
+    h: Pi(c: R, Pi(y: P, Path(R, head(cons_(c, y)), c))),
+    t: Pi(c: R, Pi(y: P, Path(P, tail_(cons_(c, y)), y))),
+    m: Nat
+): Pi(z: Prod(CoefficientBlock(R, m), P), Path(
+    Prod(CoefficientBlock(R, m), P),
+    blockCut[R, P](head, tail_, m, blockInsert[R, P](cons_, m, z)),
+    z
+)) =
+    match m {
+        zero => λ z => let p: Pi(j: Slot(zero), Path(R, fst(blockCut[R, P](head, tail_, zero, snd(z)))(j), fst(z)(j))) = λ j => match j {} in
+            path i => (λ j => p(j, i), snd(z)),
+        suc(n) with (ih) => λ z => let x = joinStep[R, P](cons_, n, z) in
+            let step = cutStep[R, P](head, tail_, n) in
+            let c = fst(z)(firstSlot(Slot(n))) in
+            let p: Pi(j: Slot(suc(n)), Path(R, fst(step(x))(j), fst(z)(j))) = λ j => match j {
+                    firstSlot => h(c, snd(z)),
+                    laterSlot(_) => refl
+                } in
+            concat(path i => step(ih(x, i)), z, path i => (λ j => p(j, i), t(c, snd(z), i)))
+    }
+
+private opaque blockCutAdd[R: Type, P: Type](K: Group(R), G: Group(P), h: GroupHom(P, R, G, K), t: GroupHom(P, P, G, G), m: Nat): Preserves(
+    P,
+    Prod(CoefficientBlock(R, m), P),
+    G,
+    prodGroup[CoefficientBlock(R, m), P](blockGroup(K, m), G),
+    blockCut[R, P](fst(h), fst(t), m)
+) =
+    match m {
+        zero => λ x => λ y => let a = blockCut[R, P](fst(h), fst(t), zero) in
+            let p: Pi(j: Slot(zero), Path(R, fst(a(mul(G, x, y)))(j), mul(K, fst(a(x))(j), fst(a(y))(j)))) = λ j => match j {} in
+            path i => (λ j => p(j, i), mul(G, x, y)),
+        suc(n) with (ih) => λ x => λ y => let a = blockCut[R, P](fst(h), fst(t), n) in
+            let jhl_4112_m = mul(prodGroup[CoefficientBlock(R, n), P](blockGroup(K, n), G)) in
+            let step = cutStep[R, P](fst(h), fst(t), n) in
+            let u = a(x) in
+            let v = a(y) in
+            let p: Pi(j: Slot(suc(n)), Path(
+                R,
+                fst(step(jhl_4112_m(u, v)))(j),
+                mul(K, fst(step(u))(j), fst(step(v))(j))
+            )) = λ j => match j {
+                    firstSlot => snd(h)(snd(u))(snd(v)),
+                    laterSlot(_) => refl
+                } in
+            let w = mul(
+                    prodGroup[CoefficientBlock(R, suc(n)), P](blockGroup(K, suc(n)), G),
+                    step(u),
+                    step(v)
+                ) in
+            concat(
+                path i => step(ih(x, y, i)),
+                w,
+                path i => (λ j => p(j, i), snd(t)(snd(u))(snd(v))(i))
+            )
+    }
+
+pub def blockCutIso[R: Type, P: Type](
+    K: Group(R),
+    G: Group(P),
+    h: GroupHom(P, R, G, K),
+    t: GroupHom(P, P, G, G),
+    cons_: R -> P -> P,
+    expand: Pi(x: P, Path(P, cons_(fst(h)(x), fst(t)(x)), x)),
+    hh: Pi(c: R, Pi(y: P, Path(R, fst(h)(cons_(c, y)), c))),
+    tt: Pi(c: R, Pi(y: P, Path(P, fst(t)(cons_(c, y)), y))),
+    m: Nat
+): GroupIso(
+    P,
+    Prod(CoefficientBlock(R, m), P),
+    G,
+    prodGroup[CoefficientBlock(R, m), P](blockGroup(K, m), G)
+) =
+    let V = CoefficientBlock(R, m) in
+    makeGroupIso[P, Prod(V, P)](
+        G,
+        prodGroup[V, P](blockGroup(K, m), G),
+        (blockCut[R, P](fst(h), fst(t), m), blockCutAdd[R, P](K, G, h, t, m)),
+        blockInsert[R, P](cons_, m),
+        insertAfterCut[R, P](fst(h), fst(t), cons_, expand, m),
+        cutAfterInsert[R, P](fst(h), fst(t), cons_, hh, tt, m)
+    )

@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhl" { familyUnivalence, homotopyBiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma, isBiInvProp }
+import "../foundations/truncation.jhl" { Trunc }
+import "../foundations/typecomponent.jhl" { TypeComponent, typeBase, typeComponentInd }
+import "pointed.jhl" { PointedMap }
+import "unmarked.jhl" { UnmarkedFamily, forgetFamilyMark, unmarkedBasePaths, unmarkedPath }
+
+pub def familyFiber[X: Type](a: X, A: Type, F: UnmarkedFamily(X, a, A)): TypeComponent(A) =
+    (fst(F)(a), snd(F))
+
+private def assemble[X: Type](a: X, A: Type, T: TypeComponent(A), f: PointedMap.{0, 1}(X, a, Type, fst(T))): UnmarkedFamily(X, a, A) =
+    (fst(f), transport(path i => Trunc(BiEquiv(snd(f)(rev(i)), A)), snd(T)))
+
+// Every unmarked family can be marked by its own fiber. Conversely,
+// move the witness of membership along the supplied marking.
+pub def familyTotal[X: Type](a: X, A: Type): BiEquiv(
+    UnmarkedFamily(X, a, A),
+    Sigma(T: TypeComponent(A), PointedMap.{0, 1}(X, a, Type, fst(T)))
+) =
+    let U = UnmarkedFamily(X, a, A) in
+    let V = Sigma(T: TypeComponent(A), PointedMap.{0, 1}(X, a, Type, fst(T))) in
+    let f: U -> V = λ F => (familyFiber(a, A, F), (fst(F), refl)) in
+    let g = λ v: V => assemble(a, A, fst(v), snd(v)) in
+    equiv_[U, V](
+        f,
+        g,
+        λ F => unmarkedPath(a, A, g(f(F)), F, refl),
+        λ v => let q = snd(snd(v)) in
+        path i => (
+            (q(i), transp(path j => Trunc(BiEquiv(q(i | rev(j)), A)), i, snd(fst(v)))),
+            (fst(snd(v)), path j => q(i & j))
+        )
+    )
+
+// A classification of marked families, when it is already defined on
+// unmarked families, works with any equivalent choice of reference fiber.
+private opaque classifyAt.{u = 0}[X: Type, B: Type(u)](
+    a: X,
+    A: Type,
+    read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, λ f => read(forgetFamilyMark(a, A, f))),
+    T: TypeComponent(A)
+): BiInv(PointedMap.{0, 1}(X, a, Type, fst(T)), B, λ f => read(assemble(a, A, T, f))) =
+    let P = λ Y: TypeComponent(A) => PointedMap.{0, 1}(X, a, Type, fst(Y)) in
+    let k = λ Y: TypeComponent(A) => λ f: P(Y) => read(assemble(a, A, Y, f)) in
+    let b = typeBase(A) in
+    let L = λ f: P(b) => unmarkedPath(a, A, forgetFamilyMark(a, A, f), assemble(a, A, b, f), refl) in
+    let d = homotopyBiInv[P(b), B](
+            λ f => read(forgetFamilyMark(a, A, f)),
+            k(b),
+            λ f => path i => read(L(f, i)),
+            h
+        ) in
+    typeComponentInd.{max(1, u)}(A, λ Y => BiInv(P(Y), B, k(Y)), λ Y => isBiInvProp[P(Y), B](k(Y)), d, T)
+
+private opaque splitBiInv.{u = 0}[X: Type, B: Type(u)](
+    a: X,
+    A: Type,
+    read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, λ f => read(forgetFamilyMark(a, A, f)))
+): BiInv(
+    UnmarkedFamily(X, a, A),
+    Prod(TypeComponent(A), B),
+    λ F => (familyFiber(a, A, F), read(F))
+) =
+    let P = λ T: TypeComponent(A) => PointedMap.{0, 1}(X, a, Type, fst(T)) in
+    let U = UnmarkedFamily(X, a, A) in
+    let V = Sigma(T: TypeComponent(A), P(T)) in
+    let W = Prod(TypeComponent(A), B) in
+    let d = fiberwiseSigma.{1, 1, u}[TypeComponent(A)](
+            P,
+            λ T => B,
+            λ T => (λ f => read(assemble(a, A, T, f)), classifyAt.{u}[X, B](a, A, read, h, T))
+        ) in
+    let e = composeEquiv[U, V, W](familyTotal(a, A), d) in
+    let L = λ F: U => unmarkedPath(a, A, assemble(a, A, familyFiber(a, A, F), (fst(F), refl)), F, refl) in
+    homotopyBiInv[U, W](
+        fst(e),
+        λ F => (familyFiber(a, A, F), read(F)),
+        λ F => path i => (familyFiber(a, A, F), read(L(F, i))),
+        snd(e)
+    )
+
+pub def splitUnmarkedFamily.{u = 0}[X: Type, B: Type(u)](
+    a: X,
+    A: Type,
+    read: UnmarkedFamily(X, a, A) -> B,
+    h: BiInv(PointedMap.{0, 1}(X, a, Type, A), B, λ f => read(forgetFamilyMark(a, A, f)))
+): BiEquiv(UnmarkedFamily(X, a, A), Prod(TypeComponent(A), B)) =
+    (λ F => (familyFiber(a, A, F), read(F)), splitBiInv.{u}[X, B](a, A, read, h))
+
+pub def familyIsomorphisms[X: Type](a: X, A: Type, F: UnmarkedFamily(X, a, A), G: UnmarkedFamily(X, a, A)): BiEquiv(Path(UnmarkedFamily(X, a, A), F, G), Pi(x: X, BiEquiv(fst(F)(x), fst(G)(x)))) =
+    let U = Path(UnmarkedFamily(X, a, A), F, G) in
+    let V = Pi(x: X, BiEquiv(fst(F)(x), fst(G)(x))) in
+    composeEquiv[U, Path(X -> Type, fst(F), fst(G)), V](unmarkedBasePaths(a, A, F, G), familyUnivalence.{0, 0}[X](fst(F), fst(G)))

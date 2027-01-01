@@ -1,0 +1,231 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualConstant, dualLocal, dualRing }
+import "../algebra/dualextension.jhl" { dualProjection }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/localring.jhl" { IsLocal, IsUnit, mapUnit }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, ringZero, times }
+import "../derham/plane.jhl" { Plane, planeRing, planeSwap, planeSwapHom, planeX, planeY }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/disjunction.jhl" { orLeft, orRight }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/unit.jhl" { One, star }
+import "../gluing/pair.jhl" { MatchingGerms, PatchRing }
+import "../gluing/stalk.jhl" {
+    germExt,
+    germFromLeft,
+    germFromRight,
+    germLeft,
+    germLeftIso,
+    germLeftLocal,
+    germRight,
+    germRightIso,
+    germRightLocal,
+    germRing,
+    germRingLocal,
+    localViaMap
+}
+
+private def pointProp(): IsProp(One) = contrProp[One](oneContr)
+
+// At a point in exactly one chart the empty side supplies no stalk.
+private def P(a: One): Type = DualF2
+
+private def Q(b: Empty): Type = DualF2
+
+private def C(a: One): CommRing(P(a)) = dualRing
+
+private def D(b: Empty): CommRing(Q(b)) = dualRing
+
+private def leftOnly(): PatchRing(One, Empty, P, Q, C, D) = λ a => λ b => match b {}
+
+private def rightOnly(): PatchRing(Empty, One, Q, P, D, C) = λ b => match b {}
+
+private lemma singleLeft(): IsLocal(germRing(One, Empty, P, Q, C, D, leftOnly)) =
+    germRingLocal(
+        One,
+        Empty,
+        P,
+        Q,
+        C,
+        D,
+        leftOnly,
+        pointProp,
+        emptyProp,
+        orLeft[One, Empty](star),
+        λ a => dualLocal,
+        λ b => match b {}
+    )
+
+private lemma singleRight(): IsLocal(germRing(Empty, One, Q, P, D, C, rightOnly)) =
+    germRingLocal(
+        Empty,
+        One,
+        Q,
+        P,
+        D,
+        C,
+        rightOnly,
+        emptyProp,
+        pointProp,
+        orRight[Empty, One](star),
+        λ b => match b {},
+        λ a => dualLocal
+    )
+
+private lemma recoverLeft(x: DualF2): Path(
+    DualF2,
+    fst(germLeft(One, Empty, P, Q, C, D, leftOnly, star))(germFromLeft(One, Empty, P, Q, C, D, leftOnly, pointProp, star, x)),
+    x
+) =
+    snd(snd(germLeftIso(One, Empty, P, Q, C, D, leftOnly, pointProp, emptyProp, star)))(x)
+
+private lemma recoverRight(x: DualF2): Path(
+    DualF2,
+    fst(germRight(Empty, One, Q, P, D, C, rightOnly, star))(germFromRight(Empty, One, Q, P, D, C, rightOnly, pointProp, star, x)),
+    x
+) =
+    snd(snd(germRightIso(Empty, One, Q, P, D, C, rightOnly, emptyProp, pointProp, star)))(x)
+
+// On the overlap, identify the rings F₂[x,y]/(x²,y²) by exchanging x and y.
+private def U(): Type = Plane(Bool)
+
+private def S(): CommRing(U) = planeRing(f2CommRing)
+
+private def family(a: One): Type = U
+
+private def rings(a: One): CommRing(U) = S
+
+private def exchange(): PatchRing(One, One, family, family, rings, rings) =
+    let f = planeSwap(Bool) in
+    λ a => λ b => (planeSwapHom(f2CommRing), ((f, λ z => refl), (f, λ z => refl)))
+
+private def G(): Type = MatchingGerms(One, One, family, family, rings, rings, exchange)
+
+private def T(): CommRing(G) = germRing(One, One, family, family, rings, rings, exchange)
+
+private def left(z: G): U =
+    fst(germLeft(One, One, family, family, rings, rings, exchange, star))(z)
+
+private def right(z: G): U =
+    fst(germRight(One, One, family, family, rings, rings, exchange, star))(z)
+
+private def x(): U = planeX(f2CommRing)
+
+private def y(): U = planeY(f2CommRing)
+
+private def gx(): G = (λ a => x, (λ b => y, λ a => λ b => refl))
+
+private def gy(): G = (λ a => y, (λ b => x, λ a => λ b => refl))
+
+private lemma exchangeForward(): Path(
+    U,
+    right(germFromLeft(One, One, family, family, rings, rings, exchange, pointProp, star, x)),
+    y
+) =
+    refl
+
+private lemma exchangeBackward(): Path(
+    U,
+    left(germFromRight(One, One, family, family, rings, rings, exchange, pointProp, star, x)),
+    y
+) =
+    refl
+
+private lemma distinctValues(): Path(U, left(gx), right(gx)) -> Empty =
+    λ e => trueNonzero(path i => snd(fst(e(i))))
+
+private lemma mixedProduct(): Path(U, right(times(fst(T), gx, gy)), ((false, false), (false, true))) =
+    refl
+
+private lemma nilpotent(): Path(G, times(fst(T), gx, gx), ringZero(fst(T))) =
+    germExt(
+        One,
+        One,
+        family,
+        family,
+        rings,
+        rings,
+        exchange,
+        times(fst(T), gx, gx),
+        ringZero(fst(T)),
+        λ a => refl,
+        λ b => refl
+    )
+
+private lemma planeSquare(a: Bool, b: Bool, c: Bool, d: Bool): Path(U, times(fst(S), ((a, b), (c, d)), ((a, b), (c, d))), ((a, false), (false, false))) =
+    by decide
+
+private def localPlane(): IsLocal(S) =
+    localViaMap[U, DualF2](
+        S,
+        dualRing,
+        dualProjection(dualRing),
+        λ z => λ u => let a = fst(fst(z)) in
+        let b = snd(fst(z)) in
+        let p = dualConstant(a, b, u) in
+        (
+            z,
+            concat(
+                planeSquare(a, b, fst(snd(z)), snd(snd(z))),
+                ringOne(fst(S)),
+                path i => ((p(i), false), (false, false))
+            )
+        ),
+        dualLocal
+    )
+
+private lemma gluedLocal(): IsLocal(T) =
+    germRingLocal(
+        One,
+        One,
+        family,
+        family,
+        rings,
+        rings,
+        exchange,
+        pointProp,
+        pointProp,
+        orRight[One, One](star),
+        λ a => localPlane,
+        λ b => localPlane
+    )
+
+private def onePlus(): G = plus(fst(T), ringOne(fst(T)), gx)
+
+private lemma leftUnit(): IsUnit(T, onePlus) =
+    germLeftLocal(
+        One,
+        One,
+        family,
+        family,
+        rings,
+        rings,
+        exchange,
+        pointProp,
+        pointProp,
+        star,
+        onePlus,
+        (left(onePlus), refl)
+    )
+
+private lemma rightUnit(): IsUnit(T, onePlus) =
+    germRightLocal(
+        One,
+        One,
+        family,
+        family,
+        rings,
+        rings,
+        exchange,
+        pointProp,
+        pointProp,
+        star,
+        onePlus,
+        (right(onePlus), refl)
+    )
+
+private lemma nilpotentNonunit(): IsUnit(T, gx) -> Empty =
+    λ t => let u = mapUnit[G, U](T, S, germLeft(One, One, family, family, rings, rings, exchange, star), gx, t) in
+    trueNonzero(path i => fst(fst(snd(u)(rev(i)))))

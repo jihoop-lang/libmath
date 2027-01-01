@@ -1,0 +1,197 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection, fiberProp }
+import "../foundations/truncation.jhl" { inc, truncIsProp, truncRec }
+import "cokernel.jhl" { IsCokernel, LinearFactor, ZeroComposite, cokernelIso, linearFactorExt }
+import "cokernelquotient.jhl" { killLinearImage }
+pub import "cokernelquotient.jhl" { Cokernel, cokernelMap, cokernelModule, cokernelUniversal, cokernelZero }
+import "cosets.jhl" { CosetRel }
+import "firstiso.jhl" { quotientInjective }
+import "group.jhl" { groupSet, unit }
+import "grouphom.jhl" { homUnit }
+import "groupkernel.jhl" { intoKernel }
+import "hom.jhl" { isoInjective, makeGroupIso }
+import "image.jhl" { InImage }
+import "linear.jhl" { composeLinear, linearExt }
+import "module.jhl" { LinearMap, Module }
+import "moduleiso.jhl" { ModuleIso, inverseLinear }
+import "quotmodule.jhl" { imageSubmodule, liftModuleQuotient, moduleClass, moduleClassKernel, moduleClassOnto }
+import "ring.jhl" { CommRing }
+import "subgroup.jhl" { difference }
+
+// Exactness at M and N, with no choice of a lift for each element.
+pub def RightExact[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    g: LinearMap[A, M, N](C, V, W)
+): Type =
+    Sigma(onto: Surjective(M, N, fst(fst(g))), Pi(y: M, BiEquiv(Path(N, fst(fst(g))(y), unit(fst(fst(W)))), InImage[L, M](fst(fst(f)), y))))
+
+// Compare with the effective quotient. Its projection is surjective
+// and detects exactly the elements of the image which become zero.
+pub opaque cokernelRightExact[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    g: LinearMap[A, M, N](C, V, W),
+    u: IsCokernel[A, L, M, N](C, U, V, W, f, g)
+): RightExact[A, L, M, N](C, U, V, W, f, g) =
+    let Q = Cokernel[A, L, M](C, U, V, f) in
+    let T = cokernelModule[A, L, M](C, U, V, f) in
+    let P = InImage[L, M](fst(fst(f))) in
+    let q = moduleClass[A, M](C, V, P) in
+    let e = fst(cokernelIso[A, L, M, Q, N](
+                C,
+                U,
+                V,
+                T,
+                W,
+                f,
+                cokernelMap[A, L, M](C, U, V, f),
+                g,
+                cokernelUniversal[A, L, M](C, U, V, f),
+                u
+            )) in
+    let a = fst(fst(e)) in
+    let b = fst(fst(snd(e))) in
+    let F = FiberOf(M, N, fst(fst(g))) in
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    let z = unit(H) in
+    let k = fst(fst(g)) in
+    (
+        λ n => truncRec[FiberOf(M, Q, q, b(n)), InImage[M, N](k, n)](
+            λ w => inc(F(n), (fst(w), concat(path i => a(snd(w)(i)), n, snd(snd(snd(e)))(n)))),
+            truncIsProp(F(n)),
+            moduleClassOnto[A, M](C, V, P, b(n))
+        ),
+        λ y => let K = Path(N, k(y), z) in
+        let r = moduleClassKernel[A, M](C, V, P, imageSubmodule[A, L, M](C, U, V, f), y) in
+        let get = λ p: K => fst(r)(isoInjective[Q, N, fst(fst(T)), H](
+                e,
+                q(y),
+                q(unit(G)),
+                concat(p, k(unit(G)), sym(homUnit[M, N](G, H, fst(g))))
+            )) in
+        let put = killLinearImage[A, L, M, N](C, U, V, W, f, g, fst(u), y) in
+        equiv_[K, P(y)](
+            get,
+            put,
+            λ p => groupSet(H, k(y), z, put(get(p)), p),
+            λ h => truncIsProp(FiberOf(L, M, fst(fst(f)), y), get(put(h)), h)
+        )
+    )
+
+pub opaque rightExactZero[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    g: LinearMap[A, M, N](C, V, W),
+    u: RightExact[A, L, M, N](C, U, V, W, f, g)
+): ZeroComposite[A, L, M, N](C, U, V, W, f, g) =
+    let a = fst(fst(f)) in
+    λ x => fst(snd(snd(snd(u)(a(x)))))(inc(FiberOf(L, M, a, a(x)), (x, refl)))
+
+// Conversely exactness makes the induced map M / im(f) -> N
+// injective. Its fibers are propositions, so surjectivity supplies
+// the inverse without choosing representatives in M.
+pub def rightExactIso[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    g: LinearMap[A, M, N](C, V, W),
+    u: RightExact[A, L, M, N](C, U, V, W, f, g)
+): ModuleIso[A, Cokernel[A, L, M](C, U, V, f), N](C, cokernelModule[A, L, M](C, U, V, f), W) =
+    let Q = Cokernel[A, L, M](C, U, V, f) in
+    let T = cokernelModule[A, L, M](C, U, V, f) in
+    let P = InImage[L, M](fst(fst(f))) in
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    let lift = liftModuleQuotient[A, M, N](
+            C,
+            V,
+            P,
+            imageSubmodule[A, L, M](C, U, V, f),
+            W,
+            g,
+            λ y => fst(snd(snd(snd(u)(y))))
+        ) in
+    let a = fst(fst(lift)) in
+    let inj = quotientInjective[M, N](
+            CosetRel(G, P),
+            a,
+            λ x => λ y => λ p => fst(snd(u)(difference(G, x, y)))(intoKernel[M, N](G, H, fst(g), x, y, p))
+        ) in
+    let pre = λ n: N => truncRec[FiberOf(M, N, fst(fst(g)), n), FiberOf(Q, N, a, n)](
+            λ w => (moduleClass[A, M](C, V, P, fst(w)), snd(w)),
+            fiberProp[Q, N](a, groupSet(H), inj, n),
+            fst(u)(n)
+        ) in
+    (
+        makeGroupIso[Q, N](
+            fst(fst(T)),
+            H,
+            fst(lift),
+            λ n => fst(pre(n)),
+            λ x => inj(fst(pre(a(x))), x, snd(pre(a(x)))),
+            λ n => snd(pre(n))
+        ),
+        snd(lift)
+    )
+
+pub def rightExactCokernel[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, M](C, U, V),
+    g: LinearMap[A, M, N](C, V, W),
+    u: RightExact[A, L, M, N](C, U, V, W, f, g)
+): IsCokernel[A, L, M, N](C, U, V, W, f, g) =
+    let Q = Cokernel[A, L, M](C, U, V, f) in
+    let S = cokernelModule[A, L, M](C, U, V, f) in
+    let q = fst(fst(cokernelMap[A, L, M](C, U, V, f))) in
+    let e = rightExactIso[A, L, M, N](C, U, V, W, f, g, u) in
+    let b = inverseLinear[A, Q, N](C, S, W, e) in
+    (
+        rightExactZero[A, L, M, N](C, U, V, W, f, g, u),
+        λ P => λ T => λ t => λ kills => let l = fst(fst(snd(cokernelUniversal[A, L, M](C, U, V, f))(P)(T)(t)(kills))) in
+        let h = composeLinear[A, N, Q, P](C, W, S, T, b, l) in
+        let c: LinearFactor[A, M, N, P](C, V, W, T, g, t) = (h, λ y => path i => fst(fst(l))(fst(snd(snd(fst(e))))(q(y))(i))) in
+        (
+            c,
+            λ v => linearFactorExt[A, M, N, P](
+                C,
+                V,
+                W,
+                T,
+                g,
+                t,
+                c,
+                v,
+                linearExt[A, N, P](
+                    C,
+                    W,
+                    T,
+                    h,
+                    fst(v),
+                    bySurjection(
+                        fst(fst(g)),
+                        fst(u),
+                        λ n => Path(P, fst(fst(h))(n), fst(fst(fst(v)))(n)),
+                        λ n => groupSet(fst(fst(T)), fst(fst(h))(n), fst(fst(fst(v)))(n)),
+                        λ y => concat(snd(c)(y), fst(fst(fst(v)))(fst(fst(g))(y)), sym(snd(v)(y)))
+                    )
+                )
+            )
+        )
+    )

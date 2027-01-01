@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { backTransport, backwards, toPathP, transportBack, ua_, uaBeta, uaBetaInv }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { arrowSet, injectiveSet, sigmaPathExt }
+import "../foundations/univalence.jhl" { uaEta }
+import "group.jhl" { Group, groupSet, invMul, makeGroup, mul, mulInv, unit }
+import "grouphom.jhl" { GroupHom, homInverse }
+import "hom.jhl" { GroupIso, isoEquiv, isoExt, makeGroupIso }
+import "monoid.jhl" { identity, product }
+import "operation.jhl" { BinOp }
+pub import "operationpath.jhl" { lawSquare, roundTripMap }
+import "operationpath.jhl" { monoidExt, transportPreservesOp, transportedOp }
+
+// Function transport takes both arguments backwards and the product
+// forwards. The homomorphism square completes this to the target law.
+pub opaque transportedProduct.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H)): Path(BinOp(B), transport(path i => BinOp(ua_(isoEquiv[A, B, G, H](d), i)), mul(G)), mul(H)) =
+    transportedOp(isoEquiv[A, B, G, H](d), mul(G), mul(H), snd(fst(d)))
+
+// The operation determines the monoid and the identity homomorphism
+// determines the inverse. Setness fills both inverse laws.
+pub opaque groupExt.{u = 0}[A: Type(u)](G: Group(A), H: Group(A), op: Path(BinOp(A), mul(G), mul(H))): Path(Group(A), G, H) =
+    let h: GroupHom(A, A, G, H) = (λ x => x, λ x => λ y => path i => op(i, x, y)) in
+    let monoids = monoidExt(fst(G), fst(H), op) in
+    let e = path j => identity(monoids(j)) in
+    let inv = homInverse[A, A](G, H, h) in
+    let s = groupSet(G) in
+    path i => makeGroup(
+        monoids(i),
+        λ x => inv(x, i),
+        λ x => lawSquare(
+            path j => product(monoids(j), inv(x, j), x),
+            unit(G),
+            unit(H),
+            e,
+            s,
+            invMul(G, x),
+            invMul(H, x),
+            i
+        ),
+        λ x => lawSquare(
+            path j => product(monoids(j), x, inv(x, j)),
+            unit(G),
+            unit(H),
+            e,
+            s,
+            mulInv(G, x),
+            mulInv(H, x),
+            i
+        )
+    )
+
+pub def Groups.{u = 0}(): Type(u + 1) = Sigma(A: Type(u), Group(A))
+
+// When f reflects paths, it suffices to compare the two images in T.
+// Check the filler at abstract types so groupLine need not normalize
+// the whole composition box through every field of Group(B).
+pub opaque liftPathP.{u = 0}[A: Type(u), B: Type(u), T: Type(u)](
+    p: Path(Type(u), A, B),
+    x: A,
+    y: B,
+    f: B -> T,
+    reflect: Pi(u: B, Pi(v: B, Path(T, f(u), f(v)) -> Path(B, u, v))),
+    q: Path(T, f(transport(p, x)), f(y))
+): PathP(p, x, y) =
+    toPathP(p, x, y, reflect(transport(p, x), y, q))
+
+// Seal just the proof about the structure. The first component of
+// groupPath stays transparent, so transport of elements computes.
+pub opaque groupLine.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H)): PathP(path i => Group(ua_(isoEquiv[A, B, G, H](d), i)), G, H) =
+    let e = isoEquiv[A, B, G, H](d) in
+    let family = path i => Group(ua_(e, i)) in
+    liftPathP[Group(A), Group(B), BinOp(B)](
+        family,
+        G,
+        H,
+        λ K => mul(K),
+        λ K => groupExt(K),
+        transportedProduct[A, B](G, H, d)
+    )
+
+pub lemma groupPath.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H)): Path(Groups.{u}, (A, G), (B, H)) =
+    let e = isoEquiv[A, B, G, H](d) in
+    path i => (ua_(e, i), groupLine[A, B](G, H, d, i))
+
+pub lemma groupPathBeta.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H), x: A): Path(B, transport(path i => fst(groupPath[A, B](G, H, d, i)), x), fst(fst(d))(x)) =
+    uaBeta(isoEquiv[A, B, G, H](d), x)
+
+// On a fixed carrier, group structures inject into binary operations.
+pub opaque groupStructureSet.{u = 0}(A: Type(u), G: Group(A), H: Group(A)): IsProp(Path(Group(A), G, H)) =
+    let s = arrowSet[A, A -> A](arrowSet[A, A](groupSet(G))) in
+    injectiveSet[Group(A), BinOp(A)](λ x => mul(x), s, λ x => groupExt(x), G, H)
+
+// Split transport at i. Move both inputs up to i, multiply there,
+// then transport the product the rest of the way.
+pub def pathIso.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), p: Path(Groups.{u}, (A, G), (B, H))): GroupIso(A, B, G, H) =
+    let q = path i => fst(p(i)) in
+    let h: GroupHom(A, B, G, H) = (
+            λ x => transport(q, x),
+            transportPreservesOp(q, mul(G), mul(H), path i => mul[q(i)](snd(p(i))))
+        ) in
+    makeGroupIso[A, B](G, H, h, backwards(q), transportBack(q), backTransport(q))
+
+// A path of groups is determined by its first projection. Its
+// component over that path lies in a family of sets.
+pub opaque groupEta.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), p: Path(Groups.{u}, (A, G), (B, H))): Path(Path(Groups.{u}, (A, G), (B, H)), groupPath[A, B](G, H, pathIso[A, B](G, H, p)), p) =
+    sigmaPathExt.{u + 1, u}[Type(u)](
+        Group.{u},
+        groupStructureSet.{u},
+        (A, G),
+        (B, H),
+        groupPath[A, B](G, H, pathIso[A, B](G, H, p)),
+        p,
+        uaEta(path i => fst(p(i)))
+    )
+
+// On the isomorphism side, the two maps compute by the two beta
+// rules for ua. The homomorphism and inverse laws are propositions.
+pub opaque groupIsoEta.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B), d: GroupIso(A, B, G, H)): Path(GroupIso(A, B, G, H), pathIso[A, B](G, H, groupPath[A, B](G, H, d)), d) =
+    let e = isoEquiv[A, B, G, H](d) in
+    isoExt[A, B](G, H, pathIso[A, B](G, H, groupPath[A, B](G, H, d)), d, uaBeta(e), uaBetaInv(e))
+
+pub lemma groupUnivalence.{u = 0}[A: Type(u), B: Type(u)](G: Group(A), H: Group(B)): BiEquiv(Path(Groups.{u}, (A, G), (B, H)), GroupIso(A, B, G, H)) =
+    let back = groupPath[A, B](G, H) in
+    (
+        pathIso[A, B](G, H),
+        ((back, groupEta[A, B](G, H)), (back, groupIsoEta[A, B](G, H)))
+    )

@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, ringHomExt }
+import "../algebra/ringiso.jhl" { inverseRingHom }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, inverseLeft }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affineext.jhl" { affineExt }
+import "../geometry/affinemap.jhl" { affineMap, affinePull }
+import "../geometry/global.jhl" { globalCoordinates }
+import "../geometry/morphism.jhl" { Global, LRMorphism, globalRing, pullGlobalHom }
+import "../geometry/spectrum.jhl" { pointDen }
+import "../geometry/stalk.jhl" { Stalk }
+import "../geometry/stalkmap.jhl" { sendBase }
+import "../geometry/structure.jhl" { globalElement }
+
+// Recovery is needed only for the source of the scheme map. In particular
+// there is no assumption about the points of the target.
+pub def RecoversGlobals[A: Type](C: CommRing(A)): Type(1) =
+    BiInv(A, Global(affineSpace(C)), globalElement(C))
+
+// Pull back the coordinate functions of Spec D and recover their values
+// in C. Both operations preserve all ring operations.
+pub def readAffineMap[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    c: RecoversGlobals(C),
+    m: LRMorphism(affineSpace(C), affineSpace(D))
+): RingHom(B, A, D, C) =
+    let X = affineSpace(C) in
+    let Y = affineSpace(D) in
+    let t = composeRingHom[B, Global(Y), Global(X)](D, globalRing(Y), globalRing(X), globalCoordinates(D), pullGlobalHom(X, Y, m)) in
+    let k = inverseRingHom[A, Global(X)](C, globalRing(X), globalCoordinates(C), c) in
+    composeRingHom[B, Global(X), A](D, globalRing(X), C, t, k)
+
+pub opaque readAffineMapBeta[B: Type, A: Type](D: CommRing(B), C: CommRing(A), c: RecoversGlobals(C), f: RingHom(B, A, D, C), b: B): Path(A, fst(readAffineMap[B, A](D, C, c, affineMap[B, A](D, C, f)))(b), fst(f)(b)) =
+    let e = affinePull[B, A](D, C, f, b) in
+    concat(
+        path i => fst(snd(c))(e(i)),
+        fst(f)(b),
+        inverseLeft[A, Global(affineSpace(C))](globalElement(C), c, fst(f)(b))
+    )
+
+pub opaque affineMapDetermine[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    c: RecoversGlobals(C),
+    f: RingHom(B, A, D, C),
+    m: LRMorphism(affineSpace(C), affineSpace(D)),
+    h: Pi(b: B, Path(A, fst(f)(b), fst(readAffineMap[B, A](D, C, c, m))(b)))
+): Path(LRMorphism(affineSpace(C), affineSpace(D)), affineMap[B, A](D, C, f), m) =
+    let X = affineSpace(C) in
+    let Y = affineSpace(D) in
+    affineExt(
+        D,
+        X,
+        affineMap[B, A](D, C, f),
+        m,
+        λ p => λ b => let e = snd(snd(c))(fst(pullGlobalHom(X, Y, m))(globalElement(D, b))) in
+        path i => hcomp(
+            Stalk(C, p),
+            localize(C, pointDen(C, p), h(b, i)),
+            rev(i),
+            path t => sendBase[B, A](D, C, f, p, b, rev(t)),
+            i,
+            path t => fst(e(t))(p)(star)
+        )
+    )
+
+pub def affineMapsEquiv[B: Type, A: Type](D: CommRing(B), C: CommRing(A), c: RecoversGlobals(C)): BiEquiv(RingHom(B, A, D, C), LRMorphism(affineSpace(C), affineSpace(D))) =
+    let g = readAffineMap[B, A](D, C, c) in
+    equiv_[RingHom(B, A, D, C), LRMorphism(affineSpace(C), affineSpace(D))](
+        affineMap[B, A](D, C),
+        g,
+        λ f => ringHomExt[B, A](D, C, g(affineMap[B, A](D, C, f)), f, readAffineMapBeta[B, A](D, C, c, f)),
+        λ m => affineMapDetermine[B, A](D, C, c, g(m), m, λ b => refl)
+    )
+
+pub opaque affineMapInjective[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    c: RecoversGlobals(C),
+    f: RingHom(B, A, D, C),
+    g: RingHom(B, A, D, C),
+    e: Path(
+        LRMorphism(affineSpace(C), affineSpace(D)),
+        affineMap[B, A](D, C, f),
+        affineMap[B, A](D, C, g)
+    )
+): Path(RingHom(B, A, D, C), f, g) =
+    biInjective[RingHom(B, A, D, C), LRMorphism(affineSpace(C), affineSpace(D))](affineMap[B, A](D, C), snd(affineMapsEquiv[B, A](D, C, c)), f, g, e)

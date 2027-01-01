@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "algebra.jhl" { AlgMap, RAlgebra, algCompose, algId }
+import "tower.jhl" { LevelOrder, TowerIndex, tower }
+import "towermap.jhl" { TowerArrows, TowerMorphism, TowerValues }
+
+pub def identityTower[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): TowerMorphism(K, A, A, algId(K, A), n, n, λ i => i, λ i => λ j => λ p => p) =
+    (
+        λ i => algId(K, tower(K, A, n, i)),
+        (λ i => λ j => λ p => λ x => refl, λ x => refl)
+    )
+
+pub def composeOrder(
+    n: Nat,
+    m: Nat,
+    k: Nat,
+    f: TowerIndex(n) -> TowerIndex(m),
+    g: TowerIndex(m) -> TowerIndex(k),
+    o: LevelOrder(n, m, f),
+    p: LevelOrder(m, k, g)
+): LevelOrder(n, k, λ i => g(f(i))) =
+    λ i => λ j => λ e => p(f(i), f(j), o(i, j, e))
+
+pub def onTowerValues[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    n: Nat,
+    m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m),
+    l: TowerArrows(K, A, B, n, m, f),
+    u: TowerValues(K, A, n)
+): TowerValues(K, B, m) =
+    (f(fst(u)), fst(fst(l(fst(u))))(snd(u)))
+
+pub def composeTower[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    C: RAlgebra(K),
+    a: AlgMap(K, A, B),
+    b: AlgMap(K, B, C),
+    n: Nat,
+    m: Nat,
+    k: Nat,
+    f: TowerIndex(n) -> TowerIndex(m),
+    g: TowerIndex(m) -> TowerIndex(k),
+    o: LevelOrder(n, m, f),
+    p: LevelOrder(m, k, g),
+    l: TowerMorphism(K, A, B, a, n, m, f, o),
+    r: TowerMorphism(K, B, C, b, m, k, g, p)
+): TowerMorphism(
+    K,
+    A,
+    C,
+    algCompose(K, A, B, C, a, b),
+    n,
+    k,
+    λ i => g(f(i)),
+    composeOrder(n, m, k, f, g, o, p)
+) =
+    let W = λ i: TowerIndex(n) => tower(K, C, k, g(f(i))) in
+    let t = λ i: TowerIndex(n) => algCompose(K, tower(K, A, n, i), tower(K, B, m, f(i)), W(i), fst(l)(i), fst(r)(f(i))) in
+    let u = onTowerValues(K, B, C, m, k, g, fst(r)) in
+    (
+        t,
+        (
+            λ i => λ j => λ q => λ x => let y = fst(snd(l))(i)(j)(q)(x) in
+            let v = fst(fst(fst(r)(f(i)))) in
+            let z = fst(snd(r))(f(i))(f(j))(o(i, j, q))(fst(fst(fst(l)(j)))(x)) in
+            concat[fst(W(i)), v(y(i0)), v(y(i1))](path s => v(y(s)), z(i1), z),
+            λ x => let y = snd(snd(l))(x) in
+            let z = snd(snd(r))(fst(fst(a))(x)) in
+            concat[TowerValues(K, C, k), u(y(i0)), u(y(i1))](path s => u(y(s)), z(i1), z)
+        )
+    )

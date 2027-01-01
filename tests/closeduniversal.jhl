@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualResidue, dualRing, dualSquare, epsilon }
+import "../algebra/f2.jhl" { f2CommRing }
+import "../algebra/ideal.jhl" { Ideal, ringKernel, ringKernelIdeal }
+import "../algebra/quotring.jhl" { quotientRing }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../closed/universal.jhl" {
+    SatisfiesEquations,
+    SolutionMaps,
+    closedFactorCriterion,
+    closedProjection,
+    closedUniversal,
+    factorThroughQuotient
+}
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affinePull }
+import "../geometry/fatpoint.jhl" { fatZero, infinitesimal, infinitesimalNonzero, reducedPoint }
+import "../geometry/global.jhl" { globalZero }
+import "../geometry/morphism.jhl" { LRMorphism, globalExt, globalRing, idLR }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/spectrum.jhl" { Spec, basicProduct, basicZero }
+import "../geometry/structure.jhl" { globalElement }
+import "../geometry/zariski.jhl" { vanishingLocus }
+
+// The source may be any locally ringed space.
+private def classification[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), X: LocallyRingedSpace): BiEquiv(LRMorphism(X, affineSpace(quotientRing(C, P, I_))), SolutionMaps(C, P, X)) =
+    closedUniversal(C, P, I_, X)
+
+// In the dual numbers the ideal of the origin is square zero.
+private def P(): DualF2 -> Type = ringKernel[DualF2, Bool](dualRing, f2CommRing, dualResidue)
+
+private def I_(): Ideal(dualRing, P) =
+    ringKernelIdeal[DualF2, Bool](dualRing, f2CommRing, dualResidue)
+
+private def X(): LocallyRingedSpace = affineSpace(dualRing)
+
+private def Y(): LocallyRingedSpace = affineSpace(f2CommRing)
+
+private def Z(): LocallyRingedSpace = affineSpace(quotientRing(dualRing, P, I_))
+
+private lemma allPoints(p: Spec(dualRing)): vanishingLocus(dualRing, P, p) =
+    λ a => λ t => λ u => let v = basicProduct(dualRing, p, a, a, u, u) in
+    let w = transport(path i => fst(p)(dualSquare(fst(a), snd(a), i)), v) in
+    basicZero(dualRing, p, transport(path i => fst(p)((t(i), false)), w))
+
+// The map from the reduced point factors through the quotient.
+private lemma reducedEquations(): SatisfiesEquations(dualRing, P, Y, reducedPoint) =
+    let z = ringZero(fst(globalRing(Y))) in
+    λ a => λ t => joinFunctorLaw(
+        affinePull[DualF2, Bool](dualRing, f2CommRing, dualResidue, a),
+        z,
+        joinFunctorLaw(path i => globalElement(f2CommRing, t(i)), z, globalZero(f2CommRing))
+    )
+
+private def reducedLift(): FiberOf(LRMorphism(Y, Z), LRMorphism(Y, X), closedProjection(dualRing, P, I_, Y), reducedPoint) =
+    factorThroughQuotient(dualRing, P, I_, Y, reducedPoint, reducedEquations)
+
+// The identity has its entire image in V(I) on points. Its pullback
+// of ε is nonzero as a section, so it cannot factor.
+private lemma identityFails(): SatisfiesEquations(dualRing, P, X, idLR(X)) -> Empty =
+    λ e => infinitesimalNonzero(joinFunctorLaw(
+            globalExt(X, infinitesimal, e(epsilon, refl, i0), λ p => refl),
+            fatZero,
+            e(epsilon, refl)
+        ))
+
+private lemma noIdentityLift(): FiberOf(LRMorphism(X, Z), LRMorphism(X, X), closedProjection(dualRing, P, I_, X), idLR(X)) -> Empty =
+    λ w => identityFails(fst(closedFactorCriterion(dualRing, P, I_, X, idLR(X)))(w))

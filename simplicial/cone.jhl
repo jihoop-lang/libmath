@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { invMul, unit, unitMul }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/subgroup.jhl" { difference, differenceUnique }
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../derived/faceofrepeat.jhl" { startsSlot }
+import "../derived/omission.jhl" { omitOp }
+import "../foundations/cubical.jhl" { concat }
+import "classes.jhl" { simplicialCycles }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "positive.jhl" { cycleFace }
+
+// An extra first degeneracy of the underlying sets. It may fail to
+// preserve both addition and zero. Only the face equations are used.
+pub def FirstSection[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)): Type =
+    let d = moduleAct[A, X](C, S) in
+    Sigma(t: Pi(n: Nat, X(n) -> X(suc(n))), Sigma(first: Pi(n: Nat, Pi(x: X(n), Path(X(n), d(suc(n), n, omitOp(n, firstSlot(Slot(suc(n)))), t(n, x)), x))), Pi(n: Nat, Pi(i: Slot(suc(suc(n))), Pi(x: X(suc(n)), Path(
+        X(suc(n)),
+        d(
+            suc(suc(n)),
+            suc(n),
+            omitOp(suc(n), laterSlot(Slot(suc(suc(n))), i)),
+            t(suc(n), x)
+        ),
+        t(n, d(suc(n), n, omitOp(n, i), x))
+    ))))))
+
+pub def centeredCone[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    n: Nat,
+    x: X(n)
+): X(suc(n)) =
+    let G = λ k: Nat => fst(fst(fst(S)(k))) in
+    difference(G(suc(n)), fst(t)(n)(unit(G(n))), fst(t)(n)(x))
+
+// For a cycle x, only d₀ of t(x) − t(0) survives.
+pub opaque centeredConeFace[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n))
+): let k = suc(n) in
+let x = fst(fst(z)) in
+let a = centeredCone[A, X](C, S, t, k, x) in
+Pi(j: Slot(suc(suc(k))), Path(
+    X(k),
+    moduleAct[A, X](C, S, suc(k), k, omitOp(k, j), a),
+    if startsSlot(suc(k), j) { x } else { unit(fst(fst(fst(S)(k)))) }
+)) =
+    let k = suc(n) in
+    let G = λ m: Nat => fst(fst(fst(S)(m))) in
+    let a = λ m: Nat => λ i: Slot(suc(suc(m))) => fst(fst(snd(S))(suc(m))(m)(omitOp(m, i))) in
+    let x = fst(fst(z)) in
+    let o = unit(G(k)) in
+    let u = fst(t) in
+    let h = λ j: Slot(suc(suc(k))) => mapDifference[X(suc(k)), X(k)](G(suc(k)), G(k), a(k, j), u(k, o), u(k, x)) in
+    λ j => match j {
+        firstSlot => let f = fst(snd(t))(k) in
+            let l = firstSlot(Slot(suc(k))) in
+            path i => hcomp(
+                X(k),
+                difference(G(k), f(o, i), f(x, i)),
+                rev(i),
+                path b => h(l, rev(b)),
+                i,
+                path b => differenceUnique(G(k), o, x, x, unitMul(G(k), x), rev(b))
+            ),
+        laterSlot(i) => let f = snd(snd(t))(n)(i) in
+            let l = laterSlot(Slot(suc(k)), i) in
+            let w = u(n, unit(G(n))) in
+            let p = concat(f(o), w, path b => u(n, homUnit[X(k), X(n)](G(k), G(n), a(n, i), b))) in
+            let q = concat(f(x), w, path b => u(n, cycleFace[A, X](C, S, n, z, i, b))) in
+            path b => hcomp(
+                X(k),
+                difference(G(k), p(b), q(b)),
+                rev(b),
+                path r => h(l, rev(r)),
+                b,
+                path r => invMul(G(k), w, r)
+            )
+    }

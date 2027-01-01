@@ -1,0 +1,158 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyuniversal.jhl" { AlgebraHom, algebraHomExt }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { concat, equiv_, idEquiv }
+import "../foundations/equivalence.jhl" { inverseLeft }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/affinetriangle.jhl" { affinePointTriangle }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR, globalExt, pullGlobalHom, stalkMap }
+import "../geometry/over.jhl" { MapOver, mapOverExt }
+import "../geometry/stalkmap.jhl" { sendBase }
+import "../geometry/structure.jhl" { globalElement }
+import "maps.jhl" { RecoversGlobals, affineMapDetermine, readAffineMap, readAffineMapBeta }
+
+// Arrows Spec C → Spec D over Spec K, given the two structure maps.
+pub def AffineMapOver[R: Type, B: Type, A: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    h: RingHom(R, A, K, C)
+): Type(1) =
+    MapOver(
+        affineSpace(C),
+        affineSpace(D),
+        affineSpace(K),
+        affineMap[R, A](K, C, h),
+        affineMap[R, B](K, D, i)
+    )
+
+pub def affineAlgebraMap[R: Type, B: Type, A: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    h: RingHom(R, A, K, C),
+    f: AlgebraHom[R, B, A](K, D, C, i, h)
+): AffineMapOver[R, B, A](K, D, C, i, h) =
+    (
+        affineMap[B, A](D, C, fst(f)),
+        affinePointTriangle[R, B, A](K, D, C, i, fst(f), h, snd(f))
+    )
+
+// The structural map at the target is already given by a ring map.
+// Reading the composite therefore needs no recovery hypothesis on D.
+pub opaque readAffineScalars[R: Type, B: Type, A: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    c: RecoversGlobals(C),
+    m: LRMorphism(affineSpace(C), affineSpace(D)),
+    r: R
+): Path(
+    A,
+    fst(readAffineMap[R, A](
+            K,
+            C,
+            c,
+            composeLR(
+                affineSpace(C),
+                affineSpace(D),
+                affineSpace(K),
+                m,
+                affineMap[R, B](K, D, i)
+            )
+        ))(r),
+    fst(readAffineMap[B, A](D, C, c, m))(fst(i)(r))
+) =
+    let X = affineSpace(C) in
+    let Y = affineSpace(D) in
+    let Z = affineSpace(K) in
+    let n = composeLR(X, Y, Z, m, affineMap[R, B](K, D, i)) in
+    let e = globalExt(
+            X,
+            fst(pullGlobalHom(X, Z, n))(globalElement(K, r)),
+            fst(pullGlobalHom(X, Y, m))(globalElement(D, fst(i)(r))),
+            λ p => path j => fst(stalkMap(X, Y, m, p))(sendBase[R, B](K, D, i, fst(m)(p), r, j))
+        ) in
+    path j => fst(snd(c))(e(j))
+
+pub def readAffineAlgebraMap[R: Type, B: Type, A: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    h: RingHom(R, A, K, C),
+    c: RecoversGlobals(C),
+    m: AffineMapOver[R, B, A](K, D, C, i, h)
+): AlgebraHom[R, B, A](K, D, C, i, h) =
+    (
+        readAffineMap[B, A](D, C, c, fst(m)),
+        λ r => path j => hcomp(
+            A,
+            fst(readAffineMap[R, A](K, C, c, snd(m)(j)))(r),
+            rev(j),
+            path u => readAffineScalars[R, B, A](K, D, C, i, c, fst(m), r, u),
+            j,
+            path u => readAffineMapBeta[R, A](K, C, c, h, r, u)
+        )
+    )
+
+// Coordinates parametrizing algebra maps also parametrize maps of the
+// corresponding spectra over Spec K, with the same evaluation formulas.
+pub def affineParameterEquiv[R: Type, B: Type, A: Type, V: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    h: RingHom(R, A, K, C),
+    c: RecoversGlobals(C),
+    values: BiEquiv(AlgebraHom[R, B, A](K, D, C, i, h), V)
+): BiEquiv(V, AffineMapOver[R, B, A](K, D, C, i, h)) =
+    let H = AlgebraHom[R, B, A](K, D, C, i, h) in
+    let M = AffineMapOver[R, B, A](K, D, C, i, h) in
+    let u = fst(snd(snd(values))) in
+    let v = fst(values) in
+    let f = affineAlgebraMap[R, B, A](K, D, C, i, h) in
+    let g = readAffineAlgebraMap[R, B, A](K, D, C, i, h, c) in
+    equiv_[V, M](
+        λ x => f(u(x)),
+        λ m => v(g(m)),
+        λ x => let e = algebraHomExt[R, B, A](
+                K,
+                D,
+                C,
+                i,
+                h,
+                g(f(u(x))),
+                u(x),
+                readAffineMapBeta[B, A](D, C, c, fst(u(x)))
+            ) in
+        concat(path j => v(e(j)), x, snd(snd(snd(values)))(x)),
+        λ m => let e = inverseLeft[H, V](v, snd(values), g(m)) in
+        let t = u(v(g(m))) in
+        mapOverExt(
+            affineSpace(C),
+            affineSpace(D),
+            affineSpace(K),
+            affineMap[R, A](K, C, h),
+            affineMap[R, B](K, D, i),
+            f(t),
+            m,
+            affineMapDetermine[B, A](D, C, c, fst(t), fst(m), λ b => path j => fst(fst(e(j)))(b))
+        )
+    )
+
+pub def affineMapsOverEquiv[R: Type, B: Type, A: Type](
+    K: CommRing(R),
+    D: CommRing(B),
+    C: CommRing(A),
+    i: RingHom(R, B, K, D),
+    h: RingHom(R, A, K, C),
+    c: RecoversGlobals(C)
+): BiEquiv(AlgebraHom[R, B, A](K, D, C, i, h), AffineMapOver[R, B, A](K, D, C, i, h)) =
+    let H = AlgebraHom[R, B, A](K, D, C, i, h) in
+    affineParameterEquiv[R, B, A, H](K, D, C, i, h, c, idEquiv(H))

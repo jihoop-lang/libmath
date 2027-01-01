@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/decidable.jhl" { proved, refuted }
+import "../foundations/empty.jhl" { Empty, emptyProp, negationProp }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet, subtypePath }
+import "../foundations/truncation.jhl" { Trunc, truncRec }
+import "bernstein.jhl" { ExcludedMiddle }
+import "wellorder.jhl" { Before, PointsOf, WellOrdered, classical, orderConnected, orderInd, orderTrans }
+
+pub def IsFirst(W: WellOrdered, P: PointsOf(W) -> Type, x: PointsOf(W)): Type =
+    Prod(P(x), Pi(y: PointsOf(W), Before(W, y, x) -> P(y) -> Empty))
+
+pub def Minimum(W: WellOrdered, P: PointsOf(W) -> Type): Type =
+    Sigma(x: PointsOf(W), IsFirst(W, P, x))
+
+pub opaque minimumProp(W: WellOrdered, P: PointsOf(W) -> Type, h: Pi(x: PointsOf(W), IsProp(P(x)))): IsProp(Minimum(W, P)) =
+    let s: Pi(x: PointsOf(W), IsProp(IsFirst(W, P, x))) = λ x => λ u => λ v => path i => (
+            h(x, fst(u), fst(v), i),
+            λ y => λ r => negationProp(P(y), snd(u)(y)(r), snd(v)(y)(r), i)
+        ) in
+    λ u => λ v => subtypePath[PointsOf(W)](
+        IsFirst(W, P),
+        s,
+        u,
+        v,
+        orderConnected(
+            W,
+            fst(u),
+            fst(v),
+            λ p => snd(snd(v))(fst(u))(p)(fst(snd(u))),
+            λ p => snd(snd(u))(fst(v))(p)(fst(snd(v)))
+        )
+    )
+
+// A merely inhabited predicate on a well-order has a unique least
+// witness. This local choice comes from the order itself.
+pub opaque orderMinimum(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    P: PointsOf(W) -> Type,
+    h: Pi(x: PointsOf(W), IsProp(P(x))),
+    exists: Trunc(Sigma(x: PointsOf(W), P(x)))
+): Minimum(W, P) =
+    classical[Minimum(W, P)](
+        em,
+        minimumProp(W, P, h),
+        λ none => let absent = orderInd(
+                em,
+                W,
+                λ x => P(x) -> Empty,
+                λ x => negationProp(P(x)),
+                λ x => λ ih => λ p => none((x, (p, ih)))
+            ) in
+        truncRec[Sigma(x: PointsOf(W), P(x)), Empty](λ w => absent(fst(w), snd(w)), emptyProp, exists)
+    )
+
+// If some witness is below b then the least one is below b too.
+pub opaque minimumBelow(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    P: PointsOf(W) -> Type,
+    m: Minimum(W, P),
+    a: PointsOf(W),
+    b: PointsOf(W),
+    p: P(a),
+    r: Before(W, a, b)
+): Before(W, fst(m), b) =
+    let x = fst(m) in
+    let d = em(Before(W, x, a), boolSet(fst(snd(W))(x)(a), true)) in
+    match d {
+        proved(s) => orderTrans(W, x, a, b, s, r),
+        refuted(no) => let e = orderConnected(W, x, a, no, λ t => snd(snd(m))(a)(t)(p)) in
+            transport(path i => Before(W, e(rev(i)), b), r)
+    }

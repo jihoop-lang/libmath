@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intmod.jhl" { intMod }
+import "../algebra/intperiod.jhl" { magnitudeDivides }
+import "../algebra/intreduction.jhl" { intDividesTrans }
+import "../algebra/intunits.jhl" { absInt }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/nat.jhl" { Nat }
+import "../data/natset.jhl" { natSet }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "circle.jhl" { Circle_, base }
+import "cycliccover.jhl" { CyclicCover }
+import "cyclicmodel.jhl" { IsCyclicAt, cyclicAtSheet, isCyclicAtProp }
+import "cyclicrecognition.jhl" { cyclicModelPaths }
+import "exactturn.jhl" { exactTurnUnique, turnMultiple }
+
+pub opaque cyclicPathOf(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r)): Path(Circle_ -> Type, CyclicCover(m), P) =
+    fst(snd(snd(cyclicModelPaths(m, P))))((r, d))
+
+// All sheets have the same stabilizer. Transfer this fact about the
+// standard cover along the path classified by the chosen sheet.
+pub opaque cyclicAtAll(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r)): Pi(s: P(base), IsCyclicAt(m, P, s)) =
+    let p = cyclicPathOf(m, P, r, d) in
+    transport(path i => Pi(s: p(i, base), IsCyclicAt(m, p(i), s)), cyclicAtSheet(m))
+
+pub def cyclicModelPeriod(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r), n: Int, s: P(base)): BiEquiv(IsCyclicAt(n, P, s), Path(Nat, absInt(n), absInt(m))) =
+    let k = cyclicAtAll(m, P, r, d, s) in
+    let h = snd(snd(k)) in
+    let H = Path(Nat, absInt(n), absInt(m)) in
+    let read = λ e: IsCyclicAt(n, P, s) => exactTurnUnique(n, m, P, s, snd(snd(e)), h) in
+    let build: H -> IsCyclicAt(n, P, s) = λ p => let x = turnMultiple(m, P, fst(k), s, fst(h), n, magnitudeDivides(m, n, sym(p))) in
+        let y = magnitudeDivides(n, m, p) in
+        (
+            fst(k),
+            (
+                fst(snd(k)),
+                (x, λ z => λ w => intDividesTrans(n, m, z, y, snd(h)(z)(w)))
+            )
+        ) in
+    propEquiv[IsCyclicAt(n, P, s), H](isCyclicAtProp(n, P, s), natSet(absInt(n), absInt(m)), read, build)
+
+// A target described by a single period has the same path formula
+// as the standard cover. The first coordinate still computes.
+pub def cyclicPathsOfPeriod(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r), n: Int): BiEquiv(
+    Path(Circle_ -> Type, CyclicCover(n), P),
+    Prod(P(base), Path(Nat, absInt(n), absInt(m)))
+) =
+    let U = Path(Circle_ -> Type, CyclicCover(n), P) in
+    let V = Sigma(s: P(base), IsCyclicAt(n, P, s)) in
+    let H = Path(Nat, absInt(n), absInt(m)) in
+    composeEquiv[U, V, Prod(P(base), H)](
+        cyclicModelPaths(n, P),
+        fiberwiseSigma.{0, 0, 0}[P(base)](IsCyclicAt(n, P), λ s => H, cyclicModelPeriod(m, P, r, d, n))
+    )
+
+pub lemma cyclicPathsOfPeriodAt(
+    m: Int,
+    P: Circle_ -> Type,
+    r: P(base),
+    d: IsCyclicAt(m, P, r),
+    n: Int,
+    p: Path(Circle_ -> Type, CyclicCover(n), P)
+): Path(
+    P(base),
+    fst(fst(cyclicPathsOfPeriod(m, P, r, d, n))(p)),
+    transport(path i => p(i, base), intMod(n, intZero))
+) =
+    refl

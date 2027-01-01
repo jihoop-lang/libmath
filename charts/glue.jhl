@@ -1,0 +1,150 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { sym }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen, intoImage }
+import "../geometry/morphism.jhl" { Functions, Global, composeLR, globalRing, pullGlobalHom }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/sectionring.jhl" { sectionRing }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../gluing/intersectionopen.jhl" { glueIntersection, intersectionIsoLR, landsInIntersection }
+import "data.jhl" { ChartSections, ChartSectionsAt }
+import "immersion.jhl" { chartRingByFactor, imageRingEquiv }
+import "pull.jhl" { pullToGlobalSquare }
+
+// Identify the actual intersection in S with the supplied common chart
+// Z. Its chosen map to S is the left composite l ∘ j.
+pub def intersectionRingEquiv(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r)
+): RingEquiv(
+    Functions(S, glueIntersection(X, Y, S, l, r)),
+    Global(Z),
+    sectionRing(fst(S), structure(S), glueIntersection(X, Y, S, l, r)),
+    globalRing(Z)
+) =
+    let t = landsInIntersection(Z, X, Y, S, l, r, fst(j), fst(k), fst(snd(d))) in
+    chartRingByFactor(
+        Z,
+        S,
+        composeLR(Z, X, S, fst(j), fst(l)),
+        glueIntersection(X, Y, S, l, r),
+        t,
+        snd(intersectionIsoLR(Z, X, Y, j, k, S, l, r, d))
+    )
+
+// Both restriction squares are paths of functions on Z. The second
+// square uses the specified agreement k followed by r equals j followed by l.
+pub def glueChartSections(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r)
+): ChartSections[Global(X), Global(Y), Global(Z)](
+    fst(S),
+    structure(S),
+    imageOpen(X, S, l),
+    imageOpen(Y, S, r),
+    globalRing(X),
+    globalRing(Y),
+    globalRing(Z),
+    pullGlobalHom(Z, X, fst(j)),
+    pullGlobalHom(Z, Y, fst(k))
+) =
+    let V = imageOpen(X, S, l) in
+    let W = imageOpen(Y, S, r) in
+    let U = glueIntersection(X, Y, S, l, r) in
+    let m = composeLR(Z, X, S, fst(j), fst(l)) in
+    let p = fst(snd(d)) in
+    let t = landsInIntersection(Z, X, Y, S, l, r, fst(j), fst(k), p) in
+    (
+        imageRingEquiv(X, S, l),
+        (
+            imageRingEquiv(Y, S, r),
+            (
+                intersectionRingEquiv(Z, X, Y, j, k, S, l, r, d),
+                (
+                    pullToGlobalSquare(
+                        Z,
+                        X,
+                        S,
+                        fst(j),
+                        fst(l),
+                        m,
+                        refl,
+                        V,
+                        U,
+                        λ x => λ v => fst(v),
+                        intoImage(X, S, l),
+                        t
+                    ),
+                    pullToGlobalSquare(
+                        Z,
+                        Y,
+                        S,
+                        fst(k),
+                        fst(r),
+                        m,
+                        sym(p),
+                        W,
+                        U,
+                        λ x => λ v => snd(v),
+                        intoImage(Y, S, r),
+                        t
+                    )
+                )
+            )
+        )
+    )
+
+// Coordinate readings after pulling functions back to X, Y and Z.
+// The three functions need not be defined by the same recovery theorem.
+pub def ChartSectionsByPullback[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(E),
+    u: RingHom(A, E, C, K),
+    v: RingHom(B, E, D, K),
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    p: Global(X) -> A,
+    q: Global(Y) -> B,
+    s: Global(Z) -> E
+): Type(1) =
+    let left = fst(fst(imageRingEquiv(X, S, l))) in
+    let right = fst(fst(imageRingEquiv(Y, S, r))) in
+    let overlap = fst(fst(intersectionRingEquiv(Z, X, Y, j, k, S, l, r, d))) in
+    ChartSectionsAt[A, B, E](
+        fst(S),
+        structure(S),
+        imageOpen(X, S, l),
+        imageOpen(Y, S, r),
+        C,
+        D,
+        K,
+        u,
+        v,
+        λ a => p(left(a)),
+        λ b => q(right(b)),
+        λ c => s(overlap(c))
+    )

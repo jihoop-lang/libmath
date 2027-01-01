@@ -1,0 +1,173 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, mul, unit }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar }
+import "../algebra/polynomial.jhl" { Polynomial, polyEvalHom, polyMul, polyRing, polyScalar, polyVar }
+import "../algebra/principalquotient.jhl" {
+    PrincipalQuotient,
+    liftPrincipal,
+    principalComposite,
+    principalQuotientRing,
+    principalResidue
+}
+import "../algebra/ring.jhl" { CommRing, ringZero, times }
+import "../algebra/ringhom.jhl" { RingHom, RingLaws, idRingHom }
+import "../foundations/cubical.jhl" { equiv_, idEquiv }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { subtypePath }
+import "derivation.jhl" { Derivation }
+import "hypersurfacejacobian.jhl" { hypersurfaceJacobian }
+
+// R[x,y]/(xy), using false for x and true for y.
+pub def nodeEquation[R: Type](K: CommRing(R)): Polynomial(R, K, Bool) =
+    polyMul(R, K, Bool, polyVar(R, K, Bool, false), polyVar(R, K, Bool, true))
+
+pub def Node[R: Type](K: CommRing(R)): Type =
+    PrincipalQuotient(polyRing(K, Bool), nodeEquation(K))
+
+pub def nodeRing[R: Type](K: CommRing(R)): CommRing(Node(K)) =
+    principalQuotientRing(polyRing(K, Bool), nodeEquation(K))
+
+pub def nodeScalar[R: Type](K: CommRing(R)): RingHom(R, Node(K), K, nodeRing(K)) =
+    principalComposite[R, Polynomial(R, K, Bool)](K, polyRing(K, Bool), polyScalar(K, Bool), nodeEquation(K))
+
+pub def nodeVariable[R: Type](K: CommRing(R), i: Bool): Node(K) =
+    fst(principalResidue(polyRing(K, Bool), nodeEquation(K)))(polyVar(R, K, Bool, i))
+
+private def rawPoint[R: Type](K: CommRing(R), a: R, b: R, p: Path(R, times(fst(K), a, b), ringZero(fst(K)))): RingHom(Node(K), R, nodeRing(K), K) =
+    liftPrincipal[Polynomial(R, K, Bool), R](
+        polyRing(K, Bool),
+        nodeEquation(K),
+        K,
+        polyEvalHom[R, R](K, Bool, K, idRingHom(K), λ i => if i { b } else { a }),
+        p
+    )
+
+private opaque nodePointLaws[R: Type](K: CommRing(R), a: R, b: R, p: Path(R, times(fst(K), a, b), ringZero(fst(K)))): RingLaws[Node(K), R](nodeRing(K), K, fst(rawPoint(K, a, b, p))) =
+    snd(rawPoint(K, a, b, p))
+
+pub def nodePoint[R: Type](K: CommRing(R), a: R, b: R, p: Path(R, times(fst(K), a, b), ringZero(fst(K)))): RingHom(Node(K), R, nodeRing(K), K) =
+    (fst(rawPoint(K, a, b, p)), nodePointLaws(K, a, b, p))
+
+// Tangent derivations at an R-valued point (a,b), with values in M.
+pub def NodeTangent[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    p: Path(R, times(fst(K), a, b), ringZero(fst(K)))
+): Type =
+    Derivation[R, Node(K), M](
+        K,
+        nodeRing(K),
+        nodeScalar(K),
+        restrictScalars[Node(K), R, M](nodeRing(K), K, nodePoint(K, a, b, p), V)
+    )
+
+pub def nodeConstraint[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), a: R, b: R, u: Prod(M, M)): Type =
+    Path(
+        M,
+        mul(fst(fst(V)), scalar[R, M](K, V, a, snd(u)), scalar[R, M](K, V, b, fst(u))),
+        unit(fst(fst(V)))
+    )
+
+pub def NodeDirections[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), a: R, b: R): Type =
+    Sigma(u: Prod(M, M), nodeConstraint[R, M](K, V, a, b, u))
+
+private def pairAt[M: Type](u: Prod(M, M), i: Bool): M = if i { snd(u) } else { fst(u) }
+
+private lemma pairAtValue[M: Type](f: Bool -> M, i: Bool): Path(M, pairAt[M]((f(false), f(true)), i), f(i)) =
+    if i { refl } else { refl }
+
+private def Directions[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), a: R, b: R): Type =
+    Sigma(v: Bool -> M, nodeConstraint[R, M](K, V, a, b, (v(false), v(true))))
+
+private def pairDirections[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), a: R, b: R): BiEquiv(Directions[R, M](K, V, a, b), NodeDirections[R, M](K, V, a, b)) =
+    let S = Directions[R, M](K, V, a, b) in
+    let T = NodeDirections[R, M](K, V, a, b) in
+    let get: S -> T = λ s => ((fst(s)(false), fst(s)(true)), snd(s)) in
+    let put: T -> S = λ t => (pairAt[M](fst(t)), snd(t)) in
+    let G = fst(fst(V)) in
+    let s = scalar[R, M](K, V) in
+    equiv_[S, T](
+        get,
+        put,
+        λ v => subtypePath[Bool -> M](
+            λ f => nodeConstraint[R, M](K, V, a, b, (f(false), f(true))),
+            λ f => groupSet(G, mul(G, s(a, f(true)), s(b, f(false))), unit(G)),
+            put(get(v)),
+            v,
+            path i => λ x => pairAtValue[M](fst(v), x, i)
+        ),
+        λ t => refl
+    )
+
+pub def nodeJacobian[R: Type, M: Type](K: CommRing(R), W: Module(Node(K), M, nodeRing(K))): BiEquiv(
+    Derivation[R, Node(K), M](K, nodeRing(K), nodeScalar(K), W),
+    NodeDirections[Node(K), M](nodeRing(K), W, nodeVariable(K, false), nodeVariable(K, true))
+) =
+    let N = Node(K) in
+    let C = nodeRing(K) in
+    let x = nodeVariable(K, false) in
+    let y = nodeVariable(K, true) in
+    let T = Derivation[R, N, M](K, C, nodeScalar(K), W) in
+    let S = Directions[N, M](C, W, x, y) in
+    let D = NodeDirections[N, M](C, W, x, y) in
+    let e = hypersurfaceJacobian[R, M](K, Bool, nodeEquation(K), W) in
+    let u = pairDirections[N, M](C, W, x, y) in
+    (λ d => fst(u)(fst(e)(d)), composeBiInv[T, S, D](fst(e), fst(u), snd(e), snd(u)))
+
+private def rawTangent[R: Type, M: Type, T: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    p: Path(R, times(fst(K), a, b), ringZero(fst(K))),
+    f: BiEquiv(NodeDirections[R, M](K, V, a, b), T)
+): BiEquiv(NodeTangent[R, M](K, V, a, b, p), T) =
+    let L = NodeTangent[R, M](K, V, a, b, p) in
+    let D = NodeDirections[R, M](K, V, a, b) in
+    let W = restrictScalars[Node(K), R, M](nodeRing(K), K, nodePoint(K, a, b, p), V) in
+    let e = nodeJacobian[R, M](K, W) in
+    (λ d => fst(f)(fst(e)(d)), composeBiInv[L, D, T](fst(e), fst(f), snd(e), snd(f)))
+
+// Seal only the inverse laws. Both assignment and descent still
+// compute, without expanding the proof of uniqueness at every point.
+private def InverseLaws[X: Type, Y: Type](t: BiEquiv(X, Y)): Type =
+    Sigma(left: Pi(x: X, Path(X, fst(fst(snd(t)))(fst(t)(x)), x)), Pi(y: Y, Path(Y, fst(t)(fst(snd(snd(t)))(y)), y)))
+
+private opaque tangentInverse[R: Type, M: Type, T: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    p: Path(R, times(fst(K), a, b), ringZero(fst(K))),
+    f: BiEquiv(NodeDirections[R, M](K, V, a, b), T)
+): InverseLaws(rawTangent[R, M, T](K, V, a, b, p, f)) =
+    let u = snd(rawTangent[R, M, T](K, V, a, b, p, f)) in
+    (snd(fst(u)), snd(snd(u)))
+
+// Express tangent derivations in any chosen coordinates on the kernel.
+pub def nodeTangentCoordinates[R: Type, M: Type, T: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    p: Path(R, times(fst(K), a, b), ringZero(fst(K))),
+    f: BiEquiv(NodeDirections[R, M](K, V, a, b), T)
+): BiEquiv(NodeTangent[R, M](K, V, a, b, p), T) =
+    let e = rawTangent[R, M, T](K, V, a, b, p, f) in
+    let u = tangentInverse[R, M, T](K, V, a, b, p, f) in
+    (fst(e), ((fst(fst(snd(e))), fst(u)), (fst(snd(snd(e))), snd(u))))
+
+// The two coordinates are D(x) and D(y). The complete linearized
+// equation at (a,b) is a·D(y) + b·D(x) = 0.
+pub def nodeTangents[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    p: Path(R, times(fst(K), a, b), ringZero(fst(K)))
+): BiEquiv(NodeTangent[R, M](K, V, a, b, p), NodeDirections[R, M](K, V, a, b)) =
+    let D = NodeDirections[R, M](K, V, a, b) in
+    nodeTangentCoordinates[R, M, D](K, V, a, b, p, idEquiv(D))

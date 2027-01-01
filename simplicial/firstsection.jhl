@@ -1,0 +1,138 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slots.jhl" { Slot }
+import "../derived/identities.jhl" { endSlot, keepSlot }
+import "../derived/omission.jhl" { omitFaceOp, omitFinalOp, omitOp }
+import "../derived/prismsum.jhl" { alternating, atEnd, atEndEarly, atEndLast, mapAlternating, prismRow }
+import "../derived/simplex.jhl" { degeneracyOp }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/surjection.jhl" { sectionOnto }
+import "classes.jhl" { simplicialCycles, simplicialHomology }
+pub import "cone.jhl" { FirstSection }
+import "cone.jhl" { centeredCone, centeredConeFace }
+import "homology.jhl" { chainCycleExt, chainExact, chainToCycles }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "normalized.jhl" { NormalTerms, normalExt, normalizeModule }
+import "repeat.jhl" { repeatCycleFace }
+
+// The successive differences start at t(x) − t(0) and use s₀x, …, sₖx.
+// The two adjacent copies of x cancel on each face except the last.
+private def coneSum[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    k: Nat,
+    x: X(k)
+): X(suc(k)) =
+    alternating(
+        fst(fst(fst(S)(suc(k)))),
+        k,
+        centeredCone[A, X](C, S, t, k, x),
+        λ i => moduleAct[A, X](C, S, k, suc(k), degeneracyOp(k, i), x)
+    )
+
+private opaque coneSumFace[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n)),
+    j: Slot(suc(suc(suc(n))))
+): let k = suc(n) in
+let x = fst(fst(z)) in
+let y = coneSum[A, X](C, S, t, k, x) in
+Path(
+    X(k),
+    moduleAct[A, X](C, S, suc(k), k, omitOp(k, j), y),
+    atEnd(fst(fst(fst(S)(k))), suc(k), j, x)
+) =
+    let k = suc(n) in
+    let x = fst(fst(z)) in
+    let G = fst(fst(fst(S)(k))) in
+    let d = fst(fst(snd(S))(suc(k))(k)(omitOp(k, j))) in
+    let e = mapAlternating[X(suc(k)), X(k)](
+            fst(fst(fst(S)(suc(k)))),
+            G,
+            d,
+            k,
+            centeredCone[A, X](C, S, t, k, x),
+            λ i => moduleAct[A, X](C, S, k, suc(k), degeneracyOp(k, i), x)
+        ) in
+    path r => hcomp(
+        X(k),
+        alternating(
+            G,
+            k,
+            centeredConeFace[A, X](C, S, t, n, z, j, r),
+            λ i => repeatCycleFace[A, X](C, S, n, z, i, j, r)
+        ),
+        rev(r),
+        path b => e(rev(b)),
+        r,
+        path b => prismRow(G, k, j, x, b)
+    )
+
+// This is a specified function on cycles. No linearity of t is required.
+pub def fillFromFirst[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n))
+): NormalTerms[A, X](C, S, suc(suc(n))) =
+    let k = suc(n) in
+    let x = fst(fst(z)) in
+    let y = coneSum[A, X](C, S, t, k, x) in
+    let d = moduleAct[A, X](C, S, suc(k), k) in
+    (
+        y,
+        λ i => path r => hcomp(
+            X(k),
+            coneSumFace[A, X](C, S, t, n, z, keepSlot(suc(k), i), r),
+            rev(r),
+            path b => d(omitFaceOp(k, i, b), y),
+            r,
+            path b => atEndEarly(fst(fst(fst(S)(k))), suc(k), i, x, b)
+        )
+    )
+
+pub opaque fillFromFirstBoundary[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    t: FirstSection[A, X](C, S),
+    n: Nat,
+    z: simplicialCycles[A, X](C, S, suc(n))
+): let N = NormalTerms[A, X](C, S) in
+let b = fst(fst(chainToCycles[A, N](C, normalizeModule[A, X](C, S), suc(n)))) in
+Path(simplicialCycles[A, X](C, S, suc(n)), b(fillFromFirst[A, X](C, S, t, n, z)), z) =
+    let k = suc(n) in
+    let N = NormalTerms[A, X](C, S) in
+    let D = normalizeModule[A, X](C, S) in
+    let y = fillFromFirst[A, X](C, S, t, n, z) in
+    let d = moduleAct[A, X](C, S, suc(k), k) in
+    let w = fst(fst(chainToCycles[A, N](C, D, k)))(y) in
+    let e = path r => hcomp(
+            X(k),
+            coneSumFace[A, X](C, S, t, n, z, endSlot(suc(k)), r),
+            rev(r),
+            path b => d(omitFinalOp(k, b), fst(y)),
+            r,
+            path b => atEndLast(fst(fst(fst(S)(k))), suc(k), fst(fst(z)), b)
+        ) in
+    chainCycleExt[A, N](C, D, n, w, z, normalExt[A, X](C, S, n, fst(w), fst(z), e))
+
+pub opaque exactFromFirst[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), t: FirstSection[A, X](C, S), n: Nat): IsContr(simplicialHomology[A, X](C, S, suc(n))) =
+    let k = suc(n) in
+    let N = NormalTerms[A, X](C, S) in
+    let D = normalizeModule[A, X](C, S) in
+    chainExact[A, N](
+        C,
+        D,
+        k,
+        sectionOnto(
+            fst(fst(chainToCycles[A, N](C, D, k))),
+            fillFromFirst[A, X](C, S, t, n),
+            fillFromFirstBoundary[A, X](C, S, t, n)
+        )
+    )

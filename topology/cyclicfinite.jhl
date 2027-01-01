@@ -1,0 +1,128 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intdecide.jhl" { decideIntDivides, decideIntFactor, decideIntMod, intDividesRemainder, remainderFactor }
+import "../algebra/intmod.jhl" { IntMod, intModZero }
+import "../algebra/intreduction.jhl" { IntDivides, intDividesRefl }
+import "../algebra/intremainders.jhl" { intModSlots }
+import "../algebra/intunits.jhl" { absInt }
+import "../data/integer.jhl" { Above, Int, intZero }
+import "../data/slotindex.jhl" { natOfSlot }
+import "../data/slots.jhl" { Slot }
+import "../foundations/decidable.jhl" { DecEq, Decidable, decideBy, mapDecision }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { Trunc, truncMap }
+import "circle.jhl" { Circle_, base }
+import "circleclasses.jhl" { circleDeckMod, circleFiberAtDegree }
+import "circledeck.jhl" { CircleDeck }
+import "circlelift.jhl" { LiftDegree, circleLiftExists, nonzeroCircleLifts }
+import "circlemaps.jhl" { circleMapDegree }
+import "cyclicsize.jhl" { circleNumbering }
+pub import "cyclicsize.jhl" { cyclicSize, cyclicZeroSize }
+import "cyclicmaps.jhl" {
+    CyclicMap,
+    cyclicDivides,
+    cyclicMapExt,
+    cyclicMapsWhen,
+    cyclicOffset,
+    cyclicProjectionMap
+}
+import "fibercosets.jhl" { turnsAt }
+import "overmaps.jhl" { MapsOver }
+import "powerlift.jhl" { PowerLift, factorPower, powerLiftDegree, powerLifts }
+
+// Enumerate a residue-labelled type by its canonical representatives.
+private def enumerateResidues[A: Type](d: Int, h: Path(Int, d, intZero) -> Empty, e: BiEquiv(IntMod(d), A)): BiEquiv(Slot(absInt(d)), A) =
+    composeEquiv[Slot(absInt(d)), IntMod(d), A](reverseEquiv(intModSlots(d, h)), e)
+
+pub def circleFiberSlotsAt(
+    f: Circle_ -> Circle_,
+    d: Int,
+    p: Path(Int, circleMapDegree(f), d),
+    h: Path(Int, d, intZero) -> Empty
+): BiEquiv(Slot(absInt(d)), FiberOf(Circle_, Circle_, f, f(base))) =
+    enumerateResidues(d, h, circleFiberAtDegree(f, d, p, h))
+
+pub def circleFiberSlots(f: Circle_ -> Circle_, h: Path(Int, circleMapDegree(f), intZero) -> Empty): BiEquiv(Slot(absInt(circleMapDegree(f))), FiberOf(Circle_, Circle_, f, f(base))) =
+    circleFiberSlotsAt(f, circleMapDegree(f), refl, h)
+
+pub lemma circleFiberSlotBeta(
+    f: Circle_ -> Circle_,
+    d: Int,
+    p: Path(Int, circleMapDegree(f), d),
+    h: Path(Int, d, intZero) -> Empty,
+    i: Slot(absInt(d))
+): Path(
+    FiberOf(Circle_, Circle_, f, f(base)),
+    fst(circleFiberSlotsAt(f, d, p, h))(i),
+    (base, turnsAt(f(base), Above(natOfSlot(absInt(d), i))))
+) =
+    refl
+
+pub def circleDeckSlots(f: Circle_ -> Circle_, h: Path(Int, circleMapDegree(f), intZero) -> Empty): BiEquiv(Slot(absInt(circleMapDegree(f))), CircleDeck(f)) =
+    enumerateResidues(circleMapDegree(f), h, circleDeckMod(f, h))
+
+pub def circleFiberSize(f: Circle_ -> Circle_, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle_): Trunc(BiEquiv(Slot(absInt(circleMapDegree(f))), FiberOf(Circle_, Circle_, f, t))) =
+    circleNumbering[Slot(absInt(circleMapDegree(f)))](FiberOf(Circle_, Circle_, f), f(base), circleFiberSlots(f, h), t)
+
+pub def cyclicMapSlots(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: IntDivides(n, m)): BiEquiv(Slot(absInt(n)), CyclicMap(m, n)) =
+    enumerateResidues(n, h, reverseEquiv(cyclicMapsWhen(m, n, q)))
+
+pub def cyclicZeroMaps(): BiEquiv(CyclicMap(intZero, intZero), Int) =
+    composeEquiv[CyclicMap(intZero, intZero), IntMod(intZero), Int](cyclicMapsWhen(intZero, intZero, intDividesRefl(intZero)), intModZero)
+
+// A nonzero target determines the degree of every lift. Recover the
+// computed quotient even if the divisibility proof is opaque.
+pub def quotientLiftDegree(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: IntDivides(n, m)): LiftDegree(m, n) =
+    remainderFactor(n, h, m, fst(intDividesRemainder(n, h, m))(q))
+
+pub def powerLiftSlots(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: IntDivides(n, m)): BiEquiv(Slot(absInt(n)), PowerLift(m, n)) =
+    enumerateResidues(n, h, powerLifts(m, n, h, quotientLiftDegree(m, n, h, q)))
+
+pub def circleLiftSize(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    q: IntDivides(circleMapDegree(g), circleMapDegree(f))
+): Trunc(BiEquiv(Slot(absInt(circleMapDegree(g))), MapsOver[Circle_, Circle_, Circle_](f, g))) =
+    let D = Slot(absInt(circleMapDegree(g))) in
+    let F = FiberOf(Circle_, Circle_, g, f(base)) in
+    let L = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let k = quotientLiftDegree(circleMapDegree(f), circleMapDegree(g), h, q) in
+    let e = reverseEquiv[L, F](nonzeroCircleLifts(f, g, h, k)) in
+    truncMap[BiEquiv(D, F), BiEquiv(D, L)](λ a => composeEquiv[D, F, L](a, e), circleFiberSize(g, h, f(base)))
+
+// The canonical maps have a chosen point over base, so a positive
+// decision constructs the triangle itself, including at degree zero.
+pub def decidePowerLift(m: Int, n: Int): Decidable(PowerLift(m, n)) =
+    mapDecision[LiftDegree(m, n), PowerLift(m, n)](
+        λ q => factorPower(m, n, fst(q), snd(q)),
+        powerLiftDegree(m, n),
+        decideIntFactor(n, m)
+    )
+
+pub def decideCyclicMap(m: Int, n: Int): Decidable(CyclicMap(m, n)) =
+    mapDecision[IntDivides(n, m), CyclicMap(m, n)](cyclicProjectionMap(m, n), cyclicDivides(m, n), decideIntDivides(n, m))
+
+pub def decideCyclicMapEq(m: Int, n: Int): DecEq(CyclicMap(m, n)) =
+    decideBy[CyclicMap(m, n), IntMod(n)](cyclicOffset(m, n), cyclicMapExt(m, n), decideIntMod(n))
+
+// Without a marking only existence can be decided from the degrees.
+pub def decideCircleLiftAtDegree(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    m: Int,
+    n: Int,
+    p: Path(Int, circleMapDegree(f), m),
+    q: Path(Int, circleMapDegree(g), n)
+): Decidable(Trunc(MapsOver[Circle_, Circle_, Circle_](f, g))) =
+    let L = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let e = circleLiftExists(f, g) in
+    mapDecision[IntDivides(n, m), Trunc(L)](
+        λ v => fst(snd(snd(e)))(transport(path i => IntDivides(q(rev(i)), p(rev(i))), v)),
+        λ u => transport(path i => IntDivides(q(i), p(i)), fst(e)(u)),
+        decideIntDivides(n, m)
+    )
+
+pub def decideCircleLift(f: Circle_ -> Circle_, g: Circle_ -> Circle_): Decidable(Trunc(MapsOver[Circle_, Circle_, Circle_](f, g))) =
+    decideCircleLiftAtDegree(f, g, circleMapDegree(f), circleMapDegree(g), refl, refl)

@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/product.jhl" { prodAbelian }
+import "../algebra/ring.jhl" { CommRing, additive, distribLeft, leftScale, times }
+import "../algebra/ringhom.jhl" { mapMul }
+import "../algebra/subgroup.jhl" { difference }
+import "../cohomology/morphism.jhl" { CochainMap }
+import "../cohomology/twotermmap.jhl" { twoTermMap }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing }
+import "../projective/basic.jhl" { ChartPair, chartPairGroup }
+import "classes.jhl" { TwistSections }
+import "complex.jhl" { TwistTerms, twistComplex }
+import "products.jhl" { chartProduct, twistRightProduct }
+import "restriction.jhl" { twistDifference, twistRight }
+
+private def chartProductHom[R: Type](K: CommRing(R), z: ChartPair(K)): GroupHom(ChartPair(K), ChartPair(K), chartPairGroup(K), chartPairGroup(K)) =
+    let d = distribLeft(fst(polyRing(K, One))) in
+    (
+        chartProduct(K, z),
+        λ x => λ y => path i => (d(fst(z), fst(x), fst(y), i), d(snd(z), snd(x), snd(y), i))
+    )
+
+// A section times a coboundary is the coboundary of the two chart
+// products. In the t-trivialization the multiplier on the overlap
+// is the image of the first component of the section.
+pub opaque twistProductBoundary[R: Type](
+    K: CommRing(R),
+    a: Laurent(K),
+    b: Laurent(K),
+    c: Laurent(K),
+    p: Path(Laurent(K), times(fst(laurentRing(K)), a, b), c),
+    z: TwistSections(K, a),
+    x: ChartPair(K)
+): Path(
+    Laurent(K),
+    times(
+        fst(laurentRing(K)),
+        fst(laurentLeft(K))(fst(fst(z))),
+        fst(twistDifference(K, b))(x)
+    ),
+    fst(twistDifference(K, c))(chartProduct(K, fst(z), x))
+) =
+    let W = Laurent(K) in
+    let D = laurentRing(K) in
+    let S = fst(D) in
+    let G = additive(S) in
+    let h = laurentLeft(K) in
+    let u = fst(fst(z)) in
+    let v = snd(fst(z)) in
+    let y = fst(twistRight(K, b))(snd(x)) in
+    let d = mapDifference[W, W](G, G, leftScale(S, fst(h)(u)), fst(h)(fst(x)), y) in
+    let l = mapMul[Univariate(K), W](polyRing(K, One), D, h, u, fst(x)) in
+    let r = twistRightProduct(K, a, b, c, p, v, snd(x)) in
+    let q = concat(path i => times(S, snd(z)(i), y), r(i1), r) in
+    concat(d, difference(G, l(i0), q(i1)), path i => difference(G, l(rev(i)), q(i)))
+
+pub def twistSectionMap[R: Type](
+    K: CommRing(R),
+    a: Laurent(K),
+    b: Laurent(K),
+    c: Laurent(K),
+    p: Path(Laurent(K), times(fst(laurentRing(K)), a, b), c),
+    z: TwistSections(K, a)
+): CochainMap[TwistTerms(K), TwistTerms(K)](twistComplex(K, b), twistComplex(K, c)) =
+    let P = Univariate(K) in
+    let A = ChartPair(K) in
+    let W = Laurent(K) in
+    let U = fst(fst(polyRing(K, One))) in
+    let G = prodAbelian[P, P](U, U) in
+    let H = fst(fst(laurentRing(K))) in
+    twoTermMap[A, W, A, W](
+        G,
+        H,
+        G,
+        H,
+        twistDifference(K, b),
+        twistDifference(K, c),
+        chartProductHom(K, fst(z)),
+        leftScale(fst(laurentRing(K)), fst(laurentLeft(K))(fst(fst(z)))),
+        twistProductBoundary(K, a, b, c, p, z)
+    )

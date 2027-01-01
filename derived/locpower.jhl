@@ -1,0 +1,63 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { powerAdd, ringPower }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/modulepower.jhl" { ClearsScalars, PowerReflects }
+import "../algebra/powers.jhl" { mapRingPower }
+import "../algebra/ring.jhl" { times, timesAssoc }
+import "../algebra/ringhom.jhl" { idRingHom, mapMul }
+import "../data/nat.jhl" { Nat, plusNat, zero }
+import "../foundations/cubical.jhl" { concat }
+import "maps.jhl" { extendScalars, vertexInDegree }
+import "simplex.jhl" { SimplexOp }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, act, constantFamily, constantRing, simplicialNatural }
+
+// Use a generic simplicial map throughout the clearing arguments.
+// Each degree supplies exactly the two fraction tests for rings.
+pub def DegreeFractions[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y), h: SimplicialHom[X, Y](S, T), a: X(zero)): Type =
+    Pi(n: Nat, let C = fst(S)(n) in
+    let v = fst(vertexInDegree[X](S, n))(a) in
+    Sigma(clear: ClearsScalars[X(n), Y(n)](C, fst(T)(n), fst(h)(n), v), PowerReflects[X(n), X(n), Y(n)](C, regularModule(C), v, fst(fst(h)(n)))))
+
+pub def degreePower[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, k: Nat): X(n) =
+    ringPower(fst(S)(n), fst(vertexInDegree[X](S, n))(a), k)
+
+pub def powerTimes[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, k: Nat): X(n) -> X(n) =
+    times(fst(fst(S)(n)), degreePower[X](S, a, n, k))
+
+pub opaque powerTimesAdd[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, k: Nat, l: Nat, x: X(n)): Path(
+    X(n),
+    powerTimes[X](S, a, n, plusNat(k, l), x),
+    powerTimes[X](S, a, n, k, powerTimes[X](S, a, n, l, x))
+) =
+    let C = fst(S)(n) in
+    let p = degreePower[X](S, a, n) in
+    let s = powerTimes[X](S, a, n) in
+    concat(
+        path i => times(fst(C), powerAdd(C, fst(vertexInDegree[X](S, n))(a), k, l, i), x),
+        s(k, s(l, x)),
+        timesAssoc(fst(C), p(k), p(l), x)
+    )
+
+pub opaque actPower[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, m: Nat, r: SimplexOp(n, m), k: Nat): Path(X(m), fst(act[X](S, n, m, r))(degreePower[X](S, a, n, k)), degreePower[X](S, a, m, k)) =
+    let C = fst(S)(zero) in
+    let f = extendScalars[X(zero), X](C, S, idRingHom(C)) in
+    let v = λ i: Nat => fst(vertexInDegree[X](S, i))(a) in
+    let p = simplicialNatural[constantFamily(X(zero)), X](constantRing(C), S, f, n, m, r, a) in
+    concat(
+        mapRingPower[X(n), X(m)](fst(S)(n), fst(S)(m), act[X](S, n, m, r), v(n), k),
+        degreePower[X](S, a, m, k),
+        path i => ringPower(fst(S)(m), p(rev(i)), k)
+    )
+
+pub opaque actPowerTimes[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, m: Nat, r: SimplexOp(n, m), k: Nat, x: X(n)): Path(
+    X(m),
+    fst(act[X](S, n, m, r))(powerTimes[X](S, a, n, k, x)),
+    powerTimes[X](S, a, m, k, fst(act[X](S, n, m, r))(x))
+) =
+    let b = act[X](S, n, m, r) in
+    let d = fst(b)(x) in
+    concat(
+        mapMul[X(n), X(m)](fst(S)(n), fst(S)(m), b, degreePower[X](S, a, n, k), x),
+        powerTimes[X](S, a, m, k, d),
+        path i => times(fst(fst(S)(m)), actPower[X](S, a, n, m, r, k, i), d)
+    )

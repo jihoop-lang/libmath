@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { bySurjection }
+import "dualextension.jhl" { Dual, dualExtension }
+import "group.jhl" { groupSet, mulUnit }
+import "hom.jhl" { makeGroupIso }
+import "ideal.jhl" { ringKernel }
+import "kernelconormal.jhl" {
+    KernelConormal,
+    KernelElement,
+    kernelClass,
+    kernelClassOnto,
+    kernelConormalModule,
+    kernelIdealModule
+}
+import "kernellift.jhl" { kernelConormalLift }
+import "mixeddual.jhl" { FirstOrderPlane, firstOrderPlane, mixedOnto, mixedQuotient, planeOrigin, withMixed }
+import "module.jhl" { Module, regularModule, restrictScalars }
+import "moduleiso.jhl" { ModuleIso }
+import "ring.jhl" { CommRing, additive, plus, ringZero, times, timesZero }
+import "ringhom.jhl" { ringSet }
+import "semilinear.jhl" { LinearOver }
+
+pub def planeResidueModule[A: Type](C: CommRing(A)): Module(FirstOrderPlane(A), A, firstOrderPlane(C)) =
+    restrictScalars[FirstOrderPlane(A), A, A](firstOrderPlane(C), C, planeOrigin(C), regularModule(C))
+
+pub def MixedIdeal[A: Type](C: CommRing(A)): Type =
+    KernelElement[Dual(Dual(A)), FirstOrderPlane(A)](dualExtension(dualExtension(C)), firstOrderPlane(C), mixedQuotient(C))
+
+pub def mixedMonomial[A: Type](C: CommRing(A), b: A): MixedIdeal(C) =
+    (withMixed[A](ringZero(fst(firstOrderPlane(C))), b), refl)
+
+private def coefficient[A: Type](C: CommRing(A), x: MixedIdeal(C)): A = snd(snd(fst(x)))
+
+private opaque mixedNormal[A: Type](C: CommRing(A), x: MixedIdeal(C)): Path(MixedIdeal(C), x, mixedMonomial(C, coefficient(C, x))) =
+    let B = Dual(Dual(A)) in
+    let T = FirstOrderPlane(A) in
+    let D = firstOrderPlane(C) in
+    let I_ = ringKernel[B, T](dualExtension(dualExtension(C)), D, mixedQuotient(C)) in
+    subtypePath[B](
+        I_,
+        λ y => ringSet(D, fst(mixedQuotient(C))(y), ringZero(fst(D))),
+        x,
+        mixedMonomial(C, coefficient(C, x)),
+        path i => withMixed[A](snd(x)(i), coefficient(C, x))
+    )
+
+// Only the constant term acts on a multiple of xy.
+private opaque mixedScale[A: Type](C: CommRing(A), r: Dual(Dual(A)), d: A): let K = dualExtension(dualExtension(C)) in
+let x = fst(mixedMonomial(C, d)) in
+Path(A, snd(snd(times(fst(K), r, x))), times(fst(C), fst(fst(r)), d)) =
+    let R = fst(C) in
+    let z = ringZero(R) in
+    let u = times(R, fst(fst(r)), d) in
+    let G = additive(R) in
+    let p = plus(R) in
+    let a = concat(path i => p(u, timesZero(R, snd(fst(r)), i)), u, mulUnit(G, u)) in
+    let b = concat(
+            path i => p(timesZero(R, fst(snd(r)), i), timesZero(R, snd(snd(r)), i)),
+            z,
+            mulUnit(G, z)
+        ) in
+    concat(path i => p(a(i), b(i)), u, mulUnit(G, u))
+
+private def mixedLinear[A: Type](C: CommRing(A)): let B = Dual(Dual(A)) in
+let T = FirstOrderPlane(A) in
+let K = dualExtension(dualExtension(C)) in
+let D = firstOrderPlane(C) in
+let p = mixedQuotient(C) in
+LinearOver[B, T, MixedIdeal(C), A](K, D, p, kernelIdealModule[B, T](K, D, p), planeResidueModule(C)) =
+    let m = times(fst(dualExtension(dualExtension(C)))) in
+    (
+        (coefficient(C), λ x => λ y => refl),
+        λ r => λ x => concat(
+            path i => snd(snd(m(r, fst(mixedNormal(C, x, i))))),
+            times(fst(C), fst(fst(r)), coefficient(C, x)),
+            mixedScale(C, r, coefficient(C, x))
+        )
+    )
+
+// For the quotient killing xy the conormal is a copy of A at the
+// origin. Its inverse sends b to the class of bxy.
+pub def mixedConormal[A: Type](C: CommRing(A)): let B = Dual(Dual(A)) in
+let T = FirstOrderPlane(A) in
+let K = dualExtension(dualExtension(C)) in
+let D = firstOrderPlane(C) in
+let p = mixedQuotient(C) in
+let J = KernelConormal[B, T](K, D, p) in
+ModuleIso[T, J, A](D, kernelConormalModule[B, T](K, D, p, mixedOnto(C)), planeResidueModule(C)) =
+    let B = Dual(Dual(A)) in
+    let T = FirstOrderPlane(A) in
+    let K = dualExtension(dualExtension(C)) in
+    let D = firstOrderPlane(C) in
+    let p = mixedQuotient(C) in
+    let J = KernelConormal[B, T](K, D, p) in
+    let V = kernelConormalModule[B, T](K, D, p, mixedOnto(C)) in
+    let G = fst(fst(V)) in
+    let l = kernelConormalLift[B, T, A](K, D, p, mixedOnto(C), planeResidueModule(C), mixedLinear(C)) in
+    let q = kernelClass[B, T](K, D, p) in
+    let g = λ b: A => q(mixedMonomial(C, b)) in
+    let a = λ y: J => g(fst(fst(l))(y)) in
+    let left = bySurjection[MixedIdeal(C), J](
+            q,
+            kernelClassOnto[B, T](K, D, p),
+            λ y => Path(J, a(y), y),
+            λ y => groupSet(G, a(y), y),
+            λ x => path i => q(mixedNormal(C, x, rev(i)))
+        ) in
+    (makeGroupIso[J, A](G, additive(fst(C)), fst(l), g, left, λ b => refl), snd(l))

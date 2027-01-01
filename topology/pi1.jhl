@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, Group }
+import "../algebra/grouphom.jhl" { GroupHom, homInverse }
+import "../algebra/grouppath.jhl" { Groups, groupPath }
+import "../algebra/hom.jhl" { GroupIso, inversionIso, makeGroupIso, pullCommutative }
+import "../algebra/intgroup.jhl" { addComm, integerAbelian, integerGroup, negInt }
+import "../data/integer.jhl" { Above, Below, Int, addInt }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "loopgroup.jhl" { loopGroup }
+import "winding.jhl" { Loops, decodeEncode, encodeDecode, loopSpace, turns, winding, windingConcat }
+
+// The equivalence with Int transports sethood to the circle's loop space.
+pub lemma loopsSet(): IsSet(Loops) =
+    transport(path i => IsSet(loopSpace(rev(i))), intSet)
+
+pub def circlePi1(): Group(Loops) = loopGroup(Circle_, base, loopsSet)
+
+pub def windingHom(): GroupHom(Loops, Int, circlePi1, integerGroup) =
+    (winding, windingConcat)
+
+pub def circlePi1Iso(): GroupIso(Loops, Int, circlePi1, integerGroup) =
+    makeGroupIso[Loops, Int](
+        circlePi1,
+        integerGroup,
+        windingHom,
+        turns,
+        λ p => decodeEncode(base, p),
+        encodeDecode
+    )
+
+pub lemma turnsAdd(x: Int, y: Int): Path(Loops, turns(addInt(x, y)), concat(turns(x), base, turns(y))) =
+    snd(fst(snd(circlePi1Iso)))(x)(y)
+
+pub lemma windingReverse(p: Loops): Path(Int, winding(sym(p)), negInt(winding(p))) =
+    homInverse[Loops, Int](circlePi1, integerGroup, windingHom, p)
+
+pub lemma loopsCommute(p: Loops, q: Loops): Path(Loops, concat(p, base, q), concat(q, base, p)) =
+    pullCommutative[Loops, Int](circlePi1, integerGroup, circlePi1Iso, addComm, p, q)
+
+pub def circlePi1Abelian(): AbelianGroup(Loops) = (circlePi1, loopsCommute)
+
+// Univalence now relates the entire structured groups. Projecting the
+// carrier path and transporting along it still computes winding.
+pub lemma circleGroupPath(): Path(Groups, (Loops, circlePi1), (Int, integerGroup)) =
+    groupPath[Loops, Int](circlePi1, integerGroup, circlePi1Iso)
+
+pub lemma circleGroupBeta(p: Loops): Path(Int, transport(path i => fst(circleGroupPath(i)), p), winding(p)) =
+    refl
+
+// The automorphism n ↦ -n gives a loop of groups that reverses
+// orientation. Transport along this loop computes even on a variable.
+pub def integerObject(): Groups = (Int, integerGroup)
+
+pub def changeSign(): Path(Groups, integerObject, integerObject) =
+    groupPath[Int, Int](integerGroup, integerGroup, inversionIso(integerAbelian))
+
+pub lemma signBeta(z: Int): Path(Int, transport(path i => fst(changeSign(i)), z), negInt(z)) =
+    refl
+
+// A contraction would give -1 = 1. Separate the two by the sign of
+// their constructors, sending negative integers to Bool and the rest to X.
+pub lemma signNontrivial(p: Path(Path(Groups, integerObject, integerObject), changeSign, refl), X: Type): X =
+    let classify = λ x: Int => match x {
+            Below(_) => Bool,
+            Above(_) => X
+        } in
+    transport(path i => classify(transport(path j => fst(p(i, j)), Above(suc(zero)))), true)

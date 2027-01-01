@@ -1,0 +1,72 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/halves.jhl" { doubleInt }
+import "../algebra/integerring.jhl" { mulInt, twoMulInt }
+import "../algebra/intpower.jhl" { intTwo }
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, concat3, mapConcat }
+import "circle.jhl" { Circle_, base, loop }
+import "circledegree.jhl" { windingImage }
+import "circlemaps.jhl" { circleDegreeMap, circleDegreeMapBeta, circleMapDegree }
+import "loopgroup.jhl" { reflConcat }
+import "sheetcircle.jhl" {
+    SheetTotal,
+    bluePoint,
+    fallPath,
+    readSheet,
+    redPoint,
+    risePath,
+    traverseRead,
+    traverseSheet
+}
+import "winding.jhl" { Loops, decodeEncode, encodeDecode, turns, winding }
+
+pub def sheetDouble(x: Circle_): Circle_ = fst(traverseSheet(x))
+
+// Each track projects to the generator. Their concatenation makes
+// two turns, including the initial constant path used by turns.
+pub lemma sheetDoubleLoop(): Path(Loops, path i => sheetDouble(loop(i)), turns(intTwo)) =
+    let h = mapConcat[SheetTotal, Circle_](λ t => fst(t), redPoint, bluePoint, risePath, redPoint, fallPath) in
+    concat(h, turns(intTwo), path i => concat(reflConcat(loop, rev(i)), base, loop))
+
+pub lemma sheetDoubleAt(x: Circle_): Path(Circle_, sheetDouble(x), circleDegreeMap(intTwo, x)) =
+    match x {
+        base => refl,
+        loop(i) => path j => sheetDoubleLoop(j, i)
+    }
+
+pub lemma sheetDoubleDegree(): Path(Int, circleMapDegree(sheetDouble), intTwo) =
+    concat(
+        path i => circleMapDegree(λ x => sheetDoubleAt(x, i)),
+        intTwo,
+        circleDegreeMapBeta(intTwo)
+    )
+
+pub lemma sheetDoubleWinding(n: Int): Path(Int, winding(path i => sheetDouble(turns(n, i))), doubleInt(n)) =
+    let h = path j => winding(path i => sheetDoubleAt(turns(n, i), j)) in
+    let m = mulInt(intTwo, n) in
+    let k = concat(
+            windingImage(turns(intTwo), n),
+            m,
+            path i => mulInt(encodeDecode(intTwo, i), n)
+        ) in
+    concat3(h, m, k, doubleInt(n), twoMulInt(n))
+
+pub def SheetLoops(): Type = Path(SheetTotal, redPoint, redPoint)
+
+pub def projectSheet(p: SheetLoops): Loops = path i => fst(p(i))
+
+pub def sheetWinding(p: SheetLoops): Int = winding(path i => readSheet(p(i)))
+
+// The calculation applies to an arbitrary loop in the total space.
+pub opaque sheetProjection(p: SheetLoops): Path(Int, winding(projectSheet(p)), doubleInt(sheetWinding(p))) =
+    let l = path i => readSheet(p(i)) in
+    let n = winding(l) in
+    let q = path i => sheetDouble(turns(n, i)) in
+    let h = path j => winding(path i => fst(traverseRead(snd(p(i)), rev(j)))) in
+    concat3(
+        h,
+        winding(q),
+        path j => winding(path i => sheetDouble(decodeEncode(base, l, rev(j), i))),
+        doubleInt(n),
+        sheetDoubleWinding(n)
+    )

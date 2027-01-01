@@ -1,0 +1,52 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/equivalence.jhl" { BiInv, inverseLeft }
+import "../foundations/surjection.jhl" { Surjective }
+import "firstiso.jhl" { firstIso }
+import "ideal.jhl" { ringKernel, ringKernelIdeal }
+import "quotring.jhl" { QuotRing, liftResidue, quotientRing, residue }
+import "ring.jhl" { CommRing, additive }
+import "ringhom.jhl" { RingHom, addHom }
+import "ringiso.jhl" { inverseRingHom }
+
+// The canonical map R/ker(p) → A computes on residues.
+pub def kernelFactor[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C)): let I_ = ringKernel[R, A](K, C, p) in
+RingHom(QuotRing(K, I_), A, quotientRing(K, I_, ringKernelIdeal[R, A](K, C, p)), C) =
+    liftResidue[R, A](
+        K,
+        C,
+        ringKernel[R, A](K, C, p),
+        ringKernelIdeal[R, A](K, C, p),
+        p,
+        λ x => λ e => e
+    )
+
+// The additive first isomorphism theorem supplies the inverse on
+// elements. Its definition needs only propositional surjectivity.
+pub opaque ringFirstIso[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C), s: Surjective(R, A, fst(p))): BiInv(QuotRing(K, ringKernel[R, A](K, C, p)), A, fst(kernelFactor[R, A](K, C, p))) =
+    let G = additive(fst(K)) in
+    let H = additive(fst(C)) in
+    let j = firstIso[R, A](G, H, addHom[R, A](K, C, p), s) in
+    ((fst(fst(snd(j))), fst(snd(snd(j)))), (fst(fst(snd(j))), snd(snd(snd(j)))))
+
+// A → R/ker(p) is a ring homomorphism. It lifts elements as classes
+// even for a quotient with no ring section.
+pub def kernelInverse[R: Type, A: Type](K: CommRing(R), C: CommRing(A), p: RingHom(R, A, K, C), s: Surjective(R, A, fst(p))): let I_ = ringKernel[R, A](K, C, p) in
+RingHom(A, QuotRing(K, I_), C, quotientRing(K, I_, ringKernelIdeal[R, A](K, C, p))) =
+    let I_ = ringKernel[R, A](K, C, p) in
+    let D = quotientRing(K, I_, ringKernelIdeal[R, A](K, C, p)) in
+    inverseRingHom[QuotRing(K, I_), A](D, C, kernelFactor[R, A](K, C, p), ringFirstIso[R, A](K, C, p, s))
+
+pub opaque kernelInverseBeta[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    p: RingHom(R, A, K, C),
+    s: Surjective(R, A, fst(p)),
+    x: R
+): let I_ = ringKernel[R, A](K, C, p) in
+Path(QuotRing(K, I_), fst(kernelInverse[R, A](K, C, p, s))(fst(p)(x)), residue(K, I_, x)) =
+    let I_ = ringKernel[R, A](K, C, p) in
+    inverseLeft[QuotRing(K, I_), A](
+        fst(kernelFactor[R, A](K, C, p)),
+        ringFirstIso[R, A](K, C, p, s),
+        residue(K, I_, x)
+    )

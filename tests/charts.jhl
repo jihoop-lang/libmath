@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../charts/immersion.jhl" { ambientGlobal, chartRingEquiv, openSectionRingEquiv }
+import "../charts/pull.jhl" { pullToGlobal, pullToGlobalRestrict }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { star }
+import "../geometry/immersion.jhl" { intoImage }
+import "../geometry/morphism.jhl" { Functions, Global, globalExt, globalRing, pullGlobalHom }
+import "../geometry/restriction.jhl" { openInclusion, openSubspace }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/sectionring.jhl" { sectionRing }
+import "../geometry/space.jhl" { Open, whole }
+import "../geometry/subspace.jhl" { LandsIn }
+import "../geometry/structure.jhl" { globalElement }
+import "../geometry/twocharts.jhl" { fieldRead, includePoint, pointImmersion, pullCoordinate }
+import "../geometry/twopoints.jhl" { f2Point, sideOpen, twoRing }
+import "../geometry/twosections.jhl" { constantSide, fieldScheme, twoScheme }
+
+// The canonical open subspace computes in both directions.
+private lemma openForward(S: LocallyRingedSpace, U: Open(fst(S)), a: Functions(S, U)): Path(
+    Global(openSubspace(S, U)),
+    fst(fst(openSectionRingEquiv(S, U)))(a),
+    fst(pullToGlobal(openSubspace(S, U), S, fst(openInclusion(S, U)), U, λ x => snd(x)))(a)
+) =
+    refl
+
+private lemma openBackward(S: LocallyRingedSpace, U: Open(fst(S)), a: Global(openSubspace(S, U))): Path(Functions(S, U), fst(snd(snd(openSectionRingEquiv(S, U))))(a), ambientGlobal(S, U, a)) =
+    refl
+
+// In the spectrum of F₂ × F₂ the image of Spec F₂ is presented by a
+// different open predicate from D(e_b). Give both inclusions explicitly.
+private def X(): LocallyRingedSpace = fst(fieldScheme)
+
+private def S(): LocallyRingedSpace = fst(twoScheme)
+
+private def inSide(b: Bool): LandsIn(fst(X), fst(S), sideOpen(b), fst(includePoint(b))) =
+    λ x => snd(intoImage(X, S, pointImmersion(b), x))
+
+private def sideFunctions(b: Bool): RingEquiv(
+    Functions(S, sideOpen(b)),
+    Global(X),
+    sectionRing(fst(S), structure(S), sideOpen(b)),
+    globalRing(X)
+) =
+    chartRingEquiv(X, S, pointImmersion(b), sideOpen(b), inSide(b), λ x => λ t => (star, t))
+
+private lemma sideRoundTrip(b: Bool, a: Functions(S, sideOpen(b))): Path(
+    Functions(S, sideOpen(b)),
+    fst(fst(snd(sideFunctions(b))))(fst(fst(sideFunctions(b)))(a)),
+    a
+) =
+    snd(fst(snd(sideFunctions(b))))(a)
+
+private lemma sideValue(b: Bool, v: Bool): Path(Bool, fieldRead(fst(fst(fst(sideFunctions(b)))(constantSide(b, v)))(f2Point)(star)), v) =
+    let a = constantSide(b, v) in
+    let g = fst(pullToGlobal(X, S, includePoint(b), whole(fst(S)), λ x => star)) in
+    let h = fst(pullGlobalHom(X, S, includePoint(b))) in
+    let s = globalElement(twoRing, (v, v)) in
+    let e = pullToGlobalRestrict(
+            X,
+            S,
+            includePoint(b),
+            whole(fst(S)),
+            sideOpen(b),
+            λ x => λ u => star,
+            inSide(b),
+            s
+        ) in
+    let p = globalExt(X, h(s), g(s), λ x => refl) in
+    let q = concat(p, fst(fst(sideFunctions(b)))(a), e) in
+    concat(
+        path i => fieldRead(fst(q(rev(i)))(f2Point)(star)),
+        v,
+        concat(pullCoordinate(b, s), v, if b { refl } else { refl })
+    )

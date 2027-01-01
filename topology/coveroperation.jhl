@@ -1,0 +1,95 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { backwards, concat3, sym, transportBinary }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" { setTruncExt }
+import "coveraction.jhl" { coverAction, liftLabel }
+import "coverrepresentation.jhl" { MarkedCover, coverRepresentation }
+import "coversections.jhl" { labelOrbit }
+import "fundamental.jhl" { Pi1 }
+import "monodromy.jhl" { BasedConnected }
+
+// A binary operation on the fibers is compatible with the marks
+// when it has a line to the specified operation on labels.
+private opaque liftBinary[X: Type](
+    a: X,
+    A: Type,
+    B: Type,
+    C: Type,
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, B),
+    H: MarkedCover(X, a, C),
+    f: Pi(t: X, fst(F)(t) -> fst(G)(t) -> fst(H)(t)),
+    m: A -> B -> C,
+    h: PathP(path i => snd(F)(i) -> snd(G)(i) -> snd(H)(i), f(a), m),
+    p: Path(X, a, a),
+    x: A,
+    y: B
+): Path(
+    C,
+    liftLabel(a, C, H, p, m(x, y)),
+    m(liftLabel(a, A, F, p, x), liftLabel(a, B, G, p, y))
+) =
+    let u = backwards(snd(F), x) in
+    let v = backwards(snd(G), y) in
+    let P = path i => fst(F)(p(i)) in
+    let Q = path i => fst(G)(p(i)) in
+    let R = path i => fst(H)(p(i)) in
+    let start = transportBinary(sym(snd(F)), sym(snd(G)), sym(snd(H)), m, f(a), path i => h(rev(i)), x, y) in
+    let along = transportBinary(P, Q, R, f(a), f(a), path i => f(p(i)), u, v) in
+    let end = transportBinary(snd(F), snd(G), snd(H), f(a), m, h, transport(P, u), transport(Q, v)) in
+    concat3(
+        path i => transport(snd(H), transport(R, start(i))),
+        transport(snd(H), f(a, transport(P, u), transport(Q, v))),
+        path i => transport(snd(H), along(i)),
+        m(liftLabel(a, A, F, p, x), liftLabel(a, B, G, p, y)),
+        end
+    )
+
+// Monodromy preserves every such operation, including evaluation
+// of functions and evaluation of equivalences.
+pub opaque coverBinary[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    B: Type,
+    C: Type,
+    s: IsSet(A),
+    t: IsSet(B),
+    u: IsSet(C),
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, B),
+    H: MarkedCover(X, a, C),
+    f: Pi(x: X, fst(F)(x) -> fst(G)(x) -> fst(H)(x)),
+    m: A -> B -> C,
+    h: PathP(path i => snd(F)(i) -> snd(G)(i) -> snd(H)(i), f(a), m),
+    g: Pi1(X, a),
+    x: A,
+    y: B
+): Path(
+    C,
+    labelOrbit(a, C, u, coverRepresentation(a, c, C, u, H), m(x, y), g),
+    m(
+        labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), x, g),
+        labelOrbit(a, B, t, coverRepresentation(a, c, B, t, G), y, g)
+    )
+) =
+    let r = labelOrbit(a, C, u, coverRepresentation(a, c, C, u, H), m(x, y)) in
+    let b = labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), x) in
+    let d = labelOrbit(a, B, t, coverRepresentation(a, c, B, t, G), y) in
+    let v = λ l: Pi1(X, a) => m(b(l), d(l)) in
+    path i => setTruncExt[Path(X, a, a), C](
+        u,
+        r,
+        v,
+        λ p => let left = coverAction(a, c, A, s, F, p, x) in
+        let right = coverAction(a, c, B, t, G, p, y) in
+        concat3(
+            coverAction(a, c, C, u, H, p, m(x, y)),
+            m(liftLabel(a, A, F, p, x), liftLabel(a, B, G, p, y)),
+            liftBinary(a, A, B, C, F, G, H, f, m, h, p, x, y),
+            m(left(i0), right(i0)),
+            path j => m(left(rev(j)), right(rev(j)))
+        ),
+        i,
+        g
+    )

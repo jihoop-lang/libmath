@@ -1,0 +1,94 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/latticemap.jhl" { LatticeHom }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/disjunction.jhl" { Or, orLeft, orProp, orRec, orRight }
+import "../foundations/effective.jhl" { Props, propExt }
+import "../foundations/empty.jhl" { Empty, absurd, emptyProp }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/unit.jhl" { star }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, basicOne, basicProduct, basicProp, basicSum, basicZero, specExt }
+import "classify.jhl" { ZSupport, supportLawsProp, supportRestriction, zClassify }
+import "lattice.jhl" { ZLattice }
+import "latticeops.jhl" { zLattice }
+import "support.jhl" { SupportLaws }
+import "truth.jhl" { truthLattice, truthMeet, truthTop }
+
+pub def ZLatticePoint[A: Type](C: CommRing(A)): Type(1) =
+    LatticeHom.{0, 1}[ZLattice(C), Props](zLattice(C), truthLattice)
+
+pub def filterSupport[A: Type](C: CommRing(A), p: Spec(C)): ZSupport.{1}[A, Props](C, truthLattice) =
+    let d: A -> Props = λ x => (fst(p)(x), basicProp(C, x, p)) in
+    (
+        d,
+        (
+            λ Q => λ u => absurd(fst(Q), basicZero(C, p, u)),
+            (
+                propExt(d(ringOne(fst(C))), truthTop, λ u => star, λ v => basicOne(C, p)),
+                (
+                    λ x => λ y => propExt(
+                        d(times(fst(C), x, y)),
+                        truthMeet(d(x), d(y)),
+                        basicFactors(C, p, x, y),
+                        λ w => basicProduct(C, p, x, y, fst(w), snd(w))
+                    ),
+                    λ x => λ y => λ Q => λ a => λ b => λ u => orRec[fst(p)(x), fst(p)(y), fst(Q)](snd(Q), a, b, basicSum(C, p, x, y, u))
+                )
+            )
+        )
+    )
+
+pub def supportFilter[A: Type](C: CommRing(A), d: ZSupport.{1}[A, Props](C, truthLattice)): Spec(C) =
+    let S = λ x: A => fst(fst(d)(x)) in
+    let h = snd(d) in
+    let m = fst(snd(snd(h))) in
+    (
+        S,
+        (
+            (
+                λ x => snd(fst(d)(x)),
+                (
+                    transport(path i => fst(fst(snd(h))(rev(i))), star),
+                    λ x => λ y => λ u => λ v => transport(path i => fst(m(x, y, rev(i))), (u, v))
+                )
+            ),
+            (
+                fst(h)((Empty, emptyProp)),
+                (
+                    λ x => λ y => λ u => transport(path i => fst(m(x, y, i)), u),
+                    λ x => λ y => snd(snd(snd(h)))(x)(y)((Or(S(x), S(y)), orProp(S(x), S(y))))(λ t => orLeft[S(x), S(y)](t))(λ u => orRight[S(x), S(y)](u))
+                )
+            )
+        )
+    )
+
+pub def truthSupports[A: Type](C: CommRing(A)): BiEquiv(ZSupport.{1}[A, Props](C, truthLattice), Spec(C)) =
+    let X = ZSupport.{1}[A, Props](C, truthLattice) in
+    let a = supportFilter(C) in
+    let b = filterSupport(C) in
+    equiv_.{1, 1}[X, Spec(C)](
+        a,
+        b,
+        λ d => subtypePath.{1, 1}[A -> Props](
+            SupportLaws.{1}[A, Props](C, truthLattice),
+            supportLawsProp.{1}[A, Props](C, truthLattice),
+            b(a(d)),
+            d,
+            path i => λ x => propExt(fst(b(a(d)))(x), fst(d)(x), λ u => u, λ u => u, i)
+        ),
+        λ p => specExt(C, a(b(p)), p, λ x => λ u => u, λ x => λ u => u)
+    )
+
+pub def zPointFilter[A: Type](C: CommRing(A), p: ZLatticePoint(C)): Spec(C) =
+    supportFilter(C, supportRestriction.{1}[A, Props](C, truthLattice, p))
+
+private opaque zPointInverse[A: Type](C: CommRing(A)): BiInv(ZLatticePoint(C), Spec(C), zPointFilter(C)) =
+    let a = zClassify.{1}[A, Props](C, truthLattice) in
+    let b = truthSupports(C) in
+    composeBiInv.{1, 1, 1}[ZLatticePoint(C), ZSupport.{1}[A, Props](C, truthLattice), Spec(C)](fst(a), fst(b), snd(a), snd(b))
+
+// No assumption that points separate opens is needed to classify
+// points. The filter at f is evaluation at the generator D(f).
+pub def zLatticePoints[A: Type](C: CommRing(A)): BiEquiv(ZLatticePoint(C), Spec(C)) =
+    (zPointFilter(C), zPointInverse(C))

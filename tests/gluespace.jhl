@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/disjunction.jhl" { Or }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/empty.jhl" { Empty }
+import "../geometry/space.jhl" { Open, Points, Space, preOpen }
+import "../geometry/subspace.jhl" { forgetOpen, subContinuous, subEmbedding, subspace }
+import "../geometry/twopoints.jhl" { sameSide, sideOpen, sidesDisjoint, twoPoint, twoRing }
+import "../geometry/zariski.jhl" { zariski }
+import "../gluing/space.jhl" { glueSpace }
+import "../gluing/span.jhl" { Embedding, GluedSpace, embedOpen, fromOpenImage, intoOpenImage }
+
+// Glue two copies of Spec(F₂ × F₂) along just one component.
+// The other component occurs twice, once in each chart.
+private def X(): Space = zariski(twoRing)
+
+private def O(): Open(X) = sideOpen(false)
+
+private def T(): Space = subspace(X, O)
+
+private def j(): Embedding(T, X) =
+    (forgetOpen(X, O), (subContinuous(X, O), subEmbedding(X, O)))
+
+private def G(): GluedSpace(T, X, X, j, j) = glueSpace(T, X, X, j, j)
+
+private def S(): Space = fst(G)
+
+private def l(): Embedding(X, S) = fst(snd(G))
+
+private def r(): Embedding(X, S) = fst(snd(snd(G)))
+
+private def L(): Open(S) = embedOpen(X, S, l)
+
+private def R(): Open(S) = embedOpen(X, S, r)
+
+private def common(): Points(T) = (twoPoint(false), sameSide(false))
+
+private lemma cover(s: Points(S)): Or(fst(L)(s), fst(R)(s)) = fst(snd(snd(snd(G))))(s)
+
+private lemma identified(): Path(Points(S), fst(l)(twoPoint(false)), fst(r)(twoPoint(false))) =
+    fst(snd(snd(snd(snd(G)))))(common)
+
+// The exact overlap law rules out any further cross-identifications.
+private lemma separate(y: Points(X), e: Path(Points(S), fst(l)(twoPoint(true)), fst(r)(y))): Empty =
+    let w = snd(snd(snd(snd(snd(G)))))(twoPoint(true))(y)(e) in
+    let u = transport(path i => fst(O)(fst(snd(w))(i)), snd(fst(w))) in
+    sidesDisjoint(twoPoint(true), false, u, sameSide(true))
+
+// Pulling the right chart back to the left gives an open containing
+// precisely the shared point.
+private def intersection(): Open(X) = preOpen(X, S, fst(l), fst(snd(l)), R)
+
+private lemma inIntersection(): fst(intersection)(twoPoint(false)) =
+    transport(path i => fst(R)(identified(rev(i))), intoOpenImage(X, S, r, twoPoint(false)))
+
+private lemma outsideIntersection(u: fst(intersection)(twoPoint(true))): Empty =
+    let v = fromOpenImage(X, S, r, fst(l)(twoPoint(true)), u) in
+    separate(fst(v), sym(snd(v)))
+
+private lemma exactIntersection(x: Points(X)): Path(Type, fst(intersection)(x), fst(O)(x)) =
+    let p = fst(snd(snd(snd(snd(G))))) in
+    let q = snd(snd(snd(snd(snd(G))))) in
+    let e = propExt(
+            (fst(intersection)(x), fst(snd(intersection))(x)),
+            (fst(O)(x), fst(snd(O))(x)),
+            λ u => let v = fromOpenImage(X, S, r, fst(l)(x), u) in
+            let w = q(x, fst(v), sym(snd(v))) in
+            transport(path i => fst(O)(fst(snd(w))(i)), snd(fst(w))),
+            λ u => transport(path i => fst(R)(p((x, u), rev(i))), intoOpenImage(X, S, r, x))
+        ) in
+    path i => fst(e(i))

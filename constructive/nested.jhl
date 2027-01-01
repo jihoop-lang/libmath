@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { Away, IsAway, awayHom, awayRing, awayUnit, localizationAway }
+import "../algebra/awaytower.jhl" { awayComparisonBase, awayComparisonIso, cancelAway }
+import "../algebra/localring.jhl" { IsUnit, mapUnit, mulUnitPair }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { composeRingHom, mapMul }
+import "restriction.jhl" { ZIncl, zLeft, zRestrict, zRestrictBase, zRight, zUnitCriterion }
+
+pub opaque zRestrictAway[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f)): IsAway[Away(C, f), Away(C, g)](awayRing(C, f), awayRing(C, g), zRestrict(C, f, g, j), fst(awayHom(C, f))(g)) =
+    cancelAway[A, Away(C, f), Away(C, g)](
+        C,
+        awayRing(C, f),
+        awayRing(C, g),
+        awayHom(C, f),
+        awayHom(C, g),
+        zRestrict(C, f, g, j),
+        f,
+        g,
+        localizationAway(C, f),
+        localizationAway(C, g),
+        zRestrictBase(C, f, g, j)
+    )
+
+pub def zNestedRing[A: Type](C: CommRing(A), f: A, g: A, j: ZIncl(C, g, f)): let D = awayRing(C, f) in
+let b = fst(awayHom(C, f))(g) in
+RingEquiv(Away(D, b), Away(C, g), awayRing(D, b), awayRing(C, g)) =
+    awayComparisonIso[Away(C, f), Away(C, g)](
+        awayRing(C, f),
+        awayRing(C, g),
+        zRestrict(C, f, g, j),
+        fst(awayHom(C, f))(g),
+        zRestrictAway(C, f, g, j)
+    )
+
+// Localizing A[1/f] at g/1 already inverts (fg)/1, since f/1 is a unit.
+pub opaque zOverlapAway[A: Type](C: CommRing(A), f: A, g: A): let t = times(fst(C), f, g) in
+IsAway[Away(C, f), Away(C, t)](
+    awayRing(C, f),
+    awayRing(C, t),
+    zRestrict(C, f, t, zLeft(C, f, g)),
+    fst(awayHom(C, f))(g)
+) =
+    let t = times(fst(C), f, g) in
+    let j = zLeft(C, f, g) in
+    let F = awayRing(C, f) in
+    let D = awayRing(C, t) in
+    let h = awayHom(C, f) in
+    let H = zRestrictAway(C, f, t, j) in
+    let v = fst(zUnitCriterion(C, g, t))(zRight(C, f, g)) in
+    let w = transport(path i => IsUnit(D, zRestrictBase(C, f, t, j, g, rev(i))), v) in
+    (
+        w,
+        (
+            fst(snd(H)),
+            λ B => λ R => λ k => λ u => let a = composeRingHom[A, Away(C, f), B](C, F, R, h, k) in
+            let p = mapUnit[Away(C, f), B](F, R, k, fst(h)(f), awayUnit(C, f)) in
+            let q = mulUnitPair(R, fst(a)(f), fst(a)(g), p, u) in
+            snd(snd(H))(B)(R)(k)(transport(path i => IsUnit(R, mapMul(C, R, a, f, g, rev(i))), q))
+        )
+    )
+
+pub def zOverlapRing[A: Type](C: CommRing(A), f: A, g: A): let t = times(fst(C), f, g) in
+let D = awayRing(C, f) in
+let b = fst(awayHom(C, f))(g) in
+RingEquiv(Away(D, b), Away(C, t), awayRing(D, b), awayRing(C, t)) =
+    let t = times(fst(C), f, g) in
+    awayComparisonIso[Away(C, f), Away(C, t)](
+        awayRing(C, f),
+        awayRing(C, t),
+        zRestrict(C, f, t, zLeft(C, f, g)),
+        fst(awayHom(C, f))(g),
+        zOverlapAway(C, f, g)
+    )
+
+pub def zOverlapBase[A: Type](C: CommRing(A), f: A, g: A, a: Away(C, f)): let t = times(fst(C), f, g) in
+let h = awayHom(awayRing(C, f), fst(awayHom(C, f))(g)) in
+Path(
+    Away(C, t),
+    fst(fst(zOverlapRing(C, f, g)))(fst(h)(a)),
+    fst(zRestrict(C, f, t, zLeft(C, f, g)))(a)
+) =
+    let t = times(fst(C), f, g) in
+    awayComparisonBase[Away(C, f), Away(C, t)](
+        awayRing(C, f),
+        awayRing(C, t),
+        zRestrict(C, f, t, zLeft(C, f, g)),
+        fst(awayHom(C, f))(g),
+        zOverlapAway(C, f, g),
+        a
+    )

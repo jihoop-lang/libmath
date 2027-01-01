@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/bilinear.jhl" { IsBilinear }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, distribLeft, distribRight, times, timesAssoc }
+import "../algebra/ringhom.jhl" { addHom, mapAdd }
+import "../cech/pair.jhl" { cechMatches }
+import "../cohomology/complex.jhl" { Cocycle }
+import "../cohomology/module.jhl" { cochainModule, cocycleModule }
+import "../cohomology/morphism.jhl" { CochainMap }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/unit.jhl" { One, onePath }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing, laurentScalar }
+import "complex.jhl" { TwistTerms, twistComplex }
+import "modules.jhl" { twistCochainModule }
+import "multiply.jhl" { twistSectionMap }
+import "restriction.jhl" { twistRight }
+import "scalar.jhl" { commuteFactors, laurentLeftScale }
+
+pub def twistCocycleMap[R: Type](
+    K: CommRing(R),
+    a: Laurent(K),
+    b: Laurent(K),
+    c: Laurent(K),
+    p: Path(Laurent(K), times(fst(laurentRing(K)), a, b), c),
+    z: Cocycle[TwistTerms(K)](twistComplex(K, a), zero)
+): CochainMap[TwistTerms(K), TwistTerms(K)](twistComplex(K, b), twistComplex(K, c)) =
+    let P = Univariate(K) in
+    let W = Laurent(K) in
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let G = fst(fst(C)) in
+    let e = cechMatches[P, P, W](
+            G,
+            G,
+            fst(fst(D)),
+            addHom[P, W](C, D, laurentLeft(K)),
+            twistRight(K, a),
+            fst(z)
+        ) in
+    twistSectionMap(K, a, b, c, p, (fst(z), fst(e)(snd(z))))
+
+pub opaque twistCochainBilinear[R: Type](
+    K: CommRing(R),
+    a: Laurent(K),
+    b: Laurent(K),
+    c: Laurent(K),
+    p: Path(Laurent(K), times(fst(laurentRing(K)), a, b), c),
+    q: Nat
+): let X = TwistTerms(K) in
+let C = twistComplex(K, a) in
+let f = twistCocycleMap(K, a, b, c, p) in
+IsBilinear[R, Cocycle[X](C, zero), X(q), X(q)](
+    K,
+    cocycleModule[R, X](K, C, twistCochainModule(K, a), zero),
+    cochainModule[R, X](K, twistComplex(K, b), twistCochainModule(K, b), q),
+    cochainModule[R, X](K, twistComplex(K, c), twistCochainModule(K, c), q),
+    λ x => fst(fst(f(x))(q))
+) =
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let L = laurentLeft(K) in
+    let g = fst(polyScalar(K, One)) in
+    let h = fst(laurentScalar(K)) in
+    let r = distribRight(fst(C)) in
+    let l = distribLeft(fst(C)) in
+    let m = timesAssoc(fst(C)) in
+    match q {
+        zero => (
+                λ x => let u = fst(fst(x)) in
+                let v = snd(fst(x)) in
+                (
+                    λ y => λ z => path i => (l(u, fst(y), fst(z), i), l(v, snd(y), snd(z), i)),
+                    λ t => λ y => path i => (
+                        commuteFactors(C, u, g(t), fst(y), i),
+                        commuteFactors(C, v, g(t), snd(y), i)
+                    )
+                ),
+                λ y => (
+                    λ x => λ z => path i => (
+                        r(fst(y), fst(fst(x)), fst(fst(z)), i),
+                        r(snd(y), snd(fst(x)), snd(fst(z)), i)
+                    ),
+                    λ t => λ x => path i => (m(g(t), fst(fst(x)), fst(y), i), m(g(t), snd(fst(x)), snd(y), i))
+                )
+            ),
+        suc(n) => match n {
+                zero => (
+                        λ x => let u = fst(L)(fst(fst(x))) in
+                        (distribLeft(fst(D), u), λ t => commuteFactors(D, u, h(t))),
+                        λ w => (
+                            λ x => λ z => let u = fst(fst(x)) in
+                            let v = fst(fst(z)) in
+                            let e = mapAdd[Univariate(K), Laurent(K)](C, D, L, u, v) in
+                            let k = distribRight(fst(D), w, fst(L)(u), fst(L)(v)) in
+                            concat(path i => times(fst(D), e(i), w), k(i1), k),
+                            λ t => λ x => let u = fst(fst(x)) in
+                            let e = laurentLeftScale(K, t, u) in
+                            let k = timesAssoc(fst(D), h(t), fst(L)(u), w) in
+                            concat(path i => times(fst(D), e(i), w), k(i1), k)
+                        )
+                    ),
+                suc(_) => (
+                        λ x => (λ y => λ z => refl, λ t => λ y => refl),
+                        λ y => (
+                            λ x => λ z => sym(onePath(y)),
+                            λ t => λ x => sym(onePath(y))
+                        )
+                    )
+            }
+    }

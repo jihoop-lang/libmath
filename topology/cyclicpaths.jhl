@@ -1,0 +1,116 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul, mulUnit }
+import "../algebra/hom.jhl" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/intmod.jhl" { IntMod, intMod, intModAbelian, intModGroup, intModZeroIso }
+import "../algebra/intunits.jhl" { absInt }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/effective.jhl" { familyPathSet }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/homotopy.jhl" { familyUnivalence }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "cycliccover.jhl" { CyclicCover, cyclicSet }
+import "cycliciso.jhl" { CyclicIso, cyclicIsomorphisms, cyclicIsosWhen }
+import "cyclicmaps.jhl" { CyclicMap, cyclicMapExt, cyclicTranslation }
+pub import "cyclicorbit.jhl" { CyclicLoops }
+import "cyclicorbit.jhl" { cyclicDeckOrbit }
+import "loopgroup.jhl" { loopGroup }
+import "universaldeck.jhl" { deckAt, deckAtConcat }
+
+// Keep the entire path of families. At a given sheet its action is
+// transport along the path evaluated at that point of the circle.
+pub def cyclicPaths(m: Int, n: Int): BiEquiv(
+    Path(Circle_ -> Type, CyclicCover(m), CyclicCover(n)),
+    Prod(IntMod(n), Path(Nat, absInt(m), absInt(n)))
+) =
+    let X = Path(Circle_ -> Type, CyclicCover(m), CyclicCover(n)) in
+    let Y = Prod(IntMod(n), Path(Nat, absInt(m), absInt(n))) in
+    composeEquiv.{1, 0, 0}[X, CyclicIso(m, n), Y](
+        familyUnivalence[Circle_](CyclicCover(m), CyclicCover(n)),
+        cyclicIsomorphisms(m, n)
+    )
+
+// Evaluation at zero classifies loops by regularity of the cover.
+pub def cyclicLoops(n: Int): BiEquiv(CyclicLoops(n), IntMod(n)) =
+    cyclicDeckOrbit(n, base, intMod(n, intZero))
+
+pub def cyclicLoopCode(n: Int, p: CyclicLoops(n)): IntMod(n) =
+    deckAt(CyclicCover(n), p, base, intMod(n, intZero))
+
+pub lemma cyclicLoopsBeta(n: Int, p: CyclicLoops(n)): Path(IntMod(n), fst(cyclicLoops(n))(p), cyclicLoopCode(n, p)) =
+    refl
+
+// This orbit agrees with the specialization of the general classification.
+pub lemma cyclicLoopsAgree(n: Int): Path(
+    BiEquiv(CyclicLoops(n), IntMod(n)),
+    cyclicLoops(n),
+    composeEquiv.{1, 0, 0}[CyclicLoops(n), CyclicIso(n, n), IntMod(n)](
+        familyUnivalence[Circle_](CyclicCover(n), CyclicCover(n)),
+        cyclicIsosWhen(n, n, refl)
+    )
+) =
+    let e = composeEquiv.{1, 0, 0}[CyclicLoops(n), CyclicIso(n, n), IntMod(n)](
+            familyUnivalence[Circle_](CyclicCover(n), CyclicCover(n)),
+            cyclicIsosWhen(n, n, refl)
+        ) in
+    let h = isBiInvProp.{1, 0}[CyclicLoops(n), IntMod(n)](cyclicLoopCode(n), snd(cyclicLoops(n)), snd(e)) in
+    path i => (cyclicLoopCode(n), h(i))
+
+// Evaluate a loop at zero. Translating by this label agrees with
+// transport there, so it agrees on every fiber by cyclicMapExt.
+pub opaque cyclicLoopTranslation(n: Int, p: CyclicLoops(n)): Path(CyclicMap(n, n), cyclicTranslation(n, cyclicLoopCode(n, p)), deckAt(CyclicCover(n), p)) =
+    let r = cyclicLoopCode(n, p) in
+    cyclicMapExt(
+        n,
+        n,
+        cyclicTranslation(n, r),
+        deckAt(CyclicCover(n), p),
+        mulUnit(intModGroup(n), r)
+    )
+
+pub opaque cyclicLoopAction(n: Int, p: CyclicLoops(n), r: IntMod(n)): Path(
+    IntMod(n),
+    transport(path i => p(i, base), r),
+    mul(intModGroup(n), r, cyclicLoopCode(n, p))
+) =
+    let w = cyclicLoopTranslation(n, p) in
+    concat(
+        path i => w(rev(i), base, r),
+        mul(intModGroup(n), r, cyclicLoopCode(n, p)),
+        snd(intModAbelian(n))(cyclicLoopCode(n, p))(r)
+    )
+
+pub opaque cyclicLoopConcat(n: Int, p: CyclicLoops(n), q: CyclicLoops(n)): Path(
+    IntMod(n),
+    cyclicLoopCode(n, concat(p, CyclicCover(n), q)),
+    mul(intModGroup(n), cyclicLoopCode(n, p), cyclicLoopCode(n, q))
+) =
+    let t = deckAtConcat(CyclicCover(n), p, q, base, intMod(n, intZero)) in
+    concat(
+        t,
+        mul(intModGroup(n), cyclicLoopCode(n, p), cyclicLoopCode(n, q)),
+        cyclicLoopAction(n, q, cyclicLoopCode(n, p))
+    )
+
+pub opaque cyclicLoopSet(n: Int): IsSet(CyclicLoops(n)) =
+    familyPathSet[Circle_](CyclicCover(n), CyclicCover(n), cyclicSet(n))
+
+pub def cyclicLoopGroup(n: Int): Group(CyclicLoops(n)) =
+    loopGroup.{1}(Circle_ -> Type, CyclicCover(n), cyclicLoopSet(n))
+
+pub def cyclicLoopIso(n: Int): GroupIso(CyclicLoops(n), IntMod(n), cyclicLoopGroup(n), intModGroup(n)) =
+    groupIsoOfEquiv.{1, 0}[CyclicLoops(n), IntMod(n)](cyclicLoopGroup(n), intModGroup(n), cyclicLoops(n), cyclicLoopConcat(n))
+
+pub def cyclicZeroLoopIso(): GroupIso(CyclicLoops(intZero), Int, cyclicLoopGroup(intZero), integerGroup) =
+    composeIso.{1, 0, 0}[CyclicLoops(intZero), IntMod(intZero), Int](
+        cyclicLoopGroup(intZero),
+        intModGroup(intZero),
+        integerGroup,
+        cyclicLoopIso(intZero),
+        intModZeroIso
+    )

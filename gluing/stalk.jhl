@@ -1,0 +1,132 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal, IsLocalMap, IsUnit, mapUnit }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapOne, mapZero }
+import "../algebra/ringequiv.jhl" { ringEquivLocal }
+import "../foundations/disjunction.jhl" { Or, orMap, orProp, orRec }
+import "../foundations/empty.jhl" { negationProp }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/proposition.jhl" { IsProp }
+import "pair.jhl" { MatchingGerms, PatchRing }
+pub import "stalkiso.jhl" {
+    germExt,
+    germFromLeft,
+    germFromRight,
+    germLeft,
+    germLeftBiInv,
+    germLeftIso,
+    germRight,
+    germRightBiInv,
+    germRightIso,
+    germRing,
+    germSet
+}
+
+pub opaque ringIsoLocal[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), t: BiInv(A, B, fst(h))): IsLocalMap[A, B](C, D, h) =
+    ringEquivLocal[A, B](C, D, (h, t))
+
+// A homomorphism reflecting units pulls localness back from its target.
+// Neither surjectivity nor a chosen inverse is needed here.
+pub opaque localViaMap[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    t: IsLocalMap[A, B](C, D, h),
+    l: IsLocal(D)
+): IsLocal(C) =
+    let f = fst(h) in
+    (
+        λ p => fst(l)(path i => hcomp(
+            B,
+            f(p(i)),
+            rev(i),
+            path j => mapOne[A, B](C, D, h, j),
+            i,
+            path j => mapZero[A, B](C, D, h, j)
+        )),
+        λ x => λ y => λ u => let w = mapUnit[A, B](C, D, h, plus(fst(C), x, y), u) in
+        let v = transport(path i => IsUnit(D, mapAdd[A, B](C, D, h, x, y, i)), w) in
+        orMap[IsUnit(D, f(x)), IsUnit(D, f(y)), IsUnit(C, x), IsUnit(C, y)](t(x), t(y), snd(l)(f(x))(f(y))(v))
+    )
+
+pub opaque isLocalProp[A: Type](C: CommRing(A)): IsProp(IsLocal(C)) =
+    let n = negationProp(Path(A, ringOne(fst(C)), ringZero(fst(C)))) in
+    λ l => λ r => path i => (
+        n(fst(l), fst(r), i),
+        λ x => λ y => λ u => orProp(IsUnit(C, x), IsUnit(C, y), snd(l)(x)(y)(u), snd(r)(x)(y)(u), i)
+    )
+
+pub opaque germLeftLocal(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    q: IsProp(B),
+    a: A
+): IsLocalMap[MatchingGerms(A, B, P, Q, C, D, m), P(a)](germRing(A, B, P, Q, C, D, m), C(a), germLeft(A, B, P, Q, C, D, m, a)) =
+    ringIsoLocal[MatchingGerms(A, B, P, Q, C, D, m), P(a)](
+        germRing(A, B, P, Q, C, D, m),
+        C(a),
+        germLeft(A, B, P, Q, C, D, m, a),
+        germLeftIso(A, B, P, Q, C, D, m, p, q, a)
+    )
+
+pub opaque germRightLocal(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    q: IsProp(B),
+    b: B
+): IsLocalMap[MatchingGerms(A, B, P, Q, C, D, m), Q(b)](germRing(A, B, P, Q, C, D, m), D(b), germRight(A, B, P, Q, C, D, m, b)) =
+    ringIsoLocal[MatchingGerms(A, B, P, Q, C, D, m), Q(b)](
+        germRing(A, B, P, Q, C, D, m),
+        D(b),
+        germRight(A, B, P, Q, C, D, m, b),
+        germRightIso(A, B, P, Q, C, D, m, p, q, b)
+    )
+
+// Localness is a proposition. The cover need only say that the point
+// belongs to some chart, without choosing which chart supplies it.
+pub opaque germRingLocal(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    q: IsProp(B),
+    cover: Or(A, B),
+    u: Pi(a: A, IsLocal(C(a))),
+    v: Pi(b: B, IsLocal(D(b)))
+): IsLocal(germRing(A, B, P, Q, C, D, m)) =
+    let G = MatchingGerms(A, B, P, Q, C, D, m) in
+    let S = germRing(A, B, P, Q, C, D, m) in
+    orRec[A, B, IsLocal(S)](
+        isLocalProp(S),
+        λ a => localViaMap[G, P(a)](
+            S,
+            C(a),
+            germLeft(A, B, P, Q, C, D, m, a),
+            germLeftLocal(A, B, P, Q, C, D, m, p, q, a),
+            u(a)
+        ),
+        λ b => localViaMap[G, Q(b)](
+            S,
+            D(b),
+            germRight(A, B, P, Q, C, D, m, b),
+            germRightLocal(A, B, P, Q, C, D, m, p, q, b),
+            v(b)
+        ),
+        cover
+    )

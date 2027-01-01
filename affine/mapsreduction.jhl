@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { Polynomial, polyEvalHom, polyRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/affinetriangle.jhl" { affinePointTriangle }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "maps.jhl" { RecoversGlobals, readAffineMap, readAffineMapBeta }
+import "mapscompose.jhl" { readAffineCompose }
+
+// Precomposition by Spec u acts on every recovered coordinate by u.
+// This covers reductions modulo ideals and projections out of products.
+pub opaque readAffineReduction[E: Type, A: Type, B: Type](
+    K: CommRing(E),
+    C: CommRing(A),
+    D: CommRing(B),
+    c: RecoversGlobals(C),
+    d: RecoversGlobals(D),
+    u: RingHom(A, B, C, D),
+    m: LRMorphism(affineSpace(C), affineSpace(K)),
+    x: E
+): Path(
+    B,
+    fst(readAffineMap[E, B](
+            K,
+            D,
+            d,
+            composeLR(
+                affineSpace(D),
+                affineSpace(C),
+                affineSpace(K),
+                affineMap[A, B](C, D, u),
+                m
+            )
+        ))(x),
+    fst(u)(fst(readAffineMap[E, A](K, C, c, m))(x))
+) =
+    let a = fst(readAffineMap[E, A](K, C, c, m))(x) in
+    concat(
+        readAffineCompose[E, A, B](K, C, D, c, d, affineMap[A, B](C, D, u), m, x),
+        fst(u)(a),
+        readAffineMapBeta[A, B](C, D, d, u, a)
+    )
+
+pub def readLineValue[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    c: RecoversGlobals(C),
+    m: LRMorphism(affineSpace(C), affineSpace(polyRing(K, One)))
+): A =
+    fst(readAffineMap[Univariate(K), A](polyRing(K, One), C, c, m))(polyT(K))
+
+pub opaque readLineReduction[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    c: RecoversGlobals(C),
+    d: RecoversGlobals(D),
+    u: RingHom(A, B, C, D),
+    m: LRMorphism(affineSpace(C), affineSpace(polyRing(K, One)))
+): Path(
+    B,
+    readLineValue[R, B](
+        K,
+        D,
+        d,
+        composeLR(
+            affineSpace(D),
+            affineSpace(C),
+            affineSpace(polyRing(K, One)),
+            affineMap[A, B](C, D, u),
+            m
+        )
+    ),
+    fst(u)(readLineValue[R, A](K, C, c, m))
+) =
+    readAffineReduction[Univariate(K), A, B](polyRing(K, One), C, D, c, d, u, m, polyT(K))
+
+// In the other direction evaluation of any tuple commutes with a change
+// of coefficient ring, independently of global recovery.
+pub opaque polynomialValueReduction[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    X: Type,
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    u: RingHom(A, B, C, D),
+    a: X -> A
+): Path(
+    LRMorphism(affineSpace(D), affineSpace(polyRing(K, X))),
+    composeLR(
+        affineSpace(D),
+        affineSpace(C),
+        affineSpace(polyRing(K, X)),
+        affineMap[A, B](C, D, u),
+        affineMap[Polynomial(R, K, X), A](polyRing(K, X), C, polyEvalHom[R, A](K, X, C, h, a))
+    ),
+    affineMap[Polynomial(R, K, X), B](
+        polyRing(K, X),
+        D,
+        polyEvalHom[R, B](K, X, D, composeRingHom[R, A, B](K, C, D, h, u), λ x => fst(u)(a(x)))
+    )
+) =
+    let P = Polynomial(R, K, X) in
+    let L = polyRing(K, X) in
+    let f = polyEvalHom[R, A](K, X, C, h, a) in
+    let g = polyEvalHom[R, B](K, X, D, composeRingHom[R, A, B](K, C, D, h, u), λ x => fst(u)(a(x))) in
+    let t = polyExt[R, B](K, X, D, composeRingHom[P, A, B](L, C, D, f, u), g, λ r => refl, λ x => refl) in
+    affinePointTriangle[P, A, B](L, C, D, f, u, g, λ p => path i => fst(t(i))(p))

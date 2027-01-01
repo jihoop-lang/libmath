@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension }
+import "../algebra/hom.jhl" { GroupIso, isoInjective }
+import "../algebra/product.jhl" { prodGroup }
+import "../algebra/ring.jhl" { CommRing, additive, ringZero }
+import "../cohomology/complex.jhl" { Cochain, Cohomology, cochainWindow, cohomologyGroup }
+import "../cohomology/twoterm.jhl" { TwoTerm, oneAbelian, twoTerm }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/homology.jhl" { splitHomology }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "dualcohomology.jhl" { dualConstants }
+import "dualcoordinates.jhl" { ModuloTwo, dualFormCoordinates, moduloTwoRing }
+import "dualquotient.jhl" { DualForms, dualForm, dualFormsModule, dualQuotientD }
+
+// The cyclic presentation of Ω¹ gives B -> B/(2ε) over any base A.
+pub def dualQuotientDeRham[A: Type](C: CommRing(A)): Cochain(TwoTerm(Dual(A), DualForms(C))) =
+    twoTerm[Dual(A), DualForms(C)](fst(fst(dualExtension(C))), fst(dualFormsModule(C)), fst(dualQuotientD(C)))
+
+pub def DualQuotientCohomology[A: Type](C: CommRing(A), n: Nat): Type =
+    Cohomology[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), n)
+
+pub def dualQuotientHZero[A: Type](C: CommRing(A)): GroupIso(
+    DualQuotientCohomology(C, zero),
+    A,
+    cohomologyGroup[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), zero),
+    additive(fst(C))
+) =
+    let get = fst(fst(dualFormCoordinates(C))) in
+    dualConstants[A, DualForms(C)](C, dualFormsModule(C), dualQuotientD(C), λ x => λ p => path i => fst(get(p(i))))
+
+// The coordinate [b] mod 2A of (a + bε) dε exactly measures its
+// failure to be an exact form. If [b] = 0, aε is a primitive.
+pub def dualQuotientHOne[A: Type](C: CommRing(A)): GroupIso(
+    DualQuotientCohomology(C, suc(zero)),
+    ModuloTwo(C),
+    cohomologyGroup[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), suc(zero)),
+    additive(fst(moduloTwoRing(C)))
+) =
+    let Q = DualForms(C) in
+    let T = ModuloTwo(C) in
+    let G = fst(dualFormsModule(C)) in
+    let H = additive(fst(moduloTwoRing(C))) in
+    let z = ringZero(fst(C)) in
+    let e = dualFormCoordinates(C) in
+    let get = fst(fst(e)) in
+    let put = fst(fst(snd(e))) in
+    let inj = isoInjective[Q, Prod(A, T), fst(G), prodGroup[A, T](additive(fst(C)), H)](e) in
+    let d = cochainWindow[TwoTerm(Dual(A), Q)](dualQuotientDeRham(C), suc(zero)) in
+    splitHomology[Dual(A), Q, One, T](
+        additive(fst(dualExtension(C))),
+        G,
+        fst(oneAbelian),
+        d,
+        H,
+        (λ q => snd(get(q)), λ q => λ r => path i => snd(snd(fst(e))(q)(r)(i))),
+        λ q => refl,
+        λ x => refl,
+        λ q => λ p => let a = fst(get(q)) in
+        ((z, a), inj(dualForm(C, (a, z)), q, path i => (a, p(rev(i))))),
+        λ b => (put((z, b)), path i => snd(snd(snd(snd(e)))((z, b))(i)))
+    )

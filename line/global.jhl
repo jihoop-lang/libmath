@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../cech/pair.jhl" { MatchingPair }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/unit.jhl" { onePath, star }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf, sectionMul }
+import "../geometry/sheaf.jhl" { restrictSection, sectionExt, sectionsSet }
+import "../geometry/space.jhl" { Open, Space, intersectOpen, whole }
+import "../gluing/coordinatespair.jhl" { mapMatchingPairEquiv }
+import "sections.jhl" { LineSections, leftOnCommon, weightedRight }
+import "transition.jhl" { Transition, transitionFactor, transitionOpen }
+
+// Removing the redundant whole-space membership is reversible.
+pub def stripWhole(T: Space, O: RingSheaf(T), V: Open(T)): BiEquiv(RingSections(T, O, intersectOpen(T, whole(T), V)), RingSections(T, O, V)) =
+    let D = intersectOpen(T, whole(T), V) in
+    let r = restrictSection(T, fst(O), D, V, λ x => λ v => (star, v)) in
+    let s = restrictSection(T, fst(O), V, D, λ x => λ u => snd(u)) in
+    equiv_(
+        r,
+        s,
+        λ a => sectionExt(
+            T,
+            fst(O),
+            D,
+            s(r(a)),
+            a,
+            λ x => λ u => path i => fst(a)(x)((onePath(fst(u), i), snd(u)))
+        ),
+        λ b => sectionExt(T, fst(O), V, r(s(b)), b, λ x => λ v => refl)
+    )
+
+pub def leftOnOverlap(T: Space, O: RingSheaf(T), d: Transition(T, O)): RingSections(T, O, fst(d)) -> RingSections(T, O, transitionOpen(T, O, d)) =
+    restrictSection(T, fst(O), fst(d), transitionOpen(T, O, d), λ x => λ u => fst(u))
+
+pub def weightedOverlap(T: Space, O: RingSheaf(T), d: Transition(T, O), b: RingSections(T, O, fst(snd(d)))): RingSections(T, O, transitionOpen(T, O, d)) =
+    let U = transitionOpen(T, O, d) in
+    sectionMul(
+        T,
+        O,
+        U,
+        transitionFactor(T, O, d),
+        restrictSection(T, fst(O), fst(snd(d)), U, λ x => λ u => snd(u), b)
+    )
+
+// Pairs of regular functions x on V and y on W with x = g·y on V ∩ W.
+pub def GlobalCoordinates(T: Space, O: RingSheaf(T), d: Transition(T, O)): Type(1) =
+    let S = RingSections(T, O) in
+    MatchingPair[S(fst(d)), S(fst(snd(d))), S(transitionOpen(T, O, d))](leftOnOverlap(T, O, d), weightedOverlap(T, O, d))
+
+pub def globalCoordinatesEquiv(T: Space, O: RingSheaf(T), d: Transition(T, O)): BiEquiv(LineSections(T, O, d, whole(T)), GlobalCoordinates(T, O, d)) =
+    let V = fst(d) in
+    let W = fst(snd(d)) in
+    let D = transitionOpen(T, O, d) in
+    let X = whole(T) in
+    let S = RingSections(T, O) in
+    let P = λ U: Open(T) => S(intersectOpen(T, X, U)) in
+    let f = leftOnCommon(T, O, d, X) in
+    let g = weightedRight(T, O, d, X) in
+    let l = leftOnOverlap(T, O, d) in
+    let r = weightedOverlap(T, O, d) in
+    let e = stripWhole(T, O) in
+    let ext = sectionExt(T, fst(O), D) in
+    let set = sectionsSet(T, fst(O)) in
+    mapMatchingPairEquiv[P(V), P(W), P(D), S(V), S(W), S(D)](
+        f,
+        g,
+        l,
+        r,
+        e(V),
+        e(W),
+        e(D),
+        λ a => ext(l(fst(e(V))(a)), fst(e(D))(f(a)), λ x => λ u => refl),
+        λ b => ext(r(fst(e(W))(b)), fst(e(D))(g(b)), λ x => λ u => refl),
+        set(intersectOpen(T, X, D)),
+        set(D)
+    )

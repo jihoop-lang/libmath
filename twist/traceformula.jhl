@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../laurent/core.jhl" { Laurent, laurentRing, laurentT }
+import "../laurent/division.jhl" { polyCons, polyHead, polyTail }
+import "block.jhl" { CoefficientBlock }
+import "classes.jhl" { TwistSections }
+import "coefficienttrace.jhl" { coefficientTrace }
+import "dot.jhl" { blockDot }
+import "halves.jhl" { halvesJoin, joinHalves, laurentHalves }
+import "order.jhl" { blockBeforeLast, blockLast }
+import "polynomial.jhl" { polyBlock, reversePrefix }
+import "residues.jhl" { twistResidues }
+import "reverse.jhl" { reverseBlock, reverseSlot }
+import "sections.jhl" { twistSectionShape }
+import "shift.jhl" { shiftJoin }
+import "trace.jhl" { traceProduct, traceProductCons, traceProductZero }
+import "vectors.jhl" { blockTail }
+import "weight.jhl" { upperWeight }
+
+private opaque shiftNegativeHalf[R: Type](K: CommRing(R), w: Laurent(K)): Path(
+    Univariate(K),
+    polyTail(K, snd(laurentHalves(K, w))),
+    snd(laurentHalves(K, times(fst(laurentRing(K)), laurentT(K), w)))
+) =
+    let x = fst(laurentHalves(K, w)) in
+    let y = snd(laurentHalves(K, w)) in
+    let t = times(fst(laurentRing(K)), laurentT(K)) in
+    let p = concat(path i => shiftJoin(K, x, y, rev(i)), t(w), path i => t(joinHalves(K, w, i))) in
+    let q = halvesJoin(K, (polyCons(K, polyHead(K, y), x), polyTail(K, y))) in
+    concat(
+        path i => snd(q(rev(i))),
+        snd(laurentHalves(K, t(w))),
+        path i => snd(laurentHalves(K, p(i)))
+    )
+
+// In the order t⁻¹,t⁻²,…, deleting the first residue is the same
+// as shifting the Laurent polynomial by multiplication by t.
+pub opaque shiftResidues[R: Type](K: CommRing(R), n: Nat, w: Laurent(K)): Path(
+    CoefficientBlock(R, n),
+    blockTail[R](n, reverseBlock[R](suc(n), twistResidues(K, suc(n), w))),
+    reverseBlock[R](n, twistResidues(K, n, times(fst(laurentRing(K)), laurentT(K), w)))
+) =
+    let y = snd(laurentHalves(K, w)) in
+    let p = blockBeforeLast[R, Univariate(K)](polyHead(K), polyTail(K), n, y) in
+    let q = shiftNegativeHalf(K, w) in
+    path i => λ j => concat(
+        p(reverseSlot(n, j)),
+        fst(polyBlock(K, n, q(i1)))(reverseSlot(n, j)),
+        path r => fst(polyBlock(K, n, q(r)))(reverseSlot(n, j)),
+        i
+    )
+
+pub opaque traceProductPrefix[R: Type](K: CommRing(R), m: Nat): Pi(y: Univariate(K), Pi(w: Laurent(K), Path(
+    R,
+    traceProduct(K, reversePrefix(K, m, y), w),
+    coefficientTrace(K, m, fst(polyBlock(K, m, y)), twistResidues(K, m, w))
+))) =
+    match m {
+        zero => λ y => traceProductZero(K),
+        suc(n) with (ih) => λ y => λ w => let b = polyBlock(K, n, y) in
+            let c = polyHead(K, snd(b)) in
+            let a = blockLast[R, Univariate(K)](polyHead(K), polyTail(K), n, snd(laurentHalves(K, w))) in
+            let u = times(fst(laurentRing(K)), laurentT(K), w) in
+            let tail_ = path i => blockDot(K, n, fst(b), shiftResidues(K, n, w, rev(i))) in
+            let q = concat(ih(y, u), tail_(i1), tail_) in
+            let p = path i => plus(fst(K), times(fst(K), c, a(rev(i))), q(i)) in
+            concat(traceProductCons(K, c, reversePrefix(K, n, y), w), p(i1), p)
+    }
+
+// For any matching section and any overlap representative, the
+// antidiagonal form computes the t⁻¹ coefficient of their product.
+// In particular, only the m indicated residues of w can contribute.
+pub opaque twistTraceFormula[R: Type](K: CommRing(R), m: Nat, z: TwistSections(K, upperWeight(K, m)), w: Laurent(K)): Path(
+    R,
+    traceProduct(K, fst(fst(z)), w),
+    coefficientTrace(K, m, fst(polyBlock(K, m, snd(fst(z)))), twistResidues(K, m, w))
+) =
+    let t = traceProductPrefix(K, m, snd(fst(z)), w) in
+    concat(path i => traceProduct(K, fst(twistSectionShape(K, m, z, i)), w), t(i1), t)

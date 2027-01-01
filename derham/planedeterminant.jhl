@@ -1,0 +1,191 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/based.jhl" { differenceAdd }
+import "../algebra/group.jhl" { invMul }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/localring.jhl" { mulSwap }
+import "../algebra/module.jhl" { LinearMap, regularModule, scalarHom }
+import "../algebra/ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    distribRight,
+    leftScale,
+    plus,
+    ringZero,
+    times,
+    timesAssoc,
+    timesZero,
+    zeroTimes
+}
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { suc, zero }
+import "../differential/derivation.jhl" { Derivation }
+import "../differential/kahler.jhl" { Kahler, evalForm }
+import "../foundations/cubical.jhl" { concat, sym }
+import "eliminate.jhl" { extendForms, nextExt }
+import "forms.jhl" { Forms, firstPair, formsModule }
+
+// Evaluate a one-form on a vector field over the base.
+pub def VectorField[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): Type =
+    Derivation[R, A, A](K, C, h, regularModule(C))
+
+pub def contractOne[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), X: VectorField[R, A](K, C, h)): Kahler[R, A](K, C, h) -> A =
+    evalForm[R, A, A](K, C, h, regularModule(C), X)
+
+// det((x,y),(u,v)) = xv - yu. The signed expression works in all
+// characteristics. In characteristic two it still vanishes on repeats.
+private def det[A: Type](C: CommRing(A), x: A, y: A, u: A, v: A): A =
+    let R = fst(C) in
+    difference(additive(R), times(R, y, u), times(R, x, v))
+
+private opaque detLeftSum[A: Type](C: CommRing(A), a: A, b: A, x: A, y: A, u: A, v: A): Path(
+    A,
+    det(C, plus(fst(C), a, x), plus(fst(C), b, y), u, v),
+    plus(fst(C), det(C, a, b, u, v), det(C, x, y, u, v))
+) =
+    let R = fst(C) in
+    let m = times(R) in
+    let t = differenceAdd[A](fst(R), m(b, u), m(y, u), m(a, v), m(x, v)) in
+    concat(
+        path i => difference(additive(R), distribRight(R, u, b, y, i), distribRight(R, v, a, x, i)),
+        t(i1),
+        t
+    )
+
+private opaque detRightSum[A: Type](C: CommRing(A), x: A, y: A, a: A, b: A, u: A, v: A): Path(
+    A,
+    det(C, x, y, plus(fst(C), a, u), plus(fst(C), b, v)),
+    plus(fst(C), det(C, x, y, a, b), det(C, x, y, u, v))
+) =
+    let R = fst(C) in
+    let m = times(R) in
+    let t = differenceAdd[A](fst(R), m(y, a), m(y, u), m(x, b), m(x, v)) in
+    concat(
+        path i => difference(additive(R), distribLeft(R, y, a, u, i), distribLeft(R, x, b, v, i)),
+        t(i1),
+        t
+    )
+
+private opaque detScale[A: Type](C: CommRing(A), x: A, y: A, a: A, u: A, v: A): Path(
+    A,
+    det(C, x, y, times(fst(C), a, u), times(fst(C), a, v)),
+    times(fst(C), a, det(C, x, y, u, v))
+) =
+    let R = fst(C) in
+    let G = additive(R) in
+    let m = times(R) in
+    let t = mapDifference[A, A](G, G, leftScale(R, a), m(y, u), m(x, v)) in
+    concat(
+        path i => difference(G, mulSwap(C, y, a, u, i), mulSwap(C, x, a, v, i)),
+        t(i0),
+        sym(t)
+    )
+
+private opaque detShift[A: Type](C: CommRing(A), a: A, x: A, y: A, u: A, v: A): Path(
+    A,
+    det(C, times(fst(C), a, x), times(fst(C), a, y), u, v),
+    det(C, x, y, times(fst(C), a, u), times(fst(C), a, v))
+) =
+    let move = λ jhl_3115_x: A => λ jhl_3128_y: A => concat(
+            timesAssoc(fst(C), a, jhl_3115_x, jhl_3128_y),
+            times(fst(C), jhl_3115_x, times(fst(C), a, jhl_3128_y)),
+            mulSwap(C, a, jhl_3115_x, jhl_3128_y)
+        ) in
+    path i => difference(additive(fst(C)), move(y, u, i), move(x, v, i))
+
+private opaque detRepeat[A: Type](C: CommRing(A), a: A, x: A, y: A): Path(A, det(C, x, y, times(fst(C), a, x), times(fst(C), a, y)), ringZero(fst(C))) =
+    let R = fst(C) in
+    let z = ringZero(R) in
+    let vanish = concat(
+            path i => difference(additive(R), snd(C)(y)(x)(i), times(R, x, y)),
+            z,
+            invMul(additive(R), times(R, x, y))
+        ) in
+    concat(
+        detScale(C, x, y, a, x, y),
+        z,
+        concat(path i => times(R, a, vanish(i)), z, timesZero(R, a))
+    )
+
+// For da ∧ ω, evaluate the rows (X(a),Y(a)) and (ω(X),ω(Y)).
+// The proof on products transfers each scalar to the second row.
+pub def contractTwo[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    X: VectorField[R, A](K, C, h),
+    Y: VectorField[R, A](K, C, h)
+): Forms[R, A](K, C, h, suc(suc(zero))) -> A =
+    let T = fst(C) in
+    let m = times(T) in
+    let p = plus(T) in
+    let z = ringZero(T) in
+    let x = fst(fst(X)) in
+    let y = fst(fst(Y)) in
+    let u = contractOne[R, A](K, C, h, X) in
+    let v = contractOne[R, A](K, C, h, Y) in
+    let S = firstPair[R, A](K, C, h) in
+    extendForms[R, A, A](
+        C,
+        fst(h),
+        S,
+        fst(T),
+        λ a => λ w => det(C, x(a), y(a), u(w), v(w)),
+        λ a => λ b => λ w => let t = detLeftSum(C, x(a), y(a), x(b), y(b), u(w), v(w)) in
+        concat(
+            path i => det(C, snd(fst(X))(a)(b)(i), snd(fst(Y))(a)(b)(i), u(w), v(w)),
+            t(i1),
+            t
+        ),
+        λ a => λ b => λ w => let l = detLeftSum(C, m(a, x(b)), m(a, y(b)), m(b, x(a)), m(b, y(a)), u(w), v(w)) in
+        path i => hcomp(
+            A,
+            l(i),
+            rev(i),
+            path j => det(C, fst(snd(X))(a)(b)(rev(j)), fst(snd(Y))(a)(b)(rev(j)), u(w), v(w)),
+            i,
+            path j => p(
+                detShift(C, a, x(b), y(b), u(w), v(w), j),
+                detShift(C, b, x(a), y(a), u(w), v(w), j)
+            )
+        ),
+        λ r => λ w => let q = concat(
+                path i => difference(additive(T), zeroTimes(T, u(w), i), zeroTimes(T, v(w), i)),
+                z,
+                invMul(additive(T), z)
+            ) in
+        concat(path i => det(C, snd(snd(X))(r)(i), snd(snd(Y))(r)(i), u(w), v(w)), z, q),
+        λ a => λ w => λ t => detRightSum(C, x(a), y(a), u(w), v(w), u(t), v(t)),
+        λ a => λ b => detRepeat(C, b, x(a), y(a))
+    )
+
+// The evaluation respects the module structure on all two-forms.
+pub def contractTwoLinear[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    X: VectorField[R, A](K, C, h),
+    Y: VectorField[R, A](K, C, h)
+): LinearMap[A, Forms[R, A](K, C, h, suc(suc(zero))), A](C, formsModule[R, A](K, C, h, suc(suc(zero))), regularModule(C)) =
+    let n = suc(suc(zero)) in
+    let W = Forms[R, A](K, C, h, n) in
+    let U = formsModule[R, A](K, C, h, n) in
+    let G = fst(fst(U)) in
+    let F = additive(fst(C)) in
+    let f: GroupHom(W, A, G, F) = (contractTwo[R, A](K, C, h, X, Y), λ x => λ y => refl) in
+    let u = contractOne[R, A](K, C, h, X) in
+    let v = contractOne[R, A](K, C, h, Y) in
+    (
+        f,
+        λ c => nextExt[R, A, A](
+            C,
+            fst(h),
+            firstPair[R, A](K, C, h),
+            fst(fst(C)),
+            composeHom[W, W, A](G, G, F, scalarHom[A, W](C, U, c), f),
+            composeHom[W, A, A](G, F, F, f, leftScale(fst(C), c)),
+            λ a => λ w => detScale(C, fst(fst(X))(a), fst(fst(Y))(a), c, u(w), v(w))
+        )
+    )

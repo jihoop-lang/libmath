@@ -1,0 +1,190 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/sets.jhl" { IsSet }
+import "monoid.jhl" { Monoid, identity, identityLeft, identityRight, monoidSet, product, productAssoc }
+import "operation.jhl" { Associative, BinOp, Commutative }
+
+pub def Group.{u = 0}(A: Type(u)): Type(u) =
+    Sigma(M: Monoid(A), Sigma(inv: A -> A, Sigma(left: Pi(x: A, Path(A, product(M, inv(x), x), identity(M))), Pi(x: A, Path(A, product(M, x, inv(x)), identity(M))))))
+
+pub def mul.{u = 0}[A: Type(u)](G: Group(A)): BinOp(A) = product(fst(G))
+
+pub def unit.{u = 0}[A: Type(u)](G: Group(A)): A = identity(fst(G))
+
+pub def inverse.{u = 0}[A: Type(u)](G: Group(A)): A -> A = fst(snd(G))
+
+pub def AbelianGroup.{u = 0}(A: Type(u)): Type(u) =
+    Sigma(G: Group(A), Commutative(A, mul(G)))
+
+pub def makeGroup.{u = 0}[A: Type(u)](
+    M: Monoid(A),
+    inv: A -> A,
+    left: Pi(x: A, Path(A, product(M, inv(x), x), identity(M))),
+    right: Pi(x: A, Path(A, product(M, x, inv(x)), identity(M)))
+): Group(A) =
+    (M, (inv, (left, right)))
+
+// A left inverse for every element supplies the other law. Associating
+// inv(inv(x)) * inv(x) * x in two ways first gives inv(inv(x)) = x.
+pub def groupFromLeft.{u = 0}[A: Type(u)](M: Monoid(A), inv: A -> A, left: Pi(x: A, Path(A, product(M, inv(x), x), identity(M)))): Group(A) =
+    let op = product(M) in
+    let twice = λ x: A => let a = inv(inv(x)) in
+        let q = path i => hcomp(
+                A,
+                productAssoc(M, a, inv(x), x, rev(i)),
+                rev(i),
+                path j => op(a, left(x, j)),
+                i,
+                path j => op(left(inv(x), j), x)
+            ) in
+        path i => hcomp(
+            A,
+            q(i),
+            rev(i),
+            path j => identityRight(M, a, j),
+            i,
+            path j => identityLeft(M, x, j)
+        ) in
+    makeGroup(
+        M,
+        inv,
+        left,
+        λ x => concat(path i => op(twice(x, rev(i)), inv(x)), identity(M), left(inv(x)))
+    )
+
+pub lemma groupSet.{u = 0}[A: Type(u)](G: Group(A)): IsSet(A) = monoidSet(fst(G))
+
+pub lemma mulAssoc.{u = 0}[A: Type(u)](G: Group(A)): Associative(A, mul(G)) =
+    productAssoc(fst(G))
+
+pub lemma unitMul.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, mul(G, unit(G), x), x) =
+    identityLeft(fst(G), x)
+
+pub lemma mulUnit.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, mul(G, x, unit(G)), x) =
+    identityRight(fst(G), x)
+
+pub lemma invMul.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, mul(G, inverse(G, x), x), unit(G)) =
+    fst(snd(snd(G)))(x)
+
+pub lemma mulInv.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, mul(G, x, inverse(G, x)), unit(G)) =
+    snd(snd(snd(G)))(x)
+
+// Multiplying by the inverse on the left or the right undoes translation.
+pub lemma undoLeft.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A): Path(A, mul(G, inverse(G, x), mul(G, x, y)), y) =
+    path i => hcomp(
+        A,
+        mul(G, invMul(G, x, i), y),
+        rev(i),
+        path j => mulAssoc(G, inverse(G, x), x, y, j),
+        i,
+        path j => unitMul(G, y, j)
+    )
+
+pub lemma undoRight.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A): Path(A, mul(G, mul(G, y, x), inverse(G, x)), y) =
+    path i => hcomp(
+        A,
+        mul(G, y, mulInv(G, x, i)),
+        rev(i),
+        path j => mulAssoc(G, y, x, inverse(G, x), rev(j)),
+        i,
+        path j => mulUnit(G, y, j)
+    )
+
+pub opaque undoInvRight.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A): Path(A, mul(G, mul(G, y, inverse(G, x)), x), y) =
+    path i => hcomp(
+        A,
+        mul(G, y, invMul(G, x, i)),
+        rev(i),
+        path j => mulAssoc(G, y, inverse(G, x), x, rev(j)),
+        i,
+        path j => mulUnit(G, y, j)
+    )
+
+pub opaque undoInvLeft.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A): Path(A, mul(G, x, mul(G, inverse(G, x), y)), y) =
+    path i => hcomp(
+        A,
+        mul(G, mulInv(G, x, i), y),
+        rev(i),
+        path j => mulAssoc(G, x, inverse(G, x), y, j),
+        i,
+        path j => unitMul(G, y, j)
+    )
+
+pub def leftTranslation.{u = 0}[A: Type(u)](G: Group(A), x: A): BiEquiv(A, A) =
+    equiv_[A, A](mul(G, x), mul(G, inverse(G, x)), undoLeft(G, x), undoInvLeft(G, x))
+
+pub def rightTranslation.{u = 0}[A: Type(u)](G: Group(A), x: A): BiEquiv(A, A) =
+    equiv_[A, A](
+        λ y => mul(G, y, x),
+        λ y => mul(G, y, inverse(G, x)),
+        undoRight(G, x),
+        undoInvRight(G, x)
+    )
+
+pub lemma cancelLeft.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A, z: A, p: Path(A, mul(G, x, y), mul(G, x, z))): Path(A, y, z) =
+    path i => hcomp(
+        A,
+        mul(G, inverse(G, x), p(i)),
+        rev(i),
+        path j => undoLeft(G, x, y, j),
+        i,
+        path j => undoLeft(G, x, z, j)
+    )
+
+pub lemma cancelRight.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A, z: A, p: Path(A, mul(G, y, x), mul(G, z, x))): Path(A, y, z) =
+    path i => hcomp(
+        A,
+        mul(G, p(i), inverse(G, x)),
+        rev(i),
+        path j => undoRight(G, x, y, j),
+        i,
+        path j => undoRight(G, x, z, j)
+    )
+
+pub lemma uniqueInverse.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A, p: Path(A, mul(G, x, y), unit(G))): Path(A, y, inverse(G, x)) =
+    cancelLeft(G, x, y, inverse(G, x), concat(p, mul(G, x, inverse(G, x)), sym(mulInv(G, x))))
+
+pub lemma inverseInverse.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, inverse(G, inverse(G, x)), x) =
+    sym(uniqueInverse(G, inverse(G, x), x, invMul(G, x)))
+
+pub lemma inverseUnit.{u = 0}[A: Type(u)](G: Group(A)): Path(A, inverse(G, unit(G)), unit(G)) =
+    sym(uniqueInverse(G, unit(G), unit(G), unitMul(G, unit(G))))
+
+// The inverse of x*y has the factors in reverse order. Associate to
+// cancel y against its inverse, then cancel x.
+pub lemma inverseProduct.{u = 0}[A: Type(u)](G: Group(A), x: A, y: A): Path(A, inverse(G, mul(G, x, y)), mul(G, inverse(G, y), inverse(G, x))) =
+    let z = inverse(G, x) in
+    let w = inverse(G, y) in
+    let k = path i => hcomp(
+            A,
+            mul(G, undoRight(G, y, x, i), z),
+            rev(i),
+            path j => mulAssoc(G, mul(G, x, y), w, z, j),
+            i,
+            path j => mulInv(G, x, j)
+        ) in
+    sym(uniqueInverse(G, mul(G, x, y), mul(G, w, z), k))
+
+// Reassociate so commutativity is needed only on the middle factors.
+pub opaque swapMiddle.{u = 0}[A: Type(u)](D: AbelianGroup(A), x: A, y: A, z: A, w: A): Path(
+    A,
+    mul(fst(D), mul(fst(D), x, y), mul(fst(D), z, w)),
+    mul(fst(D), mul(fst(D), x, z), mul(fst(D), y, w))
+) =
+    let G = fst(D) in
+    let inner = path i => hcomp(
+            A,
+            mul(G, snd(D)(y)(z)(i), w),
+            rev(i),
+            path j => mulAssoc(G, y, z, w, j),
+            i,
+            path j => mulAssoc(G, z, y, w, j)
+        ) in
+    path i => hcomp(
+        A,
+        mul(G, x, inner(i)),
+        rev(i),
+        path j => mulAssoc(G, x, y, mul(G, z, w), rev(j)),
+        i,
+        path j => mulAssoc(G, x, z, mul(G, y, w), rev(j))
+    )

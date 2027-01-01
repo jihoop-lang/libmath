@@ -1,0 +1,134 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/integer.jhl" { Above, Below, Int }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+pub import "../data/natorder.jhl" { decideNat, isZeroNat }
+import "../data/natset.jhl" { natSet }
+import "../data/powers.jhl" { doubleNat }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "arithmetic.jhl" { cardAdd, cardMul, cardOne, oneObject, prodObject, sumObject }
+import "basic.jhl" { Cardinal, card, cardPath, cardTrans, cardinality }
+import "order.jhl" { CardLE }
+import "pairing.jhl" { cantorPairing }
+
+pub def natObject(): SetObject = (Nat, natSet)
+
+pub def aleph0(): Cardinal = cardinality(natObject)
+
+pub def AtMostCountable(x: Cardinal): Type = CardLE(x, aleph0)
+
+pub def CountablyInfinite(x: Cardinal): Type(2) = Path(Cardinal, x, aleph0)
+
+pub def DedekindInfinite(x: Cardinal): Type = CardLE(aleph0, x)
+
+// Make room for one new element at the head of the enumeration.
+pub def shiftNat(): BiEquiv(Alternative(One, Nat), Nat) =
+    let f = λ x: Alternative(One, Nat) => match x {
+            onLeft(_) => zero,
+            onRight(n) => suc(n)
+        } in
+    let g = λ n: Nat => match n {
+            zero => onLeft(One, Nat, star),
+            suc(k) => onRight(One, Nat, k)
+        } in
+    equiv_(
+        f,
+        g,
+        λ x => match x {
+            onLeft(u) => path i => onLeft(One, Nat, onePath(u, i)),
+            onRight(_) => refl
+        },
+        λ n => match n {
+            zero => refl,
+            suc(_) => refl
+        }
+    )
+
+pub lemma oneAddAleph0(): CountablyInfinite(cardAdd(cardOne, aleph0)) =
+    cardPath(sumObject(oneObject, natObject), natObject, shiftNat)
+
+// Send one copy to the even positions and the other to the odd ones.
+pub def interleaveNat(x: Alternative(Nat, Nat)): Nat =
+    match x {
+        onLeft(n) => doubleNat(n),
+        onRight(n) => suc(doubleNat(n))
+    }
+
+pub def nextSide(x: Alternative(Nat, Nat)): Alternative(Nat, Nat) =
+    match x {
+        onLeft(n) => onRight(Nat, Nat, n),
+        onRight(n) => onLeft(Nat, Nat, suc(n))
+    }
+
+pub def splitNat(n: Nat): Alternative(Nat, Nat) =
+    match n {
+        zero => onLeft(Nat, Nat, zero),
+        suc(_) with (x) => nextSide(x)
+    }
+
+pub lemma splitDouble(n: Nat): Path(Alternative(Nat, Nat), splitNat(doubleNat(n)), onLeft(Nat, Nat, n)) =
+    match n {
+        zero => refl,
+        suc(_) with (p) => path i => nextSide(nextSide(p(i)))
+    }
+
+pub lemma interleaveNext(x: Alternative(Nat, Nat)): Path(Nat, interleaveNat(nextSide(x)), suc(interleaveNat(x))) =
+    match x {
+        onLeft(_) => refl,
+        onRight(_) => refl
+    }
+
+pub lemma interleaveSplit(n: Nat): Path(Nat, interleaveNat(splitNat(n)), n) =
+    match n {
+        zero => refl,
+        suc(k) with (p) => concat(interleaveNext(splitNat(k)), suc(k), path i => suc(p(i)))
+    }
+
+pub def twoCopiesNat(): BiEquiv(Alternative(Nat, Nat), Nat) =
+    equiv_(
+        interleaveNat,
+        splitNat,
+        λ x => match x {
+            onLeft(n) => splitDouble(n),
+            onRight(n) => path i => nextSide(splitDouble(n, i))
+        },
+        interleaveSplit
+    )
+
+pub lemma aleph0Add(): CountablyInfinite(cardAdd(aleph0, aleph0)) =
+    cardPath(sumObject(natObject, natObject), natObject, twoCopiesNat)
+
+pub lemma aleph0Mul(): CountablyInfinite(cardMul(aleph0, aleph0)) =
+    cardPath(prodObject(natObject, natObject), natObject, cantorPairing)
+
+pub def signedCopies(): BiEquiv(Int, Alternative(Nat, Nat)) =
+    let f = λ z: Int => match z {
+            Above(n) => onLeft(Nat, Nat, n),
+            Below(n) => onRight(Nat, Nat, n)
+        } in
+    let g = λ x: Alternative(Nat, Nat) => match x {
+            onLeft(n) => Above(n),
+            onRight(n) => Below(n)
+        } in
+    equiv_(
+        f,
+        g,
+        λ z => match z {
+            Above(_) => refl,
+            Below(_) => refl
+        },
+        λ x => match x {
+            onLeft(_) => refl,
+            onRight(_) => refl
+        }
+    )
+
+pub lemma integersCountable(): CountablyInfinite(card(Int, intSet)) =
+    cardTrans(
+        cardPath((Int, intSet), sumObject(natObject, natObject), signedCopies),
+        aleph0,
+        aleph0Add
+    )

@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/effective.jhl" { setPathSet }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, composeEquiv, reverseEquiv }
+import "../foundations/homotopy.jhl" { homotopyBiInv, productPaths }
+import "../foundations/pathequiv.jhl" { IsGroupoid, pathEquiv }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/reindex.jhl" { reindexSigma }
+import "../foundations/sets.jhl" { boolSet, injectiveSet, propSet }
+import "../foundations/typecomponent.jhl" { typeComponentPaths }
+import "circle.jhl" { Circle_, base }
+import "circleuniversal.jhl" { CircleFamily }
+import "doublecover.jhl" { doubleCoverCode, doubleCovers }
+import "familysplit.jhl" { familyFiber, splitUnmarkedFamily }
+import "ordinarycover.jhl" { DoubleCover, coverCode, coverCodeAt, forgetCoverMark }
+import "twotypes.jhl" { TwoElement, twoElementSet }
+
+private opaque classifyCoverMark(): BiInv(CircleFamily(Bool), Bool, λ F => coverCode(forgetCoverMark(F))) =
+    let e = reverseEquiv[Bool, CircleFamily(Bool)](doubleCovers) in
+    homotopyBiInv[CircleFamily(Bool), Bool](
+        doubleCoverCode,
+        λ F => coverCode(forgetCoverMark(F)),
+        λ F => sym(coverCodeAt(forgetCoverMark(F), snd(F))),
+        snd(e)
+    )
+
+pub def coverFiber(): DoubleCover -> TwoElement = familyFiber(base, Bool)
+
+// The code determines the component. Keeping the actual base fiber
+// as well recovers the full space, including paths of covers.
+pub def doubleCoverSpace(): BiEquiv(DoubleCover, Prod(TwoElement, Bool)) =
+    splitUnmarkedFamily[Circle_, Bool](base, Bool, coverCode, classifyCoverMark)
+
+pub def doubleCoverPaths(F: DoubleCover, G: DoubleCover): BiEquiv(
+    Path(DoubleCover, F, G),
+    Prod(Path(Type, fst(F)(base), fst(G)(base)), Path(Bool, coverCode(F), coverCode(G)))
+) =
+    let X = fst(doubleCoverSpace)(F) in
+    let Y = fst(doubleCoverSpace)(G) in
+    let U = Path(DoubleCover, F, G) in
+    let V = Path(Prod(TwoElement, Bool), X, Y) in
+    let M = Path(TwoElement, coverFiber(F), coverFiber(G)) in
+    let N = Path(Type, fst(F)(base), fst(G)(base)) in
+    let C = Path(Bool, coverCode(F), coverCode(G)) in
+    let e = composeEquiv[U, V, Prod(M, C)](pathEquiv(doubleCoverSpace, F, G), productPaths[TwoElement, Bool](X, Y)) in
+    composeEquiv[U, Prod(M, C), Prod(N, C)](
+        e,
+        reindexSigma.{1, 1, 0}[M, N](typeComponentPaths(Bool, coverFiber(F), coverFiber(G)), λ p => C)
+    )
+
+pub opaque doubleCoverGroupoid(): IsGroupoid(DoubleCover) =
+    λ F => λ G => let e = doubleCoverPaths(F, G) in
+    let X = fst(F)(base) in
+    let Y = fst(G)(base) in
+    let U = Path(Type, X, Y) in
+    let V = Path(Bool, coverCode(F), coverCode(G)) in
+    injectiveSet[Path(DoubleCover, F, G), Prod(U, V)](
+        fst(e),
+        prodSet[U, V](
+            setPathSet(X, Y, twoElementSet(coverFiber(G))),
+            propSet[V](boolSet(coverCode(F), coverCode(G)))
+        ),
+        biInjective(fst(e), snd(e))
+    )
+
+// Every identification of the two base fibers extends uniquely
+// when the monodromy bits agree.
+pub def coverEvaluation(F: DoubleCover, G: DoubleCover, h: Path(Bool, coverCode(F), coverCode(G))): BiEquiv(Path(DoubleCover, F, G), Path(Type, fst(F)(base), fst(G)(base))) =
+    let U = Path(Type, fst(F)(base), fst(G)(base)) in
+    let V = Path(Bool, coverCode(F), coverCode(G)) in
+    let e = equiv_[Prod(U, V), U](
+            λ t => fst(t),
+            λ p => (p, h),
+            λ t => path i => (fst(t), boolSet(coverCode(F), coverCode(G), h, snd(t), i)),
+            λ p => refl
+        ) in
+    composeEquiv[Path(DoubleCover, F, G), Prod(U, V), U](doubleCoverPaths(F, G), e)

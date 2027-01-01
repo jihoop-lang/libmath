@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, sym, transportMap }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/pointfamily.jhl" { PointedFamilyMap }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit }
+import "familyreturns.jhl" { PreservesReturns, familyMaps, pointedFamilyMaps, preservesReturnsProp }
+import "fixedsections.jhl" { BasedConnected }
+import "winding.jhl" { Loops, decodeEncode, turns, winding }
+
+pub def PreservesTurns.{v = 0}(P: Circle_ -> Type, r: P(base), Q: Circle_ -> Type(v), y: Q(base)): Type(v) =
+    Pi(z: Int, TurnFixed(z, P, r) -> TurnFixed.{v}(z, Q, y))
+
+pub opaque preservesTurnsProp.{v = 0}(P: Circle_ -> Type, r: P(base), Q: Circle_ -> Type(v), s: IsSet(Q(base)), y: Q(base)): IsProp(PreservesTurns.{v}(P, r, Q, y)) =
+    λ f => λ g => path i => λ z => λ h => s(turnOrbit.{v}(Q, y, z), y, f(z, h), g(z, h), i)
+
+// On the circle it suffices to check the integer representatives
+// of loops. The path decodeEncode carries the condition back.
+private opaque returnTurns.{v = 0}(P: Circle_ -> Type, r: P(base), Q: Circle_ -> Type(v), s: IsSet(Q(base)), y: Q(base)): BiEquiv(PreservesReturns.{v}[Circle_](base, P, r, Q, y), PreservesTurns.{v}(P, r, Q, y)) =
+    let A = PreservesReturns.{v}[Circle_](base, P, r, Q, y) in
+    let B = PreservesTurns.{v}(P, r, Q, y) in
+    let U = λ p: Loops => Path(P(base), transport(path i => P(p(i)), r), r) in
+    let V = λ p: Loops => Path(Q(base), transport(path i => Q(p(i)), y), y) in
+    propEquiv[A, B](
+        preservesReturnsProp.{v}[Circle_](base, P, r, Q, s, y),
+        preservesTurnsProp.{v}(P, r, Q, s, y),
+        λ h => λ z => h(turns(z)),
+        λ k => λ p => let q = decodeEncode(base, p) in
+        transport(path i => U(q(i)) -> V(q(i)), k(winding(p)))
+    )
+
+pub lemma turnMaps.{v = 0}(
+    P: Circle_ -> Type,
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    Q: Circle_ -> Type(v),
+    s: IsSet(Q(base))
+): BiEquiv(Pi(t: Circle_, P(t) -> Q(t)), Sigma(y: Q(base), PreservesTurns.{v}(P, r, Q, y))) =
+    let U = PreservesReturns.{v}[Circle_](base, P, r, Q) in
+    let V = PreservesTurns.{v}(P, r, Q) in
+    let e = fiberwiseSigma.{v, v, v}[Q(base)](U, V, returnTurns.{v}(P, r, Q, s)) in
+    composeEquiv[Pi(t: Circle_, P(t) -> Q(t)), Sigma(y: Q(base), U(y)), Sigma(y: Q(base), V(y))](familyMaps.{v}[Circle_](base, P, r, c, Q, s), e)
+
+pub lemma pointedTurnMaps.{v = 0}(
+    P: Circle_ -> Type,
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    Q: Circle_ -> Type(v),
+    s: IsSet(Q(base)),
+    y: Q(base)
+): BiEquiv(PointedFamilyMap.{0, 0, v}[Circle_](base, P, r, Q, y), PreservesTurns.{v}(P, r, Q, y)) =
+    let A = PointedFamilyMap.{0, 0, v}[Circle_](base, P, r, Q, y) in
+    let B = PreservesReturns.{v}[Circle_](base, P, r, Q, y) in
+    composeEquiv[A, B, PreservesTurns.{v}(P, r, Q, y)](
+        pointedFamilyMaps.{v}[Circle_](base, P, r, c, Q, s, y),
+        returnTurns.{v}(P, r, Q, s, y)
+    )
+
+pub lemma pointedTurnValue.{v = 0}(
+    P: Circle_ -> Type,
+    r: P(base),
+    Q: Circle_ -> Type(v),
+    y: Q(base),
+    f: PointedFamilyMap.{0, 0, v}[Circle_](base, P, r, Q, y),
+    z: Int
+): Path(Q(base), fst(f)(base)(turnOrbit(P, r, z)), turnOrbit.{v}(Q, y, z)) =
+    concat(
+        sym(transportMap.{0, 0, v}[Circle_](P, Q, fst(f), base, base, turns(z), r)),
+        turnOrbit.{v}(Q, y, z),
+        path i => turnOrbit.{v}(Q, snd(f)(i), z)
+    )

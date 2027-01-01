@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, mul, unit }
+import "../algebra/grouphom.jhl" { Preserves }
+import "../algebra/ideal.jhl" { ringKernelIdeal }
+import "../algebra/ring.jhl" { additive, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapZero }
+import "../algebra/subgroup.jhl" { Subgroup, subgroupOn }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/unit.jhl" { One, star }
+import "identities.jhl" { earlyAfterLast, endSlot, keepSlot, lastAfterLast }
+import "interval.jhl" { CutMap, earlyFace, lastFace, thenCuts }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp, simplexCompose, simplexExt }
+import "simplicial.jhl" { SimplicialRing, act, actCompose }
+
+// Normalized chains of an arbitrary simplicial commutative ring.
+// Intersect the kernels of all faces except the last.
+pub def InMoore[X: Nat -> Type](S: SimplicialRing(X), n: Nat): X(n) -> Type =
+    match n {
+        zero => λ x => One,
+        suc(k) => λ x => Pi(i: Slot(suc(k)), Path(X(k), fst(act[X](S, suc(k), k, faceOp(k, i)))(x), ringZero(fst(fst(S)(k)))))
+    }
+
+pub def MooreChains[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Type =
+    Sigma(x: X(n), InMoore[X](S, n, x))
+
+pub opaque mooreSubgroup[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Subgroup(X(n), additive(fst(fst(S)(n))), InMoore[X](S, n)) =
+    match n {
+        zero => (
+                λ x => contrProp[One](oneContr),
+                (star, (λ x => λ y => λ p => λ q => star, λ x => λ p => star))
+            ),
+        suc(k) => let P = λ i: Slot(suc(k)) => fst(ringKernelIdeal[X(suc(k)), X(k)](fst(S)(suc(k)), fst(S)(k), act[X](S, suc(k), k, faceOp(k, i)))) in
+            (
+                λ x => λ p => λ q => path t => λ i => fst(P(i))(x)(p(i))(q(i))(t),
+                (
+                    λ i => fst(snd(P(i))),
+                    (
+                        λ x => λ y => λ p => λ q => λ i => fst(snd(snd(P(i))))(x)(y)(p(i))(q(i)),
+                        λ x => λ p => λ i => snd(snd(snd(P(i))))(x)(p(i))
+                    )
+                )
+            )
+    }
+
+pub opaque mooreExt[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    x: MooreChains[X](S, n),
+    y: MooreChains[X](S, n),
+    p: Path(X(n), fst(x), fst(y))
+): Path(MooreChains[X](S, n), x, y) =
+    subtypePath[X(n)](InMoore[X](S, n), fst(mooreSubgroup[X](S, n)), x, y, p)
+
+pub def mooreGroup[X: Nat -> Type](S: SimplicialRing(X), n: Nat): AbelianGroup(MooreChains[X](S, n)) =
+    let D = fst(fst(fst(S)(n))) in
+    let G = subgroupOn(fst(D), InMoore[X](S, n), mooreSubgroup[X](S, n)) in
+    (
+        G,
+        λ x => λ y => mooreExt[X](
+            S,
+            n,
+            mul[MooreChains[X](S, n)](G, x, y),
+            mul[MooreChains[X](S, n)](G, y, x),
+            snd(D)(fst(x))(fst(y))
+        )
+    )
+
+pub def lastMap[X: Nat -> Type](S: SimplicialRing(X), n: Nat): RingHom(X(suc(n)), X(n), fst(S)(suc(n)), fst(S)(n)) =
+    act[X](S, suc(n), n, finalOp(n))
+
+// If u after the final face equals the final face after an earlier
+// one, then u kills the boundary of any normalized chain.
+pub opaque faceKills[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    x: MooreChains[X](S, suc(suc(n))),
+    u: SimplexOp(suc(n), n),
+    i: Slot(suc(suc(n))),
+    eq: Path(
+        CutMap(suc(suc(n)), n),
+        thenCuts(suc(suc(n)), suc(n), n, lastFace(suc(n)), fst(u)),
+        thenCuts(suc(suc(n)), suc(n), n, earlyFace(suc(n), i), lastFace(n))
+    )
+): Path(
+    X(n),
+    fst(act[X](S, suc(n), n, u))(fst(lastMap[X](S, suc(n)))(fst(x))),
+    ringZero(fst(fst(S)(n)))
+) =
+    let v = faceOp(suc(n), i) in
+    let f = simplexCompose(suc(suc(n)), suc(n), n, finalOp(suc(n)), u) in
+    let g = simplexCompose(suc(suc(n)), suc(n), n, v, finalOp(n)) in
+    let e = simplexExt(suc(suc(n)), n, f, g, λ j => path t => eq(t, j)) in
+    let l = actCompose[X](S, suc(suc(n)), suc(n), n, finalOp(suc(n)), u, fst(x)) in
+    let r = actCompose[X](S, suc(suc(n)), suc(n), n, v, finalOp(n), fst(x)) in
+    let q = path t => hcomp(
+            X(n),
+            fst(act[X](S, suc(suc(n)), n, e(t)))(fst(x)),
+            rev(t),
+            path j => l(rev(j)),
+            t,
+            path j => r(rev(j))
+        ) in
+    let h = lastMap[X](S, n) in
+    path t => hcomp(
+        X(n),
+        fst(h)(snd(x)(i)(t)),
+        rev(t),
+        path j => q(rev(j)),
+        t,
+        path j => mapZero[X(suc(n)), X(n)](fst(S)(suc(n)), fst(S)(n), h, j)
+    )
+
+pub opaque lastInMoore[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Pi(x: MooreChains[X](S, suc(n)), InMoore[X](S, n, fst(lastMap[X](S, n))(fst(x)))) =
+    match n {
+        zero => λ x => star,
+        suc(k) => λ x => λ i => faceKills[X](S, k, x, faceOp(k, i), keepSlot(suc(k), i), earlyAfterLast(k, i))
+    }
+
+pub def mooreD[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: MooreChains[X](S, suc(n))): MooreChains[X](S, n) =
+    (fst(lastMap[X](S, n))(fst(x)), lastInMoore[X](S, n, x))
+
+pub opaque mooreAdd[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Preserves(
+    MooreChains[X](S, suc(n)),
+    MooreChains[X](S, n),
+    fst(mooreGroup[X](S, suc(n))),
+    fst(mooreGroup[X](S, n)),
+    mooreD[X](S, n)
+) =
+    let G = fst(mooreGroup[X](S, suc(n))) in
+    let H = fst(mooreGroup[X](S, n)) in
+    let d = mooreD[X](S, n) in
+    λ x => λ y => mooreExt[X](
+        S,
+        n,
+        d(mul[MooreChains[X](S, suc(n))](G, x, y)),
+        mul[MooreChains[X](S, n)](H, d(x), d(y)),
+        mapAdd[X(suc(n)), X(n)](fst(S)(suc(n)), fst(S)(n), lastMap[X](S, n), fst(x), fst(y))
+    )
+
+pub opaque mooreSquared[X: Nat -> Type](S: SimplicialRing(X), n: Nat, x: MooreChains[X](S, suc(suc(n)))): Path(
+    MooreChains[X](S, n),
+    mooreD[X](S, n, mooreD[X](S, suc(n), x)),
+    unit[MooreChains[X](S, n)](fst(mooreGroup[X](S, n)))
+) =
+    mooreExt[X](
+        S,
+        n,
+        mooreD[X](S, n, mooreD[X](S, suc(n), x)),
+        unit[MooreChains[X](S, n)](fst(mooreGroup[X](S, n))),
+        faceKills[X](S, n, x, finalOp(n), endSlot(suc(n)), lastAfterLast(n))
+    )

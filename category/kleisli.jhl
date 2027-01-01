@@ -1,0 +1,191 @@
+// Converted to Jihoop Lambda by jhl port.
+import "category.jhl" { Category, Composition, Hom, catAssoc, catId, compose, homSet, makeCategory, thenId }
+import "functor.jhl" { mapCompose }
+import "monad.jhl" {
+    Monad,
+    eta,
+    monadAssoc,
+    monadLeftUnit,
+    monadMap,
+    monadMultiplication,
+    monadObj,
+    monadRightUnit,
+    monadUnit,
+    mu
+}
+
+// Kleisli extension. A computation f : x -> T y acts on T x by
+// first mapping f and then flattening the two layers at y.
+pub def bind.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, monadObj(C, M, y))): Hom(C, monadObj(C, M, x), monadObj(C, M, y)) =
+    let t = monadObj(C, M) in
+    compose(C, t(x), t(t(y)), t(y), monadMap(C, M, x, t(y), f), mu(C, M, y))
+
+// Slide the unit across f by naturality, then cancel it against mu.
+pub opaque unitBind.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, monadObj(C, M, y))): Path(
+    Hom(C, x, monadObj(C, M, y)),
+    compose(C, x, monadObj(C, M, x), monadObj(C, M, y), eta(C, M, x), bind(C, M, x, y, f)),
+    f
+) =
+    let t = monadObj(C, M) in
+    let b = t(y) in
+    let e = eta(C, M) in
+    let m = mu(C, M, y) in
+    let natural = snd(monadUnit(C, M))(x)(b)(f) in
+    let p = path i => hcomp(
+            Hom(C, x, b),
+            compose(C, x, t(b), b, natural(i), m),
+            rev(i),
+            path j => catAssoc(C, x, t(x), t(b), b, e(x), monadMap(C, M, x, b, f), m, j),
+            i,
+            path j => catAssoc(C, x, b, t(b), b, f, e(b), m, j)
+        ) in
+    let left = monadLeftUnit(C, M, y) in
+    path i => hcomp(
+        Hom(C, x, b),
+        compose(C, x, b, b, f, left(i)),
+        rev(i),
+        path j => p(rev(j)),
+        i,
+        path j => thenId(C, x, b, f, j)
+    )
+
+// Extending eta is precisely the other unit law.
+pub lemma bindUnit.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): Path(
+    Hom(C, monadObj(C, M, x), monadObj(C, M, x)),
+    bind(C, M, x, x, eta(C, M, x)),
+    catId(C, monadObj(C, M, x))
+) =
+    monadRightUnit(C, M, x)
+
+// Extending f commutes with flattening. First use naturality of mu,
+// then its associativity, and finally functoriality of T.
+pub opaque muBind.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, monadObj(C, M, y))): let t = monadObj(C, M) in
+let k = bind(C, M, x, y, f) in
+Path(
+    Hom(C, t(t(x)), t(y)),
+    compose(C, t(t(x)), t(x), t(y), mu(C, M, x), k),
+    bind(C, M, t(x), y, k)
+) =
+    let t = monadObj(C, M) in
+    let map = monadMap(C, M) in
+    let m = mu(C, M) in
+    let a = t(x) in
+    let b = t(y) in
+    let c = t(b) in
+    let p = map(x, b, f) in
+    let q = map(a, c, p) in
+    let r = map(c, b, m(y)) in
+    let natural = snd(monadMultiplication(C, M))(x)(b)(f) in
+    let slide = path i => hcomp(
+            Hom(C, t(a), b),
+            compose(C, t(a), c, b, natural(i), m(y)),
+            rev(i),
+            path j => catAssoc(C, t(a), a, c, b, m(x), p, m(y), j),
+            i,
+            path j => catAssoc(C, t(a), t(c), c, b, q, m(b), m(y), j)
+        ) in
+    let assoc = monadAssoc(C, M, y) in
+    let flatten = path i => hcomp(
+            Hom(C, t(a), b),
+            compose(C, t(a), t(c), b, q, assoc(i)),
+            rev(i),
+            path j => slide(rev(j)),
+            i,
+            path j => catAssoc(C, t(a), t(c), c, b, q, r, m(y), rev(j))
+        ) in
+    path i => hcomp(
+        Hom(C, t(a), b),
+        flatten(i),
+        rev(i),
+        path j => compose(C, t(a), a, b, m(x), bind(C, M, x, y, f)),
+        i,
+        path j => compose(
+            C,
+            t(a),
+            c,
+            b,
+            mapCompose.{o, h, o, h}[O, O](C, C, fst(M), a, c, b, p, m(y), rev(j)),
+            m(y)
+        )
+    )
+
+pub opaque bindBind.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    M: Monad(C),
+    x: O,
+    y: O,
+    z: O,
+    f: Hom(C, x, monadObj(C, M, y)),
+    g: Hom(C, y, monadObj(C, M, z))
+): let t = monadObj(C, M) in
+let k = bind(C, M) in
+Path(
+    Hom(C, t(x), t(z)),
+    compose(C, t(x), t(y), t(z), k(x, y, f), k(y, z, g)),
+    k(x, z, compose(C, x, t(y), t(z), f, k(y, z, g)))
+) =
+    let t = monadObj(C, M) in
+    let a = t(x) in
+    let b = t(y) in
+    let c = t(z) in
+    let p = monadMap(C, M, x, b, f) in
+    let k = bind(C, M, y, z, g) in
+    let slide = path i => hcomp(
+            Hom(C, a, c),
+            compose(C, a, t(b), c, p, muBind(C, M, y, z, g, i)),
+            rev(i),
+            path j => catAssoc(C, a, t(b), b, c, p, mu(C, M, y), k, rev(j)),
+            i,
+            path j => catAssoc(C, a, t(b), t(c), c, p, monadMap(C, M, b, c, k), mu(C, M, z), rev(j))
+        ) in
+    path i => hcomp(
+        Hom(C, a, c),
+        slide(i),
+        rev(i),
+        path j => compose(C, a, b, c, bind(C, M, x, y, f), k),
+        i,
+        path j => compose(
+            C,
+            a,
+            t(c),
+            c,
+            mapCompose.{o, h, o, h}[O, O](C, C, fst(M), x, b, c, f, k, rev(j)),
+            mu(C, M, z)
+        )
+    )
+
+// The Kleisli category has the original objects, arrows x -> T y,
+// identity eta and composition f followed by the extension of g.
+pub def kleisli.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Category.{o, h}(O) =
+    let t = monadObj(C, M) in
+    let e = eta(C, M) in
+    let k = bind(C, M) in
+    let H = λ x: O => λ y: O => Hom(C, x, t(y)) in
+    let c: Composition.{o, h}(H) = λ x => λ y => λ z => λ f => λ g => compose(C, x, t(y), t(z), f, k(y, z, g)) in
+    makeCategory.{o, h}[O](
+        H,
+        e,
+        c,
+        λ x => λ y => homSet(C, x, t(y)),
+        (
+            unitBind(C, M),
+            (
+                λ x => λ y => λ f => path i => hcomp(
+                    H(x, y),
+                    compose(C, x, t(y), t(y), f, bindUnit(C, M, y, i)),
+                    rev(i),
+                    path j => c(x, y, y, f, e(y)),
+                    i,
+                    path j => thenId(C, x, t(y), f, j)
+                ),
+                λ w => λ x => λ y => λ z => λ f => λ g => λ h => path i => hcomp(
+                    H(w, z),
+                    catAssoc(C, w, t(x), t(y), t(z), f, k(x, y, g), k(y, z, h), i),
+                    rev(i),
+                    path j => c(w, y, z, c(w, x, y, f, g), h),
+                    i,
+                    path j => compose(C, w, t(x), t(z), f, bindBind(C, M, x, y, z, g, h, j))
+                )
+            )
+        )
+    )

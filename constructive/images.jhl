@@ -1,0 +1,179 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom, mapMul }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "basis.jhl" { ZIncl, zBasic }
+import "basissheaf.jhl" { BasisRestriction, BasisSheaf }
+import "coversections.jhl" { CompatibleOnBasics, zFamilyExt, zFamilyGlue }
+import "frame.jhl" { zLeft, zMultiple, zProduct, zRight }
+import "maps.jhl" { zBasicImage, zPull, zPullIn }
+import "opens.jhl" { ZOpen, zMeet }
+import "sections.jhl" { ZSection, zSectionExt }
+
+// Values of the direct image on D(a) are sections on D(h(a)).
+pub def imageRestriction[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F)
+): BasisRestriction(C, λ a => F(fst(h)(a))) =
+    λ f => λ g => λ j => r(fst(h)(f), fst(h)(g), zBasicImage[A, B](C, D, h, f, g, j))
+
+pub def ImageSections[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    U: ZOpen(C)
+): Type =
+    ZSection(C, λ a => F(fst(h)(a)), imageRestriction[A, B](C, D, h, F, r), U)
+
+pub def zOnImages[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    U: ZOpen(C),
+    x: ZSection(D, F, r, zPull[A, B](C, D, h, U))
+): ImageSections[A, B](C, D, h, F, r, U) =
+    let m = zPullIn[A, B](C, D, h, U) in
+    (
+        λ f => λ p => fst(x)(fst(h)(f))(m(f, p)),
+        λ f => λ g => λ p => λ q => λ j => snd(x)(fst(h)(f))(fst(h)(g))(m(f, p))(m(g, q))(zBasicImage[A, B](C, D, h, f, g, j))
+    )
+
+// The common refinement D(b) need not be the image of a generator.
+// It always lies inside D(h(fg)) when it lies in D(h(f)) and D(h(g)).
+pub opaque zImageOverlap[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    g: A,
+    b: B,
+    u: ZIncl(D, b, fst(h)(f)),
+    v: ZIncl(D, b, fst(h)(g))
+): ZIncl(D, b, fst(h)(times(fst(C), f, g))) =
+    let a = fst(h)(f) in
+    let c = fst(h)(g) in
+    let e = concat(
+            path i => zBasic(D, mapMul(C, D, h, f, g, i)),
+            zMeet(D, zBasic(D, a), zBasic(D, c)),
+            zProduct(D, a, c)
+        ) in
+    λ x => λ p => transport(path i => fst(e(rev(i)))(x), (u(x, p), v(x, p)))
+
+private opaque zImagesMatch[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    S: BasisSheaf(D, F, r),
+    U: ZOpen(C),
+    x: ImageSections[A, B](C, D, h, F, r, U)
+): CompatibleOnBasics(
+    D,
+    F,
+    r,
+    Sigma(a: A, fst(U)(a)),
+    λ i => fst(h)(fst(i)),
+    λ i => fst(x)(fst(i))(snd(i))
+) =
+    let t = fst(h) in
+    let d = fst(snd(snd(S))) in
+    λ i => λ j => λ b => λ u => λ v => let f = fst(i) in
+    let g = fst(j) in
+    let a = times(fst(C), f, g) in
+    let p = zMultiple(C, U, f, g, snd(i)) in
+    let w = zImageOverlap[A, B](C, D, h, f, g, b, u, v) in
+    let step = λ l: A => λ q: fst(U)(l) => λ z: ZIncl(C, a, l) => λ e: ZIncl(D, b, t(l)) => concat(
+            sym(d(t(l), t(a), b, zBasicImage[A, B](C, D, h, l, a, z), w, e, fst(x)(l)(q))),
+            r(t(a), b, w, fst(x)(a)(p)),
+            path k => r(t(a), b, w, snd(x)(l)(a)(q)(p)(z)(k))
+        ) in
+    concat(
+        step(f, snd(i), zLeft(C, f, g), u),
+        r(t(g), b, v, fst(x)(g)(snd(j))),
+        sym(step(g, snd(j), zRight(C, f, g), v))
+    )
+
+pub opaque zImageExt[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    S: BasisSheaf(D, F, r),
+    U: ZOpen(C),
+    x: ZSection(D, F, r, zPull[A, B](C, D, h, U)),
+    y: ZSection(D, F, r, zPull[A, B](C, D, h, U)),
+    p: Pi(a: A, Pi(q: fst(U)(a), let t = zPullIn[A, B](C, D, h, U, a, q) in
+    Path(F(fst(h)(a)), fst(x)(fst(h)(a))(t), fst(y)(fst(h)(a))(t))))
+): Path(ZSection(D, F, r, zPull[A, B](C, D, h, U)), x, y) =
+    zFamilyExt(
+        D,
+        F,
+        r,
+        S,
+        Sigma(a: A, fst(U)(a)),
+        λ i => fst(h)(fst(i)),
+        x,
+        y,
+        λ i => p(fst(i), snd(i))
+    )
+
+pub def zFromImages[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    S: BasisSheaf(D, F, r),
+    U: ZOpen(C),
+    x: ImageSections[A, B](C, D, h, F, r, U)
+): Sigma(y: ZSection(D, F, r, zPull[A, B](C, D, h, U)), Pi(a: A, Pi(p: fst(U)(a), Path(F(fst(h)(a)), fst(y)(fst(h)(a))(zPullIn[A, B](C, D, h, U, a, p)), fst(x)(a)(p))))) =
+    let q = zFamilyGlue(
+            D,
+            F,
+            r,
+            S,
+            Sigma(a: A, fst(U)(a)),
+            λ i => fst(h)(fst(i)),
+            λ i => fst(x)(fst(i))(snd(i)),
+            zImagesMatch[A, B](C, D, h, F, r, S, U, x)
+        ) in
+    (fst(q), λ a => λ p => snd(q)((a, p)))
+
+pub def zImageEquiv[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: B -> Type,
+    r: BasisRestriction(D, F),
+    S: BasisSheaf(D, F, r),
+    U: ZOpen(C)
+): BiEquiv(ZSection(D, F, r, zPull[A, B](C, D, h, U)), ImageSections[A, B](C, D, h, F, r, U)) =
+    let X = ZSection(D, F, r, zPull[A, B](C, D, h, U)) in
+    let Y = ImageSections[A, B](C, D, h, F, r, U) in
+    let a = zOnImages[A, B](C, D, h, F, r, U) in
+    let t = zFromImages[A, B](C, D, h, F, r, S, U) in
+    let b = λ y: Y => fst(t(y)) in
+    equiv_[X, Y](
+        a,
+        b,
+        λ x => zImageExt[A, B](C, D, h, F, r, S, U, b(a(x)), x, snd(t(a(x)))),
+        λ y => zSectionExt(
+            C,
+            λ f => F(fst(h)(f)),
+            imageRestriction[A, B](C, D, h, F, r),
+            λ f => fst(S)(fst(h)(f)),
+            U,
+            a(b(y)),
+            y,
+            snd(t(y))
+        )
+    )

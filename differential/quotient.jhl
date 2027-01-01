@@ -1,0 +1,157 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/descent.jhl" { preservesOn }
+import "../algebra/group.jhl" { groupSet, mul, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/groupkernel.jhl" { fromKernel }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "../algebra/residueaction.jhl" { residueOnto }
+import "../algebra/ring.jhl" { CommRing, additive, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../algebra/subgroup.jhl" { difference }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/quotient.jhl" { quotRec }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { byPairs, bySurjection }
+import "derivation.jhl" { Derivation, derivationExt, pullDerivation }
+
+// Fix an A/I-module W. On A the coefficients act via residues.
+pub def DerivationMod[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): Type =
+    Derivation[R, A, M](
+        K,
+        C,
+        h,
+        restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+
+pub def ResidueDerivation[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): Type =
+    let D = quotientRing(C, P, I_) in
+    Derivation[R, QuotRing(C, P), M](K, D, composeRingHom[R, A, QuotRing(C, P)](K, C, D, h, residueHom(C, P, I_)), W)
+
+pub def KillsIdeal[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W)
+): Type =
+    Pi(x: A, P(x) -> Path(M, fst(fst(d))(x), unit(fst(fst(W)))))
+
+// The values at representatives are judgmental. Additivity and the
+// Leibniz rule descend by proving each law on representatives.
+pub def descendDerivation[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W),
+    kills: KillsIdeal[R, A, M](K, C, h, P, I_, W, d)
+): ResidueDerivation[R, A, M](K, C, h, P, I_, W) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let G = additive(fst(C)) in
+    let H = fst(fst(W)) in
+    let q = residue(C, P) in
+    let onto = residueOnto(C, P) in
+    let s = scalar[B, M](D, W) in
+    let f = quotRec[A, M](
+            CosetRel(G, P),
+            groupSet(H),
+            fst(fst(d)),
+            λ x => λ y => λ r => fromKernel[A, M](G, H, fst(d), x, y, kills(difference(G, x, y), r))
+        ) in
+    let l = λ x: B => λ y: B => f(times(fst(D), x, y)) in
+    let r = λ x: B => λ y: B => mul(H, s(x, f(y)), s(y, f(x))) in
+    (
+        (f, preservesOn[A, B, M](q, onto, additive(fst(D)), H, f, snd(fst(d)))),
+        (
+            byPairs(
+                q,
+                onto,
+                λ x => λ y => Path(M, l(x, y), r(x, y)),
+                λ x => λ y => groupSet(H, l(x, y), r(x, y)),
+                fst(snd(d))
+            ),
+            snd(snd(d))
+        )
+    )
+
+// Der_R(A/I, W) ≃ { d : Der_R(A, W) | d(I) = 0 }.
+pub def quotientDerivations[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): BiEquiv(
+    ResidueDerivation[R, A, M](K, C, h, P, I_, W),
+    Sigma(d: DerivationMod[R, A, M](K, C, h, P, I_, W), KillsIdeal[R, A, M](K, C, h, P, I_, W, d))
+) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let k = residueHom(C, P, I_) in
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let V = restrictScalars[A, B, M](C, D, k, W) in
+    let H = fst(fst(W)) in
+    let L = ResidueDerivation[R, A, M](K, C, h, P, I_, W) in
+    let T = DerivationMod[R, A, M](K, C, h, P, I_, W) in
+    let S = KillsIdeal[R, A, M](K, C, h, P, I_, W) in
+    let U = Sigma(d: T, S(d)) in
+    let get: L -> U = λ d => (
+            pullDerivation[R, A, B, M](K, C, D, h, k, W, d),
+            λ x => λ u => concat(
+                path i => fst(fst(d))(fst(snd(snd(residueKernel(C, P, I_, x))))(u)(i)),
+                unit(H),
+                homUnit[B, M](additive(fst(D)), H, fst(d))
+            )
+        ) in
+    let put = λ v: U => descendDerivation[R, A, M](K, C, h, P, I_, W, fst(v), snd(v)) in
+    equiv_[L, U](
+        get,
+        put,
+        λ d => let a = fst(fst(put(get(d)))) in
+        let b = fst(fst(d)) in
+        derivationExt[R, B, M](
+            K,
+            D,
+            j,
+            W,
+            put(get(d)),
+            d,
+            bySurjection(
+                residue(C, P),
+                residueOnto(C, P),
+                λ x => Path(M, a(x), b(x)),
+                λ x => groupSet(H, a(x), b(x)),
+                λ x => refl
+            )
+        ),
+        λ v => subtypePath[T](
+            S,
+            λ d => λ p => λ q => path i => λ x => λ u => groupSet(H, fst(fst(d))(x), unit(H), p(x, u), q(x, u), i),
+            get(put(v)),
+            v,
+            derivationExt[R, A, M](K, C, h, V, fst(get(put(v))), fst(v), λ x => refl)
+        )
+    )

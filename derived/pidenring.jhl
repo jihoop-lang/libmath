@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/denring.jhl" { IsDenLocalization, denRingEquiv }
+import "../algebra/fraction.jhl" { Denominators, Localization, localize }
+import "../algebra/localization.jhl" { localizationRing }
+import "../algebra/locden.jhl" { LocalizedEqual }
+import "../algebra/loclift.jhl" { locLiftBeta }
+import "../algebra/module.jhl" { regularModule, restrictScalars }
+import "../algebra/moduleden.jhl" { DenFraction }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../data/nat.jhl" { Nat, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "pi.jhl" { SimplicialPi }
+import "pidentests.jhl" { PiDenEqual, PiDenFraction, PiDenFractions }
+import "pilinear.jhl" { piActionZero }
+import "pizero.jhl" { piZeroRing }
+import "pizeromap.jhl" { mapPiZero }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing }
+
+// In degree zero the module tests are ring tests. The change from the
+// scalar action to ring multiplication is a path on arbitrary classes.
+pub opaque piDenRing[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    U: Denominators(piZeroRing[X](S)),
+    d: PiDenFractions[X, Y](S, T, h, U)
+): IsDenLocalization[SimplicialPi[X](S, zero), SimplicialPi[Y](T, zero)](piZeroRing[X](S), U, piZeroRing[Y](T), mapPiZero[X, Y](S, T, h)) =
+    let A = SimplicialPi[X](S, zero) in
+    let B = SimplicialPi[Y](T, zero) in
+    let C = piZeroRing[X](S) in
+    let E = piZeroRing[Y](T) in
+    let k = mapPiZero[X, Y](S, T, h) in
+    let v = snd(d)(zero) in
+    let F = DenFraction[A, A, B](C, U, restrictScalars[A, B, B](C, E, k, regularModule(E)), fst(k)) in
+    let clear = λ b: B => truncRec[PiDenFraction[X, Y](S, T, h, U, zero, b), Trunc(F(b))](
+            λ w => let a = fst(snd(w)) in
+            let p = piActionZero[Y](T, fst(k)(fst(fst(w))), b) in
+            inc(F(b), (fst(w), (a, concat(sym(p), fst(k)(a), snd(snd(w)))))),
+            truncIsProp(F(b)),
+            fst(v)(b)
+        ) in
+    (
+        fst(d),
+        (
+            clear,
+            λ x => λ y => λ p => let Q = LocalizedEqual(C, U, x, y) in
+            truncRec[PiDenEqual[X](S, U, zero, x, y), Trunc(Q)](
+                λ w => let e = piActionZero[X](S, fst(fst(w))) in
+                inc(
+                    Q,
+                    (
+                        fst(w),
+                        path i => hcomp(A, snd(w)(i), rev(i), path j => e(x, j), i, path j => e(y, j))
+                    )
+                ),
+                truncIsProp(Q),
+                snd(v)(x)(y)(p)
+            )
+        )
+    )
+
+pub def piDenRingEquiv[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    U: Denominators(piZeroRing[X](S)),
+    d: PiDenFractions[X, Y](S, T, h, U)
+): let C = piZeroRing[X](S) in
+RingEquiv(Localization(C, U), SimplicialPi[Y](T, zero), localizationRing(C, U), piZeroRing[Y](T)) =
+    denRingEquiv[SimplicialPi[X](S, zero), SimplicialPi[Y](T, zero)](
+        piZeroRing[X](S),
+        U,
+        piZeroRing[Y](T),
+        mapPiZero[X, Y](S, T, h),
+        piDenRing[X, Y](S, T, h, U, d)
+    )
+
+pub opaque piDenRingAt[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    U: Denominators(piZeroRing[X](S)),
+    d: PiDenFractions[X, Y](S, T, h, U),
+    a: SimplicialPi[X](S, zero)
+): Path(
+    SimplicialPi[Y](T, zero),
+    fst(fst(piDenRingEquiv[X, Y](S, T, h, U, d)))(localize(piZeroRing[X](S), U, a)),
+    fst(mapPiZero[X, Y](S, T, h))(a)
+) =
+    locLiftBeta[SimplicialPi[X](S, zero), SimplicialPi[Y](T, zero)](
+        piZeroRing[X](S),
+        U,
+        piZeroRing[Y](T),
+        mapPiZero[X, Y](S, T, h),
+        fst(piDenRing[X, Y](S, T, h, U, d)),
+        a
+    )

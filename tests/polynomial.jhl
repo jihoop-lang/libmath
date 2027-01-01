@@ -1,0 +1,124 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualRing, epsilon }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/f2.jhl" { f2CommRing, f2Square, trueNonzero }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/polyline.jhl" { Univariate, evalAt, polyT, polyValue }
+import "../algebra/polynomial.jhl" { Polynomial, polyConstAdd, polyEval, polyRing, polyScalar, polyVar }
+import "../algebra/polyuniversal.jhl" { polyEvalSubstitute, polySubstitute }
+import "../algebra/ring.jhl" { CommRing, distribLeft, plus, ringOne, ringZero, times, timesZero }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../differential/kahler.jhl" { differential }
+import "../differential/polybasis.jhl" { PolyForms, polyKahlerBasis }
+import "../differential/polychain.jhl" { derivativeCompose }
+import "../differential/polynomial.jhl" { differentiate, polyDerivative, polyKahlerIso }
+import "../differential/polytaylor.jhl" { polyJet, polyJetDerivative }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/unit.jhl" { One }
+
+private lemma assigned[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A): Path(A, fst(evalAt[R, A](K, C, h, a))(polyT(K)), a) =
+    refl
+
+private def K(): CommRing(Bool) = f2CommRing
+
+private def B(): Type = Polynomial(Bool, K, Bool)
+
+private def C(): CommRing(B) = polyRing(K, Bool)
+
+private def x(): B = polyVar(Bool, K, Bool, false)
+
+private def y(): B = polyVar(Bool, K, Bool, true)
+
+private def mixed(): B = plus(fst(C), times(fst(C), x, x), times(fst(C), x, y))
+
+// In F₂[ε]/ε² the substitution x = ε, y = 1 gives x² + xy = ε.
+private lemma atDualPoint(): Path(
+    DualF2,
+    polyEval[Bool, DualF2](
+        K,
+        Bool,
+        dualRing,
+        dualScalar(K),
+        λ i => if i { (true, false) } else { epsilon },
+        mixed
+    ),
+    epsilon
+) =
+    refl
+
+// Read ∂/∂x from the Kähler basis by sending dx to 1 and dy to 0.
+private def partialX(f: B): B =
+    let e = polyKahlerBasis[Bool, B](K, Bool, regularModule(C)) in
+    let m = fst(fst(snd(e)))(λ i => if i { ringZero(fst(C)) } else { ringOne(fst(C)) }) in
+    fst(fst(m))(differential(Bool, B, C, fst(polyScalar(K, Bool)), f))
+
+private lemma partialAtPoint(): Path(Bool, polyEval[Bool, Bool](K, Bool, K, idRingHom(K), λ i => i, partialX(mixed)), true) =
+    refl
+
+private def P(): Type = Univariate(K)
+
+private def D(): CommRing(P) = polyRing(K, One)
+
+private def t(): P = polyT(K)
+
+private def t2(): P = times(fst(D), t, t)
+
+private def t3(): P = times(fst(D), t, t2)
+
+private def shifted(): P = plus(fst(D), t, ringOne(fst(D)))
+
+private def variables(i: Bool): P = if i { shifted } else { t }
+
+// Substitute x = t, y = t + 1, then evaluate. This agrees with a
+// single evaluation at (a, a + 1).
+private def substituted(): P = fst(polySubstitute(K, Bool, One, variables))(mixed)
+
+private lemma substitutedAt(a: Bool): Path(
+    Bool,
+    polyValue(K, a, substituted),
+    polyEval[Bool, Bool](K, Bool, K, idRingHom(K), λ i => polyValue(K, a, variables(i)), mixed)
+) =
+    let p = polyEvalSubstitute[Bool, Bool](K, Bool, One, K, idRingHom(K), variables, λ i => a) in
+    path i => fst(p(i))(mixed)
+
+private lemma atZero(): Path(Bool, polyValue(K, false, substituted), false) = refl
+
+private lemma atOne(): Path(Bool, polyValue(K, true, substituted), true) = refl
+
+// t and t² agree on all F₂-valued points. The point ε separates them.
+private lemma sameValues(a: Bool): Path(Bool, polyValue(K, a, t2), polyValue(K, a, t)) =
+    f2Square(a)
+
+private lemma distinct(): Path(P, t, t2) -> Empty =
+    λ p => trueNonzero(path i => snd(polyJet(K, false, true, p(i))))
+
+private lemma derivativeSquare(): Path(P, differentiate(K, t2), ringZero(fst(D))) =
+    let T = fst(D) in
+    let e = ringOne(T) in
+    let z = ringZero(T) in
+    let p = fst(snd(polyDerivative(K)))(t)(t) in
+    let q = path i => times(T, t, polyConstAdd(Bool, K, One, true, true, i)) in
+    concat(p, z, concat(sym(distribLeft(T, t, e, e)), z, concat(sym(q), z, timesZero(T, t))))
+
+private lemma cubeAtOne(): Path(Bool, polyValue(K, true, differentiate(K, t3)), true) =
+    sym(polyJetDerivative(K, true, t3))
+
+private def d(f: P): PolyForms(K, One) = differential(Bool, P, D, fst(polyScalar(K, One)), f)
+
+private lemma nonzeroDifferential(): Path(PolyForms(K, One), d(t3), d(ringZero(fst(D)))) -> Empty =
+    λ p => trueNonzero(path i => polyValue(K, true, fst(fst(fst(polyKahlerIso(K))))(p(i))))
+
+// The derivative of f(t²) vanishes for every f in F₂[t].
+private lemma derivativeOfSquareSubstitution(f: P): Path(
+    P,
+    differentiate(K, fst(evalAt[Bool, P](K, D, polyScalar(K, One), t2))(f)),
+    ringZero(fst(D))
+) =
+    let g = fst(evalAt[Bool, P](K, D, polyScalar(K, One), t2))(differentiate(K, f)) in
+    let z = ringZero(fst(D)) in
+    concat(
+        derivativeCompose(K, f, t2),
+        z,
+        concat(path i => times(fst(D), g, derivativeSquare(i)), z, timesZero(fst(D), g))
+    )

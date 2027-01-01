@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/semilinear.jhl" { LinearOver }
+import "../cotangent/simplicial.jhl" { FormLevels, formActionPath, simplicialFormsAt }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../resolution/algebra.jhl" { RAlgebra, algBase, algRing }
+import "../resolution/diagram.jhl" { Augmentation, SimplicialAlgebra }
+import "../simplicial/classes.jhl" { simplicialClass, simplicialCycles, simplicialHomology, simplicialHomologyModule }
+import "../simplicial/columnmap.jhl" { columnMapOver, mapColumnCycles }
+import "../simplicial/semilinear.jhl" { SimplicialModuleMapOver }
+import "columns.jhl" { HodgeLevels, simplicialForms }
+import "unit.jhl" { formsUnitNatural, formsUnitOverBase }
+
+private def one(): Nat = suc(zero)
+
+pub def simplicialFormsUnit[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): SimplicialModuleMapOver[R, fst(A), HodgeLevels(K, F, one), FormLevels(K, A, F, fst(u))](
+    K,
+    algRing(K, A),
+    algBase(K, A),
+    simplicialForms(K, F, S, one),
+    simplicialFormsAt(K, A, F, S, u)
+) =
+    let h = λ n: Nat => formsUnitOverBase(K, A, F(n), fst(u)(n)) in
+    let a = formActionPath(K, A, F, S, u) in
+    (
+        h,
+        λ n => λ m => λ r => λ x => let y = fst(fst(h(n)))(x) in
+        let b = path i => fst(fst(a(rev(i), n, m, r)))(y) in
+        concat(
+            formsUnitNatural(
+                K,
+                A,
+                F(n),
+                F(m),
+                fst(u)(n),
+                fst(u)(m),
+                fst(S)(n)(m)(r),
+                snd(u)(n)(m)(r),
+                x
+            ),
+            b(i1),
+            b
+        )
+    )
+
+// Compare the column before and after base change. The map exists in
+// all degrees, without a choice of a splitting or a lift of a cycle.
+pub opaque hodgeToCotangent[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    q: Nat
+): let C = algRing(K, A) in
+let p = algBase(K, A) in
+let X = HodgeLevels(K, F, one) in
+let Y = FormLevels(K, A, F, fst(u)) in
+let U = simplicialForms(K, F, S, one) in
+let V = simplicialFormsAt(K, A, F, S, u) in
+let f = simplicialFormsUnit(K, A, F, S, u) in
+let g = fst(fst(mapColumnCycles[R, fst(A), X, Y](K, C, p, U, V, f, q))) in
+let H = simplicialHomology[R, X](K, U, q) in
+let J = simplicialHomology[fst(A), Y](C, V, q) in
+Sigma(h: LinearOver[R, fst(A), H, J](
+    K,
+    C,
+    p,
+    simplicialHomologyModule[R, X](K, U, q),
+    simplicialHomologyModule[fst(A), Y](C, V, q)
+), Pi(x: simplicialCycles[R, X](K, U, q), Path(
+    J,
+    fst(fst(h))(simplicialClass[R, X](K, U, q, x)),
+    simplicialClass[fst(A), Y](C, V, q, g(x))
+))) =
+    columnMapOver[R, fst(A), HodgeLevels(K, F, one), FormLevels(K, A, F, fst(u))](
+        K,
+        algRing(K, A),
+        algBase(K, A),
+        simplicialForms(K, F, S, one),
+        simplicialFormsAt(K, A, F, S, u),
+        simplicialFormsUnit(K, A, F, S, u),
+        q
+    )

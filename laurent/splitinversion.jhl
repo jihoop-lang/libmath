@@ -1,0 +1,108 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { inverse }
+import "../algebra/grouphom.jhl" { homInverse }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringNeg, times }
+import "../algebra/ringhom.jhl" { mapAdd }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "core.jhl" { Laurent, laurentRing, laurentScalar }
+import "inversion.jhl" { invertLeft, invertRight, laurentInversion }
+import "split.jhl" {
+    LaurentParts,
+    combineParts,
+    laurentCombine,
+    laurentCombineInjective,
+    laurentLeftShift,
+    laurentNegative,
+    laurentParts,
+    laurentPartsHom,
+    laurentPositive,
+    partsGroup
+}
+
+// Exchanging the two coordinates t and u = t⁻¹ reverses the exponents.
+pub def swapParts[R: Type](K: CommRing(R), z: LaurentParts(K)): LaurentParts(K) =
+    (fst(z), (snd(snd(z)), fst(snd(z))))
+
+pub opaque invertPositive[R: Type](K: CommRing(R), x: Univariate(K)): Path(Laurent(K), fst(laurentInversion(K))(laurentPositive(K, x)), laurentNegative(K, x)) =
+    let p = times(fst(polyRing(K, One)), polyT(K), x) in
+    concat(
+        path i => fst(laurentInversion(K))(laurentLeftShift(K, x, rev(i))),
+        laurentNegative(K, x),
+        invertLeft(K, p)
+    )
+
+pub opaque invertNegative[R: Type](K: CommRing(R), y: Univariate(K)): Path(Laurent(K), fst(laurentInversion(K))(laurentNegative(K, y)), laurentPositive(K, y)) =
+    let p = times(fst(polyRing(K, One)), polyT(K), y) in
+    concat(invertRight(K, p), laurentPositive(K, y), laurentLeftShift(K, y))
+
+pub opaque invertCombine[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(
+    Laurent(K),
+    fst(laurentInversion(K))(laurentCombine(K, z)),
+    laurentCombine(K, swapParts(K, z))
+) =
+    let L = Laurent(K) in
+    let D = laurentRing(K) in
+    let a = plus(fst(D)) in
+    let x = fst(snd(z)) in
+    let y = snd(snd(z)) in
+    let c = fst(laurentScalar(K))(fst(z)) in
+    let p = laurentPositive(K, x) in
+    let q = laurentNegative(K, y) in
+    let f = mapAdd[L, L](D, D, laurentInversion(K)) in
+    let r = invertLeft(K, fst(polyScalar(K, One))(fst(z))) in
+    let h = path i => a(invertPositive(K, x, i), invertNegative(K, y, i)) in
+    let k = snd(fst(fst(D)))(laurentNegative(K, x))(laurentPositive(K, y)) in
+    let e = concat(f(p, q), k(i1), concat(h, k(i1), k)) in
+    concat(f(c, a(p, q)), laurentCombine(K, swapParts(K, z)), path i => a(r(i), e(i)))
+
+pub opaque partsInversion[R: Type](K: CommRing(R), b: Laurent(K)): Path(
+    LaurentParts(K),
+    laurentParts(K, fst(laurentInversion(K))(b)),
+    swapParts(K, laurentParts(K, b))
+) =
+    let f = fst(laurentInversion(K)) in
+    let z = laurentParts(K, b) in
+    let q = invertCombine(K, z) in
+    laurentCombineInjective(
+        K,
+        laurentParts(K, f(b)),
+        swapParts(K, z),
+        concat(
+            combineParts(K, f(b)),
+            q(i1),
+            concat(path i => f(combineParts(K, b, rev(i))), q(i1), q)
+        )
+    )
+
+// For the signed action b(t) ↦ −b(t⁻¹) on coefficients of dlog t,
+// the transposition is followed by negation in each component.
+pub opaque partsSignedInversion[R: Type](K: CommRing(R), b: Laurent(K)): Path(
+    LaurentParts(K),
+    laurentParts(K, ringNeg(fst(laurentRing(K)), fst(laurentInversion(K))(b))),
+    inverse(partsGroup(K), swapParts(K, laurentParts(K, b)))
+) =
+    let G = partsGroup(K) in
+    let p = homInverse[Laurent(K), LaurentParts(K)](
+            additive(fst(laurentRing(K))),
+            G,
+            laurentPartsHom(K),
+            fst(laurentInversion(K))(b)
+        ) in
+    concat(
+        p,
+        inverse(G, swapParts(K, laurentParts(K, b))),
+        path i => inverse(G, partsInversion(K, b, i))
+    )
+
+pub lemma constantInversion[R: Type](K: CommRing(R), b: Laurent(K)): Path(R, fst(laurentParts(K, fst(laurentInversion(K))(b))), fst(laurentParts(K, b))) =
+    path i => fst(partsInversion(K, b, i))
+
+pub lemma constantSignedInversion[R: Type](K: CommRing(R), b: Laurent(K)): Path(
+    R,
+    fst(laurentParts(K, ringNeg(fst(laurentRing(K)), fst(laurentInversion(K))(b)))),
+    ringNeg(fst(K), fst(laurentParts(K, b)))
+) =
+    path i => fst(partsSignedInversion(K, b, i))

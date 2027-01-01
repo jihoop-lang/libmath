@@ -1,0 +1,215 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { and2, f2CommRing }
+import "../algebra/fracops.jhl" { respectsExpansion }
+import "../algebra/fraction.jhl" { Fraction, SameFrac, denOne, fraction, fractionOnto, fractionPath, locSet, localize }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/quotient.jhl" { quotRec }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../foundations/unit.jhl" { star }
+import "affinemap.jhl" { affineMap }
+import "immersion.jhl" { OpenImmersion, OpenInjection }
+import "scheme.jhl" {
+    AffineChart,
+    Atlas,
+    GlobalSections,
+    Scheme,
+    SchemeMorphism,
+    chartOpen,
+    pullGlobal,
+    schemeFromAtlas
+}
+import "space.jhl" { constantOpen, intersectOpen }
+import "spectrum.jhl" { Spec, pointDen }
+import "stalk.jhl" { Stalk }
+import "stalkmap.jhl" { sendGerm }
+import "twopoints.jhl" {
+    F2Pair,
+    chooseSide,
+    coordinateHom,
+    f2Point,
+    idempotent,
+    nonzeroIsOne,
+    onAxis,
+    onSide,
+    sameSide,
+    sideOf,
+    sideOpen,
+    sidesDisjoint,
+    specF2Point,
+    twoPoint,
+    twoRing
+}
+import "twosections.jhl" { coordAxis, fieldScheme, readInjective, readSection, readStalk, twoDen, twoScheme }
+import "zariski.jhl" { zariski }
+
+// The projections on rings give the two component inclusions. Their
+// images are the two distinguished opens in the disjoint cover.
+pub def includePoint(b: Bool): SchemeMorphism(fieldScheme, twoScheme) =
+    affineMap[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b))
+
+pub def fieldRead(): Stalk(f2CommRing, f2Point) -> Bool =
+    let S = pointDen(f2CommRing, f2Point) in
+    let f = λ x: Fraction(f2CommRing, S) => fst(x) in
+    quotRec[Fraction(f2CommRing, S), Bool](
+        SameFrac(f2CommRing, S),
+        boolSet,
+        f,
+        respectsExpansion[Bool, Bool](
+            f2CommRing,
+            S,
+            boolSet,
+            f,
+            λ t => λ x => path i => and2(nonzeroIsOne(fst(t), snd(t), i), fst(x))
+        )
+    )
+
+pub opaque fieldRecover(z: Stalk(f2CommRing, f2Point)): Path(
+    Stalk(f2CommRing, f2Point),
+    localize(f2CommRing, pointDen(f2CommRing, f2Point), fieldRead(z)),
+    z
+) =
+    let C = f2CommRing in
+    let S = pointDen(C, f2Point) in
+    let L = Stalk(C, f2Point) in
+    let g = λ x: L => localize(C, S, fieldRead(x)) in
+    bySurjection(
+        fraction(C, S),
+        fractionOnto(C, S),
+        λ x => Path(L, g(x), x),
+        λ x => locSet(C, S, g(x), x),
+        λ t => path i => fraction(
+            C,
+            S,
+            fractionPath(
+                C,
+                S,
+                (fst(t), denOne(C, S)),
+                t,
+                refl,
+                sym(nonzeroIsOne(fst(snd(t)), snd(snd(t)))),
+                i
+            )
+        ),
+        z
+    )
+
+pub lemma fieldStalk(): BiEquiv(Stalk(f2CommRing, f2Point), Bool) =
+    equiv_(
+        fieldRead,
+        localize(f2CommRing, pointDen(f2CommRing, f2Point)),
+        fieldRecover,
+        λ b => refl
+    )
+
+pub opaque readProjection(b: Bool, x: Stalk(twoRing, twoPoint(b))): Path(
+    Bool,
+    fieldRead(sendGerm[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b), f2Point, x)),
+    readStalk(b, x)
+) =
+    let s = twoDen(b) in
+    let f = sendGerm[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b), f2Point) in
+    bySurjection(
+        fraction(twoRing, s),
+        fractionOnto(twoRing, s),
+        λ t => Path(Bool, fieldRead(f(t)), readStalk(b, t)),
+        λ t => boolSet(fieldRead(f(t)), readStalk(b, t)),
+        λ a => refl,
+        x
+    )
+
+pub opaque projectionIso(b: Bool): BiInv(
+    Stalk(twoRing, twoPoint(b)),
+    Stalk(f2CommRing, f2Point),
+    sendGerm[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b), f2Point)
+) =
+    let L = Stalk(f2CommRing, f2Point) in
+    let i = sendGerm[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b), f2Point) in
+    let g = λ y: L => localize(twoRing, twoDen(b), onAxis(b, fieldRead(y))) in
+    let k = localize(f2CommRing, pointDen(f2CommRing, f2Point)) in
+    (
+        (
+            g,
+            λ x => readInjective(
+                b,
+                g(i(x)),
+                x,
+                concat(coordAxis(b, fieldRead(i(x))), readStalk(b, x), readProjection(b, x))
+            )
+        ),
+        (
+            g,
+            λ y => path r => hcomp(
+                L,
+                k(concat(
+                        readProjection(b, g(y)),
+                        fieldRead(y),
+                        coordAxis(b, fieldRead(y)),
+                        r
+                    )),
+                rev(r),
+                path j => fieldRecover(i(g(y)), j),
+                r,
+                path j => fieldRecover(y, j)
+            )
+        )
+    )
+
+pub def projectionEmbedding(b: Bool): OpenInjection(zariski(f2CommRing), zariski(twoRing), fst(includePoint(b))) =
+    let f = fst(includePoint(b)) in
+    let T = zariski(twoRing) in
+    let e = idempotent(b) in
+    (
+        λ x => λ y => λ t => path i => hcomp(
+            Spec(f2CommRing),
+            f2Point,
+            rev(i),
+            path j => specF2Point(x, j),
+            i,
+            path j => specF2Point(y, j)
+        ),
+        λ U => let V = constantOpen(T, fst(U)(f2Point), fst(snd(U))(f2Point)) in
+        (
+            intersectOpen(T, V, sideOpen(b)),
+            (
+                λ p => λ t => (
+                    transport(path i => fst(U)(specF2Point(p, rev(i))), t),
+                    transport(path i => fst(f(specF2Point(p, i)))(e), sameSide(b))
+                ),
+                λ p => λ v => (f2Point, (fst(v), onSide(p, b, snd(v))))
+            )
+        )
+    )
+
+pub def pointImmersion(b: Bool): OpenImmersion(fst(fieldScheme), fst(twoScheme)) =
+    let g = sendGerm[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b)) in
+    let P = λ p: Spec(f2CommRing) => BiInv(Stalk(twoRing, fst(includePoint(b))(p)), Stalk(f2CommRing, p), g(p)) in
+    (
+        includePoint(b),
+        (
+            projectionEmbedding(b),
+            λ p => transport(path i => P(specF2Point(p, i)), projectionIso(b))
+        )
+    )
+
+pub def pointChart(b: Bool): AffineChart(fst(twoScheme)) =
+    (Bool, (f2CommRing, pointImmersion(b)))
+
+// The very same locally ringed space also admits an atlas in which
+// neither chart covers the space by itself.
+pub def twoAtlas(): Atlas(fst(twoScheme)) =
+    λ p => (pointChart(sideOf(p)), (star, snd(chooseSide(p))))
+
+pub def twoChartScheme(): Scheme = schemeFromAtlas(fst(twoScheme), twoAtlas)
+
+pub lemma otherPointOutside(b: Bool): fst(chartOpen(fst(twoScheme), pointChart(b)))(twoPoint(not(b))) -> Empty =
+    λ v => sidesDisjoint(twoPoint(not(b)), b, snd(v), sameSide(not(b)))
+
+pub lemma pullCoordinate(b: Bool, a: GlobalSections(twoScheme)): Path(
+    Bool,
+    fieldRead(fst(pullGlobal(fieldScheme, twoScheme, includePoint(b), a))(f2Point)(star)),
+    readSection(b, a)
+) =
+    readProjection(b, fst(a)(twoPoint(b))(star))

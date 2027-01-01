@@ -1,0 +1,138 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { Den }
+import "../algebra/locmap.jhl" { MapsDen, mapFraction, mapLocalization }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { Surjective }
+import "../geometry/affine.jhl" { structureRingSheaf }
+import "../geometry/inverseimage.jhl" { inverseImageRings, inverseImageSheaf }
+import "../geometry/ringsheaf.jhl" { RingSheaf, ringFormulas }
+import "../geometry/sheaf.jhl" { Assignment, Formula, Regular, Section }
+import "../geometry/space.jhl" { Continuous, Open, Points, Space, continuousId, nearMap }
+import "../geometry/spectrum.jhl" { Spec, pointDen, specMap }
+import "../geometry/structure.jhl" { structureSheaf }
+import "../geometry/zariski.jhl" { specContinuous, zariski }
+import "components.jhl" { ComponentsRing }
+import "componentsheaf.jhl" { ComponentsSheaf }
+import "sheaf.jhl" { SimplicialSheaf }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, act, constantFamily, constantRing }
+import "stalks.jhl" { simplicialStalk, stalkComponents, stalkDen, stalkProjection }
+
+// A homomorphism of rings sends the local formula a/s to h(a)/h(s).
+// The two families of points need only be compatible on denominators.
+pub opaque regularFractions[A: Type, B: Type](
+    T: Space,
+    C: CommRing(A),
+    D: CommRing(B),
+    p: Points(T) -> Spec(C),
+    q: Points(T) -> Spec(D),
+    c: Continuous(T, zariski(C), p),
+    d: Continuous(T, zariski(D), q),
+    h: RingHom(A, B, C, D),
+    r: Pi(x: Points(T), MapsDen[A, B](C, pointDen(C, p(x)), D, pointDen(D, q(x)), h)),
+    U: Open(T),
+    a: Section(T, inverseImageSheaf(T, zariski(C), p, c, structureSheaf(C)), U)
+): Regular(
+    T,
+    inverseImageSheaf(T, zariski(D), q, d, structureSheaf(D)),
+    U,
+    λ x => λ u => fst(mapLocalization[A, B](C, pointDen(C, p(x)), D, pointDen(D, q(x)), h, r(x)))(fst(a)(x)(u))
+) =
+    let H = inverseImageSheaf(T, zariski(C), p, c, structureSheaf(C)) in
+    let K = inverseImageSheaf(T, zariski(D), q, d, structureSheaf(D)) in
+    let j = λ x: Points(T) => pointDen(C, p(x)) in
+    let k = λ x: Points(T) => pointDen(D, q(x)) in
+    let l = λ x: Points(T) => fst(mapLocalization[A, B](C, j(x), D, k(x), h, r(x))) in
+    let b: Assignment(T, K, U) = λ x => λ u => l(x, fst(a)(x)(u)) in
+    λ x => λ u => λ Q => λ s => λ w => snd(a)(x)(u)(Q)(s)(λ g => λ n => let m: Prod(B, B) = (fst(h)(fst(g)), fst(h)(snd(g))) in
+    w(
+        m,
+        nearMap(
+            T,
+            x,
+            Formula(T, H, U, fst(a), g),
+            Formula(T, K, U, b, m),
+            λ y => λ t => let z: Den(C, j(y)) = (snd(g), fst(t)) in
+            let e = mapFraction[A, B](C, j(y), D, k(y), h, r(y), (fst(g), z)) in
+            (r(y, z), λ v => concat(sym(e), b(y, v), path i => l(y, snd(t)(v)(i)))),
+            n
+        )
+    ))
+
+// The degree n sheaf is the inverse image of the usual structure
+// sheaf on Spec(Sₙ) under Spec(fₙ) : Spec(A) -> Spec(Sₙ).
+pub def affineDegree[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C)),
+    n: Nat
+): RingSheaf(zariski(C)) =
+    let R = fst(S)(n) in
+    inverseImageRings(
+        zariski(C),
+        zariski(R),
+        specMap[X(n), A](R, C, fst(f)(n)),
+        specContinuous[X(n), A](R, C, fst(f)(n)),
+        structureRingSheaf(R)
+    )
+
+pub def affineDiagram[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C))
+): SimplicialSheaf(zariski(C)) =
+    let O = affineDegree[X, A](S, C, f) in
+    let R = fst(S) in
+    let p = λ n: Nat => specMap[X(n), A](R(n), C, fst(f)(n)) in
+    let c = λ n: Nat => specContinuous[X(n), A](R(n), C, fst(f)(n)) in
+    (
+        λ n => fst(O(n)),
+        (
+            simplicialStalk[X, A](S, C, f),
+            (
+                λ n => ringFormulas(zariski(C), O(n)),
+                λ n => λ m => λ r => regularFractions[X(n), X(m)](
+                    zariski(C),
+                    R(n),
+                    R(m),
+                    p(n),
+                    p(m),
+                    c(n),
+                    c(m),
+                    act[X](S, n, m, r),
+                    λ x => snd(stalkDen[X, A](S, C, f, x))(n)(m)(r)
+                )
+            )
+        )
+    )
+
+pub opaque affineDiagramComponents[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C)),
+    a: ComponentsRing[X, A](S, C, fst(f)(zero)),
+    onto: Surjective(X(zero), A, fst(fst(f)(zero)))
+): ComponentsSheaf(zariski(C), affineDiagram[X, A](S, C, f), structureRingSheaf(C)) =
+    let D = fst(S)(zero) in
+    let h = fst(f)(zero) in
+    let T = zariski(C) in
+    (
+        stalkProjection[X, A](S, C, f),
+        (
+            regularFractions[X(zero), A](
+                T,
+                D,
+                C,
+                specMap[X(zero), A](D, C, h),
+                λ x => x,
+                specContinuous[X(zero), A](D, C, h),
+                continuousId(T),
+                h,
+                λ p => λ t => snd(t)
+            ),
+            stalkComponents[X, A](S, C, f, a, onto)
+        )
+    )

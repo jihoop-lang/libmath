@@ -1,0 +1,176 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, pathToEquiv, ua_, uaBeta }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, injectiveSet, sigmaPathExt, subtypePath }
+import "../foundations/univalence.jhl" { uaEta }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "group.jhl" { mul }
+import "grouppath.jhl" { groupExt, liftPathP }
+import "monoid.jhl" { product }
+import "operation.jhl" { BinOp, Commutative }
+import "operationpath.jhl" { lawSquare, monoidExt, transportPreservesOp, transportedOp }
+import "ring.jhl" {
+    CommRing,
+    RingObject,
+    additive,
+    distribLeft,
+    distribRight,
+    multiplicative,
+    plus,
+    ringOne,
+    times
+}
+import "ringequiv.jhl" { RingEquiv }
+import "ringhom.jhl" { RingHom, mapAdd, mapMul, ringHomExt, ringSet }
+
+private opaque commutativeLine.{u = 0}[A: Type(u)](
+    m: BinOp(A),
+    n: BinOp(A),
+    p: Path(BinOp(A), m, n),
+    s: IsSet(A),
+    l: Commutative(A, m),
+    r: Commutative(A, n)
+): PathP(path i => Commutative(A, p(i)), l, r) =
+    path i => λ x => λ y => lawSquare(
+        path j => p(j, x, y),
+        m(y, x),
+        n(y, x),
+        path j => p(j, y, x),
+        s,
+        l(x, y),
+        r(x, y),
+        i
+    )
+
+// The two operations determine zero, one and negation. The remaining
+// laws, including distributivity for both orders, are propositions.
+pub opaque ringExt.{u = 0}[A: Type(u)](
+    C: CommRing(A),
+    D: CommRing(A),
+    add: Path(BinOp(A), plus(fst(C)), plus(fst(D))),
+    mult: Path(BinOp(A), times(fst(C)), times(fst(D)))
+): Path(CommRing(A), C, D) =
+    let R = fst(C) in
+    let S = fst(D) in
+    let groups = groupExt(additive(R), additive(S), add) in
+    let monoids = monoidExt(multiplicative(R), multiplicative(S), mult) in
+    let a = path i => mul(groups(i)) in
+    let m = path i => product(monoids(i)) in
+    let s = ringSet(C) in
+    let ca = commutativeLine(plus(R), plus(S), a, s, snd(fst(R)), snd(fst(S))) in
+    let cm = commutativeLine(times(R), times(S), m, s, snd(C), snd(D)) in
+    let l = path i => λ x: A => λ y: A => λ z: A => lawSquare(
+            path j => m(j, x, a(j, y, z)),
+            plus(R, times(R, x, y), times(R, x, z)),
+            plus(S, times(S, x, y), times(S, x, z)),
+            path j => a(j, m(j, x, y), m(j, x, z)),
+            s,
+            distribLeft(R, x, y, z),
+            distribLeft(S, x, y, z),
+            i
+        ) in
+    let r = path i => λ x: A => λ y: A => λ z: A => lawSquare(
+            path j => m(j, a(j, y, z), x),
+            plus(R, times(R, y, x), times(R, z, x)),
+            plus(S, times(S, y, x), times(S, z, x)),
+            path j => a(j, m(j, y, x), m(j, z, x)),
+            s,
+            distribRight(R, x, y, z),
+            distribRight(S, x, y, z),
+            i
+        ) in
+    path i => (((groups(i), ca(i)), (monoids(i), (l(i), r(i)))), cm(i))
+
+private def operations.{u = 0}[A: Type(u)](C: CommRing(A)): Prod(BinOp(A), BinOp(A)) =
+    (plus(fst(C)), times(fst(C)))
+
+pub opaque ringStructureSet.{u = 0}(A: Type(u), C: CommRing(A), D: CommRing(A)): IsProp(Path(CommRing(A), C, D)) =
+    let s = arrowSet[A, A -> A](arrowSet[A, A](ringSet(C))) in
+    injectiveSet[CommRing(A), Prod(BinOp(A), BinOp(A))](
+        λ R => operations(R),
+        prodSet[BinOp(A), BinOp(A)](s, s),
+        λ R => λ S => λ p => ringExt(R, S, path i => fst(p(i)), path i => snd(p(i))),
+        C,
+        D
+    )
+
+// Transport the two operations together. Opaqueness hides the proof of
+// their laws while the carrier in ringPath still computes by ua.
+pub opaque ringLine.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), d: RingEquiv(A, B, C, D)): PathP(path i => CommRing(ua_[A, B]((fst(fst(d)), snd(d)), i)), C, D) =
+    let e: BiEquiv(A, B) = (fst(fst(d)), snd(d)) in
+    let p = path i => CommRing(ua_(e, i)) in
+    let a = transportedOp(e, plus(fst(C)), plus(fst(D)), mapAdd[A, B](C, D, fst(d))) in
+    let m = transportedOp(e, times(fst(C)), times(fst(D)), mapMul[A, B](C, D, fst(d))) in
+    liftPathP[CommRing(A), CommRing(B), Prod(BinOp(B), BinOp(B))](
+        p,
+        C,
+        D,
+        λ R => operations(R),
+        λ R => λ S => λ q => ringExt(R, S, path i => fst(q(i)), path i => snd(q(i))),
+        path i => (a(i), m(i))
+    )
+
+pub def ringPath.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), d: RingEquiv(A, B, C, D)): Path(RingObject.{u}, (A, C), (B, D)) =
+    let e: BiEquiv(A, B) = (fst(fst(d)), snd(d)) in
+    path i => (ua_(e, i), ringLine[A, B](C, D, d, i))
+
+pub lemma ringPathBeta.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), d: RingEquiv(A, B, C, D), x: A): Path(B, transport(path i => fst(ringPath[A, B](C, D, d, i)), x), fst(fst(d))(x)) =
+    uaBeta[A, B]((fst(fst(d)), snd(d)), x)
+
+// Along a path of rings, transport respects both operations and the
+// unit. The carrier path supplies the two inverse laws.
+pub def pathRingEquiv.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), p: Path(RingObject.{u}, (A, C), (B, D))): RingEquiv(A, B, C, D) =
+    let q = path i => fst(p(i)) in
+    let a = transportPreservesOp(q, plus(fst(C)), plus(fst(D)), path i => plus[q(i)](fst(snd(p(i))))) in
+    let m = transportPreservesOp(q, times(fst(C)), times(fst(D)), path i => times[q(i)](fst(snd(p(i))))) in
+    let e = path i => transp(path j => q(i | j), i, ringOne[q(i)](fst(snd(p(i))))) in
+    ((λ x => transport(q, x), (a, (m, e))), snd(pathToEquiv(q)))
+
+pub opaque ringEquivExt.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    C: CommRing(A),
+    D: CommRing(B),
+    d: RingEquiv(A, B, C, D),
+    e: RingEquiv(A, B, C, D),
+    p: Pi(x: A, Path(B, fst(fst(d))(x), fst(fst(e))(x)))
+): Path(RingEquiv(A, B, C, D), d, e) =
+    subtypePath.{max(u, v), max(u, v)}[RingHom(A, B, C, D)](
+        λ h => BiInv(A, B, fst(h)),
+        λ h => isBiInvProp[A, B](fst(h)),
+        d,
+        e,
+        ringHomExt[A, B](C, D, fst(d), fst(e), p)
+    )
+
+pub opaque ringEta.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), p: Path(RingObject.{u}, (A, C), (B, D))): Path(
+    Path(RingObject.{u}, (A, C), (B, D)),
+    ringPath[A, B](C, D, pathRingEquiv[A, B](C, D, p)),
+    p
+) =
+    sigmaPathExt.{u + 1, u}[Type(u)](
+        CommRing.{u},
+        ringStructureSet.{u},
+        (A, C),
+        (B, D),
+        ringPath[A, B](C, D, pathRingEquiv[A, B](C, D, p)),
+        p,
+        uaEta(path i => fst(p(i)))
+    )
+
+pub opaque ringEquivEta.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), d: RingEquiv(A, B, C, D)): Path(RingEquiv(A, B, C, D), pathRingEquiv[A, B](C, D, ringPath[A, B](C, D, d)), d) =
+    ringEquivExt[A, B](
+        C,
+        D,
+        pathRingEquiv[A, B](C, D, ringPath[A, B](C, D, d)),
+        d,
+        ringPathBeta[A, B](C, D, d)
+    )
+
+pub def ringUnivalence.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B)): BiEquiv(Path(RingObject.{u}, (A, C), (B, D)), RingEquiv(A, B, C, D)) =
+    equiv_[Path(RingObject.{u}, (A, C), (B, D)), RingEquiv(A, B, C, D)](
+        pathRingEquiv[A, B](C, D),
+        ringPath[A, B](C, D),
+        ringEta[A, B](C, D),
+        ringEquivEta[A, B](C, D)
+    )

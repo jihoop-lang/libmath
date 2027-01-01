@@ -1,0 +1,61 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ideal.jhl" { Ideal, zeroIdeal }
+import "../algebra/powers.jhl" { ringPower }
+import "../algebra/radical.jhl" { Nilpotent, Radical, radicalProp }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../cardinal/bernstein.jhl" { ExcludedMiddle }
+import "../cardinal/wellorder.jhl" { WellOrder, classical }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/truncation.jhl" { inc }
+import "../geometry/spectrum.jhl" { Spec }
+import "../geometry/zariski.jhl" { vanishingLocus }
+import "locus.jhl" { radicalVanishes }
+import "separation.jhl" { separateByPoint }
+
+pub def VanishesOn[A: Type](C: CommRing(A), P: A -> Type, f: A): Type(1) =
+    Pi(p: Spec(C), vanishingLocus(C, P, p) -> fst(p)(f) -> Empty)
+
+// Separate f from the radical by a point when no power lies in P.
+// Only small membership propositions occur in this criterion.
+pub def radicalOfLocus[A: Type](
+    C: CommRing(A),
+    em: ExcludedMiddle,
+    w: WellOrder(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    f: A
+): BiEquiv(Radical(C, P, f), VanishesOn(C, P, f)) =
+    let s = radicalProp(C, P, f) in
+    let a: Radical(C, P, f) -> VanishesOn(C, P, f) = λ u => λ p => λ v => radicalVanishes(C, P, p, v, f, u) in
+    let b: VanishesOn(C, P, f) -> Radical(C, P, f) = λ h => classical[Radical(C, P, f)](
+            em,
+            s,
+            λ no => let t = separateByPoint(
+                    C,
+                    em,
+                    w,
+                    P,
+                    I_,
+                    f,
+                    λ n => λ u => no(inc(Sigma(k: Nat, P(ringPower(C, f, k))), (n, u)))
+                ) in
+            h(fst(t), snd(snd(t)), fst(snd(t)))
+        ) in
+    equiv_.{0, 1}[Radical(C, P, f), VanishesOn(C, P, f)](
+        a,
+        b,
+        λ u => s(b(a(u)), u),
+        λ h => path i => λ p => λ v => λ t => emptyProp(a(b(h), p, v, t), h(p, v, t), i)
+    )
+
+pub def nilpotentOfEmptyBasic[A: Type](
+    C: CommRing(A),
+    em: ExcludedMiddle,
+    w: WellOrder(A),
+    f: A,
+    e: Pi(p: Spec(C), fst(p)(f) -> Empty)
+): Nilpotent(C, f) =
+    let a = radicalOfLocus(C, em, w, λ x => Path(A, x, ringZero(fst(C))), zeroIdeal(C), f) in
+    fst(fst(snd(a)))(λ p => λ t => e(p))

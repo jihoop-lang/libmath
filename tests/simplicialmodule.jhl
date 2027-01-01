@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/module.jhl" { Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot }
+import "../derived/simplex.jhl" { finalOp }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/surjection.jhl" { sectionOnto }
+import "../simplicial/chain.jhl" { ModuleChain, chainD }
+import "../simplicial/homology.jhl" { ChainHomology, chainCycleExt, chainExact, chainToCycles }
+import "../simplicial/module.jhl" { SimplicialModule, constantModule, moduleAct }
+import "../simplicial/normalized.jhl" { NormalTerms, normalExt, normalizeModule }
+import "../simplicial/vertices.jhl" { initialFaceOp, normalEdge, normalEdgeBoundary }
+
+private module CheckBoundary[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)) {
+    private def N(): Nat -> Type = NormalTerms[A, X](C, S)
+
+    private def D(): ModuleChain(C, N) = normalizeModule[A, X](C, S)
+
+    private def d(): Pi(n: Nat, N(suc(n)) -> N(n)) = chainD[A, N](C, D)
+
+    private lemma vertex(): Path(Type, N(zero), X(zero)) = refl
+
+    // Restricting the last face to normalized edges keeps its linearity
+    // witnesses, even when the ambient modules and face maps are abstract.
+    private lemma edgeAdd(x: N(suc(zero)), y: N(suc(zero))): let boundary = fst(snd(D))(zero) in
+    let face = fst(snd(S))(suc(zero))(zero)(finalOp(zero)) in
+    let p = snd(fst(face))(fst(x))(fst(y)) in
+    Path(Path(X(zero), p(i0), p(i1)), snd(fst(boundary))(x)(y), p) =
+        refl
+
+    private lemma edgeScale(a: A, x: N(suc(zero))): let boundary = fst(snd(D))(zero) in
+    let face = fst(snd(S))(suc(zero))(zero)(finalOp(zero)) in
+    let p = snd(face)(a)(fst(x)) in
+    Path(Path(X(zero), p(i0), p(i1)), snd(boundary)(a)(x), p) =
+        refl
+
+    private lemma edge(e: X(suc(zero))): let f = moduleAct[A, X](C, S, suc(zero), zero) in
+    Path(
+        X(zero),
+        d(zero, normalEdge[A, X](C, S, e)),
+        difference(fst(fst(fst(S)(zero))), f(initialFaceOp, e), f(finalOp(zero), e))
+    ) =
+        normalEdgeBoundary[A, X](C, S, e)
+
+    private lemma last(n: Nat, x: N(suc(suc(n)))): Path(
+        X(suc(n)),
+        fst(d(suc(n), x)),
+        moduleAct[A, X](C, S, suc(suc(n)), suc(n), finalOp(suc(n)), fst(x))
+    ) =
+        refl
+
+    private lemma twice(n: Nat, x: N(suc(suc(n)))): Path(N(n), d(n, d(suc(n), x)), unit(fst(fst(fst(D)(n))))) =
+        snd(snd(D))(n)(x)
+}
+
+// Every positive normalized chain of a constant module is already zero.
+// Fill the resulting cycles by zero, including the boundary into degree one.
+private lemma constantPositive[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), n: Nat): let S = constantModule[A, M](C, V) in
+IsContr(ChainHomology[A, NormalTerms[A, λ k => M](C, S)](C, normalizeModule[A, λ k => M](C, S), suc(n))) =
+    let X = λ k: Nat => M in
+    let S = constantModule[A, M](C, V) in
+    let N = NormalTerms[A, X](C, S) in
+    let D = normalizeModule[A, X](C, S) in
+    let m = suc(n) in
+    let z = unit(fst(fst(fst(D)(suc(m))))) in
+    let b = fst(fst(chainToCycles[A, N](C, D, m))) in
+    chainExact[A, N](
+        C,
+        D,
+        m,
+        sectionOnto(
+            b,
+            λ x => z,
+            λ x => chainCycleExt[A, N](
+                C,
+                D,
+                n,
+                b(z),
+                x,
+                normalExt[A, X](C, S, n, fst(b(z)), fst(x), sym(snd(fst(x))(firstSlot(Slot(n)))))
+            )
+        )
+    )

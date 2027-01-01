@@ -1,0 +1,152 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../cech/pair.jhl" { matchingPairExt }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/morphism.jhl" { LRMorphism, PointMap, StalkMaps, composeLR }
+import "../geometry/morphismlaws.jhl" { morphismSet }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/space.jhl" { Continuous, Points }
+import "cover.jhl" { chartEmbedding }
+import "cocone.jhl" { chartPointMap, joinChartMaps }
+pub import "cocone.jhl" { MatchingMorphisms, restrictMorphisms }
+import "diagram.jhl" { GlueDiagram }
+import "lift.jhl" { liftChartAgreement }
+import "morphismcover.jhl" { PointRestriction, makeCoveredMorphism, restrictionMorphism }
+import "morphismext.jhl" { coveredMorphismExt, restrictExtendPoint }
+import "pointmap.jhl" { PointStalk, pointOf, pointStalkSet, restrictPoint }
+import "spatialcover.jhl" { continuousOnOpenPair }
+import "spatialvalues.jhl" { glueFamily }
+
+private opaque recoverPointMap(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    a: LRMorphism(X, T),
+    p: Pi(s: Points(fst(S)), PointStalk(S, T, s)),
+    e: Pi(x: Points(fst(X)), Path(
+        PointStalk(S, T, fst(fst(l))(x)),
+        p(fst(fst(l))(x)),
+        chartPointMap(X, S, T, l, a, x)
+    ))
+): PointRestriction(X, S, T, l, λ s => fst(p(s)), λ s => snd(p(s)), a) =
+    path i => λ x => concat(
+        path t => restrictPoint(X, S, T, l, x, e(x, t)),
+        pointOf(X, T, a, x),
+        restrictExtendPoint(X, S, T, l, x, pointOf(X, T, a, x)),
+        i
+    )
+
+// Glue the target points and the backward maps on stalks together.
+// The chart equations then give continuity and preservation of sections.
+pub opaque glueMorphism(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    T: LocallyRingedSpace,
+    m: MatchingMorphisms(Z, X, Y, j, k, T)
+): Sigma(v: LRMorphism(S, T), Sigma(left: Path(LRMorphism(X, T), composeLR(X, S, T, fst(l), v), fst(fst(m))), Path(LRMorphism(Y, T), composeLR(Y, S, T, fst(r), v), snd(fst(m))))) =
+    let L = chartEmbedding(X, S, l) in
+    let R = chartEmbedding(Y, S, r) in
+    let a = fst(fst(m)) in
+    let b = snd(fst(m)) in
+    let x = chartPointMap(X, S, T, l, a) in
+    let y = chartPointMap(Y, S, T, r, b) in
+    let P = PointStalk(S, T) in
+    let agree = liftChartAgreement.{1}(
+            Z,
+            X,
+            Y,
+            j,
+            k,
+            S,
+            l,
+            r,
+            d,
+            P,
+            x,
+            y,
+            joinChartMaps(Z, X, Y, j, k, S, l, r, d, T, m)
+        ) in
+    let t = glueFamily.{1}(fst(X), fst(Y), fst(S), L, R, fst(d), P, pointStalkSet(S, T), x, y, agree) in
+    let p = fst(t) in
+    let f: PointMap(S, T) = λ s => fst(p(s)) in
+    let h: StalkMaps(S, T, f) = λ s => snd(p(s)) in
+    let u = fst(snd(t)) in
+    let v = snd(snd(t)) in
+    let left = recoverPointMap(X, S, T, l, a, p, u) in
+    let right = recoverPointMap(Y, S, T, r, b, p, v) in
+    let c = continuousOnOpenPair(
+            fst(X),
+            fst(Y),
+            fst(S),
+            L,
+            R,
+            fst(d),
+            fst(T),
+            f,
+            transport(
+                path i => Continuous(fst(X), fst(T), λ z => fst(u(z, rev(i)))),
+                fst(snd(a))
+            ),
+            transport(
+                path i => Continuous(fst(Y), fst(T), λ z => fst(v(z, rev(i)))),
+                fst(snd(b))
+            )
+        ) in
+    let g = makeCoveredMorphism(X, Y, S, T, l, r, fst(d), f, c, h, a, b, left, right) in
+    (
+        g,
+        (
+            restrictionMorphism(X, S, T, l, g, a, left),
+            restrictionMorphism(Y, S, T, r, g, b, right)
+        )
+    )
+
+// Restriction is an equivalence for every target. Its inverse is
+// gluing, with the two equations returned by glueMorphism.
+pub def glueUniversal(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    T: LocallyRingedSpace
+): BiEquiv(LRMorphism(S, T), MatchingMorphisms(Z, X, Y, j, k, T)) =
+    let f = restrictMorphisms(Z, X, Y, j, k, S, l, r, d, T) in
+    let g = glueMorphism(Z, X, Y, j, k, S, l, r, d, T) in
+    equiv_[LRMorphism(S, T), MatchingMorphisms(Z, X, Y, j, k, T)](
+        f,
+        λ m => fst(g(m)),
+        λ v => coveredMorphismExt(
+            X,
+            Y,
+            S,
+            T,
+            l,
+            r,
+            fst(d),
+            fst(g(f(v))),
+            v,
+            fst(snd(g(f(v)))),
+            snd(snd(g(f(v))))
+        ),
+        λ m => matchingPairExt[LRMorphism(X, T), LRMorphism(Y, T), LRMorphism(Z, T)](
+            composeLR(Z, X, T, fst(j)),
+            composeLR(Z, Y, T, fst(k)),
+            morphismSet(Z, T),
+            f(fst(g(m))),
+            m,
+            path i => (fst(snd(g(m)))(i), snd(snd(g(m)))(i))
+        )
+    )

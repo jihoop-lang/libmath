@@ -1,0 +1,130 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, inverse, inverseInverse }
+import "../algebra/grouphom.jhl" { homInverse }
+import "../algebra/integerring.jhl" { intPowerMul, mulInt }
+import "../algebra/intpower.jhl" { intPower, intTimesHom }
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "h2degree.jhl" { sphereH2Degree }
+import "k2.jhl" { K2 }
+import "ordinaryh2.jhl" { sphereH2Class, sphereH2ClassBeta }
+import "sphere.jhl" { Sphere }
+import "sphereaut.jhl" { sphereH2Reflection }
+import "sphereh2.jhl" { sphereH2Rep }
+import "spheremaps.jhl" { sphereDegreeMap, sphereDegreeMapBeta, sphereMapDegree }
+import "sphereorientation.jhl" { reflectSphere }
+import "torus.jhl" { Torus }
+import "toruscollapse.jhl" { collapseRep, collapseTorus, torusH2Collapse }
+import "torusmaps.jhl" { collapseLon, collapseSwap, swapTorus, windLat, windLon, windTorus }
+import "torusordinary.jhl" { torusH2Class, torusH2Universal }
+
+// When F descends to a sphere map g, compute F* on an arbitrary
+// class by lifting its representative back to the sphere.
+private opaque liftClass[A: Type](
+    D: AbelianGroup(A),
+    f: Torus -> K2(A, D),
+    F: Torus -> Torus,
+    g: Sphere -> Sphere,
+    p: Pi(t: Torus, Path(Sphere, collapseTorus(F(t)), g(collapseTorus(t))))
+): Path(
+    A,
+    torusH2Class(D, λ t => f(F(t))),
+    sphereH2Class(D, λ x => fst(sphereH2Rep(D, torusH2Class(D, f)))(g(x)))
+) =
+    let e = torusH2Universal[A, A](D, groupSet(fst(D))) in
+    let k = λ h: Torus -> K2(A, D) => torusH2Class(D, λ t => h(F(t))) in
+    let x = torusH2Class(D, f) in
+    let r = fst(sphereH2Rep(D, x)) in
+    let s = λ y: Sphere => r(g(y)) in
+    let q = concat(
+            path i => snd(snd(snd(e)))(k)(rev(i))(f),
+            k(collapseRep(D, x, i0)),
+            path i => k(collapseRep(D, x, rev(i)))
+        ) in
+    concat3(
+        q,
+        torusH2Class(D, λ t => s(collapseTorus(t))),
+        path i => torusH2Class(D, λ t => r(p(t, i))),
+        sphereH2Class(D, s),
+        torusH2Collapse(D, s)
+    )
+
+pub lemma torusH2Degree[A: Type](
+    D: AbelianGroup(A),
+    f: Torus -> K2(A, D),
+    F: Torus -> Torus,
+    g: Sphere -> Sphere,
+    p: Pi(t: Torus, Path(Sphere, collapseTorus(F(t)), g(collapseTorus(t))))
+): Path(
+    A,
+    torusH2Class(D, λ t => f(F(t))),
+    intPower(fst(D), torusH2Class(D, f), sphereMapDegree(g))
+) =
+    let x = torusH2Class(D, f) in
+    let r = fst(sphereH2Rep(D, x)) in
+    let h = λ v: A => intPower(fst(D), v, sphereMapDegree(g)) in
+    concat3(
+        liftClass(D, f, F, g, p),
+        h(sphereH2Class(D, r)),
+        sphereH2Degree(D, r, g),
+        h(x),
+        path i => h(sphereH2ClassBeta(D, x, i))
+    )
+
+pub lemma torusH2Swap[A: Type](D: AbelianGroup(A), f: Torus -> K2(A, D)): Path(A, torusH2Class(D, λ t => f(swapTorus(t))), inverse(fst(D), torusH2Class(D, f))) =
+    let x = torusH2Class(D, f) in
+    let r = fst(sphereH2Rep(D, x)) in
+    concat3(
+        liftClass(D, f, swapTorus, reflectSphere, collapseSwap),
+        inverse(fst(D), sphereH2Class(D, r)),
+        sphereH2Reflection(D, r),
+        inverse(fst(D), x),
+        path i => inverse(fst(D), sphereH2ClassBeta(D, x, i))
+    )
+
+pub lemma torusH2Lon[A: Type](D: AbelianGroup(A), f: Torus -> K2(A, D), n: Int): Path(A, torusH2Class(D, λ t => f(windLon(n, t))), intPower(fst(D), torusH2Class(D, f), n)) =
+    let x = torusH2Class(D, f) in
+    concat(
+        torusH2Degree(D, f, windLon(n), sphereDegreeMap(n), collapseLon(n)),
+        intPower(fst(D), x, n),
+        path i => intPower(fst(D), x, sphereDegreeMapBeta(n, i))
+    )
+
+pub opaque torusH2Lat[A: Type](D: AbelianGroup(A), f: Torus -> K2(A, D), n: Int): Path(A, torusH2Class(D, λ t => f(windLat(n, t))), intPower(fst(D), torusH2Class(D, f), n)) =
+    let x = torusH2Class(D, f) in
+    let G = fst(D) in
+    let g = λ t: Torus => f(swapTorus(t)) in
+    let h = λ t: Torus => g(windLon(n, t)) in
+    let a = intPower(G, x, n) in
+    let b = intPower(G, inverse(G, x), n) in
+    let p = concat3(
+            torusH2Lon(D, g, n),
+            b,
+            path i => intPower(G, torusH2Swap(D, f, i), n),
+            inverse(G, a),
+            homInverse[A, A](G, G, intTimesHom(D, n), x)
+        ) in
+    concat3(
+        torusH2Swap(D, h),
+        inverse(G, inverse(G, a)),
+        path i => inverse(G, p(i)),
+        a,
+        inverseInverse(G, a)
+    )
+
+// The signed product mn acts on cohomology. In particular a zero
+// winding kills every class, and reversing one axis negates it.
+pub lemma torusH2Wind[A: Type](D: AbelianGroup(A), f: Torus -> K2(A, D), m: Int, n: Int): Path(
+    A,
+    torusH2Class(D, λ t => f(windTorus(m, n, t))),
+    intPower(fst(D), torusH2Class(D, f), mulInt(m, n))
+) =
+    let x = torusH2Class(D, f) in
+    let G = fst(D) in
+    concat3(
+        torusH2Lat(D, λ t => f(windLon(m, t)), n),
+        intPower(G, intPower(G, x, m), n),
+        path i => intPower(G, torusH2Lon(D, f, m, i), n),
+        intPower(G, x, mulInt(m, n)),
+        sym(intPowerMul(G, x, m, n))
+    )

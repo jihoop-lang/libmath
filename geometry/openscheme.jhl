@@ -1,0 +1,281 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { Away, awayRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { ringHomExt }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/unit.jhl" { onePath, star }
+import "affine.jhl" { affineSpace }
+import "immersion.jhl" { OpenImmersion, fromImage, intoImage }
+import "isomorphism.jhl" { SchemeIso, affineIso }
+import "morphism.jhl" { Functions, inverseOpen, morphismExt, pullSection, stalkMap }
+import "principal.jhl" { principalChart }
+import "restriction.jhl" {
+    ambientOpen,
+    ambientSection,
+    factorImmersion,
+    factorLR,
+    openInclusion,
+    openSubspace,
+    restrictSheaf
+}
+import "ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt, structure }
+pub import "scheme.jhl" { chartCompose }
+import "scheme.jhl" {
+    AffineChart,
+    AffineNeighborhood,
+    GlobalSections,
+    IsAffine,
+    Scheme,
+    SchemeMorphism,
+    affineScheme,
+    chartOpen,
+    composeScheme,
+    schemePoints,
+    schemeSpace
+}
+import "sheaf.jhl" { restrictSection, sectionExt }
+import "space.jhl" { Open, Points, SubOpen, whole }
+import "spectrum.jhl" { Spec }
+import "subspace.jhl" { LandsIn, OpenPoints, subspace }
+import "zariski.jhl" { distinguished, zariski }
+
+// Affine opens form a basis. Refine one chart around x by a D(f)
+// inside the preimage of U, then compose the two open immersions.
+pub def ChartIn(X: LocallyRingedSpace, U: Open(fst(X)), x: Points(fst(X))): Type(1) =
+    Sigma(c: AffineChart(X), Sigma(t: fst(chartOpen(X, c))(x), SubOpen(fst(X), chartOpen(X, c), U)))
+
+pub def imageChartIn(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    U: Open(fst(Y)),
+    x: Points(fst(X)),
+    y: Points(fst(Y)),
+    e: Path(Points(fst(Y)), fst(fst(j))(x), y),
+    a: ChartIn(X, inverseOpen(X, Y, fst(j), U), x)
+): ChartIn(Y, U, y) =
+    let c = fst(a) in
+    let d = chartCompose(X, Y, j, c) in
+    let open = snd(fst(snd(j)))(chartOpen(X, c)) in
+    let v = fst(snd(open))(x)(fst(snd(a))) in
+    (
+        d,
+        (
+            transport(path i => fst(chartOpen(Y, d))(e(i)), v),
+            λ z => λ w => let r = snd(snd(open))(z)(w) in
+            transport(path i => fst(U)(snd(snd(r))(i)), snd(snd(a))(fst(r))(fst(snd(r))))
+        )
+    )
+
+pub opaque principalRefinement[A: Type](
+    C: CommRing(A),
+    V: Open(zariski(C)),
+    p: Spec(C),
+    t: fst(V)(p),
+    Q: Type,
+    h: IsProp(Q),
+    k: ChartIn(affineSpace(C), V, p) -> Q
+): Q =
+    snd(snd(V))(p)(t)(Q)(h)(λ f => λ v => λ n => k((principalChart(C, f), ((v, star), λ q => λ u => n(q, fst(u))))))
+
+pub opaque affineBasis(
+    X: Scheme,
+    U: Open(schemeSpace(X)),
+    x: schemePoints(X),
+    u: fst(U)(x),
+    Q: Type,
+    h: IsProp(Q),
+    k: ChartIn(fst(X), U, x) -> Q
+): Q =
+    snd(X)(x)(Q)(h)(λ w => let c = fst(w) in
+    let C = fst(snd(c)) in
+    let Y = affineSpace(C) in
+    let j = snd(snd(c)) in
+    let p = fromImage(Y, fst(X), j, x, snd(w)) in
+    let V = inverseOpen(Y, fst(X), fst(j), U) in
+    let e = snd(p) in
+    principalRefinement(
+        C,
+        V,
+        fst(p),
+        transport(path i => fst(U)(e(rev(i))), u),
+        Q,
+        h,
+        λ a => k(imageChartIn(Y, fst(X), j, U, fst(p), x, e, a))
+    ))
+
+// An affine chart whose image lies in U factors as an open immersion
+// into the restricted locally ringed space.
+pub def restrictChart(
+    X: LocallyRingedSpace,
+    U: Open(fst(X)),
+    x: OpenPoints(fst(X), U),
+    a: ChartIn(X, U, fst(x))
+): AffineNeighborhood(openSubspace(X, U), x) =
+    let c = fst(a) in
+    let C = fst(snd(c)) in
+    let j = snd(snd(c)) in
+    let into = intoImage(affineSpace(C), X, j) in
+    let t = λ p: Spec(C) => snd(snd(a))(fst(fst(j))(p))(into(p)) in
+    ((fst(c), (C, factorImmersion(affineSpace(C), X, U, j, t))), fst(snd(a)))
+
+pub def openScheme(X: Scheme, U: Open(schemeSpace(X))): Scheme =
+    (
+        openSubspace(fst(X), U),
+        λ x => λ Q => λ h => λ k => affineBasis(X, U, fst(x), snd(x), Q, h, λ a => k(restrictChart(fst(X), U, x, a)))
+    )
+
+pub def openMorphism(X: Scheme, U: Open(schemeSpace(X))): SchemeMorphism(openScheme(X, U), X) =
+    fst(openInclusion(fst(X), U))
+
+pub def intoOpen(
+    X: Scheme,
+    Y: Scheme,
+    U: Open(schemeSpace(Y)),
+    m: SchemeMorphism(X, Y),
+    t: LandsIn(schemeSpace(X), schemeSpace(Y), U, fst(m))
+): SchemeMorphism(X, openScheme(Y, U)) =
+    factorLR(fst(X), fst(Y), U, m, t)
+
+pub opaque openFactorization(
+    X: Scheme,
+    Y: Scheme,
+    U: Open(schemeSpace(Y)),
+    m: SchemeMorphism(X, Y),
+    t: LandsIn(schemeSpace(X), schemeSpace(Y), U, fst(m))
+): Path(
+    SchemeMorphism(X, Y),
+    composeScheme(X, openScheme(Y, U), Y, intoOpen(X, Y, U, m, t), openMorphism(Y, U)),
+    m
+) =
+    let n = composeScheme(X, openScheme(Y, U), Y, intoOpen(X, Y, U, m, t), openMorphism(Y, U)) in
+    morphismExt(
+        fst(X),
+        fst(Y),
+        n,
+        m,
+        refl,
+        path i => λ x => ringHomExt[stalkAt(fst(Y), fst(m)(x)), stalkAt(fst(X), x)](
+            ringAt(fst(Y), fst(m)(x)),
+            ringAt(fst(X), x),
+            stalkMap(fst(X), fst(Y), n, x),
+            stalkMap(fst(X), fst(Y), m, x),
+            λ z => refl,
+            i
+        )
+    )
+
+// A chart identifies the open subscheme on its image as affine.
+pub def chartIsAffine(X: Scheme, c: AffineChart(fst(X))): IsAffine(openScheme(X, chartOpen(fst(X), c))) =
+    let U = chartOpen(fst(X), c) in
+    let C = fst(snd(c)) in
+    let j = snd(snd(c)) in
+    let v = intoImage(affineSpace(C), fst(X), j) in
+    let m = factorImmersion(affineSpace(C), fst(X), U, j, v) in
+    ((fst(c), (C, m)), λ x => snd(x))
+
+pub def distinguishedAffine[A: Type](C: CommRing(A), f: A): IsAffine(openScheme(affineScheme(C), distinguished(C, f))) =
+    let X = affineScheme(C) in
+    let U = distinguished(C, f) in
+    let c = principalChart(C, f) in
+    let j = snd(snd(c)) in
+    let v = intoImage(affineSpace(awayRing(C, f)), fst(X), j) in
+    let m = factorImmersion(affineSpace(awayRing(C, f)), fst(X), U, j, λ p => fst(v(p))) in
+    ((Away(C, f), (awayRing(C, f), m)), λ x => (snd(x), star))
+
+// Sections on U are precisely global sections of the open subscheme.
+pub lemma openSections(X: Scheme, U: Open(schemeSpace(X))): BiEquiv(Functions(fst(X), U), GlobalSections(openScheme(X, U))) =
+    let T = schemeSpace(X) in
+    let H = fst(structure(fst(X))) in
+    let V = subspace(T, U) in
+    let K = restrictSheaf(T, H, U) in
+    let i = openMorphism(X, U) in
+    let Y = fst(openScheme(X, U)) in
+    let f = λ a: Functions(fst(X), U) => restrictSection(
+            V,
+            K,
+            inverseOpen(Y, fst(X), i, U),
+            whole(V),
+            λ x => λ t => snd(x),
+            pullSection(Y, fst(X), i, U, a)
+        ) in
+    let g = λ b: GlobalSections(openScheme(X, U)) => restrictSection(
+            T,
+            H,
+            ambientOpen(T, U, whole(V)),
+            U,
+            λ x => λ t => (t, star),
+            ambientSection(T, H, U, whole(V), b)
+        ) in
+    (
+        f,
+        (
+            (g, λ a => sectionExt(T, H, U, g(f(a)), a, λ x => λ u => refl)),
+            (
+                g,
+                λ b => sectionExt(
+                    V,
+                    K,
+                    whole(V),
+                    f(g(b)),
+                    b,
+                    λ x => λ u => path j => fst(b)(x)(onePath(u, j))
+                )
+            )
+        )
+    )
+
+// Maps to an open subscheme are precisely maps to the ambient scheme
+// with image in the given open. The equivalence includes uniqueness
+// of the lift on both points and stalk homomorphisms.
+pub def MapsInto(X: Scheme, Y: Scheme, U: Open(schemeSpace(Y))): Type(1) =
+    Sigma(m: SchemeMorphism(X, Y), LandsIn(schemeSpace(X), schemeSpace(Y), U, fst(m)))
+
+pub def forgetFactor(X: Scheme, Y: Scheme, U: Open(schemeSpace(Y)), n: SchemeMorphism(X, openScheme(Y, U))): MapsInto(X, Y, U) =
+    (
+        composeScheme(X, openScheme(Y, U), Y, n, openMorphism(Y, U)),
+        λ x => snd(fst(n)(x))
+    )
+
+pub lemma openUniversal(X: Scheme, Y: Scheme, U: Open(schemeSpace(Y))): BiEquiv(SchemeMorphism(X, openScheme(Y, U)), MapsInto(X, Y, U)) =
+    let Z = openScheme(Y, U) in
+    let f = forgetFactor(X, Y, U) in
+    let g = λ a: MapsInto(X, Y, U) => intoOpen(X, Y, U, fst(a), snd(a)) in
+    let P = λ m: SchemeMorphism(X, Y) => LandsIn(schemeSpace(X), schemeSpace(Y), U, fst(m)) in
+    (
+        f,
+        (
+            (
+                g,
+                λ n => let m = g(f(n)) in
+                morphismExt(
+                    fst(X),
+                    fst(Z),
+                    m,
+                    n,
+                    refl,
+                    path i => λ x => ringHomExt[stalkAt(fst(Z), fst(n)(x)), stalkAt(fst(X), x)](
+                        ringAt(fst(Z), fst(n)(x)),
+                        ringAt(fst(X), x),
+                        stalkMap(fst(X), fst(Z), m, x),
+                        stalkMap(fst(X), fst(Z), n, x),
+                        λ z => refl,
+                        i
+                    )
+                )
+            ),
+            (
+                g,
+                λ a => let p = openFactorization(X, Y, U, fst(a), snd(a)) in
+                let h: IsProp(P(fst(a))) = λ s => λ t => path i => λ x => fst(snd(U))(fst(fst(a))(x))(s(x))(t(x))(i) in
+                path i => (p(i), propLine(path j => P(p(j)), snd(f(g(a))), snd(a), h, i))
+            )
+        )
+    )
+
+// Exhibit the isomorphisms, with inverse maps of locally ringed spaces.
+pub def chartIso(X: Scheme, c: AffineChart(fst(X))): SchemeIso(affineScheme(fst(snd(c))), openScheme(X, chartOpen(fst(X), c))) =
+    affineIso(openScheme(X, chartOpen(fst(X), c)), chartIsAffine(X, c))
+
+pub def principalIso[A: Type](C: CommRing(A), f: A): SchemeIso(affineScheme(awayRing(C, f)), openScheme(affineScheme(C), distinguished(C, f))) =
+    affineIso(openScheme(affineScheme(C), distinguished(C, f)), distinguishedAffine(C, f))

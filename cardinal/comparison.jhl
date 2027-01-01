@@ -1,0 +1,248 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "basic.jhl" { cardinality }
+import "bernstein.jhl" { ExcludedMiddle }
+import "embedding.jhl" {
+    BoundedMap,
+    Increasing,
+    OrdLE,
+    OrdLT,
+    belowBound,
+    increasingInjection,
+    initialLT,
+    initialMono,
+    ordLE,
+    ordLECard,
+    ordLELT,
+    ordLEProp,
+    ordLETrans,
+    ordLTLE,
+    ordLTProp,
+    ordLTWeak
+}
+import "minimum.jhl" { Minimum, minimumBelow, orderMinimum }
+import "order.jhl" { CardLE, Injection }
+import "wellorder.jhl" { Before, PointsOf, WellOrdered, classical, initialSegment, orderInd, orderTrans }
+
+// Pick the first possible bound of an increasing map. All the choices
+// below are unique minima, even though the maps need not be unique.
+pub def FitsBelow(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered, b: PointsOf(V)): Type =
+    OrdLE(U, initialSegment(em, V, b))
+
+pub opaque firstBound(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered, p: OrdLT(U, V)): Minimum(V, FitsBelow(em, U, V)) =
+    let P = FitsBelow(em, U, V) in
+    let D = Sigma(b: PointsOf(V), P(b)) in
+    orderMinimum(
+        em,
+        V,
+        P,
+        λ b => ordLEProp(U, initialSegment(em, V, b)),
+        truncRec[BoundedMap(U, V), Trunc(D)](λ t => inc(D, (fst(t), belowBound(em, U, V, t))), truncIsProp(D), p)
+    )
+
+// Cutting an initial segment a second time amounts to cutting at the
+// earlier point in the original order.
+pub def flattenInitial(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    b: PointsOf(W),
+    a: PointsOf(initialSegment(em, W, b))
+): OrdLE(initialSegment(em, initialSegment(em, W, b), a), initialSegment(em, W, fst(a))) =
+    ordLE(
+        initialSegment(em, initialSegment(em, W, b), a),
+        initialSegment(em, W, fst(a)),
+        (λ z => (fst(fst(z)), snd(z)), λ x => λ y => λ r => r)
+    )
+
+pub def nestInitial(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    b: PointsOf(W),
+    a: PointsOf(initialSegment(em, W, b))
+): OrdLE(initialSegment(em, W, fst(a)), initialSegment(em, initialSegment(em, W, b), a)) =
+    ordLE(
+        initialSegment(em, W, fst(a)),
+        initialSegment(em, initialSegment(em, W, b), a),
+        (
+            λ z => ((fst(z), orderTrans(W, fst(z), fst(a), b, snd(z), snd(a))), snd(z)),
+            λ x => λ y => λ r => r
+        )
+    )
+
+pub opaque boundInInitial(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    b: PointsOf(V),
+    t: BoundedMap(U, initialSegment(em, V, b))
+): OrdLE(U, initialSegment(em, V, fst(fst(t)))) =
+    let S = initialSegment(em, V, b) in
+    ordLETrans(
+        U,
+        initialSegment(em, S, fst(t)),
+        initialSegment(em, V, fst(fst(t))),
+        belowBound(em, U, S, t),
+        flattenInitial(em, V, b, fst(t))
+    )
+
+pub opaque firstBoundMono(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    W: WellOrdered,
+    u: Minimum(W, FitsBelow(em, U, W)),
+    v: Minimum(W, FitsBelow(em, V, W)),
+    r: OrdLT(U, V)
+): Before(W, fst(u), fst(v)) =
+    let S = initialSegment(em, W, fst(v)) in
+    let p = ordLTLE(U, V, S, r, fst(snd(v))) in
+    truncRec[BoundedMap(U, S), Before(W, fst(u), fst(v))](
+        λ t => minimumBelow(
+            em,
+            W,
+            FitsBelow(em, U, W),
+            u,
+            fst(fst(t)),
+            fst(v),
+            boundInInitial(em, U, W, fst(v), t),
+            snd(fst(t))
+        ),
+        boolSet(fst(snd(W))(fst(u))(fst(v)), true),
+        p
+    )
+
+// If every proper initial segment of U fits strictly below V, the
+// least bounds of these segments form an increasing map U -> V.
+pub opaque assembleIncreasing(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    h: Pi(x: PointsOf(U), OrdLT(initialSegment(em, U, x), V))
+): Increasing(U, V) =
+    let m = λ x: PointsOf(U) => firstBound(em, initialSegment(em, U, x), V, h(x)) in
+    (
+        λ x => fst(m(x)),
+        λ x => λ y => λ p => firstBoundMono(
+            em,
+            initialSegment(em, U, x),
+            initialSegment(em, U, y),
+            V,
+            m(x),
+            m(y),
+            initialMono(em, U, x, y, p)
+        )
+    )
+
+pub opaque assembleOrder(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    h: Pi(x: PointsOf(U), OrdLT(initialSegment(em, U, x), V))
+): OrdLE(U, V) =
+    ordLE(U, V, assembleIncreasing(em, U, V, h))
+
+pub def CompareOrders(U: WellOrdered, V: WellOrdered): Type =
+    (OrdLT(U, V) -> Empty) -> OrdLE(V, U)
+
+pub opaque compareStep(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    h: Pi(x: PointsOf(U), Pi(y: PointsOf(V), CompareOrders(initialSegment(em, U, x), initialSegment(em, V, y))))
+): CompareOrders(U, V) =
+    λ no => assembleOrder(
+        em,
+        V,
+        U,
+        λ y => let B = initialSegment(em, V, y) in
+        classical[OrdLT(B, U)](
+            em,
+            ordLTProp(B, U),
+            λ miss => no(ordLELT(
+                    U,
+                    B,
+                    V,
+                    assembleOrder(
+                        em,
+                        U,
+                        B,
+                        λ x => let A = initialSegment(em, U, x) in
+                        classical[OrdLT(A, B)](
+                            em,
+                            ordLTProp(A, B),
+                            λ apart => miss(ordLELT(B, A, U, h(x, y, apart), initialLT(em, U, x)))
+                        )
+                    ),
+                    initialLT(em, V, y)
+                ))
+        )
+    )
+
+// Induct on x in U, simultaneously comparing its initial segment with
+// every initial segment of V. The last step compares the full orders.
+pub opaque compareOrders(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered): CompareOrders(U, V) =
+    let A = initialSegment(em, U) in
+    let B = initialSegment(em, V) in
+    let P = λ x: PointsOf(U) => Pi(y: PointsOf(V), CompareOrders(A(x), B(y))) in
+    let s: Pi(x: PointsOf(U), IsProp(P(x))) = λ x => λ f => λ g => path i => λ y => λ no => ordLEProp(B(y), A(x), f(y, no), g(y, no), i) in
+    compareStep(
+        em,
+        U,
+        V,
+        orderInd(
+            em,
+            U,
+            P,
+            s,
+            λ x => λ ih => λ y => compareStep(
+                em,
+                A(x),
+                B(y),
+                λ a => λ b => λ no => let I_ = initialSegment(em, A(x), a) in
+                let J = initialSegment(em, B(y), b) in
+                let X = A(fst(a)) in
+                let Y = B(fst(b)) in
+                let f = flattenInitial(em, U, x, a) in
+                let g = nestInitial(em, V, y, b) in
+                let p = ih(
+                        fst(a),
+                        snd(a),
+                        fst(b),
+                        λ r => no(ordLTLE(I_, Y, J, ordLELT(I_, X, Y, f, r), g))
+                    ) in
+                ordLETrans(
+                    J,
+                    Y,
+                    I_,
+                    flattenInitial(em, V, y, b),
+                    ordLETrans(Y, X, I_, p, nestInitial(em, U, x, a))
+                )
+            )
+        )
+    )
+
+pub lemma ordLTOfNotLE(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered, no: OrdLE(V, U) -> Empty): OrdLT(U, V) =
+    classical[OrdLT(U, V)](em, ordLTProp(U, V), λ r => no(compareOrders(em, U, V, r)))
+
+// For a strict cardinal bound we can exhibit a particular injection.
+// Take the least possible bound for each initial segment in the target.
+pub opaque smallerInjection(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    no: CardLE(cardinality(fst(V)), cardinality(fst(U))) -> Empty
+): Injection(PointsOf(U), PointsOf(V)) =
+    let p = ordLTOfNotLE(em, U, V, λ q => no(ordLECard(V, U, q))) in
+    increasingInjection(
+        U,
+        V,
+        assembleIncreasing(
+            em,
+            U,
+            V,
+            λ x => ordLTLE(initialSegment(em, U, x), U, V, initialLT(em, U, x), ordLTWeak(U, V, p))
+        )
+    )

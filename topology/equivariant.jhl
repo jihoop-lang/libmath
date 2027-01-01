@@ -1,0 +1,52 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../foundations/cubical.jhl" { concat, toPathP, ua_, uaBeta }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/twoofthree.jhl" { cancelFirst }
+import "torsor.jhl" { K1, orbitEquiv, torsorAct, torsorInhabited, torsorPath, torsorSet }
+
+pub def Equivariant[A: Type](G: Group(A), X: K1(A, G), Y: K1(A, G), f: torsorSet(G, X) -> torsorSet(G, Y)): Type =
+    Pi(g: A, Pi(x: torsorSet(G, X), Path(torsorSet(G, Y), f(torsorAct(G, X, g, x)), torsorAct(G, Y, g, f(x)))))
+
+// Every equivariant map of torsors is invertible. After a mere
+// choice of origin, it compares two orbit equivalences.
+pub opaque equivariantBiInv[A: Type](
+    G: Group(A),
+    X: K1(A, G),
+    Y: K1(A, G),
+    f: torsorSet(G, X) -> torsorSet(G, Y),
+    h: Equivariant(G, X, Y, f)
+): BiInv(torsorSet(G, X), torsorSet(G, Y), f) =
+    let U = torsorSet(G, X) in
+    let V = torsorSet(G, Y) in
+    truncRec[U, BiInv(U, V, f)](
+        λ x => let p = orbitEquiv(G, X, x) in
+        let q = orbitEquiv(G, Y, f(x)) in
+        cancelFirst[A, U, V](fst(p), f, fst(q), path i => λ g => h(g, x, rev(i)), snd(p), snd(q)),
+        isBiInvProp[U, V](f),
+        torsorInhabited(G, X)
+    )
+
+pub def equivariantPath[A: Type](
+    G: Group(A),
+    X: K1(A, G),
+    Y: K1(A, G),
+    f: torsorSet(G, X) -> torsorSet(G, Y),
+    h: Equivariant(G, X, Y, f)
+): Path(K1(A, G), X, Y) =
+    torsorPath(G, X, Y, (f, equivariantBiInv(G, X, Y, f, h)), h)
+
+pub opaque equivariantLine[A: Type](
+    G: Group(A),
+    X: K1(A, G),
+    Y: K1(A, G),
+    f: torsorSet(G, X) -> torsorSet(G, Y),
+    h: Equivariant(G, X, Y, f),
+    x: torsorSet(G, X),
+    y: torsorSet(G, Y),
+    p: Path(torsorSet(G, Y), f(x), y)
+): PathP(path i => torsorSet(G, equivariantPath(G, X, Y, f, h, i)), x, y) =
+    let e: BiEquiv(torsorSet(G, X), torsorSet(G, Y)) = (f, equivariantBiInv(G, X, Y, f, h)) in
+    toPathP(ua_(e), x, y, concat(uaBeta(e, x), y, p))

@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/image.jhl" { InImage, imageSubgroup }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derham/spanning.jhl" { formsSpan }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { inc, truncIsProp }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algBase, algRing }
+import "pull.jhl" {
+    AlgebraForms,
+    algebraFormsModule,
+    algebraWedgeD,
+    pullAlgebraForms,
+    pullForm,
+    pullFormWedge,
+    pullFormZero
+}
+
+// Lifts of both entries in da ∧ x suffice. All uses of surjectivity
+// eliminate truncation only into another proposition.
+pub opaque pullFormOnto[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    f: AlgMap(K, A, B),
+    onto: Surjective(fst(A), fst(B), fst(fst(f))),
+    p: Nat
+): Surjective(AlgebraForms(K, A, p), AlgebraForms(K, B, p), pullForm(K, A, B, f, p)) =
+    let X = AlgebraForms(K, A) in
+    let Y = AlgebraForms(K, B) in
+    let u = fst(fst(f)) in
+    let g = pullForm(K, A, B, f) in
+    match p {
+        zero => bySurjection[fst(A), fst(B)](
+                u,
+                onto,
+                InImage[fst(A), fst(B)](g(zero)),
+                λ b => truncIsProp(FiberOf(fst(A), fst(B), g(zero), b)),
+                λ a => inc(
+                    FiberOf(fst(A), fst(B), g(zero), u(a)),
+                    (a, pullFormZero(K, A, B, f, a))
+                )
+            ),
+        suc(n) with (ih) => let k = suc(n) in
+            let P = InImage[X(k), Y(k)](g(k)) in
+            let S = imageSubgroup[X(k), Y(k)](
+                    fst(fst(algebraFormsModule(K, A, k))),
+                    fst(fst(algebraFormsModule(K, B, k))),
+                    fst(pullAlgebraForms(K, A, B, f, k))
+                ) in
+            let w = algebraWedgeD(K, B, n) in
+            formsSpan[R, fst(B)](
+                K,
+                algRing(K, B),
+                algBase(K, B),
+                n,
+                P,
+                S,
+                λ b => λ y => bySurjection[fst(A), fst(B)](
+                    u,
+                    onto,
+                    λ t => P(w(t, y)),
+                    λ t => fst(S)(w(t, y)),
+                    λ a => bySurjection[X(n), Y(n)](
+                        g(n),
+                        ih,
+                        λ z => P(w(u(a), z)),
+                        λ z => fst(S)(w(u(a), z)),
+                        λ x => inc(
+                            FiberOf(X(k), Y(k), g(k), w(u(a), g(n, x))),
+                            (
+                                algebraWedgeD(K, A, n, a, x),
+                                pullFormWedge(K, A, B, f, n, a, x)
+                            )
+                        ),
+                        y
+                    ),
+                    b
+                )
+            )
+    }

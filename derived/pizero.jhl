@@ -1,0 +1,235 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/commlaws.jhl" { RingEvidence, ringEvidence, ringFromEvidence }
+import "../algebra/group.jhl" { inverse, mul, unit }
+import "../algebra/grouphom.jhl" { Preserves }
+import "../algebra/hom.jhl" { makeGroupIso }
+import "../algebra/operation.jhl" { BinOp }
+import "../algebra/ring.jhl" { CommRing, additive, distribLeft, oneTimes, plus, ringOne, times, timesAssoc }
+import "../algebra/ringdescent.jhl" { commRingOn, ringLawsOn }
+import "../algebra/ringhom.jhl" { RingHom, addHom, mapAdd, mapMul, mapOne, ringHomExt, ringSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { inverseLeft }
+import "../foundations/sets.jhl" { arrowSet }
+import "components.jhl" { ComponentsRing, EqualizesFaces, componentsEquiv }
+import "cycles.jhl" {
+    PiCycle,
+    piClass,
+    piClassAdd,
+    piCommutative,
+    piCycleExt,
+    simplicialPiSet,
+    piCycleGroup,
+    vertexCycle
+}
+import "moore.jhl" { lastMap }
+import "pi.jhl" { IdentifiesPiZero, SimplicialPi, simplicialPiGroup, vertexClass }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act }
+import "vertices.jhl" { constantEdge, edgePath, edgeRetract, initialFace, vertexExt, vertexOnto, vertexRec }
+
+// Multiplication descends in each variable. Multiplying an edge by a
+// constant edge relates the corresponding products of its endpoints.
+pub opaque scaleEdge[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), e: X(suc(zero))): Path(
+    SimplicialPi[X](S, zero),
+    vertexClass[X](S, times(fst(fst(S)(zero)), a, fst(initialFace[X](S))(e))),
+    vertexClass[X](S, times(fst(fst(S)(zero)), a, fst(lastMap[X](S, zero))(e)))
+) =
+    let C = fst(S)(zero) in
+    let D = fst(S)(suc(zero)) in
+    let t = constantEdge[X](S, a) in
+    let p = vertexClass[X](S) in
+    let m = times(fst(C)) in
+    let r = λ u: SimplexOp(suc(zero), zero) => let k = act[X](S, suc(zero), zero, u) in
+        concat(
+            mapMul[X(suc(zero)), X(zero)](D, C, k, t, e),
+            m(a, fst(k)(e)),
+            path i => m(edgeRetract[X](S, u, a, i), fst(k)(e))
+        ) in
+    path i => hcomp(
+        SimplicialPi[X](S, zero),
+        edgePath[X](S, times(fst(D), t, e), i),
+        rev(i),
+        path j => p(r(faceOp(zero, firstSlot(Empty)), j)),
+        i,
+        path j => p(r(finalOp(zero), j))
+    )
+
+private def vertexProductRow[X: Nat -> Type](S: SimplicialRing(X), a: X(zero)): SimplicialPi[X](S, zero) -> SimplicialPi[X](S, zero) =
+    vertexRec[X, SimplicialPi[X](S, zero)](
+        S,
+        simplicialPiSet[X](S, zero),
+        λ b => vertexClass[X](S, times(fst(fst(S)(zero)), a, b)),
+        scaleEdge[X](S, a)
+    )
+
+private opaque vertexRowPath[X: Nat -> Type](S: SimplicialRing(X), e: X(suc(zero))): let Q = SimplicialPi[X](S, zero) in
+let row = vertexProductRow[X](S) in
+Path(Q -> Q, row(fst(initialFace[X](S))(e)), row(fst(lastMap[X](S, zero))(e))) =
+    let Q = SimplicialPi[X](S, zero) in
+    let row = vertexProductRow[X](S) in
+    let x = fst(initialFace[X](S))(e) in
+    let y = fst(lastMap[X](S, zero))(e) in
+    let c = snd(fst(S)(zero)) in
+    let p = vertexClass[X](S) in
+    vertexExt[X, Q](
+        S,
+        simplicialPiSet[X](S, zero),
+        row(x),
+        row(y),
+        λ b => path i => hcomp(
+            Q,
+            scaleEdge[X](S, b, e, i),
+            rev(i),
+            path j => p(c(b, x, j)),
+            i,
+            path j => p(c(b, y, j))
+        )
+    )
+
+pub def piZeroProduct[X: Nat -> Type](S: SimplicialRing(X)): BinOp(SimplicialPi[X](S, zero)) =
+    let Q = SimplicialPi[X](S, zero) in
+    vertexRec[X, Q -> Q](
+        S,
+        arrowSet[Q, Q](simplicialPiSet[X](S, zero)),
+        vertexProductRow[X](S),
+        vertexRowPath[X](S)
+    )
+
+pub opaque vertexAdd[X: Nat -> Type](S: SimplicialRing(X)): Preserves(
+    X(zero),
+    SimplicialPi[X](S, zero),
+    additive(fst(fst(S)(zero))),
+    simplicialPiGroup[X](S, zero),
+    vertexClass[X](S)
+) =
+    let c = vertexCycle[X](S) in
+    let op = mul[PiCycle[X](S, zero)](piCycleGroup[X](S, zero)) in
+    let q = piClass[X](S, zero) in
+    let add = piClassAdd[X](S, zero) in
+    λ x => λ y => let a = c(plus(fst(fst(S)(zero)), x, y)) in
+    let b = op(c(x), c(y)) in
+    concat(
+        path i => q(piCycleExt[X](S, zero, a, b, refl, i)),
+        add(c(x), c(y), i1),
+        add(c(x), c(y))
+    )
+
+// Use the actual homology quotient and its additive group, including
+// when the two faces differ or there is no section of the projection.
+// Keep the product and the original additive group computational.
+// Seal the ring laws once before using this ring as a base of fractions.
+private opaque piZeroEvidence[X: Nat -> Type](S: SimplicialRing(X)): let G = simplicialPiGroup[X](S, zero) in
+RingEvidence(
+    SimplicialPi[X](S, zero),
+    mul(G),
+    piZeroProduct[X](S),
+    unit(G),
+    vertexClass[X](S, ringOne(fst(fst(S)(zero)))),
+    inverse(G)
+) =
+    let Q = SimplicialPi[X](S, zero) in
+    let C = fst(S)(zero) in
+    let R = fst(C) in
+    let m = times(R) in
+    let p = vertexClass[X](S) in
+    let a = vertexAdd[X](S) in
+    let t = piZeroProduct[X](S) in
+    let K = commRingOn[X(zero), Q](
+            p,
+            vertexOnto[X](S),
+            (simplicialPiGroup[X](S, zero), piCommutative[X](S, zero)),
+            t,
+            p(ringOne(R)),
+            λ x => λ y => λ z => path i => p(timesAssoc(R, x, y, z, i)),
+            λ x => path i => p(oneTimes(R, x, i)),
+            λ x => λ y => path i => p(snd(C)(x)(y)(i)),
+            λ x => λ y => λ z => path i => hcomp(
+                Q,
+                p(distribLeft(R, x, y, z, i)),
+                rev(i),
+                path j => t(p(x), a(y, z, j)),
+                i,
+                path j => a(m(x, y), m(x, z), j)
+            )
+        ) in
+    ringEvidence[Q](K)
+
+pub def piZeroRing[X: Nat -> Type](S: SimplicialRing(X)): CommRing(SimplicialPi[X](S, zero)) =
+    let Q = SimplicialPi[X](S, zero) in
+    let G = simplicialPiGroup[X](S, zero) in
+    let e = vertexClass[X](S, ringOne(fst(fst(S)(zero)))) in
+    let K = ringFromEvidence[Q](unit(G), e, inverse(G), mul(G), piZeroProduct[X](S), piZeroEvidence[X](S)) in
+    (((G, piCommutative[X](S, zero)), snd(fst(K))), snd(K))
+
+pub def vertexHom[X: Nat -> Type](S: SimplicialRing(X)): RingHom(X(zero), SimplicialPi[X](S, zero), fst(S)(zero), piZeroRing[X](S)) =
+    (vertexClass[X](S), (vertexAdd[X](S), (λ x => λ y => refl, refl)))
+
+pub def piZeroLift[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    eq: EqualizesFaces[X, A](S, C, h)
+): RingHom(SimplicialPi[X](S, zero), A, piZeroRing[X](S), C) =
+    let g = vertexRec[X, A](S, ringSet(C), fst(h), eq) in
+    let D = fst(S)(zero) in
+    let add = λ x: X(zero) => λ y: X(zero) => let e = mapAdd[X(zero), A](D, C, h, x, y) in
+        concat(path i => g(vertexAdd[X](S, x, y, rev(i))), e(i1), e) in
+    (
+        g,
+        ringLawsOn[X(zero), SimplicialPi[X](S, zero), A](
+            vertexClass[X](S),
+            vertexOnto[X](S),
+            piZeroRing[X](S),
+            C,
+            g,
+            add,
+            mapMul[X(zero), A](D, C, h),
+            mapOne[X(zero), A](D, C, h)
+        )
+    )
+
+pub lemma piZeroComponents[X: Nat -> Type](S: SimplicialRing(X)): ComponentsRing[X, SimplicialPi[X](S, zero)](S, piZeroRing[X](S), vertexHom[X](S)) =
+    (
+        edgePath[X](S),
+        λ A => λ C => λ h => λ eq => let g = piZeroLift[X, A](S, C, h, eq) in
+        (
+            g,
+            (
+                λ x => refl,
+                λ k => λ e => ringHomExt[SimplicialPi[X](S, zero), A](
+                    piZeroRing[X](S),
+                    C,
+                    k,
+                    g,
+                    λ x => path i => vertexExt[X, A](S, ringSet(C), fst(k), fst(g), e, i, x)
+                )
+            )
+        )
+    )
+
+// Every ring coequalizer computes the additive π₀, without any
+// additional splitting or exactness hypothesis.
+pub lemma componentsIdentify[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: ComponentsRing[X, A](S, C, h)
+): IdentifiesPiZero[X, A](S, C, h) =
+    let Q = SimplicialPi[X](S, zero) in
+    let D = piZeroRing[X](S) in
+    let g = piZeroLift[X, A](S, C, h, fst(p)) in
+    let t = componentsEquiv[X, Q, A](S, D, vertexHom[X](S), piZeroComponents[X](S), C, h, p, g, λ x => refl) in
+    (
+        makeGroupIso[Q, A](
+            simplicialPiGroup[X](S, zero),
+            additive(fst(C)),
+            addHom[Q, A](D, C, g),
+            fst(snd(t)),
+            inverseLeft[Q, A](fst(g), t),
+            snd(snd(t))
+        ),
+        λ x => refl
+    )

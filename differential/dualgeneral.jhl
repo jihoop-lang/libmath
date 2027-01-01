@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualVariable }
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/hom.jhl" { isoInjective }
+import "../algebra/localring.jhl" { IsUnit, unitProp }
+import "../algebra/principalideal.jhl" { Multiples, principalIdeal }
+import "../algebra/quotring.jhl" { residueKernel }
+import "../algebra/ring.jhl" { CommRing, additive, oneTimes, ringOne, ringZero, times, zeroTimes }
+import "../cohomology/complex.jhl" { cohomologyClass, cohomologyGroup }
+import "../cohomology/twoterm.jhl" { TwoTerm, twoTermHigher }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/truncation.jhl" { inc, truncRec }
+import "dualcoordinates.jhl" { ModuloTwo, moduloTwoRing, reduceTwo, ringTwo }
+import "dualquotient.jhl" { DualForms, dualForm, dualFormsModule, dualQuotientD }
+pub import "dualmodel.jhl" *
+
+pub def dualQuotientClass[A: Type](C: CommRing(A), x: Dual(A)): DualQuotientCohomology(C, suc(zero)) =
+    cohomologyClass[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), suc(zero), (dualForm(C, x), refl))
+
+pub lemma dualQuotientCoordinate[A: Type](C: CommRing(A), x: Dual(A)): Path(
+    ModuloTwo(C),
+    fst(fst(dualQuotientHOne(C)))(dualQuotientClass(C, x)),
+    reduceTwo(C, snd(x))
+) =
+    refl
+
+// A form (a + bε) dε is exact precisely when b belongs to 2A.
+pub def dualExactCriterion[A: Type](C: CommRing(A), x: Dual(A)): BiEquiv(
+    Path(
+        DualQuotientCohomology(C, suc(zero)),
+        dualQuotientClass(C, x),
+        dualQuotientClass(C, ringZero(fst(dualExtension(C))))
+    ),
+    Multiples(C, ringTwo(C), snd(x))
+) =
+    let a = ringTwo(C) in
+    let I_ = principalIdeal(C, a) in
+    let P = Multiples(C, a, snd(x)) in
+    let H = DualQuotientCohomology(C, suc(zero)) in
+    let G = cohomologyGroup[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), suc(zero)) in
+    let e = dualQuotientHOne(C) in
+    let u = dualQuotientClass(C, x) in
+    let v = dualQuotientClass(C, ringZero(fst(dualExtension(C)))) in
+    let k = residueKernel(C, Multiples(C, a), I_, snd(x)) in
+    let f = λ p: Path(H, u, v) => fst(k)(path i => fst(fst(e))(p(i))) in
+    let g = λ w: P => isoInjective[H, ModuloTwo(C), G, additive(fst(moduloTwoRing(C)))](e, u, v, fst(fst(snd(k)))(w)) in
+    equiv_[Path(H, u, v), P](
+        f,
+        g,
+        λ p => groupSet[H](G, u, v, g(f(p)), p),
+        λ w => fst(fst(I_))(snd(x))(f(g(w)))(w)
+    )
+
+pub lemma dualQuotientHigher[A: Type](C: CommRing(A), n: Nat): IsContr(DualQuotientCohomology(C, suc(suc(n)))) =
+    twoTermHigher[Dual(A), DualForms(C)](fst(fst(dualExtension(C))), fst(dualFormsModule(C)), fst(dualQuotientD(C)), n)
+
+// If 2 is invertible then 1 = 0 in A/2A. This contracts the actual
+// quotient of one-forms by exact forms.
+pub lemma dualHOneVanishes[A: Type](C: CommRing(A), u: IsUnit(C, ringTwo(C))): IsContr(DualQuotientCohomology(C, suc(zero))) =
+    let a = ringTwo(C) in
+    let h = residueKernel(C, Multiples(C, a), principalIdeal(C, a), ringOne(fst(C))) in
+    let p = fst(fst(snd(h)))(inc(IsUnit(C, a), u)) in
+    let R = fst(moduloTwoRing(C)) in
+    let t = λ x: ModuloTwo(C) => path i => hcomp(
+            ModuloTwo(C),
+            times(R, p(rev(i)), x),
+            rev(i),
+            path j => zeroTimes(R, x, j),
+            i,
+            path j => oneTimes(R, x, j)
+        ) in
+    let e = dualQuotientHOne(C) in
+    let put = fst(fst(snd(e))) in
+    (
+        put(ringZero(R)),
+        λ q => concat(path i => put(t(fst(fst(e))(q), i)), q, fst(snd(snd(e)))(q))
+    )
+
+// Conversely, exactness of ε dε alone forces 2 to be a unit.
+pub lemma dualGeneratorExact[A: Type](C: CommRing(A)): BiEquiv(
+    Path(
+        DualQuotientCohomology(C, suc(zero)),
+        dualQuotientClass(C, dualVariable(C)),
+        dualQuotientClass(C, ringZero(fst(dualExtension(C))))
+    ),
+    IsUnit(C, ringTwo(C))
+) =
+    let a = ringTwo(C) in
+    let H = DualQuotientCohomology(C, suc(zero)) in
+    let G = cohomologyGroup[TwoTerm(Dual(A), DualForms(C))](dualQuotientDeRham(C), suc(zero)) in
+    let x = dualQuotientClass(C, dualVariable(C)) in
+    let y = dualQuotientClass(C, ringZero(fst(dualExtension(C)))) in
+    let r = dualExactCriterion(C, dualVariable(C)) in
+    let f = λ p: Path(H, x, y) => truncRec[IsUnit(C, a), IsUnit(C, a)](λ u => u, unitProp(C, a), fst(r)(p)) in
+    let g = λ u: IsUnit(C, a) => contrProp[H](dualHOneVanishes(C, u), x, y) in
+    equiv_[Path(H, x, y), IsUnit(C, a)](f, g, λ p => groupSet[H](G, x, y, g(f(p)), p), λ u => unitProp(C, a, f(g(u)), u))

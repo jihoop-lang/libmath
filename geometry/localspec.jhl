@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { locSet }
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/loclift.jhl" { locLiftBeta, undoFraction, undoLocalization }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../foundations/unit.jhl" { star }
+import "affine.jhl" { affineSpace }
+import "germs.jhl" { sameGerm }
+import "morphism.jhl" { globalExt }
+import "scheme.jhl" { GlobalSections, affineScheme }
+import "space.jhl" { Open, SubOpen, whole }
+import "spectrum.jhl" { closedPoint, pointDen, unitBasic }
+import "stalk.jhl" { Stalk, stalkRing }
+import "structure.jhl" { globalElement, structureSheaf }
+import "zariski.jhl" { zariski }
+
+// The distinguished point of Spec A for A local is the filter of
+// units. Every neighborhood of this point contains every point.
+pub lemma wholeAtClosed[A: Type](C: CommRing(A), l: IsLocal(C), V: Open(zariski(C)), v: fst(V)(closedPoint(C, l))): SubOpen(zariski(C), whole(zariski(C)), V) =
+    λ q => λ t => snd(snd(V))(closedPoint(C, l))(v)(fst(V)(q))(fst(snd(V))(q))(λ f => λ u => λ n => n(q, unitBasic(C, q, f, u)))
+
+// The stalk at this point is A itself.
+pub def closedEvaluation[A: Type](C: CommRing(A), l: IsLocal(C)): RingHom(Stalk(C, closedPoint(C, l)), A, stalkRing(C, closedPoint(C, l)), C) =
+    undoLocalization(C, pointDen(C, closedPoint(C, l)), λ t => snd(t))
+
+pub opaque closedExt[A: Type](
+    C: CommRing(A),
+    l: IsLocal(C),
+    s: GlobalSections(affineScheme(C)),
+    t: GlobalSections(affineScheme(C)),
+    e: Path(
+        Stalk(C, closedPoint(C, l)),
+        fst(s)(closedPoint(C, l))(star),
+        fst(t)(closedPoint(C, l))(star)
+    )
+): Path(GlobalSections(affineScheme(C)), s, t) =
+    let p = closedPoint(C, l) in
+    let U = whole(zariski(C)) in
+    let n = sameGerm(zariski(C), structureSheaf(C), U, U, s, t, p, star, star, e) in
+    globalExt(
+        affineSpace(C),
+        s,
+        t,
+        λ q => n(
+            Path(Stalk(C, q), fst(s)(q)(star), fst(t)(q)(star)),
+            locSet(C, pointDen(C, q), fst(s)(q)(star), fst(t)(q)(star)),
+            λ f => λ u => λ w => w(q, unitBasic(C, q, f, u), star, star)
+        )
+    )
+
+// Evaluate the germ at the distinguished point and divide in A.
+// This recovers every global section, including on nonreduced rings.
+pub def localValue[A: Type](C: CommRing(A), l: IsLocal(C), s: GlobalSections(affineScheme(C))): A =
+    fst(closedEvaluation(C, l))(fst(s)(closedPoint(C, l))(star))
+
+pub lemma localGlobalSections[A: Type](C: CommRing(A), l: IsLocal(C)): BiEquiv(A, GlobalSections(affineScheme(C))) =
+    let p = closedPoint(C, l) in
+    let S = pointDen(C, p) in
+    let g = localValue(C, l) in
+    (
+        globalElement(C),
+        (
+            (g, locLiftBeta[A, A](C, S, C, idRingHom(C), λ t => snd(t))),
+            (
+                g,
+                λ s => closedExt(
+                    C,
+                    l,
+                    globalElement(C, g(s)),
+                    s,
+                    undoFraction(C, S, λ t => snd(t), fst(s)(p)(star))
+                )
+            )
+        )
+    )

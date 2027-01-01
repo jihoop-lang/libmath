@@ -1,0 +1,118 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, mapZero }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affineext.jhl" { affineExt }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/affineuniversal.jhl" { coordinateBeta, fromCoordinates, toCoordinates }
+import "../geometry/morphism.jhl" { Global, LRMorphism, composeLR, globalExt, globalRing, stalkMap }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/stalkmap.jhl" { sendBase }
+import "coordinates.jhl" { SatisfiesIdeal, quotientCoordinates }
+
+// Postcomposing a map X → Spec(B) with Spec(h) acts on its
+// coordinates by precomposing with h.
+pub opaque coordinateOfComposite[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    X: LocallyRingedSpace,
+    f: LRMorphism(X, affineSpace(D)),
+    a: A
+): let m = composeLR(X, affineSpace(D), affineSpace(C), f, affineMap[A, B](C, D, h)) in
+Path(Global(X), fst(toCoordinates(C, X, m))(a), fst(toCoordinates(D, X, f))(fst(h)(a))) =
+    let m = composeLR(X, affineSpace(D), affineSpace(C), f, affineMap[A, B](C, D, h)) in
+    globalExt(
+        X,
+        fst(toCoordinates(C, X, m))(a),
+        fst(toCoordinates(D, X, f))(fst(h)(a)),
+        λ x => path i => fst(stalkMap(X, affineSpace(D), f, x))(sendBase[A, B](C, D, h, fst(f)(x), a, i))
+    )
+
+pub def SatisfiesEquations[A: Type](C: CommRing(A), P: A -> Type, X: LocallyRingedSpace, m: LRMorphism(X, affineSpace(C))): Type(1) =
+    SatisfiesIdeal(C, P, X, toCoordinates(C, X, m))
+
+pub def closedProjection[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    f: LRMorphism(X, affineSpace(quotientRing(C, P, I_)))
+): LRMorphism(X, affineSpace(C)) =
+    let D = quotientRing(C, P, I_) in
+    composeLR(
+        X,
+        affineSpace(D),
+        affineSpace(C),
+        f,
+        affineMap[A, QuotRing(C, P)](C, D, residueHom(C, P, I_))
+    )
+
+// Necessity of the equations follows from their vanishing in A/I.
+pub opaque closedProjectionEquations[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    f: LRMorphism(X, affineSpace(quotientRing(C, P, I_)))
+): SatisfiesEquations(C, P, X, closedProjection(C, P, I_, X, f)) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let z = ringZero(fst(globalRing(X))) in
+    let k = toCoordinates(D, X, f) in
+    λ a => λ t => let e = fst(snd(snd(residueKernel(C, P, I_, a))))(t) in
+    joinFunctorLaw(
+        coordinateOfComposite[A, B](C, D, residueHom(C, P, I_), X, f, a),
+        z,
+        joinFunctorLaw(path i => fst(k)(e(i)), z, mapZero[B, Global(X)](D, globalRing(X), k))
+    )
+
+// Conversely descend the global coordinates and use the universal
+// property of the target affine scheme. X need not be affine.
+pub def liftClosedMorphism[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    m: LRMorphism(X, affineSpace(C)),
+    e: SatisfiesEquations(C, P, X, m)
+): LRMorphism(X, affineSpace(quotientRing(C, P, I_))) =
+    fromCoordinates(
+        quotientRing(C, P, I_),
+        X,
+        quotientCoordinates(C, P, I_, X, toCoordinates(C, X, m), e)
+    )
+
+pub opaque liftClosedBeta[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    m: LRMorphism(X, affineSpace(C)),
+    e: SatisfiesEquations(C, P, X, m)
+): Path(
+    LRMorphism(X, affineSpace(C)),
+    closedProjection(C, P, I_, X, liftClosedMorphism(C, P, I_, X, m, e)),
+    m
+) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let k = toCoordinates(C, X, m) in
+    let u = quotientCoordinates(C, P, I_, X, k, e) in
+    let f = liftClosedMorphism(C, P, I_, X, m, e) in
+    affineExt(
+        C,
+        X,
+        closedProjection(C, P, I_, X, f),
+        m,
+        λ x => λ a => let v = coordinateOfComposite[A, B](C, D, residueHom(C, P, I_), X, f, a) in
+        joinFunctorLaw(
+            path i => fst(v(i))(x)(star),
+            fst(fst(k)(a))(x)(star),
+            coordinateBeta(D, X, u, x, residue(C, P, a))
+        )
+    )

@@ -1,0 +1,108 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/polyline.jhl" { Univariate, polyT, polyValue }
+import "../algebra/polynomial.jhl" { polyConst, polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, ringZero, times }
+import "../cohomology/complex.jhl" { Cohomology, cochainD, cochainGroup, cohomologyClass, cohomologyGroup }
+import "../cohomology/twoterm.jhl" { TwoTerm }
+import "../data/nat.jhl" { suc, zero }
+import "../derham/complex.jhl" { deRham }
+import "../derham/forms.jhl" { Forms, wedgeD }
+import "../derham/polyline.jhl" { polyHigherForms }
+import "../derham/polylineclasses.jhl" { ClosedPolynomials, closedPolynomialGroup, polyFormClass, polyHOne, polyHZero }
+import "../derham/polylinecomparison.jhl" { toPolyCohomology, toPolyCohomologyZero }
+import "../derham/polylinederivative.jhl" { polySquareClosed }
+import "../derham/polylinemodel.jhl" { PolyCohomology, polyDeRham }
+import "../differential/polynomial.jhl" { differentiate }
+import "../foundations/contractible.jhl" { contrProp }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/unit.jhl" { One }
+
+private def K(): CommRing(Bool) = f2CommRing
+
+private def P(): Type = Univariate(K)
+
+private def t(): P = polyT(K)
+
+private def t2(): P = times(fst(polyRing(K, One)), t, t)
+
+private def z(): P = ringZero(fst(polyRing(K, One)))
+
+private def H0(): Type = PolyCohomology(K, zero)
+
+private def H1(): Type = PolyCohomology(K, suc(zero))
+
+private def square(): H0 =
+    cohomologyClass[TwoTerm(P, P)](polyDeRham(K), zero, (t2, polySquareClosed(K, refl, t)))
+
+private def constant(a: Bool): H0 =
+    cohomologyClass[TwoTerm(P, P)](polyDeRham(K), zero, (polyConst(Bool, K, One, a), refl))
+
+private def value(a: Bool, q: H0): Bool = polyValue(K, a, fst(fst(fst(polyHZero(K)))(q)))
+
+// The closed function t² takes distinct values at 0 and 1.
+private lemma nonconstant(a: Bool): Path(H0, square, constant(a)) -> Empty =
+    λ p => trueNonzero(concat(path i => value(true, p(i)), false, path i => value(false, p(rev(i)))))
+
+private def form(f: P): H1 = polyFormClass(K, f)
+
+private def coordinate(q: H1): P = fst(fst(fst(polyHOne(K, refl)))(q))
+
+private def zeroClass(): H1 =
+    unit[H1](cohomologyGroup[TwoTerm(P, P)](polyDeRham(K), suc(zero)))
+
+private lemma zeroCoordinate(): Path(P, coordinate(zeroClass), z) =
+    let p = homUnit[H1, ClosedPolynomials(K)](
+            cohomologyGroup[TwoTerm(P, P)](polyDeRham(K), suc(zero)),
+            closedPolynomialGroup(K),
+            fst(polyHOne(K, refl))
+        ) in
+    path i => fst(p(i))
+
+private lemma nonexact(): Path(H1, form(t), zeroClass) -> Empty =
+    λ p => trueNonzero(path i => polyValue(K, false, concat(path j => coordinate(p(j)), z, zeroCoordinate, i)))
+
+// The coefficient t³ has coordinate t² in ker D. Evaluate at 1 to
+// separate this second nonzero class from exact forms.
+private lemma cubicNonexact(): Path(H1, form(times(fst(polyRing(K, One)), t, t2)), zeroClass) -> Empty =
+    λ p => trueNonzero(path i => polyValue(K, true, concat(path j => coordinate(p(j)), z, zeroCoordinate, i)))
+
+private lemma vanishingCoordinate(f: P): Path(P, coordinate(form(differentiate(K, f))), z) =
+    snd(fst(fst(polyHOne(K, refl)))(form(f)))
+
+// The same witness through the full complex, starting with f dt as
+// an actual Kähler form. All 1-forms on this line are closed.
+private def fullH1(): Type =
+    let X = Forms[Bool, P](K, polyRing(K, One), polyScalar(K, One)) in
+    Cohomology[X](deRham[Bool, P](K, polyRing(K, One), polyScalar(K, One)), suc(zero))
+
+private def fullForm(f: P): fullH1 =
+    let B = polyRing(K, One) in
+    let j = polyScalar(K, One) in
+    let X = Forms[Bool, P](K, B, j) in
+    let C = deRham[Bool, P](K, B, j) in
+    let w = wedgeD[Bool, P](K, B, j, zero, t, f) in
+    let n = suc(zero) in
+    let p = contrProp[X(suc(n))](
+            polyHigherForms(K, zero),
+            cochainD[X](C, n, w),
+            unit[X(suc(n))](cochainGroup[X](C, suc(n)))
+        ) in
+    cohomologyClass[X](C, n, (w, p))
+
+private def fullZeroClass(): fullH1 =
+    let X = Forms[Bool, P](K, polyRing(K, One), polyScalar(K, One)) in
+    let C = deRham[Bool, P](K, polyRing(K, One), polyScalar(K, One)) in
+    unit[fullH1](cohomologyGroup[X](C, suc(zero)))
+
+private def readFull(q: fullH1): P = coordinate(toPolyCohomology(K, suc(zero), q))
+
+private opaque fullZeroCoordinate(): Path(P, readFull(fullZeroClass), z) =
+    let p = toPolyCohomologyZero(K, suc(zero)) in
+    concat(path i => coordinate(p(i)), z, zeroCoordinate)
+
+private lemma fullNonexact(): Path(fullH1, fullForm(t), fullZeroClass) -> Empty =
+    λ p => trueNonzero(path i => polyValue(K, false, concat(path j => readFull(p(j)), z, fullZeroCoordinate, i)))

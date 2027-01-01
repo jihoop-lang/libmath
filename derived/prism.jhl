@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { additive, ringZero, times, zeroTimes }
+import "../algebra/ringhom.jhl" { mapZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "cycles.jhl" { PiCycle }
+import "faceofrepeat.jhl" { boundaryCut, boundaryFirst, boundaryLast, startsSlot }
+import "identities.jhl" { endSlot }
+import "maps.jhl" { degenerateOp, vertexInDegree }
+import "moore.jhl" { MooreChains, mooreD }
+import "omission.jhl" { omitOp }
+import "prismface.jhl" { cutOp, prismProduct, prismTerm, prismTermFace }
+import "prismrows.jhl" { rowBoundary, rowChain, rowFace, rowSum }
+import "prismsum.jhl" { atEnd }
+import "simplex.jhl" { faceOp, finalOp, simplexCompose, simplexExt }
+import "simplicial.jhl" { SimplicialRing, act, actCompose }
+
+pub opaque prismStart[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    z: MooreChains[X](S, suc(zero)),
+    x: PiCycle[X](S, n),
+    j: Slot(suc(suc(n)))
+): Path(
+    X(n),
+    ringZero(fst(fst(S)(n))),
+    if startsSlot(suc(n), j) { prismProduct[X](S, n, fst(z), x, boundaryCut(n, j)) } else { ringZero(fst(fst(S)(n))) }
+) =
+    match j {
+        firstSlot => let i = firstSlot(Slot(suc(n))) in
+            let r = faceOp(zero, firstSlot(Empty)) in
+            let g = vertexInDegree[X](S, n) in
+            let h = simplexCompose(suc(zero), zero, n, r, degenerateOp(n)) in
+            let e = simplexExt(
+                    suc(zero),
+                    n,
+                    cutOp(n, boundaryCut(n, i)),
+                    h,
+                    λ k => match k {
+                        firstSlot => boundaryFirst(n),
+                        laterSlot(l) => match l {}
+                    }
+                ) in
+            let q = actCompose[X](S, suc(zero), zero, n, r, degenerateOp(n), fst(z)) in
+            let l = concat(path t => fst(act[X](S, suc(zero), n, e(t)))(fst(z)), q(i0), sym(q)) in
+            let a = path t => hcomp(
+                    X(n),
+                    fst(g)(snd(z)(firstSlot(Empty))(t)),
+                    rev(t),
+                    path k => l(rev(k)),
+                    t,
+                    path k => mapZero[X(zero), X(n)](fst(S)(zero), fst(S)(n), g, k)
+                ) in
+            let R = fst(fst(S)(n)) in
+            sym(concat(
+                    path t => times(R, a(t), fst(fst(x))),
+                    ringZero(R),
+                    zeroTimes(R, fst(fst(x)))
+                )),
+        laterSlot(_) => refl
+    }
+
+pub def prismSum[X: Nat -> Type](S: SimplicialRing(X), n: Nat, z: MooreChains[X](S, suc(zero)), x: PiCycle[X](S, n)): X(suc(n)) =
+    rowSum[X](S, n, prismTerm[X](S, n, fst(z), x))
+
+pub opaque prismFace[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    z: MooreChains[X](S, suc(zero)),
+    x: PiCycle[X](S, n),
+    j: Slot(suc(suc(n)))
+): Path(
+    X(n),
+    fst(act[X](S, suc(n), n, omitOp(n, j)))(prismSum[X](S, n, z, x)),
+    atEnd(
+        additive(fst(fst(S)(n))),
+        suc(n),
+        j,
+        prismProduct[X](S, n, fst(z), x, boundaryCut(n, j))
+    )
+) =
+    rowFace[X](
+        S,
+        n,
+        prismTerm[X](S, n, fst(z), x),
+        λ jhl_2827_j => prismProduct[X](S, n, fst(z), x, boundaryCut(n, jhl_2827_j)),
+        (prismStart[X](S, n, z, x), prismTermFace[X](S, n, fst(z), x)),
+        j
+    )
+
+// The prism of a normalized edge and a cycle is already normalized.
+pub def prismChain[X: Nat -> Type](S: SimplicialRing(X), n: Nat, z: MooreChains[X](S, suc(zero)), x: PiCycle[X](S, n)): MooreChains[X](S, suc(n)) =
+    rowChain[X](
+        S,
+        n,
+        prismTerm[X](S, n, fst(z), x),
+        λ j => prismProduct[X](S, n, fst(z), x, boundaryCut(n, j)),
+        (prismStart[X](S, n, z, x), prismTermFace[X](S, n, fst(z), x))
+    )
+
+// Its final face is the product (d₁ z) x, with d₁ z lifted from degree 0.
+pub opaque prismBoundary[X: Nat -> Type](S: SimplicialRing(X), n: Nat, z: MooreChains[X](S, suc(zero)), x: PiCycle[X](S, n)): Path(
+    X(n),
+    fst(mooreD[X](S, n, prismChain[X](S, n, z, x))),
+    times(
+        fst(fst(S)(n)),
+        fst(vertexInDegree[X](S, n))(fst(mooreD[X](S, zero, z))),
+        fst(fst(x))
+    )
+) =
+    let j = endSlot(suc(n)) in
+    let R = fst(fst(S)(n)) in
+    let a = rowBoundary[X](
+            S,
+            n,
+            prismTerm[X](S, n, fst(z), x),
+            λ l => prismProduct[X](S, n, fst(z), x, boundaryCut(n, l)),
+            (prismStart[X](S, n, z, x), prismTermFace[X](S, n, fst(z), x))
+        ) in
+    let e = simplexExt(
+            suc(zero),
+            n,
+            cutOp(n, boundaryCut(n, j)),
+            simplexCompose(suc(zero), zero, n, finalOp(zero), degenerateOp(n)),
+            λ i => boundaryLast(n)
+        ) in
+    let q = actCompose[X](S, suc(zero), zero, n, finalOp(zero), degenerateOp(n), fst(z)) in
+    path t => hcomp(
+        X(n),
+        times(R, fst(act[X](S, suc(zero), n, e(t)))(fst(z)), fst(fst(x))),
+        rev(t),
+        path k => a(rev(k)),
+        t,
+        path k => times(R, q(rev(k)), fst(fst(x)))
+    )

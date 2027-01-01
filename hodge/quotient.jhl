@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/factorsurjection.jhl" { factorSurjection }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, finalOp, initialFaceOp }
+import "../foundations/surjection.jhl" { sectionOnto }
+import "../resolution/algebra.jhl" { RAlgebra }
+import "../resolution/diagram.jhl" { Augmentation, SimplicialAlgebra }
+import "../resolution/edges.jhl" { SectionEdges }
+import "../simplicial/coequalizer.jhl" { EqualizesModuleFaces, IsVertexQuotient }
+import "columns.jhl" { HodgeLevels, simplicialForms }
+import "descent.jhl" { descendForms }
+import "functor.jhl" { pullFormCompose }
+import "pull.jhl" { AlgebraForms, algebraFormsModule, pullAlgebraForms, pullForm }
+import "surjection.jhl" { pullFormOnto }
+
+pub opaque formsEqualize[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    p: Nat
+): EqualizesModuleFaces[R, HodgeLevels(K, F, p), AlgebraForms(K, A, p)](
+    K,
+    simplicialForms(K, F, S, p),
+    algebraFormsModule(K, A, p),
+    pullAlgebraForms(K, F(zero), A, fst(u)(zero), p)
+) =
+    let n = suc(zero) in
+    let h = fst(u) in
+    let m = pullForm(K, F(n), A, h(n), p) in
+    let w = λ r: SimplexOp(n, zero) => pullFormCompose(K, F(n), F(zero), A, fst(S)(n)(zero)(r), h(zero), h(n), snd(u)(n)(zero)(r), p) in
+    λ x => path i => hcomp(
+        AlgebraForms(K, A, p),
+        m(x),
+        rev(i),
+        path j => w(initialFaceOp, x, rev(j)),
+        i,
+        path j => w(finalOp(zero), x, rev(j))
+    )
+
+// Ωᵖ(F₁/R) ⇉ Ωᵖ(F₀/R) → Ωᵖ(A/R) is a coequalizer of R-modules.
+// Neither the chosen vertex lifts nor the edges have to be additive.
+pub opaque formVertexQuotient[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    split: Pi(a: fst(A), Path(fst(A), fst(fst(fst(u)(zero)))(s(a)), a)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    p: Nat
+): IsVertexQuotient[R, HodgeLevels(K, F, p), AlgebraForms(K, A, p)](
+    K,
+    simplicialForms(K, F, S, p),
+    algebraFormsModule(K, A, p),
+    pullAlgebraForms(K, F(zero), A, fst(u)(zero), p)
+) =
+    let P = F(zero) in
+    let h = fst(u)(zero) in
+    let q = pullAlgebraForms(K, P, A, h, p) in
+    let onto = pullFormOnto(K, P, A, h, sectionOnto(fst(fst(h)), s, split), p) in
+    (
+        formsEqualize(K, A, F, S, u, p),
+        λ N => λ W => λ t => λ e => let b = descendForms[R, N](K, A, F, S, u, s, split, edges, fst(W), p, fst(t), e) in
+        factorSurjection[R, AlgebraForms(K, P, p), AlgebraForms(K, A, p), N](
+            K,
+            algebraFormsModule(K, P, p),
+            algebraFormsModule(K, A, p),
+            W,
+            q,
+            onto,
+            t,
+            fst(b),
+            snd(b)
+        )
+    )

@@ -1,0 +1,120 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/sets.jhl" { IsSet, subtypePath, subtypeSet }
+import "group.jhl" { groupSet, unit, unitMul }
+import "grouphom.jhl" { GroupHom, composeHom, groupHomSet, homExt, idHom }
+import "module.jhl" {
+    LinearMap,
+    Module,
+    oneScalar,
+    regularModule,
+    restrictScalars,
+    scalar,
+    scalarAssoc,
+    scalarZero
+}
+import "ring.jhl" { CommRing, ringOne }
+import "ringhom.jhl" { RingHom, addHom, mapMul }
+
+pub def idLinear.{u = 0, v = 0}[A: Type(u), M: Type(v)](C: CommRing(A), V: Module(A, M, C)): LinearMap[A, M, M](C, V, V) =
+    (idHom(fst(fst(V))), λ a => λ x => refl)
+
+// A linear map from the regular module is determined by the image of one.
+pub def fromRegular.{u = 0, v = 0}[A: Type(u), M: Type(v)](C: CommRing(A), V: Module(A, M, C), m: M): LinearMap[A, A, M](C, regularModule(C), V) =
+    (
+        (λ a => scalar[A, M](C, V, a, m), fst(snd(snd(snd(V))))(m)),
+        λ a => λ b => scalarAssoc[A, M](C, V, a, b, m)
+    )
+
+pub lemma fromRegularOne.{u = 0, v = 0}[A: Type(u), M: Type(v)](C: CommRing(A), V: Module(A, M, C), m: M): Path(M, fst(fst(fromRegular[A, M](C, V, m)))(ringOne(fst(C))), m) =
+    oneScalar[A, M](C, V, m)
+
+pub def zeroLinear.{u = 0, v = 0, w = 0}[A: Type(u), M: Type(v), N: Type(w)](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C)): LinearMap[A, M, N](C, V, W) =
+    let G = fst(fst(W)) in
+    let z = unit(G) in
+    (
+        (λ x => z, λ x => λ y => sym(unitMul(G, z))),
+        λ a => λ x => sym(scalarZero[A, N](C, W, a))
+    )
+
+pub def composeLinear.{u = 0, v = 0, w = 0, t = 0}[A: Type(u), M: Type(v), N: Type(w), P: Type(t)](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    U: Module(A, P, C),
+    f: LinearMap[A, M, N](C, V, W),
+    g: LinearMap[A, N, P](C, W, U)
+): LinearMap[A, M, P](C, V, U) =
+    let h = composeHom[M, N, P](fst(fst(V)), fst(fst(W)), fst(fst(U)), fst(f), fst(g)) in
+    (
+        h,
+        λ a => λ x => concat(
+            path i => fst(fst(g))(snd(f)(a)(x)(i)),
+            scalar[A, P](C, U, a, fst(h)(x)),
+            snd(g)(a)(fst(fst(f))(x))
+        )
+    )
+
+pub def RespectsScalars.{u = 0, v = 0, w = 0}[A: Type(u), M: Type(v), N: Type(w)](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: GroupHom(M, N, fst(fst(V)), fst(fst(W)))
+): Type(max(max(u, v), w)) =
+    Pi(a: A, Pi(x: M, Path(N, fst(f)(scalar[A, M](C, V, a, x)), scalar[A, N](C, W, a, fst(f)(x)))))
+
+pub opaque linearExt.{u = 0, v = 0, w = 0}[A: Type(u), M: Type(v), N: Type(w)](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W),
+    g: LinearMap[A, M, N](C, V, W),
+    eq: Pi(x: M, Path(N, fst(fst(f))(x), fst(fst(g))(x)))
+): Path(LinearMap[A, M, N](C, V, W), f, g) =
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    subtypePath.{max(v, w), max(max(u, v), w)}[GroupHom(M, N, G, H)](
+        RespectsScalars[A, M, N](C, V, W),
+        λ h => λ p => λ q => path i => λ a => λ x => groupSet(
+            H,
+            fst(h)(scalar[A, M](C, V, a, x)),
+            scalar[A, N](C, W, a, fst(h)(x)),
+            p(a, x),
+            q(a, x),
+            i
+        ),
+        f,
+        g,
+        homExt[M, N](G, H, fst(f), fst(g), eq)
+    )
+
+pub opaque linearSet.{u = 0, v = 0, w = 0}[A: Type(u), M: Type(v), N: Type(w)](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C)): IsSet(LinearMap[A, M, N](C, V, W)) =
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    subtypeSet.{max(v, w), max(max(u, v), w)}[GroupHom(M, N, G, H)](
+        RespectsScalars[A, M, N](C, V, W),
+        λ h => λ p => λ q => path i => λ a => λ x => groupSet(
+            H,
+            fst(h)(scalar[A, M](C, V, a, x)),
+            scalar[A, N](C, W, a, fst(h)(x)),
+            p(a, x),
+            q(a, x),
+            i
+        ),
+        groupHomSet[M, N](G, H)
+    )
+
+// A ring map is linear over its source by restriction of scalars.
+pub def ringLinear[A: Type, B: Type](C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D)): LinearMap[A, A, B](C, regularModule(C), restrictScalars[A, B, B](C, D, k, regularModule(D))) =
+    (addHom[A, B](C, D, k), mapMul[A, B](C, D, k))
+
+// Restriction of scalars leaves the additive map unchanged.
+pub def restrictLinear.{u = 0, v = 0, w = 0, t = 0}[A: Type(u), B: Type(v), M: Type(w), N: Type(t)](
+    C: CommRing(A),
+    D: CommRing(B),
+    k: RingHom(A, B, C, D),
+    V: Module(B, M, D),
+    W: Module(B, N, D),
+    f: LinearMap[B, M, N](D, V, W)
+): LinearMap[A, M, N](C, restrictScalars[A, B, M](C, D, k, V), restrictScalars[A, B, N](C, D, k, W)) =
+    (fst(f), λ a => snd(f)(fst(k)(a)))

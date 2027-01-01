@@ -1,0 +1,48 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+
+pub def BinOp.{u = 0}(A: Type(u)): Type(u) = A -> A -> A
+
+pub def Associative.{u = 0}(A: Type(u), op: BinOp(A)): Type(u) =
+    Pi(x: A, Pi(y: A, Pi(z: A, Path(A, op(op(x, y), z), op(x, op(y, z))))))
+
+pub def Commutative.{u = 0}(A: Type(u), op: BinOp(A)): Type(u) =
+    Pi(x: A, Pi(y: A, Path(A, op(x, y), op(y, x))))
+
+// The same argument works for a group product, addition and multiplication.
+pub def PreservesOp.{u = 0, v = 0}[A: Type(u), B: Type(v)](m: BinOp(A), n: BinOp(B), f: A -> B): Type(max(u, v)) =
+    Pi(x: A, Pi(y: A, Path(B, f(m(x, y)), n(f(x), f(y)))))
+
+pub lemma composePreservesOp.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    m: BinOp(A),
+    n: BinOp(B),
+    l: BinOp(C),
+    f: A -> B,
+    g: B -> C,
+    p: PreservesOp[A, B](m, n, f),
+    q: PreservesOp[B, C](n, l, g)
+): PreservesOp[A, C](m, l, λ x => g(f(x))) =
+    λ x => λ y => concat(path i => g(p(x, y, i)), l(g(f(x)), g(f(y))), q(f(x), f(y)))
+
+pub lemma inversePreservesOp.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    m: BinOp(A),
+    n: BinOp(B),
+    f: A -> B,
+    g: B -> A,
+    p: PreservesOp[A, B](m, n, f),
+    left: Pi(x: A, Path(A, g(f(x)), x)),
+    right: Pi(y: B, Path(B, f(g(y)), y))
+): PreservesOp[B, A](n, m, g) =
+    λ x => λ y => path i => hcomp(
+        A,
+        g(p(g(x), g(y), rev(i))),
+        rev(i),
+        path j => g(n(right(x, j), right(y, j))),
+        i,
+        path j => left(m(g(x), g(y)), j)
+    )
+
+pub opaque preservesOpProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](m: BinOp(A), n: BinOp(B), f: A -> B, s: IsSet(B)): IsProp(PreservesOp[A, B](m, n, f)) =
+    λ p => λ q => path i => λ x => λ y => s(f(m(x, y)), n(f(x), f(y)), p(x, y), q(x, y), i)

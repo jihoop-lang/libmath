@@ -1,0 +1,205 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, finalOp, simplexExt }
+import "../foundations/cubical.jhl" { concat }
+import "../resolution/action.jhl" { polynomialLevel }
+import "../resolution/algebra.jhl" {
+    AlgMap,
+    RAlgebra,
+    algBase,
+    algId,
+    algRing,
+    bracket,
+    evaluateFree,
+    extendFreeExt,
+    freeOn
+}
+import "../resolution/augmentation.jhl" { polynomialAugment }
+import "../resolution/brackets.jhl" { advanceBracket, advanceOp, dropBracket, dropOp, finalBracket }
+import "../resolution/diagonal.jhl" { freeAlgebraDiagram }
+import "../resolution/polynomialedges.jhl" { polynomialVertexMap }
+import "../simplicial/module.jhl" { moduleAct }
+import "../simplicial/triangles.jhl" { triangleFirst, triangleMiddle }
+import "../simplicial/vertices.jhl" { initialFaceOp }
+import "basis.jhl" { formBasis }
+import "complex.jhl" { CotangentLevels, cotangentDiagram, cotangentGenerator, standardAugmentation }
+import "forms.jhl" { deriveAt }
+import "relations.jhl" { EdgeAugmentation, edgeAlgebra, edgeSymbol, evaluateEdge, rebracketEdge }
+import "simplicial.jhl" { formActionD }
+
+private def one(): Nat = suc(zero)
+
+private def two(): Nat = suc(one)
+
+pub opaque standardEdgeAugmentation[R: Type](K: CommRing(R), A: RAlgebra(K)): EdgeAugmentation(K, A, polynomialAugment(K, A, suc(zero))) =
+    let P = freeOn(K, A) in
+    let u = polynomialAugment(K, A, zero) in
+    let v = polynomialVertexMap(K, A) in
+    λ x => path i => hcomp(
+        fst(A),
+        fst(fst(v(i)))(x),
+        rev(i),
+        path j => concat(
+            path k => fst(fst(u))(dropBracket(K, A, zero, x, rev(k))),
+            fst(fst(polynomialAugment(K, A, one)))(bracket(K, P, x)),
+            snd(standardAugmentation(K, A))(one)(zero)(dropOp(zero))(bracket(K, P, x)),
+            j
+        ),
+        i,
+        path j => fst(fst(evaluateFree(K, A)))(x)
+    )
+
+private opaque endEvaluation[R: Type](K: CommRing(R), A: RAlgebra(K)): let f = fst(freeAlgebraDiagram(K, A))(one)(zero) in
+let T = AlgMap(K, edgeAlgebra(K, A), freeOn(K, A)) in
+Sigma(a: Path(T, f(dropOp(zero)), evaluateEdge(K, A)), Path(T, f(finalOp(zero)), rebracketEdge(K, A))) =
+    let f = fst(freeAlgebraDiagram(K, A))(one)(zero) in
+    let P = freeOn(K, A) in
+    let ext = extendFreeExt(K, P, P) in
+    (
+        ext(f(dropOp(zero)), evaluateEdge(K, A), dropBracket(K, A, zero)),
+        ext(
+            f(finalOp(zero)),
+            rebracketEdge(K, A),
+            λ x => concat(
+                finalBracket(K, A, x),
+                bracket(K, A, fst(fst(evaluateFree(K, A)))(x)),
+                path i => bracket(K, A, fst(fst(polynomialVertexMap(K, A, i)))(x))
+            )
+        )
+    )
+
+private opaque imageOfSymbol[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    n: Nat,
+    m: Nat,
+    r: SimplexOp(n, m),
+    t: SimplexOp(n, m),
+    p: Path(SimplexOp(n, m), r, t),
+    x: fst(polynomialLevel(K, A, n)),
+    y: fst(polynomialLevel(K, A, m)),
+    e: Path(
+        fst(polynomialLevel(K, A, m)),
+        fst(fst(fst(freeAlgebraDiagram(K, A))(n)(m)(t)))(x),
+        y
+    )
+): let X = CotangentLevels(K, A) in
+let act = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A)) in
+Path(X(m), act(n, m, r, cotangentGenerator(K, A, n, x)), cotangentGenerator(K, A, m, y)) =
+    let S = freeAlgebraDiagram(K, A) in
+    let F = polynomialLevel(K, A) in
+    let d = cotangentGenerator(K, A) in
+    let g = formActionD(K, A, F, S, standardAugmentation(K, A), n, m, r, x) in
+    let q = concat(path i => fst(fst(fst(S)(n)(m)(p(i))))(x), y, e) in
+    concat(g, d(m, y), path i => d(m, q(i)))
+
+// On a general differential dw, the ordered faces in the resolution
+// compute to the differentials of the two polynomial evaluations.
+pub opaque formEdgeEnds[R: Type](K: CommRing(R), A: RAlgebra(K), w: fst(edgeAlgebra(K, A))): let X = CotangentLevels(K, A) in
+let d = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A), one, zero) in
+let x = cotangentGenerator(K, A, one, w) in
+let v = cotangentGenerator(K, A, zero) in
+Sigma(p: Path(X(zero), d(initialFaceOp, x), v(fst(fst(evaluateEdge(K, A)))(w))), Path(X(zero), d(finalOp(zero), x), v(fst(fst(rebracketEdge(K, A)))(w)))) =
+    let f = imageOfSymbol(K, A, one, zero) in
+    let e = endEvaluation(K, A) in
+    let p = simplexExt(one, zero, initialFaceOp, dropOp(zero), λ i => refl) in
+    (
+        f(
+            initialFaceOp,
+            dropOp(zero),
+            p,
+            w,
+            fst(fst(evaluateEdge(K, A)))(w),
+            path i => fst(fst(fst(e)(i)))(w)
+        ),
+        f(
+            finalOp(zero),
+            finalOp(zero),
+            refl,
+            w,
+            fst(fst(rebracketEdge(K, A)))(w),
+            path i => fst(fst(snd(e)(i)))(w)
+        )
+    )
+
+// Endpoints of d[x] for an arbitrary polynomial x.
+pub opaque formBracketEnds[R: Type](K: CommRing(R), A: RAlgebra(K), x: fst(freeOn(K, A))): let X = CotangentLevels(K, A) in
+let d = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A), one, zero) in
+let w = edgeSymbol(K, A, polynomialAugment(K, A, one), x) in
+let v = cotangentGenerator(K, A, zero) in
+Sigma(p: Path(X(zero), d(initialFaceOp, w), v(x)), Path(X(zero), d(finalOp(zero), w), v(bracket(K, A, fst(fst(evaluateFree(K, A)))(x))))) =
+    formEdgeEnds(K, A, bracket(K, freeOn(K, A), x))
+
+// The basis edge indexed by the scalar r has d₀ = 0, d₁ = d[p(r)].
+pub opaque constantEnds[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    r: R,
+    y: fst(A),
+    e: Path(fst(A), fst(algBase(K, A))(r), y)
+): let X = CotangentLevels(K, A) in
+let S = cotangentDiagram(K, A) in
+let d = moduleAct[fst(A), X](algRing(K, A), S, one, zero) in
+let u = polynomialAugment(K, A) in
+let x = edgeSymbol(K, A, u(one), fst(algBase(K, freeOn(K, A)))(r)) in
+Sigma(p: Path(X(zero), d(initialFaceOp, x), unit(fst(fst(fst(S)(zero))))), Path(X(zero), d(finalOp(zero), x), formBasis(K, A, fst(A), u(zero), y))) =
+    let P = freeOn(K, A) in
+    let u = polynomialAugment(K, A, zero) in
+    let x = fst(algBase(K, P))(r) in
+    let p = formBracketEnds(K, A, x) in
+    let g = concat(snd(evaluateFree(K, A))(r), y, e) in
+    let d = deriveAt(K, A, P, u) in
+    (
+        concat(fst(p), unit(fst(fst(fst(cotangentDiagram(K, A))(zero)))), snd(snd(d))(r)),
+        concat(
+            snd(p),
+            formBasis(K, A, fst(A), u, y),
+            path i => formBasis(K, A, fst(A), u, g(i))
+        )
+    )
+
+// Apply d to d₀[w] = w, d₁[w] = [aw], d₂[w] = [bw]. The
+// identifications use the actual ordered-cut action of the resolution.
+pub opaque standardTriangle[R: Type](K: CommRing(R), A: RAlgebra(K), w: fst(edgeAlgebra(K, A))): let X = CotangentLevels(K, A) in
+let d = moduleAct[fst(A), X](algRing(K, A), cotangentDiagram(K, A), two, one) in
+let u = polynomialAugment(K, A) in
+let t = formBasis(K, A, fst(edgeAlgebra(K, A)), u(two), w) in
+let g = edgeSymbol(K, A, u(one)) in
+Sigma(p: Path(X(one), d(triangleFirst, t), cotangentGenerator(K, A, one, w)), Sigma(q: Path(X(one), d(triangleMiddle, t), g(fst(fst(evaluateEdge(K, A)))(w))), Path(X(one), d(finalOp(one), t), g(fst(fst(rebracketEdge(K, A)))(w))))) =
+    let P = freeOn(K, A) in
+    let Q = edgeAlgebra(K, A) in
+    let z = bracket(K, Q, w) in
+    let f = imageOfSymbol(K, A, two, one) in
+    let p = simplexExt(two, one, triangleFirst, dropOp(one), λ i => refl) in
+    let a = dropOp(zero) in
+    let b = finalOp(zero) in
+    let t = advanceOp(one, zero) in
+    let q = simplexExt(two, one, triangleMiddle, t(a), λ i => refl) in
+    let r = simplexExt(two, one, finalOp(one), t(b), λ i => refl) in
+    let k = λ v: SimplexOp(one, zero) => advanceBracket(K, A, A, algId(K, A), one, zero, v, w) in
+    let e = endEvaluation(K, A) in
+    let x = bracket(K, P, fst(fst(evaluateEdge(K, A)))(w)) in
+    let y = bracket(K, P, fst(fst(rebracketEdge(K, A)))(w)) in
+    (
+        f(triangleFirst, dropOp(one), p, z, w, dropBracket(K, A, one, w)),
+        (
+            f(
+                triangleMiddle,
+                t(a),
+                q,
+                z,
+                x,
+                concat(k(a), x, path i => bracket(K, P, fst(fst(fst(e)(i)))(w)))
+            ),
+            f(
+                finalOp(one),
+                t(b),
+                r,
+                z,
+                y,
+                concat(k(b), y, path i => bracket(K, P, fst(fst(snd(e)(i)))(w)))
+            )
+        )
+    )

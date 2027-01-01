@@ -1,0 +1,205 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/image.jhl" { InImage }
+import "../algebra/intdomain.jhl" { mulIntInjective }
+import "../algebra/integerring.jhl" { mulInt }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/intset.jhl" { intSet }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { pathToEquiv }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/fiberpaths.jhl" { coordinateFiber }
+import "../foundations/product.jhl" { Prod, prodContrRight }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { equivFiberContr, fiberwiseSigma }
+import "../foundations/surjection.jhl" { FiberOf, fiberProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncMap, truncMap2 }
+import "circle.jhl" { Circle_, base }
+import "circledegree.jhl" { circleMapDegreeCompose }
+import "circlemaps.jhl" { circleMapDegree, circleMaps }
+import "circleover.jhl" { circleOverData }
+import "connected.jhl" { circleConnected, connectedPropAt }
+import "overmaps.jhl" { MapsOver, fiberMaps, mapOverAt }
+
+// To lift a map of degree m through one of degree n, retain the
+// quotient k and its equation. Even when m = n = 0, k matters.
+pub def LiftDegree(m: Int, n: Int): Type = FiberOf(Int, Int, mulInt(n), m)
+
+pub def liftDegreeProp(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty): IsProp(LiftDegree(m, n)) =
+    fiberProp[Int, Int](mulInt(n), intSet, mulIntInjective(n, h), m)
+
+pub def circleLifts(f: Circle_ -> Circle_, g: Circle_ -> Circle_): BiEquiv(
+    MapsOver[Circle_, Circle_, Circle_](f, g),
+    Prod(
+        FiberOf(Circle_, Circle_, g, f(base)),
+        LiftDegree(circleMapDegree(f), circleMapDegree(g))
+    )
+) =
+    circleOverData[Circle_ -> Circle_, Int](
+        f,
+        g,
+        λ k => k,
+        circleMapDegree,
+        snd(circleMaps),
+        mulInt(circleMapDegree(g)),
+        circleMapDegreeCompose(g)
+    )
+
+pub lemma circleLiftAt(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    k: MapsOver[Circle_, Circle_, Circle_](f, g)
+): Path(
+    FiberOf(Circle_, Circle_, g, f(base)),
+    fst(fst(circleLifts(f, g))(k)),
+    mapOverAt[Circle_, Circle_, Circle_](f, g, k, base)
+) =
+    refl
+
+pub lemma circleLiftDegree(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    k: MapsOver[Circle_, Circle_, Circle_](f, g)
+): Path(Int, fst(snd(fst(circleLifts(f, g))(k))), circleMapDegree(fst(k))) =
+    refl
+
+pub def circleFiberMaps(f: Circle_ -> Circle_, g: Circle_ -> Circle_): BiEquiv(
+    Pi(t: Circle_, FiberOf(Circle_, Circle_, f, t) -> FiberOf(Circle_, Circle_, g, t)),
+    Prod(
+        FiberOf(Circle_, Circle_, g, f(base)),
+        LiftDegree(circleMapDegree(f), circleMapDegree(g))
+    )
+) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let U = Pi(t: Circle_, FiberOf(Circle_, Circle_, f, t) -> FiberOf(Circle_, Circle_, g, t)) in
+    let V = Prod(
+            FiberOf(Circle_, Circle_, g, f(base)),
+            LiftDegree(circleMapDegree(f), circleMapDegree(g))
+        ) in
+    composeEquiv[U, K, V](reverseEquiv[K, U](fiberMaps[Circle_, Circle_, Circle_](f, g)), circleLifts(f, g))
+
+pub lemma circleFiberMapsAt(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    u: Pi(t: Circle_, FiberOf(Circle_, Circle_, f, t) -> FiberOf(Circle_, Circle_, g, t))
+): Path(
+    FiberOf(Circle_, Circle_, g, f(base)),
+    fst(fst(circleFiberMaps(f, g))(u)),
+    u(f(base), (base, refl))
+) =
+    refl
+
+// Replacing the degrees by known integers keeps the lift degree itself.
+pub def circleLiftsAtDegree(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    m: Int,
+    n: Int,
+    p: Path(Int, circleMapDegree(f), m),
+    q: Path(Int, circleMapDegree(g), n)
+): BiEquiv(
+    MapsOver[Circle_, Circle_, Circle_](f, g),
+    Prod(FiberOf(Circle_, Circle_, g, f(base)), LiftDegree(m, n))
+) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let F = FiberOf(Circle_, Circle_, g, f(base)) in
+    let P = LiftDegree(circleMapDegree(f), circleMapDegree(g)) in
+    let Q = LiftDegree(m, n) in
+    let e = fiberwiseSigma[Int](
+            λ k => Path(Int, mulInt(circleMapDegree(g), k), circleMapDegree(f)),
+            λ k => Path(Int, mulInt(n, k), m),
+            λ k => pathToEquiv(path i => Path(Int, mulInt(q(i), k), p(i)))
+        ) in
+    composeEquiv[K, Prod(F, P), Prod(F, Q)](circleLifts(f, g), fiberwiseSigma[F](λ x => P, λ x => Q, λ x => e))
+
+// Mere existence needs no chosen point over f(base).
+pub def circleLiftExists(f: Circle_ -> Circle_, g: Circle_ -> Circle_): BiEquiv(
+    Trunc(MapsOver[Circle_, Circle_, Circle_](f, g)),
+    InImage[Int, Int](mulInt(circleMapDegree(g)), circleMapDegree(f))
+) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let F = FiberOf(Circle_, Circle_, g) in
+    let Q = LiftDegree(circleMapDegree(f), circleMapDegree(g)) in
+    let e = circleLifts(f, g) in
+    let point = connectedPropAt[Circle_](
+            base,
+            circleConnected,
+            λ t => Trunc(F(t)),
+            λ t => truncIsProp(F(t)),
+            g(base),
+            inc(F(g(base)), (base, refl)),
+            f(base)
+        ) in
+    propEquiv[Trunc(K), Trunc(Q)](
+        truncIsProp(K),
+        truncIsProp(Q),
+        truncMap[K, Q](λ k => snd(fst(e)(k))),
+        truncMap2[F(f(base)), Q, K](λ x => λ r => fst(snd(snd(e)))((x, r)), point)
+    )
+
+pub def nonzeroCircleLifts(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    q: LiftDegree(circleMapDegree(f), circleMapDegree(g))
+): BiEquiv(MapsOver[Circle_, Circle_, Circle_](f, g), FiberOf(Circle_, Circle_, g, f(base))) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let F = FiberOf(Circle_, Circle_, g, f(base)) in
+    let Q = LiftDegree(circleMapDegree(f), circleMapDegree(g)) in
+    let c = liftDegreeProp(circleMapDegree(f), circleMapDegree(g), h) in
+    composeEquiv[K, Prod(F, Q), F](circleLifts(f, g), prodContrRight(F, Q, (q, c(q))))
+
+// Choosing both coordinates gives an actual lift with the requested
+// base value and degree, even for a degree-zero target.
+pub def liftCircleMap(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    x: FiberOf(Circle_, Circle_, g, f(base)),
+    q: LiftDegree(circleMapDegree(f), circleMapDegree(g))
+): MapsOver[Circle_, Circle_, Circle_](f, g) =
+    fst(snd(snd(circleLifts(f, g))))((x, q))
+
+pub lemma liftCircleMapAt(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    x: FiberOf(Circle_, Circle_, g, f(base)),
+    q: LiftDegree(circleMapDegree(f), circleMapDegree(g))
+): Path(
+    FiberOf(Circle_, Circle_, g, f(base)),
+    mapOverAt[Circle_, Circle_, Circle_](f, g, liftCircleMap(f, g, x, q), base),
+    x
+) =
+    let p = snd(snd(snd(circleLifts(f, g))))((x, q)) in
+    path i => fst(p(i))
+
+pub lemma liftCircleMapDegree(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    x: FiberOf(Circle_, Circle_, g, f(base)),
+    q: LiftDegree(circleMapDegree(f), circleMapDegree(g))
+): Path(Int, circleMapDegree(fst(liftCircleMap(f, g, x, q))), fst(q)) =
+    let p = snd(snd(snd(circleLifts(f, g))))((x, q)) in
+    path i => fst(snd(p(i)))
+
+// Fix the full image of base, including the path to f(base).
+pub def MarkedLift(f: Circle_ -> Circle_, g: Circle_ -> Circle_, x: FiberOf(Circle_, Circle_, g, f(base))): Type =
+    Sigma(k: MapsOver[Circle_, Circle_, Circle_](f, g), Path(
+        FiberOf(Circle_, Circle_, g, f(base)),
+        mapOverAt[Circle_, Circle_, Circle_](f, g, k, base),
+        x
+    ))
+
+pub def markedCircleLifts(f: Circle_ -> Circle_, g: Circle_ -> Circle_, x: FiberOf(Circle_, Circle_, g, f(base))): BiEquiv(MarkedLift(f, g, x), LiftDegree(circleMapDegree(f), circleMapDegree(g))) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let F = FiberOf(Circle_, Circle_, g, f(base)) in
+    let Q = LiftDegree(circleMapDegree(f), circleMapDegree(g)) in
+    coordinateFiber[K, F, Q](circleLifts(f, g), x)
+
+pub lemma circleLiftUnique(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    h: Path(Int, circleMapDegree(g), intZero) -> Empty,
+    q: LiftDegree(circleMapDegree(f), circleMapDegree(g)),
+    x: FiberOf(Circle_, Circle_, g, f(base))
+): IsContr(MarkedLift(f, g, x)) =
+    equivFiberContr[MapsOver[Circle_, Circle_, Circle_](f, g), FiberOf(Circle_, Circle_, g, f(base))](nonzeroCircleLifts(f, g, h, q), x)

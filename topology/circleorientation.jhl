@@ -1,0 +1,74 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/integerring.jhl" { integerRing }
+import "../algebra/intunits.jhl" { IntegerUnits, absInt, integerUnitCriterion, integerUnitEquiv, signedOne }
+import "../algebra/localring.jhl" { IsUnit }
+import "../data/integer.jhl" { Int }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/decidable.jhl" { Decidable }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma, reindexSigma }
+import "circle.jhl" { Circle_, base, circleRec_, loop }
+import "circledegree.jhl" { circleMapDegreeCompose, circleMapDegreeId }
+import "circlemaps.jhl" { circleMapClasses, circleMapDegree, circleMaps, windingAtBase }
+import "degree.jhl" { DegreeLaws, decideAtDegree, mapDegreeSign, degreeUnitEquiv }
+import "pi1.jhl" { windingReverse }
+
+pub def circleDegreeLaws(): DegreeLaws[Circle_](circleMapClasses) =
+    (circleMapDegreeId, circleMapDegreeCompose)
+
+pub def circleUnitEquiv(f: Circle_ -> Circle_): BiEquiv(BiInv(Circle_, Circle_, f), IsUnit(integerRing, circleMapDegree(f))) =
+    degreeUnitEquiv[Circle_](circleMapClasses, circleDegreeLaws, f)
+
+pub def circleEquivalenceCriterion(f: Circle_ -> Circle_): BiEquiv(BiInv(Circle_, Circle_, f), Path(Nat, absInt(circleMapDegree(f)), suc(zero))) =
+    composeEquiv(circleUnitEquiv(f), integerUnitCriterion(circleMapDegree(f)))
+
+pub def decideCircleEquivalence(f: Circle_ -> Circle_): Decidable(BiInv(Circle_, Circle_, f)) =
+    decideAtDegree[Circle_](circleMapClasses, circleDegreeLaws, f, circleMapDegree(f), refl)
+
+pub def decideCircleAtDegree(f: Circle_ -> Circle_, n: Int, p: Path(Int, circleMapDegree(f), n)): Decidable(BiInv(Circle_, Circle_, f)) =
+    decideAtDegree[Circle_](circleMapClasses, circleDegreeLaws, f, n, p)
+
+pub def reflectCircle(): Circle_ -> Circle_ = circleRec_(base, sym(loop))
+
+pub lemma reflectCircleTwice(x: Circle_): Path(Circle_, reflectCircle(reflectCircle(x)), x) =
+    match x {
+        base => refl,
+        loop(_) => refl
+    }
+
+pub def circleReflection(): BiEquiv(Circle_, Circle_) =
+    equiv_[Circle_, Circle_](reflectCircle, reflectCircle, reflectCircleTwice, reflectCircleTwice)
+
+pub lemma circleReflectionDegree(): Path(Int, circleMapDegree(reflectCircle), signedOne(true)) =
+    concat(windingAtBase(sym(loop)), signedOne(true), windingReverse(loop))
+
+pub def reversesCircle(e: BiEquiv(Circle_, Circle_)): Bool =
+    mapDegreeSign[Circle_](circleMapClasses, e)
+
+// Keep the image of base while restricting the integer to a unit.
+// This identifies all self-equivalences, including paths within each
+// of the two components.
+pub def circleAutomorphisms(): BiEquiv(BiEquiv(Circle_, Circle_), Prod(Circle_, Bool)) =
+    let T = Circle_ -> Circle_ in
+    let P = λ f: T => IsUnit(integerRing, circleMapDegree(f)) in
+    let Q = λ z: Prod(Circle_, Int) => IsUnit(integerRing, snd(z)) in
+    let U = Sigma(f: T, P(f)) in
+    let V = Sigma(z: Prod(Circle_, Int), Q(z)) in
+    let restrict = fiberwiseSigma[T](BiInv(Circle_, Circle_), P, circleUnitEquiv) in
+    let change = reindexSigma[T, Prod(Circle_, Int)](circleMaps, Q) in
+    let group = equiv_[V, Prod(Circle_, IntegerUnits)](
+            λ p => (fst(fst(p)), (snd(fst(p)), snd(p))),
+            λ p => ((fst(p), fst(snd(p))), snd(snd(p))),
+            λ p => refl,
+            λ p => refl
+        ) in
+    let sign = fiberwiseSigma[Circle_](λ x => IntegerUnits, λ x => Bool, λ x => integerUnitEquiv) in
+    composeEquiv[BiEquiv(Circle_, Circle_), V, Prod(Circle_, Bool)](
+        composeEquiv[BiEquiv(Circle_, Circle_), U, V](restrict, change),
+        composeEquiv[V, Prod(Circle_, IntegerUnits), Prod(Circle_, Bool)](group, sign)
+    )
+
+pub lemma circleAutomorphismsBeta(e: BiEquiv(Circle_, Circle_)): Path(Prod(Circle_, Bool), fst(circleAutomorphisms)(e), (fst(e)(base), reversesCircle(e))) =
+    refl

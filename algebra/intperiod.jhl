@@ -1,0 +1,89 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int, intZero }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat }
+import "../data/natorder.jhl" { NatBefore, natConnected, nothingBeforeZero }
+import "../data/natset.jhl" { natSet }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/surjection.jhl" { FiberOf, bySurjection }
+import "../foundations/truncation.jhl" { inc, truncRec }
+import "integerring.jhl" { mulInt, mulIntComm }
+import "intgroup.jhl" { integerGroup }
+import "intmod.jhl" { IntMod, intMod, intModOnto, intModSet }
+import "intreduction.jhl" { IntDivides, intDividesProp, reduceMod }
+import "intremainders.jhl" { smallMultiple }
+import "intsigns.jhl" { signFromMagnitude }
+import "intunits.jhl" { absInt, powerSignedOne, signedOne }
+
+// Period zero describes the universal cover. Its only multiple is zero.
+pub def zeroIntDivides(m: Int): BiEquiv(IntDivides(intZero, m), Path(Int, m, intZero)) =
+    let P = Path(Int, m, intZero) in
+    let F = FiberOf(Int, Int, mulInt(intZero), m) in
+    let s = intSet(m, intZero) in
+    propEquiv[IntDivides(intZero, m), P](
+        intDividesProp(intZero, m),
+        s,
+        truncRec[F, P](λ q => concat(sym(snd(q)), intZero, mulIntComm(intZero, fst(q))), s),
+        λ p => inc(F, (intZero, sym(p)))
+    )
+
+// A strict inequality together with n | m forces m to vanish.
+// If also m | n then n is zero, contradicting the strict inequality.
+private opaque noSmallerPeriod(
+    m: Int,
+    n: Int,
+    p: IntDivides(m, n),
+    q: IntDivides(n, m),
+    h: NatBefore(absInt(m), absInt(n))
+): Empty =
+    let z = smallMultiple(n, m, h, q) in
+    let w = fst(zeroIntDivides(n))(transport(path i => IntDivides(z(i), n), p)) in
+    nothingBeforeZero(absInt(m), transport(path i => NatBefore(absInt(m), absInt(w(i))), h))
+
+pub opaque mutualDivisibility(m: Int, n: Int, p: IntDivides(m, n), q: IntDivides(n, m)): Path(Nat, absInt(m), absInt(n)) =
+    natConnected(absInt(m), absInt(n), noSmallerPeriod(m, n, p, q), noSmallerPeriod(n, m, q, p))
+
+// At equal magnitudes the factor can always be chosen to be a sign,
+// even if both periods vanish.
+pub def magnitudeDivides(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))): IntDivides(m, n) =
+    let b = signFromMagnitude(m, n, p) in
+    let t = concat(powerSignedOne(integerGroup, m, fst(b)), n, snd(b)) in
+    inc(FiberOf(Int, Int, mulInt(m), n), (signedOne(fst(b)), t))
+
+pub def sameIntPeriod(m: Int, n: Int): BiEquiv(Prod(IntDivides(m, n), IntDivides(n, m)), Path(Nat, absInt(m), absInt(n))) =
+    let D = Prod(IntDivides(m, n), IntDivides(n, m)) in
+    let P = Path(Nat, absInt(m), absInt(n)) in
+    propEquiv[D, P](
+        λ x => λ y => path i => (
+            intDividesProp(m, n, fst(x), fst(y), i),
+            intDividesProp(n, m, snd(x), snd(y), i)
+        ),
+        natSet(absInt(m), absInt(n)),
+        λ t => mutualDivisibility(m, n, fst(t), snd(t)),
+        λ p => (magnitudeDivides(m, n, p), magnitudeDivides(n, m, sym(p)))
+    )
+
+private opaque reduceRound(m: Int, n: Int, p: IntDivides(n, m), q: IntDivides(m, n), x: IntMod(m)): Path(IntMod(m), reduceMod(n, m, q, reduceMod(m, n, p, x)), x) =
+    let f = λ r: IntMod(m) => reduceMod(n, m, q, reduceMod(m, n, p, r)) in
+    bySurjection(
+        intMod(m),
+        intModOnto(m),
+        λ r => Path(IntMod(m), f(r), r),
+        λ r => intModSet(m, f(r), r),
+        λ z => refl,
+        x
+    )
+
+// Switching signs preserves every representative in both directions.
+pub def reduceModEquiv(m: Int, n: Int, p: Path(Nat, absInt(m), absInt(n))): BiEquiv(IntMod(m), IntMod(n)) =
+    let h = magnitudeDivides(n, m, sym(p)) in
+    let k = magnitudeDivides(m, n, p) in
+    equiv_[IntMod(m), IntMod(n)](
+        reduceMod(m, n, h),
+        reduceMod(n, m, k),
+        reduceRound(m, n, h, k),
+        reduceRound(n, m, k, h)
+    )

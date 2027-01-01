@@ -1,0 +1,125 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot, laterSlot }
+import "../foundations/decidable.jhl" { boolApart }
+import "algebra.jhl" { AlgMap, RAlgebra, extendFree }
+import "tower.jhl" {
+    LevelOrder,
+    PreservesBaseLevel,
+    TowerIndex,
+    climb,
+    climbCompose,
+    climbId,
+    iterateFree,
+    nextLevel,
+    outerLevel,
+    tailLevels,
+    tailOrder,
+    tower
+}
+import "towermap.jhl" { PreservesClimb, TowerArrows, TowerMorphism, towerStart, towerStartBase }
+
+private opaque startLift[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    h: AlgMap(K, A, B),
+    m: Nat,
+    f: TowerIndex(zero) -> TowerIndex(m),
+    o: LevelOrder(zero, m, f),
+    e: PreservesBaseLevel(zero, m, f)
+): TowerMorphism(K, A, B, h, zero, m, f, o) =
+    let v = outerLevel(zero) in
+    let a = towerStart(K, A, B, h, m, f(v), e) in
+    let l: TowerArrows(K, A, B, zero, m, f) = λ i => match i {
+            firstSlot => a,
+            laterSlot(k) => match k {}
+        } in
+    let p: PreservesClimb(K, A, B, zero, m, f, o, l) = λ i => match i {
+            firstSlot => λ j => match j {
+                    firstSlot => λ q => λ x => path t => climbId(K, B, m, f(v), o(v, v, q), fst(fst(a))(x), rev(t)),
+                    laterSlot(k) => match k {}
+                },
+            laterSlot(k) => match k {}
+        } in
+    (l, (p, towerStartBase(K, A, B, h, m, f(v), e)))
+
+// Extend a map of the inner tower across a single free algebra.
+pub def extendLevels[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    n: Nat,
+    m: Nat,
+    f: TowerIndex(suc(n)) -> TowerIndex(m),
+    o: LevelOrder(suc(n), m, f),
+    l: TowerArrows(K, A, B, n, m, tailLevels(n, m, f))
+): TowerArrows(K, A, B, suc(n), m, f) =
+    let v = outerLevel(suc(n)) in
+    let w = nextLevel(n, outerLevel(n)) in
+    λ i => match i {
+        firstSlot => extendFree(
+                K,
+                iterateFree(K, A, n),
+                tower(K, B, m, f(v)),
+                λ x => climb(K, B, m, f(v), f(w), o(v, w, refl), fst(fst(l(outerLevel(n))))(x))
+            ),
+        laterSlot(j) => l(j)
+    }
+
+pub opaque extendClimb[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    n: Nat,
+    m: Nat,
+    f: TowerIndex(suc(n)) -> TowerIndex(m),
+    o: LevelOrder(suc(n), m, f),
+    l: TowerArrows(K, A, B, n, m, tailLevels(n, m, f)),
+    p: PreservesClimb(K, A, B, n, m, tailLevels(n, m, f), tailOrder(n, m, f, o), l)
+): PreservesClimb(K, A, B, suc(n), m, f, o, extendLevels(K, A, B, n, m, f, o, l)) =
+    let v = outerLevel(suc(n)) in
+    let w = nextLevel(n, outerLevel(n)) in
+    let r = extendLevels(K, A, B, n, m, f, o, l) in
+    let b = climb(K, B, m, f(v), f(w), o(v, w, refl)) in
+    λ i => match i {
+        firstSlot => λ j => match j {
+                firstSlot => λ q => λ x => path t => climbId(K, B, m, f(v), o(v, v, q), fst(fst(r(v)))(x), rev(t)),
+                laterSlot(k) => λ q => λ x => let u = nextLevel(n, k) in
+                    let t = climbCompose(
+                            K,
+                            B,
+                            m,
+                            f(v),
+                            f(w),
+                            f(u),
+                            o(v, w, refl),
+                            o(w, u, refl),
+                            o(v, u, q),
+                            fst(fst(l(k)))(x)
+                        ) in
+                    path jhl_2962_j => hcomp(
+                        fst(tower(K, B, m, f(v))),
+                        t(jhl_2962_j),
+                        rev(jhl_2962_j),
+                        path a => b(p(outerLevel(n), k, refl, x, rev(a))),
+                        jhl_2962_j,
+                        path a => t(i1)
+                    )
+            },
+        laterSlot(j) => λ k => match k {
+                firstSlot => λ q => λ x => match boolApart(false, q) {},
+                laterSlot(a) => p(j, a)
+            }
+    }
+
+pub opaque liftTower[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B), n: Nat, m: Nat): Pi(f: TowerIndex(n) -> TowerIndex(m), Pi(o: LevelOrder(n, m, f), PreservesBaseLevel(n, m, f) -> TowerMorphism(K, A, B, h, n, m, f, o))) =
+    match n {
+        zero => startLift(K, A, B, h, m),
+        suc(a) with (ih) => λ f => λ o => λ e => let l = ih(tailLevels(a, m, f), tailOrder(a, m, f, o), e) in
+            (
+                extendLevels(K, A, B, a, m, f, o, fst(l)),
+                (extendClimb(K, A, B, a, m, f, o, fst(l), fst(snd(l))), snd(snd(l)))
+            )
+    }

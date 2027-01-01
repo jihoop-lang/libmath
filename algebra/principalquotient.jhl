@@ -1,0 +1,66 @@
+// Converted to Jihoop Lambda by jhl port.
+import "ideal.jhl" { ringKernel, ringKernelIdeal }
+import "multiples.jhl" { Multiples, principalGenerator, principalIdeal, principalLeast }
+import "quotring.jhl" { QuotRing, liftResidue, quotientRing, reduceResidue, residueHom, residueKernel }
+import "ring.jhl" { CommRing, ringZero }
+import "ringhom.jhl" { RingHom, composeRingHom }
+
+// Quotient by one equation, including a possible zero divisor.
+pub def PrincipalQuotient[A: Type](C: CommRing(A), a: A): Type =
+    QuotRing(C, Multiples(C, a))
+
+pub def principalQuotientRing[A: Type](C: CommRing(A), a: A): CommRing(PrincipalQuotient(C, a)) =
+    quotientRing(C, Multiples(C, a), principalIdeal(C, a))
+
+pub def principalResidue[A: Type](C: CommRing(A), a: A): RingHom(A, PrincipalQuotient(C, a), C, principalQuotientRing(C, a)) =
+    residueHom(C, Multiples(C, a), principalIdeal(C, a))
+
+pub def principalComposite[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A): RingHom(R, PrincipalQuotient(C, a), K, principalQuotientRing(C, a)) =
+    composeRingHom[R, A, PrincipalQuotient(C, a)](K, C, principalQuotientRing(C, a), h, principalResidue(C, a))
+
+pub opaque principalResidueZero[A: Type](C: CommRing(A), a: A): Path(
+    PrincipalQuotient(C, a),
+    fst(principalResidue(C, a))(a),
+    ringZero(fst(principalQuotientRing(C, a)))
+) =
+    fst(snd(snd(residueKernel(C, Multiples(C, a), principalIdeal(C, a), a))))(principalGenerator(C, a))
+
+pub def liftPrincipal[A: Type, B: Type](
+    C: CommRing(A),
+    a: A,
+    D: CommRing(B),
+    k: RingHom(A, B, C, D),
+    z: Path(B, fst(k)(a), ringZero(fst(D)))
+): RingHom(PrincipalQuotient(C, a), B, principalQuotientRing(C, a), D) =
+    liftResidue[A, B](
+        C,
+        D,
+        Multiples(C, a),
+        principalIdeal(C, a),
+        k,
+        principalLeast(C, a, ringKernel[A, B](C, D, k), ringKernelIdeal[A, B](C, D, k), z)
+    )
+
+// A multiple of b vanishes modulo b, so reduction from A/(a) to
+// A/(b) needs only a proof that b divides a, with no chosen quotient.
+pub def principalReduction[A: Type](C: CommRing(A), a: A, b: A, h: Multiples(C, b, a)): RingHom(
+    PrincipalQuotient(C, a),
+    PrincipalQuotient(C, b),
+    principalQuotientRing(C, a),
+    principalQuotientRing(C, b)
+) =
+    reduceResidue(
+        C,
+        Multiples(C, a),
+        principalIdeal(C, a),
+        Multiples(C, b),
+        principalIdeal(C, b),
+        principalLeast(C, a, Multiples(C, b), principalIdeal(C, b), h)
+    )
+
+pub lemma principalReductionBeta[A: Type](C: CommRing(A), a: A, b: A, h: Multiples(C, b, a), x: A): Path(
+    PrincipalQuotient(C, b),
+    fst(principalReduction(C, a, b, h))(fst(principalResidue(C, a))(x)),
+    fst(principalResidue(C, b))(x)
+) =
+    refl

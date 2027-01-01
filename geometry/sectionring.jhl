@@ -1,0 +1,180 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/commlaws.jhl" { CommRingLaws, ringFromLaws }
+import "../algebra/group.jhl" { invMul, mulAssoc, unitMul }
+import "../algebra/operation.jhl" { BinOp }
+import "../algebra/ring.jhl" { CommRing, additive, distribLeft, oneTimes, timesAssoc }
+import "../algebra/ringhom.jhl" { RingHom, RingLaws, idRingHom, mapAdd, mapMul, mapOne }
+import "ringsheaf.jhl" {
+    RingSections,
+    RingSheaf,
+    ringsAt,
+    sectionAdd,
+    sectionMul,
+    sectionNeg,
+    sectionOne,
+    sectionZero
+}
+import "sheaf.jhl" { Regular, fiber, restrictSection, sectionExt, sectionsSet }
+import "space.jhl" { Open, Points, Space, SubOpen }
+
+pub def CommRingLaws1(A: Type(1), z: A, e: A, n: A -> A, a: BinOp(A), m: BinOp(A)): Type(1) =
+    CommRingLaws(A, z, e, n, a, m)
+
+pub opaque sectionRingLaws(T: Space, O: RingSheaf(T), U: Open(T)): CommRingLaws(
+    RingSections(T, O, U),
+    sectionZero(T, O, U),
+    sectionOne(T, O, U),
+    sectionNeg(T, O, U),
+    sectionAdd(T, O, U),
+    sectionMul(T, O, U)
+) =
+    let R = λ p: Points(T) => fst(ringsAt(T, O, p)) in
+    let ext = sectionExt(T, fst(O), U) in
+    let z = sectionZero(T, O, U) in
+    let e = sectionOne(T, O, U) in
+    let a = sectionAdd(T, O, U) in
+    let n = sectionNeg(T, O, U) in
+    let m = sectionMul(T, O, U) in
+    (
+        sectionsSet(T, fst(O), U),
+        (
+            λ x => λ y => λ w => ext(
+                a(a(x, y), w),
+                a(x, a(y, w)),
+                λ p => λ t => mulAssoc(additive(R(p)), fst(x)(p)(t), fst(y)(p)(t), fst(w)(p)(t))
+            ),
+            (
+                λ x => λ y => ext(
+                    a(x, y),
+                    a(y, x),
+                    λ p => λ t => snd(fst(R(p)))(fst(x)(p)(t))(fst(y)(p)(t))
+                ),
+                (
+                    λ x => ext(a(z, x), x, λ p => λ t => unitMul(additive(R(p)), fst(x)(p)(t))),
+                    (
+                        λ x => ext(
+                            a(n(x), x),
+                            z,
+                            λ p => λ t => invMul(additive(R(p)), fst(x)(p)(t))
+                        ),
+                        (
+                            λ x => λ y => λ w => ext(
+                                m(m(x, y), w),
+                                m(x, m(y, w)),
+                                λ p => λ t => timesAssoc(R(p), fst(x)(p)(t), fst(y)(p)(t), fst(w)(p)(t))
+                            ),
+                            (
+                                λ x => λ y => ext(
+                                    m(x, y),
+                                    m(y, x),
+                                    λ p => λ t => snd(ringsAt(T, O, p))(fst(x)(p)(t))(fst(y)(p)(t))
+                                ),
+                                (
+                                    λ x => ext(
+                                        m(e, x),
+                                        x,
+                                        λ p => λ t => oneTimes(R(p), fst(x)(p)(t))
+                                    ),
+                                    λ x => λ y => λ w => ext(
+                                        m(x, a(y, w)),
+                                        a(m(x, y), m(x, w)),
+                                        λ p => λ t => distribLeft(R(p), fst(x)(p)(t), fst(y)(p)(t), fst(w)(p)(t))
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+// The structure is transparent. Its projections compute to the original
+// pointwise operations even when the laws remain opaque.
+pub def sectionRing(T: Space, O: RingSheaf(T), U: Open(T)): CommRing(RingSections(T, O, U)) =
+    ringFromLaws[RingSections(T, O, U)](
+        sectionZero(T, O, U),
+        sectionOne(T, O, U),
+        sectionNeg(T, O, U),
+        sectionAdd(T, O, U),
+        sectionMul(T, O, U),
+        sectionRingLaws(T, O, U)
+    )
+
+pub def SectionRingMap(
+    T: Space,
+    O: RingSheaf(T),
+    U: Open(T),
+    W: Space,
+    P: RingSheaf(W),
+    V: Open(W),
+    f: RingSections(T, O, U) -> RingSections(W, P, V)
+): Type(1) =
+    RingLaws[RingSections(T, O, U), RingSections(W, P, V)](sectionRing(T, O, U), sectionRing(W, P, V), f)
+
+// A regular map defined pointwise by stalk homomorphisms is a ring
+// map on sections. The inclusion on domains need not be an equality
+// of opens. This covers restriction, pullback and simplex operators.
+pub opaque sectionMapLaws(
+    T: Space,
+    O: RingSheaf(T),
+    U: Open(T),
+    W: Space,
+    P: RingSheaf(W),
+    V: Open(W),
+    f: Points(W) -> Points(T),
+    d: Pi(y: Points(W), fst(V)(y) -> fst(U)(f(y))),
+    h: Pi(y: Points(W), RingHom(fiber(T, fst(O), f(y)), fiber(W, fst(P), y), ringsAt(T, O, f(y)), ringsAt(W, P, y))),
+    reg: Pi(a: RingSections(T, O, U), Regular(W, fst(P), V, λ y => λ v => fst(h(y))(fst(a)(f(y))(d(y, v)))))
+): SectionRingMap(T, O, U, W, P, V, λ a => (λ y => λ v => fst(h(y))(fst(a)(f(y))(d(y, v))), reg(a))) =
+    let k: RingSections(T, O, U) -> RingSections(W, P, V) = λ a => (λ y => λ v => fst(h(y))(fst(a)(f(y))(d(y, v))), reg(a)) in
+    let ext = sectionExt(W, fst(P), V) in
+    let A = λ y: Points(W) => fiber(T, fst(O), f(y)) in
+    let B = fiber(W, fst(P)) in
+    let R = λ y: Points(W) => ringsAt(T, O, f(y)) in
+    let S = ringsAt(W, P) in
+    (
+        λ a => λ b => ext(
+            k(sectionAdd(T, O, U, a, b)),
+            sectionAdd(W, P, V, k(a), k(b)),
+            λ y => λ v => mapAdd[A(y), B(y)](R(y), S(y), h(y), fst(a)(f(y))(d(y, v)), fst(b)(f(y))(d(y, v)))
+        ),
+        (
+            λ a => λ b => ext(
+                k(sectionMul(T, O, U, a, b)),
+                sectionMul(W, P, V, k(a), k(b)),
+                λ y => λ v => mapMul[A(y), B(y)](R(y), S(y), h(y), fst(a)(f(y))(d(y, v)), fst(b)(f(y))(d(y, v)))
+            ),
+            ext(
+                k(sectionOne(T, O, U)),
+                sectionOne(W, P, V),
+                λ y => λ v => mapOne[A(y), B(y)](R(y), S(y), h(y))
+            )
+        )
+    )
+
+pub opaque restrictRingMap(T: Space, O: RingSheaf(T), U: Open(T), V: Open(T), v: SubOpen(T, V, U)): SectionRingMap(T, O, U, T, O, V, restrictSection(T, fst(O), U, V, v)) =
+    sectionMapLaws(
+        T,
+        O,
+        U,
+        T,
+        O,
+        V,
+        λ x => x,
+        v,
+        λ x => idRingHom(ringsAt(T, O, x)),
+        λ a => snd(restrictSection(T, fst(O), U, V, v, a))
+    )
+
+pub def restrictRingHom(T: Space, O: RingSheaf(T), U: Open(T), V: Open(T), v: SubOpen(T, V, U)): RingHom(
+    RingSections(T, O, U),
+    RingSections(T, O, V),
+    sectionRing(T, O, U),
+    sectionRing(T, O, V)
+) =
+    (restrictSection(T, fst(O), U, V, v), restrictRingMap(T, O, U, V, v))
+
+// Evaluation goes from a large ring of sections to a small stalk.
+pub def sectionEvaluation(T: Space, O: RingSheaf(T), U: Open(T), x: Points(T), u: fst(U)(x)): RingHom(RingSections(T, O, U), fiber(T, fst(O), x), sectionRing(T, O, U), ringsAt(T, O, x)) =
+    (λ a => fst(a)(x)(u), (λ a => λ b => refl, (λ a => λ b => refl, refl)))

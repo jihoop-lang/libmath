@@ -1,0 +1,45 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { cong, idEquiv }
+import "equivalence.jhl" { BiInv, biInjective, inverseLeft, reflectBiInv }
+import "proposition.jhl" { IsProp }
+import "sets.jhl" { IsSet, injectiveSet, isSetProp }
+import "twoofthree.jhl" { middleBiInv }
+
+// A homotopy to the identity gives a path of path spaces. Move
+// the inverse laws for the identity along this whole family.
+private opaque pathBiInvId.{u = 0}[X: Type(u)](f: X -> X, h: Pi(x: X, Path(X, f(x), x)), x: X, y: X): BiInv(Path(X, x, y), Path(X, f(x), f(y)), cong(f, x, y)) =
+    let P = Path(X, x, y) in
+    transport(
+        path i => BiInv(P, Path(X, h(x, rev(i)), h(y, rev(i))), λ p => path j => h(p(j), rev(i))),
+        snd(idEquiv(P))
+    )
+
+// The path maps for f, g and f again have invertible adjacent
+// composites. This avoids assuming that the inverse laws of e
+// satisfy a triangle by computation.
+pub opaque pathBiInv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, y: X): BiInv(Path(X, x, y), Path(Y, fst(e)(x), fst(e)(y)), cong(fst(e), x, y)) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    let a = cong(f, x, y) in
+    let b = cong(g, f(x), f(y)) in
+    let c = cong(f, g(f(x)), g(f(y))) in
+    let P = Path(X, x, y) in
+    let Q = Path(Y, f(x), f(y)) in
+    let R = Path(X, g(f(x)), g(f(y))) in
+    let S = Path(Y, f(g(f(x))), f(g(f(y)))) in
+    let p = pathBiInvId[X](λ z => g(f(z)), inverseLeft(f, snd(e)), x, y) in
+    let q = pathBiInvId[Y](λ z => f(g(z)), snd(snd(snd(e))), f(x), f(y)) in
+    reflectBiInv[P, Q, R](a, (b, middleBiInv[P, Q, R, S](a, b, c, p, q)), p)
+
+pub def pathEquiv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, y: X): BiEquiv(Path(X, x, y), Path(Y, fst(e)(x), fst(e)(y))) =
+    (cong(fst(e), x, y), pathBiInv(e, x, y))
+
+pub def IsGroupoid.{u = 0}(X: Type(u)): Type(u) =
+    Pi(x: X, Pi(y: X, IsSet(Path(X, x, y))))
+
+pub opaque isGroupoidProp.{u = 0}(X: Type(u)): IsProp(IsGroupoid(X)) =
+    λ s => λ t => path i => λ x => λ y => isSetProp(Path(X, x, y), s(x, y), t(x, y), i)
+
+pub opaque groupoidAlong.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), s: IsGroupoid(Y)): IsGroupoid(X) =
+    let f = fst(e) in
+    λ x => λ y => injectiveSet[Path(X, x, y), Path(Y, f(x), f(y))](cong(f, x, y), s(f(x), f(y)), biInjective(cong(f, x, y), pathBiInv(e, x, y)))

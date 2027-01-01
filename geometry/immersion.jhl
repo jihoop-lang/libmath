@@ -1,0 +1,118 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../foundations/unit.jhl" { star }
+import "morphism.jhl" { LRMorphism, composeLR, idLR, stalkMap }
+import "ringsheaf.jhl" { LocallyRingedSpace, stalkAt }
+import "space.jhl" { Open, Points, Space, whole }
+
+// An open map supplies an open image for every open, together with
+// both inclusions. An open injection paired with continuity (provided
+// by LRMorphism) gives a homeomorphism onto its open image.
+pub def OpenImage(T: Space, W: Space, f: Points(T) -> Points(W), U: Open(T)): Type(1) =
+    Sigma(V: Open(W), Sigma(into: Pi(x: Points(T), fst(U)(x) -> fst(V)(f(x))), Pi(y: Points(W), fst(V)(y) -> Sigma(x: Points(T), Sigma(u: fst(U)(x), Path(Points(W), f(x), y))))))
+
+pub def OpenInjection(T: Space, W: Space, f: Points(T) -> Points(W)): Type(1) =
+    Sigma(inj: Pi(x: Points(T), Pi(y: Points(T), Path(Points(W), f(x), f(y)) -> Path(Points(T), x, y))), Pi(U: Open(T), OpenImage(T, W, f, U)))
+
+// A sheaf map is an isomorphism on the image precisely when it is
+// so on stalks. The map is already required to be a local ring map.
+pub def IsOpenImmersion(X: LocallyRingedSpace, Y: LocallyRingedSpace, m: LRMorphism(X, Y)): Type(1) =
+    Sigma(open: OpenInjection(fst(X), fst(Y), fst(m)), Pi(x: Points(fst(X)), BiInv(stalkAt(Y, fst(m)(x)), stalkAt(X, x), fst(stalkMap(X, Y, m, x)))))
+
+pub def OpenImmersion(X: LocallyRingedSpace, Y: LocallyRingedSpace): Type(1) =
+    Sigma(m: LRMorphism(X, Y), IsOpenImmersion(X, Y, m))
+
+pub def imageOpen(X: LocallyRingedSpace, Y: LocallyRingedSpace, j: OpenImmersion(X, Y)): Open(fst(Y)) =
+    fst(snd(fst(snd(j)))(whole(fst(X))))
+
+pub def intoImage(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    x: Points(fst(X))
+): fst(imageOpen(X, Y, j))(fst(fst(j))(x)) =
+    fst(snd(snd(fst(snd(j)))(whole(fst(X)))))(x)(star)
+
+pub def fromImage(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    y: Points(fst(Y)),
+    u: fst(imageOpen(X, Y, j))(y)
+): Sigma(x: Points(fst(X)), Path(Points(fst(Y)), fst(fst(j))(x), y)) =
+    let w = snd(snd(snd(fst(snd(j)))(whole(fst(X)))))(y)(u) in
+    (fst(w), snd(snd(w)))
+
+pub def CoversSpace(X: LocallyRingedSpace, Y: LocallyRingedSpace, j: OpenImmersion(X, Y)): Type(1) =
+    Pi(y: Points(fst(Y)), fst(imageOpen(X, Y, j))(y))
+
+pub def idImmersion(X: LocallyRingedSpace): OpenImmersion(X, X) =
+    (
+        idLR(X),
+        (
+            (
+                λ x => λ y => λ p => p,
+                λ U => (U, (λ x => λ u => u, λ y => λ v => (y, (v, refl))))
+            ),
+            λ x => ((λ a => a, λ a => refl), (λ a => a, λ a => refl))
+        )
+    )
+
+pub def composeOpenInjection(
+    T: Space,
+    W: Space,
+    V: Space,
+    f: Points(T) -> Points(W),
+    g: Points(W) -> Points(V),
+    h: OpenInjection(T, W, f),
+    k: OpenInjection(W, V, g)
+): OpenInjection(T, V, λ x => g(f(x))) =
+    (
+        λ x => λ y => λ e => fst(h)(x)(y)(fst(k)(f(x))(f(y))(e)),
+        λ U => let l = snd(h)(U) in
+        let r = snd(k)(fst(l)) in
+        (
+            fst(r),
+            (
+                λ x => λ u => fst(snd(r))(f(x))(fst(snd(l))(x)(u)),
+                λ z => λ t => let y = snd(snd(r))(z)(t) in
+                let x = snd(snd(l))(fst(y))(fst(snd(y))) in
+                (
+                    fst(x),
+                    (
+                        fst(snd(x)),
+                        path i => hcomp(
+                            Points(V),
+                            g(snd(snd(x))(i)),
+                            rev(i),
+                            path j => g(f(fst(x))),
+                            i,
+                            path j => snd(snd(y))(j)
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+pub def composeImmersion(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    Z: LocallyRingedSpace,
+    j: OpenImmersion(X, Y),
+    k: OpenImmersion(Y, Z)
+): OpenImmersion(X, Z) =
+    let f = fst(fst(j)) in
+    let g = fst(fst(k)) in
+    (
+        composeLR(X, Y, Z, fst(j), fst(k)),
+        (
+            composeOpenInjection(fst(X), fst(Y), fst(Z), f, g, fst(snd(j)), fst(snd(k))),
+            λ x => composeBiInv[stalkAt(Z, g(f(x))), stalkAt(Y, f(x)), stalkAt(X, x)](
+                fst(stalkMap(Y, Z, fst(k), f(x))),
+                fst(stalkMap(X, Y, fst(j), x)),
+                snd(snd(k))(f(x)),
+                snd(snd(j))(x)
+            )
+        )
+    )

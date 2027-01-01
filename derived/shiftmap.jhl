@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/based.jhl" { basedExt }
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/module.jhl" { LinearMap, Module, scalar }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/trivialextension.jhl" { splitMap }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "discrete.jhl" { lowVertex }
+import "pimap.jhl" { mapPi }
+import "shift.jhl" {
+    ShiftRing,
+    ShiftValues,
+    Vertices,
+    shiftAction,
+    shiftExt,
+    shiftModule,
+    squareZeroShift,
+    vertexPull
+}
+import "shiftone.jhl" { readShift, shiftClass }
+import "simplicial.jhl" { SimplicialHom, makeSimplicialHom }
+
+// A module map acts on the values at each vertex. It commutes with
+// the change of basepoint because it preserves differences.
+pub def basedLinear[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W),
+    n: Nat
+): LinearMap[A, ShiftValues(fst(V), n), ShiftValues(fst(W), n)](C, shiftModule[A, M](C, V, n), shiftModule[A, N](C, W, n)) =
+    let B = ShiftValues(fst(V), n) in
+    let D = ShiftValues(fst(W), n) in
+    let k = fst(fst(f)) in
+    let h: B -> D = λ x => (
+            λ v => k(fst(x)(v)),
+            concat(
+                path i => k(snd(x)(i)),
+                unit(fst(fst(W))),
+                homUnit[M, N](fst(fst(V)), fst(fst(W)), fst(f))
+            )
+        ) in
+    let L = shiftModule[A, M](C, V, n) in
+    let R = shiftModule[A, N](C, W, n) in
+    let ext = basedExt(fst(W), Vertices(n), lowVertex(n)) in
+    (
+        (
+            h,
+            λ x => λ y => ext(
+                h(mul[B](fst(fst(L)), x, y)),
+                mul[D](fst(fst(R)), h(x), h(y)),
+                λ v => snd(fst(f))(fst(x)(v))(fst(y)(v))
+            )
+        ),
+        λ a => λ x => ext(
+            h(scalar[A, B](C, L, a, x)),
+            scalar[A, D](C, R, a, h(x)),
+            λ v => snd(f)(a)(fst(x)(v))
+        )
+    )
+
+pub def shiftMap[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C), f: LinearMap[A, M, N](C, V, W)): SimplicialHom[ShiftRing(A, M, fst(V)), ShiftRing(A, N, fst(W))](squareZeroShift[A, M](C, V), squareZeroShift[A, N](C, W)) =
+    let X = ShiftRing(A, M, fst(V)) in
+    let Y = ShiftRing(A, N, fst(W)) in
+    let a = shiftAction[A, M](C, V) in
+    let b = shiftAction[A, N](C, W) in
+    let k = λ n: Nat => splitMap[A, ShiftValues(fst(V), n), ShiftValues(fst(W), n)](
+            C,
+            shiftModule[A, M](C, V, n),
+            shiftModule[A, N](C, W, n),
+            basedLinear[A, M, N](C, V, W, f, n)
+        ) in
+    makeSimplicialHom[X, Y](
+        squareZeroShift[A, M](C, V),
+        squareZeroShift[A, N](C, W),
+        k,
+        λ n => λ m => λ r => λ x => let w = λ v: Vertices(m) => fst(snd(x))(vertexPull(n, m, r, v)) in
+        shiftExt[A, N](
+            fst(W),
+            m,
+            fst(k(m))(fst(a(n, m, r))(x)),
+            fst(b(n, m, r))(fst(k(n))(x)),
+            refl,
+            λ v => mapDifference[M, N](fst(fst(V)), fst(fst(W)), fst(f), w(lowVertex(m)), w(v))
+        )
+    )
+
+// Pass a class through the induced map on the actual Moore quotient.
+pub def shiftCoordinate[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W),
+    x: M
+): N =
+    let h = shiftMap[A, M, N](C, V, W, f) in
+    let g = mapPi[ShiftRing(A, M, fst(V)), ShiftRing(A, N, fst(W))](squareZeroShift[A, M](C, V), squareZeroShift[A, N](C, W), h, suc(zero)) in
+    readShift[A, N](C, W, fst(g)(shiftClass[A, M](C, V, x)))
+
+pub lemma shiftCoordinateBeta[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, M, N](C, V, W),
+    x: M
+): Path(N, shiftCoordinate[A, M, N](C, V, W, f, x), fst(fst(f))(x)) =
+    refl

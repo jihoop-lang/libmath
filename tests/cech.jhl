@@ -1,0 +1,83 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { coset }
+import "../algebra/f2.jhl" { f2Add, trueNonzero, xor2 }
+import "../algebra/group.jhl" { AbelianGroup, unit }
+import "../algebra/grouphom.jhl" { GroupHom, idHom }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/product.jhl" { prodAbelian, secondHom }
+import "../cech/classes.jhl" { cechOneClass, cechOneExtendsRight, cechOneIso, cechOneKernel }
+import "../cech/complex.jhl" { CechTerms, cechComplex, cechHigher, cechZeroIso }
+import "../cech/pair.jhl" { MatchingPair, cechDifference }
+import "../cohomology/complex.jhl" { Cochain, Cohomology, cochainD, cohomologyGroup }
+import "../cohomology/split.jhl" { splitCohomology }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { FiberOf, sectionOnto }
+import "../foundations/truncation.jhl" { inc }
+
+// If the second restriction is the identity, every overlap section
+// extends and H¹ vanishes, regardless of the first restriction.
+private lemma extend[A: Type, W: Type](G: AbelianGroup(A), L: AbelianGroup(W), f: GroupHom(A, W, fst(G), fst(L))): IsContr(Cohomology[CechTerms(A, W, W)](cechComplex[A, W, W](G, L, L, f, idHom(fst(L))), suc(zero))) =
+    cechOneExtendsRight[A, W, W](G, L, L, f, idHom(fst(L)), sectionOnto[W, W](λ x => x, λ x => x, λ x => refl))
+
+// In this additive diagram both restriction maps land in the first
+// summand. The second coordinate survives as a nonzero class in H¹.
+private def W(): Type = Prod(Bool, Bool)
+
+private def L(): AbelianGroup(W) = prodAbelian[Bool, Bool](f2Add, f2Add)
+
+private def f(): GroupHom(Bool, W, fst(f2Add), fst(L)) =
+    (λ x => (x, false), λ x => λ y => refl)
+
+private def X(): Nat -> Type = CechTerms(Bool, Bool, W)
+
+private def C(): Cochain(X) = cechComplex[Bool, Bool, W](f2Add, f2Add, L, f, f)
+
+private def d(): W -> W = fst(cechDifference[Bool, Bool, W](f2Add, f2Add, L, f, f))
+
+private def one(): Nat = suc(zero)
+
+private def Q(): Type = Cohomology[X](C, one)
+
+private def c(): W -> Q = fst(cechOneClass[Bool, Bool, W](f2Add, f2Add, L, f, f))
+
+private lemma differential(a: Bool, b: Bool): Path(W, cochainD[X](C, zero, (a, b)), (xor2(a, b), false)) =
+    refl
+
+private lemma matchZero(x: Bool): let z: MatchingPair[Bool, Bool, W](fst(f), fst(f)) = ((x, x), refl) in
+let e = cechZeroIso[Bool, Bool, W](f2Add, f2Add, L, f, f) in
+Path(W, fst(fst(fst(e))(fst(fst(snd(e)))(z))), (x, x)) =
+    refl
+
+private lemma readCoset(z: W): Path(
+    Q,
+    fst(fst(cechOneIso[Bool, Bool, W](f2Add, f2Add, L, f, f)))(coset[W](fst(L), InImage[W, W](d), z)),
+    c(z)
+) =
+    refl
+
+private lemma startsZero(x: Bool): Path(Q, c((x, false)), unit[Q](cohomologyGroup[X](C, one))) =
+    let e = cechOneKernel[Bool, Bool, W](f2Add, f2Add, L, f, f, (x, false)) in
+    fst(fst(snd(e)))(inc(FiberOf(W, W, d, (x, false)), ((false, x), refl)))
+
+private def read(): GroupIso(Q, Bool, cohomologyGroup[X](C, one), fst(f2Add)) =
+    splitCohomology[X, Bool](
+        C,
+        one,
+        fst(f2Add),
+        secondHom[Bool, Bool](fst(f2Add), fst(f2Add)),
+        λ x => refl,
+        λ z => λ p => ((false, fst(fst(z))), path i => (fst(fst(z)), p(rev(i)))),
+        λ a => (((false, a), refl), refl)
+    )
+
+private lemma readClass(z: W): Path(Bool, fst(fst(read))(c(z)), snd(z)) = refl
+
+private lemma nonzero(): Path(Q, c((false, true)), c((false, false))) -> Empty =
+    λ p => trueNonzero(path i => fst(fst(read))(p(i)))
+
+private lemma higher(n: Nat): IsContr(Cohomology[X](C, suc(suc(n)))) =
+    cechHigher[Bool, Bool, W](f2Add, f2Add, L, f, f, n)

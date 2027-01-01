@@ -1,0 +1,116 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { truncRec }
+import "fraction.jhl" { Den, Denominators }
+import "group.jhl" { groupSet }
+import "module.jhl" { LinearMap, Module, multiplyLinear, scalar }
+import "moduleden.jhl" { ClearsDen, DenFraction, InvertsDen, ReflectsDen, cancelDenEqual, denCross }
+import "ring.jhl" { CommRing }
+
+// Saying that z is the value of y under the extension of l means that
+// every equation t y = i(x) with t in S gives t z = l(x).
+pub def DenValue[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    i: M -> N,
+    l: M -> P,
+    y: N,
+    z: P
+): Type =
+    Pi(t: Den(C, S), Pi(x: M, Path(N, scalar[A, N](C, W, fst(t), y), i(x)) -> Path(P, scalar[A, P](C, T, fst(t), z), l(x))))
+
+pub opaque denValueUnique[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    i: M -> N,
+    l: M -> P,
+    c: ClearsDen[A, M, N](C, S, W, i),
+    d: InvertsDen[A, P](C, S, T),
+    y: N
+): IsProp(Sigma(z: P, DenValue[A, M, N, P](C, S, W, T, i, l, y, z))) =
+    let H = DenValue[A, M, N, P](C, S, W, T, i, l, y) in
+    let a = scalar[A, P](C, T) in
+    let e = groupSet(fst(fst(T))) in
+    λ u => λ v => subtypePath[P](
+        H,
+        λ z => λ g => λ h => path j => λ t => λ x => λ p => e(a(fst(t), z), l(x), g(t, x, p), h(t, x, p), j),
+        u,
+        v,
+        truncRec[DenFraction[A, M, N](C, S, W, i, y), Path(P, fst(u), fst(v))](
+            λ w => let t = fst(w) in
+            let x = fst(snd(w)) in
+            let p = snd(snd(w)) in
+            biInjective[P, P](
+                a(fst(t)),
+                d(t),
+                fst(u),
+                fst(v),
+                path j => hcomp(
+                    P,
+                    l(x),
+                    rev(j),
+                    path k => snd(u)(t)(x)(p)(rev(k)),
+                    j,
+                    path k => snd(v)(t)(x)(p)(rev(k))
+                )
+            ),
+            e(fst(u), fst(v)),
+            c(y)
+        )
+    )
+
+pub opaque denValue[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    i: LinearMap[A, M, N](C, V, W),
+    l: LinearMap[A, M, P](C, V, T),
+    c: ClearsDen[A, M, N](C, S, W, fst(fst(i))),
+    r: ReflectsDen[A, M, N](C, S, V, fst(fst(i))),
+    d: InvertsDen[A, P](C, S, T),
+    y: N
+): Sigma(z: P, DenValue[A, M, N, P](C, S, W, T, fst(fst(i)), fst(fst(l)), y, z)) =
+    let f = fst(fst(i)) in
+    let g = fst(fst(l)) in
+    let a = scalar[A, M](C, V) in
+    let b = scalar[A, P](C, T) in
+    let H = DenValue[A, M, N, P](C, S, W, T, f, g, y) in
+    truncRec[DenFraction[A, M, N](C, S, W, f, y), Sigma(z: P, H(z))](
+        λ w => let t = fst(w) in
+        let x = fst(snd(w)) in
+        let p = snd(snd(w)) in
+        let k = fst(t) in
+        let z = fst(snd(d(t)))(g(x)) in
+        let h = snd(snd(d(t)))(g(x)) in
+        (
+            z,
+            λ u => λ v => λ q => let m = fst(u) in
+            let e = denCross[A, M, N](C, S, V, W, i, y, t, x, p, u, v, q) in
+            let j = cancelDenEqual[A, M, P](C, S, V, T, d, l, a(m, x), a(k, v), r(a(m, x), a(k, v), e)) in
+            let s = path o => hcomp(
+                    P,
+                    j(o),
+                    rev(o),
+                    path n => snd(l)(m)(x)(n),
+                    o,
+                    path n => snd(l)(k)(v)(n)
+                ) in
+            let u0 = concat(
+                    snd(multiplyLinear[A, P](C, T, k))(m)(z),
+                    b(m, g(x)),
+                    path o => b(m, h(o))
+                ) in
+            biInjective[P, P](b(k), d(t), b(m, z), g(v), concat(u0, b(k, g(v)), s))
+        ),
+        denValueUnique[A, M, N, P](C, S, W, T, f, g, c, d, y),
+        c(y)
+    )

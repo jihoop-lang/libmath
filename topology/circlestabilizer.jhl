@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/subgroups.jhl" { SubgroupInclusion, Subgroups, subgroupPath, subgroupsSet }
+import "../data/integer.jhl" { Int }
+import "../foundations/constant.jhl" { factorConstant }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/homotopy.jhl" { homotopicEquiv }
+import "../foundations/reindex.jhl" { equivFiberContr }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { FiberOf, bySurjection }
+import "circle.jhl" { Circle_, base }
+import "circleclassification.jhl" { ConnectedCircleCovers, MarkedCircleCovers, circleSubgroups }
+import "connected.jhl" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit, turnOrbitAdd, turnPeriod }
+import "monodromy.jhl" { BasedConnected }
+import "turnpaths.jhl" { turnConnected }
+import "turnsubgroup.jhl" { turnSubgroup }
+
+// In a single orbit every return at r is a return at every sheet.
+// Commutativity of turns enters in turnPeriod.
+pub opaque turnFixedEverywhere(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    x: P(base)
+): SubgroupInclusion(integerGroup, turnSubgroup(P, s, r), turnSubgroup(P, s, x)) =
+    let f = turnOrbit(P, r) in
+    let onto = fst(turnConnected(P, r))(c) in
+    λ z => λ p => bySurjection[Int, P(base)](
+        f,
+        onto,
+        λ y => TurnFixed(z, P, y),
+        λ y => s(turnOrbit(P, y, z), y),
+        λ k => concat(sym(turnOrbitAdd(P, r, k, z)), f(k), turnPeriod(z, P, r, p, k)),
+        x
+    )
+
+pub opaque sameTurnSubgroup(C: ConnectedCircleCovers, r: fst(C)(base), x: fst(C)(base)): Path(
+    Subgroups(integerGroup),
+    turnSubgroup(fst(C), fst(snd(C)), r),
+    turnSubgroup(fst(C), fst(snd(C)), x)
+) =
+    let P = fst(C) in
+    let s = fst(snd(C)) in
+    let c = λ y: P(base) => pathsFromComponents[Sigma(t: Circle_, P(t))]((base, y), snd(snd(C))) in
+    subgroupPath(
+        integerGroup,
+        turnSubgroup(P, s, r),
+        turnSubgroup(P, s, x),
+        turnFixedEverywhere(P, s, r, c(r), x),
+        turnFixedEverywhere(P, s, x, c(x), r)
+    )
+
+// Factor the common value through mere inhabitation. The result
+// retains its comparison with the stabilizer of every chosen sheet.
+private opaque commonStabilizer(C: ConnectedCircleCovers): Sigma(H: Subgroups(integerGroup), Pi(x: fst(C)(base), Path(Subgroups(integerGroup), H, turnSubgroup(fst(C), fst(snd(C)), x)))) =
+    let t = fiberFromComponent[Circle_](base, circleConnected, fst(C), fst(snd(snd(C)))) in
+    factorConstant.{1}[fst(C)(base), Subgroups(integerGroup)](
+        turnSubgroup(fst(C), fst(snd(C))),
+        subgroupsSet(integerGroup),
+        sameTurnSubgroup(C),
+        t
+    )
+
+pub def circleStabilizer(C: ConnectedCircleCovers): Subgroups(integerGroup) =
+    fst(commonStabilizer(C))
+
+pub lemma circleStabilizerAt(C: ConnectedCircleCovers, x: fst(C)(base)): Path(Subgroups(integerGroup), circleStabilizer(C), turnSubgroup(fst(C), fst(snd(C)), x)) =
+    snd(commonStabilizer(C))(x)
+
+pub def CircleCoversAt(H: Subgroups(integerGroup)): Type(1) =
+    FiberOf(ConnectedCircleCovers, Subgroups(integerGroup), circleStabilizer, H)
+
+// Read the common stabilizer after forgetting the chosen sheet.
+// Changing the forward map preserves the coset cover as inverse.
+pub def markedByCommonStabilizer(): BiEquiv(MarkedCircleCovers, Subgroups(integerGroup)) =
+    homotopicEquiv[MarkedCircleCovers, Subgroups(integerGroup)](
+        circleSubgroups,
+        λ D => circleStabilizer(fst(D)),
+        λ D => sym(circleStabilizerAt(fst(D), snd(D)))
+    )
+
+// Marking the cover and then fixing H is equivalent to marking
+// a cover in the fiber over H. The former space contracts since
+// the marked classification is an equivalence.
+pub lemma markedCircleAtContr(H: Subgroups(integerGroup)): IsContr(Sigma(D: CircleCoversAt(H), fst(fst(D))(base))) =
+    let U = Subgroups(integerGroup) in
+    let f = λ D: MarkedCircleCovers => circleStabilizer(fst(D)) in
+    let A = Sigma(D: CircleCoversAt(H), fst(fst(D))(base)) in
+    let B = FiberOf(MarkedCircleCovers, U, f, H) in
+    let swap: B -> A = λ y => ((fst(fst(y)), snd(y)), snd(fst(y))) in
+    let c = equivFiberContr[MarkedCircleCovers, U](markedByCommonStabilizer, H) in
+    (
+        swap(fst(c)),
+        λ x => path i => swap(snd(c)(((fst(fst(x)), snd(x)), snd(fst(x))))(i))
+    )

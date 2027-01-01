@@ -1,0 +1,224 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/decidable.jhl" { Decidable, decideNegation, proved, refuted }
+pub import "../foundations/decidable.jhl" { ExcludedMiddle }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { FiberOf, fiberProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "basic.jhl" {
+    CardProfile,
+    Cardinal,
+    cardExt,
+    cardInd,
+    cardPath,
+    cardinalSet,
+    cardinality,
+    profileSet
+}
+import "order.jhl" { CardLE, CardLT, Injection, composeInjections }
+
+// For injections f : A -> B and g : B -> A, follow g after f.
+// A point x is on the g side if every predecessor, including x itself,
+// is in the image of g. Each preimage is unique, so this is a proposition.
+pub def iterateNat[A: Type](t: A -> A, n: Nat, x: A): A =
+    match n {
+        zero => x,
+        suc(_) with (y) => t(y)
+    }
+
+pub def GPoint[A: Type, B: Type](f: A -> B, g: B -> A, x: A): Type =
+    Pi(n: Nat, Pi(a: A, Path(A, iterateNat[A](λ z => g(f(z)), n, a), x) -> FiberOf(B, A, g, a)))
+
+pub opaque gPointProp[A: Type, B: Type](s: IsSet(A), f: A -> B, g: Injection(B, A), x: A): IsProp(GPoint[A, B](f, fst(g), x)) =
+    λ u => λ v => path i => λ n => λ a => λ p => fiberProp[B, A](fst(g), s, snd(g), a, u(n, a, p), v(n, a, p), i)
+
+pub opaque gPointBack[A: Type, B: Type](f: A -> B, g: B -> A, x: A, p: GPoint[A, B](f, g, g(f(x)))): GPoint[A, B](f, g, x) =
+    λ n => λ a => λ q => p(suc(n), a, path i => g(f(q(i))))
+
+pub opaque gPointNext[A: Type, B: Type](f: Injection(A, B), g: Injection(B, A), x: A, p: GPoint[A, B](fst(f), fst(g), x)): GPoint[A, B](fst(f), fst(g), fst(g)(fst(f)(x))) =
+    let t = composeInjections[A, B, A](f, g) in
+    λ n => match n {
+        zero => λ a => λ q => (fst(f)(x), sym(q)),
+        suc(k) => λ a => λ q => p(k, a, snd(t)(iterateNat(fst(t), k, a))(x)(q))
+    }
+
+// If g(b) is not on the g side, b has a preimage under f. Otherwise
+// every positive-length chain ending at g(b) would be impossible.
+pub opaque offGPoint[A: Type, B: Type](
+    em: ExcludedMiddle,
+    s: IsSet(B),
+    f: Injection(A, B),
+    g: Injection(B, A),
+    b: B,
+    off: GPoint[A, B](fst(f), fst(g), fst(g)(b)) -> Empty
+): FiberOf(A, B, fst(f), b) =
+    let t = composeInjections[A, B, A](f, g) in
+    match em(FiberOf(A, B, fst(f), b), fiberProp[A, B](fst(f), s, snd(f), b)) {
+        proved(r) => r,
+        refuted(no) => match off(λ n => match n {
+                    zero => λ a => λ q => (b, sym(q)),
+                    suc(k) => λ a => λ q => let y = iterateNat(fst(t), k, a) in
+                        match no((y, snd(g)(fst(f)(y))(b)(q))) {}
+                }) {}
+    }
+
+// Use a partial inverse where it is defined and the forward map elsewhere.
+pub def patchInverse[A: Type, B: Type, P: Type](f: A -> B, g: B -> A, x: A, d: Decidable(P), lift: P -> FiberOf(B, A, g, x)): B =
+    match d {
+        proved(p) => fst(lift(p)),
+        refuted(_) => f(x)
+    }
+
+pub opaque patchMiss[A: Type, B: Type, P: Type](
+    f: A -> B,
+    g: B -> A,
+    x: A,
+    d: Decidable(P),
+    lift: P -> FiberOf(B, A, g, x),
+    no: P -> Empty
+): Path(B, patchInverse[A, B, P](f, g, x, d, lift), f(x)) =
+    match d {
+        proved(p) => match no(p) {},
+        refuted(_) => refl
+    }
+
+pub opaque patchHit[A: Type, B: Type, P: Type](
+    f: A -> B,
+    g: Injection(B, A),
+    b: B,
+    d: Decidable(P),
+    lift: P -> FiberOf(B, A, fst(g), fst(g)(b)),
+    yes: P
+): Path(B, patchInverse[A, B, P](f, fst(g), fst(g)(b), d, lift), b) =
+    match d {
+        proved(p) => snd(g)(fst(lift(p)))(b)(snd(lift(p))),
+        refuted(no) => match no(yes) {}
+    }
+
+pub opaque patchRoundTrip[A: Type, B: Type](
+    f: Injection(A, B),
+    g: Injection(B, A),
+    P: A -> Type,
+    Q: B -> Type,
+    d: Pi(a: A, Decidable(P(a))),
+    e: Pi(b: B, Decidable(Q(b))),
+    h: Pi(a: A, P(a) -> FiberOf(B, A, fst(g), a)),
+    k: Pi(b: B, Q(b) -> FiberOf(A, B, fst(f), b)),
+    disjoint: Pi(b: B, P(fst(g)(b)) -> Q(b) -> Empty),
+    cover: Pi(a: A, (P(a) -> Empty) -> Q(fst(f)(a))),
+    x: A
+): Path(
+    A,
+    (λ b: B => patchInverse[B, A, Q(b)](fst(g), fst(f), b, e(b), k(b)))(patchInverse[A, B, P(x)](fst(f), fst(g), x, d(x), h(x))),
+    x
+) =
+    let back = λ b: B => patchInverse[B, A, Q(b)](fst(g), fst(f), b, e(b), k(b)) in
+    match d(x) return { Decidable(u) => Path(A, back(patchInverse[A, B, P(x)](fst(f), fst(g), x, u, h(x))), x) } {
+        proved(p) => let b = fst(h(x, p)) in
+            let r = snd(h(x, p)) in
+            concat(
+                patchMiss[B, A, Q(b)](
+                    fst(g),
+                    fst(f),
+                    b,
+                    e(b),
+                    k(b),
+                    disjoint(b, transport(path i => P(r(rev(i))), p))
+                ),
+                x,
+                r
+            ),
+        refuted(no) => patchHit[B, A, Q(fst(f)(x))](fst(g), f, x, e(fst(f)(x)), k(fst(f)(x)), cover(x, no))
+    }
+
+pub def schroederBernstein[A: Type, B: Type](em: ExcludedMiddle, s: IsSet(A), t: IsSet(B), f: Injection(A, B), g: Injection(B, A)): BiEquiv(A, B) =
+    let P = GPoint[A, B](fst(f), fst(g)) in
+    let Q = λ b: B => P(fst(g)(b)) -> Empty in
+    let d = λ a: A => em(P(a), gPointProp[A, B](s, fst(f), g, a)) in
+    let e = λ b: B => decideNegation(d(fst(g)(b))) in
+    let h = λ a: A => λ p: P(a) => p(zero, a, refl) in
+    let k = offGPoint[A, B](em, t, f, g) in
+    equiv_[A, B](
+        λ a => patchInverse[A, B, P(a)](fst(f), fst(g), a, d(a), h(a)),
+        λ b => patchInverse[B, A, Q(b)](fst(g), fst(f), b, e(b), k(b)),
+        patchRoundTrip[A, B](
+            f,
+            g,
+            P,
+            Q,
+            d,
+            e,
+            h,
+            k,
+            λ b => λ p => λ q => q(p),
+            λ a => λ no => λ p => no(gPointBack[A, B](fst(f), fst(g), a, p))
+        ),
+        patchRoundTrip[B, A](
+            g,
+            f,
+            Q,
+            P,
+            e,
+            d,
+            k,
+            h,
+            λ a => λ no => λ p => no(gPointNext[A, B](f, g, a, p)),
+            λ b => λ yes => match d(fst(g)(b)) {
+                proved(p) => p,
+                refuted(no) => match yes(no) {}
+            }
+        )
+    )
+
+pub opaque injectionsToPath(
+    em: ExcludedMiddle,
+    X: SetObject,
+    Y: SetObject,
+    u: CardLE(cardinality(X), cardinality(Y)),
+    v: CardLE(cardinality(Y), cardinality(X))
+): Path(Cardinal, cardinality(X), cardinality(Y)) =
+    let E = Path(Cardinal, cardinality(X), cardinality(Y)) in
+    let h = cardinalSet(cardinality(X), cardinality(Y)) in
+    truncRec.{2}[Injection(fst(X), fst(Y)), E](
+        λ f => truncRec.{2}[Injection(fst(Y), fst(X)), E](
+            λ g => cardPath(X, Y, schroederBernstein[fst(X), fst(Y)](em, snd(X), snd(Y), f, g)),
+            h,
+            v
+        ),
+        h,
+        u
+    )
+
+pub opaque cardLEAntisym(em: ExcludedMiddle, x: Cardinal, y: Cardinal, p: CardLE(x, y), q: CardLE(y, x)): Path(Cardinal, x, y) =
+    let P = λ a: Cardinal => λ b: Cardinal => CardLE(a, b) -> CardLE(b, a) -> Path(CardProfile, fst(a), fst(b)) in
+    let h: Pi(a: Cardinal, Pi(b: Cardinal, IsProp(P(a, b)))) = λ a => λ b => λ r => λ s => path i => λ u => λ v => profileSet(fst(a), fst(b), r(u, v), s(u, v), i) in
+    cardExt(
+        x,
+        y,
+        cardInd(
+            λ a => P(a, y),
+            λ a => h(a, y),
+            λ X => cardInd(
+                P(cardinality(X)),
+                h(cardinality(X)),
+                λ Y => λ u => λ v => path i => fst(injectionsToPath(em, X, Y, u, v, i)),
+                y
+            ),
+            x,
+            p,
+            q
+        )
+    )
+
+pub lemma cardLTOfNe(
+    em: ExcludedMiddle,
+    x: Cardinal,
+    y: Cardinal,
+    p: CardLE(x, y),
+    ne: Path(Cardinal, x, y) -> Empty
+): CardLT(x, y) =
+    (p, λ q => ne(cardLEAntisym(em, x, y, p, q)))

@@ -1,0 +1,238 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { IsAway, WrittenFraction }
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/localization.jhl" { denUnit, localizationHom }
+import "../algebra/localring.jhl" { IsUnit }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { concatTypes }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { truncRec }
+import "immersion.jhl" { OpenInjection }
+import "space.jhl" { IsOpen, Open }
+import "spectrum.jhl" {
+    Spec,
+    basicFactors,
+    basicProduct,
+    basicProp,
+    localPoint,
+    pointDen,
+    specExt,
+    specMap,
+    unitBasic
+}
+import "stalk.jhl" { Stalk, stalkLocal, stalkRing, unitLocus }
+import "zariski.jhl" { zariski }
+
+// In the spectrum of a localization, b = h(a)/h(s) has the same
+// distinguished open as h(a).
+pub opaque fractionBasic[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    b: B,
+    w: WrittenFraction[A, B](C, D, h, b),
+    q: Spec(D)
+): Path(Type, fst(q)(b), fst(q)(fst(h)(fst(w)))) =
+    let a = fst(h)(fst(w)) in
+    let s = fst(h)(fst(snd(w))) in
+    let u = unitBasic(D, q, s, fst(snd(snd(w)))) in
+    let e = snd(snd(snd(w))) in
+    path i => fst(propExt(
+            (fst(q)(b), basicProp(D, b, q)),
+            (fst(q)(a), basicProp(D, a, q)),
+            λ v => transport(path j => fst(q)(e(j)), basicProduct(D, q, s, b, u, v)),
+            λ v => snd(basicFactors(D, q, s, b, transport(path j => fst(q)(e(rev(j))), v))),
+            i
+        ))
+
+pub opaque awayInjective[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    q: Spec(D),
+    r: Spec(D),
+    e: Path(Spec(C), specMap[A, B](C, D, h, q), specMap[A, B](C, D, h, r))
+): Path(Spec(D), q, r) =
+    let W = WrittenFraction[A, B](C, D, h) in
+    let line = λ b: B => λ w: W(b) => path i => hcomp(
+            Type,
+            fst(e(i))(fst(w)),
+            rev(i),
+            path j => fractionBasic[A, B](C, D, h, b, w, q, rev(j)),
+            i,
+            path j => fractionBasic[A, B](C, D, h, b, w, r, rev(j))
+        ) in
+    specExt(
+        D,
+        q,
+        r,
+        λ b => λ t => truncRec[W(b), fst(r)(b)](λ w => transport(line(b, w), t), basicProp(D, b, r), fst(snd(L))(b)),
+        λ b => λ t => truncRec[W(b), fst(q)(b)](
+            λ w => transport(path i => line(b, w, rev(i)), t),
+            basicProp(D, b, q),
+            fst(snd(L))(b)
+        )
+    )
+
+// A point of D(f) extends along A -> A[1/f] by mapping the latter
+// into the local ring at that point and pulling back the units.
+pub opaque awayLiftAt[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    p: Spec(C),
+    t: fst(p)(f)
+): Sigma(g: RingHom(B, Stalk(C, p), D, stalkRing(C, p)), Pi(a: A, Path(Stalk(C, p), fst(g)(fst(h)(a)), localize(C, pointDen(C, p), a)))) =
+    let S = pointDen(C, p) in
+    snd(snd(L))(Stalk(C, p))(stalkRing(C, p))(localizationHom(C, S))(denUnit(C, S, (f, t)))
+
+pub opaque extendPoint[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    p: Spec(C),
+    t: fst(p)(f)
+): Sigma(q: Spec(D), Sigma(beta: Path(Spec(C), specMap[A, B](C, D, h, q), p), Pi(b: B, fst(q)(b) -> IsUnit(stalkRing(C, p), fst(fst(awayLiftAt[A, B](C, D, h, f, L, p, t)))(b))))) =
+    let k = awayLiftAt[A, B](C, D, h, f, L, p, t) in
+    let q = localPoint[B, Stalk(C, p)](D, stalkRing(C, p), stalkLocal(C, p), fst(k)) in
+    let line = λ a: A => concatTypes(path i => IsUnit(stalkRing(C, p), snd(k)(a)(i)), fst(p)(a), unitLocus(C, p, a)) in
+    let r = specExt(
+            C,
+            specMap[A, B](C, D, h, q),
+            p,
+            λ a => λ u => transport(line(a), u),
+            λ a => λ u => transport(path i => line(a, rev(i)), u)
+        ) in
+    (q, (r, λ b => λ v => v))
+
+pub def awayPoint[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    p: Spec(C),
+    t: fst(p)(f)
+): Spec(D) =
+    fst(extendPoint[A, B](C, D, h, f, L, p, t))
+
+pub lemma awayPointBeta[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    p: Spec(C),
+    t: fst(p)(f)
+): Path(Spec(C), specMap[A, B](C, D, h, awayPoint[A, B](C, D, h, f, L, p, t)), p) =
+    fst(snd(extendPoint[A, B](C, D, h, f, L, p, t)))
+
+pub opaque awayPointEta[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    q: Spec(D)
+): Path(
+    Spec(D),
+    awayPoint[A, B](C, D, h, f, L, specMap[A, B](C, D, h, q), unitBasic(D, q, fst(h)(f), fst(L))),
+    q
+) =
+    let p = specMap[A, B](C, D, h, q) in
+    let t = unitBasic(D, q, fst(h)(f), fst(L)) in
+    awayInjective[A, B](
+        C,
+        D,
+        h,
+        f,
+        L,
+        awayPoint[A, B](C, D, h, f, L, p, t),
+        q,
+        awayPointBeta[A, B](C, D, h, f, L, p, t)
+    )
+
+pub def awayImage[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    V: Open(zariski(D)),
+    p: Spec(C)
+): Type =
+    Sigma(t: fst(p)(f), fst(V)(awayPoint[A, B](C, D, h, f, L, p, t)))
+
+// The image of D(b) is D(f) intersect D(a), using any fraction
+// presentation of b. These images are a basis for the open image.
+pub opaque awayImageOpen[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    V: Open(zariski(D))
+): IsOpen(zariski(C), awayImage[A, B](C, D, h, f, L, V)) =
+    let g = awayPoint[A, B](C, D, h, f, L) in
+    let eq = awayPointBeta[A, B](C, D, h, f, L) in
+    let prop = λ p: Spec(C) => λ u: awayImage[A, B](C, D, h, f, L, V, p) => λ v: awayImage[A, B](C, D, h, f, L, V, p) => subtypePath[fst(p)(f)](
+            λ t => fst(V)(g(p, t)),
+            λ t => fst(snd(V))(g(p, t)),
+            u,
+            v,
+            basicProp(C, f, p, fst(u), fst(v))
+        ) in
+    let W = WrittenFraction[A, B](C, D, h) in
+    (
+        prop,
+        λ p => λ z => λ Q => λ r => λ k => snd(snd(V))(g(p, fst(z)))(snd(z))(Q)(r)(λ b => λ d => λ n => truncRec[W(b), Q](
+            λ w => let a = fst(w) in
+            let line = λ y: Spec(C) => λ t: fst(y)(f) => concatTypes(
+                    fractionBasic[A, B](C, D, h, b, w, g(y, t)),
+                    fst(y)(a),
+                    path i => fst(eq(y, t, i))(a)
+                ) in
+            let u = transport(line(p, fst(z)), d) in
+            k(
+                times(fst(C), f, a),
+                basicProduct(C, p, f, a, fst(z), u),
+                λ y => λ v => let l = basicFactors(C, y, f, a, v) in
+                let e = transport(path i => line(y, fst(l), rev(i)), snd(l)) in
+                (fst(l), n(g(y, fst(l)), e))
+            ),
+            r,
+            fst(snd(L))(b)
+        ))
+    )
+
+pub def awayEmbedding[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f)
+): OpenInjection(zariski(D), zariski(C), specMap[A, B](C, D, h)) =
+    (
+        awayInjective[A, B](C, D, h, f, L),
+        λ V => (
+            (awayImage[A, B](C, D, h, f, L, V), awayImageOpen[A, B](C, D, h, f, L, V)),
+            (
+                λ q => λ v => (
+                    unitBasic(D, q, fst(h)(f), fst(L)),
+                    transport(path i => fst(V)(awayPointEta[A, B](C, D, h, f, L, q, rev(i))), v)
+                ),
+                λ p => λ u => (
+                    awayPoint[A, B](C, D, h, f, L, p, fst(u)),
+                    (snd(u), awayPointBeta[A, B](C, D, h, f, L, p, fst(u)))
+                )
+            )
+        )
+    )

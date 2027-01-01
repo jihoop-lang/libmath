@@ -1,0 +1,36 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/field.jhl" { Field, fieldRing, oneNonzero }
+import "../algebra/group.jhl" { unitMul }
+import "../algebra/localring.jhl" { IsLocal, IsUnit }
+import "../algebra/ring.jhl" { additive, plus, ringZero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/disjunction.jhl" { orLeft, orRight }
+import "spectrum.jhl" { Spec, basicZero, specExt, unitBasic }
+
+// Over a field every nonzero element is a unit, so any two filters
+// coincide. This part does not require a test for zero.
+pub opaque fieldPoints[A: Type](F: Field(A), p: Spec(fst(F)), q: Spec(fst(F))): Path(Spec(fst(F)), p, q) =
+    let C = fst(F) in
+    let f = λ x: Spec(C) => λ y: Spec(C) => λ a: A => λ u: fst(x)(a) => unitBasic(
+            C,
+            y,
+            a,
+            snd(snd(F))(a)(λ e => basicZero(C, x, transport(path i => fst(x)(e(i)), u)))
+        ) in
+    specExt(C, p, q, f(p, q), f(q, p))
+
+// If we can test for zero, the field satisfies the local sum law.
+pub def fieldLocal[A: Type](F: Field(A), d: Pi(a: A, Decidable(Path(A, a, ringZero(fieldRing(F)))))): IsLocal(fst(F)) =
+    let R = fieldRing(F) in
+    let U = IsUnit(fst(F)) in
+    (
+        oneNonzero(F),
+        λ a => λ b => λ t => match d(a) {
+            refuted(h) => orLeft[U(a), U(b)](snd(snd(F))(a)(h)),
+            proved(e) => orRight[U(a), U(b)](transport(
+                        path i => U(concat(path j => plus(R, e(j), b), b, unitMul(additive(R), b), i)),
+                        t
+                    ))
+        }
+    )

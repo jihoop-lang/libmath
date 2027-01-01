@@ -1,0 +1,142 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/modulecomparison.jhl" { InvertsAction }
+import "../algebra/modulepower.jhl" { PowerClears, PowerReflects }
+import "../algebra/powerext.jhl" { powerMapExt }
+import "../algebra/powers.jhl" { ringPower }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../foundations/cubical.jhl" { concat, sym }
+import "basis.jhl" { ZIncl, zBasic }
+import "basissheaf.jhl" { BasisComposition, BasisRestriction, BasisSheaf }
+import "frame.jhl" { zLeft, zRight }
+import "moduleglue.jhl" { moduleDescent }
+import "opens.jhl" { zRefl }
+import "restrictpower.jhl" { agreeOnOverlap, dropOverlapFactor, triangleClears, triangleReflects }
+
+pub def LinearRestrictions[A: Type](C: CommRing(A), F: A -> Type, W: Pi(a: A, Module(A, F(a), C))): Type =
+    Pi(f: A, Pi(g: A, ZIncl(C, g, f) -> LinearMap[A, F(f), F(g)](C, W(f), W(g))))
+
+pub def linearRestrictions[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    W: Pi(a: A, Module(A, F(a), C)),
+    r: LinearRestrictions(C, F, W)
+): BasisRestriction(C, F) =
+    λ f => λ g => λ j => fst(fst(r(f, g, j)))
+
+// A family of localizations with specified linear restriction maps is
+// already a sheaf. Agreement on the images of M forces both functor laws.
+pub opaque localizedSheaf[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    F: A -> Type,
+    W: Pi(a: A, Module(A, F(a), C)),
+    i: Pi(a: A, LinearMap[A, M, F(a)](C, V, W(a))),
+    r: LinearRestrictions(C, F, W),
+    e: Pi(f: A, Pi(g: A, Pi(j: ZIncl(C, g, f), Pi(x: M, Path(F(g), fst(fst(r(f, g, j)))(fst(fst(i(f)))(x)), fst(fst(i(g)))(x)))))),
+    d: Pi(f: A, Pi(g: A, ZIncl(C, g, f) -> InvertsAction[A, F(g)](C, W(g), f))),
+    c: Pi(f: A, PowerClears[A, M, F(f)](C, W(f), f, fst(fst(i(f))))),
+    b: Pi(f: A, PowerReflects[A, M, F(f)](C, V, f, fst(fst(i(f)))))
+): BasisSheaf(C, F, linearRestrictions(C, F, W, r)) =
+    let t = linearRestrictions(C, F, W, r) in
+    let u = λ f: A => d(f, f, zRefl(C, zBasic(C, f))) in
+    let a = λ f: A => fst(fst(i(f))) in
+    let p: BasisComposition(C, F, t) = λ f => λ g => λ h => λ j => λ k => λ w => powerMapExt[A, M, F(f), F(h)](
+            C,
+            W(f),
+            W(h),
+            f,
+            a(f),
+            c(f),
+            d(f, h, w),
+            λ y => t(g, h, k, t(f, g, j, y)),
+            t(f, h, w),
+            λ l => λ y => concat(
+                path o => t(g, h, k, snd(r(f, g, j))(l)(y)(o)),
+                snd(r(g, h, k))(l)(t(f, g, j, y))(i1),
+                snd(r(g, h, k))(l)(t(f, g, j, y))
+            ),
+            snd(r(f, h, w)),
+            λ x => path o => hcomp(
+                F(h),
+                e(g, h, k, x, o),
+                rev(o),
+                path v => t(g, h, k, e(f, g, j, x, rev(v))),
+                o,
+                path v => e(f, h, w, x, rev(v))
+            )
+        ) in
+    let reflect = λ f: A => λ g: A => λ j: ZIncl(C, g, f) => triangleReflects[A, M, F(f), F(g)](C, V, W(f), W(g), f, g, i(f), a(g), r(f, g, j), e(f, g, j), u(f), c(f), b(g)) in
+    (
+        λ f => groupSet(fst(fst(W(f)))),
+        (
+            λ f => λ j => powerMapExt[A, M, F(f), F(f)](
+                C,
+                W(f),
+                W(f),
+                f,
+                a(f),
+                c(f),
+                u(f),
+                t(f, f, j),
+                λ y => y,
+                snd(r(f, f, j)),
+                λ l => λ y => refl,
+                e(f, f, j)
+            ),
+            (
+                p,
+                λ f => λ J => λ g => λ v => λ h => λ y => λ m => moduleDescent[A, F(f), J, λ j => F(g(j))](
+                    C,
+                    W(f),
+                    λ j => W(g(j)),
+                    λ j => r(f, g(j), v(j)),
+                    f,
+                    g,
+                    h,
+                    u(f),
+                    λ j => d(f, g(j), v(j)),
+                    λ j => triangleClears[A, M, F(f), F(g(j))](
+                        C,
+                        W(g(j)),
+                        g(j),
+                        a(f),
+                        a(g(j)),
+                        t(f, g(j), v(j)),
+                        e(f, g(j), v(j)),
+                        c(g(j))
+                    ),
+                    λ j => reflect(f, g(j), v(j)),
+                    y,
+                    λ j => λ k => λ x => λ q => λ l => let s = g(j) in
+                    let z = g(l) in
+                    let w = times(fst(C), s, z) in
+                    let left = zLeft(C, s, z) in
+                    let right = zRight(C, s, z) in
+                    let o: ZIncl(C, w, f) = λ jhl_3755_a => λ jhl_3763_b => v(j, jhl_3755_a, left(jhl_3755_a, jhl_3763_b)) in
+                    let pathL = p(f, s, w, v(j), left, o, x) in
+                    let pathR = p(f, z, w, v(l), right, o, x) in
+                    agreeOnOverlap[A, F(f), F(s), F(z), F(w)](
+                        C,
+                        W(s),
+                        W(z),
+                        W(w),
+                        s,
+                        ringPower(C, s, k),
+                        t(f, s, v(j)),
+                        t(f, z, v(l)),
+                        r(s, w, left),
+                        r(z, w, right),
+                        dropOverlapFactor[A, F(z), F(w)](C, W(z), s, z, t(z, w, right), u(z), reflect(z, w, right)),
+                        x,
+                        y(j),
+                        y(l),
+                        concat(pathR, pathL(i0), sym(pathL)),
+                        m(j, l),
+                        q
+                    )
+                )
+            )
+        )
+    )

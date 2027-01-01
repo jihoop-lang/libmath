@@ -1,0 +1,53 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/module.jhl" { LinearMap, Module, ModuleLaws, scalar }
+import "../algebra/ring.jhl" { CommRing }
+import "../cohomology/cochain.jhl" { cochainD }
+import "../cohomology/module.jhl" { CochainModule }
+import "../cohomology/twotermbase.jhl" { TwoTerm, oneAbelian, twoTerm, twoTermGroups }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/unit.jhl" { One, onePath, star }
+
+pub def twoTermScalar[R: Type, A: Type, B: Type](K: CommRing(R), U: Module(R, A, K), V: Module(R, B, K), n: Nat): R -> TwoTerm(A, B, n) -> TwoTerm(A, B, n) =
+    match n {
+        zero => scalar[R, A](K, U),
+        suc(k) => match k {
+                zero => scalar[R, B](K, V),
+                suc(_) => λ a => λ x => star
+            }
+    }
+
+private opaque trivialLaws[R: Type](K: CommRing(R)): ModuleLaws[R, One](K, oneAbelian, λ a => λ x => star) =
+    (
+        λ a => λ x => λ y => refl,
+        (λ x => λ a => λ b => refl, (λ a => λ b => λ x => refl, onePath))
+    )
+
+private opaque twoTermScalarLaws[R: Type, A: Type, B: Type](K: CommRing(R), U: Module(R, A, K), V: Module(R, B, K), n: Nat): ModuleLaws[R, TwoTerm(A, B, n)](K, twoTermGroups[A, B](fst(U), fst(V), n), twoTermScalar[R, A, B](K, U, V, n)) =
+    match n {
+        zero => snd(snd(U)),
+        suc(k) => match k {
+                zero => snd(snd(V)),
+                suc(_) => trivialLaws(K)
+            }
+    }
+
+private opaque twoTermCommute[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    U: Module(R, A, K),
+    V: Module(R, B, K),
+    d: LinearMap[R, A, B](K, U, V),
+    n: Nat
+): let s = twoTermScalar[R, A, B](K, U, V) in
+let f = cochainD[TwoTerm(A, B)](twoTerm[A, B](fst(U), fst(V), fst(d)), n) in
+Pi(a: R, Pi(x: TwoTerm(A, B, n), Path(TwoTerm(A, B, suc(n)), f(s(n, a, x)), s(suc(n), a, f(x))))) =
+    match n {
+        zero => snd(d),
+        suc(k) => λ a => λ x => refl
+    }
+
+// A single linear differential gives a two-term complex of R-modules.
+pub def twoTermModule[R: Type, A: Type, B: Type](K: CommRing(R), U: Module(R, A, K), V: Module(R, B, K), d: LinearMap[R, A, B](K, U, V)): CochainModule[R, TwoTerm(A, B)](K, twoTerm[A, B](fst(U), fst(V), fst(d))) =
+    (
+        twoTermScalar[R, A, B](K, U, V),
+        (twoTermScalarLaws[R, A, B](K, U, V), twoTermCommute[R, A, B](K, U, V, d))
+    )

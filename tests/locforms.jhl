@@ -1,0 +1,115 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualRing, dualUnit }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/extension.jhl" { extensionLift, pureTensor }
+import "../algebra/f2.jhl" { and2, f2CommRing, xor2 }
+import "../algebra/fraction.jhl" { Denominators, Localization, fraction, localize }
+import "../algebra/localization.jhl" { localizationHom, localizationRing }
+import "../algebra/localring.jhl" { IsUnit, mulUnitPair, oneUnit, unitProp }
+import "../algebra/loclift.jhl" { liftLocalization }
+import "../algebra/module.jhl" { Module, regularModule, restrictScalars }
+import "../algebra/ring.jhl" { CommRing, ringZero, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, mapAdd, mapMul }
+import "../algebra/ringproduct.jhl" { firstRingHom, prodCommRing }
+import "../differential/derivation.jhl" { pullDerivation }
+import "../differential/dualforms.jhl" { dualDifferential }
+import "../differential/kahler.jhl" { Kahler, differential, formScale, kahlerLift, kahlerModule }
+import "../differential/locforms.jhl" { ExtendedForms, localizationForms }
+import "../foundations/product.jhl" { Prod }
+
+// A = F₂[ε]/ε² × F₂. Localize at the elements with first coordinate
+// invertible, including zero divisors of the form (1+cε, 0).
+private def A(): Type = Prod(DualF2, Bool)
+
+private def C(): CommRing(A) = prodCommRing[DualF2, Bool](dualRing, f2CommRing)
+
+private def h(): RingHom(Bool, A, f2CommRing, C) =
+    let j = dualScalar(f2CommRing) in
+    (
+        λ r => (fst(j)(r), r),
+        (
+            λ x => λ y => path i => (mapAdd[Bool, DualF2](f2CommRing, dualRing, j, x, y, i), xor2(x, y)),
+            (
+                λ x => λ y => path i => (mapMul[Bool, DualF2](f2CommRing, dualRing, j, x, y, i), and2(x, y)),
+                refl
+            )
+        )
+    )
+
+private def S(): Denominators(C) =
+    (
+        λ x => IsUnit(dualRing, fst(x)),
+        (
+            λ x => unitProp(dualRing, fst(x)),
+            (oneUnit(dualRing), λ x => λ y => mulUnitPair(dualRing, fst(x), fst(y)))
+        )
+    )
+
+private def B(): Type = Localization(C, S)
+
+private def D(): CommRing(B) = localizationRing(C, S)
+
+private def k(): RingHom(A, B, C, D) = localizationHom(C, S)
+
+private def project(): RingHom(B, DualF2, D, dualRing) =
+    liftLocalization[A, DualF2](C, S, dualRing, firstRingHom[DualF2, Bool](dualRing, f2CommRing), λ t => snd(t))
+
+private def den(c: Bool): A = ((true, c), false)
+
+private lemma zeroDivisor(c: Bool): Path(A, times(fst(C), den(c), ((false, false), true)), ringZero(fst(C))) =
+    by decide
+
+// Compare the ordinary differential of a localized element with the
+// tensor module, then apply the first projection's tangent map.
+private def L(): Type = Kahler[Bool, A](f2CommRing, C, h)
+
+private def N(): Type = ExtendedForms[Bool, A, B](f2CommRing, C, D, h, k)
+
+private def W(): Module(B, DualF2, D) =
+    restrictScalars[B, DualF2, DualF2](D, dualRing, project, regularModule(dualRing))
+
+private def read(): N -> DualF2 =
+    let r = composeRingHom[A, B, DualF2](C, D, dualRing, k, project) in
+    let d = pullDerivation[Bool, A, DualF2, DualF2](
+            f2CommRing,
+            C,
+            dualRing,
+            h,
+            r,
+            regularModule(dualRing),
+            dualDifferential(f2CommRing, refl)
+        ) in
+    let f = kahlerLift[Bool, A, DualF2](f2CommRing, C, h, restrictScalars[A, B, DualF2](C, D, k, W), d) in
+    fst(fst(extensionLift[A, B, L, DualF2](C, D, k, kahlerModule[Bool, A](f2CommRing, C, h), W, f)))
+
+private def back(x: B): N =
+    let e = localizationForms[Bool, A](f2CommRing, C, h, S) in
+    fst(fst(snd(fst(e))))(differential(Bool, B, D, λ r => localize(C, S, fst(h)(r)), x))
+
+private def measure(a: Bool, b: Bool, c: Bool, side: Bool): DualF2 =
+    read(back(fraction(C, S, (((a, b), side), (den(c), dualUnit((true, c), refl))))))
+
+private lemma surviving(a: Bool, b: Bool, c: Bool, side: Bool): Path(DualF2, measure(a, b, c, side), (xor2(b, and2(a, c)), false)) =
+    by decide
+
+// In the other direction a pure tensor maps to b·d(x/1).
+private lemma forward_(b: B, x: A): Path(
+    Kahler[Bool, B](f2CommRing, D, composeRingHom[Bool, A, B](f2CommRing, C, D, h, k)),
+    fst(fst(fst(localizationForms[Bool, A](f2CommRing, C, h, S))))(pureTensor[A, B, L](
+        C,
+        D,
+        k,
+        kahlerModule[Bool, A](f2CommRing, C, h),
+        b,
+        differential(Bool, A, C, fst(h), x)
+    )),
+    formScale(
+        Bool,
+        B,
+        D,
+        λ r => localize(C, S, fst(h)(r)),
+        b,
+        differential(Bool, B, D, λ r => localize(C, S, fst(h)(r)), localize(C, S, x))
+    )
+) =
+    refl

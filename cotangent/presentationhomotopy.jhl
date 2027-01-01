@@ -1,0 +1,124 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/groupkernel.jhl" { fromKernel }
+import "../algebra/kerneldifference.jhl" { kernelDifference }
+import "../algebra/kernelideal.jhl" { kernelElementExt }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/subgroup.jhl" { difference }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../resolution/algebra.jhl" { RAlgebra, algRing }
+import "displacement.jhl" { liftDisplacement }
+import "forms.jhl" { liftAt }
+import "presentation.jhl" {
+    AlgebraPresentation,
+    PresentationConormal,
+    PresentationIdeal,
+    PresentationMap,
+    presentationClass,
+    presentationClassMap,
+    presentationConormalModule,
+    presentationIdealModule,
+    presentationProjection
+}
+import "presentationfunctor.jhl" { mapClosedRelation, presentationKernelMap }
+import "presentationkernel.jhl" {
+    ClosedRelation,
+    PresentationForms,
+    PresentationKernel,
+    closedClass,
+    closedClassOnto,
+    presentationFormsModule,
+    presentationKernelExt,
+    presentationKernelModule
+}
+import "presentationmap.jhl" { mapRelation }
+
+// For two lifts f,g : P → Q, the class of g(r) − f(r) is the
+// value at dr of the derivation x ↦ [g(x) − f(x)]. It vanishes
+// whenever r is a closed relation.
+pub opaque closedRelationIndependence[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A),
+    f: PresentationMap(K, A, P, Q),
+    g: PresentationMap(K, A, P, Q),
+    r: ClosedRelation(K, A, P)
+): let q = presentationClass(K, A, Q) in
+let m = mapRelation(K, A, P, Q) in
+Path(PresentationConormal(K, A, Q), q(m(f, fst(r))), q(m(g, fst(r)))) =
+    let I_ = PresentationIdeal(K, A, Q) in
+    let J = PresentationConormal(K, A, Q) in
+    let W = presentationConormalModule(K, A, Q) in
+    let G = fst(fst(presentationIdealModule(K, A, Q))) in
+    let H = fst(fst(W)) in
+    let p = presentationProjection(K, A, P) in
+    let q = presentationProjection(K, A, Q) in
+    let t = presentationClassMap(K, A, Q) in
+    let v = liftDisplacement[R, J](K, A, fst(Q), fst(P), q, p, fst(f), fst(g), snd(f), snd(g), W, t) in
+    let h = liftAt[R, J](K, A, fst(P), p, W, v) in
+    let z = homUnit[PresentationForms(K, A, P), J](fst(fst(presentationFormsModule(K, A, P))), H, fst(h)) in
+    let x = fst(fst(r)) in
+    let a = mapRelation(K, A, P, Q, f, fst(r)) in
+    let b = mapRelation(K, A, P, Q, g, fst(r)) in
+    let B = algRing(K, fst(Q)) in
+    let C = algRing(K, A) in
+    let e = concat(snd(f)(x), fst(fst(q))(fst(b)), sym(snd(g)(x))) in
+    let k = kernelDifference[fst(fst(Q)), fst(A)](B, C, fst(q), fst(a), fst(b), e) in
+    let l = kernelElementExt[fst(fst(Q)), fst(A)](B, C, fst(q), difference(G, a, b), k, refl) in
+    fromKernel[I_, J](
+        G,
+        H,
+        fst(t),
+        a,
+        b,
+        concat(
+            path i => fst(fst(t))(l(i)),
+            unit(H),
+            concat(path i => fst(fst(h))(snd(r)(i)), unit(H), z)
+        )
+    )
+
+// The induced map on kernels is independent of all lifts, even if
+// neither P nor Q is polynomial.
+pub opaque presentationKernelUnique[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A),
+    f: PresentationMap(K, A, P, Q),
+    g: PresentationMap(K, A, P, Q)
+): let h = λ k: PresentationMap(K, A, P, Q) => fst(fst(fst(presentationKernelMap(K, A, P, Q, k)))) in
+Pi(x: PresentationKernel(K, A, P), Path(PresentationKernel(K, A, Q), h(f, x), h(g, x))) =
+    let X = PresentationKernel(K, A, P) in
+    let Y = PresentationKernel(K, A, Q) in
+    let U = presentationKernelMap(K, A, P, Q) in
+    let a = fst(fst(fst(U(f)))) in
+    let b = fst(fst(fst(U(g)))) in
+    let H = fst(fst(presentationKernelModule(K, A, Q))) in
+    let c = closedClass(K, A, Q) in
+    let k = mapClosedRelation(K, A, P, Q) in
+    bySurjection[ClosedRelation(K, A, P), X](
+        closedClass(K, A, P),
+        closedClassOnto(K, A, P),
+        λ x => Path(Y, a(x), b(x)),
+        λ x => groupSet(H, a(x), b(x)),
+        λ r => let h = presentationKernelExt(
+                K,
+                A,
+                Q,
+                c(k(f, r)),
+                c(k(g, r)),
+                closedRelationIndependence(K, A, P, Q, f, g, r)
+            ) in
+        path i => hcomp(
+            Y,
+            h(i),
+            rev(i),
+            path j => snd(U(f))(r)(rev(j)),
+            i,
+            path j => snd(U(g))(r)(rev(j))
+        )
+    )

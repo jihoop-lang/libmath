@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/groupkernel.jhl" { projectionKernel }
+import "../algebra/intgroup.jhl" { integerAbelian, integerGroup }
+import "../algebra/subgroup.jhl" { abelianNormal }
+import "../algebra/subgroups.jhl" { Subgroups, subgroupPath }
+import "../data/integer.jhl" { Int, intZero, up }
+import "../foundations/cubical.jhl" { concat, pathToEquiv, transportMap }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/quotient.jhl" { classOnto, quotientSet }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { Surjective }
+import "circle.jhl" { Circle_, base, circleCover, coverBeta, loop }
+pub import "cosetrotation.jhl" { cosetRotation, cosetRotationRight, cosetSheet, turnQuotient }
+import "cycliccover.jhl" { circleFamilyMap }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit }
+import "monodromy.jhl" { BasedConnected }
+import "turnpaths.jhl" { turnConnected }
+import "turnsubgroup.jhl" { turnSubgroup }
+import "winding.jhl" { Cover, encodeDecode, turns }
+
+pub def CosetCover(H: Subgroups(integerGroup), t: Circle_): Type =
+    circleCover(cosetRotation(H), t)
+
+pub def cosetSheetSet(H: Subgroups(integerGroup)): IsSet(CosetCover(H, base)) =
+    quotientSet(Int, CosetRel(integerGroup, fst(H)))
+
+pub def cosetSheetOnto(H: Subgroups(integerGroup)): Surjective(Int, CosetCover(H, base), cosetSheet(H)) =
+    classOnto(Int, CosetRel(integerGroup, fst(H)))
+
+pub lemma cosetStep(H: Subgroups(integerGroup), z: Int): Path(
+    CosetCover(H, base),
+    transport(path i => CosetCover(H, loop(i)), cosetSheet(H, z)),
+    cosetSheet(H, up(z))
+) =
+    coverBeta(cosetRotation(H), cosetSheet(H, z))
+
+// Naturality of transport along the quotient of the universal cover.
+pub opaque cosetTurns(H: Subgroups(integerGroup), z: Int): Path(
+    CosetCover(H, base),
+    turnOrbit(CosetCover(H), cosetSheet(H, intZero), z),
+    cosetSheet(H, z)
+) =
+    let q = circleFamilyMap(Cover, CosetCover(H), cosetSheet(H), cosetStep(H)) in
+    concat(
+        transportMap[Circle_](Cover, CosetCover(H), q, base, base, turns(z), intZero),
+        cosetSheet(H, z),
+        path i => cosetSheet(H, encodeDecode(z, i))
+    )
+
+pub opaque cosetConnected(H: Subgroups(integerGroup)): BasedConnected(Sigma(t: Circle_, CosetCover(H, t)), (base, cosetSheet(H, intZero))) =
+    let e = turnConnected(CosetCover(H), cosetSheet(H, intZero)) in
+    fst(snd(snd(e)))(transport(
+        path i => Surjective(Int, CosetCover(H, base), λ z => cosetTurns(H, z, rev(i))),
+        cosetSheetOnto(H)
+    ))
+
+pub lemma cosetReturn(H: Subgroups(integerGroup), z: Int): BiEquiv(TurnFixed(z, CosetCover(H), cosetSheet(H, intZero)), fst(H)(z)) =
+    let P = path i => Path(CosetCover(H, base), cosetTurns(H, z, i), cosetSheet(H, intZero)) in
+    composeEquiv[P(i0), P(i1), fst(H)(z)](
+        pathToEquiv(P),
+        projectionKernel(integerGroup, fst(H), abelianNormal(integerAbelian, fst(H), snd(H)), z)
+    )
+
+pub opaque cosetStabilizer(H: Subgroups(integerGroup)): Path(
+    Subgroups(integerGroup),
+    turnSubgroup(CosetCover(H), cosetSheetSet(H), cosetSheet(H, intZero)),
+    H
+) =
+    let K = turnSubgroup(CosetCover(H), cosetSheetSet(H), cosetSheet(H, intZero)) in
+    subgroupPath(
+        integerGroup,
+        K,
+        H,
+        λ z => fst(cosetReturn(H, z)),
+        λ z => fst(snd(snd(cosetReturn(H, z))))
+    )

@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { Surjective, byPairs, bySurjection, byTriples }
+import "group.jhl" { Group, groupSet, makeGroup, mul }
+import "grouphom.jhl" { Preserves }
+import "monoid.jhl" { makeMonoid }
+import "operation.jhl" { BinOp }
+
+// Group laws are propositions on a set. It suffices to verify them on
+// representatives, including when the representatives form a higher type.
+pub def groupOn[A: Type, B: Type](
+    p: A -> B,
+    onto: Surjective(A, B, p),
+    s: IsSet(B),
+    op: BinOp(B),
+    e: B,
+    inv: B -> B,
+    assoc: Pi(a: A, Pi(b: A, Pi(c: A, Path(B, op(op(p(a), p(b)), p(c)), op(p(a), op(p(b), p(c))))))),
+    left: Pi(a: A, Path(B, op(e, p(a)), p(a))),
+    right: Pi(a: A, Path(B, op(p(a), e), p(a))),
+    cancelL: Pi(a: A, Path(B, op(inv(p(a)), p(a)), e)),
+    cancelR: Pi(a: A, Path(B, op(p(a), inv(p(a))), e))
+): Group(B) =
+    let M = makeMonoid[B](
+            op,
+            s,
+            byTriples(
+                p,
+                onto,
+                λ x => λ y => λ z => Path(B, op(op(x, y), z), op(x, op(y, z))),
+                λ x => λ y => λ z => s(op(op(x, y), z), op(x, op(y, z))),
+                assoc
+            ),
+            e,
+            bySurjection(p, onto, λ x => Path(B, op(e, x), x), λ x => s(op(e, x), x), left),
+            bySurjection(p, onto, λ x => Path(B, op(x, e), x), λ x => s(op(x, e), x), right)
+        ) in
+    makeGroup[B](
+        M,
+        inv,
+        bySurjection(
+            p,
+            onto,
+            λ x => Path(B, op(inv(x), x), e),
+            λ x => s(op(inv(x), x), e),
+            cancelL
+        ),
+        bySurjection(
+            p,
+            onto,
+            λ x => Path(B, op(x, inv(x)), e),
+            λ x => s(op(x, inv(x)), e),
+            cancelR
+        )
+    )
+
+pub opaque preservesOn.{u = 0}[A: Type, B: Type, C: Type(u)](
+    p: A -> B,
+    onto: Surjective(A, B, p),
+    G: Group(B),
+    H: Group(C),
+    f: B -> C,
+    h: Pi(a: A, Pi(b: A, Path(C, f(mul(G, p(a), p(b))), mul(H, f(p(a)), f(p(b))))))
+): Preserves.{0, u}(B, C, G, H, f) =
+    byPairs.{u}[A, B](
+        p,
+        onto,
+        λ x => λ y => Path(C, f(mul(G, x, y)), mul(H, f(x), f(y))),
+        λ x => λ y => groupSet(H, f(mul(G, x, y)), mul(H, f(x), f(y))),
+        h
+    )

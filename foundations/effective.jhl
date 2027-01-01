@@ -1,0 +1,171 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_, ua_ }
+import "equivalence.jhl" { biInjective }
+import "homotopy.jhl" { functionPaths }
+import "pathequiv.jhl" { IsGroupoid }
+import "proposition.jhl" { IsProp, propLine }
+import "quotient.jhl" { Quotient, classOf, quotRec, quotientByMap, quotientSet, relate }
+import "sets.jhl" {
+    IsSet,
+    SetObject,
+    arrowSet,
+    injectiveSet,
+    isPropProp,
+    isSetProp,
+    piSet,
+    propSet,
+    sigmaPathExt
+}
+import "settrunc.jhl" { SetTrunc, inc0, inc0Onto, setTruncRec, truncIsSet }
+import "surjection.jhl" { Surjective, composeSurjective }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "univalence.jhl" { typePathExt }
+
+// The type of small propositions is a set in the next universe.
+pub def Props(): Type(1) = Sigma(A: Type, IsProp(A))
+
+pub opaque propsSet(x: Props, y: Props, p: Path(Props, x, y), q: Path(Props, x, y)): Path(Path(Props, x, y), p, q) =
+    sigmaPathExt.{1, 0}[Type](
+        IsProp,
+        λ A => propSet[IsProp(A)](isPropProp(A)),
+        x,
+        y,
+        p,
+        q,
+        typePathExt(
+            path i => fst(p(i)),
+            path i => fst(q(i)),
+            λ a => snd(y)(transport(path i => fst(p(i)), a))(transport(path i => fst(q(i)), a))
+        )
+    )
+
+pub lemma propExt(x: Props, y: Props, f: fst(x) -> fst(y), g: fst(y) -> fst(x)): Path(Props, x, y) =
+    let e = equiv_[fst(x), fst(y)](f, g, λ a => snd(x)(g(f(a)))(a), λ b => snd(y)(f(g(b)))(b)) in
+    let h = propLine(
+            path i => IsProp(ua_[fst(x), fst(y)](e, i)),
+            snd(x),
+            snd(y),
+            isPropProp(fst(y))
+        ) in
+    path i => (ua_[fst(x), fst(y)](e, i), h(i))
+
+// The set of small propositions lives one level above the representatives.
+pub def quotPredicate[A: Type](
+    R: A -> A -> Type,
+    P: A -> Props,
+    h: Pi(a: A, Pi(b: A, R(a, b) -> Path(Props, P(a), P(b)))),
+    t: Quotient(A, R)
+): Props =
+    quotRec.{1}[A, Props](R, propsSet, P, h, t)
+
+pub def EquivalenceRel(A: Type, R: A -> A -> Type): Type =
+    Sigma(prop: Pi(a: A, Pi(b: A, IsProp(R(a, b)))), Sigma(id: Pi(a: A, R(a, a)), Sigma(rev_: Pi(a: A, Pi(b: A, R(a, b) -> R(b, a))), Pi(a: A, Pi(b: A, Pi(c: A, R(a, b) -> R(b, c) -> R(a, c)))))))
+
+// Fix a and descend R(a, -). Transporting reflexivity along an
+// equality of classes recovers a witness in the original relation.
+pub opaque effective[A: Type](
+    R: A -> A -> Type,
+    E: EquivalenceRel(A, R),
+    a: A,
+    b: A,
+    q: Path(Quotient(A, R), classOf(A, R, a), classOf(A, R, b))
+): R(a, b) =
+    let P: A -> Props = λ x => (R(a, x), fst(E)(a)(x)) in
+    let rev_ = fst(snd(snd(E))) in
+    let join_ = snd(snd(snd(E))) in
+    let D = quotPredicate[A](
+            R,
+            P,
+            λ x => λ y => λ w => propExt(
+                P(x),
+                P(y),
+                λ u => join_(a, x, y, u, w),
+                λ v => join_(a, y, x, v, rev_(x, y, w))
+            )
+        ) in
+    transport(path i => fst(D(q(i))), fst(snd(E))(a))
+
+pub lemma quotientPath[A: Type](R: A -> A -> Type, E: EquivalenceRel(A, R), a: A, b: A): BiEquiv(Path(Quotient(A, R), classOf(A, R, a), classOf(A, R, b)), R(a, b)) =
+    let get = effective[A](R, E, a, b) in
+    let put = relate(A, R, a, b) in
+    let s = quotientSet(A, R, classOf(A, R, a), classOf(A, R, b)) in
+    equiv_[Path(Quotient(A, R), classOf(A, R, a), classOf(A, R, b)), R(a, b)](get, put, λ p => s(put(get(p)), p), λ r => fst(E)(a)(b)(get(put(r)))(r))
+
+// Equality of representatives in the set truncation amounts to mere
+// existence of a path. The predicate descends into the set of propositions.
+pub lemma setTruncPath(A: Type, x: A, y: A): BiEquiv(Path(SetTrunc(A), inc0(A, x), inc0(A, y)), Trunc(Path(A, x, y))) =
+    let D = setTruncRec.{1}[A, Props](λ a => (Trunc(Path(A, x, a)), truncIsProp(Path(A, x, a))), propsSet) in
+    let E = Path(SetTrunc(A), inc0(A, x), inc0(A, y)) in
+    let h = truncIsSet(A, inc0(A, x), inc0(A, y)) in
+    let get = λ p: E => transport(path i => fst(D(p(i))), inc(Path(A, x, x), refl)) in
+    let put = truncRec[Path(A, x, y), E](λ p => path i => inc0(A, p(i)), h) in
+    equiv_[E, Trunc(Path(A, x, y))](
+        get,
+        put,
+        λ p => h(put(get(p)), p),
+        λ q => truncIsProp(Path(A, x, y), get(put(q)), q)
+    )
+
+// Univalence makes transport injective. This compares types in different
+// universes without lifting the codomain of the transport function.
+pub opaque setPathSet.{u = 0}(A: Type(u), B: Type(u), s: IsSet(B)): IsSet(Path(Type(u), A, B)) =
+    injectiveSet[Path(Type(u), A, B), A -> B](
+        λ p => λ x => transport(p, x),
+        arrowSet[A, B](s),
+        λ p => λ q => λ h => typePathExt(p, q, λ x => path i => h(i, x))
+    )
+
+// Extensionality reduces a path of families to a dependent product
+// of paths of types. Only the target fibers have to be sets.
+pub opaque familyPathSet.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), G: X -> Type(v), s: Pi(x: X, IsSet(G(x)))): IsSet(Path(X -> Type(v), F, G)) =
+    let B = λ x: X => Path(Type(v), F(x), G(x)) in
+    let e = functionPaths.{u, v + 1}[X](λ x => Type(v), F, G) in
+    injectiveSet[Path(X -> Type(v), F, G), Pi(x: X, B(x))](
+        fst(e),
+        piSet.{u, v + 1}[X](B, λ x => setPathSet(F(x), G(x), s(x))),
+        biInjective(fst(e), snd(e))
+    )
+
+// A propositional condition on a family adds no path data.
+// It is enough to prove sethood of the fibers for families
+// that satisfy this condition.
+pub opaque familySubtypeGroupoid.{u = 0, v = 0, w = 0}[X: Type(u)](
+    B: (X -> Type(v)) -> Type(w),
+    h: Pi(F: X -> Type(v), IsProp(B(F))),
+    s: Pi(C: Sigma(F: X -> Type(v), B(F)), Pi(x: X, IsSet(fst(C)(x))))
+): IsGroupoid(Sigma(F: X -> Type(v), B(F))) =
+    let A = X -> Type(v) in
+    let T = Sigma(F: A, B(F)) in
+    λ C => λ D => injectiveSet[Path(T, C, D), Path(A, fst(C), fst(D))](
+        λ p => path i => fst(p(i)),
+        familyPathSet.{u, v}[X](fst(C), fst(D), s(D)),
+        λ p => λ q => sigmaPathExt.{max(u, v + 1), w}[A](B, λ F => propSet[B(F)](h(F)), C, D, p, q)
+    )
+
+// A path of sets is determined by the path of carriers. It follows
+// that the universe of sets forms a groupoid at every level.
+pub opaque setsGroupoid.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}): IsSet(Path(SetObject.{u}, X, Y)) =
+    injectiveSet[Path(SetObject.{u}, X, Y), Path(Type(u), fst(X), fst(Y))](
+        λ p => path i => fst(p(i)),
+        setPathSet(fst(X), fst(Y), snd(Y)),
+        λ p => λ q => sigmaPathExt.{u + 1, u}[Type(u)](IsSet.{u}, λ A => propSet[IsSet(A)](isSetProp(A)), X, Y, p, q)
+    )
+
+// The target can have higher paths. Matching a relation with mere
+// paths of its representatives presents the set of components.
+pub def quotientComponents[A: Type, B: Type](
+    R: A -> A -> Type,
+    f: A -> B,
+    onto: Surjective(A, B, f),
+    e: Pi(x: A, Pi(y: A, BiEquiv(Trunc(Path(B, f(x), f(y))), R(x, y))))
+): BiEquiv(Quotient(A, R), SetTrunc(B)) =
+    let g = λ x: A => inc0(B, f(x)) in
+    let p = λ x: A => λ y: A => setTruncPath(B, f(x), f(y)) in
+    quotientByMap[A, SetTrunc(B)](
+        R,
+        truncIsSet(B),
+        g,
+        λ x => λ y => λ r => fst(snd(snd(p(x, y))))(fst(snd(snd(e(x, y))))(r)),
+        λ x => λ y => λ q => fst(e(x, y))(fst(p(x, y))(q)),
+        composeSurjective[A, B, SetTrunc(B)](f, inc0(B), onto, inc0Onto(B))
+    )

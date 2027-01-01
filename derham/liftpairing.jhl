@@ -1,0 +1,88 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/bilinear.jhl" { BilinearMap, bilinearLeft, bilinearRight }
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../algebra/module.jhl" { LinearMap, Module, scalarHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../differential/derivation.jhl" { mapDerivation }
+import "../differential/kahler.jhl" { Kahler, differential, kahlerD, kahlerModule }
+import "../foundations/cubical.jhl" { concat }
+import "eliminate.jhl" { extendForms, nextExt }
+import "module.jhl" { nextModule }
+import "step.jhl" { FormPair, NextForms, nextAbelian, prepend, prevForms, topForms, topModule }
+
+// Linear maps from the next module correspond to bilinear maps
+// Ω¹ × M -> N that kill (da, da ∧ x) for x in the previous degree.
+pub def NextPairing[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    S: FormPair(C),
+    W: Module(A, N, C)
+): Type =
+    let L = Kahler[R, A](K, C, h) in
+    let d = differential(R, A, C, fst(h)) in
+    Sigma(b: BilinearMap[A, L, topForms(C, S), N](C, kahlerModule[R, A](K, C, h), topModule(C, S), W), Pi(a: A, Pi(x: prevForms(C, S), Path(N, fst(b)(d(a))(prepend(C, S, a, x)), unit(fst(fst(W)))))))
+
+// Evaluation on da ∧ y is b(da,y). To check d(ac), differentiate
+// with y fixed, then move the scalars a and c to the second input.
+pub def pairingHom[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    S: FormPair(C),
+    W: Module(A, N, C),
+    f: NextPairing[R, A, N](K, C, h, S, W)
+): GroupHom(NextForms(R, A, C, fst(h), S), N, fst(nextAbelian[R, A](C, fst(h), S)), fst(fst(W))) =
+    let L = Kahler[R, A](K, C, h) in
+    let M = topForms(C, S) in
+    let U = kahlerModule[R, A](K, C, h) in
+    let V = topModule(C, S) in
+    let p = mul(fst(fst(W))) in
+    let d = differential(R, A, C, fst(h)) in
+    let l = bilinearLeft[A, L, M, N](C, U, V, W, fst(f)) in
+    let r = bilinearRight[A, L, M, N](C, U, V, W, fst(f)) in
+    let e = λ y: M => mapDerivation[R, A, L, N](K, C, h, U, W, r(y), kahlerD[R, A](K, C, h)) in
+    let u = extendForms[R, A, N](
+            C,
+            fst(h),
+            S,
+            fst(W),
+            λ a => fst(fst(f))(d(a)),
+            λ a => λ b => λ y => snd(fst(e(y)))(a)(b),
+            λ a => λ b => λ y => let v = path i => p(snd(l(d(b)))(a)(y)(rev(i)), snd(l(d(a)))(b)(y)(rev(i))) in
+            concat(fst(snd(e(y)))(a)(b), v(i1), v),
+            λ a => λ y => snd(snd(e(y)))(a),
+            λ a => snd(fst(l(d(a)))),
+            snd(f)
+        ) in
+    (u, λ x => λ y => refl)
+
+pub def liftPairing[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    S: FormPair(C),
+    W: Module(A, N, C),
+    f: NextPairing[R, A, N](K, C, h, S, W)
+): LinearMap[A, NextForms(R, A, C, fst(h), S), N](C, nextModule[R, A](C, fst(h), S), W) =
+    let T = NextForms(R, A, C, fst(h), S) in
+    let V = nextModule[R, A](C, fst(h), S) in
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    let u = pairingHom[R, A, N](K, C, h, S, W, f) in
+    let d = differential(R, A, C, fst(h)) in
+    let l = fst(snd(fst(f))) in
+    (
+        u,
+        λ c => nextExt[R, A, N](
+            C,
+            fst(h),
+            S,
+            fst(W),
+            composeHom[T, T, N](G, G, H, scalarHom[A, T](C, V, c), u),
+            composeHom[T, N, N](G, H, H, u, scalarHom[A, N](C, W, c)),
+            λ a => snd(l(d(a)))(c)
+        )
+    )

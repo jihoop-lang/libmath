@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/list.jhl" { List_, cons_, insertAll, listMap, nil_ }
+import "../data/nat.jhl" { Nat }
+import "../data/natorder.jhl" { natLess }
+import "ringexpr.jhl" { RingExpr, rAdd, rMul, rNeg, rOne, rVar, rZero }
+
+// Repeated variables record exponents and repeated monomials record
+// coefficients. The empty product is one and the empty sum is zero.
+pub def RingMonomial(): Type = List_(Nat)
+
+pub def RingSum(): Type = List_(RingMonomial)
+
+pub def RingExpansion(): Type = Sigma(positive: RingSum, RingSum)
+
+// Higher unary indices have deeper constructor trees. Put those at the
+// front so the longest list suffix contains the smallest indices.
+pub def ringIndexBefore(x: Nat, y: Nat): Bool = natLess(y, x)
+
+pub def monomialBefore(xs: RingMonomial): RingMonomial -> Bool =
+    match xs {
+        nil_ => λ ys => match ys {
+                nil_ => false,
+                cons_(_, _) => true
+            },
+        cons_(x, _) with (less) => λ ys => let step: (RingMonomial -> Bool) -> Bool = match ys {
+                    nil_ => λ jhl_unused1000 => false,
+                    cons_(y, zs) => λ rest => if ringIndexBefore(x, y) { true } else { if ringIndexBefore(y, x) { false } else { rest(zs) } }
+                } in
+            step(less)
+    }
+
+pub def multiplyMonomials(x: RingMonomial, y: RingMonomial): RingMonomial =
+    insertAll(ringIndexBefore, x, y)
+
+pub def addSums(p: RingSum, q: RingSum): RingSum = insertAll(monomialBefore, p, q)
+
+pub def scaleSum(x: RingMonomial, p: RingSum): RingSum =
+    listMap(p, RingMonomial, multiplyMonomials(x))
+
+pub def multiplySums(p: RingSum, q: RingSum): RingSum =
+    match p {
+        nil_ => nil_(RingMonomial),
+        cons_(x, _) with (rest) => addSums(scaleSum(x, q), rest)
+    }
+
+pub def addExpansions(p: RingExpansion, q: RingExpansion): RingExpansion =
+    (addSums(fst(p), fst(q)), addSums(snd(p), snd(q)))
+
+pub def multiplyExpansions(p: RingExpansion, q: RingExpansion): RingExpansion =
+    (
+        addSums(multiplySums(fst(p), fst(q)), multiplySums(snd(p), snd(q))),
+        addSums(multiplySums(fst(p), snd(q)), multiplySums(snd(p), fst(q)))
+    )
+
+pub def expandRing(e: RingExpr): RingExpansion =
+    let z = nil_(RingMonomial) in
+    match e {
+        rZero => (z, z),
+        rOne => (cons_(RingMonomial, nil_(Nat), z), z),
+        rVar(k) => (cons_(RingMonomial, cons_(Nat, k, nil_(Nat)), z), z),
+        rNeg(_) with (p) => (snd(p), fst(p)),
+        rAdd(_, _) with (p, q) => addExpansions(p, q),
+        rMul(_, _) with (p, q) => multiplyExpansions(p, q)
+    }
+
+// Move each negative part to the other side. Equality of the resulting
+// lists is the entire certificate and is usually witnessed by refl.
+pub def RingCertificate(e: RingExpr, f: RingExpr): Type =
+    let p = expandRing(e) in
+    let q = expandRing(f) in
+    Path(RingSum, addSums(fst(p), snd(q)), addSums(fst(q), snd(p)))

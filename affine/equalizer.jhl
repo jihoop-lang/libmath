@@ -1,0 +1,92 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/fraction.jhl" { Expansion, Fraction, denOne, fractionEffective, localize }
+import "../algebra/extensionideal.jhl" { moduleEqualizingIdeal }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/ring.jhl" { CommRing, oneTimes, ringOne, times, timesOne }
+import "../algebra/ringhom.jhl" { ringSet }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { Injective }
+import "../foundations/truncation.jhl" { Trunc, truncRec }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/morphism.jhl" { Global }
+import "../geometry/spectrum.jhl" { Spec, pointDen }
+import "../geometry/stalk.jhl" { Stalk }
+import "../geometry/structure.jhl" { globalElement }
+import "radical.jhl" { IdealConditions, MeetsIdeal, RadicalDetection, detectSmall, onePower }
+
+// The ideal of scalars equalizing x and y. No regularity of a
+// denominator is assumed, so zero divisors cause no exception.
+pub def Equalizing[A: Type](C: CommRing(A), x: A, y: A, a: A): Type =
+    Path(A, times(fst(C), a, x), times(fst(C), a, y))
+
+pub opaque equalizingIdeal[A: Type](C: CommRing(A), x: A, y: A): IdealConditions.{0}(C, Equalizing(C, x, y)) =
+    let I_ = moduleEqualizingIdeal[A, A](C, regularModule(C), x, y) in
+    let H = fst(I_) in
+    (fst(H), (fst(snd(H)), (fst(snd(snd(H))), snd(I_))))
+
+// A common expansion of x/1 and y/1 exhibits two multipliers whose
+// products with 1 agree. Thus either multiplier equalizes x and y.
+pub opaque equalizingMeets[A: Type](
+    C: CommRing(A),
+    x: A,
+    y: A,
+    p: Spec(C),
+    e: Path(Stalk(C, p), localize(C, pointDen(C, p), x), localize(C, pointDen(C, p), y))
+): MeetsIdeal.{0}(C, Equalizing(C, x, y), p) =
+    let R = fst(C) in
+    let T = pointDen(C, p) in
+    let a: Fraction(C, T) = (x, denOne(C, T)) in
+    let b: Fraction(C, T) = (y, denOne(C, T)) in
+    λ Q => λ h => λ k => truncRec[Expansion(C, T, a, b), Q](
+        λ w => let u = fst(w) in
+        let v = fst(snd(w)) in
+        let q = snd(snd(w)) in
+        let d = path i => hcomp(
+                A,
+                fst(snd(q(i))),
+                rev(i),
+                path j => timesOne(R, fst(u), j),
+                i,
+                path j => timesOne(R, fst(v), j)
+            ) in
+        k(
+            fst(u),
+            snd(u),
+            concat(path i => fst(q(i)), times(R, fst(u), y), path i => times(R, d(rev(i)), y))
+        ),
+        h,
+        fractionEffective(C, T, a, b, e)
+    )
+
+pub opaque equalizingPower[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    f: A,
+    x: A,
+    y: A,
+    e: Pi(p: Spec(C), fst(p)(f) -> Path(Stalk(C, p), localize(C, pointDen(C, p), x), localize(C, pointDen(C, p), y)))
+): Trunc(Sigma(n: Nat, Equalizing(C, x, y, ringPower(C, f, n)))) =
+    detectSmall(
+        C,
+        h,
+        Equalizing(C, x, y),
+        equalizingIdeal(C, x, y),
+        f,
+        λ p => λ t => equalizingMeets(C, x, y, p, e(p, t))
+    )
+
+// Apply the equality criterion on D(1) to recover equality in A.
+pub opaque globalElementInjective[A: Type](C: CommRing(A), h: RadicalDetection(C)): Injective(A, Global(affineSpace(C)), globalElement(C)) =
+    let R = fst(C) in
+    let f = ringOne(R) in
+    λ x => λ y => λ e => let P = Equalizing(C, x, y) in
+    let t = equalizingPower(C, h, f, x, y, λ p => λ u => path i => fst(e(i))(p)(star)) in
+    truncRec[Sigma(n: Nat, P(ringPower(C, f, n))), Path(A, x, y)](
+        λ w => let q = transport(path i => P(onePower(C, fst(w), i)), snd(w)) in
+        path i => hcomp(A, q(i), rev(i), path j => oneTimes(R, x, j), i, path j => oneTimes(R, y, j)),
+        ringSet(C, x, y),
+        t
+    )

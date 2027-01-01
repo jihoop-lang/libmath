@@ -1,0 +1,94 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup }
+import "../foundations/component.jhl" {
+    Component,
+    componentBase,
+    componentElim,
+    componentLoopBiInv,
+    componentTwoType,
+    connectedAlong
+}
+import "../foundations/pathequiv.jhl" { IsGroupoid, groupoidAlong }
+import "../foundations/proposition.jhl" { IsProp }
+import "klabels.jhl" { labelValue, labeledK1 }
+import "labeltranslation.jhl" { labelDelooping }
+import "looplabels.jhl" { LabeledType }
+import "torsor.jhl" { K1, kBase, kConnected, kPaths }
+
+// The loop computation, connectedness and 2-truncation characterize
+// the pointed space used for the second delooping.
+pub def SecondDelooping[A: Type](D: AbelianGroup(A), X: Type(3), b: X): Type(3) =
+    Sigma(e: BiEquiv(Path(X, b, b), K1(A, fst(D))), Sigma(beta: Path(K1(A, fst(D)), fst(e)(refl), kBase(fst(D))), Sigma(connected: Pi(P: X -> Type(2), (Pi(x: X, IsProp(P(x)))) -> P(b) -> Pi(x: X, P(x))), Pi(x: X, Pi(y: X, IsGroupoid(Path(X, x, y)))))))
+
+// Realize the space as the component of the labeled torsor groupoid.
+// Expose that identification by a path. This keeps concatenation of
+// squares from normalizing inside the entire univalent presentation.
+private opaque realizeK2[A: Type](D: AbelianGroup(A)): Sigma(X: Type(3), Sigma(b: X, Sigma(model: Path(Sigma(Y: Type(3), Y), (X, b), (Component(labeledK1(D)), componentBase(labeledK1(D)))), SecondDelooping(D, X, b)))) =
+    let U = labeledK1(D) in
+    let X = Component(U) in
+    let b = componentBase(U) in
+    let K = K1(A, fst(D)) in
+    let e: BiEquiv(Path(X, b, b), K) = (
+            λ p => labelValue(D, path i => fst(p(i))),
+            componentLoopBiInv[LabeledType.{0, 1}(A), K](U, labelDelooping(D))
+        ) in
+    let beta = path i => transp(refl(K), i, kBase(fst(D))) in
+    let s = groupoidAlong(labelDelooping(D), kPaths(fst(D))) in
+    (X, (b, (refl, (e, (beta, (componentElim(U), componentTwoType(U, s)))))))
+
+pub def K2(A: Type, D: AbelianGroup(A)): Type(3) = fst(realizeK2(D))
+
+pub def k2Base[A: Type](D: AbelianGroup(A)): K2(A, D) = fst(snd(realizeK2(D)))
+
+pub def k2Model[A: Type](D: AbelianGroup(A)): Path(
+    Sigma(X: Type(3), X),
+    (K2(A, D), k2Base(D)),
+    (Component(labeledK1(D)), componentBase(labeledK1(D)))
+) =
+    fst(snd(snd(realizeK2(D))))
+
+pub def k2Structure[A: Type](D: AbelianGroup(A)): SecondDelooping(D, K2(A, D), k2Base(D)) =
+    snd(snd(snd(realizeK2(D))))
+
+pub def K2Loops[A: Type](D: AbelianGroup(A)): Type(3) =
+    Path(K2(A, D), k2Base(D), k2Base(D))
+
+pub def k2LoopEquiv[A: Type](D: AbelianGroup(A)): BiEquiv(K2Loops(D), K1(A, fst(D))) =
+    fst(k2Structure(D))
+
+pub lemma k2LoopBeta[A: Type](D: AbelianGroup(A)): Path(K1(A, fst(D)), fst(k2LoopEquiv(D))(refl), kBase(fst(D))) =
+    fst(snd(k2Structure(D)))
+
+pub lemma k2Connected[A: Type](
+    D: AbelianGroup(A),
+    P: K2(A, D) -> Type(2),
+    s: Pi(x: K2(A, D), IsProp(P(x))),
+    d: P(k2Base(D)),
+    x: K2(A, D)
+): P(x) =
+    fst(snd(snd(k2Structure(D))))(P)(s)(d)(x)
+
+// The loop space has elimination into propositions in all universes,
+// obtained from the torsor model.
+pub lemma k2LoopsConnected.{v = 0}[A: Type](
+    D: AbelianGroup(A),
+    P: K2Loops(D) -> Type(v),
+    s: Pi(x: K2Loops(D), IsProp(P(x))),
+    d: P(refl),
+    x: K2Loops(D)
+): P(x) =
+    connectedAlong.{3, 1, v}[K2Loops(D), K1(A, fst(D))](
+        k2LoopEquiv(D),
+        refl,
+        kBase(fst(D)),
+        k2LoopBeta(D),
+        kConnected.{v}[A](fst(D)),
+        P,
+        s,
+        d,
+        x
+    )
+
+// Every path space is a groupoid, at arbitrary endpoints.
+pub lemma k2Paths[A: Type](D: AbelianGroup(A), x: K2(A, D), y: K2(A, D)): IsGroupoid(Path(K2(A, D), x, y)) =
+    snd(snd(snd(k2Structure(D))))(x)(y)

@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, fromPathP }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/fibers.jhl" { biInvFromFibers }
+import "../foundations/homotopy.jhl" { familyUnivalence }
+import "../foundations/pointfamily.jhl" { PointedFamilyEquiv }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { equivFiberContr, isBiInvProp }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/truncation.jhl" { truncRec }
+import "connected.jhl" { connectedPropAt }
+import "monodromy.jhl" { BasedConnected }
+import "pointedfamilies.jhl" { pointedFamilyEquivProp }
+import "universaldeck.jhl" { DeckLoops, deckAt }
+
+// Evaluation at each sheet identifies deck transformations with all
+// sheets over the same point. We use this form of regularity for
+// covers with connected total space.
+pub def RegularCover[X: Type](P: X -> Type): Type(1) =
+    Pi(t: X, Pi(x: P(t), BiInv(DeckLoops(P), P(t), λ p => deckAt(P, p, t, x))))
+
+pub def regularDeckOrbit[X: Type](P: X -> Type, d: RegularCover(P), t: X, x: P(t)): BiEquiv(DeckLoops(P), P(t)) =
+    (λ p => deckAt(P, p, t, x), d(t, x))
+
+pub lemma regularDeckMoves[X: Type](P: X -> Type, d: RegularCover(P), t: X, x: P(t), y: P(t)): IsContr(Sigma(p: DeckLoops(P), Path(P(t), transport(path i => p(i, t), x), y))) =
+    equivFiberContr.{1, 0}[DeckLoops(P), P(t)](regularDeckOrbit(P, d, t, x), y)
+
+// Only ask for the image of r. A deck transformation need not agree
+// with transport along the loop on every sheet.
+pub def ExtendsLoops[X: Type](a: X, P: X -> Type, r: P(a)): Type =
+    Pi(p: Path(X, a, a), PointedFamilyEquiv.{0, 0, 0}[X](a, P, r, P, transport(path i => P(p(i)), r)))
+
+private opaque regularExtends[X: Type](a: X, P: X -> Type, r: P(a), d: RegularCover(P)): ExtendsLoops(a, P, r) =
+    let e = regularDeckOrbit(P, d, a, r) in
+    let f = familyUnivalence.{0, 0}[X](P, P) in
+    λ p => let y = transport(path i => P(p(i)), r) in
+    let q = fst(snd(snd(e)))(y) in
+    (fst(f)(q), snd(snd(snd(e)))(y))
+
+// Every sheet is merely reached by a path in the total space. The
+// extension attached to the projected loop is unique with its image
+// at r, so the mere existence of that path suffices.
+private opaque deckExtension[X: Type](
+    a: X,
+    P: X -> Type,
+    r: P(a),
+    c: BasedConnected(Sigma(t: X, P(t)), (a, r)),
+    s: IsSet(P(a)),
+    h: ExtendsLoops(a, P, r),
+    y: P(a)
+): IsContr(PointedFamilyEquiv.{0, 0, 0}[X](a, P, r, P, y)) =
+    let T = Sigma(t: X, P(t)) in
+    let D = Path(T, (a, r), (a, y)) in
+    let E = PointedFamilyEquiv.{0, 0, 0}[X](a, P, r, P, y) in
+    let k = pointedFamilyEquivProp[X](a, P, r, c, P, y, s) in
+    let build: D -> E = λ p => let q = path i => fst(p(i)) in
+        let v = h(q) in
+        let w = fromPathP(path i => P(q(i)), r, y, path i => snd(p(i))) in
+        (fst(v), concat(snd(v), y, w)) in
+    let z = truncRec[D, E](build, k, c((a, y))) in
+    (z, k(z))
+
+private opaque regularFromLoops[X: Type](
+    a: X,
+    P: X -> Type,
+    r: P(a),
+    c: BasedConnected(Sigma(t: X, P(t)), (a, r)),
+    s: IsSet(P(a)),
+    h: ExtendsLoops(a, P, r)
+): RegularCover(P) =
+    let T = Sigma(t: X, P(t)) in
+    let b: T = (a, r) in
+    let E = Pi(t: X, BiEquiv(P(t), P(t))) in
+    let f = λ e: E => fst(e(a))(r) in
+    let d = biInvFromFibers[E, P(a)](f, deckExtension(a, P, r, c, s, h)) in
+    let e = composeEquiv[DeckLoops(P), E, P(a)](familyUnivalence.{0, 0}[X](P, P), (f, d)) in
+    let k = λ z: T => λ p: DeckLoops(P) => deckAt(P, p, fst(z), snd(z)) in
+    let w = connectedPropAt.{1}[T](
+            b,
+            c,
+            λ z => BiInv(DeckLoops(P), P(fst(z)), k(z)),
+            λ z => isBiInvProp[DeckLoops(P), P(fst(z))](k(z)),
+            b,
+            snd(e)
+        ) in
+    λ t => λ x => w((t, x))
+
+pub lemma regularCoverCriterion[X: Type](
+    a: X,
+    P: X -> Type,
+    r: P(a),
+    c: BasedConnected(Sigma(t: X, P(t)), (a, r)),
+    s: IsSet(P(a))
+): BiEquiv(RegularCover(P), ExtendsLoops(a, P, r)) =
+    let g: IsProp(RegularCover(P)) = λ d => λ e => path i => λ t => λ x => isBiInvProp[DeckLoops(P), P(t)](λ p => deckAt(P, p, t, x), d(t, x), e(t, x), i) in
+    let k: IsProp(ExtendsLoops(a, P, r)) = λ f => λ h => path i => λ p => pointedFamilyEquivProp[X](a, P, r, c, P, transport(path j => P(p(j)), r), s, f(p), h(p), i) in
+    propEquiv[RegularCover(P), ExtendsLoops(a, P, r)](g, k, regularExtends(a, P, r), regularFromLoops(a, P, r, c, s))

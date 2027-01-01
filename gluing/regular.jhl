@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/proposition.jhl" { propLine }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/morphism.jhl" { inverseOpen, pullSection, stalkMap }
+import "../geometry/reflection.jhl" { reflectRegular }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, stalkAt, structure }
+import "../geometry/sheaf.jhl" { Assignment, Regular, RegularAt, Section, restrictSection }
+import "../geometry/space.jhl" { Open, Points, Space, SubOpen, preOpen }
+import "chart.jhl" { ChartEquivalence, RegularAlong }
+import "overlap.jhl" { JoinGerms, JoinPoints, MeetPoints }
+import "span.jhl" { Embedding }
+
+// Pull the section from X to the overlap. The two inverse images
+// of U are related by the point identification. The germ equation
+// identifies the restricted section with the assignment from Y.
+pub opaque transferToOverlap(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: Space,
+    l: Embedding(fst(X), S),
+    r: Embedding(fst(Y), S),
+    join_: JoinPoints(Z, X, Y, j, k, S, l, r),
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    f: ChartEquivalence(S, F, R, X, l),
+    g: ChartEquivalence(S, F, R, Y, r),
+    h: JoinGerms(Z, X, Y, j, k, S, l, r, join_, F, R, f, g),
+    U: Open(S),
+    a: Pi(s: Points(S), fst(U)(s) -> F(s)),
+    reg: RegularAlong(S, F, R, X, l, f, U, a)
+): let V = preOpen(fst(Y), S, fst(r), fst(snd(r)), U) in
+let y = fst(fst(k)) in
+Regular(
+    fst(Z),
+    fst(structure(Z)),
+    inverseOpen(Z, Y, fst(k), V),
+    λ w => λ u => fst(stalkMap(Z, Y, fst(k), w))(fst(fst(g(y(w))))(a(fst(r)(y(w)), u)))
+) =
+    let T = fst(Z) in
+    let H = fst(structure(Z)) in
+    let D = preOpen(fst(X), S, fst(l), fst(snd(l)), U) in
+    let V = preOpen(fst(Y), S, fst(r), fst(snd(r)), U) in
+    let A = inverseOpen(Z, X, fst(j), D) in
+    let B = inverseOpen(Z, Y, fst(k), V) in
+    let b: Section(fst(X), fst(structure(X)), D) = (λ x => λ u => fst(fst(f(x)))(a(fst(l)(x), u)), reg) in
+    let sub: SubOpen(T, B, A) = λ w => λ u => transport(path i => fst(U)(join_(w, rev(i))), u) in
+    let c = restrictSection(T, H, A, B, sub, pullSection(Z, X, fst(j), D, b)) in
+    let y = fst(fst(k)) in
+    let z: Assignment(T, H, B) = λ w => λ u => fst(stalkMap(Z, Y, fst(k), w))(fst(fst(g(y(w))))(a(fst(r)(y(w)), u))) in
+    let equal: Pi(w: Points(T), Pi(u: fst(B)(w), Path(stalkAt(Z, w), fst(c)(w)(u), z(w, u)))) = λ w => λ u => let p = join_(w) in
+        let q = propLine(path i => fst(U)(p(i)), sub(w, u), u, fst(snd(U))(p(i1))) in
+        h(w, a(p(i0), sub(w, u)), a(p(i1), u), path i => a(p(i), q(i))) in
+    transport(path i => Regular(T, H, B, λ w => λ u => equal(w, u, i)), snd(c))
+
+// If U lies in the image of X, every point of Y lying over U lifts
+// to the overlap. Reflect regularity along k at that lift and move
+// the resulting regularity proof back to the original point of Y.
+pub opaque transferRegular(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: Space,
+    l: Embedding(fst(X), S),
+    r: Embedding(fst(Y), S),
+    join_: JoinPoints(Z, X, Y, j, k, S, l, r),
+    meet_: MeetPoints(Z, X, Y, j, k, S, l, r),
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    f: ChartEquivalence(S, F, R, X, l),
+    g: ChartEquivalence(S, F, R, Y, r),
+    h: JoinGerms(Z, X, Y, j, k, S, l, r, join_, F, R, f, g),
+    U: Open(S),
+    a: Pi(s: Points(S), fst(U)(s) -> F(s)),
+    reg: RegularAlong(S, F, R, X, l, f, U, a),
+    incl: Pi(s: Points(S), fst(U)(s) -> Sigma(x: Points(fst(X)), Path(Points(S), fst(l)(x), s)))
+): RegularAlong(S, F, R, Y, r, g, U, a) =
+    let T = fst(Y) in
+    let H = fst(structure(Y)) in
+    let V = preOpen(T, S, fst(r), fst(snd(r)), U) in
+    let b: Assignment(T, H, V) = λ y => λ u => fst(fst(g(y)))(a(fst(r)(y), u)) in
+    let overlap = transferToOverlap(Z, X, Y, j, k, S, l, r, join_, F, R, f, g, h, U, a, reg) in
+    let local = reflectRegular(Z, Y, k, V, b, overlap) in
+    λ y => λ u => let t = incl(fst(r)(y), u) in
+    let w = meet_(fst(t), y, snd(t)) in
+    let p = snd(snd(w)) in
+    let section = transport(path i => RegularAt(T, H, V, b, p(i)), local(fst(w))) in
+    section(u)

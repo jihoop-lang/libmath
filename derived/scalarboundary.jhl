@@ -1,0 +1,63 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { additive, times }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "clamp.jhl" { clampHigh, clampLow }
+import "cycles.jhl" { PiCycle }
+import "discrete.jhl" { lowVertex }
+import "faceofrepeat.jhl" { boundaryCut, boundaryLast }
+import "interval.jhl" { highCut }
+import "maps.jhl" { degenerateOp, vertexInDegree }
+import "moore.jhl" { MooreChains, mooreD }
+import "prismrows.jhl" { rowBoundary, rowChain }
+import "scalarprism.jhl" { scalarChange, scalarRows, scalarTerm }
+import "simplex.jhl" { SimplexOp, simplexId }
+import "simplicial.jhl" { SimplicialRing, act, actCompose, actId }
+
+pub def constantVertex[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n)): X(n) =
+    fst(vertexInDegree[X](S, n))(fst(act[X](S, n, zero, lowVertex(n)))(b))
+
+pub opaque scalarEndpoints[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: X(n)): let R = fst(fst(S)(n)) in
+Path(
+    X(n),
+    scalarChange[X](S, n, b, x, n, simplexId(n), highCut(Slot(n))),
+    difference(additive(R), times(R, constantVertex[X](S, n, b), x), times(R, b, x))
+) =
+    let R = fst(fst(S)(n)) in
+    let f = simplexId(n) in
+    let g = λ r: SimplexOp(n, n) => fst(act[X](S, n, n, r))(b) in
+    let t = concat(
+            path i => g(clampLow(n, n, f, i)),
+            constantVertex[X](S, n, b),
+            sym(actCompose[X](S, n, zero, n, lowVertex(n), degenerateOp(n), b))
+        ) in
+    let u = concat(path i => g(clampHigh(n, n, f, i)), b, actId[X](S, n, b)) in
+    let y = actId[X](S, n, x) in
+    path i => difference(additive(R), times(R, t(i), y(i)), times(R, u(i), y(i)))
+
+// The alternating sum is normalized, including in dimension zero.
+// Its last face is precisely b x minus the constant vertex times x.
+pub def scalarBoundary[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n)): let R = fst(fst(S)(n)) in
+let y = fst(fst(x)) in
+Sigma(z: MooreChains[X](S, suc(n)), Path(
+    X(n),
+    fst(mooreD[X](S, n, z)),
+    difference(additive(R), times(R, constantVertex[X](S, n, b), y), times(R, b, y))
+)) =
+    let a = scalarTerm[X](S, n, b, x) in
+    let v = scalarChange[X](S, n, b, fst(fst(x)), n, simplexId(n)) in
+    let t = λ j: Slot(suc(suc(n))) => v(boundaryCut(n, j)) in
+    let p = scalarRows[X](S, n, b, x) in
+    (
+        rowChain[X](S, n, a, t, p),
+        path i => hcomp(
+            X(n),
+            v(boundaryLast(n, i)),
+            rev(i),
+            path j => rowBoundary[X](S, n, a, t, p, rev(j)),
+            i,
+            path j => scalarEndpoints[X](S, n, b, fst(fst(x)), j)
+        )
+    )

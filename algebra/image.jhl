@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "cosets.jhl" { CosetRel, cosetStable }
+import "firstiso.jhl" { ModKernel, modKernelGroup, quotientIso }
+import "group.jhl" { Group, inverse, mul, unit }
+import "grouphom.jhl" { GroupHom, homInverse, homUnit }
+import "groupkernel.jhl" { Kernel, fromKernel, intoKernel, kernelNormal }
+import "hom.jhl" { GroupIso }
+import "subgroup.jhl" { Subgroup, Subtype, subgroupOn }
+
+// The image is a subtype of the target. Its proof component remembers
+// only that a preimage exists.
+pub def InImage[A: Type, B: Type](f: A -> B, y: B): Type = Trunc(FiberOf(A, B, f, y))
+
+pub def Image[A: Type, B: Type](f: A -> B): Type = Subtype(B, InImage(f))
+
+pub opaque imageSubgroup[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): Subgroup(B, H, InImage[A, B](fst(h))) =
+    let f = fst(h) in
+    let F = FiberOf(A, B, f) in
+    let P = InImage[A, B](f) in
+    let prop = λ b: B => truncIsProp(F(b)) in
+    let close = λ x: B => λ y: B => λ u: F(x) => λ v: F(y) => inc(
+            F(mul(H, x, y)),
+            (
+                mul(G, fst(u), fst(v)),
+                concat(
+                    snd(h)(fst(u))(fst(v)),
+                    mul(H, x, y),
+                    path i => mul(H, snd(u)(i), snd(v)(i))
+                )
+            )
+        ) in
+    (
+        prop,
+        (
+            inc(F(unit(H)), (unit(G), homUnit[A, B](G, H, h))),
+            (
+                λ x => λ y => λ a => λ b => truncRec[F(x), P(mul(H, x, y))](
+                    λ u => truncRec[F(y), P(mul(H, x, y))](close(x, y, u), prop(mul(H, x, y)), b),
+                    prop(mul(H, x, y)),
+                    a
+                ),
+                λ x => truncRec[F(x), P(inverse(H, x))](
+                    λ u => inc(
+                        F(inverse(H, x)),
+                        (
+                            inverse(G, fst(u)),
+                            concat(
+                                homInverse[A, B](G, H, h, fst(u)),
+                                inverse(H, x),
+                                path i => inverse(H, snd(u)(i))
+                            )
+                        )
+                    ),
+                    prop(inverse(H, x))
+                )
+            )
+        )
+    )
+
+pub def imageGroup[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): Group(Image[A, B](fst(h))) =
+    subgroupOn(H, InImage[A, B](fst(h)), imageSubgroup[A, B](G, H, h))
+
+pub def toImage[A: Type, B: Type](f: A -> B, a: A): Image(f) =
+    (f(a), inc(FiberOf(A, B, f, f(a)), (a, refl)))
+
+pub opaque imagePath[A: Type, B: Type](f: A -> B, x: Image(f), y: Image(f), p: Path(B, fst(x), fst(y))): Path(Image(f), x, y) =
+    subtypePath[B](InImage(f), λ b => truncIsProp(FiberOf(A, B, f, b)), x, y, p)
+
+pub def imageHom[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): GroupHom(A, Image[A, B](fst(h)), G, imageGroup[A, B](G, H, h)) =
+    let f = fst(h) in
+    let k = toImage[A, B](f) in
+    let I_ = imageGroup[A, B](G, H, h) in
+    (
+        k,
+        λ a => λ b => imagePath[A, B](f, k(mul(G, a, b)), mul(I_, k(a), k(b)), snd(h)(a)(b))
+    )
+
+pub lemma imageOnto[A: Type, B: Type](f: A -> B): Surjective(A, Image(f), toImage(f)) =
+    let F = FiberOf(A, Image(f), toImage(f)) in
+    λ y => truncRec[FiberOf(A, B, f, fst(y)), Trunc(F(y))](
+        λ t => inc(F(y), (fst(t), imagePath(f, toImage(f, fst(t)), y, snd(t)))),
+        truncIsProp(F(y)),
+        snd(y)
+    )
+
+// First isomorphism theorem for every homomorphism, with the original
+// kernel on the left and the subgroup of the target on the right.
+pub def firstIsoImage[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): GroupIso(
+    ModKernel[A, B](G, H, h),
+    Image[A, B](fst(h)),
+    modKernelGroup[A, B](G, H, h),
+    imageGroup[A, B](G, H, h)
+) =
+    let P = Kernel[A, B](G, H, h) in
+    let f = fst(h) in
+    let k = toImage[A, B](f) in
+    quotientIso[A, Image[A, B](f)](
+        G,
+        imageGroup[A, B](G, H, h),
+        CosetRel(G, P),
+        cosetStable(G, P, kernelNormal[A, B](G, H, h)),
+        imageHom[A, B](G, H, h),
+        λ x => λ y => λ r => imagePath[A, B](f, k(x), k(y), fromKernel[A, B](G, H, h, x, y, r)),
+        λ x => λ y => λ p => intoKernel[A, B](G, H, h, x, y, path i => fst(p(i))),
+        imageOnto[A, B](f)
+    )

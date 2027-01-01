@@ -1,0 +1,185 @@
+// Converted to Jihoop Lambda by jhl port.
+import "contractible.jhl" { IsContr, contrProp }
+import "cubical.jhl" { backwards, concat, equiv_, sym, transportBack }
+import "equivalence.jhl" { BiInv, biInjective, inverseLeft }
+import "proposition.jhl" { IsProp }
+import "surjection.jhl" { FiberOf }
+
+// A path of pairs is a path of first projections together with a path
+// of second projections over that particular path.
+pub def sigmaPathData.{u = 0, v = 0}[A: Type(u)](P: A -> Type(v), s: Sigma(a: A, P(a)), t: Sigma(a: A, P(a))): BiEquiv(
+    Path(Sigma(a: A, P(a)), s, t),
+    Sigma(p: Path(A, fst(s), fst(t)), PathP(path i => P(p(i)), snd(s), snd(t)))
+) =
+    let X = Path(Sigma(a: A, P(a)), s, t) in
+    let Y = Sigma(p: Path(A, fst(s), fst(t)), PathP(path i => P(p(i)), snd(s), snd(t))) in
+    equiv_[X, Y](
+        λ p => (path i => fst(p(i)), path i => snd(p(i))),
+        λ d => path i => (fst(d)(i), snd(d)(i)),
+        λ p => refl,
+        λ d => refl
+    )
+
+// A section g of f lifts to dependent pairs. Transport in the fiber
+// runs backwards along the right inverse law at the chosen base point.
+private def liftSection.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](
+    f: A -> B,
+    g: B -> A,
+    r: Pi(y: B, Path(B, f(g(y)), y)),
+    P: B -> Type(w),
+    t: Sigma(y: B, P(y))
+): Sigma(x: A, P(f(x))) =
+    (g(fst(t)), backwards(path i => P(r(fst(t), i)), snd(t)))
+
+private opaque liftSectionLaw.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](
+    f: A -> B,
+    g: B -> A,
+    r: Pi(y: B, Path(B, f(g(y)), y)),
+    P: B -> Type(w),
+    t: Sigma(y: B, P(y))
+): Path(Sigma(y: B, P(y)), (f(g(fst(t))), snd(liftSection.{u, v, w}[A, B](f, g, r, P, t))), t) =
+    let p = r(fst(t)) in
+    path i => (p(i), transp(path j => P(p(i | rev(j))), i, snd(t)))
+
+// The lifted section itself has a section. Lift the other inverse law
+// and undo the extra fiber transport. This avoids assuming a triangle
+// identity between the two homotopies of a bi-invertible map.
+private opaque liftOnto.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](
+    f: A -> B,
+    g: B -> A,
+    l: Pi(x: A, Path(A, g(f(x)), x)),
+    r: Pi(y: B, Path(B, f(g(y)), y)),
+    P: B -> Type(w),
+    t: Sigma(x: A, P(f(x)))
+): Sigma(z: Sigma(y: B, P(y)), Path(Sigma(x: A, P(f(x))), liftSection.{u, v, w}[A, B](f, g, r, P, z), t)) =
+    let Q = λ x: A => P(f(x)) in
+    let z = liftSection.{v, u, w}[B, A](g, f, l, Q, t) in
+    let p = path i => P(r(fst(z), i)) in
+    let undo = transportBack(p, snd(z)) in
+    let y: Sigma(b: B, P(b)) = (fst(z), transport(p, snd(z))) in
+    let edge: Path(Sigma(x: A, Q(x)), liftSection.{u, v, w}[A, B](f, g, r, P, y), (g(fst(z)), snd(z))) = path i => (g(fst(z)), undo(i)) in
+    (y, concat(edge, t, liftSectionLaw.{v, u, w}[B, A](g, f, l, Q, t)))
+
+private opaque sectionLeft.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    f: A -> B,
+    g: B -> A,
+    r: Pi(y: B, Path(B, f(g(y)), y)),
+    x: A,
+    z: Sigma(y: B, Path(A, g(y), x))
+): Path(A, g(f(x)), x) =
+    path i => hcomp(A, g(r(fst(z), i)), rev(i), path j => g(f(snd(z)(j))), i, path j => snd(z)(j))
+
+// Changing the base by an equivalence preserves the total space of
+// every family, including families with higher paths in their fibers.
+pub def reindexSigma.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B), P: B -> Type(w)): BiEquiv(Sigma(x: A, P(fst(e)(x))), Sigma(y: B, P(y))) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    let l = inverseLeft(f, snd(e)) in
+    let r = snd(snd(snd(e))) in
+    let X = Sigma(x: A, P(f(x))) in
+    let Y = Sigma(y: B, P(y)) in
+    let forward_: X -> Y = λ t => (f(fst(t)), snd(t)) in
+    let back = liftSection.{u, v, w}[A, B](f, g, r, P) in
+    let right = liftSectionLaw.{u, v, w}[A, B](f, g, r, P) in
+    equiv_.{max(u, w), max(v, w)}[X, Y](
+        forward_,
+        back,
+        λ t => sectionLeft[X, Y](forward_, back, right, t, liftOnto.{u, v, w}[A, B](f, g, l, r, P, t)),
+        right
+    )
+
+// Keep the base fixed and replace each fiber by an equivalent one.
+// Both inverse laws lie over reflexivity, even when the base has loops.
+pub def fiberwiseSigma.{u = 0, v = 0, w = 0}[A: Type(u)](P: A -> Type(v), Q: A -> Type(w), e: Pi(x: A, BiEquiv(P(x), Q(x)))): BiEquiv(Sigma(x: A, P(x)), Sigma(x: A, Q(x))) =
+    let l = λ x: A => fst(snd(e(x))) in
+    let r = λ x: A => snd(snd(e(x))) in
+    (
+        λ t => (fst(t), fst(e(fst(t)))(snd(t))),
+        (
+            (
+                λ t => (fst(t), fst(l(fst(t)))(snd(t))),
+                λ t => path i => (fst(t), snd(l(fst(t)))(snd(t))(i))
+            ),
+            (
+                λ t => (fst(t), fst(r(fst(t)))(snd(t))),
+                λ t => path i => (fst(t), snd(r(fst(t)))(snd(t))(i))
+            )
+        )
+    )
+
+// Apply a fiberwise equivalence to sections over the same base.
+// Both inverse functions and both laws are evaluated pointwise.
+pub def fiberwisePi.{u = 0, v = 0, w = 0}[A: Type(u)](P: A -> Type(v), Q: A -> Type(w), e: Pi(x: A, BiEquiv(P(x), Q(x)))): BiEquiv(Pi(x: A, P(x)), Pi(x: A, Q(x))) =
+    let l = λ x: A => fst(snd(e(x))) in
+    let r = λ x: A => snd(snd(e(x))) in
+    (
+        λ f => λ x => fst(e(x))(f(x)),
+        (
+            (
+                λ g => λ x => fst(l(x))(g(x)),
+                λ f => path i => λ x => snd(l(x))(f(x))(i)
+            ),
+            (
+                λ g => λ x => fst(r(x))(g(x)),
+                λ g => path i => λ x => snd(r(x))(g(x))(i)
+            )
+        )
+    )
+
+// Reindex the singleton over y. This proof does not use a path of
+// universes, so A and B may live at different levels.
+pub opaque equivFiberContr.{u = 0, v = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B), y: B): IsContr(FiberOf(A, B, fst(e), y)) =
+    let F = FiberOf(A, B, fst(e), y) in
+    let S = Sigma(z: B, Path(B, z, y)) in
+    let E = reindexSigma.{u, v, v}[A, B](e, λ z => Path(B, z, y)) in
+    let c: F = (fst(snd(snd(e)))(y), snd(snd(snd(e)))(y)) in
+    let shrink: Pi(z: S, Path(S, z, (y, refl))) = λ z => path i => (snd(z)(i), path j => snd(z)(i | j)) in
+    (
+        c,
+        λ t => biInjective[F, S](
+            fst(E),
+            snd(E),
+            c,
+            t,
+            concat(shrink(fst(E)(c)), fst(E)(t), sym(shrink(fst(E)(t))))
+        )
+    )
+
+pub def precomposeEquiv.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B), C: Type(w)): BiEquiv(B -> C, A -> C) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    equiv_[B -> C, A -> C](
+        λ h => λ a => h(f(a)),
+        λ k => λ b => k(g(b)),
+        λ h => path i => λ b => h(snd(snd(snd(e)))(b)(i)),
+        λ k => path i => λ a => k(inverseLeft(f, snd(e), a, i))
+    )
+
+pub def postcomposeEquiv.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B), C: Type(w)): BiEquiv(C -> A, C -> B) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    equiv_[C -> A, C -> B](
+        λ h => λ c => f(h(c)),
+        λ k => λ c => g(k(c)),
+        λ h => path i => λ c => inverseLeft(f, snd(e), h(c), i),
+        λ k => path i => λ c => snd(snd(snd(e)))(k(c))(i)
+    )
+
+// Turn pointwise equality into a path of functions for the fiber
+// calculation, and unpack it again at the two ends.
+private opaque functionFiberProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B -> B)): IsProp(Sigma(a: A, Pi(x: B, Path(B, fst(e)(a)(x), x)))) =
+    let F = FiberOf(A, B -> B, fst(e), λ x => x) in
+    let s = contrProp[F](equivFiberContr[A, B -> B](e, λ x => x)) in
+    λ p => λ q => let r = s(
+            (fst(p), path i => λ x => snd(p)(x)(i)),
+            (fst(q), path i => λ x => snd(q)(x)(i))
+        ) in
+    path i => (fst(r(i)), λ x => path j => snd(r(i))(j)(x))
+
+// Left and right inverses are fibers over the identity of pre- and
+// postcomposition. Both are contractible as soon as one witness exists.
+pub opaque isBiInvProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B): IsProp(BiInv(A, B, f)) =
+    λ p => λ q => let e: BiEquiv(A, B) = (f, p) in
+    let l = functionFiberProp[B -> A, A](precomposeEquiv.{u, v, u}[A, B](e, A)) in
+    let r = functionFiberProp[B -> A, B](postcomposeEquiv.{u, v, v}[A, B](e, B)) in
+    path i => (l(fst(p), fst(q), i), r(snd(p), snd(q), i))

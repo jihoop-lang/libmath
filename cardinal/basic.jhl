@@ -1,0 +1,189 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/cubical.jhl" { concat, equiv_, idEquiv, ua_ }
+import "../foundations/effective.jhl" { Props, propsSet }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, isSetProp, subtypePath, subtypeSet }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+
+// A small set X answers each proposition-valued question P with P(X).
+// Equivalent sets give the same answers by univalence. Asking whether
+// a set is merely equivalent to X recovers the converse.
+pub def CardProfile(): Type(1) = (SetObject -> Props) -> Props
+
+pub def evaluateSet(X: SetObject): CardProfile = λ P => P(X)
+
+// SetObject lives in Type1, outside the domain of SetTrunc. Take the
+// image of evaluateSet using existence restricted to Type1 propositions.
+// This field lets us reason from a representative without choosing one.
+pub def IsCardProfile(c: CardProfile): Type(2) =
+    Pi(P: Type(1), IsProp(P) -> (Pi(X: SetObject, Path(CardProfile, evaluateSet(X), c) -> P)) -> P)
+
+pub lemma cardProfileProp(c: CardProfile): IsProp(IsCardProfile(c)) =
+    λ f => λ g => path i => λ P => λ h => λ k => h(f(P, h, k), g(P, h, k), i)
+
+pub def Cardinal(): Type(2) = Sigma(c: CardProfile, IsCardProfile(c))
+
+pub def cardinality(X: SetObject): Cardinal =
+    (evaluateSet(X), λ P => λ h => λ k => k(X, refl))
+
+pub def card(A: Type, s: IsSet(A)): Cardinal = cardinality((A, s))
+
+pub opaque profileSet(): IsSet(CardProfile) =
+    arrowSet[SetObject -> Props, Props](propsSet)
+
+pub opaque cardinalSet(): IsSet(Cardinal) =
+    subtypeSet.{1, 2}[CardProfile](IsCardProfile, cardProfileProp, profileSet)
+
+pub opaque cardExt(x: Cardinal, y: Cardinal, p: Path(CardProfile, fst(x), fst(y))): Path(Cardinal, x, y) =
+    subtypePath.{1, 2}[CardProfile](IsCardProfile, cardProfileProp, x, y, p)
+
+pub opaque cardInd(
+    P: Cardinal -> Type(1),
+    h: Pi(x: Cardinal, IsProp(P(x))),
+    f: Pi(X: SetObject, P(cardinality(X))),
+    x: Cardinal
+): P(x) =
+    snd(x)(P(x))(h(x))(λ X => λ p => transport(path i => P(cardExt(cardinality(X), x, p, i)), f(X)))
+
+// Lift a small proposition for the duration of the induction.
+pub opaque cardProp(
+    P: Cardinal -> Type,
+    h: Pi(x: Cardinal, IsProp(P(x))),
+    f: Pi(X: SetObject, P(cardinality(X))),
+    x: Cardinal
+): P(x) =
+    cardInd(
+        λ a => Type -> P(a),
+        λ a => λ u => λ v => path i => λ T => h(a, u(T), v(T), i),
+        λ X => λ T => f(X),
+        x,
+        Bool
+    )
+
+pub opaque cardPath(X: SetObject, Y: SetObject, e: BiEquiv(fst(X), fst(Y))): Path(Cardinal, cardinality(X), cardinality(Y)) =
+    let p = subtypePath.{1, 0}[Type](IsSet, isSetProp, X, Y, ua_[fst(X), fst(Y)](e)) in
+    path i => cardinality(p(i))
+
+pub def sameSize(X: SetObject, Y: SetObject): Props =
+    let E = BiEquiv(fst(X), fst(Y)) in
+    (Trunc(E), truncIsProp(E))
+
+// The path type of two cardinalities is exactly mere equinumerosity.
+pub lemma cardinalEquality(X: SetObject, Y: SetObject): BiEquiv(Path(Cardinal, cardinality(X), cardinality(Y)), Trunc(BiEquiv(fst(X), fst(Y)))) =
+    let E = BiEquiv(fst(X), fst(Y)) in
+    let D = Path(Cardinal, cardinality(X), cardinality(Y)) in
+    let h = cardinalSet(cardinality(X), cardinality(Y)) in
+    let read = λ p: D => transport(
+            path i => fst(fst(p(i))(sameSize(X))),
+            inc(BiEquiv(fst(X), fst(X)), idEquiv(fst(X)))
+        ) in
+    let write = truncRec.{2}[E, D](cardPath(X, Y), h) in
+    equiv_[D, Trunc(E)](
+        read,
+        write,
+        λ p => h(write(read(p)), p),
+        λ t => truncIsProp(E, read(write(t)), t)
+    )
+
+// Binary operations on sets descend by precomposing the questions.
+// Both fields compute on representatives, including the image witness.
+pub def combineCards(f: SetObject -> SetObject -> SetObject, x: Cardinal, y: Cardinal): Cardinal =
+    let op = λ a: CardProfile => λ b: CardProfile => λ Q: SetObject -> Props => a(λ X => b(λ Y => Q(f(X, Y)))) in
+    (
+        op(fst(x), fst(y)),
+        λ P => λ h => λ k => snd(x)(P)(h)(λ X => λ p => snd(y)(P)(h)(λ Y => λ q => k(f(X, Y), path i => op(p(i), q(i)))))
+    )
+
+// To prove an equation on arbitrary cardinals, prove it on sets.
+// It suffices to compare profiles, whose paths are Type1 propositions.
+pub opaque cardLaw(
+    f: Cardinal -> Cardinal,
+    g: Cardinal -> Cardinal,
+    h: Pi(X: SetObject, Path(Cardinal, f(cardinality(X)), g(cardinality(X)))),
+    x: Cardinal
+): Path(Cardinal, f(x), g(x)) =
+    cardExt(
+        f(x),
+        g(x),
+        cardInd(
+            λ a => Path(CardProfile, fst(f(a)), fst(g(a))),
+            λ a => profileSet(fst(f(a)), fst(g(a))),
+            λ X => path i => fst(h(X, i)),
+            x
+        )
+    )
+
+pub opaque cardLaw2(
+    f: Cardinal -> Cardinal -> Cardinal,
+    g: Cardinal -> Cardinal -> Cardinal,
+    h: Pi(X: SetObject, Pi(Y: SetObject, Path(Cardinal, f(cardinality(X), cardinality(Y)), g(cardinality(X), cardinality(Y))))),
+    x: Cardinal,
+    y: Cardinal
+): Path(Cardinal, f(x, y), g(x, y)) =
+    cardLaw(
+        λ a => f(a, y),
+        λ a => g(a, y),
+        λ X => cardLaw(f(cardinality(X)), g(cardinality(X)), h(X), y),
+        x
+    )
+
+pub opaque cardLaw3(
+    f: Cardinal -> Cardinal -> Cardinal -> Cardinal,
+    g: Cardinal -> Cardinal -> Cardinal -> Cardinal,
+    h: Pi(X: SetObject, Pi(Y: SetObject, Pi(Z: SetObject, Path(
+        Cardinal,
+        f(cardinality(X), cardinality(Y), cardinality(Z)),
+        g(cardinality(X), cardinality(Y), cardinality(Z))
+    )))),
+    x: Cardinal,
+    y: Cardinal,
+    z: Cardinal
+): Path(Cardinal, f(x, y, z), g(x, y, z)) =
+    cardLaw(
+        λ a => f(a, y, z),
+        λ a => g(a, y, z),
+        λ X => cardLaw2(f(cardinality(X)), g(cardinality(X)), h(X), y, z),
+        x
+    )
+
+// Compose only the observable paths. Composing the proof fields as
+// well would expand a box over the whole higher-order image witness.
+pub opaque cardTrans[x: Cardinal, y: Cardinal](p: Path(Cardinal, x, y), z: Cardinal, q: Path(Cardinal, y, z)): Path(Cardinal, x, z) =
+    cardExt(x, z, concat(path i => fst(p(i)), fst(z), path i => fst(q(i))))
+
+pub def mapCard(f: SetObject -> SetObject, x: Cardinal): Cardinal =
+    let op = λ a: CardProfile => λ Q: SetObject -> Props => a(λ X => Q(f(X))) in
+    (
+        op(fst(x)),
+        λ P => λ h => λ k => snd(x)(P)(h)(λ X => λ p => k(f(X), path i => op(p(i))))
+    )
+
+pub opaque cardProp2(
+    P: Cardinal -> Cardinal -> Type,
+    h: Pi(x: Cardinal, Pi(y: Cardinal, IsProp(P(x, y)))),
+    f: Pi(X: SetObject, Pi(Y: SetObject, P(cardinality(X), cardinality(Y)))),
+    x: Cardinal,
+    y: Cardinal
+): P(x, y) =
+    cardProp(
+        λ a => P(a, y),
+        λ a => h(a, y),
+        λ X => cardProp(P(cardinality(X)), h(cardinality(X)), f(X), y),
+        x
+    )
+
+pub opaque cardProp3(
+    P: Cardinal -> Cardinal -> Cardinal -> Type,
+    h: Pi(x: Cardinal, Pi(y: Cardinal, Pi(z: Cardinal, IsProp(P(x, y, z))))),
+    f: Pi(X: SetObject, Pi(Y: SetObject, Pi(Z: SetObject, P(cardinality(X), cardinality(Y), cardinality(Z))))),
+    x: Cardinal,
+    y: Cardinal,
+    z: Cardinal
+): P(x, y, z) =
+    cardProp(
+        λ a => P(a, y, z),
+        λ a => h(a, y, z),
+        λ X => cardProp2(P(cardinality(X)), h(cardinality(X)), f(X), y, z),
+        x
+    )

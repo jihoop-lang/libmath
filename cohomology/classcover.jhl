@@ -1,0 +1,54 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, groupSet, unit }
+import "../data/nat.jhl" { Nat }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "complex.jhl" { Cochain, Cocycle, Cohomologous, Cohomology, cocycleExt, cohomologyClass }
+
+// If the underlying elements of a family of cocycles cover a term,
+// their classes cover its cohomology. No section of either quotient
+// is involved, and the choice of each closedness proof is irrelevant.
+pub opaque classesOnCover[X: Nat -> Type, I_: Type](
+    C: Cochain(X),
+    n: Nat,
+    z: I_ -> Cocycle[X](C, n),
+    s: Surjective(I_, X(n), λ i => fst(z(i)))
+): Surjective(I_, Cohomology[X](C, n), λ i => cohomologyClass[X](C, n, z(i))) =
+    let Z = Cocycle[X](C, n) in
+    let Q = Cohomology[X](C, n) in
+    let p = cohomologyClass[X](C, n) in
+    let F = FiberOf(I_, Q, λ i => p(z(i))) in
+    let G = FiberOf(I_, X(n), λ i => fst(z(i))) in
+    bySurjection[Z, Q](
+        p,
+        classOnto(Z, Cohomologous[X](C, n)),
+        λ c => Trunc(F(c)),
+        λ c => truncIsProp(F(c)),
+        λ x => truncRec[G(fst(x)), Trunc(F(p(x)))](
+            λ t => inc(
+                F(p(x)),
+                (fst(t), path i => p(cocycleExt[X](C, n, z(fst(t)), x, snd(t), i)))
+            ),
+            truncIsProp(F(p(x))),
+            s(fst(x))
+        )
+    )
+
+// It is enough to evaluate a map out of cohomology on those classes.
+pub opaque zeroOnClasses[X: Nat -> Type, I_: Type, Y: Type](
+    C: Cochain(X),
+    n: Nat,
+    z: I_ -> Cocycle[X](C, n),
+    s: Surjective(I_, X(n), λ i => fst(z(i))),
+    G: Group(Y),
+    f: Cohomology[X](C, n) -> Y,
+    h: Pi(i: I_, Path(Y, f(cohomologyClass[X](C, n, z(i))), unit(G)))
+): Pi(x: Cohomology[X](C, n), Path(Y, f(x), unit(G))) =
+    bySurjection[I_, Cohomology[X](C, n)](
+        λ i => cohomologyClass[X](C, n, z(i)),
+        classesOnCover[X, I_](C, n, z, s),
+        λ x => Path(Y, f(x), unit(G)),
+        λ x => groupSet(G, f(x), unit(G)),
+        h
+    )

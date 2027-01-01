@@ -1,0 +1,170 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/decidable.jhl" { boolApart }
+import "interval.jhl" { Cut, highCut, insideCut, lowCut, onCuts }
+import "simplex.jhl" { SimplexOp, belowHigh, cutLe, slotLe, slotLeRefl }
+
+pub def slotMin(n: Nat): Slot(n) -> Slot(n) -> Slot(n) =
+    match n {
+        zero => λ i => match i {},
+        suc(m) with (prev) => λ i => match i {
+                firstSlot => λ j => firstSlot(Slot(m)),
+                laterSlot(a) => λ j => match j {
+                        firstSlot => firstSlot(Slot(m)),
+                        laterSlot(b) => laterSlot(Slot(m), prev(a, b))
+                    }
+            }
+    }
+
+pub def cutMin(n: Nat, u: Cut(Slot(n)), v: Cut(Slot(n))): Cut(Slot(n)) =
+    match u {
+        lowCut => lowCut(Slot(n)),
+        highCut => v,
+        insideCut(i) => match v {
+                lowCut => lowCut(Slot(n)),
+                highCut => insideCut(Slot(n), i),
+                insideCut(j) => insideCut(Slot(n), slotMin(n, i, j))
+            }
+    }
+
+private opaque slotMinLeft(n: Nat): Pi(i: Slot(n), Pi(j: Slot(n), Path(Bool, slotLe(n, i, j), true) -> Path(Slot(n), slotMin(n, i, j), i))) =
+    match n {
+        zero => λ i => match i {},
+        suc(m) with (prev) => λ i => match i {
+                firstSlot => λ j => λ p => refl,
+                laterSlot(a) => λ j => match j {
+                        firstSlot => λ p => match boolApart(false, p) {},
+                        laterSlot(b) => λ p => path t => laterSlot(Slot(m), prev(a, b, p, t))
+                    }
+            }
+    }
+
+private opaque slotMinRight(n: Nat): Pi(i: Slot(n), Pi(j: Slot(n), Path(Bool, slotLe(n, j, i), true) -> Path(Slot(n), slotMin(n, i, j), j))) =
+    match n {
+        zero => λ i => match i {},
+        suc(m) with (prev) => λ i => match i {
+                firstSlot => λ j => match j {
+                        firstSlot => λ p => refl,
+                        laterSlot(b) => λ p => match boolApart(false, p) {}
+                    },
+                laterSlot(a) => λ j => match j {
+                        firstSlot => λ p => refl,
+                        laterSlot(b) => λ p => path t => laterSlot(Slot(m), prev(a, b, p, t))
+                    }
+            }
+    }
+
+pub opaque cutMinLeft(n: Nat, u: Cut(Slot(n)), v: Cut(Slot(n))): Path(Bool, cutLe(n, u, v), true) -> Path(Cut(Slot(n)), cutMin(n, u, v), u) =
+    match u {
+        lowCut => λ p => refl,
+        highCut => match v {
+                lowCut => λ p => match boolApart(false, p) {},
+                highCut => λ p => refl,
+                insideCut(j) => λ p => match boolApart(false, p) {}
+            },
+        insideCut(i) => match v {
+                lowCut => λ p => match boolApart(false, p) {},
+                highCut => λ p => refl,
+                insideCut(j) => λ p => path t => insideCut(Slot(n), slotMinLeft(n, i, j, p, t))
+            }
+    }
+
+pub opaque cutMinRight(n: Nat, u: Cut(Slot(n)), v: Cut(Slot(n))): Path(Bool, cutLe(n, v, u), true) -> Path(Cut(Slot(n)), cutMin(n, u, v), v) =
+    match u {
+        lowCut => match v {
+                lowCut => λ p => refl,
+                highCut => λ p => match boolApart(false, p) {},
+                insideCut(j) => λ p => match boolApart(false, p) {}
+            },
+        highCut => λ p => refl,
+        insideCut(i) => match v {
+                lowCut => λ p => refl,
+                highCut => λ p => match boolApart(false, p) {},
+                insideCut(j) => λ p => path t => insideCut(Slot(n), slotMinRight(n, i, j, p, t))
+            }
+    }
+
+private opaque slotMinBelow(n: Nat): Pi(i: Slot(n), Pi(j: Slot(n), Path(Bool, slotLe(n, slotMin(n, i, j), i), true))) =
+    match n {
+        zero => λ i => match i {},
+        suc(m) with (prev) => λ i => match i {
+                firstSlot => λ j => refl,
+                laterSlot(a) => λ j => match j {
+                        firstSlot => refl,
+                        laterSlot(b) => prev(a, b)
+                    }
+            }
+    }
+
+private opaque slotMinMonotone(n: Nat): Pi(i: Slot(n), Pi(j: Slot(n), Pi(k: Slot(n), Path(Bool, slotLe(n, j, k), true) -> Path(Bool, slotLe(n, slotMin(n, i, j), slotMin(n, i, k)), true)))) =
+    match n {
+        zero => λ i => match i {},
+        suc(m) with (prev) => λ i => match i {
+                firstSlot => λ j => λ k => λ p => refl,
+                laterSlot(a) => λ j => match j {
+                        firstSlot => λ k => λ p => refl,
+                        laterSlot(b) => λ k => match k {
+                                firstSlot => λ p => match boolApart(false, p) {},
+                                laterSlot(c) => prev(a, b, c)
+                            }
+                    }
+            }
+    }
+
+pub opaque cutMinMonotone(n: Nat, u: Cut(Slot(n)), v: Cut(Slot(n)), w: Cut(Slot(n))): Path(Bool, cutLe(n, v, w), true) -> Path(Bool, cutLe(n, cutMin(n, u, v), cutMin(n, u, w)), true) =
+    match u {
+        lowCut => λ p => refl,
+        highCut => λ p => p,
+        insideCut(i) => match v {
+                lowCut => λ p => refl,
+                highCut => match w {
+                        lowCut => λ p => match boolApart(false, p) {},
+                        highCut => λ p => slotLeRefl(n, i),
+                        insideCut(k) => λ p => match boolApart(false, p) {}
+                    },
+                insideCut(j) => match w {
+                        lowCut => λ p => match boolApart(false, p) {},
+                        highCut => λ p => slotMinBelow(n, i, j),
+                        insideCut(k) => slotMinMonotone(n, i, j, k)
+                    }
+            }
+    }
+
+// The restriction of a monotone list to its tail is again monotone.
+// This proves preservation of min without choosing an ordering oracle.
+private opaque mapSlotMin(n: Nat, m: Nat): Pi(f: SimplexOp(n, m), Pi(i: Slot(n), Pi(j: Slot(n), Path(Cut(Slot(m)), fst(f)(slotMin(n, i, j)), cutMin(m, fst(f)(i), fst(f)(j)))))) =
+    match n {
+        zero => λ f => λ i => match i {},
+        suc(k) with (prev) => λ f => λ i => match i {
+                firstSlot => λ j => let a = firstSlot(Slot(k)) in
+                    sym(cutMinLeft(m, fst(f)(a), fst(f)(j), snd(f)(a)(j)(refl))),
+                laterSlot(a) => λ j => match j {
+                        firstSlot => let b = laterSlot(Slot(k), a) in
+                            let c = firstSlot(Slot(k)) in
+                            sym(cutMinRight(m, fst(f)(b), fst(f)(c), snd(f)(c)(b)(refl))),
+                        laterSlot(b) => let t = laterSlot(Slot(k)) in
+                            prev(
+                                (
+                                    λ jhl_6294_i => fst(f)(t(jhl_6294_i)),
+                                    λ jhl_6316_i => λ jhl_6324_j => snd(f)(t(jhl_6316_i))(t(jhl_6324_j))
+                                ),
+                                a,
+                                b
+                            )
+                    }
+            }
+    }
+
+pub opaque mapCutMin(n: Nat, m: Nat, f: SimplexOp(n, m), u: Cut(Slot(n)), v: Cut(Slot(n))): let g = onCuts(n, m, fst(f)) in
+Path(Cut(Slot(m)), g(cutMin(n, u, v)), cutMin(m, g(u), g(v))) =
+    match u {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(i) => match v {
+                lowCut => sym(cutMinRight(m, fst(f)(i), lowCut(Slot(m)), refl)),
+                highCut => sym(cutMinLeft(m, fst(f)(i), highCut(Slot(m)), belowHigh(m, fst(f)(i)))),
+                insideCut(j) => mapSlotMin(n, m, f, i, j)
+            }
+    }

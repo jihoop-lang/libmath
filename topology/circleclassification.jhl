@@ -1,0 +1,123 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/subgroups.jhl" { Subgroups, subgroupsSet }
+import "../data/integer.jhl" { Int, intZero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/fibers.jhl" { isContrProp }
+import "../foundations/pointfamily.jhl" { pointedFamilyUnivalence }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, isSetProp }
+import "../foundations/settrunc.jhl" { SetTrunc }
+import "../foundations/surjection.jhl" { bySurjection }
+import "circle.jhl" { Circle_, base, loop }
+import "connected.jhl" { componentsFromPaths, pathsFromComponents }
+import "cosetcover.jhl" {
+    CosetCover,
+    cosetConnected,
+    cosetSheet,
+    cosetSheetOnto,
+    cosetSheetSet,
+    cosetStabilizer,
+    cosetStep
+}
+import "cycliccover.jhl" { circleFamilyEquiv }
+import "cyclicfixed.jhl" { turnOrbitStep }
+import "monodromy.jhl" { BasedConnected }
+import "turnsubgroup.jhl" { turnCosets, turnSubgroup }
+
+// Descending the orbit intertwines translation by one with transport.
+// It suffices to check the square on integer representatives.
+private opaque turnCosetsStep(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r))
+): Pi(x: CosetCover(turnSubgroup(P, s, r), base), Path(
+    P(base),
+    transport(path i => P(loop(i)), fst(turnCosets(P, s, r, c))(x)),
+    fst(turnCosets(P, s, r, c))(transport(path i => CosetCover(turnSubgroup(P, s, r), loop(i)), x))
+)) =
+    let H = turnSubgroup(P, s, r) in
+    let A = CosetCover(H, base) in
+    let f = fst(turnCosets(P, s, r, c)) in
+    let u = λ x: A => transport(path i => P(loop(i)), f(x)) in
+    let v = λ x: A => f(transport(path i => CosetCover(H, loop(i)), x)) in
+    bySurjection[Int, A](
+        cosetSheet(H),
+        cosetSheetOnto(H),
+        λ x => Path(P(base), u(x), v(x)),
+        λ x => s(u(x), v(x)),
+        λ z => concat(
+            turnOrbitStep(P, r, z),
+            v(cosetSheet(H, z)),
+            path i => f(cosetStep(H, z, rev(i)))
+        )
+    )
+
+pub lemma cosetModel(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    t: Circle_
+): BiEquiv(CosetCover(turnSubgroup(P, s, r), t), P(t)) =
+    circleFamilyEquiv(
+        CosetCover(turnSubgroup(P, s, r)),
+        P,
+        turnCosets(P, s, r, c),
+        turnCosetsStep(P, s, r, c),
+        t
+    )
+
+// A connected cover is a family of sets with connected total space.
+// Neither a sheet nor a numbering is part of this structure.
+pub def IsConnectedCircleCover(P: Circle_ -> Type): Type =
+    Prod(IsSet(P(base)), IsContr(SetTrunc(Sigma(t: Circle_, P(t)))))
+
+pub opaque connectedCircleCoverProp(P: Circle_ -> Type): IsProp(IsConnectedCircleCover(P)) =
+    let U = SetTrunc(Sigma(t: Circle_, P(t))) in
+    pairProp[IsSet(P(base)), IsContr(U)](isSetProp(P(base)), isContrProp(U))
+
+pub def ConnectedCircleCovers(): Type(1) =
+    Sigma(P: Circle_ -> Type, IsConnectedCircleCover(P))
+
+pub def MarkedCircleCovers(): Type(1) = Sigma(C: ConnectedCircleCovers, fst(C)(base))
+
+pub def markedStabilizer(D: MarkedCircleCovers): Subgroups(integerGroup) =
+    turnSubgroup(fst(fst(D)), fst(snd(fst(D))), snd(D))
+
+pub def markedCosetCover(H: Subgroups(integerGroup)): MarkedCircleCovers =
+    let T = Sigma(t: Circle_, CosetCover(H, t)) in
+    let z = cosetSheet(H, intZero) in
+    let c = componentsFromPaths[T]((base, z), cosetConnected(H)) in
+    ((CosetCover(H), (cosetSheetSet(H), c)), z)
+
+private opaque markedReconstruction(D: MarkedCircleCovers): Path(MarkedCircleCovers, markedCosetCover(markedStabilizer(D)), D) =
+    let P = fst(fst(D)) in
+    let r = snd(D) in
+    let c = pathsFromComponents[Sigma(t: Circle_, P(t))]((base, r), snd(snd(fst(D)))) in
+    let e = cosetModel(P, fst(snd(fst(D))), r, c) in
+    let X = markedCosetCover(markedStabilizer(D)) in
+    let k = pointedFamilyUnivalence[Circle_](base, fst(fst(X)), snd(X), P, r) in
+    let p = fst(snd(snd(k)))((e, path i => transp(refl(P(base)), i, r))) in
+    let h = propLine(
+            path i => IsConnectedCircleCover(fst(p(i))),
+            snd(fst(X)),
+            snd(fst(D)),
+            connectedCircleCoverProp(P)
+        ) in
+    path i => ((fst(p(i)), h(i)), snd(p(i)))
+
+// Classification as an equivalence of types, with both maps computing.
+pub lemma circleSubgroups(): BiEquiv(MarkedCircleCovers, Subgroups(integerGroup)) =
+    equiv_.{1, 1}[MarkedCircleCovers, Subgroups(integerGroup)](markedStabilizer, markedCosetCover, markedReconstruction, cosetStabilizer)
+
+pub lemma markedCircleSet(): IsSet(MarkedCircleCovers) =
+    injectiveSet[MarkedCircleCovers, Subgroups(integerGroup)](
+        markedStabilizer,
+        subgroupsSet(integerGroup),
+        biInjective(markedStabilizer, snd(circleSubgroups))
+    )

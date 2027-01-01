@@ -1,0 +1,166 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/quotient.jhl" { classOnto, quotExt, quotMap, quotRec, quotRec2, quotientSet, relate }
+import "cosets.jhl" { CosetRel, Cosets, coset, cosetGroup }
+import "group.jhl" { mul }
+import "groupkernel.jhl" { fromKernel, mapDifference, projectionKernel }
+import "ideal.jhl" { Ideal, ringKernel }
+import "ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    leftScale,
+    oneTimes,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc
+}
+import "ringdescent.jhl" { commOn, commRingOn, ringLawsOn }
+import "ringhom.jhl" { RingHom, addHom, mapAdd, mapMul, mapOne, ringHomExt, ringSet }
+import "subgroup.jhl" { abelianNormal, difference }
+
+// Take the additive quotient. Ideal absorption makes multiplication
+// independent of the representative in each slot.
+pub def QuotRing[A: Type](C: CommRing(A), P: A -> Type): Type =
+    Cosets(additive(fst(C)), P)
+
+pub def residue[A: Type](C: CommRing(A), P: A -> Type, x: A): QuotRing(C, P) =
+    coset(additive(fst(C)), P, x)
+
+pub opaque idealScale[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    r: A,
+    x: A,
+    y: A,
+    h: CosetRel(additive(fst(C)), P, x, y)
+): CosetRel(additive(fst(C)), P, times(fst(C), r, x), times(fst(C), r, y)) =
+    let G = additive(fst(C)) in
+    transport(
+        path i => P(mapDifference[A, A](G, G, leftScale(fst(C), r), x, y, i)),
+        snd(I_)(r)(difference(G, x, y))(h)
+    )
+
+pub def quotientRing[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): CommRing(QuotRing(C, P)) =
+    let R = fst(C) in
+    let G = additive(R) in
+    let H = cosetGroup(G, P, abelianNormal(fst(R), P, fst(I_))) in
+    let m = times(R) in
+    let Q = QuotRing(C, P) in
+    let p = residue(C, P) in
+    let E = CosetRel(G, P) in
+    let onto = classOnto(A, E) in
+    let s = quotientSet(A, E) in
+    let comm = λ x: A => λ y: A => path i => p(snd(C)(x)(y)(i)) in
+    let scale = λ r: A => λ x: A => λ y: A => λ e: E(x, y) => relate(A, E, m(r, x), m(r, y), idealScale(C, P, I_, r, x, y, e)) in
+    let op = quotRec2[A, Q](
+            E,
+            s,
+            λ x => λ y => p(m(x, y)),
+            λ x => λ y => λ e => λ r => path i => hcomp(
+                Q,
+                scale(r, x, y, e, i),
+                rev(i),
+                path j => comm(r, x, j),
+                i,
+                path j => comm(r, y, j)
+            ),
+            scale
+        ) in
+    let add = commOn(p, onto, s, mul(H), λ x => λ y => path i => p(snd(fst(R))(x)(y)(i))) in
+    commRingOn[A, Q](
+        p,
+        onto,
+        (H, add),
+        op,
+        p(ringOne(R)),
+        λ x => λ y => λ z => path i => p(timesAssoc(R, x, y, z, i)),
+        λ x => path i => p(oneTimes(R, x, i)),
+        comm,
+        λ x => λ y => λ z => path i => p(distribLeft(R, x, y, z, i))
+    )
+
+pub def residueHom[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): RingHom(A, QuotRing(C, P), C, quotientRing(C, P, I_)) =
+    (residue(C, P), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub lemma residueKernel[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), x: A): BiEquiv(Path(QuotRing(C, P), residue(C, P, x), residue(C, P, ringZero(fst(C)))), P(x)) =
+    projectionKernel(additive(fst(C)), P, abelianNormal(fst(fst(C)), P, fst(I_)), x)
+
+// Inclusion of ideals coarsens the coset relation. The reduction
+// therefore preserves every representative by computation, and its
+// three ring laws descend from reflexivity on representatives.
+pub def reduceResidue[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    Q: A -> Type,
+    J: Ideal(C, Q),
+    h: Pi(x: A, P(x) -> Q(x))
+): RingHom(QuotRing(C, P), QuotRing(C, Q), quotientRing(C, P, I_), quotientRing(C, Q, J)) =
+    let G = additive(fst(C)) in
+    let R = CosetRel(G, P) in
+    let f = quotMap[A, A](R, CosetRel(G, Q), λ x => x, λ x => λ y => h(difference(G, x, y))) in
+    (
+        f,
+        ringLawsOn[A, QuotRing(C, P), QuotRing(C, Q)](
+            residue(C, P),
+            classOnto(A, R),
+            quotientRing(C, P, I_),
+            quotientRing(C, Q, J),
+            f,
+            λ x => λ y => refl,
+            λ x => λ y => refl,
+            refl
+        )
+    )
+
+// A homomorphism killing I descends uniquely through the quotient.
+pub def liftResidue[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: RingHom(A, B, C, D),
+    kills: Pi(x: A, P(x) -> ringKernel[A, B](C, D, h, x))
+): RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D) =
+    let G = additive(fst(C)) in
+    let E = CosetRel(G, P) in
+    let f = quotRec[A, B](
+            E,
+            ringSet(D),
+            fst(h),
+            λ x => λ y => λ t => fromKernel[A, B](
+                G,
+                additive(fst(D)),
+                addHom[A, B](C, D, h),
+                x,
+                y,
+                kills(difference(G, x, y), t)
+            )
+        ) in
+    (
+        f,
+        ringLawsOn[A, QuotRing(C, P), B](
+            residue(C, P),
+            classOnto(A, E),
+            quotientRing(C, P, I_),
+            D,
+            f,
+            mapAdd[A, B](C, D, h),
+            mapMul[A, B](C, D, h),
+            mapOne[A, B](C, D, h)
+        )
+    )
+
+pub opaque residueExt[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D),
+    k: RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D),
+    t: Pi(x: A, Path(B, fst(h)(residue(C, P, x)), fst(k)(residue(C, P, x))))
+): Path(RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D), h, k) =
+    let q = quotExt[A, B](CosetRel(additive(fst(C)), P), ringSet(D), fst(h), fst(k), t) in
+    ringHomExt[QuotRing(C, P), B](quotientRing(C, P, I_), D, h, k, λ x => path i => q(i, x))

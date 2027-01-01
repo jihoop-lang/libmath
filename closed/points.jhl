@@ -1,0 +1,72 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { negationProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { Injective, Surjective, bySurjection }
+import "../geometry/spectrum.jhl" { Spec, basicProp, specExt, specMap }
+import "../geometry/zariski.jhl" { vanishingLocus }
+pub import "filter.jhl" { quotientPoint, quotientPointBase, residueVanishes }
+
+pub def LocusPoints[A: Type](C: CommRing(A), P: A -> Type): Type(1) =
+    Sigma(p: Spec(C), vanishingLocus(C, P, p))
+
+pub opaque vanishingProp[A: Type](C: CommRing(A), P: A -> Type, p: Spec(C)): IsProp(vanishingLocus(C, P, p)) =
+    λ u => λ v => path i => λ x => λ t => negationProp(fst(p)(x), u(x, t), v(x, t), i)
+
+// Equality of inverse image filters suffices when every denominator
+// in the target can be tested on a representative in the source.
+pub opaque specInjectiveOfSurjective[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), onto: Surjective(A, B, fst(h))): Injective(Spec(D), Spec(C), specMap[A, B](C, D, h)) =
+    let f = specMap[A, B](C, D, h) in
+    let inc = λ q: Spec(D) => λ r: Spec(D) => λ e: Path(Spec(C), f(q), f(r)) => bySurjection(
+            fst(h),
+            onto,
+            λ b => fst(q)(b) -> fst(r)(b),
+            λ b => λ u => λ v => path i => λ w => basicProp(D, b, r, u(w), v(w), i),
+            λ a => λ t => transport(path i => fst(e(i))(a), t)
+        ) in
+    λ q => λ r => λ e => specExt(D, q, r, inc(q, r, e), inc(r, q, path i => e(rev(i))))
+
+pub def pointToLocus[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), q: Spec(quotientRing(C, P, I_))): LocusPoints(C, P) =
+    (
+        specMap[A, QuotRing(C, P)](C, quotientRing(C, P, I_), residueHom(C, P, I_), q),
+        residueVanishes(C, P, I_, q)
+    )
+
+pub def pointFromLocus[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: LocusPoints(C, P)): Spec(quotientRing(C, P, I_)) =
+    quotientPoint(C, P, I_, fst(p), snd(p))
+
+pub opaque quotientPointRoundtrip[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), q: Spec(quotientRing(C, P, I_))): Path(Spec(quotientRing(C, P, I_)), pointFromLocus(C, P, I_, pointToLocus(C, P, I_, q)), q) =
+    let p = pointToLocus(C, P, I_, q) in
+    specInjectiveOfSurjective[A, QuotRing(C, P)](
+        C,
+        quotientRing(C, P, I_),
+        residueHom(C, P, I_),
+        classOnto(A, CosetRel(additive(fst(C)), P)),
+        pointFromLocus(C, P, I_, p),
+        q,
+        quotientPointBase(C, P, I_, fst(p), snd(p))
+    )
+
+pub opaque locusPointRoundtrip[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: LocusPoints(C, P)): Path(LocusPoints(C, P), pointToLocus(C, P, I_, pointFromLocus(C, P, I_, p)), p) =
+    subtypePath.{1, 0}[Spec(C)](
+        vanishingLocus(C, P),
+        vanishingProp(C, P),
+        pointToLocus(C, P, I_, pointFromLocus(C, P, I_, p)),
+        p,
+        quotientPointBase(C, P, I_, fst(p), snd(p))
+    )
+
+pub def quotientSpecEquiv[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): BiEquiv(Spec(quotientRing(C, P, I_)), LocusPoints(C, P)) =
+    equiv_(
+        pointToLocus(C, P, I_),
+        pointFromLocus(C, P, I_),
+        quotientPointRoundtrip(C, P, I_),
+        locusPointRoundtrip(C, P, I_)
+    )

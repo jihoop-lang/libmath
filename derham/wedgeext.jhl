@@ -1,0 +1,59 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/module.jhl" { scalar }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "forms.jhl" { Forms, formsModule, wedgeD }
+import "generators.jhl" { formsHomExt }
+import "wedge.jhl" { wedge, wedgePrepend, wedgeRight }
+
+// A family of additive maps of degree q is right multiplication by y
+// as soon as it sends a to a·y and commutes with every da ∧ (-).
+pub opaque wedgeRightExt[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    q: Nat,
+    y: Forms[R, A](K, C, h, q),
+    f: Pi(p: Nat, GroupHom(
+        Forms[R, A](K, C, h, p),
+        Forms[R, A](K, C, h, plusNat(p, q)),
+        fst(fst(formsModule[R, A](K, C, h, p))),
+        fst(fst(formsModule[R, A](K, C, h, plusNat(p, q))))
+    )),
+    base: Pi(a: A, Path(
+        Forms[R, A](K, C, h, q),
+        scalar[A, Forms[R, A](K, C, h, q)](C, formsModule[R, A](K, C, h, q), a, y),
+        fst(f(zero))(a)
+    )),
+    step: Pi(p: Nat, Pi(a: A, Pi(x: Forms[R, A](K, C, h, p), Path(
+        Forms[R, A](K, C, h, suc(plusNat(p, q))),
+        fst(f(suc(p)))(wedgeD[R, A](K, C, h, p, a, x)),
+        wedgeD[R, A](K, C, h, plusNat(p, q), a, fst(f(p))(x))
+    )))),
+    p: Nat
+): Pi(x: Forms[R, A](K, C, h, p), Path(Forms[R, A](K, C, h, plusNat(p, q)), wedge[R, A](K, C, h, p, q, x, y), fst(f(p))(x))) =
+    match p {
+        zero => base,
+        suc(k) with (ih) => let m = plusNat(k, q) in
+            let T = Forms[R, A](K, C, h, suc(m)) in
+            let G = fst(formsModule[R, A](K, C, h, suc(m))) in
+            formsHomExt[R, A, T](
+                K,
+                C,
+                h,
+                G,
+                k,
+                fst(wedgeRight[R, A](K, C, h, suc(k), q, y)),
+                f(suc(k)),
+                λ a => λ x => path i => hcomp(
+                    T,
+                    wedgeD[R, A](K, C, h, m, a, ih(x, i)),
+                    rev(i),
+                    path j => wedgePrepend[R, A](K, C, h, k, q, a, x, y, rev(j)),
+                    i,
+                    path j => step(k, a, x, rev(j))
+                )
+            )
+    }

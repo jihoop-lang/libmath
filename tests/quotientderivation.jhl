@@ -1,0 +1,61 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/conormalbase.jhl" { Conormal }
+import "../algebra/dual.jhl" { DualF2, dualRing, epsilon }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/f2.jhl" { f2CommRing }
+import "../algebra/ideal.jhl" { Ideal, zeroIdeal }
+import "../algebra/module.jhl" { Module, regularModule, restrictScalars }
+import "../algebra/quotring.jhl" { QuotRing, liftResidue, quotientRing, residueHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../differential/boundary.jhl" { boundaryVanishing, derivationBoundary }
+import "../differential/dualforms.jhl" { dualDifferential }
+import "../differential/quotient.jhl" { DerivationMod, KillsIdeal, ResidueDerivation, descendDerivation, quotientDerivations }
+
+// Keep the actual quotient by (0) so descent of the nonzero
+// derivation dε = 1 must pass through the quotient eliminator.
+private def P(a: DualF2): Type = Path(DualF2, a, (false, false))
+
+private def I_(): Ideal(dualRing, P) = zeroIdeal(dualRing)
+
+private def B(): Type = QuotRing(dualRing, P)
+
+private def D(): CommRing(B) = quotientRing(dualRing, P, I_)
+
+private def h(): RingHom(Bool, DualF2, f2CommRing, dualRing) = dualScalar(f2CommRing)
+
+private def k(): RingHom(DualF2, B, dualRing, D) = residueHom(dualRing, P, I_)
+
+private def read(): RingHom(B, DualF2, D, dualRing) =
+    liftResidue[DualF2, DualF2](dualRing, dualRing, P, I_, idRingHom(dualRing), λ x => λ p => p)
+
+private def W(): Module(B, DualF2, D) =
+    restrictScalars[B, DualF2, DualF2](D, dualRing, read, regularModule(dualRing))
+
+private def d(): DerivationMod[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W) =
+    dualDifferential(f2CommRing, refl)
+
+private lemma kills(): KillsIdeal[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W, d) =
+    λ x => λ p => path i => fst(fst(d))(p(i))
+
+private lemma vanishes(x: Conormal(dualRing, P, I_)): Path(
+    DualF2,
+    fst(fst(derivationBoundary[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W, d)))(x),
+    (false, false)
+) =
+    fst(snd(snd(boundaryVanishing[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W, d))))(kills)(x)
+
+private def e(): ResidueDerivation[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W) =
+    descendDerivation[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W, d, kills)
+
+private lemma survives(): Path(DualF2, fst(fst(e))(fst(k)(epsilon)), (true, false)) = refl
+
+private lemma lift(a: DualF2): Path(DualF2, fst(fst(e))(fst(k)(a)), (snd(a), false)) = refl
+
+private lemma roundTrip(b: B): Path(
+    DualF2,
+    fst(fst(fst(snd(snd(quotientDerivations[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W))))(fst(quotientDerivations[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W))(e))))(b),
+    fst(fst(e))(b)
+) =
+    let u = quotientDerivations[Bool, DualF2, DualF2](f2CommRing, dualRing, h, P, I_, W) in
+    path i => fst(fst(snd(fst(snd(u)))(e)(i)))(b)

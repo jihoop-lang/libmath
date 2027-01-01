@@ -1,0 +1,100 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/intmod.jhl" { IntMod, intMod, intModSet }
+import "../algebra/intreduction.jhl" { intDividesRefl }
+import "../algebra/periodic.jhl" { periodicEquiv }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/integer.jhl" { Int }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, isSetProp, subtypePath }
+import "../foundations/truncation.jhl" { truncIsProp }
+import "circle.jhl" { Circle_, base }
+import "connected.jhl" { circleConnected, componentsFromPaths, connectedPropAt, pathsFromComponents }
+import "cycliccover.jhl" { CyclicCover }
+import "cyclicfixed.jhl" { cyclicExtend, cyclicExtendSheet, turnOrbit, turnPeriod }
+import "cyclicmaps.jhl" { cyclicTurnPeriod }
+import "cyclicorbit.jhl" { CyclicTotal, cyclicConnected, cyclicOrigin }
+import "exactturn.jhl" { ExactTurnPeriod, exactTurnProp }
+import "monodromy.jhl" { BasedConnected }
+import "turndifference.jhl" { turnDifference }
+import "turnpaths.jhl" { turnConnected }
+
+// A set of sheets, one orbit, and the stabilizer of a chosen sheet.
+pub def IsCyclicAt(m: Int, P: Circle_ -> Type, r: P(base)): Type =
+    Prod(
+        IsSet(P(base)),
+        Prod(BasedConnected(Sigma(t: Circle_, P(t)), (base, r)), ExactTurnPeriod(m, P, r))
+    )
+
+pub opaque isCyclicAtProp(m: Int, P: Circle_ -> Type, r: P(base)): IsProp(IsCyclicAt(m, P, r)) =
+    let T = Sigma(t: Circle_, P(t)) in
+    let C = BasedConnected(T, (base, r)) in
+    let H = ExactTurnPeriod(m, P, r) in
+    let k: IsProp(C) = λ g => λ f => path i => λ x => truncIsProp(Path(T, (base, r), x), g(x), f(x), i) in
+    λ u => λ v => subtypePath[IsSet(P(base))](
+        λ s => Prod(C, H),
+        λ s => pairProp[C, H](k, exactTurnProp(m, P, s, r)),
+        u,
+        v,
+        isSetProp(P(base), fst(u), fst(v))
+    )
+
+pub opaque cyclicAtSheet(m: Int, r: IntMod(m)): IsCyclicAt(m, CyclicCover(m), r) =
+    let T = CyclicTotal(m) in
+    let c = componentsFromPaths[T](cyclicOrigin(m), cyclicConnected(m)) in
+    let h = fst(snd(snd(cyclicTurnPeriod(m, m, r))))(intDividesRefl(m)) in
+    (
+        intModSet(m),
+        (
+            pathsFromComponents[T]((base, r), c),
+            (h, λ z => fst(cyclicTurnPeriod(z, m, r)))
+        )
+    )
+
+// Equality at two destinations makes their difference a return, hence
+// a multiple of m. This identifies the orbit quotient with the fiber.
+private opaque cyclicModelOrigin(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r)): BiInv(IntMod(m), P(base), cyclicExtendSheet(m, P, fst(d), r, fst(snd(snd(d))))) =
+    let h = snd(snd(d)) in
+    let k = turnPeriod(m, P, r, fst(h)) in
+    let onto = fst(turnConnected(P, r))(fst(snd(d))) in
+    snd(periodicEquiv[P(base)](
+            m,
+            fst(d),
+            turnOrbit(P, r),
+            k,
+            λ x => λ y => λ p => snd(h)(difference(integerGroup, x, y))(fst(turnDifference(P, r, x, y))(p)),
+            onto
+        ))
+
+// A comparison of sheet counts only needs this reference fiber.
+// Its forward map agrees with the full model by computation.
+pub def cyclicModelSheets(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r)): BiEquiv(IntMod(m), P(base)) =
+    (
+        cyclicExtendSheet(m, P, fst(d), r, fst(snd(snd(d)))),
+        cyclicModelOrigin(m, P, r, d)
+    )
+
+private opaque cyclicModelBiInv(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r), t: Circle_): BiInv(CyclicCover(m, t), P(t), cyclicExtend(m, P, fst(d), r, fst(snd(snd(d))), t)) =
+    let F = CyclicCover(m) in
+    let f = cyclicExtend(m, P, fst(d), r, fst(snd(snd(d)))) in
+    connectedPropAt[Circle_](
+        base,
+        circleConnected,
+        λ x => BiInv(F(x), P(x), f(x)),
+        λ x => isBiInvProp[F(x), P(x)](f(x)),
+        base,
+        cyclicModelOrigin(m, P, r, d),
+        t
+    )
+
+pub def cyclicModel(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r), t: Circle_): BiEquiv(CyclicCover(m, t), P(t)) =
+    (
+        cyclicExtend(m, P, fst(d), r, fst(snd(snd(d))), t),
+        cyclicModelBiInv(m, P, r, d, t)
+    )
+
+pub lemma cyclicModelAt(m: Int, P: Circle_ -> Type, r: P(base), d: IsCyclicAt(m, P, r), z: Int): Path(P(base), fst(cyclicModel(m, P, r, d, base))(intMod(m, z)), turnOrbit(P, r, z)) =
+    refl

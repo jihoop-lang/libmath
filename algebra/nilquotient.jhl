@@ -1,0 +1,88 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../foundations/truncation.jhl" { truncRec }
+import "ideal.jhl" { Ideal }
+import "powers.jhl" { mapRingPower, ringPower }
+import "quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "radical.jhl" { IsRadical, IsReduced, Nilpotent, Radical, nilradical, radicalProp, radicalWitness }
+import "residueaction.jhl" { residueOnto }
+import "ring.jhl" { CommRing, ringZero }
+import "ringhom.jhl" { RingHom, mapZero, ringSet }
+
+pub opaque mapNilpotent[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), x: A): Nilpotent(C, x) -> Nilpotent(D, fst(h)(x)) =
+    let a = ringZero(fst(C)) in
+    let b = ringZero(fst(D)) in
+    truncRec[Sigma(n: Nat, Path(A, ringPower(C, x, n), a)), Nilpotent(D, fst(h)(x))](
+        λ t => radicalWitness(
+            D,
+            λ y => Path(B, y, b),
+            fst(h)(x),
+            fst(t),
+            path i => hcomp(
+                B,
+                fst(h)(snd(t)(i)),
+                rev(i),
+                path j => mapRingPower[A, B](C, D, h, x, fst(t), j),
+                i,
+                path j => mapZero[A, B](C, D, h, j)
+            )
+        ),
+        fst(fst(nilradical(D)))(fst(h)(x))
+    )
+
+// [x] is nilpotent in A/I exactly when some power of x is in I.
+pub opaque residueNilpotent[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), x: A): BiEquiv(Radical(C, P, x), Nilpotent(quotientRing(C, P, I_), residue(C, P, x))) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let k = residue(C, P, x) in
+    let p = mapRingPower[A, B](C, D, residueHom(C, P, I_), x) in
+    let z = ringZero(fst(D)) in
+    let a = radicalProp(C, P, x) in
+    let b = fst(fst(nilradical(D)))(k) in
+    let f = truncRec[Sigma(n: Nat, P(ringPower(C, x, n))), Nilpotent(D, k)](
+            λ w => let n = fst(w) in
+            let s = residueKernel(C, P, I_, ringPower(C, x, n)) in
+            radicalWitness(
+                D,
+                λ v => Path(B, v, z),
+                k,
+                n,
+                concat(sym(p(n)), z, fst(fst(snd(s)))(snd(w)))
+            ),
+            b
+        ) in
+    let g = truncRec[Sigma(n: Nat, Path(B, ringPower(D, k, n), z)), Radical(C, P, x)](
+            λ w => let n = fst(w) in
+            let s = residueKernel(C, P, I_, ringPower(C, x, n)) in
+            radicalWitness(C, P, x, n, fst(s)(concat(p(n), z, snd(w)))),
+            a
+        ) in
+    equiv_(f, g, λ t => a(g(f(t)), t), λ t => b(f(g(t)), t))
+
+pub opaque reducedQuotient[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), h: IsRadical(C, P)): IsReduced(quotientRing(C, P, I_)) =
+    let D = quotientRing(C, P, I_) in
+    let B = QuotRing(C, P) in
+    let z = ringZero(fst(D)) in
+    bySurjection(
+        residue(C, P),
+        residueOnto(C, P),
+        λ b => Nilpotent(D, b) -> Path(B, b, z),
+        λ b => λ u => λ v => path i => λ t => ringSet(D, b, z, u(t), v(t), i),
+        λ x => λ t => fst(fst(snd(residueKernel(C, P, I_, x))))(h(x, fst(fst(snd(residueNilpotent(C, P, I_, x))))(t)))
+    )
+
+pub opaque radicalOfReducedQuotient[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), h: IsReduced(quotientRing(C, P, I_))): IsRadical(C, P) =
+    λ x => λ v => fst(residueKernel(C, P, I_, x))(h(residue(C, P, x), fst(residueNilpotent(C, P, I_, x))(v)))
+
+pub def reducedQuotientCriterion[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): BiEquiv(IsRadical(C, P), IsReduced(quotientRing(C, P, I_))) =
+    let D = quotientRing(C, P, I_) in
+    let a = reducedQuotient(C, P, I_) in
+    let b = radicalOfReducedQuotient(C, P, I_) in
+    equiv_(
+        a,
+        b,
+        λ p => path i => λ x => λ v => fst(fst(I_))(x)(b(a(p), x, v))(p(x, v))(i),
+        λ q => path i => λ y => λ t => ringSet(D, y, ringZero(fst(D)), a(b(q), y, t), q(y, t), i)
+    )

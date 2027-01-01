@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, invMul, inverseUnit, mul, unit, unitMul }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "faceofrepeat.jhl" { adjacentFace, startsSlot }
+import "identities.jhl" { endSlot, keepSlot }
+
+// Accumulate x_i - previous. The final summand always has sign +,
+// so the last face of the prism has the Moore differential's sign.
+pub def alternating[A: Type](G: Group(A), n: Nat): A -> (Slot(suc(n)) -> A) -> A =
+    match n {
+        zero => λ a => λ f => difference(G, a, f(firstSlot(Empty))),
+        suc(k) with (tail_) => λ a => λ f => tail_(
+                difference(G, a, f(firstSlot(Slot(suc(k))))),
+                λ i => f(laterSlot(Slot(suc(k)), i))
+            )
+    }
+
+pub opaque mapAlternating[A: Type, B: Type](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H), n: Nat): Pi(a: A, Pi(f: Slot(suc(n)) -> A, Path(B, fst(h)(alternating(G, n, a, f)), alternating(H, n, fst(h)(a), λ i => fst(h)(f(i)))))) =
+    match n {
+        zero => λ a => λ f => mapDifference[A, B](G, H, h, a, f(firstSlot(Empty))),
+        suc(k) with (ih) => λ a => λ f => let x = f(firstSlot(Slot(suc(k)))) in
+            let r = λ i: Slot(suc(k)) => f(laterSlot(Slot(suc(k)), i)) in
+            let e = path t => alternating(H, k, mapDifference[A, B](G, H, h, a, x, t), λ i => fst(h)(r(i))) in
+            concat(ih(difference(G, a, x), r), e(i1), e)
+    }
+
+pub opaque alternatingZero[A: Type](G: Group(A), n: Nat): Path(A, alternating(G, n, unit(G), λ i => unit(G)), unit(G)) =
+    match n {
+        zero => invMul(G, unit(G)),
+        suc(k) with (ih) => concat(
+                path t => alternating(G, k, invMul(G, unit(G), t), λ i => unit(G)),
+                unit(G),
+                ih
+            )
+    }
+
+pub def atEnd[A: Type](G: Group(A), n: Nat): Slot(suc(n)) -> A -> A =
+    match n {
+        zero => λ j => λ x => x,
+        suc(k) with (prev) => λ j => match j {
+                firstSlot => λ x => unit(G),
+                laterSlot(l) => prev(l)
+            }
+    }
+
+pub opaque atEndEarly[A: Type](G: Group(A), n: Nat): Pi(i: Slot(n), Pi(x: A, Path(A, atEnd(G, n, keepSlot(n, i), x), unit(G)))) =
+    match n {
+        zero => λ i => match i {},
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => λ x => refl,
+                laterSlot(j) => ih(j)
+            }
+    }
+
+pub opaque atEndLast[A: Type](G: Group(A), n: Nat): Pi(x: A, Path(A, atEnd(G, n, endSlot(n), x), x)) =
+    match n {
+        zero => λ x => refl,
+        suc(k) with (ih) => ih
+    }
+
+// Adjacent terms have equal faces and cancel. Include the possible
+// contribution of the first face in the initial accumulator.
+pub opaque prismRow[A: Type](G: Group(A), n: Nat): Pi(j: Slot(suc(suc(n))), Pi(x: A, Path(
+    A,
+    alternating(
+        G,
+        n,
+        if startsSlot(suc(n), j) { x } else { unit(G) },
+        λ i => if adjacentFace(n, i, j) { x } else { unit(G) }
+    ),
+    atEnd(G, suc(n), j, x)
+))) =
+    match n {
+        zero => λ j => match j {
+                firstSlot => λ x => invMul(G, x),
+                laterSlot(_) => λ x => concat(path t => mul(G, inverseUnit(G, t), x), x, unitMul(G, x))
+            },
+        suc(k) with (ih) => λ j => match j {
+                firstSlot => λ x => concat(
+                        path t => alternating(G, k, invMul(G, x, t), λ i => unit(G)),
+                        unit(G),
+                        alternatingZero(G, k)
+                    ),
+                laterSlot(l) => λ x => let a = if startsSlot(suc(k), l) { x } else { unit(G) } in
+                    let e = concat(path t => mul(G, inverseUnit(G, t), a), a, unitMul(G, a)) in
+                    let f = λ i: Slot(suc(k)) => if adjacentFace(k, i, l) { x } else { unit(G) } in
+                    concat(
+                        path t => alternating(G, k, e(t), f),
+                        atEnd(G, suc(k), l, x),
+                        ih(l, x)
+                    )
+            }
+    }

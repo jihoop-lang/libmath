@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/disjunction.jhl" { Alternative, Or, onLeft, onRight }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+import "../foundations/truncation.jhl" { truncRec }
+import "../geometry/reflection.jhl" { openNear }
+import "../geometry/space.jhl" { Continuous, Near, Points, Space, continuousProp, nearProp }
+import "span.jhl" { Embedding, embedOpen, fromOpenImage }
+
+pub def SpaceMap(U: Space, W: Space): Type(1) =
+    Sigma(f: Points(U) -> Points(W), Continuous(U, W, f))
+
+pub opaque spaceMapExt(
+    U: Space,
+    W: Space,
+    f: SpaceMap(U, W),
+    g: SpaceMap(U, W),
+    p: Pi(x: Points(U), Path(Points(W), fst(f)(x), fst(g)(x)))
+): Path(SpaceMap(U, W), f, g) =
+    subtypePath.{1, 1}[Points(U) -> Points(W)](Continuous(U, W), continuousProp(U, W), f, g, path i => λ x => p(x, i))
+
+pub def OpenPairCover(U: Space, V: Space, S: Space, l: Embedding(U, S), r: Embedding(V, S)): Type(1) =
+    Pi(s: Points(S), Or(fst(embedOpen(U, S, l))(s), fst(embedOpen(V, S, r))(s)))
+
+// Eliminate the cover into propositions of any universe. The cover
+// supplies a point in a chart only inside this propositional goal.
+pub opaque byOpenPair.{u = 0}(
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    cover: OpenPairCover(U, V, S, l, r),
+    P: Points(S) -> Type(u),
+    prop: Pi(s: Points(S), IsProp(P(s))),
+    left: Pi(x: Points(U), P(fst(l)(x))),
+    right: Pi(y: Points(V), P(fst(r)(y))),
+    s: Points(S)
+): P(s) =
+    let A = fst(embedOpen(U, S, l))(s) in
+    let B = fst(embedOpen(V, S, r))(s) in
+    let choose: Alternative(A, B) -> P(s) = λ a => match a {
+            onLeft(u) => let x = fromOpenImage(U, S, l, s, u) in
+                transport(path i => P(snd(x)(i)), left(fst(x))),
+            onRight(v) => let y = fromOpenImage(V, S, r, s, v) in
+                transport(path i => P(snd(y)(i)), right(fst(y)))
+        } in
+    truncRec.{u}[Alternative(A, B), P(s)](choose, prop(s), cover(s))
+
+// Continuity and equality are local on a cover by open embeddings.
+pub opaque continuousOnOpenPair(
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    cover: OpenPairCover(U, V, S, l, r),
+    W: Space,
+    f: Points(S) -> Points(W),
+    a: Continuous(U, W, λ x => f(fst(l)(x))),
+    b: Continuous(V, W, λ y => f(fst(r)(y)))
+): Continuous(S, W, f) =
+    let Q = λ s: Points(S) => Pi(P: Points(W) -> Type, Near(W, f(s), P) -> Near(S, s, λ t => P(f(t)))) in
+    byOpenPair.{1}(
+        U,
+        V,
+        S,
+        l,
+        r,
+        cover,
+        Q,
+        λ s => λ c => λ d => path i => λ P => λ u => nearProp(S, s, λ t => P(f(t)), c(P, u), d(P, u), i),
+        λ x => λ P => λ u => openNear(U, S, fst(l), snd(snd(l)), x, λ t => P(f(t)), a(x, P, u)),
+        λ y => λ P => λ u => openNear(V, S, fst(r), snd(snd(r)), y, λ t => P(f(t)), b(y, P, u))
+    )
+
+pub opaque openFamilyExt.{u = 0}(
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    cover: OpenPairCover(U, V, S, l, r),
+    P: Points(S) -> Type(u),
+    set: Pi(s: Points(S), IsSet(P(s))),
+    f: Pi(s: Points(S), P(s)),
+    g: Pi(s: Points(S), P(s)),
+    a: Pi(x: Points(U), Path(P(fst(l)(x)), f(fst(l)(x)), g(fst(l)(x)))),
+    b: Pi(y: Points(V), Path(P(fst(r)(y)), f(fst(r)(y)), g(fst(r)(y))))
+): Pi(s: Points(S), Path(P(s), f(s), g(s))) =
+    byOpenPair.{u}(
+        U,
+        V,
+        S,
+        l,
+        r,
+        cover,
+        λ s => Path(P(s), f(s), g(s)),
+        λ s => set(s, f(s), g(s)),
+        a,
+        b
+    )
+
+pub opaque openPairExt.{u = 0}[A: Type(u)](
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    cover: OpenPairCover(U, V, S, l, r),
+    h: IsSet(A),
+    f: Points(S) -> A,
+    g: Points(S) -> A,
+    a: Pi(x: Points(U), Path(A, f(fst(l)(x)), g(fst(l)(x)))),
+    b: Pi(y: Points(V), Path(A, f(fst(r)(y)), g(fst(r)(y))))
+): Pi(s: Points(S), Path(A, f(s), g(s))) =
+    openFamilyExt.{u}(U, V, S, l, r, cover, λ s => A, λ s => h, f, g, a, b)

@@ -1,0 +1,89 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intmod.jhl" { intMod }
+import "../data/integer.jhl" { Int, intZero }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/homotopy.jhl" { familyUnivalence }
+import "../foundations/maps.jhl" { fiberTotal }
+import "../foundations/pointfamily.jhl" { PointedFamilies, PointedFamilyEquiv, pointedFamilyUnivalence }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "circle.jhl" { Circle_, base }
+import "cycliccover.jhl" { CyclicCover }
+import "cyclicfixed.jhl" { cyclicExtendBeta }
+import "cyclicmodel.jhl" { IsCyclicAt, cyclicAtSheet, cyclicModel, isCyclicAtProp }
+import "cyclicorbit.jhl" { cyclicConnected }
+import "pointedfamilies.jhl" { pointedFamilyEquivProp }
+
+pub def MarkedCyclicModel(m: Int, P: Circle_ -> Type, r: P(base)): Type =
+    PointedFamilyEquiv.{0, 0, 0}[Circle_](base, CyclicCover(m), intMod(m, intZero), P, r)
+
+// Necessity follows by moving the criteria for the standard cover
+// along a path of pointed families. This recovers the set condition too.
+pub opaque cyclicModelData(m: Int, P: Circle_ -> Type, r: P(base), e: MarkedCyclicModel(m, P, r)): IsCyclicAt(m, P, r) =
+    let d = pointedFamilyUnivalence.{0, 0}[Circle_](base, CyclicCover(m), intMod(m, intZero), P, r) in
+    let p = fst(snd(snd(d)))(e) in
+    transport(
+        path i => IsCyclicAt(m, fst(p(i)), snd(p(i))),
+        cyclicAtSheet(m, intMod(m, intZero))
+    )
+
+pub def cyclicModelCriterion(m: Int, P: Circle_ -> Type, r: P(base)): BiEquiv(MarkedCyclicModel(m, P, r), IsCyclicAt(m, P, r)) =
+    let E = MarkedCyclicModel(m, P, r) in
+    let H = IsCyclicAt(m, P, r) in
+    let k = cyclicModelData(m, P, r) in
+    propEquiv[E, H](
+        λ e => pointedFamilyEquivProp[Circle_](
+            base,
+            CyclicCover(m),
+            intMod(m, intZero),
+            cyclicConnected(m),
+            P,
+            r,
+            fst(k(e)),
+            e
+        ),
+        isCyclicAtProp(m, P, r),
+        k,
+        λ d => (cyclicModel(m, P, r, d), cyclicExtendBeta(m, P, fst(d), r, fst(snd(snd(d)))))
+    )
+
+pub def markedCyclicPaths(m: Int, P: Circle_ -> Type, r: P(base)): BiEquiv(
+    Path(
+        PointedFamilies.{0, 0}[Circle_](base),
+        (CyclicCover(m), intMod(m, intZero)),
+        (P, r)
+    ),
+    IsCyclicAt(m, P, r)
+) =
+    let D = PointedFamilies.{0, 0}[Circle_](base) in
+    let U = Path(D, (CyclicCover(m), intMod(m, intZero)), (P, r)) in
+    composeEquiv[U, MarkedCyclicModel(m, P, r), IsCyclicAt(m, P, r)](
+        pointedFamilyUnivalence.{0, 0}[Circle_](base, CyclicCover(m), intMod(m, intZero), P, r),
+        cyclicModelCriterion(m, P, r)
+    )
+
+// Removing the marking leaves precisely the choice of image of zero.
+pub def cyclicModels(m: Int, P: Circle_ -> Type): BiEquiv(
+    Pi(t: Circle_, BiEquiv(CyclicCover(m, t), P(t))),
+    Sigma(r: P(base), IsCyclicAt(m, P, r))
+) =
+    let E = Pi(t: Circle_, BiEquiv(CyclicCover(m, t), P(t))) in
+    let k = λ e: E => fst(e(base))(intMod(m, intZero)) in
+    let J = Sigma(r: P(base), MarkedCyclicModel(m, P, r)) in
+    let K = Sigma(r: P(base), IsCyclicAt(m, P, r)) in
+    composeEquiv[E, J, K](
+        fiberTotal[E, P(base)](k),
+        fiberwiseSigma.{0, 0, 0}[P(base)](MarkedCyclicModel(m, P), IsCyclicAt(m, P), cyclicModelCriterion(m, P))
+    )
+
+pub def cyclicModelPaths(m: Int, P: Circle_ -> Type): BiEquiv(Path(Circle_ -> Type, CyclicCover(m), P), Sigma(r: P(base), IsCyclicAt(m, P, r))) =
+    let U = Path(Circle_ -> Type, CyclicCover(m), P) in
+    let E = Pi(t: Circle_, BiEquiv(CyclicCover(m, t), P(t))) in
+    composeEquiv[U, E, Sigma(r: P(base), IsCyclicAt(m, P, r))](familyUnivalence.{0, 0}[Circle_](CyclicCover(m), P), cyclicModels(m, P))
+
+pub lemma cyclicModelPathsAt(m: Int, P: Circle_ -> Type, p: Path(Circle_ -> Type, CyclicCover(m), P)): Path(
+    P(base),
+    fst(fst(cyclicModelPaths(m, P))(p)),
+    transport(path i => p(i, base), intMod(m, intZero))
+) =
+    refl

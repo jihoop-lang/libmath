@@ -1,0 +1,254 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat, sym }
+import "group.jhl" { AbelianGroup, cancelRight, mul, mulAssoc, mulUnit, swapMiddle, undoLeft }
+import "ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    distribRight,
+    plus,
+    ringNeg,
+    ringZero,
+    times,
+    timesOne
+}
+pub import "ringexpr.jhl" *
+pub import "ringnormal.jhl" { RingCertificate, RingExpansion, RingMonomial, RingSum, expandRing }
+import "ringsum.jhl" { addSumsValue, pairProductsValue }
+pub import "ringsum.jhl" { sumValue }
+
+// The invariant x + n = p expresses a signed expansion p - n using
+// only addition. Multiplication uses the following rearrangement.
+private opaque regroup.{u = 0}[A: Type(u)](D: AbelianGroup(A), a: A, b: A, c: A, d: A): Path(
+    A,
+    mul(fst(D), a, mul(fst(D), mul(fst(D), b, c), d)),
+    mul(fst(D), mul(fst(D), mul(fst(D), a, b), d), c)
+) =
+    let G = fst(D) in
+    let add = mul(G) in
+    let target = add(add(add(a, b), d), c) in
+    path i => hcomp(
+        A,
+        add(a, add(b, snd(D)(c)(d)(i))),
+        rev(i),
+        path j => add(a, mulAssoc(G, b, c, d, rev(j))),
+        i,
+        path j => concat(
+            sym(mulAssoc(G, a, b, add(d, c))),
+            target,
+            sym(mulAssoc(G, add(a, b), d, c)),
+            j
+        )
+    )
+
+// If x + n = p and y + m = q, then
+// xy + (pm + nq) = xy + ((xm + nm) + nq) = ((xy + xm) + nq) + nm = pq + nm.
+private opaque signedProduct.{u = 0}[A: Type(u)](
+    C: CommRing(A),
+    x: A,
+    y: A,
+    n: A,
+    m: A,
+    p: A,
+    q: A,
+    l: Path(A, plus(fst(C), x, n), p),
+    r: Path(A, plus(fst(C), y, m), q)
+): Path(
+    A,
+    plus(
+        fst(C),
+        times(fst(C), x, y),
+        plus(fst(C), times(fst(C), p, m), times(fst(C), n, q))
+    ),
+    plus(fst(C), times(fst(C), p, q), times(fst(C), n, m))
+) =
+    let R = fst(C) in
+    let add = plus(R) in
+    let t = times(R) in
+    let expand = concat(path i => t(l(rev(i)), m), add(t(x, m), t(n, m)), distribRight(R, m, x, n)) in
+    let collect = concat(sym(distribLeft(R, x, y, m)), t(x, q), path i => t(x, r(i))) in
+    let finish = concat(
+            path i => add(collect(i), t(n, q)),
+            t(p, q),
+            concat(sym(distribRight(R, q, x, n)), t(p, q), path i => t(l(i), q))
+        ) in
+    path i => hcomp(
+        A,
+        regroup(fst(R), t(x, y), t(x, m), t(n, m), t(n, q), i),
+        rev(i),
+        path j => add(t(x, y), add(expand(rev(j)), t(n, q))),
+        i,
+        path j => add(finish(j), t(n, m))
+    )
+
+// Every constructor preserves the signed expansion invariant.
+pub opaque ringEvalBalance.{u = 0}[A: Type(u)](C: CommRing(A), v: Nat -> A, e: RingExpr): Path(
+    A,
+    plus(fst(C), ringEval(C, v, e), sumValue(C, v, snd(expandRing(e)))),
+    sumValue(C, v, fst(expandRing(e)))
+) =
+    let R = fst(C) in
+    let G = additive(R) in
+    let add = plus(R) in
+    let eval = ringEval(C, v) in
+    let value = sumValue(C, v) in
+    match e {
+        rZero => mulUnit(G, ringZero(R)),
+        rOne => refl,
+        rVar(k) => path i => add(timesOne(R, v(k), rev(i)), ringZero(R)),
+        rNeg(f) with (ih) => let n = value(snd(expandRing(f))) in
+            concat(path i => add(ringNeg(R, eval(f)), ih(rev(i))), n, undoLeft(G, eval(f), n)),
+        rAdd(f, g) with (l, r) => let p = expandRing(f) in
+            let q = expandRing(g) in
+            let positive = addSumsValue(C, v, fst(p), fst(q)) in
+            let negative = addSumsValue(C, v, snd(p), snd(q)) in
+            path i => hcomp(
+                A,
+                swapMiddle(fst(R), eval(f), eval(g), value(snd(p)), value(snd(q)), i),
+                rev(i),
+                path j => add(add(eval(f), eval(g)), negative(rev(j))),
+                i,
+                path j => concat(path k => add(l(k), r(k)), positive(i0), sym(positive), j)
+            ),
+        rMul(f, g) with (l, r) => let p = expandRing(f) in
+            let q = expandRing(g) in
+            let positive = pairProductsValue(C, v, fst(p), fst(q), snd(p), snd(q)) in
+            let negative = pairProductsValue(C, v, fst(p), snd(q), snd(p), fst(q)) in
+            let law = signedProduct(
+                    C,
+                    eval(f),
+                    eval(g),
+                    value(snd(p)),
+                    value(snd(q)),
+                    value(fst(p)),
+                    value(fst(q)),
+                    l,
+                    r
+                ) in
+            path i => hcomp(
+                A,
+                law(i),
+                rev(i),
+                path j => add(times(R, eval(f), eval(g)), negative(rev(j))),
+                i,
+                path j => positive(rev(j))
+            )
+    }
+
+// Equality p + m = q + n cancels a common n + m from the original
+// expressions. This uses additive cancellation only.
+private opaque cancelParts.{u = 0}[A: Type(u)](
+    D: AbelianGroup(A),
+    x: A,
+    y: A,
+    n: A,
+    m: A,
+    p: A,
+    q: A,
+    l: Path(A, mul(fst(D), x, n), p),
+    r: Path(A, mul(fst(D), y, m), q),
+    same_: Path(A, mul(fst(D), p, m), mul(fst(D), q, n))
+): Path(A, x, y) =
+    let G = fst(D) in
+    let add = mul(G) in
+    let left = concat(path i => add(l(rev(i)), m), add(x, add(n, m)), mulAssoc(G, x, n, m)) in
+    let right = concat(
+            path i => add(r(rev(i)), n),
+            add(y, add(n, m)),
+            concat(mulAssoc(G, y, m, n), add(y, add(n, m)), path i => add(y, snd(D)(m)(n)(i)))
+        ) in
+    cancelRight(
+        G,
+        add(n, m),
+        x,
+        y,
+        path i => hcomp(A, same_(i), rev(i), path j => left(j), i, path j => right(j))
+    )
+
+// The checker accepts only a path for the expansions of these exact
+// expressions. Soundness is independent of the ordering algorithm.
+pub opaque ringProof.{u = 0}[A: Type(u)](
+    C: CommRing(A),
+    values: Nat -> A,
+    e: RingExpr,
+    f: RingExpr,
+    certificate: RingCertificate(e, f)
+): Path(A, ringEval(C, values, e), ringEval(C, values, f)) =
+    let p = expandRing(e) in
+    let q = expandRing(f) in
+    let value = sumValue(C, values) in
+    let same_ = path i => hcomp(
+            A,
+            value(certificate(i)),
+            rev(i),
+            path j => addSumsValue(C, values, fst(p), snd(q), j),
+            i,
+            path j => addSumsValue(C, values, fst(q), snd(p), j)
+        ) in
+    cancelParts(
+        fst(fst(C)),
+        ringEval(C, values, e),
+        ringEval(C, values, f),
+        value(snd(p)),
+        value(snd(q)),
+        value(fst(p)),
+        value(fst(q)),
+        ringEvalBalance(C, values, e),
+        ringEvalBalance(C, values, f),
+        same_
+    )
+
+// A finite linear combination of equations with polynomial multipliers.
+// Each leaf will require a proof of its exact unscaled equation.
+pub data RingCombination = rScale(k: RingExpr, left: RingExpr, right: RingExpr)
+    | rJoin(p: RingCombination, q: RingCombination)
+
+pub def weightedSides(c: RingCombination): Sigma(left: RingExpr, RingExpr) =
+    match c {
+        rScale(k, l, r) => (rMul(k, l), rMul(k, r)),
+        rJoin(_, _) with (p, q) => (rAdd(fst(p), fst(q)), rAdd(snd(p), snd(q)))
+    }
+
+pub def RingAssumptions.{u = 0}[A: Type(u)](C: CommRing(A), v: Nat -> A, c: RingCombination): Type(u) =
+    match c {
+        rScale(_, l, r) => Path(A, ringEval(C, v, l), ringEval(C, v, r)),
+        rJoin(_, _) with (P, Q) => Sigma(left: P, Q)
+    }
+
+private opaque weightedEquality.{u = 0}[A: Type(u)](C: CommRing(A), v: Nat -> A, c: RingCombination): RingAssumptions(C, v, c) -> Path(A, ringEval(C, v, fst(weightedSides(c))), ringEval(C, v, snd(weightedSides(c)))) =
+    match c {
+        rScale(k, _, _) => λ p => path i => times(fst(C), ringEval(C, v, k), p(i)),
+        rJoin(_, _) with (p, q) => λ h => path i => plus(fst(C), p(fst(h), i), q(snd(h), i))
+    }
+
+pub def RingCertificateUsing(e: RingExpr, f: RingExpr, c: RingCombination): Type =
+    let sides = weightedSides(c) in
+    RingCertificate(rAdd(e, snd(sides)), rAdd(f, fst(sides)))
+
+// The certificate says e - f is the chosen sum of k*(left - right).
+// The hypotheses make the two weighted sides equal, so they cancel.
+pub opaque ringProofUsing.{u = 0}[A: Type(u)](
+    C: CommRing(A),
+    values: Nat -> A,
+    e: RingExpr,
+    f: RingExpr,
+    c: RingCombination,
+    h: RingAssumptions(C, values, c),
+    certificate: RingCertificateUsing(e, f, c)
+): Path(A, ringEval(C, values, e), ringEval(C, values, f)) =
+    let sides = weightedSides(c) in
+    let eval = ringEval(C, values) in
+    let p = ringProof(C, values, rAdd(e, snd(sides)), rAdd(f, fst(sides)), certificate) in
+    let q = weightedEquality(C, values, c, h) in
+    cancelRight(
+        additive(fst(C)),
+        eval(snd(sides)),
+        eval(e),
+        eval(f),
+        concat(
+            p,
+            plus(fst(C), eval(f), eval(snd(sides))),
+            path i => plus(fst(C), eval(f), q(i))
+        )
+    )

@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat }
+import "equivalence.jhl" { BiInv, biInjective, composeBiInv, inverseLeft }
+
+// Two out of three for bi-invertible functions. The composite may be
+// given only up to a path, as happens for functors defined on quotients.
+pub opaque composeOver.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    f: A -> B,
+    g: B -> C,
+    h: A -> C,
+    p: Path(A -> C, h, λ x => g(f(x))),
+    u: BiInv(A, B, f),
+    v: BiInv(B, C, g)
+): BiInv(A, C, h) =
+    transport(path i => BiInv(A, C, p(rev(i))), composeBiInv[A, B, C](f, g, u, v))
+
+pub opaque cancelFirst.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    f: A -> B,
+    g: B -> C,
+    h: A -> C,
+    p: Path(A -> C, h, λ x => g(f(x))),
+    u: BiInv(A, B, f),
+    w: BiInv(A, C, h)
+): BiInv(B, C, g) =
+    let k = fst(snd(w)) in
+    let t = fst(snd(u)) in
+    let r = snd(snd(u)) in
+    let back = λ z: C => f(k(z)) in
+    let law = λ x: A => concat(path i => back(p(rev(i), x)), f(x), path i => f(inverseLeft[A, C](h, w, x, i))) in
+    (
+        (
+            back,
+            λ y => path i => hcomp(B, law(t(y), i), rev(i), path j => back(g(r(y, j))), i, path j => r(y, j))
+        ),
+        (back, λ z => concat(path i => p(rev(i), k(z)), z, snd(snd(w))(z)))
+    )
+
+private opaque cancelSecondLaws.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    f: A -> B,
+    g: B -> C,
+    h: A -> C,
+    p: Path(A -> C, h, λ x => g(f(x))),
+    v: BiInv(B, C, g),
+    w: BiInv(A, C, h)
+): Sigma(left: Pi(x: A, Path(A, fst(snd(w))(g(f(x))), x)), Pi(y: B, Path(B, f(fst(snd(w))(g(y))), y))) =
+    let k = fst(snd(w)) in
+    let back = λ y: B => k(g(y)) in
+    (
+        λ x => concat(path i => k(p(rev(i), x)), x, inverseLeft[A, C](h, w, x)),
+        λ y => biInjective[B, C](
+            g,
+            v,
+            f(back(y)),
+            y,
+            concat(path i => p(rev(i), back(y)), g(y), snd(snd(w))(g(y)))
+        )
+    )
+
+// Apply g, then the inverse of h. Keep this choice transparent to
+// compute lifted object paths for a fully faithful functor.
+pub def cancelSecond.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    f: A -> B,
+    g: B -> C,
+    h: A -> C,
+    p: Path(A -> C, h, λ x => g(f(x))),
+    v: BiInv(B, C, g),
+    w: BiInv(A, C, h)
+): BiInv(A, B, f) =
+    let back = λ y: B => fst(snd(w))(g(y)) in
+    let laws = cancelSecondLaws[A, B, C](f, g, h, p, v, w) in
+    ((back, fst(laws)), (back, snd(laws)))
+
+// In a row of three maps, invertibility of each adjacent composite
+// supplies the middle map with a left and a right inverse.
+pub def middleBiInv.{u = 0, v = 0, w = 0, t = 0}[A: Type(u), B: Type(v), C: Type(w), D: Type(t)](
+    f: A -> B,
+    g: B -> C,
+    h: C -> D,
+    p: BiInv(A, C, λ x => g(f(x))),
+    q: BiInv(B, D, λ y => h(g(y)))
+): BiInv(B, C, g) =
+    ((λ z => fst(fst(q))(h(z)), snd(fst(q))), (λ z => f(fst(snd(p))(z)), snd(snd(p))))

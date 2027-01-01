@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom, sumHom }
+import "../algebra/based.jhl" { differenceAdd }
+import "../algebra/group.jhl" { invMul, inverse }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homInverse, homUnit }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/ring.jhl" { CommRing, additive, leftScale, plus, times }
+import "../algebra/ringhom.jhl" { RingHom, ringSet }
+import "../algebra/subgroup.jhl" { difference }
+import "../differential/kahler.jhl" { Kahler, kahlerLift, kahlerModule }
+import "../differential/represent.jhl" { formsInd }
+import "../foundations/cubical.jhl" { concat, sym }
+import "first.jhl" { firstDForm }
+import "planedeterminant.jhl" { VectorField, contractOne, contractTwo, contractTwoLinear }
+
+// Reorder Leibniz so that the differential of a comes first.
+private opaque fieldProduct[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    X: VectorField[R, A](K, C, h),
+    a: A,
+    b: A
+): Path(
+    A,
+    fst(fst(X))(times(fst(C), a, b)),
+    plus(fst(C), times(fst(C), fst(fst(X))(a), b), times(fst(C), a, fst(fst(X))(b)))
+) =
+    let T = fst(C) in
+    let d = fst(fst(X)) in
+    let v = times(T, a, d(b)) in
+    let p = snd(fst(T))(v)(times(T, b, d(a))) in
+    path i => hcomp(
+        A,
+        p(i),
+        rev(i),
+        path j => fst(snd(X))(a)(b)(rev(j)),
+        i,
+        path j => plus(T, snd(C)(b)(d(a))(j), v)
+    )
+
+// Evaluation of dω on commuting fields agrees with X(ω(Y)) - Y(ω(X)).
+// The scalar case uses Leibniz twice. On a generator, the claim is
+// exactly commutation of the two mixed derivatives.
+pub opaque contractExterior[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    X: VectorField[R, A](K, C, h),
+    Y: VectorField[R, A](K, C, h),
+    commute: Pi(a: A, Path(A, fst(fst(X))(fst(fst(Y))(a)), fst(fst(Y))(fst(fst(X))(a)))),
+    w: Kahler[R, A](K, C, h)
+): Path(
+    A,
+    contractTwo[R, A](K, C, h, X, Y, firstDForm[R, A](K, C, h, w)),
+    difference(
+        additive(fst(C)),
+        fst(fst(Y))(contractOne[R, A](K, C, h, X, w)),
+        fst(fst(X))(contractOne[R, A](K, C, h, Y, w))
+    )
+) =
+    let T = fst(C) in
+    let G = additive(T) in
+    let W = Kahler[R, A](K, C, h) in
+    let V = fst(fst(kahlerModule[R, A](K, C, h))) in
+    let p = plus(T) in
+    let m = times(T) in
+    let d = difference(G) in
+    let x = fst(fst(X)) in
+    let y = fst(fst(Y)) in
+    let l = kahlerLift[R, A, A](K, C, h, regularModule(C)) in
+    let u = fst(fst(l(X))) in
+    let v = fst(fst(l(Y))) in
+    let L = composeHom[W, A, A](V, G, G, fst(l(X)), fst(Y)) in
+    let H = composeHom[W, A, A](V, G, G, fst(l(Y)), fst(X)) in
+    let curl = sumHom[W, A](V, fst(T), negateHom[W, A](V, fst(T), L), H) in
+    let g = fst(curl) in
+    let D = firstDForm[R, A](K, C, h) in
+    let c = contractTwoLinear[R, A](K, C, h, X, Y) in
+    let f = λ a: W => fst(fst(c))(D(a)) in
+    formsInd[R, A](
+        C,
+        fst(h),
+        λ a => Path(A, f(a), g(a)),
+        λ a => ringSet(C, f(a), g(a)),
+        λ a => concat(
+            sym(invMul(G, y(x(a)))),
+            d(y(x(a)), x(y(a))),
+            path i => d(y(x(a)), commute(a, rev(i)))
+        ),
+        sym(homUnit[W, A](V, G, curl)),
+        λ a => λ q => concat(
+            path i => inverse(G, q(i)),
+            g(inverse(V, a)),
+            sym(homInverse[W, A](V, G, curl, a))
+        ),
+        λ a => λ b => λ q => λ r => concat(path i => p(q(i), r(i)), snd(curl)(a)(b)(i0), sym(snd(curl)(a)(b))),
+        λ a => λ b => λ q => let s = differenceAdd[A](fst(T), m(y(a), u(b)), m(a, y(u(b))), m(x(a), v(b)), m(a, x(v(b)))) in
+        let scale = mapDifference[A, A](G, G, leftScale(T, a), y(u(b)), x(v(b))) in
+        let t = concat(snd(c)(a)(D(b)), scale(i1), concat(path i => m(a, q(i)), scale(i1), scale)) in
+        path i => hcomp(
+            A,
+            s(rev(i)),
+            rev(i),
+            path j => p(d(m(y(a), u(b)), m(x(a), v(b))), t(rev(j))),
+            i,
+            path j => d(
+                fieldProduct[R, A](K, C, h, Y, a, u(b), rev(j)),
+                fieldProduct[R, A](K, C, h, X, a, v(b), rev(j))
+            )
+        ),
+        w
+    )

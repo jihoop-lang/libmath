@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/module.jhl" { regularModule, scalar, scalarZero }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../cohomology/boundary.jhl" { coboundaryZero, cohomologyKernel }
+import "../cohomology/complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cochainD,
+    cochainIn,
+    cohomologyClass,
+    cohomologyGroup,
+    zeroHom
+}
+import "../cohomology/isolated.jhl" { localZeroModuleIso }
+import "../cohomology/linear.jhl" {
+    CochainLinear,
+    cohomologyModuleIso,
+    composeCochainLinear,
+    degreeZeroModuleIso,
+    mapCohomologyLinear
+}
+import "../cohomology/isomorphism.jhl" { CochainIso, forwardCochain }
+import "../cohomology/maps.jhl" { CochainMap, composeCochain, mapCohomology }
+import "../cohomology/module.jhl" { CochainModule, cohomologyModule }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../foundations/cubical.jhl" { sym }
+
+private lemma boundaryVanishes[X: Nat -> Type](C: Cochain(X), n: Nat, x: X(n)): Path(
+    Cohomology[X](C, suc(n)),
+    cohomologyClass[X](C, suc(n), (cochainD[X](C, n, x), snd(snd(C))(n)(x))),
+    unit[Cohomology[X](C, suc(n))](cohomologyGroup[X](C, suc(n)))
+) =
+    coboundaryZero[X](C, n, x)
+
+private lemma zeroIsExact[X: Nat -> Type](
+    C: Cochain(X),
+    n: Nat,
+    z: Cocycle[X](C, n),
+    p: Path(
+        Cohomology[X](C, n),
+        cohomologyClass[X](C, n, z),
+        unit[Cohomology[X](C, n)](cohomologyGroup[X](C, n))
+    )
+): InImage[X(predNat(n)), X(n)](fst(cochainIn[X](C, n)), fst(z)) =
+    fst(cohomologyKernel[X](C, n, z))(p)
+
+// A copy of the regular module in each degree with zero differential.
+// Reading a scaled class in H⁰ computes multiplication in the base ring.
+private module Constant[R: Type](K: CommRing(R)) {
+    private def X(): Nat -> Type = λ n => R
+
+    private def C(): Cochain(X) =
+        let G = fst(regularModule(K)) in
+        (λ n => G, (λ n => zeroHom[R, R](fst(G), fst(G)), λ n => λ x => refl))
+
+    private def V(): CochainModule[R, X](K, C) =
+        (
+            λ n => times(fst(K)),
+            (
+                λ n => snd(snd(regularModule(K))),
+                λ n => λ a => λ x => sym(scalarZero[R, R](K, regularModule(K), a))
+            )
+        )
+
+    private lemma readScalar(a: R, x: R): Path(
+        R,
+        fst(fst(fst(fst(degreeZeroModuleIso[R, X](K, C, V))))(scalar[R, Cohomology[X](C, zero)](
+                K,
+                cohomologyModule[R, X](K, C, V, zero),
+                a,
+                cohomologyClass[X](C, zero, (x, refl))
+            ))),
+        times(fst(K), a, x)
+    ) =
+        refl
+
+    private lemma readPositive(n: Nat, a: R, x: R): let k = suc(n) in
+    let e = localZeroModuleIso[R, X](K, C, V, k, λ y => refl, λ y => refl) in
+    let m = scalar[R, Cohomology[X](C, k)](K, cohomologyModule[R, X](K, C, V, k)) in
+    Path(
+        R,
+        fst(fst(fst(e)))(m(a, cohomologyClass[X](C, k, (x, refl)))),
+        times(fst(K), a, x)
+    ) =
+        refl
+}
+
+private module Linear[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C)) {
+    private lemma compose(
+        f: CochainMap[X, X](C, C),
+        g: CochainMap[X, X](C, C),
+        p: CochainLinear[R, X, X](K, C, C, V, V, f),
+        q: CochainLinear[R, X, X](K, C, C, V, V, g),
+        n: Nat,
+        a: R,
+        x: Cohomology[X](C, n)
+    ): let s = scalar[R, Cohomology[X](C, n)](K, cohomologyModule[R, X](K, C, V, n)) in
+    let h = fst(mapCohomology[X, X](C, C, composeCochain[X, X, X](C, C, C, f, g), n)) in
+    Path(Cohomology[X](C, n), h(s(a, x)), s(a, h(x))) =
+        let e = composeCochainLinear[R, X, X, X](K, C, C, C, V, V, V, f, g, p, q) in
+        snd(mapCohomologyLinear[R, X, X](K, C, C, V, V, composeCochain[X, X, X](C, C, C, f, g), e, n))(a)(x)
+
+    private lemma readIso(
+        e: CochainIso[X, X](C, C),
+        p: CochainLinear[R, X, X](K, C, C, V, V, forwardCochain[X, X](C, C, e)),
+        n: Nat,
+        z: Cocycle[X](C, n)
+    ): Path(
+        Cohomology[X](C, n),
+        fst(fst(fst(cohomologyModuleIso[R, X, X](K, C, C, V, V, e, p, n))))(cohomologyClass[X](C, n, z)),
+        fst(mapCohomology[X, X](C, C, forwardCochain[X, X](C, C, e), n))(cohomologyClass[X](C, n, z))
+    ) =
+        refl
+}

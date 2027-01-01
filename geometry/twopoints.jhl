@@ -1,0 +1,194 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { F2, decideZeroF2, f2CommRing, f2Ring, trueNonzero, zeroF2 }
+pub import "../algebra/f2pair.jhl" { F2Pair, idempotent, twoRing }
+import "../algebra/field.jhl" { Nonzero, nonzeroProp }
+import "../algebra/ideal.jhl" { PrimeIdeal, zeroIdeal }
+import "../algebra/ring.jhl" { ringZero, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/ringproduct.jhl" { firstRingHom, secondRingHom }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/disjunction.jhl" { orLeft, orRec, orRight }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/empty.jhl" { Empty, absurd, emptyProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet, subtypePath }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { star }
+import "fieldspec.jhl" { fieldPoints }
+import "prime.jhl" { primePoint }
+import "space.jhl" { IsDiscrete, Open, OpenCover, whole }
+import "spectrum.jhl" {
+    Spec,
+    basicFactors,
+    basicOne,
+    basicOpen,
+    basicProduct,
+    basicProp,
+    basicSum,
+    basicZero,
+    specExt,
+    specMap
+}
+import "zariski.jhl" { distinguished, zariski }
+
+// The unique prime of F2 is the zero ideal.
+pub def zeroPrimeF2(): PrimeIdeal(f2CommRing, zeroF2) =
+    (
+        zeroIdeal(f2CommRing),
+        (
+            trueNonzero,
+            λ x => λ y => if x { λ t => orRight[zeroF2(true), zeroF2(y)](t) } else { λ t => orLeft[zeroF2(false), zeroF2(y)](refl) }
+        )
+    )
+
+pub def f2Point(): Spec(f2CommRing) =
+    primePoint(f2CommRing, zeroF2, zeroPrimeF2, decideZeroF2)
+
+pub lemma nonzeroIsOne(x: Bool): Nonzero(f2Ring, x) -> Path(Bool, x, true) =
+    if x { λ h => refl } else { λ h => absurd(Path(Bool, false, true), h(refl)) }
+
+pub lemma specF2Point(p: Spec(f2CommRing)): Path(Spec(f2CommRing), f2Point, p) =
+    fieldPoints(F2, f2Point, p)
+
+// false labels the first projection, true the second.
+pub def twoSpec(): Type(1) = Spec(twoRing)
+
+pub def coordinateHom(b: Bool): RingHom(F2Pair, Bool, twoRing, f2CommRing) =
+    if b { secondRingHom[Bool, Bool](f2CommRing, f2CommRing) } else { firstRingHom[Bool, Bool](f2CommRing, f2CommRing) }
+
+pub def coordinate(b: Bool, x: F2Pair): Bool = fst(coordinateHom(b))(x)
+
+pub def twoPoint(b: Bool): twoSpec =
+    specMap[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b), f2Point)
+
+pub lemma projectIdem(b: Bool): Path(Bool, coordinate(b, idempotent(b)), true) =
+    by decide
+
+pub lemma sameSide(b: Bool): fst(twoPoint(b))(idempotent(b)) =
+    λ h => trueNonzero(concat(sym(projectIdem(b)), false, h))
+
+pub lemma apartSides(b: Bool): Path(F2Pair, times(fst(twoRing), idempotent(b), idempotent(not(b))), ringZero(fst(twoRing))) =
+    if b { refl } else { refl }
+
+pub opaque sidesDisjoint(p: twoSpec, b: Bool, l: fst(p)(idempotent(b)), r: fst(p)(idempotent(not(b)))): Empty =
+    basicZero(
+        twoRing,
+        p,
+        transport(
+            path i => fst(p)(apartSides(b, i)),
+            basicProduct(twoRing, p, idempotent(b), idempotent(not(b)), l, r)
+        )
+    )
+
+// Multiplying by the selected idempotent keeps exactly one coordinate.
+pub def onAxis(b: Bool, x: Bool): F2Pair = if b { (false, x) } else { (x, false) }
+
+pub lemma maskPair(b: Bool, a: F2Pair): Path(F2Pair, times(fst(twoRing), idempotent(b), a), onAxis(b, coordinate(b, a))) =
+    if b { refl } else { refl }
+
+pub lemma axisZero(b: Bool): Path(F2Pair, onAxis(b, false), ringZero(fst(twoRing))) =
+    if b { refl } else { refl }
+
+pub lemma axisOne(b: Bool): Path(F2Pair, onAxis(b, true), idempotent(b)) =
+    if b { refl } else { refl }
+
+pub opaque onSide(p: twoSpec, b: Bool, t: fst(p)(idempotent(b))): Path(twoSpec, twoPoint(b), p) =
+    let e = idempotent(b) in
+    let R = fst(twoRing) in
+    let get = λ a: F2Pair => λ n: Nonzero(f2Ring, coordinate(b, a)) => let right = concat(path i => onAxis(b, nonzeroIsOne(coordinate(b, a), n, i)), e, axisOne(b)) in
+        let eq = concat(maskPair(b, a), e, right) in
+        snd(basicFactors(twoRing, p, e, a, transport(path i => fst(p)(eq(rev(i))), t))) in
+    specExt(
+        twoRing,
+        twoPoint(b),
+        p,
+        get,
+        λ a => λ u => λ q => let right = concat(path i => onAxis(b, q(i)), ringZero(R), axisZero(b)) in
+        let eq = concat(maskPair(b, a), ringZero(R), right) in
+        basicZero(
+            twoRing,
+            p,
+            transport(path i => fst(p)(eq(i)), basicProduct(twoRing, p, e, a, t, u))
+        )
+    )
+
+pub def sideOpen(b: Bool): Open(zariski(twoRing)) = distinguished(twoRing, idempotent(b))
+
+// D(1,0) and D(0,1) cover since the two idempotents add to one.
+pub def twoCover(): OpenCover(zariski(twoRing), whole(zariski(twoRing)), Bool, sideOpen) =
+    (
+        λ b => λ p => λ t => star,
+        λ p => λ u => let W = Sigma(b: Bool, fst(p)(idempotent(b))) in
+        orRec[fst(p)(idempotent(false)), fst(p)(idempotent(true)), Trunc(W)](
+            truncIsProp(W),
+            λ l => inc(W, (false, l)),
+            λ r => inc(W, (true, r)),
+            basicSum(twoRing, p, idempotent(false), idempotent(true), basicOne(twoRing, p))
+        )
+    )
+
+// Although a cover gives only mere existence, the disjointness makes
+// the label unique. In particular no test on arbitrary primes is assumed.
+pub def Side(p: twoSpec): Type = Sigma(b: Bool, fst(p)(idempotent(b)))
+
+pub lemma sideUnique(p: twoSpec, b: Bool, c: Bool): fst(p)(idempotent(b)) -> fst(p)(idempotent(c)) -> Path(Bool, b, c) =
+    if b { if c { λ l => λ r => refl } else { λ l => λ r => absurd(Path(Bool, true, false), sidesDisjoint(p, true, l, r)) } } else { if c { λ l => λ r => absurd(Path(Bool, false, true), sidesDisjoint(p, false, l, r)) } else { λ l => λ r => refl } }
+
+pub opaque sideProp(p: twoSpec): IsProp(Side(p)) =
+    λ a => λ b => subtypePath[Bool](
+        λ x => fst(p)(idempotent(x)),
+        λ x => basicProp(twoRing, idempotent(x), p),
+        a,
+        b,
+        sideUnique(p, fst(a), fst(b), snd(a), snd(b))
+    )
+
+pub def chooseSide(p: twoSpec): Side(p) =
+    truncRec[Side(p), Side(p)](λ t => t, sideProp(p), snd(twoCover)(p)(star))
+
+pub def sideOf(p: twoSpec): Bool = fst(chooseSide(p))
+
+pub lemma pointSide(p: twoSpec): Path(twoSpec, twoPoint(sideOf(p)), p) =
+    onSide(p, sideOf(p), snd(chooseSide(p)))
+
+pub lemma sidePoint(b: Bool): Path(Bool, sideOf(twoPoint(b)), b) =
+    sideUnique(twoPoint(b), sideOf(twoPoint(b)), b, snd(chooseSide(twoPoint(b))), sameSide(b))
+
+pub lemma twoPoints(): BiEquiv(Spec(twoRing), Bool) =
+    (sideOf, ((twoPoint, pointSide), (twoPoint, sidePoint)))
+
+pub lemma coordinateOpen(b: Bool, a: F2Pair): Path(Type, basicOpen(twoRing, a, twoPoint(b)), Path(Bool, coordinate(b, a), true)) =
+    let x = coordinate(b, a) in
+    path i => fst(propExt(
+            (Nonzero(f2Ring, x), nonzeroProp(f2Ring, x)),
+            (Path(Bool, x, true), boolSet(x, true)),
+            nonzeroIsOne(x),
+            λ t => λ q => trueNonzero(concat(sym(t), false, q)),
+            i
+        ))
+
+// Every small proposition-valued subset is open, without a decision
+// procedure for membership. The basic open of a point's side is a
+// singleton, so membership transports along the path to that point.
+pub lemma twoDiscrete(): IsDiscrete(zariski(twoRing)) =
+    λ P => λ h => (
+        h,
+        λ p => λ t => λ Q => λ s => λ k => let b = sideOf(p) in
+        let v = transport(path i => P(pointSide(p, rev(i))), t) in
+        k(
+            idempotent(b),
+            snd(chooseSide(p)),
+            λ q => λ u => transport(path i => P(onSide(q, b, u, i)), v)
+        )
+    )
+
+// Neither factor of this zero product is zero. The zero ideal of
+// the product ring therefore fails the prime ideal condition.
+pub lemma pairZeroNotPrime(): PrimeIdeal(twoRing, λ a => Path(F2Pair, a, (false, false))) -> Empty =
+    let P = λ a: F2Pair => Path(F2Pair, a, (false, false)) in
+    λ p => orRec[P(idempotent(false)), P(idempotent(true)), Empty](
+        emptyProp,
+        λ u => trueNonzero(path i => fst(u(i))),
+        λ v => trueNonzero(path i => snd(v(i))),
+        snd(snd(p))(idempotent(false))(idempotent(true))(refl)
+    )

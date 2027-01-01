@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, thenId }
+import "functor.jhl" { Functor, joinFunctorLaw }
+import "hompath.jhl" { homTargetPath }
+import "isomorphism.jhl" { Iso }
+import "presheaf.jhl" { Presheaf }
+import "univalent.jhl" { IsUnivalent, isoToPath, isoToPathBeta }
+import "weighted.jhl" {
+    CoconeLaw,
+    IsWeightedColimit,
+    WeightedCocone,
+    WeightedColimit,
+    coconeLawProp,
+    colimitBeta,
+    colimitCocone,
+    colimitMap,
+    colimitUnique,
+    isWeightedColimitProp
+}
+
+private opaque comparisonRoundTrip.{a = 0, u = 0, c = 0, v = 0, w = 0}[A: Type(a), T: Type(c)](
+    C: Category.{a, u}(A),
+    E: Category.{c, v}(T),
+    G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C),
+    K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P),
+    L: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P)
+): let cone = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P) in
+let m = colimitMap.{a, u, c, v, w}[A, T](C, E, G, P) in
+let s = fst(K) in
+let t = fst(L) in
+Path(Hom(E, s, s), compose(E, s, t, s, m(K, t, cone(L)), m(L, s, cone(K))), catId(E, s)) =
+    let cone = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P) in
+    let m = colimitMap.{a, u, c, v, w}[A, T](C, E, G, P) in
+    let beta = colimitBeta.{a, u, c, v, w}[A, T](C, E, G, P) in
+    let s = fst(K) in
+    let t = fst(L) in
+    let l = fst(cone(K)) in
+    let f = m(K, t, cone(L)) in
+    let g = m(L, s, cone(K)) in
+    colimitUnique.{a, u, c, v, w}[A, T](
+        C,
+        E,
+        G,
+        P,
+        K,
+        s,
+        cone(K),
+        compose(E, s, t, s, f, g),
+        catId(E, s),
+        λ x => λ h => let z = fst(G)(x) in
+        path i => hcomp(
+            Hom(E, z, s),
+            compose(E, z, t, s, beta(K, t, cone(L), x, h, i), g),
+            rev(i),
+            path j => catAssoc(E, z, s, t, s, l(x, h), f, g, j),
+            i,
+            path j => beta(L, s, cone(K), x, h, j)
+        ),
+        λ x => λ h => thenId(E, fst(G)(x), s, l(x, h))
+    )
+
+// The forward map is the universal mediator to the second cocone.
+pub def colimitIso.{a = 0, u = 0, c = 0, v = 0, w = 0}[A: Type(a), T: Type(c)](
+    C: Category.{a, u}(A),
+    E: Category.{c, v}(T),
+    G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C),
+    K: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P),
+    L: WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P)
+): Iso(E, fst(K), fst(L)) =
+    let cone = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P) in
+    let m = colimitMap.{a, u, c, v, w}[A, T](C, E, G, P) in
+    let law = comparisonRoundTrip.{a, u, c, v, w}[A, T](C, E, G, P) in
+    (m(K, fst(L), cone(L)), (m(L, fst(K), cone(K)), (law(K, L), law(L, K))))
+
+// Lift the comparison to a path of apices and legs. Both the
+// naturality law and the universal property are propositions.
+pub opaque weightedColimitProp.{a = 0, u = 0, c = 0, v = 0, w = 0}[A: Type(a), T: Type(c)](
+    C: Category.{a, u}(A),
+    E: Category.{c, v}(T),
+    G: Functor.{a, u, c, v}[A, T](C, E),
+    P: Presheaf.{a, u, w}(C),
+    W: IsUnivalent(E)
+): IsProp(WeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P)) =
+    λ K => λ L => let s = fst(K) in
+    let t = fst(L) in
+    let k = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, K) in
+    let l = colimitCocone.{a, u, c, v, w}[A, T](C, E, G, P, L) in
+    let e = colimitIso.{a, u, c, v, w}[A, T](C, E, G, P, K, L) in
+    let p = isoToPath(E, W, s, t, e) in
+    let beta = colimitBeta.{a, u, c, v, w}[A, T](C, E, G, P, K, t, l) in
+    let q = path i => λ x: A => λ h: fst(P)(x) => let z = fst(G)(x) in
+        let f = fst(k)(x)(h) in
+        let g = fst(l)(x)(h) in
+        let a = path j => compose(E, z, s, t, f, fst(isoToPathBeta(E, W, s, t, e, j))) in
+        homTargetPath(E, z, s, t, p, f, g, joinFunctorLaw(a, g, beta(x, h)), i) in
+    let law = propLine(
+            path i => CoconeLaw.{a, u, c, v, w}[A, T](C, E, G, P, p(i), q(i)),
+            snd(k),
+            snd(l),
+            coconeLawProp.{a, u, c, v, w}[A, T](C, E, G, P, t, fst(l))
+        ) in
+    let r: PathP(path i => WeightedCocone.{a, u, c, v, w}[A, T](C, E, G, P, p(i)), k, l) = path i => (q(i), law(i)) in
+    let universal = propLine(
+            path i => IsWeightedColimit.{a, u, c, v, w}[A, T](C, E, G, P, p(i), r(i)),
+            snd(snd(K)),
+            snd(snd(L)),
+            isWeightedColimitProp.{a, u, c, v, w}[A, T](C, E, G, P, t, l)
+        ) in
+    path i => (p(i), (r(i), universal(i)))

@@ -1,0 +1,121 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/decidable.jhl" { Decidable, apartByBool, boolApart, mapDecision, proved }
+import "../foundations/empty.jhl" { Empty }
+import "nat.jhl" { Nat, predNat, suc, timesNat, zero }
+
+// Pass the recursive comparison to the selected branch.
+// With a neutral y this keeps lt out of the case tree.
+pub def natLess(x: Nat): Nat -> Bool =
+    match x {
+        zero => λ y => match y {
+                zero => false,
+                suc(_) => true
+            },
+        suc(_) with (lt) => λ y => let step: (Nat -> Bool) -> Bool = match y {
+                    zero => λ jhl_unused612 => false,
+                    suc(k) => λ rest => rest(k)
+                } in
+            step(lt)
+    }
+
+pub def NatBefore(x: Nat, y: Nat): Type = Path(Bool, natLess(x, y), true)
+
+pub lemma nothingBeforeZero(x: Nat): NatBefore(x, zero) -> Empty =
+    match x {
+        zero => boolApart(false),
+        suc(_) => boolApart(false)
+    }
+
+pub lemma natIrrefl(x: Nat): NatBefore(x, x) -> Empty =
+    match x {
+        zero => boolApart(false),
+        suc(_) with (ih) => ih
+    }
+
+pub opaque natTrans(x: Nat): Pi(y: Nat, Pi(z: Nat, NatBefore(x, y) -> NatBefore(y, z) -> NatBefore(x, z))) =
+    match x {
+        zero => λ y => λ z => match z {
+                zero => λ p => λ q => match nothingBeforeZero(y, q) {},
+                suc(_) => λ p => λ q => refl
+            },
+        suc(n) with (ih) => λ y => match y {
+                zero => λ p => λ q => match boolApart(false, q) {},
+                suc(k) => λ z => match z {
+                        zero => λ p => λ q => match boolApart(false, q) {},
+                        suc(l) => ih(k, l)
+                    }
+            }
+    }
+
+pub opaque natConnected(x: Nat): Pi(y: Nat, (NatBefore(x, y) -> Empty) -> (NatBefore(y, x) -> Empty) -> Path(Nat, x, y)) =
+    match x {
+        zero => λ y => match y {
+                zero => λ p => λ q => refl,
+                suc(_) => λ p => match p(refl) {}
+            },
+        suc(n) with (ih) => λ y => match y {
+                zero => λ p => λ q => match q(refl) {},
+                suc(k) => λ p => λ q => path i => suc(ih(k, p, q, i))
+            }
+    }
+
+pub opaque beforeSuccessor(n: Nat): NatBefore(n, suc(n)) =
+    match n {
+        zero => refl,
+        suc(_) with (ih) => ih
+    }
+
+// If x < y+1 but x differs from y, then x < y.
+pub opaque shortenBefore(x: Nat): Pi(y: Nat, NatBefore(x, suc(y)) -> (Path(Nat, x, y) -> Empty) -> NatBefore(x, y)) =
+    match x {
+        zero => λ y => match y {
+                zero => λ p => λ no => match no(refl) {},
+                suc(_) => λ p => λ no => refl
+            },
+        suc(n) with (ih) => λ y => match y {
+                zero => λ p => match nothingBeforeZero(n, p) {},
+                suc(k) => λ p => λ no => ih(k, p, λ e => no(path i => suc(e(i))))
+            }
+    }
+
+pub def isZeroNat(n: Nat): Bool =
+    match n {
+        zero => true,
+        suc(_) => false
+    }
+
+pub def decideNat(x: Nat): Pi(y: Nat, Decidable(Path(Nat, x, y))) =
+    match x {
+        zero => λ y => match y {
+                zero => proved(Path(Nat, zero, zero), refl),
+                suc(k) => apartByBool(zero, suc(k), isZeroNat, refl)
+            },
+        suc(n) with (ih) => λ y => match y {
+                zero => apartByBool(suc(n), zero, isZeroNat, refl),
+                suc(k) => mapDecision[Path(Nat, n, k), Path(Nat, suc(n), suc(k))](
+                        λ p => path i => suc(p(i)),
+                        λ p => path i => predNat(p(i)),
+                        ih(k)
+                    )
+            }
+    }
+
+pub lemma timesNatZeroLeft(n: Nat): Path(Nat, timesNat(zero, n), zero) =
+    match n {
+        zero => refl,
+        suc(_) with (p) => p
+    }
+
+// A positive multiple of a number at least two is still at least two.
+pub lemma timesNatUnit(m: Nat): Pi(n: Nat, Path(Nat, timesNat(m, n), suc(zero)) -> Path(Nat, m, suc(zero))) =
+    match m {
+        zero => λ n => λ p => concat(sym(timesNatZeroLeft(n)), suc(zero), p),
+        suc(k) => match k {
+                zero => λ n => λ p => refl,
+                suc(_) => λ n => match n {
+                        zero => λ p => match boolApart(false, path i => natLess(zero, p(i))) {},
+                        suc(_) => λ p => match boolApart(true, path i => natLess(zero, predNat(p(i)))) {}
+                    }
+            }
+    }

@@ -1,0 +1,120 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, groupSet, mul }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/integerring.jhl" { mulInt }
+import "../algebra/intpower.jhl" { intPower }
+import "../data/integer.jhl" { Int }
+import "../data/intset.jhl" { intSet }
+import "../foundations/component.jhl" { PathWitnesses }
+import "../foundations/cubical.jhl" { concat, concat3 }
+import "../foundations/settrunc.jhl" { SetTrunc, inc0, setTruncExt2, setTruncRec2, truncIsSet }
+import "fundamental.jhl" { mapLoop, mapLoopConcat }
+import "higher.jhl" { DoubleLoop }
+import "hopf.jhl" { SphereSquares, sphereDegree }
+import "pi2.jhl" { degreeConcat }
+import "sphere.jhl" { Sphere, pole, sphereRec }
+import "spheremaps.jhl" {
+    bySphereSquare,
+    sphereMapClasses,
+    sphereMapDegree,
+    sphereMapDegreeSquare,
+    sphereWitnesses
+}
+import "sphereuniversal.jhl" { sphereEta }
+import "squarecharacter.jhl" { squareValue }
+
+// Read a sphere invariant after precomposition with an arbitrary
+// square. Congruence on the loop space preserves concatenation.
+pub opaque precomposeSquare.{u = 0, v = 0}[Y: Type(u), A: Type(v)](
+    b: Y,
+    G: Group(A),
+    eval: DoubleLoop(Y, b) -> A,
+    add: Pi(p: DoubleLoop(Y, b), Pi(q: DoubleLoop(Y, b), Path(A, eval(concat(p, refl(b), q)), mul(G, eval(p), eval(q))))),
+    p: DoubleLoop(Y, b),
+    q: SphereSquares
+): Path(
+    A,
+    eval(path i => path j => sphereRec(b, p, q(i, j))),
+    intPower(G, eval(p), sphereDegree(q))
+) =
+    let k = mapLoop(sphereRec(b, p), pole) in
+    let image = mapLoop(k, refl(pole)) in
+    squareValue(
+        G,
+        λ s => eval(image(s)),
+        λ s => λ t => concat(
+            path i => eval(mapLoopConcat(k, refl(pole), s, t, i)),
+            mul(G, eval(image(s)), eval(image(t))),
+            add(image(s), image(t))
+        ),
+        q
+    )
+
+// A set-valued invariant of maps out of the sphere transforms by
+// degree if pasting squares multiplies its values. The formula works
+// even when neither map preserves the basepoint.
+pub opaque pullByDegree.{u = 0, w = 0}[Y: Type(u), A: Type](
+    b: Y,
+    c: PathWitnesses.{w, u}[Y](b),
+    G: Group(A),
+    read: (Sphere -> Y) -> A,
+    eval: DoubleLoop(Y, b) -> A,
+    beta: Pi(p: DoubleLoop(Y, b), Path(A, read(sphereRec(b, p)), eval(p))),
+    add: Pi(p: DoubleLoop(Y, b), Pi(q: DoubleLoop(Y, b), Path(A, eval(concat(p, refl(b), q)), mul(G, eval(p), eval(q))))),
+    f: Sphere -> Y,
+    g: Sphere -> Sphere
+): Path(A, read(λ t => f(g(t))), intPower(G, read(f), sphereMapDegree(g))) =
+    let P = λ h: Sphere -> Y => λ k: Sphere -> Sphere => Path(A, read(λ t => h(k(t))), intPower(G, read(h), sphereMapDegree(k))) in
+    let s = λ h: Sphere -> Y => λ k: Sphere -> Sphere => groupSet(G, read(λ t => h(k(t))), intPower(G, read(h), sphereMapDegree(k))) in
+    let base = λ p: DoubleLoop(Y, b) => λ q: SphereSquares => let h = sphereRec(b, p) in
+        let k = sphereRec(pole, q) in
+        let hk = λ t: Sphere => h(k(t)) in
+        let r = path i => path j => h(q(i, j)) in
+        let v = concat(path i => read(sphereEta(hk, rev(i))), eval(r), beta(r)) in
+        concat3(
+            v,
+            intPower(G, eval(p), sphereDegree(q)),
+            precomposeSquare.{u, 0}[Y, A](b, G, eval, add, p, q),
+            intPower(G, read(h), sphereMapDegree(k)),
+            path i => intPower(G, beta(p, rev(i)), sphereMapDegreeSquare(q, rev(i)))
+        ) in
+    bySphereSquare.{u, w}[Y](
+        b,
+        c,
+        λ h => P(h, g),
+        λ h => s(h, g),
+        λ p => bySphereSquare.{0, 0}[Sphere](pole, sphereWitnesses, P(sphereRec(b, p)), s(sphereRec(b, p)), base(p), g),
+        f
+    )
+
+pub lemma sphereMapDegreeCompose(f: Sphere -> Sphere, g: Sphere -> Sphere): Path(Int, sphereMapDegree(λ t => f(g(t))), mulInt(sphereMapDegree(f), sphereMapDegree(g))) =
+    pullByDegree.{0, 0}[Sphere, Int](
+        pole,
+        sphereWitnesses,
+        integerGroup,
+        sphereMapDegree,
+        sphereDegree,
+        sphereMapDegreeSquare,
+        degreeConcat,
+        f,
+        g
+    )
+
+pub def composeSphereClasses(): SetTrunc(Sphere -> Sphere) -> SetTrunc(Sphere -> Sphere) -> SetTrunc(Sphere -> Sphere) =
+    let F = Sphere -> Sphere in
+    setTruncRec2[F, F, SetTrunc(F)](λ f => λ g => inc0(F, λ x => f(g(x))), truncIsSet(F))
+
+pub lemma sphereClassProduct(x: SetTrunc(Sphere -> Sphere), y: SetTrunc(Sphere -> Sphere)): Path(
+    Int,
+    fst(sphereMapClasses)(composeSphereClasses(x, y)),
+    mulInt(fst(sphereMapClasses)(x), fst(sphereMapClasses)(y))
+) =
+    let F = Sphere -> Sphere in
+    let read = fst(sphereMapClasses) in
+    let h = setTruncExt2[F, F, Int](
+            intSet,
+            λ u => λ v => read(composeSphereClasses(u, v)),
+            λ u => λ v => mulInt(read(u), read(v)),
+            sphereMapDegreeCompose
+        ) in
+    path i => h(i, x, y)

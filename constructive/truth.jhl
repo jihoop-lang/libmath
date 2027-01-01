@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/distributive.jhl" { BoundedDistributive }
+import "../data/nat.jhl" { Nat }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/effective.jhl" { Props, propExt, propsSet }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { One, onePath, star }
+
+pub def truthTop(): Props = (One, λ x => λ y => concat(sym(onePath(x)), y, onePath(y)))
+
+pub def truthMeet(P: Props, Q: Props): Props =
+    (Prod(fst(P), fst(Q)), pairProp[fst(P), fst(Q)](snd(P), snd(Q)))
+
+pub def truthJoin(J: Type, F: J -> Props): Props =
+    let W = Sigma(j: J, fst(F(j))) in
+    (Trunc(W), truncIsProp(W))
+
+pub opaque truthDistribute(J: Type, F: J -> Props, Q: Props): Path(Props, truthMeet(truthJoin(J, F), Q), truthJoin(J, λ j => truthMeet(F(j), Q))) =
+    let X = truthMeet(truthJoin(J, F), Q) in
+    let Y = truthJoin(J, λ j => truthMeet(F(j), Q)) in
+    let A = Sigma(j: J, fst(F(j))) in
+    let B = Sigma(j: J, Prod(fst(F(j)), fst(Q))) in
+    propExt(
+        X,
+        Y,
+        λ u => truncRec[A, fst(Y)](λ v => inc(B, (fst(v), (snd(v), snd(u)))), snd(Y), fst(u)),
+        truncRec[B, fst(X)](λ v => (inc(A, (fst(v), fst(snd(v)))), snd(snd(v))), snd(X))
+    )
+
+// Truth values are small propositions. Their order is implication.
+// Joins use truncated existence, including for undecidable propositions.
+pub def truthLattice(): BoundedDistributive(Props) =
+    let j = λ n: Nat => truthJoin(Slot(n)) in
+    (
+        λ P => λ Q => fst(P) -> fst(Q),
+        (
+            truthTop,
+            (
+                truthMeet,
+                (
+                    j,
+                    (
+                        (
+                            propsSet,
+                            (
+                                λ P => λ Q => λ f => λ g => path i => λ p => snd(Q)(f(p))(g(p))(i),
+                                (
+                                    λ P => λ p => p,
+                                    (
+                                        λ P => λ Q => λ R => λ f => λ g => λ p => g(f(p)),
+                                        propExt
+                                    )
+                                )
+                            )
+                        ),
+                        (
+                            λ P => λ p => star,
+                            (
+                                λ P => λ Q => (
+                                    λ u => fst(u),
+                                    (
+                                        λ u => snd(u),
+                                        λ R => λ f => λ g => λ u => (f(u), g(u))
+                                    )
+                                ),
+                                (
+                                    λ n => λ F => let W = Sigma(i: Slot(n), fst(F(i))) in
+                                    (
+                                        λ i => λ u => inc(W, (i, u)),
+                                        λ P => λ f => truncRec[W, fst(P)](λ w => f(fst(w), snd(w)), snd(P))
+                                    ),
+                                    λ n => truthDistribute(Slot(n))
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )

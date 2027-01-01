@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualRing, epsilon }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/extension.jhl" { baseZero, extensionLift }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/module.jhl" { regularModule, restrictScalars }
+import "../algebra/principalideal.jhl" { Multiples, principalGenerator, principalIdeal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom, residueKernel }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../algebra/scalars.jhl" { ringLinear }
+import "../differential/dualforms.jhl" { dualDifferential }
+import "../differential/epiforms.jhl" { residueFormsOnto }
+import "../differential/extended.jhl" { ExtendedForms, extendedDifferential, extendedFormsMap }
+import "../differential/kahler.jhl" { Kahler, dBase, differential, kahlerLift, kahlerModule }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/surjection.jhl" { FiberOf, Injective, Surjective }
+import "../foundations/truncation.jhl" { truncRec }
+
+// For the actual quotient B = F₂[ε]/(ε), the first map is
+// surjective but has a nonzero element 1 ⊗ dε in its kernel.
+private def P(): DualF2 -> Type = Multiples(dualRing, epsilon)
+
+private def I_(): Ideal(dualRing, P) = principalIdeal(dualRing, epsilon)
+
+private def B(): Type = QuotRing(dualRing, P)
+
+private def D(): CommRing(B) = quotientRing(dualRing, P, I_)
+
+private def h(): RingHom(Bool, DualF2, f2CommRing, dualRing) = dualScalar(f2CommRing)
+
+private def k(): RingHom(DualF2, B, dualRing, D) = residueHom(dualRing, P, I_)
+
+private def j(): RingHom(Bool, B, f2CommRing, D) =
+    composeRingHom[Bool, DualF2, B](f2CommRing, dualRing, D, h, k)
+
+private def L(): Type = Kahler[Bool, DualF2](f2CommRing, dualRing, h)
+
+private def X(): Type = ExtendedForms[Bool, DualF2, B](f2CommRing, dualRing, D, h, k)
+
+private def Y(): Type = Kahler[Bool, B](f2CommRing, D, j)
+
+private def f(): X -> Y =
+    fst(fst(extendedFormsMap[Bool, DualF2, B](f2CommRing, dualRing, D, h, k)))
+
+private def de(): X =
+    extendedDifferential[Bool, DualF2, B](f2CommRing, dualRing, D, h, k, epsilon)
+
+private def z(): X =
+    baseZero(DualF2, B, L, dualRing, D, k, kahlerModule[Bool, DualF2](f2CommRing, dualRing, h))
+
+private lemma onto(): Surjective(X, Y, f) =
+    residueFormsOnto[Bool, DualF2](f2CommRing, dualRing, h, P, I_)
+
+private lemma killed(): Path(Y, f(de), f(z)) =
+    let p = fst(snd(snd(residueKernel(dualRing, P, I_, epsilon))))(principalGenerator(dualRing, epsilon)) in
+    concat(
+        path i => differential(Bool, B, D, fst(j), p(i)),
+        f(z),
+        dBase(Bool, B, D, fst(j), false)
+    )
+
+// Extend the usual dual-number derivative to B ⊗ Ω¹ by reducing
+// its values modulo ε. It sends 1 ⊗ dε to the class of one.
+private def read(): X -> B =
+    let U = kahlerModule[Bool, DualF2](f2CommRing, dualRing, h) in
+    let V = regularModule(dualRing) in
+    let W = regularModule(D) in
+    let a = kahlerLift[Bool, DualF2, DualF2](f2CommRing, dualRing, h, V, dualDifferential(f2CommRing, refl)) in
+    let g = composeLinear[DualF2, L, DualF2, B](
+            dualRing,
+            U,
+            V,
+            restrictScalars[DualF2, B, B](dualRing, D, k, W),
+            a,
+            ringLinear[DualF2, B](dualRing, D, k)
+        ) in
+    fst(fst(extensionLift[DualF2, B, L, B](dualRing, D, k, U, W, g)))
+
+private lemma notInjective(inj: Injective(X, Y, f)): Empty =
+    let a: DualF2 = (true, false) in
+    let p = fst(residueKernel(dualRing, P, I_, a))(path i => read(inj(de, z, killed, i))) in
+    truncRec[FiberOf(DualF2, DualF2, λ x => (false, fst(x)), a), Empty](λ w => trueNonzero(path i => fst(snd(w)(rev(i)))), emptyProp, p)

@@ -1,0 +1,124 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/extensionideal.jhl" { ScaledLift, extensionIdeal }
+import "../algebra/module.jhl" { LinearMap, Module, scalar }
+import "../algebra/modulepower.jhl" { ModuleEqual, ModuleFraction, PowerClears, modulePowerAdd }
+import "../algebra/powers.jhl" { ringPower }
+import "../algebra/radical.jhl" { Radical, radicalProp, radicalWitness }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, plusNat }
+import "../data/slotbound.jhl" { SlotBound, uniformSlotBound }
+import "../data/slots.jhl" { Slot }
+import "../foundations/truncation.jhl" { Trunc, inc, truncRec }
+import "basiccover.jhl" { BasicCover, zPowerCover }
+
+// Test agreement on overlaps without fixing a presentation there.
+// If x represents g_i^k y_i, its image in T_j must agree with
+// g_i^k y_j after multiplying both sides by another power of g_i.
+pub def PowerMatching[A: Type, M: Type, J: Type, T: J -> Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Pi(i: J, Module(A, T(i), C)),
+    r: Pi(i: J, LinearMap[A, M, T(i)](C, V, W(i))),
+    g: J -> A,
+    y: Pi(i: J, T(i))
+): Type =
+    let s = λ i: J => scalar[A, T(i)](C, W(i)) in
+    Pi(i: J, Pi(k: Nat, Pi(x: M, Path(T(i), s(i, ringPower(C, g(i), k), y(i)), fst(fst(r(i)))(x)) -> Pi(j: J, Trunc(ModuleEqual[A, T(j)](C, W(j), g(i), fst(fst(r(j)))(x), s(j, ringPower(C, g(i), k), y(j))))))))
+
+private opaque extensionPower[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    n: Nat,
+    T: Slot(n) -> Type,
+    W: Pi(i: Slot(n), Module(A, T(i), C)),
+    r: Pi(i: Slot(n), LinearMap[A, M, T(i)](C, V, W(i))),
+    g: Slot(n) -> A,
+    y: Pi(i: Slot(n), T(i)),
+    c: Pi(i: Slot(n), PowerClears[A, M, T(i)](C, W(i), g(i), fst(fst(r(i))))),
+    m: PowerMatching[A, M, Slot(n), T](C, V, W, r, g, y),
+    i: Slot(n)
+): Radical(C, λ a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)), g(i)) =
+    let F = ScaledLift[A, M, Slot(n), T](C, V, W, r, y) in
+    let P = λ a: A => Trunc(F(a)) in
+    let b = g(i) in
+    let p = ringPower(C, b) in
+    let R = Radical(C, P, b) in
+    let prop = radicalProp(C, P, b) in
+    let s = λ j: Slot(n) => scalar[A, T(j)](C, W(j)) in
+    let h = λ j: Slot(n) => modulePowerAdd[A, T(j)](C, W(j), b) in
+    truncRec[ModuleFraction[A, M, T(i)](C, W(i), b, fst(fst(r(i))), y(i)), R](
+        λ q => let k = fst(q) in
+        let x = fst(snd(q)) in
+        let t = λ j: Slot(n) => fst(fst(r(j)))(x) in
+        let u = λ j: Slot(n) => s(j, p(k), y(j)) in
+        let Q = λ j: Slot(n) => λ l: Nat => Path(T(j), s(j, p(l), t(j)), s(j, p(l), u(j))) in
+        let z = uniformSlotBound(
+                n,
+                Q,
+                λ j => λ l => λ a => λ e => path v => hcomp(
+                    T(j),
+                    s(j, p(a), e(v)),
+                    rev(v),
+                    path w => h(j, a, l, t(j), rev(w)),
+                    v,
+                    path w => h(j, a, l, u(j), rev(w))
+                ),
+                m(i, k, x, snd(snd(q)))
+            ) in
+        truncRec[SlotBound(n, Q), R](
+            λ w => let l = fst(w) in
+            let a = plusNat(l, k) in
+            radicalWitness(
+                C,
+                P,
+                b,
+                a,
+                inc(
+                    F(p(a)),
+                    (
+                        scalar[A, M](C, V, p(l), x),
+                        λ j => path v => hcomp(
+                            T(j),
+                            snd(w)(j)(v),
+                            rev(v),
+                            path o => snd(r(j))(p(l))(x)(rev(o)),
+                            v,
+                            path o => h(j, l, k, y(j), rev(o))
+                        )
+                    )
+                )
+            ),
+            prop,
+            z
+        ),
+        prop,
+        c(i, y(i))
+    )
+
+// All local denominators can be replaced by a single power of f.
+// The empty cover is included, since its covering inequality says
+// that f is nilpotent.
+pub opaque finiteScaledLift[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    n: Nat,
+    T: Slot(n) -> Type,
+    W: Pi(i: Slot(n), Module(A, T(i), C)),
+    r: Pi(i: Slot(n), LinearMap[A, M, T(i)](C, V, W(i))),
+    f: A,
+    g: Slot(n) -> A,
+    h: BasicCover(C, f, Slot(n), g),
+    y: Pi(i: Slot(n), T(i)),
+    c: Pi(i: Slot(n), PowerClears[A, M, T(i)](C, W(i), g(i), fst(fst(r(i))))),
+    m: PowerMatching[A, M, Slot(n), T](C, V, W, r, g, y)
+): Radical(C, λ a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)), f) =
+    zPowerCover(
+        C,
+        f,
+        Slot(n),
+        g,
+        h,
+        λ a => Trunc(ScaledLift[A, M, Slot(n), T](C, V, W, r, y, a)),
+        extensionIdeal[A, M, Slot(n), T](C, V, W, r, y),
+        extensionPower[A, M](C, V, n, T, W, r, g, y, c, m)
+    )

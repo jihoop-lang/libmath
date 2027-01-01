@@ -1,0 +1,173 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/empty.jhl" { Empty, emptyProp, negationProp }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "basic.jhl" { cardinality }
+import "bernstein.jhl" { ExcludedMiddle }
+import "order.jhl" { CardLE, Injection, cardLE, cardLEProp }
+import "wellorder.jhl" {
+    Before,
+    PointsOf,
+    WellOrdered,
+    initialSegment,
+    orderConnected,
+    orderInd,
+    orderIrrefl,
+    orderTrans
+}
+
+// Increasing maps between well-orders are injective. Comparing order
+// types asks only for existence, so the comparison itself is a proposition.
+pub def Increasing(U: WellOrdered, V: WellOrdered): Type =
+    Sigma(f: PointsOf(U) -> PointsOf(V), Pi(x: PointsOf(U), Pi(y: PointsOf(U), Before(U, x, y) -> Before(V, f(x), f(y)))))
+
+pub def increasingInjection(U: WellOrdered, V: WellOrdered, f: Increasing(U, V)): Injection(PointsOf(U), PointsOf(V)) =
+    (
+        fst(f),
+        λ x => λ y => λ p => orderConnected(
+            U,
+            x,
+            y,
+            λ r => orderIrrefl(
+                V,
+                fst(f)(y),
+                transport(path i => Before(V, p(i), fst(f)(y)), snd(f)(x)(y)(r))
+            ),
+            λ r => orderIrrefl(
+                V,
+                fst(f)(y),
+                transport(path i => Before(V, fst(f)(y), p(i)), snd(f)(y)(x)(r))
+            )
+        )
+    )
+
+pub def increasingCompose(
+    U: WellOrdered,
+    V: WellOrdered,
+    W: WellOrdered,
+    f: Increasing(U, V),
+    g: Increasing(V, W)
+): Increasing(U, W) =
+    (
+        λ x => fst(g)(fst(f)(x)),
+        λ x => λ y => λ p => snd(g)(fst(f)(x))(fst(f)(y))(snd(f)(x)(y)(p))
+    )
+
+pub def OrdLE(U: WellOrdered, V: WellOrdered): Type = Trunc(Increasing(U, V))
+
+pub def ordLE(U: WellOrdered, V: WellOrdered, f: Increasing(U, V)): OrdLE(U, V) =
+    inc(Increasing(U, V), f)
+
+pub lemma ordLERefl(U: WellOrdered): OrdLE(U, U) =
+    ordLE(U, U, (λ x => x, λ x => λ y => λ p => p))
+
+pub lemma ordLEProp(U: WellOrdered, V: WellOrdered): IsProp(OrdLE(U, V)) =
+    truncIsProp(Increasing(U, V))
+
+pub opaque ordLETrans(U: WellOrdered, V: WellOrdered, W: WellOrdered, p: OrdLE(U, V), q: OrdLE(V, W)): OrdLE(U, W) =
+    truncRec[Increasing(U, V), OrdLE(U, W)](
+        λ f => truncRec[Increasing(V, W), OrdLE(U, W)](λ g => ordLE(U, W, increasingCompose(U, V, W, f, g)), ordLEProp(U, W), q),
+        ordLEProp(U, W),
+        p
+    )
+
+pub lemma ordLECard(U: WellOrdered, V: WellOrdered, p: OrdLE(U, V)): CardLE(cardinality(fst(U)), cardinality(fst(V))) =
+    truncRec[Increasing(U, V), CardLE(cardinality(fst(U)), cardinality(fst(V)))](
+        λ f => cardLE(fst(U), fst(V), increasingInjection(U, V, f)),
+        cardLEProp(cardinality(fst(U)), cardinality(fst(V))),
+        p
+    )
+
+// Strict comparison asks for an upper bound in the target.
+pub def BoundedMap(U: WellOrdered, V: WellOrdered): Type =
+    Sigma(b: PointsOf(V), Sigma(f: Increasing(U, V), Pi(x: PointsOf(U), Before(V, fst(f)(x), b))))
+
+pub def OrdLT(U: WellOrdered, V: WellOrdered): Type = Trunc(BoundedMap(U, V))
+
+pub def ordLT(
+    U: WellOrdered,
+    V: WellOrdered,
+    b: PointsOf(V),
+    f: Increasing(U, V),
+    h: Pi(x: PointsOf(U), Before(V, fst(f)(x), b))
+): OrdLT(U, V) =
+    inc(BoundedMap(U, V), (b, (f, h)))
+
+pub lemma ordLTProp(U: WellOrdered, V: WellOrdered): IsProp(OrdLT(U, V)) =
+    truncIsProp(BoundedMap(U, V))
+
+pub opaque ordLTWeak(U: WellOrdered, V: WellOrdered): OrdLT(U, V) -> OrdLE(U, V) =
+    truncRec[BoundedMap(U, V), OrdLE(U, V)](λ b => ordLE(U, V, fst(snd(b))), ordLEProp(U, V))
+
+pub opaque ordLELT(U: WellOrdered, V: WellOrdered, W: WellOrdered, p: OrdLE(U, V), q: OrdLT(V, W)): OrdLT(U, W) =
+    truncRec[Increasing(U, V), OrdLT(U, W)](
+        λ f => truncRec[BoundedMap(V, W), OrdLT(U, W)](
+            λ t => ordLT(
+                U,
+                W,
+                fst(t),
+                increasingCompose(U, V, W, f, fst(snd(t))),
+                λ x => snd(snd(t))(fst(f)(x))
+            ),
+            ordLTProp(U, W),
+            q
+        ),
+        ordLTProp(U, W),
+        p
+    )
+
+pub opaque ordLTLE(U: WellOrdered, V: WellOrdered, W: WellOrdered, p: OrdLT(U, V), q: OrdLE(V, W)): OrdLT(U, W) =
+    truncRec[Increasing(V, W), OrdLT(U, W)](
+        λ g => truncRec[BoundedMap(U, V), OrdLT(U, W)](
+            λ t => ordLT(
+                U,
+                W,
+                fst(g)(fst(t)),
+                increasingCompose(U, V, W, fst(snd(t)), g),
+                λ x => snd(g)(fst(fst(snd(t)))(x))(fst(t))(snd(snd(t))(x))
+            ),
+            ordLTProp(U, W),
+            p
+        ),
+        ordLTProp(U, W),
+        q
+    )
+
+// A strictly increasing self-map cannot move any point downwards.
+// Otherwise it would also move the smaller image downwards.
+pub opaque ordIrrefl(em: ExcludedMiddle, U: WellOrdered): OrdLT(U, U) -> Empty =
+    let A = PointsOf(U) in
+    let no: Pi(f: Increasing(U, U), Pi(x: A, Before(U, fst(f)(x), x) -> Empty)) = λ f => orderInd(
+            em,
+            U,
+            λ x => Before(U, fst(f)(x), x) -> Empty,
+            λ x => negationProp(Before(U, fst(f)(x), x)),
+            λ x => λ ih => λ r => ih(fst(f)(x), r, snd(f)(fst(f)(x))(x)(r))
+        ) in
+    truncRec[BoundedMap(U, U), Empty](λ t => no(fst(snd(t)), fst(t), snd(snd(t))(fst(t))), emptyProp)
+
+pub lemma initialLT(em: ExcludedMiddle, U: WellOrdered, x: PointsOf(U)): OrdLT(initialSegment(em, U, x), U) =
+    ordLT(
+        initialSegment(em, U, x),
+        U,
+        x,
+        (λ u => fst(u), λ u => λ v => λ p => p),
+        λ u => snd(u)
+    )
+
+pub lemma initialMono(em: ExcludedMiddle, U: WellOrdered, x: PointsOf(U), y: PointsOf(U), r: Before(U, x, y)): OrdLT(initialSegment(em, U, x), initialSegment(em, U, y)) =
+    ordLT(
+        initialSegment(em, U, x),
+        initialSegment(em, U, y),
+        (x, r),
+        (
+            λ u => (fst(u), orderTrans(U, fst(u), x, y, snd(u), r)),
+            λ u => λ v => λ p => p
+        ),
+        λ u => snd(u)
+    )
+
+// Read a bounded map as a map into the initial segment at its bound.
+pub def belowBound(em: ExcludedMiddle, U: WellOrdered, V: WellOrdered, t: BoundedMap(U, V)): OrdLE(U, initialSegment(em, V, fst(t))) =
+    let f = fst(snd(t)) in
+    ordLE(U, initialSegment(em, V, fst(t)), (λ x => (fst(f)(x), snd(snd(t))(x)), snd(f)))

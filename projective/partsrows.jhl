@@ -1,0 +1,95 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, invMul, inverse, inverseUnit, mul, mulUnit, unit, unitMul }
+import "../algebra/grouphom.jhl" { idHom }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/subgroup.jhl" { difference }
+import "../cech/coordinates.jhl" { rowsFromCoordinates }
+import "../cech/pair.jhl" { cechDifference }
+import "../cech/twoterm.jhl" { SplitCechRows }
+import "../differential/formal.jhl" { polyDerivative }
+import "../foundations/cubical.jhl" { concat, idEquiv }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "../laurent/coefficients.jhl" { LaurentParts, partsAbelian }
+import "../laurent/division.jhl" { polyExpansionEquiv }
+import "basic.jhl" { ChartPair, chartConstant, chartPairGroup }
+import "coefficients.jhl" { leftFormParts, leftFunctionParts, rightFormParts, rightFunctionParts }
+import "logparts.jhl" { partsDerivative, partsLeftMap, partsRightMap }
+import "reindex.jhl" { chartReindex }
+
+private opaque differenceFromZero[P: Type](G: Group(P), x: P): Path(P, difference(G, unit(G), x), x) =
+    concat(path i => mul(G, inverseUnit(G, i), x), x, unitMul(G, x))
+
+// In coordinates the lower difference sends (a+t·x,b+u·y) to
+// (b−a,−x,y). Keeping a as well makes this a change of coordinates.
+private opaque lowerPartsIso[R: Type](K: CommRing(R)): let P = Univariate(K) in
+let G = fst(fst(polyRing(K, One))) in
+let a = cechDifference[P, P, LaurentParts(K)](G, G, partsAbelian(K), leftFunctionParts(K), rightFunctionParts(K)) in
+BiInv(ChartPair(K), Prod(R, LaurentParts(K)), λ z => (fst(chartConstant(K))(z), fst(a)(z))) =
+    let P = Univariate(K) in
+    let G = additive(fst(polyRing(K, One))) in
+    let H = additive(fst(K)) in
+    let W = LaurentParts(K) in
+    let e = polyExpansionEquiv(K) in
+    let k = fst(e) in
+    let t = chartReindex[P, W, R](G, H, k, λ x => x, snd(e), snd(idEquiv(W))) in
+    transport(
+        path i => BiInv(
+            ChartPair(K),
+            Prod(R, W),
+            λ z => let x = k(fst(z)) in
+            let y = k(snd(z)) in
+            (
+                fst(x),
+                (
+                    difference(H, fst(x), fst(y)),
+                    (
+                        mulUnit(G, inverse(G, snd(x)), rev(i)),
+                        differenceFromZero(G, snd(y), rev(i))
+                    )
+                )
+            )
+        ),
+        t
+    )
+
+// For one-forms the difference is (0,−x,−y). The cokernel is
+// exactly the constant term in the dlog t basis.
+pub def splitProjectiveParts[R: Type](K: CommRing(R)): SplitCechRows[Univariate(K), LaurentParts(K), R](
+    fst(fst(polyRing(K, One))),
+    partsAbelian(K),
+    additive(fst(K)),
+    fst(polyDerivative(K)),
+    partsDerivative(K),
+    partsLeftMap(K),
+    partsRightMap(K)
+) =
+    let P = Univariate(K) in
+    let W = LaurentParts(K) in
+    let G = fst(fst(polyRing(K, One))) in
+    let H = partsAbelian(K) in
+    let J = additive(fst(K)) in
+    let d = cechDifference[P, P, W](G, G, H) in
+    let a = d(leftFunctionParts(K), rightFunctionParts(K)) in
+    let b = d(leftFormParts(K), rightFormParts(K)) in
+    rowsFromCoordinates[ChartPair(K), W, R](
+        chartPairGroup(K),
+        fst(H),
+        J,
+        a,
+        fst(b),
+        chartConstant(K),
+        lowerPartsIso(K),
+        idHom[W](fst(H)),
+        snd(idEquiv(W)),
+        λ z => path i => (
+            invMul(J, unit(J), i),
+            (
+                mulUnit(fst(G), inverse(fst(G), fst(z)), i),
+                differenceFromZero(fst(G), inverse(fst(G), snd(z)), i)
+            )
+        )
+    )

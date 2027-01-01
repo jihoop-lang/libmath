@@ -1,0 +1,97 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, Cosets }
+import "../algebra/group.jhl" { mul }
+import "../algebra/intgroup.jhl" { addComm, integerGroup }
+import "../algebra/subgroup.jhl" { difference }
+import "../algebra/subgroups.jhl" { Subgroups, subgroupEquality }
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, idEquiv, sym }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/quotient.jhl" { quotMapEquiv }
+import "../foundations/surjection.jhl" { byPairs }
+import "circle.jhl" { Circle_, base }
+import "circlestabilizer.jhl" { CircleCoversAt, circleStabilizerAt }
+import "connected.jhl" { circleConnected, fiberFromComponent, pathsFromComponents }
+import "cosetcover.jhl" { cosetSheet, cosetSheetOnto, turnQuotient }
+import "cyclicfixed.jhl" { turnOrbit, turnOrbitAdd }
+import "torsor.jhl" { K1, TorsorLaws, makeTorsor, torsorAct }
+import "turnsubgroup.jhl" { turnCosets, turnSubgroup }
+
+// Keep the integer representative when changing the description
+// of its stabilizer. Transport along a subgroup path by itself
+// would hide this computation.
+private def changeCosets(
+    H: Subgroups(integerGroup),
+    K: Subgroups(integerGroup),
+    p: Path(Subgroups(integerGroup), H, K)
+): BiEquiv(Cosets(integerGroup, fst(H)), Cosets(integerGroup, fst(K))) =
+    let u = fst(subgroupEquality(integerGroup, H, K))(p) in
+    quotMapEquiv[Int, Int](
+        CosetRel(integerGroup, fst(H)),
+        CosetRel(integerGroup, fst(K)),
+        idEquiv(Int),
+        λ x => λ y => fst(u)(difference(integerGroup, x, y)),
+        λ x => λ y => snd(u)(difference(integerGroup, x, y))
+    )
+
+pub def sheetOrbit(H: Subgroups(integerGroup), D: CircleCoversAt(H), x: fst(fst(D))(base)): BiEquiv(Cosets(integerGroup, fst(H)), fst(fst(D))(base)) =
+    let C = fst(D) in
+    let P = fst(C) in
+    let s = fst(snd(C)) in
+    let K = turnSubgroup(P, s, x) in
+    let p = concat(sym(snd(D)), K, circleStabilizerAt(C, x)) in
+    let c = pathsFromComponents[Sigma(t: Circle_, P(t))]((base, x), snd(snd(C))) in
+    composeEquiv[Cosets(integerGroup, fst(H)), Cosets(integerGroup, fst(K)), P(base)](changeCosets(H, K, p), turnCosets(P, s, x, c))
+
+pub def sheetAction(
+    H: Subgroups(integerGroup),
+    D: CircleCoversAt(H),
+    g: Cosets(integerGroup, fst(H)),
+    x: fst(fst(D))(base)
+): fst(fst(D))(base) =
+    fst(sheetOrbit(H, D, x))(g)
+
+// Transport acts in traversal order. Commute the two integers so
+// that their rotations give a left action of the quotient.
+private opaque sheetLaws(H: Subgroups(integerGroup), D: CircleCoversAt(H)): TorsorLaws(turnQuotient(H), fst(fst(D))(base), sheetAction(H, D)) =
+    let C = fst(D) in
+    let P = fst(C) in
+    let s = fst(snd(C)) in
+    let Q = Cosets(integerGroup, fst(H)) in
+    let f = sheetAction(H, D) in
+    let a = λ g: Q => λ h: Q => f(mul(turnQuotient(H), g, h)) in
+    let b = λ g: Q => λ h: Q => λ x: P(base) => f(g, f(h, x)) in
+    let e = λ x: P(base) => byPairs[Int, Q](
+            cosetSheet(H),
+            cosetSheetOnto(H),
+            λ g => λ h => Path(P(base), a(g, h, x), b(g, h, x)),
+            λ g => λ h => s(a(g, h, x), b(g, h, x)),
+            λ z => λ w => concat(
+                path i => turnOrbit(P, x, addComm(z, w, i)),
+                turnOrbit(P, turnOrbit(P, x, w), z),
+                turnOrbitAdd(P, x, w, z)
+            )
+        ) in
+    (
+        fiberFromComponent[Circle_](base, circleConnected, P, fst(snd(snd(C)))),
+        (
+            λ x => path i => transp(refl(P(base)), i, x),
+            (λ g => λ h => λ x => e(x, g, h), λ x => snd(sheetOrbit(H, D, x)))
+        )
+    )
+
+pub def sheetTorsor(H: Subgroups(integerGroup), D: CircleCoversAt(H)): K1(Cosets(integerGroup, fst(H)), turnQuotient(H)) =
+    makeTorsor(
+        turnQuotient(H),
+        fst(fst(D))(base),
+        fst(snd(fst(D))),
+        sheetAction(H, D),
+        sheetLaws(H, D)
+    )
+
+pub lemma sheetActTurns(H: Subgroups(integerGroup), D: CircleCoversAt(H), z: Int, x: fst(fst(D))(base)): Path(
+    fst(fst(D))(base),
+    torsorAct(turnQuotient(H), sheetTorsor(H, D), cosetSheet(H, z), x),
+    turnOrbit(fst(fst(D)), x, z)
+) =
+    refl

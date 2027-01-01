@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, homExt }
+import "../algebra/module.jhl" { Module, scalar }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/unit.jhl" { One }
+import "forms.jhl" { Forms, formsModule, wedgeD }
+import "generators.jhl" { formsHomExt }
+import "readsymbol.jhl" { FormFunctional, readFormSymbol, readSymbolAlternates, readSymbolLaws }
+import "symbols.jhl" { AlternatingSymbol, FormSymbol, SymbolLaws, extendFormSymbol }
+
+private opaque lawsProp[R: Type, A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    j: R -> A,
+    V: Module(A, M, C),
+    G: AbelianGroup(N),
+    f: A -> GroupHom(M, N, fst(fst(V)), fst(G))
+): IsProp(SymbolLaws[R, A, M, N](C, j, V, G, f)) =
+    let s = scalar[A, M](C, V) in
+    let t = λ a: A => fst(f(a)) in
+    let m = mul(fst(G)) in
+    let e = groupSet(fst(G)) in
+    λ u => λ v => path i => (
+        λ a => λ b => λ x => e(
+            t(plus(fst(C), a, b), x),
+            m(t(a, x), t(b, x)),
+            fst(u)(a)(b)(x),
+            fst(v)(a)(b)(x),
+            i
+        ),
+        (
+            λ a => λ b => λ x => e(
+                t(times(fst(C), a, b), x),
+                m(t(b, s(a, x)), t(a, s(b, x))),
+                fst(snd(u))(a)(b)(x),
+                fst(snd(v))(a)(b)(x),
+                i
+            ),
+            λ r => λ x => e(t(j(r), x), unit(fst(G)), snd(snd(u))(r)(x), snd(snd(v))(r)(x), i)
+        )
+    )
+
+private opaque altProp[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), G: AbelianGroup(N), p: Nat): Pi(f: FormSymbol[R, A, N](K, C, h, G, p), IsProp(AlternatingSymbol[R, A, N](K, C, h, G, p, f))) =
+    match p {
+        zero => λ f => contrProp[One](oneContr),
+        suc(n) => λ f => λ u => λ v => path i => λ a => λ x => groupSet(
+                fst(G),
+                fst(f(a))(wedgeD[R, A](K, C, h, n, a, x)),
+                unit(fst(G)),
+                u(a, x),
+                v(a, x),
+                i
+            )
+    }
+
+private def ValidSymbol[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    G: AbelianGroup(N),
+    p: Nat,
+    f: FormSymbol[R, A, N](K, C, h, G, p)
+): Type =
+    Sigma(l: SymbolLaws[R, A, Forms[R, A](K, C, h, p), N](C, fst(h), formsModule[R, A](K, C, h, p), G, f), AlternatingSymbol[R, A, N](K, C, h, G, p, f))
+
+pub def FormSymbols[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), G: AbelianGroup(N), p: Nat): Type =
+    Sigma(f: FormSymbol[R, A, N](K, C, h, G, p), ValidSymbol[R, A, N](K, C, h, G, p, f))
+
+// Universal property in abelian groups, including Ω¹. Both inverse
+// laws hold for the full records with their relation witnesses.
+pub def formSymbolUniversal[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), G: AbelianGroup(N), p: Nat): BiEquiv(FormFunctional[R, A, N](K, C, h, G, suc(p)), FormSymbols[R, A, N](K, C, h, G, p)) =
+    let X = Forms[R, A](K, C, h) in
+    let V = formsModule[R, A](K, C, h) in
+    let T = FormFunctional[R, A, N](K, C, h, G, suc(p)) in
+    let S = FormSymbols[R, A, N](K, C, h, G, p) in
+    let read: T -> S = λ t => (
+            readFormSymbol[R, A, N](K, C, h, G, p, t),
+            (
+                readSymbolLaws[R, A, N](K, C, h, G, p, t),
+                readSymbolAlternates[R, A, N](K, C, h, G, p, t)
+            )
+        ) in
+    let ext = λ s: S => extendFormSymbol[R, A, N](K, C, h, G, p, fst(s), fst(snd(s)), snd(snd(s))) in
+    let lift = λ s: S => fst(ext(s)) in
+    let prop = lawsProp[R, A, X(p), N](C, fst(h), V(p), G) in
+    let alt = altProp[R, A, N](K, C, h, G, p) in
+    equiv_[T, S](
+        read,
+        lift,
+        λ t => homExt[X(suc(p)), N](
+            fst(fst(V(suc(p)))),
+            fst(G),
+            lift(read(t)),
+            t,
+            formsHomExt[R, A, N](K, C, h, G, p, lift(read(t)), t, snd(ext(read(t))))
+        ),
+        λ s => subtypePath[FormSymbol[R, A, N](K, C, h, G, p)](
+            ValidSymbol[R, A, N](K, C, h, G, p),
+            λ f => λ u => λ v => path i => (prop(f, fst(u), fst(v), i), alt(f, snd(u), snd(v), i)),
+            read(lift(s)),
+            s,
+            path i => λ a => homExt[X(p), N](
+                fst(fst(V(p))),
+                fst(G),
+                fst(read(lift(s)))(a),
+                fst(s)(a),
+                snd(ext(s))(a),
+                i
+            )
+        )
+    )

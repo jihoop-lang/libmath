@@ -1,0 +1,96 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/sets.jhl" { IsSet, arrowSet }
+pub import "../foundations/sets.jhl" { SetObject }
+
+// Compose in travel order. For f : x -> y and g : y -> z,
+// compose(C, x, y, z, f, g) is g after f.
+pub def Composition.{o = 0, h = 0}[O: Type(o)](H: O -> O -> Type(h)): Type(max(o, h)) =
+    Pi(x: O, Pi(y: O, Pi(z: O, H(x, y) -> H(y, z) -> H(x, z))))
+
+pub def CategoryLaws.{o = 0, h = 0}[O: Type(o)](H: O -> O -> Type(h), id: Pi(x: O, H(x, x)), c: Composition.{o, h}(H)): Type(max(o, h)) =
+    Sigma(left: Pi(x: O, Pi(y: O, Pi(f: H(x, y), Path(H(x, y), c(x, x, y, id(x), f), f)))), Sigma(right: Pi(x: O, Pi(y: O, Pi(f: H(x, y), Path(H(x, y), c(x, y, y, f, id(y)), f)))), Pi(w: O, Pi(x: O, Pi(y: O, Pi(z: O, Pi(f: H(w, x), Pi(g: H(x, y), Pi(h: H(y, z), Path(H(w, z), c(w, y, z, c(w, x, y, f, g), h), c(w, x, z, f, c(x, y, z, g, h))))))))))))
+
+// Object and arrow universes are independent. Only the hom-types need to be sets.
+pub def Category.{o = 0, h = 0}(O: Type(o)): Type(max(o, h + 1)) =
+    Sigma(H: O -> O -> Type(h), Sigma(id: Pi(x: O, H(x, x)), Sigma(c: Composition.{o, h}(H), Sigma(sets: Pi(x: O, Pi(y: O, IsSet(H(x, y)))), CategoryLaws.{o, h}(H, id, c)))))
+
+pub def makeCategory.{o = 0, h = 0}[O: Type(o)](
+    H: O -> O -> Type(h),
+    id: Pi(x: O, H(x, x)),
+    c: Composition.{o, h}(H),
+    sets: Pi(x: O, Pi(y: O, IsSet(H(x, y)))),
+    laws: CategoryLaws.{o, h}(H, id, c)
+): Category.{o, h}(O) =
+    (H, (id, (c, (sets, laws))))
+
+pub def Hom.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): O -> O -> Type(h) = fst(C)
+
+pub def catId.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Pi(x: O, Hom(C, x, x)) =
+    fst(snd(C))
+
+pub def compose.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Composition.{o, h}(Hom(C)) =
+    fst(snd(snd(C)))
+
+pub lemma homSet.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): IsSet(Hom(C, x, y)) =
+    fst(snd(snd(snd(C))))(x)(y)
+
+pub lemma catLaws.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): CategoryLaws.{o, h}(Hom(C), catId(C), compose(C)) =
+    snd(snd(snd(snd(C))))
+
+pub lemma idThen.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y)): Path(Hom(C, x, y), compose(C, x, x, y, catId(C, x), f), f) =
+    fst(catLaws(C))(x)(y)(f)
+
+pub lemma thenId.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y)): Path(Hom(C, x, y), compose(C, x, y, y, f, catId(C, y)), f) =
+    fst(snd(catLaws(C)))(x)(y)(f)
+
+pub lemma catAssoc.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    w: O,
+    x: O,
+    y: O,
+    z: O,
+    f: Hom(C, w, x),
+    g: Hom(C, x, y),
+    h: Hom(C, y, z)
+): Path(
+    Hom(C, w, z),
+    compose(C, w, y, z, compose(C, w, x, y, f, g), h),
+    compose(C, w, x, z, f, compose(C, x, y, z, g, h))
+) =
+    snd(snd(catLaws(C)))(w)(x)(y)(z)(f)(g)(h)
+
+pub def opCategory.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Category.{o, h}(O) =
+    makeCategory.{o, h}[O](
+        λ x => λ y => Hom(C, y, x),
+        catId(C),
+        λ x => λ y => λ z => λ f => λ g => compose(C, z, y, x, g, f),
+        λ x => λ y => homSet(C, y, x),
+        (
+            λ x => λ y => thenId(C, y, x),
+            (
+                λ x => λ y => idThen(C, y, x),
+                λ w => λ x => λ y => λ z => λ f => λ g => λ h => path i => catAssoc(C, z, y, x, w, h, g, f, rev(i))
+            )
+        )
+    )
+
+// A family of sets with all functions between its members.
+pub def setCategory.{o = 0, h = 0}[O: Type(o)](A: O -> Type(h), s: Pi(x: O, IsSet(A(x)))): Category.{o, h}(O) =
+    makeCategory.{o, h}[O](
+        λ x => λ y => A(x) -> A(y),
+        λ x => λ a => a,
+        λ x => λ y => λ z => λ f => λ g => λ a => g(f(a)),
+        λ x => λ y => arrowSet[A(x), A(y)](s(y)),
+        (
+            λ x => λ y => λ f => refl,
+            (
+                λ x => λ y => λ f => refl,
+                λ w => λ x => λ y => λ z => λ f => λ g => λ h => refl
+            )
+        )
+    )
+
+// Bundling each set with its carrier gives a single target category
+// for diagrams whose sets are indexed by different families.
+pub def allSets.{u = 0}(): Category.{u + 1, u}(SetObject.{u}) =
+    setCategory.{u + 1, u}[SetObject.{u}](λ X => fst(X), λ X => snd(X))

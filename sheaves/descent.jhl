@@ -1,0 +1,119 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../geometry/presheaf.jhl" { subOpenProp }
+import "../geometry/space.jhl" { Open, OpenCover, Space, SubOpen, emptyOpen, intersectOpen }
+import "condition.jhl" { CompatibleOnOpens, IsSheafOnOpens, OpenFamily, OpenPresheaf, restrictOpen }
+
+// Restrict through an intermediate open. Any proof of the direct
+// inclusion gives the same restriction.
+pub opaque restrictVia(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    V: Open(T),
+    W: Open(T),
+    u: SubOpen(T, V, U),
+    v: SubOpen(T, W, V),
+    j: SubOpen(T, W, U),
+    s: fst(P)(U)
+): Path(
+    fst(P)(W),
+    restrictOpen(T, P, V, W, v, restrictOpen(T, P, U, V, u, s)),
+    restrictOpen(T, P, U, W, j, s)
+) =
+    let e = subOpenProp(T, W, U, λ x => λ w => u(x, v(x, w)), j) in
+    concat(
+        sym(snd(snd(snd(snd(P))))(W)(V)(U)(v)(u)(s)),
+        restrictOpen(T, P, U, W, j, s),
+        path i => restrictOpen(T, P, U, W, e(i), s)
+    )
+
+pub def MatchingOnOpens(T: Space, P: OpenPresheaf(T), I_: Type, V: I_ -> Open(T)): Type(1) =
+    Sigma(a: OpenFamily(T, P, I_, V), CompatibleOnOpens(T, P, I_, V, a))
+
+pub opaque compatibleOnOpensProp(T: Space, P: OpenPresheaf(T), I_: Type, V: I_ -> Open(T), a: OpenFamily(T, P, I_, V)): IsProp(CompatibleOnOpens(T, P, I_, V, a)) =
+    λ p => λ q => path k => λ i => λ j => let W = intersectOpen(T, V(i), V(j)) in
+    fst(snd(P))(W)(restrictOpen(T, P, V(i), W, λ x => λ u => fst(u), a(i)))(restrictOpen(T, P, V(j), W, λ x => λ u => snd(u), a(j)))(p(i, j))(q(i, j))(k)
+
+pub def restrictToCover(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    s: fst(P)(U)
+): MatchingOnOpens(T, P, I_, V) =
+    let a: OpenFamily(T, P, I_, V) = λ i => restrictOpen(T, P, U, V(i), fst(c)(i), s) in
+    (
+        a,
+        λ i => λ j => let W = intersectOpen(T, V(i), V(j)) in
+        let p: SubOpen(T, W, V(i)) = λ x => λ t => fst(t) in
+        let q: SubOpen(T, W, V(j)) = λ x => λ t => snd(t) in
+        let u: SubOpen(T, W, U) = λ x => λ t => fst(c)(i)(x)(fst(t)) in
+        concat(
+            restrictVia(T, P, U, V(i), W, fst(c)(i), p, u, s),
+            restrictOpen(T, P, V(j), W, q, a(j)),
+            sym(restrictVia(T, P, U, V(j), W, fst(c)(j), q, u, s))
+        )
+    )
+
+// Two global sections are equal if they agree on a cover.
+pub opaque sheafExt(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    s: fst(P)(U),
+    t: fst(P)(U),
+    e: Pi(i: I_, Path(
+        fst(P)(V(i)),
+        restrictOpen(T, P, U, V(i), fst(c)(i), s),
+        restrictOpen(T, P, U, V(i), fst(c)(i), t)
+    ))
+): Path(fst(P)(U), s, t) =
+    let a = restrictToCover(T, P, U, I_, V, c, t) in
+    let p = snd(h(U, I_, V, c, fst(a), snd(a))) in
+    concat(path i => fst(p((s, e), rev(i))), t, path i => fst(p((t, λ j => refl), i)))
+
+// Restriction identifies sections with matching families on any cover.
+pub def sheafDescent(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V)
+): BiEquiv(fst(P)(U), MatchingOnOpens(T, P, I_, V)) =
+    let S = MatchingOnOpens(T, P, I_, V) in
+    let put = restrictToCover(T, P, U, I_, V, c) in
+    let g = λ a: S => h(U, I_, V, c, fst(a), snd(a)) in
+    let get = λ a: S => fst(fst(g(a))) in
+    equiv_[fst(P)(U), S](
+        put,
+        get,
+        λ s => path i => fst(snd(g(put(s)))((s, λ j => refl))(i)),
+        λ a => subtypePath.{1, 1}[OpenFamily(T, P, I_, V)](
+            CompatibleOnOpens(T, P, I_, V),
+            compatibleOnOpensProp(T, P, I_, V),
+            put(get(a)),
+            a,
+            path k => λ i => snd(fst(g(a)))(i)(k)
+        )
+    )
+
+// The empty family covers the empty open, so it has exactly one section.
+pub def sheafEmpty(T: Space, P: OpenPresheaf(T), h: IsSheafOnOpens(T, P)): IsContr(fst(P)(emptyOpen(T))) =
+    let U = emptyOpen(T) in
+    let V: Empty -> Open(T) = λ i => U in
+    let c: OpenCover(T, U, Empty, V) = (λ i => λ x => λ u => u, λ x => λ u => match u {}) in
+    let g = h(U, Empty, V, c, λ i => match i {}, λ i => match i {}) in
+    (fst(fst(g)), λ s => path j => fst(snd(g)((s, λ i => match i {}))(j)))

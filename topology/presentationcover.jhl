@@ -1,0 +1,201 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" {
+    Group,
+    groupSet,
+    inverse,
+    mul,
+    mulAssoc,
+    rightTranslation,
+    undoInvRight,
+    undoRight,
+    unit,
+    unitMul
+}
+import "../algebra/grouppath.jhl" { Groups, groupPath, groupPathBeta }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso, reverseIso }
+import "../foundations/cubical.jhl" { concat, concatTypes, equiv_, sym, transportConcatTypes, ua_, uaBeta }
+import "../foundations/sets.jhl" { IsSet, arrowSet, isSetProp }
+import "../foundations/settrunc.jhl" { SetTrunc, inc0, setTruncExt, setTruncRec, truncIsSet }
+import "../foundations/univalence.jhl" { typePathExt }
+import "presentation.jhl" {
+    ComplexLoops,
+    ComplexPi1,
+    GroupComplex,
+    complexClass,
+    complexGenerators,
+    complexGroup,
+    complexPropInd,
+    complexRec,
+    complexSetInd,
+    complexUnit,
+    groupLoop,
+    groupPoint,
+    groupSquare
+}
+
+// Traversing x and then y acts by right multiplication by x.y.
+// Associativity computes the square after applying univalence.
+private def shift[A: Type](G: Group(A), x: A): Path(Type, A, A) = ua_(rightTranslation(G, x))
+
+pub opaque rightTranslationMul[A: Type](G: Group(A), x: A, y: A): Path(
+    Path(Type, A, A),
+    ua_(rightTranslation(G, mul(G, x, y))),
+    concatTypes(ua_(rightTranslation(G, x)), A, ua_(rightTranslation(G, y)))
+) =
+    let p = shift(G, x) in
+    let q = shift(G, y) in
+    let r = shift(G, mul(G, x, y)) in
+    typePathExt(
+        r,
+        concatTypes(p, A, q),
+        λ z => path i => hcomp(
+            A,
+            mulAssoc(G, z, x, y, rev(i)),
+            rev(i),
+            path j => uaBeta(rightTranslation(G, mul(G, x, y)), z, rev(j)),
+            i,
+            path j => concat(
+                path t => uaBeta(
+                    rightTranslation(G, y),
+                    uaBeta(rightTranslation(G, x), z, rev(t)),
+                    rev(t)
+                ),
+                transport(concatTypes(p, A, q), z),
+                sym(transportConcatTypes(p, q, z)),
+                j
+            )
+        )
+    )
+
+pub def complexCover[A: Type](G: Group(A)): GroupComplex(A, G) -> Type =
+    complexRec.{1}[A, Type](G, A, shift(G), rightTranslationMul(G))
+
+pub def complexEncode[A: Type](G: Group(A), t: GroupComplex(A, G), p: Path(GroupComplex(A, G), groupPoint(A, G), t)): complexCover(G, t) =
+    transport(path i => complexCover(G, p(i)), unit(G))
+
+pub lemma complexBeta[A: Type](G: Group(A), x: A): Path(A, complexEncode(G, groupPoint(A, G), groupLoop(A, G, x)), x) =
+    concat(uaBeta(rightTranslation(G, x), unit(G)), x, unitMul(G, x))
+
+private def Decode[A: Type](G: Group(A), t: GroupComplex(A, G)): Type =
+    complexCover(G, t) -> SetTrunc(Path(GroupComplex(A, G), groupPoint(A, G), t))
+
+// Project an element of the varying fiber to the far endpoint and
+// multiply by the inverse. The resulting square has the desired
+// boundaries after applying the two inverse laws for translation.
+private opaque alongGenerator[A: Type](G: Group(A), y: A): PathP(path i => Decode(G, groupLoop(A, G, y, i)), complexClass(G), complexClass(G)) =
+    let b = groupPoint(A, G) in
+    let c = complexClass(G) in
+    let p = groupLoop(A, G, y) in
+    path i => λ x => hcomp(
+        SetTrunc(Path(GroupComplex(A, G), b, p(i))),
+        inc0(
+            Path(GroupComplex(A, G), b, p(i)),
+            groupSquare(
+                A,
+                G,
+                mul(G, biUnglue(i, A, A, rightTranslation(G, y), x), inverse(G, y)),
+                y,
+                i
+            )
+        ),
+        rev(i),
+        path j => c(undoRight(G, y, x, j)),
+        i,
+        path j => c(undoInvRight(G, y, x, j))
+    )
+
+pub def complexDecode[A: Type](G: Group(A), t: GroupComplex(A, G)): complexCover(G, t) -> SetTrunc(Path(GroupComplex(A, G), groupPoint(A, G), t)) =
+    let B = GroupComplex(A, G) in
+    let b = groupPoint(A, G) in
+    complexSetInd[A](
+        G,
+        Decode(G),
+        λ x => arrowSet[complexCover(G, x), SetTrunc(Path(B, b, x))](truncIsSet(Path(B, b, x))),
+        complexClass(G),
+        alongGenerator(G),
+        t
+    )
+
+pub opaque complexCoverSet[A: Type](G: Group(A), t: GroupComplex(A, G)): IsSet(complexCover(G, t)) =
+    complexPropInd[A](
+        G,
+        λ x => IsSet(complexCover(G, x)),
+        λ x => isSetProp(complexCover(G, x)),
+        groupSet(G),
+        t
+    )
+
+pub def complexRead[A: Type](G: Group(A), t: GroupComplex(A, G)): SetTrunc(Path(GroupComplex(A, G), groupPoint(A, G), t)) -> complexCover(G, t) =
+    setTruncRec[Path(GroupComplex(A, G), groupPoint(A, G), t), complexCover(G, t)](complexEncode(G, t), complexCoverSet(G, t))
+
+// Shrink the path to a constant path. Its endpoint proof is the unit
+// law of the generator homomorphism, after contracting transport in A.
+private opaque decodeEncode[A: Type](G: Group(A), t: GroupComplex(A, G), p: Path(GroupComplex(A, G), groupPoint(A, G), t)): Path(
+    SetTrunc(Path(GroupComplex(A, G), groupPoint(A, G), t)),
+    complexDecode(G, t, complexEncode(G, t, p)),
+    inc0(Path(GroupComplex(A, G), groupPoint(A, G), t), p)
+) =
+    let B = GroupComplex(A, G) in
+    let b = groupPoint(A, G) in
+    transport(
+        path i => Path(
+            SetTrunc(Path(B, b, p(i))),
+            complexDecode(G, p(i), complexEncode(G, p(i), path j => p(i & j))),
+            inc0(Path(B, b, p(i)), path j => p(i & j))
+        ),
+        concat(
+            path k => complexClass(G, transp(refl(A), k, unit(G))),
+            inc0(ComplexLoops(G), refl(b)),
+            complexUnit(G)
+        )
+    )
+
+private opaque encodeDecode[A: Type](G: Group(A), t: GroupComplex(A, G)): Pi(x: complexCover(G, t), Path(complexCover(G, t), complexRead(G, t, complexDecode(G, t, x)), x)) =
+    let f = λ u: GroupComplex(A, G) => λ x: complexCover(G, u) => complexRead(G, u, complexDecode(G, u, x)) in
+    complexPropInd[A](
+        G,
+        λ u => Pi(x: complexCover(G, u), Path(complexCover(G, u), f(u, x), x)),
+        λ u => λ p => λ q => path i => λ x => complexCoverSet(G, u, f(u, x), x, p(x), q(x), i),
+        complexBeta(G),
+        t
+    )
+
+pub def complexFiber[A: Type](G: Group(A), t: GroupComplex(A, G)): BiEquiv(SetTrunc(Path(GroupComplex(A, G), groupPoint(A, G), t)), complexCover(G, t)) =
+    let P = Path(GroupComplex(A, G), groupPoint(A, G), t) in
+    let h = setTruncExt[P, SetTrunc(P)](
+            truncIsSet(P),
+            λ x => complexDecode(G, t, complexRead(G, t, x)),
+            λ x => x,
+            decodeEncode(G, t)
+        ) in
+    equiv_[SetTrunc(P), complexCover(G, t)](
+        complexRead(G, t),
+        complexDecode(G, t),
+        λ x => path i => h(i, x),
+        encodeDecode(G, t)
+    )
+
+pub def complexPi1Iso[A: Type](G: Group(A)): GroupIso(ComplexPi1(G), A, complexGroup(G), G) =
+    let e = complexFiber(G, groupPoint(A, G)) in
+    reverseIso[A, ComplexPi1(G)](
+        G,
+        complexGroup(G),
+        makeGroupIso[A, ComplexPi1(G)](
+            G,
+            complexGroup(G),
+            complexGenerators(G),
+            fst(e),
+            complexBeta(G),
+            snd(fst(snd(e)))
+        )
+    )
+
+pub lemma complexGroupPath[A: Type](G: Group(A)): Path(Groups, (ComplexPi1(G), complexGroup(G)), (A, G)) =
+    groupPath[ComplexPi1(G), A](complexGroup(G), G, complexPi1Iso(G))
+
+pub lemma complexGroupBeta[A: Type](G: Group(A), x: A): Path(A, transport(path i => fst(complexGroupPath(G, i)), complexClass(G, x)), x) =
+    concat(
+        groupPathBeta[ComplexPi1(G), A](complexGroup(G), G, complexPi1Iso(G), complexClass(G, x)),
+        x,
+        complexBeta(G, x)
+    )

@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen, intoImage }
+import "../geometry/isomorphism.jhl" { LRIso, immersionIsoLR }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR, morphismExt, stalkMap }
+import "../geometry/morphismlaws.jhl" { lrAssoc, lrThenId, morphismSet }
+import "../geometry/restriction.jhl" { factorImmersion, factorLR, openSubspace }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/subspace.jhl" { LandsIn }
+import "intersectionmono.jhl" { immersionMono }
+
+// An open immersion identifies its source with the open subspace on
+// its image. The forward map is the given map with image membership.
+pub def immersionImageIso(X: LocallyRingedSpace, S: LocallyRingedSpace, l: OpenImmersion(X, S)): LRIso(X, openSubspace(S, imageOpen(X, S, l))) =
+    let U = imageOpen(X, S, l) in
+    immersionIsoLR(
+        X,
+        openSubspace(S, U),
+        factorImmersion(X, S, U, l, intoImage(X, S, l)),
+        λ y => snd(y)
+    )
+
+pub def ImmersionLift(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(W, S)
+): Type(1) =
+    Sigma(a: LRMorphism(W, X), Path(LRMorphism(W, S), composeLR(W, X, S, a, fst(l)), m))
+
+// A lift, including its triangle equation, is unique when it exists.
+pub opaque immersionLiftProp(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(W, S)
+): IsProp(ImmersionLift(W, X, S, l, m)) =
+    let f = λ a: LRMorphism(W, X) => composeLR(W, X, S, a, fst(l)) in
+    λ a => λ b => subtypePath.{1, 1}[LRMorphism(W, X)](
+        λ t => Path(LRMorphism(W, S), f(t), m),
+        λ t => morphismSet(W, S, f(t), m),
+        a,
+        b,
+        immersionMono(W, X, S, l, fst(a), fst(b), joinFunctorLaw(snd(a), f(fst(b)), sym(snd(b))))
+    )
+
+// Factor m into the open image, then use the inverse to its chart.
+// Forgetting membership preserves the stalk maps of the factorization.
+pub opaque factorThroughImmersion(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(W, S),
+    t: LandsIn(fst(W), fst(S), imageOpen(X, S, l), fst(m))
+): ImmersionLift(W, X, S, l, m) =
+    let U = imageOpen(X, S, l) in
+    let B = openSubspace(S, U) in
+    let a = immersionImageIso(X, S, l) in
+    let v = factorLR(W, S, U, m, t) in
+    let h = composeLR(W, B, X, v, fst(snd(a))) in
+    let p = joinFunctorLaw(
+            lrAssoc(W, B, X, B, v, fst(snd(a)), fst(a)),
+            v,
+            joinFunctorLaw(path i => composeLR(W, B, B, v, snd(snd(snd(a)))(i)), v, lrThenId(W, B, v))
+        ) in
+    (
+        h,
+        morphismExt(
+            W,
+            S,
+            composeLR(W, X, S, h, fst(l)),
+            m,
+            path i => λ w => fst(fst(p(i))(w)),
+            path i => stalkMap(W, B, p(i))
+        )
+    )
+
+pub opaque immersionLiftImage(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(W, S),
+    a: ImmersionLift(W, X, S, l, m)
+): LandsIn(fst(W), fst(S), imageOpen(X, S, l), fst(m)) =
+    λ w => transport(
+        path i => fst(imageOpen(X, S, l))(fst(snd(a)(i))(w)),
+        intoImage(X, S, l, fst(fst(a))(w))
+    )
+
+pub def immersionLiftEquiv(
+    W: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(W, S)
+): BiEquiv(ImmersionLift(W, X, S, l, m), LandsIn(fst(W), fst(S), imageOpen(X, S, l), fst(m))) =
+    let U = imageOpen(X, S, l) in
+    let f = immersionLiftImage(W, X, S, l, m) in
+    let g = factorThroughImmersion(W, X, S, l, m) in
+    equiv_[ImmersionLift(W, X, S, l, m), LandsIn(fst(W), fst(S), U, fst(m))](
+        f,
+        g,
+        λ a => immersionLiftProp(W, X, S, l, m, g(f(a)), a),
+        λ t => path i => λ w => fst(snd(U))(fst(m)(w))(f(g(t), w))(t(w))(i)
+    )

@@ -1,0 +1,235 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "identities.jhl" { advanceComposite, endSlot, thenDrop }
+import "interval.jhl" {
+    Cut,
+    CutMap,
+    advanceCuts,
+    dropFirst,
+    highCut,
+    insideCut,
+    lowCut,
+    onCuts,
+    repeatVertex,
+    sameCuts,
+    shiftCut,
+    thenCuts
+}
+import "omission.jhl" { omitCuts, omitFirst }
+import "simplex.jhl" { SimplexOp, advanceOrdered, degeneracyOp }
+
+// On a cycle, d_j s_i survives precisely for j = i or i+1.
+// In both cases the cut i descends to the same cut at face j.
+pub def startsSlot(n: Nat, i: Slot(suc(n))): Bool =
+    match i {
+        firstSlot => true,
+        laterSlot(_) => false
+    }
+
+pub def adjacentFace(n: Nat): Slot(suc(n)) -> Slot(suc(suc(n))) -> Bool =
+    match n {
+        zero => λ i => λ j => true,
+        suc(k) with (prev) => λ i => match i {
+                firstSlot => λ j => match j {
+                        firstSlot => true,
+                        laterSlot(l) => startsSlot(suc(k), l)
+                    },
+                laterSlot(u) => λ j => match j {
+                        firstSlot => false,
+                        laterSlot(l) => prev(u, l)
+                    }
+            }
+    }
+
+pub def boundaryCut(n: Nat): Slot(suc(suc(n))) -> Cut(Slot(n)) =
+    match n {
+        zero => λ j => match j {
+                firstSlot => lowCut(Empty),
+                laterSlot(_) => highCut(Empty)
+            },
+        suc(k) with (prev) => λ j => match j {
+                firstSlot => lowCut(Slot(suc(k))),
+                laterSlot(l) => shiftCut(k, prev(l))
+            }
+    }
+
+pub opaque boundaryFirst(n: Nat): Path(Cut(Slot(n)), boundaryCut(n, firstSlot(Slot(suc(n)))), lowCut(Slot(n))) =
+    match n {
+        zero => refl,
+        suc(k) => refl
+    }
+
+pub opaque boundaryLast(n: Nat): Path(Cut(Slot(n)), boundaryCut(n, endSlot(suc(n))), highCut(Slot(n))) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => path t => shiftCut(k, ih(t))
+    }
+
+// Record an explicit factorization through a face in every off-diagonal case.
+pub def ThroughFace(n: Nat): CutMap(n, n) -> Type =
+    match n {
+        zero => λ f => Empty,
+        suc(k) => λ f => Sigma(j: Slot(suc(suc(k))), Sigma(g: SimplexOp(k, suc(k)), Path(
+                CutMap(suc(k), suc(k)),
+                f,
+                thenCuts(suc(k), k, suc(k), omitCuts(k, j), fst(g))
+            )))
+    }
+
+pub def RepeatRule(n: Nat, b: Bool, f: CutMap(n, n), u: Cut(Slot(n)), v: Cut(Slot(n))): Type =
+    if b { Sigma(p: Path(CutMap(n, n), f, sameCuts(n)), Path(Cut(Slot(n)), u, v)) } else { ThroughFace(n, f) }
+
+pub opaque advanceSame(n: Nat): Path(CutMap(suc(n), suc(n)), advanceCuts(n, n, sameCuts(n)), sameCuts(suc(n))) =
+    let p: Pi(i: Slot(suc(n)), Path(Cut(Slot(suc(n))), advanceCuts(n, n, sameCuts(n), i), sameCuts(suc(n), i))) = λ i => match i {
+            firstSlot => refl,
+            laterSlot(_) => refl
+        } in
+    path t => λ i => p(i, t)
+
+pub opaque advanceThrough(n: Nat): Pi(f: CutMap(n, n), ThroughFace(n, f) -> ThroughFace(suc(n), advanceCuts(n, n, f))) =
+    match n {
+        zero => λ f => λ p => match p {},
+        suc(k) => λ f => λ p => let j = fst(p) in
+            let g = fst(snd(p)) in
+            let h: SimplexOp(suc(k), suc(suc(k))) = (
+                    advanceCuts(k, suc(k), fst(g)),
+                    advanceOrdered(k, suc(k), fst(g), snd(g))
+                ) in
+            let e = advanceComposite(suc(k), k, suc(k), omitCuts(k, j), fst(g)) in
+            (
+                laterSlot(Slot(suc(suc(k))), j),
+                (
+                    h,
+                    concat(
+                        path t => advanceCuts(suc(k), suc(k), snd(snd(p))(t)),
+                        e(i0),
+                        sym(e)
+                    )
+                )
+            )
+    }
+
+pub opaque advanceRule(n: Nat, b: Bool, f: CutMap(n, n), u: Cut(Slot(n)), v: Cut(Slot(n))): RepeatRule(n, b, f, u, v) -> RepeatRule(suc(n), b, advanceCuts(n, n, f), shiftCut(n, u), shiftCut(n, v)) =
+    if b { λ p => (
+            concat(path i => advanceCuts(n, n, fst(p)(i)), sameCuts(suc(n)), advanceSame(n)),
+            path i => shiftCut(n, snd(p)(i))
+        ) } else { advanceThrough(n, f) }
+
+pub def frontRepeat(n: Nat): SimplexOp(n, suc(n)) =
+    (λ i => insideCut(Slot(suc(n)), laterSlot(Slot(n), i)), λ i => λ j => λ p => p)
+
+// Except for the first omission no internal cut can become empty.
+// Thus prepending a vertex agrees there with the front degeneracy.
+pub opaque shiftLater(n: Nat): Pi(j: Slot(suc(n)), Pi(i: Slot(suc(n)), Path(
+    Cut(Slot(suc(n))),
+    shiftCut(n, omitCuts(n, laterSlot(Slot(suc(n)), j), i)),
+    onCuts(n, suc(n), fst(frontRepeat(n)), omitCuts(n, laterSlot(Slot(suc(n)), j), i))
+))) =
+    match n {
+        zero => λ j => λ i => refl,
+        suc(k) => λ j => λ i => match i {
+                firstSlot => refl,
+                laterSlot(l) => let p: Pi(x: Cut(Slot(k)), Path(
+                        Cut(Slot(suc(suc(k)))),
+                        shiftCut(suc(k), shiftCut(k, x)),
+                        onCuts(suc(k), suc(suc(k)), fst(frontRepeat(suc(k))), shiftCut(k, x))
+                    )) = λ x => match x {
+                            lowCut => refl,
+                            highCut => refl,
+                            insideCut(_) => refl
+                        } in
+                    p(omitCuts(k, j, l))
+            }
+    }
+
+pub opaque shiftDrop(n: Nat): Path(
+    CutMap(suc(n), suc(n)),
+    λ i => shiftCut(n, omitCuts(n, firstSlot(Slot(suc(n))), i)),
+    sameCuts(suc(n))
+) =
+    let p: Pi(i: Slot(suc(n)), Path(Cut(Slot(suc(n))), shiftCut(n, dropFirst(n, i)), sameCuts(suc(n), i))) = λ i => match i {
+            firstSlot => refl,
+            laterSlot(_) => refl
+        } in
+    concat(
+        path t => λ i: Slot(suc(n)) => shiftCut(n, omitFirst(n, t, i)),
+        sameCuts(suc(n)),
+        path t => λ i => p(i, t)
+    )
+
+pub opaque repeatFaceRule(n: Nat): Pi(i: Slot(suc(n)), Pi(j: Slot(suc(suc(n))), RepeatRule(
+    n,
+    adjacentFace(n, i, j),
+    thenCuts(n, suc(n), n, repeatVertex(n, i), omitCuts(n, j)),
+    omitCuts(n, j, i),
+    boundaryCut(n, j)
+))) =
+    match n {
+        zero => λ i => match i {
+                firstSlot => λ j => let a = firstSlot(Empty) in
+                    let f = thenCuts(
+                            zero,
+                            suc(zero),
+                            zero,
+                            repeatVertex(zero, a),
+                            omitCuts(zero, j)
+                        ) in
+                    let p: Pi(k: Empty, Path(Cut(Empty), f(k), sameCuts(zero, k))) = λ k => match k {} in
+                    (
+                        path t => λ k => p(k, t),
+                        match j {
+                            firstSlot => refl,
+                            laterSlot(_) => refl
+                        }
+                    ),
+                laterSlot(k) => match k {}
+            },
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => λ j => match j {
+                        firstSlot => (refl, refl),
+                        laterSlot(l) => match l {
+                                firstSlot => (
+                                        shiftDrop(k),
+                                        path t => shiftCut(k, boundaryFirst(k, rev(t)))
+                                    ),
+                                laterSlot(u) => (
+                                        laterSlot(Slot(suc(k)), u),
+                                        (
+                                            frontRepeat(k),
+                                            path t => λ a => shiftLater(k, u, a, t)
+                                        )
+                                    )
+                            }
+                    },
+                laterSlot(u) => λ j => match j {
+                        firstSlot => let h = degeneracyOp(k, u) in
+                            let e = thenDrop(k, suc(k), fst(h)) in
+                            let q = path t => thenCuts(suc(k), k, suc(k), omitFirst(k, rev(t)), fst(h)) in
+                            (firstSlot(Slot(suc(k))), (h, concat(e, q(i1), q))),
+                        laterSlot(l) => let f = repeatVertex(k, u) in
+                            let g = omitCuts(k, l) in
+                            let b = adjacentFace(k, u, l) in
+                            let e = advanceComposite(k, suc(k), k, f, g) in
+                            transport(
+                                path t => RepeatRule(
+                                    suc(k),
+                                    b,
+                                    e(rev(t)),
+                                    shiftCut(k, g(u)),
+                                    shiftCut(k, boundaryCut(k, l))
+                                ),
+                                advanceRule(
+                                    k,
+                                    b,
+                                    thenCuts(k, suc(k), k, f, g),
+                                    g(u),
+                                    boundaryCut(k, l),
+                                    ih(u, l)
+                                )
+                            )
+                    }
+            }
+    }

@@ -1,0 +1,131 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { IsAway }
+import "../algebra/group.jhl" { unit }
+import "../algebra/module.jhl" { Module, restrictScalars }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringepi.jhl" { RingEpi, awayEpi }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../algebra/trivialextension.jhl" { splitExtension, splitProjection }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/product.jhl" { Prod }
+import "derivation.jhl" { Derivation, derivationExt, pullDerivation, zeroDerivation }
+import "sections.jhl" { derivationLift, liftDerivation, splitProjectionLocal }
+
+// Every ring epimorphism gives uniqueness. Compare the two graphs
+// B -> B ⊕ M after precomposition with k, without choosing preimages.
+pub opaque derivationEpiExt[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    epi: RingEpi[A, B](C, D, k),
+    d: Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), W),
+    e: Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), W),
+    eq: Pi(a: A, Path(M, fst(fst(d))(fst(k)(a)), fst(fst(e))(fst(k)(a))))
+): Path(Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), W), d, e) =
+    let u = composeRingHom[R, A, B](K, C, D, h, k) in
+    let graph = derivationLift[R, B, B, M](K, D, D, u, idRingHom(D), W) in
+    let p = epi(
+            Prod(B, M),
+            splitExtension[B, M](D, W),
+            fst(graph(d)),
+            fst(graph(e)),
+            λ a => path i => (fst(k)(a), eq(a, i))
+        ) in
+    derivationExt[R, B, M](K, D, u, W, d, e, λ x => path i => snd(fst(p(i))(x)))
+
+// In particular Der_A(B,M) vanishes if A -> B is epic.
+pub lemma epiDerivations[A: Type, B: Type, M: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    epi: RingEpi[A, B](C, D, k)
+): IsContr(Derivation[A, B, M](C, D, k, W)) =
+    let z = zeroDerivation[A, B, M](C, D, k, W) in
+    (
+        z,
+        λ d => derivationEpiExt[A, A, B, M](C, C, D, idRingHom(C), k, W, epi, z, d, λ a => sym(snd(snd(d))(a)))
+    )
+
+// To obtain existence as well, it suffices to extend each graph as
+// a ring map. The projection is the identity by the epimorphism law.
+pub def derivationsOverEpi[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    epi: RingEpi[A, B](C, D, k),
+    extend: Pi(d: Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W)), Sigma(t: RingHom(B, Prod(B, M), D, splitExtension[B, M](D, W)), Pi(a: A, Path(Prod(B, M), fst(t)(fst(k)(a)), (fst(k)(a), fst(fst(d))(a))))))
+): BiEquiv(
+    Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), W),
+    Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W))
+) =
+    let u = composeRingHom[R, A, B](K, C, D, h, k) in
+    let V = restrictScalars[A, B, M](C, D, k, W) in
+    let X = Derivation[R, B, M](K, D, u, W) in
+    let Y = Derivation[R, A, M](K, C, h, V) in
+    let E = splitExtension[B, M](D, W) in
+    let f = pullDerivation[R, A, B, M](K, C, D, h, k, W) in
+    let g: Y -> X = λ d => let t = fst(extend(d)) in
+        let beta = snd(extend(d)) in
+        let p = composeRingHom[B, Prod(B, M), B](D, E, D, t, splitProjection[B, M](D, W)) in
+        let over = epi(B, D, p, idRingHom(D), λ a => path i => fst(beta(a, i))) in
+        liftDerivation[R, B, B, M](
+            K,
+            D,
+            D,
+            u,
+            idRingHom(D),
+            W,
+            (
+                t,
+                (
+                    λ b => path i => fst(over(i))(b),
+                    λ r => concat(
+                        path i => snd(beta(fst(h)(r), i)),
+                        unit(fst(fst(W))),
+                        snd(snd(d))(r)
+                    )
+                )
+            )
+        ) in
+    let beta = λ d: Y => λ a: A => path i => snd(snd(extend(d))(a)(i)) in
+    equiv_[X, Y](
+        f,
+        g,
+        λ d => derivationEpiExt[R, A, B, M](K, C, D, h, k, W, epi, g(f(d)), d, beta(f(d))),
+        λ d => derivationExt[R, A, M](K, C, h, V, f(g(d)), d, beta(d))
+    )
+
+// The principal-open version needs only the universal property of A[1/f].
+pub def awayDerivations[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    f: A,
+    L: IsAway[A, B](C, D, k, f)
+): BiEquiv(
+    Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), W),
+    Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W))
+) =
+    let E = splitExtension[B, M](D, W) in
+    derivationsOverEpi[R, A, B, M](
+        K,
+        C,
+        D,
+        h,
+        k,
+        W,
+        awayEpi[A, B](C, D, k, f, L),
+        λ d => let t = fst(derivationLift[R, A, B, M](K, C, D, h, k, W, d)) in
+        snd(snd(L))(Prod(B, M))(E)(t)(splitProjectionLocal[B, M](D, W, fst(t)(f), fst(L)))
+    )

@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, uaBeta }
+import "../foundations/equivalence.jhl" { composeEquiv, inverseLeft }
+import "../foundations/sets.jhl" { IsSet, isSetProp }
+import "../foundations/structure.jhl" { propertyIdentity }
+import "../foundations/univalence.jhl" { equivExt }
+import "category.jhl" { SetObject, allSets }
+import "isomorphism.jhl" { Iso, catIsoExt, isoBackward, isoIdentity, isoLeft, isoRight }
+import "univalent.jhl" { IsUnivalent, idToIso, isoToPath, univalentBy }
+
+// An equivalence may present two different inverse functions. Use the
+// retraction for both triangles, recovering its other law by injectivity.
+pub def equivSetIso.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}, e: BiEquiv(fst(X), fst(Y))): Iso(allSets.{u}, X, Y) =
+    (
+        fst(e),
+        (
+            fst(snd(snd(e))),
+            (
+                path i => λ x => inverseLeft(fst(e), snd(e), x, i),
+                path i => λ y => snd(snd(snd(e)))(y)(i)
+            )
+        )
+    )
+
+pub def setIsoEquiv.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y)): BiEquiv(fst(X), fst(Y)) =
+    equiv_[fst(X), fst(Y)](
+        fst(d),
+        isoBackward(allSets.{u}, X, Y, d),
+        λ x => path i => isoLeft(allSets.{u}, X, Y, d, i)(x),
+        λ y => path i => isoRight(allSets.{u}, X, Y, d, i)(y)
+    )
+
+pub def setEquivIso.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}): BiEquiv(BiEquiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)) =
+    let f = equivSetIso.{u}(X, Y) in
+    let g = setIsoEquiv.{u}(X, Y) in
+    equiv_[BiEquiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)](
+        f,
+        g,
+        λ e => equivExt(g(f(e)), e, λ x => refl),
+        λ d => catIsoExt(allSets.{u}, X, Y, f(g(d)), d, refl)
+    )
+
+private def setPaths.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}): BiEquiv(Path(SetObject.{u}, X, Y), Iso(allSets.{u}, X, Y)) =
+    composeEquiv[Path(SetObject.{u}, X, Y), BiEquiv(fst(X), fst(Y)), Iso(allSets.{u}, X, Y)](propertyIdentity.{u, u}(IsSet.{u}, isSetProp.{u}, X, Y), setEquivIso.{u}(X, Y))
+
+// The inverse path stays transparent. Its triangle laws can be
+// shared by all uses of univalence, including functor categories.
+private def setIsoPath.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y)): Path(SetObject.{u}, X, Y) =
+    fst(snd(snd(setPaths.{u}(X, Y))))(d)
+
+private opaque setPathLaws.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}): let f = idToIso(allSets.{u}, X, Y) in
+let g = setIsoPath.{u}(X, Y) in
+Sigma(left: Pi(p: Path(SetObject.{u}, X, Y), Path(Path(SetObject.{u}, X, Y), g(f(p)), p)), Pi(d: Iso(allSets.{u}, X, Y), Path(Iso(allSets.{u}, X, Y), f(g(d)), d))) =
+    let u = univalentBy(
+            allSets.{u},
+            setPaths.{u},
+            λ Z => catIsoExt(
+                allSets.{u},
+                Z,
+                Z,
+                fst(setPaths.{u}(Z, Z))(refl),
+                isoIdentity(allSets.{u}, Z),
+                path i => λ x => transp(path jhl_unused2706 => fst(Z), i, x)
+            )
+        )(X)(Y) in
+    (snd(fst(u)), snd(snd(u)))
+
+pub def allSetsUnivalent.{u = 0}(): IsUnivalent(allSets.{u}) =
+    let g = setIsoPath.{u} in
+    let l = setPathLaws.{u} in
+    λ X => λ Y => ((g(X, Y), fst(l(X, Y))), (g(X, Y), snd(l(X, Y))))
+
+// Transport of elements along the categorical path computes by ua.
+pub lemma setIsoAction.{u = 0}(X: SetObject.{u}, Y: SetObject.{u}, d: Iso(allSets.{u}, X, Y), x: fst(X)): Path(
+    fst(Y),
+    transport(path i => fst(isoToPath(allSets.{u}, allSetsUnivalent.{u}, X, Y, d, i)), x),
+    fst(d)(x)
+) =
+    uaBeta(setIsoEquiv.{u}(X, Y, d), x)

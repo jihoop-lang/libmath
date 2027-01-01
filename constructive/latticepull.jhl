@@ -1,0 +1,157 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/latticemap.jhl" { LatticeHom, LatticeMapLaws }
+import "../algebra/ring.jhl" { CommRing, ringOne }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat }
+import "basis.jhl" { zJoin }
+import "coherence.jhl" { zPullCompact }
+import "lattice.jhl" { ZLattice, zEncode, zRealize, zRealizeCompact, zRealizeInjective }
+import "latticeops.jhl" { zD, zInf, zLattice, zOpenLattice, zRealizeD, zRealizeInf, zRealizeSup, zSup }
+import "maps.jhl" { zPull, zPullBasic, zPullCompose, zPullId, zPullJoin, zPullMeet, zPullTop }
+import "opens.jhl" { ZOpen, zMeet }
+
+pub def zRealizeHom[A: Type](C: CommRing(A)): LatticeHom.{0, 1}[ZLattice(C), ZOpen(C)](zLattice(C), zOpenLattice(C)) =
+    (zRealize(C), (zRealizeD(C, ringOne(fst(C))), (zRealizeInf(C), zRealizeSup(C))))
+
+pub def zCompactPull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: ZLattice(C)): ZLattice(D) =
+    let U = zRealize(C, a) in
+    fst(zEncode(
+            D,
+            zPull[A, B](C, D, h, U),
+            zPullCompact[A, B](C, D, h, U, zRealizeCompact(C, a))
+        ))
+
+pub def zRealizePull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: ZLattice(C)): Path(
+    ZOpen(D),
+    zRealize(D, zCompactPull[A, B](C, D, h, a)),
+    zPull[A, B](C, D, h, zRealize(C, a))
+) =
+    let U = zRealize(C, a) in
+    snd(zEncode(
+            D,
+            zPull[A, B](C, D, h, U),
+            zPullCompact[A, B](C, D, h, U, zRealizeCompact(C, a))
+        ))
+
+pub opaque zCompactPullD[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), x: A): Path(ZLattice(D), zCompactPull[A, B](C, D, h, zD(C, x)), zD(D, fst(h)(x))) =
+    let a = zD(C, x) in
+    let b = zD(D, fst(h)(x)) in
+    let p = zRealizePull[A, B](C, D, h, a) in
+    let r = zPull[A, B](C, D, h) in
+    zRealizeInjective(
+        D,
+        zCompactPull[A, B](C, D, h, a),
+        b,
+        concat(
+            p,
+            zRealize(D, b),
+            path i => hcomp(
+                ZOpen(D),
+                zPullBasic[A, B](C, D, h, x, i),
+                rev(i),
+                path k => r(zRealizeD(C, x, rev(k))),
+                i,
+                path k => zRealizeD(D, fst(h)(x), rev(k))
+            )
+        )
+    )
+
+pub opaque zCompactPullLaws[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): LatticeMapLaws.{0, 0}[ZLattice(C), ZLattice(D)](zLattice(C), zLattice(D), zCompactPull[A, B](C, D, h)) =
+    let s = zCompactPull[A, B](C, D, h) in
+    let F = zRealize(C) in
+    let G = zRealize(D) in
+    let r = zPull[A, B](C, D, h) in
+    let p = zRealizePull[A, B](C, D, h) in
+    let t = zD(C, ringOne(fst(C))) in
+    let u = zD(D, ringOne(fst(D))) in
+    let l = λ a: ZLattice(C) => λ b: ZLattice(D) => λ q: Path(ZOpen(D), r(F(a)), G(b)) => zRealizeInjective(D, s(a), b, concat(p(a), G(b), q)) in
+    let m = λ x: ZLattice(C) => λ y: ZLattice(C) => let a = zInf(C, x, y) in
+        let b = zInf(D, s(x), s(y)) in
+        let q = path i => hcomp(
+                ZOpen(D),
+                zPullMeet[A, B](C, D, h, F(x), F(y), i),
+                rev(i),
+                path k => r(zRealizeInf(C, x, y, rev(k))),
+                i,
+                path k => zMeet(D, p(x, rev(k)), p(y, rev(k)))
+            ) in
+        l(a, b, concat(q, G(b), path i => zRealizeInf(D, s(x), s(y), rev(i)))) in
+    (
+        l(
+            t,
+            u,
+            path i => hcomp(
+                ZOpen(D),
+                zPullTop[A, B](C, D, h, i),
+                rev(i),
+                path k => r(zRealizeD(C, ringOne(fst(C)), rev(k))),
+                i,
+                path k => zRealizeD(D, ringOne(fst(D)), rev(k))
+            )
+        ),
+        (
+            m,
+            λ n => λ f => let g = λ j: Slot(n) => s(f(j)) in
+            let a = zSup(C, n, f) in
+            let b = zSup(D, n, g) in
+            let q = path i => hcomp(
+                    ZOpen(D),
+                    zPullJoin[A, B](C, D, h, Slot(n), λ j => F(f(j)), i),
+                    rev(i),
+                    path k => r(zRealizeSup(C, n, f, rev(k))),
+                    i,
+                    path k => zJoin(D, Slot(n), λ j => p(f(j), rev(k)))
+                ) in
+            l(a, b, concat(q, G(b), path i => zRealizeSup(D, n, g, rev(i))))
+        )
+    )
+
+pub def zLatticePull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): LatticeHom.{0, 0}[ZLattice(C), ZLattice(D)](zLattice(C), zLattice(D)) =
+    (zCompactPull[A, B](C, D, h), zCompactPullLaws[A, B](C, D, h))
+
+pub opaque zCompactPullId[A: Type](C: CommRing(A), a: ZLattice(C)): Path(ZLattice(C), zCompactPull[A, A](C, C, idRingHom(C), a), a) =
+    zRealizeInjective(
+        C,
+        zCompactPull[A, A](C, C, idRingHom(C), a),
+        a,
+        concat(
+            zRealizePull[A, A](C, C, idRingHom(C), a),
+            zRealize(C, a),
+            zPullId(C, zRealize(C, a))
+        )
+    )
+
+pub opaque zCompactPullCompose[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    R: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, R),
+    a: ZLattice(C)
+): Path(
+    ZLattice(R),
+    zCompactPull[B, E](D, R, k, zCompactPull[A, B](C, D, h, a)),
+    zCompactPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), a)
+) =
+    let b = zCompactPull[A, B](C, D, h, a) in
+    let t = composeRingHom[A, B, E](C, D, R, h, k) in
+    let c = zCompactPull[A, E](C, R, t, a) in
+    let p = zRealizePull[B, E](D, R, k, b) in
+    zRealizeInjective(
+        R,
+        zCompactPull[B, E](D, R, k, b),
+        c,
+        concat(
+            p,
+            zRealize(R, c),
+            path i => hcomp(
+                ZOpen(R),
+                zPullCompose[A, B, E](C, D, R, h, k, zRealize(C, a), i),
+                rev(i),
+                path j => zPull[B, E](D, R, k, zRealizePull[A, B](C, D, h, a, rev(j))),
+                i,
+                path j => zRealizePull[A, E](C, R, t, a, rev(j))
+            )
+        )
+    )

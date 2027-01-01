@@ -1,0 +1,74 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso, reverseIso }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringZero, zeroTimes }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/cubical.jhl" { concat }
+import "bar.jhl" { simplicialBar }
+import "coordinates.jhl" { piCoordinates }
+import "differential.jhl" { barBoundary, boundaryFormula, lastNormalized, topAdd }
+import "moore.jhl" { mooreD, mooreExt, mooreGroup }
+import "normal.jhl" { Moore, mooreBasis, readTop, topChain, topCoefficient, topTerm, topZero }
+import "operators.jhl" { zeroRoot }
+import "pi.jhl" { SimplicialPi, ZeroMooreD, chainClass, simplicialPiGroup }
+import "power.jhl" { Bar, Root }
+
+// Read the actual homotopy group of the simplicial ring, without
+// replacing the cycles or quotient by a hand-picked carrier.
+pub def BarPi[A: Type](C: CommRing(A), z: Root(C), n: Nat): Type =
+    SimplicialPi[Bar(A)](simplicialBar(C, z), n)
+
+pub def barPiGroup[A: Type](C: CommRing(A), z: Root(C), n: Nat): Group(BarPi(C, z, n)) =
+    simplicialPiGroup[Bar(A)](simplicialBar(C, z), n)
+
+pub opaque pulledBoundary[A: Type](C: CommRing(A), n: Nat, a: A): Path(A, barBoundary(C, zeroRoot(C), n, a), ringZero(fst(C))) =
+    concat(boundaryFormula(C, zeroRoot(C), n, a), ringZero(fst(C)), zeroTimes(fst(C), a))
+
+pub opaque pulledZero[A: Type](C: CommRing(A)): ZeroMooreD[Bar(A)](simplicialBar(C, zeroRoot(C))) =
+    let z = zeroRoot(C) in
+    let S = simplicialBar(C, z) in
+    λ n => λ x => let a = topCoefficient(A, suc(n), fst(x)) in
+    let b = pulledBoundary(C, n, a) in
+    let r = path i => hcomp(
+            Bar(A, n),
+            topTerm(C, n, b(i)),
+            rev(i),
+            path j => lastNormalized(C, z, n, x, rev(j)),
+            i,
+            path j => topZero(C, n, j)
+        ) in
+    mooreExt[Bar(A)](
+        S,
+        n,
+        mooreD[Bar(A)](S, n, x),
+        unit[Moore(C, z, n)](fst(mooreGroup[Bar(A)](S, n))),
+        r
+    )
+
+pub def mooreIso[A: Type](C: CommRing(A), z: Root(C), n: Nat): GroupIso(Moore(C, z, n), A, fst(mooreGroup[Bar(A)](simplicialBar(C, z), n)), additive(fst(C))) =
+    let M = Moore(C, z, n) in
+    let S = simplicialBar(C, z) in
+    let G = fst(mooreGroup[Bar(A)](S, n)) in
+    let f = topChain(C, z, n) in
+    let h: GroupHom(A, M, additive(fst(C)), G) = (
+            f,
+            λ x => λ y => mooreExt[Bar(A)](S, n, f(plus(fst(C), x, y)), mul[M](G, f(x), f(y)), topAdd(C, n, x, y))
+        ) in
+    let e = mooreBasis(C, z, n) in
+    reverseIso[A, M](
+        additive(fst(C)),
+        G,
+        makeGroupIso[A, M](additive(fst(C)), G, h, fst(e), readTop(C, n), snd(fst(snd(e))))
+    )
+
+pub lemma barHomotopy[A: Type](C: CommRing(A), n: Nat): GroupIso(BarPi(C, zeroRoot(C), n), A, barPiGroup(C, zeroRoot(C), n), additive(fst(C))) =
+    let z = zeroRoot(C) in
+    let S = simplicialBar(C, z) in
+    piCoordinates[Bar(A), A](S, pulledZero(C), n, additive(fst(C)), mooreIso(C, z, n))
+
+pub def barClass[A: Type](C: CommRing(A), n: Nat, a: A): BarPi(C, zeroRoot(C), n) =
+    chainClass[Bar(A)](simplicialBar(C, zeroRoot(C)), pulledZero(C), n, topChain(C, zeroRoot(C), n, a))
+
+pub lemma readClass[A: Type](C: CommRing(A), n: Nat, a: A): Path(A, fst(fst(barHomotopy(C, n)))(barClass(C, n, a)), a) =
+    readTop(C, n, a)

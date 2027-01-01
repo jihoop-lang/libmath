@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, Cosets, coset }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/subgroup.jhl" { Subgroup }
+import "../algebra/subgroups.jhl" { Subgroups }
+import "../data/integer.jhl" { Int, intZero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { quotientByMap }
+import "../foundations/sets.jhl" { IsSet }
+import "circle.jhl" { Circle_, base }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit, turnPeriod }
+import "monodromy.jhl" { BasedConnected }
+import "turndifference.jhl" { turnDifference }
+import "turnpaths.jhl" { turnConnected }
+
+// The return times of a sheet form a subgroup, without a choice of
+// generator or a decision procedure for equality of sheets.
+private opaque turnSubgroupLaw(P: Circle_ -> Type, s: IsSet(P(base)), r: P(base)): Subgroup(Int, integerGroup, λ z => TurnFixed(z, P, r)) =
+    let f = turnOrbit(P, r) in
+    let h: TurnFixed(intZero, P, r) = path i => transp(refl(P(base)), i, r) in
+    (
+        λ z => s(f(z), r),
+        (
+            h,
+            (
+                λ x => λ y => λ p => λ q => concat(turnPeriod(y, P, r, q, x), r, p),
+                λ x => λ p => fst(turnDifference(P, r, x, intZero))(concat(p, f(intZero), sym(h)))
+            )
+        )
+    )
+
+pub def turnSubgroup(P: Circle_ -> Type, s: IsSet(P(base)), r: P(base)): Subgroups(integerGroup) =
+    (λ z => TurnFixed(z, P, r), turnSubgroupLaw(P, s, r))
+
+// The orbit map descends through exactly the relation of lying in
+// the same coset. Connectedness supplies surjectivity.
+pub lemma turnCosets(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r))
+): BiEquiv(Cosets(integerGroup, fst(turnSubgroup(P, s, r))), P(base)) =
+    let R = CosetRel(integerGroup, fst(turnSubgroup(P, s, r))) in
+    quotientByMap[Int, P(base)](
+        R,
+        s,
+        turnOrbit(P, r),
+        λ x => λ y => fst(snd(snd(turnDifference(P, r, x, y)))),
+        λ x => λ y => fst(turnDifference(P, r, x, y)),
+        fst(turnConnected(P, r))(c)
+    )
+
+pub lemma turnCosetsAt(
+    P: Circle_ -> Type,
+    s: IsSet(P(base)),
+    r: P(base),
+    c: BasedConnected(Sigma(t: Circle_, P(t)), (base, r)),
+    z: Int
+): Path(
+    P(base),
+    fst(turnCosets(P, s, r, c))(coset(integerGroup, fst(turnSubgroup(P, s, r)), z)),
+    turnOrbit(P, r, z)
+) =
+    refl

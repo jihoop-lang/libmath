@@ -1,0 +1,74 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { cancelRight }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/fiberpaths.jhl" { fiberPaths }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, isPropProp, isSetProp }
+import "../foundations/surjection.jhl" { FiberOf, Injective, byPairs, fiberProp, injectiveProp }
+import "connected.jhl" { fiberInclusionOnto }
+import "fundamental.jhl" { mapLoop }
+import "loopgroup.jhl" { concatRefl, loopGroup }
+import "monodromy.jhl" { BasedConnected }
+
+// Two loops with equal images give two triangles in one fiber.
+// If this fiber is a set their projections to the domain coincide.
+pub opaque injectiveFromFiber.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, a: X, h: IsSet(FiberOf(X, Y, f, f(a)))): Injective(Path(X, a, a), Path(Y, f(a), f(a)), mapLoop(f, a)) =
+    let L = Path(X, a, a) in
+    let B = Path(Y, f(a), f(a)) in
+    let F = FiberOf(X, Y, f, f(a)) in
+    let k = mapLoop(f, a) in
+    let t = λ r: L => concat(k(r), f(a), refl) in
+    λ r => λ s => λ p => let x: F = (a, k(r)) in
+    let y: F = (a, refl) in
+    let W = FiberOf(L, B, t, k(r)) in
+    let e = fiberPaths.{u, v}[X, Y](f, f(a), x, y) in
+    let g = fst(snd(snd(e))) in
+    let b = snd(snd(snd(e))) in
+    let m: W = (r, concatRefl(k(r))) in
+    let n: W = (s, concat(concatRefl(k(s)), k(r), sym(p))) in
+    let q = concat3(sym(b(m)), fst(e)(g(n)), path i => fst(e)(h(x, y, g(m), g(n), i)), n, b(n)) in
+    path i => fst(q(i))
+
+// On a connected domain every point of the fiber can be represented
+// by a loop at f(a). Compare two such loops by cancelling the common
+// final edge of their triangles.
+pub opaque fiberSetByLoops[X: Type, Y: Type](
+    f: X -> Y,
+    a: X,
+    c: BasedConnected(X, a),
+    s: IsSet(Path(Y, f(a), f(a))),
+    h: Injective(Path(X, a, a), Path(Y, f(a), f(a)), mapLoop(f, a))
+): IsSet(FiberOf(X, Y, f, f(a))) =
+    let F = FiberOf(X, Y, f, f(a)) in
+    let L = Path(X, a, a) in
+    let B = Path(Y, f(a), f(a)) in
+    let G = loopGroup(Y, f(a), s) in
+    let k = mapLoop(f, a) in
+    let l: B -> F = λ p => (a, p) in
+    let onto = fiberInclusionOnto(a, c, λ x => Path(Y, f(x), f(a))) in
+    byPairs[B, F](
+        l,
+        onto,
+        λ x => λ y => IsProp(Path(F, x, y)),
+        λ x => λ y => isPropProp(Path(F, x, y)),
+        λ p => λ q => let t = λ r: L => concat(k(r), f(a), q) in
+        let inj: Injective(L, B, t) = λ r => λ d => λ w => h(r, d, cancelRight(G, q, k(r), k(d), w)) in
+        let e = fiberPaths[X, Y](f, f(a), l(p), l(q)) in
+        let u = fiberProp[L, B](t, s, inj, p) in
+        λ v => λ w => biInjective(fst(e), snd(e), v, w, u(fst(e)(v), fst(e)(w)))
+    )
+
+pub def fiberSetCriterion[X: Type, Y: Type](f: X -> Y, a: X, c: BasedConnected(X, a), s: IsSet(Path(Y, f(a), f(a)))): BiEquiv(
+    Injective(Path(X, a, a), Path(Y, f(a), f(a)), mapLoop(f, a)),
+    IsSet(FiberOf(X, Y, f, f(a)))
+) =
+    let U = Injective(Path(X, a, a), Path(Y, f(a), f(a)), mapLoop(f, a)) in
+    let F = FiberOf(X, Y, f, f(a)) in
+    let k = mapLoop(f, a) in
+    propEquiv[U, IsSet(F)](
+        λ h => injectiveProp(k, injectiveSet(k, s, h), h),
+        isSetProp(F),
+        fiberSetByLoops[X, Y](f, a, c, s),
+        injectiveFromFiber[X, Y](f, a)
+    )

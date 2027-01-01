@@ -1,0 +1,73 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom, RingLaws }
+import "../foundations/cubical.jhl" { concat }
+import "basissheaf.jhl" { BasisRestriction, BasisSheaf }
+import "images.jhl" { zImageExt }
+import "maps.jhl" { zPull }
+import "opens.jhl" { ZOpen }
+import "pullsections.jhl" { SectionPull }
+import "sectionring.jhl" { ZRingMaps, zSectionRing }
+
+// Ring operations on sections are pointwise. It suffices to check each
+// law on D(h(f)), even when there is no single f defining the open.
+pub opaque zPullRingLaws[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: B -> Type,
+    s: BasisRestriction(D, G),
+    S: BasisSheaf(D, G, s),
+    L: Pi(a: A, CommRing(F(a))),
+    R: Pi(b: B, CommRing(G(b))),
+    u: ZRingMaps(C, F, r, L),
+    v: ZRingMaps(D, G, s, R),
+    m: Pi(a: A, F(a) -> G(fst(h)(a))),
+    e: Pi(a: A, RingLaws[F(a), G(fst(h)(a))](L(a), R(fst(h)(a)), m(a))),
+    U: ZOpen(C),
+    k: SectionPull[A, B](C, D, h, F, r, G, s, m, U)
+): RingLaws(
+    zSectionRing(C, F, r, L, u, U),
+    zSectionRing(D, G, s, R, v, zPull[A, B](C, D, h, U)),
+    fst(k)
+) =
+    let X = fst(zSectionRing(C, F, r, L, u, U)) in
+    let Y = fst(zSectionRing(D, G, s, R, v, zPull[A, B](C, D, h, U))) in
+    let d = zImageExt[A, B](C, D, h, G, s, S, U) in
+    let t = fst(k) in
+    let w = snd(k) in
+    (
+        λ x => λ y => d(
+            t(plus(X, x, y)),
+            plus(Y, t(x), t(y)),
+            λ a => λ p => path i => hcomp(
+                G(fst(h)(a)),
+                fst(e(a))(fst(x)(a)(p))(fst(y)(a)(p))(i),
+                rev(i),
+                path j => w(plus(X, x, y), a, p, rev(j)),
+                i,
+                path j => plus(fst(R(fst(h)(a))), w(x, a, p, rev(j)), w(y, a, p, rev(j)))
+            )
+        ),
+        (
+            λ x => λ y => d(
+                t(times(X, x, y)),
+                times(Y, t(x), t(y)),
+                λ a => λ p => path i => hcomp(
+                    G(fst(h)(a)),
+                    fst(snd(e(a)))(fst(x)(a)(p))(fst(y)(a)(p))(i),
+                    rev(i),
+                    path j => w(times(X, x, y), a, p, rev(j)),
+                    i,
+                    path j => times(fst(R(fst(h)(a))), w(x, a, p, rev(j)), w(y, a, p, rev(j)))
+                )
+            ),
+            d(
+                t(ringOne(X)),
+                ringOne(Y),
+                λ a => λ p => concat(w(ringOne(X), a, p), ringOne(fst(R(fst(h)(a)))), snd(snd(e(a))))
+            )
+        )
+    )

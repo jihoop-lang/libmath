@@ -1,0 +1,139 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv, composeEquiv }
+import "../foundations/twoofthree.jhl" { cancelSecond }
+import "category.jhl" { Category, Hom }
+import "fullyfaithful.jhl" { fullyFaithfulIso, mapIso }
+import "functor.jhl" { FullyFaithful, Functor, mapArrow, mapId }
+import "isomorphism.jhl" { Iso, catIsoExt, isoIdentity }
+import "univalent.jhl" {
+    IsUnivalent,
+    categoryUnivalence,
+    idToIso,
+    idToIsoRefl,
+    isoToPath,
+    isoToPathBeta,
+    isoToPathEta
+}
+
+// Transport of the identity commutes with every functor. Shrink the
+// object path to its source to reduce the comparison to preservation of
+// the identity arrow. No univalence is needed for this naturality law.
+pub opaque mapIdToIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A,
+    y: A,
+    p: Path(A, x, y)
+): Path(
+    Iso(D, fst(F)(x), fst(F)(y)),
+    mapIso.{a, u, b, v}[A, B](C, D, F, x, y, idToIso(C, x, y, p)),
+    idToIso(D, fst(F)(x), fst(F)(y), path i => fst(F)(p(i)))
+) =
+    let f = fst(F) in
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F, x) in
+    let unit = catIsoExt(
+            D,
+            f(x),
+            f(x),
+            m(x, isoIdentity(C, x)),
+            isoIdentity(D, f(x)),
+            mapId.{a, u, b, v}[A, B](C, D, F, x)
+        ) in
+    let base = concat(path i => m(x, idToIsoRefl(C, x, i)), isoIdentity(D, f(x)), unit) in
+    transport(
+        path j => Path(
+            Iso(D, f(x), f(p(j))),
+            m(p(j), idToIso(C, x, p(j), path i => p(i & j))),
+            idToIso(D, f(x), f(p(j)), path i => f(p(i & j)))
+        ),
+        concat(base, idToIso(D, f(x), f(x), refl), sym(idToIsoRefl(D, f(x))))
+    )
+
+// In univalent categories the action of a fully faithful functor on
+// paths is itself an equivalence. Its inverse reflects the isomorphism
+// of the target path and then uses univalence in the source.
+pub def fullyFaithfulPaths.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    U: IsUnivalent(C),
+    V: IsUnivalent(D),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    x: A,
+    y: A
+): BiEquiv(Path(A, x, y), Path(B, fst(F)(x), fst(F)(y))) =
+    let f = fst(F) in
+    let P = Path(A, x, y) in
+    let Q = Path(B, f(x), f(y)) in
+    let I_ = Iso(D, f(x), f(y)) in
+    let e = composeEquiv[P, Iso(C, x, y), I_](
+            categoryUnivalence(C, U, x, y),
+            fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y)
+        ) in
+    let action = λ p: P => path i => f(p(i)) in
+    let same_ = path i => λ p: P => mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, y, p, i) in
+    (
+        action,
+        cancelSecond[P, Q, I_](action, idToIso(D, f(x), f(y)), fst(e), same_, V(f(x), f(y)), snd(e))
+    )
+
+// Conversely a fully faithful functor into a univalent category reflects
+// univalence when its object map induces equivalences on paths.
+pub def reflectUnivalence.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    V: IsUnivalent(D),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    lift: Pi(x: A, Pi(y: A, BiInv(Path(A, x, y), Path(B, fst(F)(x), fst(F)(y)), λ p => path i => fst(F)(p(i)))))
+): IsUnivalent(C) =
+    let f = fst(F) in
+    λ x => λ y => let P = Path(A, x, y) in
+    let Q = Path(B, f(x), f(y)) in
+    let I_ = Iso(D, f(x), f(y)) in
+    let action = λ p: P => path i => f(p(i)) in
+    let h = idToIso(D, f(x), f(y)) in
+    let w = composeBiInv[P, Q, I_](action, h, lift(x, y), V(f(x), f(y))) in
+    let e = fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y) in
+    let same_ = path i => λ p: P => mapIdToIso.{a, u, b, v}[A, B](C, D, F, x, y, p, rev(i)) in
+    cancelSecond[P, Iso(C, x, y), I_](idToIso(C, x, y), fst(e), λ p => h(action(p)), same_, snd(e), w)
+
+// Lift univalence along a faithful functor when the object map
+// reflects equality of paths and every isomorphism lifts the
+// corresponding path in the target.
+pub def univalentByLift.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    V: IsUnivalent(D),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    arrows: Pi(x: A, Pi(y: A, Pi(f: Hom(C, x, y), Pi(g: Hom(C, x, y), Path(
+        Hom(D, fst(F)(x), fst(F)(y)),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, g)
+    ) -> Path(Hom(C, x, y), f, g))))),
+    paths: Pi(x: A, Pi(y: A, Pi(p: Path(A, x, y), Pi(q: Path(A, x, y), Path(Path(B, fst(F)(x), fst(F)(y)), path i => fst(F)(p(i)), path i => fst(F)(q(i))) -> Path(Path(A, x, y), p, q))))),
+    lift: Pi(x: A, Pi(y: A, Iso(C, x, y) -> Path(A, x, y))),
+    beta: Pi(x: A, Pi(y: A, Pi(d: Iso(C, x, y), Path(
+        Path(B, fst(F)(x), fst(F)(y)),
+        path i => fst(F)(lift(x, y, d, i)),
+        isoToPath(D, V, fst(F)(x), fst(F)(y), mapIso.{a, u, b, v}[A, B](C, D, F, x, y, d))
+    ))))
+): IsUnivalent(C) =
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F) in
+    let natural = mapIdToIso.{a, u, b, v}[A, B](C, D, F) in
+    λ x => λ y => let X = fst(F)(x) in
+    let Y = fst(F)(y) in
+    let f = idToIso(C, x, y) in
+    let g = lift(x, y) in
+    let left = λ p: Path(A, x, y) => let q = path i => fst(F)(p(i)) in
+        let h = path i => isoToPath(D, V, X, Y, natural(x, y, p, i)) in
+        let r = concat(h, q, isoToPathEta(D, V, X, Y, q)) in
+        paths(x, y, g(f(p)), p, concat(beta(x, y, f(p)), q, r)) in
+    let right = λ d: Iso(C, x, y) => let k = m(x, y, d) in
+        let h = path i => idToIso(D, X, Y, beta(x, y, d, i)) in
+        let r = concat(h, k, isoToPathBeta(D, V, X, Y, k)) in
+        let e = concat(natural(x, y, g(d)), k, r) in
+        catIsoExt(C, x, y, f(g(d)), d, arrows(x, y, fst(f(g(d))), fst(d), path i => fst(e(i)))) in
+    ((g, left), (g, right))

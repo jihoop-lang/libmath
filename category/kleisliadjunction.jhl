@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, idEquiv, sym }
+import "adjunction.jhl" { Adjunction, HomAdjunction }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
+import "fromhom.jhl" { homToAdjunction }
+import "functor.jhl" { Functor }
+import "kleisli.jhl" { bind, bindBind, bindUnit, kleisli, unitBind }
+import "monad.jhl" { Monad, eta, monadObj }
+
+// Pure arrows in the Kleisli category.
+pub def kleisliLift.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, y)): Hom(kleisli(C, M), x, y) =
+    compose(C, x, y, monadObj(C, M, y), f, eta(C, M, y))
+
+pub opaque kleisliPre.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    M: Monad(C),
+    x: O,
+    y: O,
+    z: O,
+    f: Hom(C, x, y),
+    g: Hom(C, y, monadObj(C, M, z))
+): Path(
+    Hom(C, x, monadObj(C, M, z)),
+    compose(kleisli(C, M), x, y, z, kleisliLift(C, M, x, y, f), g),
+    compose(C, x, y, monadObj(C, M, z), f, g)
+) =
+    let t = monadObj(C, M) in
+    let b = bind(C, M, y, z, g) in
+    let h1 = catAssoc(C, x, y, t(y), t(z), f, eta(C, M, y), b) in
+    concat(
+        h1,
+        compose(C, x, y, t(z), f, g),
+        path i => compose(C, x, y, t(z), f, unitBind(C, M, y, z, g, i))
+    )
+
+// Every Kleisli arrow is a pure lift followed by the counit. This
+// is the decomposition used to characterize comparison functors.
+pub lemma kleisliFactor.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, monadObj(C, M, y))): let t = monadObj(C, M, y) in
+Path(
+    Hom(C, x, t),
+    compose(kleisli(C, M), x, t, y, kleisliLift(C, M, x, t, f), catId(C, t)),
+    f
+) =
+    let t = monadObj(C, M, y) in
+    concat(kleisliPre(C, M, x, t, y, f, catId(C, t)), f, thenId(C, x, t, f))
+
+pub def kleisliFree.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Functor.{o, h, o, h}[O, O](C, kleisli(C, M)) =
+    let t = monadObj(C, M) in
+    let lift = kleisliLift(C, M) in
+    let K = kleisli(C, M) in
+    (
+        λ x => x,
+        (
+            lift,
+            (
+                λ x => idThen(C, x, t(x), eta(C, M, x)),
+                λ x => λ y => λ z => λ f => λ g => concat(
+                    catAssoc(C, x, y, z, t(z), f, g, eta(C, M, z)),
+                    compose(K, x, y, z, lift(x, y, f), lift(y, z, g)),
+                    sym(kleisliPre(C, M, x, y, z, f, lift(y, z, g)))
+                )
+            )
+        )
+    )
+
+pub def kleisliForget.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Functor.{o, h, o, h}[O, O](kleisli(C, M), C) =
+    (
+        monadObj(C, M),
+        (
+            bind(C, M),
+            (
+                bindUnit(C, M),
+                λ x => λ y => λ z => λ f => λ g => sym(bindBind(C, M, x, y, z, f, g))
+            )
+        )
+    )
+
+// The hom-sets are definitionally the same. Only naturality in
+// the source needs the unit law for Kleisli extension.
+pub def kleisliHom.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): HomAdjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M)) =
+    (
+        λ x => λ y => idEquiv(Hom(C, x, monadObj(C, M, y))),
+        (kleisliPre(C, M), λ x => λ y => λ z => λ f => λ g => refl)
+    )
+
+pub def kleisliAdjunction.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Adjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M)) =
+    homToAdjunction.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M), kleisliHom(C, M))

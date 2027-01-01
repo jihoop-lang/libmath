@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, pathInd, pathIndBeta, sym }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" { inc0 }
+import "../topology/circle.jhl" { Circle_, base }
+import "../topology/cover.jhl" { coverTotalContr, decodeEncodeAt }
+import "../topology/eight.jhl" { FigureEight, crossing }
+import "../topology/eightcover.jhl" { eightLoopsSet }
+import "../topology/higher.jhl" *
+import "../topology/loopgroup.jhl" { loopGroup }
+import "../topology/pi1.jhl" { loopsSet }
+import "../topology/sphere.jhl" { Sphere, pole, surface }
+import "../topology/torus.jhl" { Torus, origin }
+import "../topology/torusgroup.jhl" { torusLoopsSet }
+
+private lemma large(A: Type(1), a: A, p: DoubleLoop(A, a), q: DoubleLoop(A, a)): Path(DoubleLoop(A, a), concat(p, refl(a), q), concat(q, refl(a), p)) =
+    eckmannHilton.{1}[A, a](p, q)
+
+private lemma largeLoops(A: Type(1), a: A, s: IsSet(Path(A, a, a))): Group(Path(A, a, a)) =
+    loopGroup(A, a, s)
+
+private lemma largeVanish(A: Type(1), a: A, s: IsSet(Path(A, a, a)), n: Nat): IsContr(fst(iteratedLoops(A, a, suc(suc(n))))) =
+    higherLoopsContr(A, a, s, n)
+
+private lemma largeMotive(A: Type, a: A, P: Pi(x: A, Path(A, a, x) -> Type(1)), d: P(a, refl)): Path(P(a, refl), pathInd.{0, 1}(A, a, P, d, a, refl), d) =
+    pathIndBeta.{0, 1}(A, a, P, d)
+
+private lemma smallFiber(
+    X: Type(1),
+    x: X,
+    F: X -> Type,
+    o: F(x),
+    d: Pi(y: X, F(y) -> Path(X, x, y)),
+    h: Path(Path(X, x, x), d(x, o), refl(x)),
+    y: X,
+    p: Path(X, x, y)
+): Path(Path(X, x, y), d(y, transport(path i => F(p(i)), o)), p) =
+    decodeEncodeAt.{1, 0}[X](x, F, o, d, h, y, p)
+
+private lemma largeFiber(
+    X: Type,
+    x: X,
+    F: X -> Type(1),
+    o: F(x),
+    d: Pi(y: X, F(y) -> Path(X, x, y)),
+    h: Pi(y: X, Pi(a: F(y), Path(F(y), transport(path i => F(d(y, a, i)), o), a)))
+): IsContr(Sigma(y: X, F(y))) =
+    coverTotalContr.{0, 1}[X](x, F, o, d, h)
+
+private lemma sameProduct(A: Type, a: A, n: Nat): Path(
+    Group(PiN(A, a, suc(suc(n)))),
+    fst(higherAbelian(A, a, n)),
+    homotopyGroup(A, a, suc(n))
+) =
+    refl
+
+private lemma commute(A: Type, a: A, n: Nat, p: PiN(A, a, suc(suc(n))), q: PiN(A, a, suc(suc(n)))): Path(
+    PiN(A, a, suc(suc(n))),
+    mul(homotopyGroup(A, a, suc(n)), p, q),
+    mul(homotopyGroup(A, a, suc(n)), q, p)
+) =
+    snd(higherAbelian(A, a, n))(p)(q)
+
+private def reflect(x: Sphere): Sphere =
+    match x {
+        pole => pole,
+        surface(i, j) => surface(rev(i), j)
+    }
+
+private lemma reflected(): Path(
+    Pi2(Sphere, pole),
+    pi2Map(reflect, pole, squareClass(Sphere, pole, surface)),
+    squareClass(Sphere, pole, sym(surface))
+) =
+    refl
+
+private lemma twice(x: Pi2(Sphere, pole)): Path(
+    Pi2(Sphere, pole),
+    pi2Map[Sphere, Sphere](λ z => reflect(reflect(z)), pole, x),
+    pi2Map(reflect, pole, pi2Map(reflect, pole, x))
+) =
+    path i => fst(pi2Compose(reflect, reflect, pole, i))(x)
+
+private lemma onComponents[A: Type, B: Type](f: A -> B, a: A, x: A): Path(PiN(B, f(a), zero), piNMap(f, a, zero, inc0(A, x)), inc0(B, f(x))) =
+    refl
+
+private lemma onSquares[A: Type, B: Type](f: A -> B, a: A, x: Pi2(A, a)): Path(Pi2(B, f(a)), piNMap(f, a, suc(suc(zero)), x), pi2Map(f, a, x)) =
+    refl
+
+private lemma preserves[A: Type, B: Type](f: A -> B, a: A, n: Nat, x: PiN(A, a, suc(n)), y: PiN(A, a, suc(n))): Path(
+    PiN(B, f(a), suc(n)),
+    piNMap(f, a, suc(n), mul(homotopyGroup(A, a, n), x, y)),
+    mul(homotopyGroup(B, f(a), n), piNMap(f, a, suc(n), x), piNMap(f, a, suc(n), y))
+) =
+    snd(piNHom(f, a, n))(x)(y)
+
+private lemma composite[A: Type, B: Type, C: Type](f: A -> B, g: B -> C, a: A, n: Nat, x: PiN(A, a, n)): Path(
+    PiN(C, g(f(a)), n),
+    piNMap[A, C](λ z => g(f(z)), a, n, x),
+    piNMap(g, f(a), n, piNMap(f, a, n, x))
+) =
+    path i => piNMapCompose(f, g, a, n, i, x)
+
+private lemma higherCircle(n: Nat): IsContr(PiN(Circle_, base, suc(suc(n)))) =
+    higherContractible(Circle_, base, loopsSet, n)
+
+private lemma higherTorus(n: Nat): IsContr(PiN(Torus, origin, suc(suc(n)))) =
+    higherContractible(Torus, origin, torusLoopsSet, n)
+
+private lemma higherEight(n: Nat): IsContr(PiN(FigureEight, crossing, suc(suc(n)))) =
+    higherContractible(FigureEight, crossing, eightLoopsSet, n)

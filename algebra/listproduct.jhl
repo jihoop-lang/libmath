@@ -1,0 +1,92 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/list.jhl" { List_, cons_, foldRight, insertAll, insertBy, nil_ }
+import "../foundations/cubical.jhl" { concat, sym }
+import "monoid.jhl" { Monoid, identity, identityLeft, product, productAssoc }
+import "operation.jhl" { Commutative }
+
+// The keys live in a small list, while values can be global sections
+// of a sheaf in a higher universe.
+pub def foldProduct.{u = 0}[X: Type, A: Type(u)](M: Monoid(A), v: X -> A, xs: List_(X)): A =
+    foldRight.{u}[X](xs, A, λ x => product(M, v(x)), identity(M))
+
+private opaque exchange.{u = 0}[A: Type(u)](M: Monoid(A), comm: Commutative(A, product(M)), x: A, y: A, z: A): Path(A, product(M, x, product(M, y, z)), product(M, y, product(M, x, z))) =
+    path i => hcomp(
+        A,
+        product(M, comm(x, y, i), z),
+        rev(i),
+        path j => productAssoc(M, x, y, z, j),
+        i,
+        path j => productAssoc(M, y, x, z, j)
+    )
+
+private opaque insertStep.{u = 0}[X: Type, A: Type(u)](
+    M: Monoid(A),
+    comm: Commutative(A, product(M)),
+    v: X -> A,
+    x: X,
+    y: X,
+    ys: List_(X),
+    rest: List_(X),
+    ih: Path(
+        A,
+        foldProduct.{u}[X, A](M, v, rest),
+        product(M, v(x), foldProduct.{u}[X, A](M, v, ys))
+    ),
+    b: Bool
+): Path(
+    A,
+    foldProduct.{u}[X, A](M, v, if b { cons_(X, x, cons_(X, y, ys)) } else { cons_(X, y, rest) }),
+    product(M, v(x), product(M, v(y), foldProduct.{u}[X, A](M, v, ys)))
+) =
+    let z = foldProduct.{u}[X, A](M, v, ys) in
+    if b { refl } else { concat(
+            path i => product(M, v(y), ih(i)),
+            product(M, v(x), product(M, v(y), z)),
+            exchange(M, comm, v(y), v(x), z)
+        ) }
+
+// Evaluation is invariant under insertion for any comparison function.
+// Its choice affects which expressions the checker recognizes.
+pub opaque insertProduct.{u = 0}[X: Type, A: Type(u)](
+    M: Monoid(A),
+    comm: Commutative(A, product(M)),
+    v: X -> A,
+    before: X -> X -> Bool,
+    x: X,
+    xs: List_(X)
+): Path(
+    A,
+    foldProduct.{u}[X, A](M, v, insertBy(before, x, xs)),
+    product(M, v(x), foldProduct.{u}[X, A](M, v, xs))
+) =
+    match xs {
+        nil_ => refl,
+        cons_(y, ys) with (ih) => insertStep.{u}[X, A](M, comm, v, x, y, ys, insertBy(before, x, ys), ih, before(x, y))
+    }
+
+pub opaque insertAllProduct.{u = 0}[X: Type, A: Type(u)](
+    M: Monoid(A),
+    comm: Commutative(A, product(M)),
+    v: X -> A,
+    before: X -> X -> Bool,
+    xs: List_(X),
+    ys: List_(X)
+): Path(
+    A,
+    foldProduct.{u}[X, A](M, v, insertAll(before, xs, ys)),
+    product(M, foldProduct.{u}[X, A](M, v, xs), foldProduct.{u}[X, A](M, v, ys))
+) =
+    let eval = foldProduct.{u}[X, A](M, v) in
+    match xs {
+        nil_ => sym(identityLeft(M, eval(ys))),
+        cons_(x, rest) with (ih) => let target = product(M, product(M, v(x), eval(rest)), eval(ys)) in
+            concat(
+                insertProduct.{u}[X, A](M, comm, v, before, x, insertAll(before, rest, ys)),
+                target,
+                concat(
+                    path i => product(M, v(x), ih(i)),
+                    target,
+                    sym(productAssoc(M, v(x), eval(rest), eval(ys)))
+                )
+            )
+    }

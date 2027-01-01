@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/ring.jhl" { CommRing, plus, ringNeg, ringZero, times }
+import "../algebra/ringhom.jhl" { ringSet }
+import "../cardinal/bernstein.jhl" { ExcludedMiddle }
+import "../cardinal/forced.jhl" {
+    Forced,
+    PrefixWitness,
+    alwaysForced,
+    forcedBinary,
+    forcedMap,
+    forcedMaximal,
+    neverForced
+}
+import "../cardinal/prefix.jhl" { selectByOrder }
+import "../cardinal/wellorder.jhl" { Holds, WellOrder, WellOrdered, decidedYes }
+import "../foundations/decidable.jhl" { verdict, verdictTrue }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/truncation.jhl" { truncIsProp }
+import "prime.jhl" { MaximalPowerFree, PowerFree }
+
+pub def AvoidingExtension[A: Type](C: CommRing(A), P: A -> Type, f: A, Q: A -> Type): Type =
+    Sigma(I_: Ideal(C, Q), Sigma(free: PowerFree(C, Q, f), Pi(x: A, P(x) -> Q(x))))
+
+private def CandidateIdeal[A: Type](C: CommRing(A), P: A -> Type, f: A, t: A -> Bool): Type =
+    AvoidingExtension(C, P, f, λ x => Holds(t(x)))
+
+// Replace a predicate by an equal Boolean membership test. This keeps
+// the entire family of candidates in the universe of the ring.
+private opaque asCandidate[A: Type](
+    C: CommRing(A),
+    em: ExcludedMiddle,
+    P: A -> Type,
+    f: A,
+    Q: A -> Type,
+    u: AvoidingExtension(C, P, f, Q)
+): Sigma(t: A -> Bool, Sigma(v: CandidateIdeal(C, P, f, t), Path(A -> Type, Q, λ x => Holds(t(x))))) =
+    let h = fst(fst(fst(u))) in
+    let d = λ x: A => em(Q(x), h(x)) in
+    let t = λ x: A => verdict(d(x)) in
+    let p = path i => λ x: A => fst(propExt(
+                (Q(x), h(x)),
+                (Holds(t(x)), boolSet(t(x), true)),
+                decidedYes(d(x)),
+                verdictTrue(d(x)),
+                i
+            )) in
+    (t, (transport(path i => AvoidingExtension(C, P, f, p(i)), u), p))
+
+// Every ideal avoiding the powers of f is contained in a maximal
+// such ideal. The input order is only on the ring, not on its ideals.
+pub opaque extendAvoidingPowers[A: Type](
+    C: CommRing(A),
+    em: ExcludedMiddle,
+    w: WellOrder(A),
+    P: A -> Type,
+    f: A,
+    I_: Ideal(C, P),
+    free: PowerFree(C, P, f)
+): Sigma(Q: A -> Type, Sigma(u: AvoidingExtension(C, P, f, Q), MaximalPowerFree(C, Q, f))) =
+    let R = fst(C) in
+    let W: WellOrdered = ((A, ringSet(C)), w) in
+    let K = CandidateIdeal(C, P, f) in
+    let s = selectByOrder(em, W, K) in
+    let J = Forced(W, K, s) in
+    let yes = alwaysForced(W, K, s) in
+    let ext: Pi(x: A, P(x) -> J(x)) = λ x => λ p => yes(x, λ t => λ v => snd(snd(v))(x)(p)) in
+    let zero = yes(ringZero(R), λ t => λ v => fst(snd(fst(fst(v))))) in
+    let add = λ x: A => λ y: A => forcedBinary(
+            em,
+            W,
+            K,
+            s,
+            x,
+            y,
+            plus(R, x, y),
+            λ t => λ v => fst(snd(snd(fst(fst(v)))))(x)(y)
+        ) in
+    let neg = λ x: A => forcedMap(W, K, s, x, ringNeg(R, x), λ t => λ v => snd(snd(snd(fst(fst(v)))))(x)) in
+    let scale = λ x: A => λ y: A => forcedMap(W, K, s, y, times(R, x, y), λ t => λ v => snd(fst(v))(x)(y)) in
+    let ideal: Ideal(C, J) = ((λ a => truncIsProp(PrefixWitness(W, K, s, a)), (zero, (add, neg))), scale) in
+    let b = asCandidate(C, em, P, f, P, (I_, (free, λ a => λ p => p))) in
+    let avoids: PowerFree(C, J, f) = λ n => neverForced(
+            em,
+            W,
+            K,
+            fst(b),
+            fst(snd(b)),
+            s,
+            ringPower(C, f, n),
+            λ t => λ v => fst(snd(v))(n)
+        ) in
+    let m: MaximalPowerFree(C, J, f) = λ Q => λ L => λ h => λ larger => λ a => λ q => let c = asCandidate(C, em, P, f, Q, (L, (h, λ x => λ z => larger(x, ext(x, z))))) in
+        let up = λ x: A => λ z: Q(x) => transport(path i => snd(snd(c))(i)(x), z) in
+        forcedMaximal(W, K, s, fst(c), fst(snd(c)), λ x => λ y => up(x, larger(x, y)), a, up(a, q)) in
+    (J, ((ideal, (avoids, ext)), m))

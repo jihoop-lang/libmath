@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom, sumHom }
+import "../algebra/group.jhl" { AbelianGroup, cancelLeft, groupSet, invMul, inverse, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../algebra/product.jhl" { firstHom, prodGroup, secondHom }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+
+// Sections on the two opens and on their intersection can live in
+// different universes. Matching only needs the two restriction functions.
+pub def MatchingPair.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](f: A -> W, g: B -> W): Type(max(max(u, v), w)) =
+    Sigma(x: Prod(A, B), Path(W, f(fst(x)), g(snd(x))))
+
+pub opaque matchingPairExt.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    f: A -> W,
+    g: B -> W,
+    s: IsSet(W),
+    x: MatchingPair[A, B, W](f, g),
+    y: MatchingPair[A, B, W](f, g),
+    p: Path(Prod(A, B), fst(x), fst(y))
+): Path(MatchingPair[A, B, W](f, g), x, y) =
+    subtypePath.{max(u, v), w}[Prod(A, B)](λ z => Path(W, f(fst(z)), g(snd(z))), λ z => s(f(fst(z)), g(snd(z))), x, y, p)
+
+// Ordered cover (U,V). The differential on a pair (a,b) is
+// b|_{U∩V} − a|_{U∩V}. The sum is written in the order −f(a) + g(b).
+pub def cechDifference.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    G: AbelianGroup(A),
+    H: AbelianGroup(B),
+    L: AbelianGroup(W),
+    f: GroupHom(A, W, fst(G), fst(L)),
+    g: GroupHom(B, W, fst(H), fst(L))
+): GroupHom(Prod(A, B), W, prodGroup[A, B](fst(G), fst(H)), fst(L)) =
+    let P = Prod(A, B) in
+    let K = prodGroup[A, B](fst(G), fst(H)) in
+    let left = composeHom[P, A, W](K, fst(G), fst(L), firstHom[A, B](fst(G), fst(H)), f) in
+    let right = composeHom[P, B, W](K, fst(H), fst(L), secondHom[A, B](fst(G), fst(H)), g) in
+    sumHom[P, W](K, L, negateHom[P, W](K, L, left), right)
+
+pub opaque cechMatches.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    G: AbelianGroup(A),
+    H: AbelianGroup(B),
+    L: AbelianGroup(W),
+    f: GroupHom(A, W, fst(G), fst(L)),
+    g: GroupHom(B, W, fst(H), fst(L)),
+    x: Prod(A, B)
+): BiEquiv(
+    Path(W, fst(cechDifference[A, B, W](G, H, L, f, g))(x), unit(fst(L))),
+    Path(W, fst(f)(fst(x)), fst(g)(snd(x)))
+) =
+    let K = fst(L) in
+    let a = fst(f)(fst(x)) in
+    let b = fst(g)(snd(x)) in
+    let n = inverse(K, a) in
+    let d = mul(K, n, b) in
+    let z = unit(K) in
+    let get = λ p: Path(W, d, z) => cancelLeft(K, n, a, b, concat(invMul(K, a), d, sym(p))) in
+    let put = λ q: Path(W, a, b) => concat(path i => mul(K, n, q(rev(i))), z, invMul(K, a)) in
+    equiv_[Path(W, d, z), Path(W, a, b)](
+        get,
+        put,
+        λ p => groupSet(K, d, z, put(get(p)), p),
+        λ q => groupSet(K, a, b, get(put(q)), q)
+    )

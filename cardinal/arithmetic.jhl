@@ -1,0 +1,84 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/sets.jhl" { IsSet, arrowSet, boolSet, injectiveSet, propSet, sigmaSet }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "basic.jhl" { Cardinal, cardPath, cardinality, combineCards }
+
+pub def emptyObject(): SetObject = (Empty, propSet[Empty](emptyProp))
+
+pub def oneObject(): SetObject = (One, propSet[One](contrProp[One](oneContr)))
+
+pub def twoObject(): SetObject = (Bool, boolSet)
+
+pub def cardZero(): Cardinal = cardinality(emptyObject)
+
+pub def cardOne(): Cardinal = cardinality(oneObject)
+
+pub def cardTwo(): Cardinal = cardinality(twoObject)
+
+// The coproduct embeds in a family over Bool. Its tag is retained even
+// when the two summands have the same type.
+pub opaque alternativeSet[A: Type, B: Type](s: IsSet(A), t: IsSet(B)): IsSet(Alternative(A, B)) =
+    let F = λ b: Bool => if b { B } else { A } in
+    let S = Sigma(b: Bool, F(b)) in
+    let put: Alternative(A, B) -> S = λ x => match x {
+            onLeft(a) => (false, a),
+            onRight(b) => (true, b)
+        } in
+    let get: Pi(b: Bool, F(b) -> Alternative(A, B)) = λ b => if b { onRight(A, B) } else { onLeft(A, B) } in
+    let back: Pi(x: Alternative(A, B), Path(Alternative(A, B), get(fst(put(x)), snd(put(x))), x)) = λ x => match x {
+            onLeft(_) => refl,
+            onRight(_) => refl
+        } in
+    injectiveSet[Alternative(A, B), S](
+        put,
+        sigmaSet[Bool](F, boolSet, λ b => if b { t } else { s }),
+        λ x => λ y => λ p => path i => hcomp(
+            Alternative(A, B),
+            get(fst(p(i)), snd(p(i))),
+            rev(i),
+            path j => back(x, j),
+            i,
+            path j => back(y, j)
+        )
+    )
+
+pub def sumObject(X: SetObject, Y: SetObject): SetObject =
+    (Alternative(fst(X), fst(Y)), alternativeSet[fst(X), fst(Y)](snd(X), snd(Y)))
+
+pub def prodObject(X: SetObject, Y: SetObject): SetObject =
+    (Prod(fst(X), fst(Y)), prodSet[fst(X), fst(Y)](snd(X), snd(Y)))
+
+// The base comes first. A point of X^Y is a function from Y to X.
+pub def expObject(X: SetObject, Y: SetObject): SetObject =
+    (fst(Y) -> fst(X), arrowSet[fst(Y), fst(X)](snd(X)))
+
+pub def cardAdd(): Cardinal -> Cardinal -> Cardinal = combineCards(sumObject)
+
+pub def cardMul(): Cardinal -> Cardinal -> Cardinal = combineCards(prodObject)
+
+pub def cardPow(): Cardinal -> Cardinal -> Cardinal = combineCards(expObject)
+
+pub def twoSingles(): BiEquiv(Alternative(One, One), Bool) =
+    let f = λ z: Alternative(One, One) => match z {
+            onLeft(_) => false,
+            onRight(_) => true
+        } in
+    let g = λ b: Bool => if b { onRight(One, One, star) } else { onLeft(One, One, star) } in
+    equiv_(
+        f,
+        g,
+        λ z => match z {
+            onLeft(x) => path i => onLeft(One, One, onePath(x, i)),
+            onRight(x) => path i => onRight(One, One, onePath(x, i))
+        },
+        λ b => if b { refl } else { refl }
+    )
+
+pub lemma cardOnePlusOne(): Path(Cardinal, cardAdd(cardOne, cardOne), cardTwo) =
+    cardPath(sumObject(oneObject, oneObject), twoObject, twoSingles)

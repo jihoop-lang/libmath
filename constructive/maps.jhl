@@ -1,0 +1,234 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom, mapMul, mapOne }
+import "../foundations/cubical.jhl" { concat }
+import "basis.jhl" {
+    zBasic,
+    zBasicLeast,
+    zFamily,
+    zFamilyLeast,
+    zGenerator,
+    zIntoJoin,
+    zJoin,
+    zJoinLeast,
+    zMember,
+    zTop
+}
+import "frame.jhl" { zColon, zMultiple, zSquare }
+import "opens.jhl" { BelowOpen, ZOpen, zExt, zIdeal, zMeet }
+pub import "basicimage.jhl" { zBasicImage, zContract }
+
+pub def zPull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), U: ZOpen(C)): ZOpen(D) =
+    zFamily(D, Sigma(x: A, fst(U)(x)), λ w => fst(h)(fst(w)))
+
+pub def zPullIn[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    U: ZOpen(C),
+    x: A,
+    u: fst(U)(x)
+): fst(zPull[A, B](C, D, h, U))(fst(h)(x)) =
+    zMember(D, Sigma(a: A, fst(U)(a)), λ w => fst(h)(fst(w)), (x, u))
+
+pub opaque zPullLeast[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    U: ZOpen(C),
+    V: ZOpen(D),
+    e: BelowOpen(C, U, zContract[A, B](C, D, h, V))
+): BelowOpen(D, zPull[A, B](C, D, h, U), V) =
+    zFamilyLeast(D, Sigma(a: A, fst(U)(a)), λ w => fst(h)(fst(w)), V, λ w => e(fst(w), snd(w)))
+
+pub opaque zPullBasic[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: A): Path(ZOpen(D), zPull[A, B](C, D, h, zBasic(C, a)), zBasic(D, fst(h)(a))) =
+    let b = fst(h)(a) in
+    let V = zBasic(D, b) in
+    let U = zBasic(C, a) in
+    let W = zPull[A, B](C, D, h, U) in
+    zExt(
+        D,
+        W,
+        V,
+        zPullLeast[A, B](
+            C,
+            D,
+            h,
+            U,
+            V,
+            zBasicLeast(C, a, zContract[A, B](C, D, h, V), zGenerator(D, b))
+        ),
+        zBasicLeast(D, b, W, zPullIn[A, B](C, D, h, U, a, zGenerator(C, a)))
+    )
+
+pub opaque zPullTop[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): Path(ZOpen(D), zPull[A, B](C, D, h, zTop(C)), zTop(D)) =
+    concat(
+        zPullBasic[A, B](C, D, h, ringOne(fst(C))),
+        zTop(D),
+        path i => zBasic(D, mapOne[A, B](C, D, h, i))
+    )
+
+pub opaque zPullJoin[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), J: Type, F: J -> ZOpen(C)): Path(
+    ZOpen(D),
+    zPull[A, B](C, D, h, zJoin(C, J, F)),
+    zJoin(D, J, λ j => zPull[A, B](C, D, h, F(j)))
+) =
+    let P = zPull[A, B](C, D, h) in
+    let G = λ j: J => P(F(j)) in
+    let U = zJoin(C, J, F) in
+    let V = zJoin(D, J, G) in
+    zExt(
+        D,
+        P(U),
+        V,
+        zPullLeast[A, B](
+            C,
+            D,
+            h,
+            U,
+            V,
+            zJoinLeast(
+                C,
+                J,
+                F,
+                zContract[A, B](C, D, h, V),
+                λ j => λ x => λ u => zIntoJoin(D, J, G, j, fst(h)(x), zPullIn[A, B](C, D, h, F(j), x, u))
+            )
+        ),
+        zJoinLeast(
+            D,
+            J,
+            G,
+            P(U),
+            λ j => zPullLeast[A, B](
+                C,
+                D,
+                h,
+                F(j),
+                P(U),
+                λ x => λ u => zPullIn[A, B](C, D, h, U, x, zIntoJoin(C, J, F, j, x, u))
+            )
+        )
+    )
+
+pub opaque zPullMeet[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), U: ZOpen(C), V: ZOpen(C)): Path(
+    ZOpen(D),
+    zPull[A, B](C, D, h, zMeet(C, U, V)),
+    zMeet(D, zPull[A, B](C, D, h, U), zPull[A, B](C, D, h, V))
+) =
+    let P = zPull[A, B](C, D, h) in
+    let f = fst(h) in
+    let K = zMeet(C, U, V) in
+    let W = P(K) in
+    let T = zMeet(D, P(U), P(V)) in
+    let step = λ y: A => λ v: fst(V)(y) => zPullLeast[A, B](
+            C,
+            D,
+            h,
+            U,
+            zColon(D, W, f(y)),
+            λ x => λ u => transport(
+                path i => fst(W)(mapMul[A, B](C, D, h, x, y, i)),
+                zPullIn[A, B](
+                    C,
+                    D,
+                    h,
+                    K,
+                    times(fst(C), x, y),
+                    (zMultiple(C, U, x, y, u), snd(zIdeal(C, V))(x)(y)(v))
+                )
+            )
+        ) in
+    zExt(
+        D,
+        W,
+        T,
+        zPullLeast[A, B](
+            C,
+            D,
+            h,
+            K,
+            T,
+            λ x => λ w => (zPullIn[A, B](C, D, h, U, x, fst(w)), zPullIn[A, B](C, D, h, V, x, snd(w)))
+        ),
+        λ b => λ w => zSquare(
+            D,
+            W,
+            b,
+            zPullLeast[A, B](
+                C,
+                D,
+                h,
+                V,
+                zColon(D, W, b),
+                λ y => λ v => transport(path i => fst(W)(snd(D)(b)(f(y))(i)), step(y, v, b, fst(w))),
+                b,
+                snd(w)
+            )
+        )
+    )
+
+pub opaque zPullId[A: Type](C: CommRing(A), U: ZOpen(C)): Path(ZOpen(C), zPull[A, A](C, C, idRingHom(C), U), U) =
+    let k = idRingHom(C) in
+    zExt(
+        C,
+        zPull[A, A](C, C, k, U),
+        U,
+        zPullLeast[A, A](C, C, k, U, U, λ x => λ u => u),
+        zPullIn[A, A](C, C, k, U)
+    )
+
+pub opaque zPullCompose[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    R: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, R),
+    U: ZOpen(C)
+): Path(
+    ZOpen(R),
+    zPull[B, E](D, R, k, zPull[A, B](C, D, h, U)),
+    zPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), U)
+) =
+    let l = composeRingHom[A, B, E](C, D, R, h, k) in
+    let V = zPull[A, B](C, D, h, U) in
+    let W = zPull[B, E](D, R, k, V) in
+    let T = zPull[A, E](C, R, l, U) in
+    zExt(
+        R,
+        W,
+        T,
+        zPullLeast[B, E](
+            D,
+            R,
+            k,
+            V,
+            T,
+            zPullLeast[A, B](C, D, h, U, zContract[B, E](D, R, k, T), zPullIn[A, E](C, R, l, U))
+        ),
+        zPullLeast[A, E](
+            C,
+            R,
+            l,
+            U,
+            W,
+            λ x => λ u => zPullIn[B, E](D, R, k, V, fst(h)(x), zPullIn[A, B](C, D, h, U, x, u))
+        )
+    )
+
+pub opaque zPullMono[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    i: BelowOpen(C, U, V)
+): BelowOpen(D, zPull[A, B](C, D, h, U), zPull[A, B](C, D, h, V)) =
+    zPullLeast[A, B](
+        C,
+        D,
+        h,
+        U,
+        zPull[A, B](C, D, h, V),
+        λ x => λ p => zPullIn[A, B](C, D, h, V, x, i(x, p))
+    )

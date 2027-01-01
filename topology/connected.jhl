@@ -1,0 +1,106 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/effective.jhl" { setTruncPath }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { propSet }
+import "../foundations/settrunc.jhl" { SetTrunc, inc0, setTruncProp, truncIsSet }
+import "../foundations/surjection.jhl" { Surjective }
+import "../foundations/totalspace.jhl" { projectionPaths }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncMap, truncMap2, truncRec }
+import "circle.jhl" { Circle_, base, circleInd_, loop }
+import "eight.jhl" { FigureEight, crossing, eightProp }
+import "monodromy.jhl" { BasedConnected }
+import "presentation.jhl" { GroupComplex, complexConnected, groupPoint }
+import "sphere.jhl" { Sphere, pole, sphereSetInd }
+import "torus.jhl" { Torus, joinSplit, joinTorus, origin, splitTorus }
+
+// A component contraction and mere paths from a chosen point give
+// each other. Neither direction extracts representatives from Trunc.
+pub opaque pathsFromComponents[X: Type](a: X, c: IsContr(SetTrunc(X))): BasedConnected(X, a) =
+    λ x => fst(setTruncPath(X, a, x))(contrProp[SetTrunc(X)](c, inc0(X, a), inc0(X, x)))
+
+pub opaque componentsFromPaths[X: Type](a: X, c: BasedConnected(X, a)): IsContr(SetTrunc(X)) =
+    let b = inc0(X, a) in
+    let P = λ x: SetTrunc(X) => Path(SetTrunc(X), b, x) in
+    (
+        b,
+        setTruncProp[X](P, truncIsSet(X, b), λ x => fst(fst(snd(setTruncPath(X, a, x))))(c(x)))
+    )
+
+pub opaque circleConnected(): BasedConnected(Circle_, base) =
+    let P = λ x: Circle_ => Trunc(Path(Circle_, base, x)) in
+    let b = inc(Path(Circle_, base, base), refl) in
+    circleInd_(P, b, propLine(path i => P(loop(i)), b, b, truncIsProp(Path(Circle_, base, base))))
+
+pub opaque eightConnected(): BasedConnected(FigureEight, crossing) =
+    eightProp(
+        λ x => Trunc(Path(FigureEight, crossing, x)),
+        λ x => truncIsProp(Path(FigureEight, crossing, x)),
+        inc(Path(FigureEight, crossing, crossing), refl)
+    )
+
+pub opaque spherePathConnected(): BasedConnected(Sphere, pole) =
+    sphereSetInd(
+        λ x => Trunc(Path(Sphere, pole, x)),
+        λ x => propSet[Trunc(Path(Sphere, pole, x))](truncIsProp(Path(Sphere, pole, x))),
+        inc(Path(Sphere, pole, pole), refl)
+    )
+
+pub opaque complexPathConnected[A: Type](G: Group(A)): BasedConnected(GroupComplex(A, G), groupPoint(A, G)) =
+    pathsFromComponents(groupPoint(A, G), complexConnected(G))
+
+pub opaque productConnected[X: Type, Y: Type](a: X, b: Y, c: BasedConnected(X, a), d: BasedConnected(Y, b)): BasedConnected(Sigma(x: X, Y), (a, b)) =
+    λ z => let P = Path(Sigma(x: X, Y), (a, b), z) in
+    truncMap2[Path(X, a, fst(z)), Path(Y, b, snd(z)), P](λ p => λ q => path i => (p(i), q(i)), c(fst(z)), d(snd(z)))
+
+pub opaque torusConnected(): BasedConnected(Torus, origin) =
+    let c = productConnected(base, base, circleConnected, circleConnected) in
+    λ t => let P = Path(Torus, origin, t) in
+    let Q = Path(Sigma(x: Circle_, Circle_), (base, base), splitTorus(t)) in
+    truncMap[Q, P](λ p => concat(path i => joinTorus(p(i)), t, joinSplit(t)), c(splitTorus(t)))
+
+// To prove a proposition it suffices to use a witness transported
+// from any point of a connected type. No path is returned.
+pub opaque byConnected.{u = 0, v = 0}[X: Type, Q: Type(v)](
+    a: X,
+    c: BasedConnected(X, a),
+    P: X -> Type(u),
+    b: X,
+    t: P(b),
+    h: IsProp(Q),
+    k: P(a) -> Q
+): Q =
+    truncRec.{v}[Path(X, a, b), Q](λ p => k(transport(path i => P(p(rev(i))), t)), h, c(b))
+
+// Over a connected base every component of the total space meets
+// the reference fiber. No set hypothesis is needed for this step.
+pub opaque fiberInclusionOnto[X: Type](a: X, c: BasedConnected(X, a), P: X -> Type): Surjective(P(a), Sigma(x: X, P(x)), λ y => (a, y)) =
+    let B = Sigma(x: X, P(x)) in
+    λ t => truncMap[Path(X, a, fst(t)), Sigma(y: P(a), Path(B, (a, y), t))](fst(snd(snd(projectionPaths.{0, 0}[X](P, a, t)))), c(fst(t)))
+
+// A component of the total space suffices for mere inhabitation
+// of the reference fiber. Avoid choosing a point of that component.
+pub opaque fiberFromComponent[X: Type](a: X, c: BasedConnected(X, a), P: X -> Type, z: SetTrunc(Sigma(x: X, P(x)))): Trunc(P(a)) =
+    let T = Sigma(x: X, P(x)) in
+    setTruncProp[T](
+        λ y => Trunc(P(a)),
+        λ y => truncIsProp(P(a)),
+        λ t => truncMap[Path(X, a, fst(t)), P(a)](λ p => transport(path i => P(p(rev(i))), snd(t)), c(fst(t))),
+        z
+    )
+
+// A proposition proved at one point of a connected type holds at
+// any other point, independently of all choices of paths.
+pub opaque connectedPropAt.{u = 0}[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    P: X -> Type(u),
+    h: Pi(x: X, IsProp(P(x))),
+    b: X,
+    t: P(b),
+    x: X
+): P(x) =
+    let d = byConnected.{u, u}[X, P(a)](a, c, P, b, t, h(a), λ z => z) in
+    truncRec.{u}[Path(X, a, x), P(x)](λ p => transport(path i => P(p(i)), d), h(x), c(x))

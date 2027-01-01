@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "component.jhl" { Component, Mere, mereProp, mereSmall, merely }
+import "cubical.jhl" { equiv_, idEquiv, pathToEquiv, sym, ua_ }
+import "proposition.jhl" { IsProp }
+import "sets.jhl" { IsSet, isSetProp, subtypePath, subtypePathEquiv }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+
+// The component of a small type has a presentation in Type1. The
+// witness uses the small type of equivalences and admits elimination
+// into propositions at arbitrary levels.
+pub def TypeComponent(A: Type): Type(1) = Sigma(B: Type, Trunc(BiEquiv(B, A)))
+
+pub def typeBase(A: Type): TypeComponent(A) = (A, inc(BiEquiv(A, A), idEquiv(A)))
+
+pub def typeComponentPaths(A: Type, B: TypeComponent(A), C: TypeComponent(A)): BiEquiv(Path(TypeComponent(A), B, C), Path(Type, fst(B), fst(C))) =
+    subtypePathEquiv.{1, 0}[Type](λ X => Trunc(BiEquiv(X, A)), λ X => truncIsProp(BiEquiv(X, A)), B, C)
+
+pub opaque typeComponentInd.{u = 0}(
+    A: Type,
+    P: TypeComponent(A) -> Type(u),
+    h: Pi(X: TypeComponent(A), IsProp(P(X))),
+    d: P(typeBase(A)),
+    X: TypeComponent(A)
+): P(X) =
+    let e = typeComponentPaths(A, X, typeBase(A)) in
+    truncRec.{u}[BiEquiv(fst(X), A), P(X)](λ f => transport(path i => P(fst(snd(snd(e)))(ua_(f))(rev(i))), d), h(X), snd(X))
+
+pub def typeComponentSet(A: Type, s: IsSet(A), X: TypeComponent(A)): IsSet(fst(X)) =
+    typeComponentInd(A, λ B => IsSet(fst(B)), λ B => isSetProp(fst(B)), s, X)
+
+pub def smallTypeComponent(A: Type): BiEquiv(TypeComponent(A), Component.{1}[Type](A)) =
+    let U = TypeComponent(A) in
+    let V = Component.{1}[Type](A) in
+    let P = λ X: Type => Trunc(BiEquiv(X, A)) in
+    let Q = λ X: Type => Mere(Path(Type, A, X)) in
+    let f: U -> V = λ X => (
+            fst(X),
+            truncRec.{2}[BiEquiv(fst(X), A), Q(fst(X))](
+                λ e => merely[Path(Type, A, fst(X))](sym(ua_(e))),
+                mereProp(Path(Type, A, fst(X))),
+                snd(X)
+            )
+        ) in
+    let g: V -> U = λ X => (
+            fst(X),
+            mereSmall[Path(Type, A, fst(X)), P(fst(X))](
+                snd(X),
+                truncIsProp(BiEquiv(fst(X), A)),
+                λ p => inc(BiEquiv(fst(X), A), pathToEquiv(sym(p)))
+            )
+        ) in
+    equiv_[U, V](
+        f,
+        g,
+        λ X => subtypePath.{1, 0}[Type](P, λ B => truncIsProp(BiEquiv(B, A)), g(f(X)), X, refl),
+        λ X => subtypePath.{1, 2}[Type](Q, λ B => mereProp(Path(Type, A, B)), f(g(X)), X, refl)
+    )

@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { Away, awayHom, awayRing, awayUnit }
+import "../algebra/awayfraction.jhl" { PowerEqual, awayPowerEqual }
+import "../algebra/localring.jhl" { IsUnit }
+import "../algebra/nilquotient.jhl" { residueNilpotent }
+import "../algebra/powers.jhl" { ringPower }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom, residueKernel }
+import "../algebra/radical.jhl" { Nilpotent, radicalIncludes, radicalProp, radicalWitness }
+import "../algebra/reducedring.jhl" { noNilpotentUnit }
+import "../algebra/ring.jhl" { CommRing, ringOne, ringZero, timesOne, timesZero }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, mapOne, mapZero, ringSet }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/truncation.jhl" { truncRec }
+import "opens.jhl" { ZOpen, zIdeal, zProp }
+
+pub opaque zAwayTrivial[A: Type](
+    C: CommRing(A),
+    x: A,
+    e: Path(Away(C, x), ringOne(fst(awayRing(C, x))), ringZero(fst(awayRing(C, x))))
+): Nilpotent(C, x) =
+    let R = fst(C) in
+    let D = awayRing(C, x) in
+    let h = awayHom(C, x) in
+    let z = ringZero(R) in
+    let o = ringOne(R) in
+    let p = path i => hcomp(
+            Away(C, x),
+            e(i),
+            rev(i),
+            path j => mapOne(C, D, h, rev(j)),
+            i,
+            path j => mapZero(C, D, h, rev(j))
+        ) in
+    truncRec[PowerEqual(C, x, o, z), Nilpotent(C, x)](
+        λ w => let b = ringPower(C, x, fst(w)) in
+        radicalWitness(
+            C,
+            λ y => Path(A, y, z),
+            x,
+            fst(w),
+            path i => hcomp(
+                A,
+                snd(w)(i),
+                rev(i),
+                path j => timesOne(R, b, j),
+                i,
+                path j => timesZero(R, b, j)
+            )
+        ),
+        radicalProp(C, λ y => Path(A, y, z), x),
+        awayPowerEqual(C, x, o, z, p)
+    )
+
+// Testing against all small rings avoids any separation hypothesis.
+// In a test ring x is invertible and every element of U vanishes.
+pub def ZTest[A: Type](C: CommRing(A), U: ZOpen(C), x: A): Type(1) =
+    Pi(B: Type, Pi(D: CommRing(B), Pi(h: RingHom(A, B, C, D), IsUnit(D, fst(h)(x)) -> (Pi(a: A, fst(U)(a) -> Path(B, fst(h)(a), ringZero(fst(D))))) -> Path(B, ringOne(fst(D)), ringZero(fst(D))))))
+
+pub opaque zTestProp[A: Type](C: CommRing(A), U: ZOpen(C), x: A): Pi(p: ZTest(C, U, x), Pi(q: ZTest(C, U, x), Path(ZTest(C, U, x), p, q))) =
+    λ p => λ q => path i => λ B => λ D => λ h => λ u => λ k => ringSet(D, ringOne(fst(D)), ringZero(fst(D)), p(B, D, h, u, k), q(B, D, h, u, k), i)
+
+pub opaque zDetect[A: Type](C: CommRing(A), U: ZOpen(C), x: A, p: ZTest(C, U, x)): fst(U)(x) =
+    let I_ = zIdeal(C, U) in
+    let B = QuotRing(C, fst(U)) in
+    let D = quotientRing(C, fst(U), I_) in
+    let r = residueHom(C, fst(U), I_) in
+    let y = fst(r)(x) in
+    let E = Away(D, y) in
+    let K = awayRing(D, y) in
+    let k = awayHom(D, y) in
+    let h = composeRingHom[A, B, E](C, D, K, r, k) in
+    let q = p(
+            E,
+            K,
+            h,
+            awayUnit(D, y),
+            λ a => λ t => concat(
+                path i => fst(k)(fst(fst(snd(residueKernel(C, fst(U), I_, a))))(t)(i)),
+                ringZero(fst(K)),
+                mapZero(D, K, k)
+            )
+        ) in
+    snd(snd(U))(x)(fst(fst(snd(residueNilpotent(C, fst(U), I_, x))))(zAwayTrivial(D, y, q)))
+
+pub def zTesting[A: Type](C: CommRing(A), U: ZOpen(C), x: A): BiEquiv(fst(U)(x), ZTest(C, U, x)) =
+    let a: fst(U)(x) -> ZTest(C, U, x) = λ p => λ B => λ D => λ h => λ u => λ k => noNilpotentUnit(
+            D,
+            fst(h)(x),
+            u,
+            radicalIncludes(D, λ y => Path(B, y, ringZero(fst(D))), fst(h)(x), k(x, p))
+        ) in
+    let b = zDetect(C, U, x) in
+    equiv_.{0, 1}[fst(U)(x), ZTest(C, U, x)](a, b, λ p => zProp(C, U, x, b(a(p)), p), λ q => zTestProp(C, U, x, a(b(q)), q))

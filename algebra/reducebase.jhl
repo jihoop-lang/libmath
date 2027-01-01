@@ -1,0 +1,113 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { Surjective, bySurjection }
+import "group.jhl" { groupSet, unit }
+import "groupkernel.jhl" { Kernel }
+import "ideal.jhl" { Ideal }
+import "idealproduct.jhl" { IdealTimesModule, idealTimesLeast, idealTimesSubmodule, inIdealTimes }
+import "module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "quotmodule.jhl" {
+    QuotModule,
+    liftModuleQuotient,
+    moduleClass,
+    moduleClassKernel,
+    moduleClassOnto,
+    moduleQuotient
+}
+import "quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "residueaction.jhl" { AnnihilatedBy, residueActsZero, residueLinearMap, residueModule }
+import "ring.jhl" { CommRing }
+import "submodule.jhl" { kernelSubmodule }
+
+// M/IM is formed with the effective additive quotient.
+pub def Reduction[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): Type =
+    QuotModule[A, M](C, V, IdealTimesModule[A, M](C, V, P))
+
+pub def reduceClass[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): M -> Reduction[A, M](C, V, P) =
+    moduleClass[A, M](C, V, IdealTimesModule[A, M](C, V, P))
+
+pub lemma reductionOnto[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): Surjective(M, Reduction[A, M](C, V, P), reduceClass[A, M](C, V, P)) =
+    moduleClassOnto[A, M](C, V, IdealTimesModule[A, M](C, V, P))
+
+pub opaque reductionKernel[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type, x: M): BiEquiv(
+    Path(
+        Reduction[A, M](C, V, P),
+        reduceClass[A, M](C, V, P, x),
+        reduceClass[A, M](C, V, P, unit(fst(fst(V))))
+    ),
+    IdealTimesModule[A, M](C, V, P, x)
+) =
+    moduleClassKernel[A, M](C, V, IdealTimesModule[A, M](C, V, P), idealTimesSubmodule[A, M](C, V, P), x)
+
+private def quotientOverBase[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): Module(A, Reduction[A, M](C, V, P), C) =
+    moduleQuotient[A, M](C, V, IdealTimesModule[A, M](C, V, P), idealTimesSubmodule[A, M](C, V, P))
+
+private opaque reductionKilled[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type): AnnihilatedBy[A, Reduction[A, M](C, V, P)](C, quotientOverBase[A, M](C, V, P), P) =
+    let Q = Reduction[A, M](C, V, P) in
+    let W = quotientOverBase[A, M](C, V, P) in
+    let H = fst(fst(W)) in
+    let s = scalar[A, Q](C, W) in
+    λ a => λ u => bySurjection(
+        reduceClass[A, M](C, V, P),
+        reductionOnto[A, M](C, V, P),
+        λ y => Path(Q, s(a, y), unit(H)),
+        λ y => groupSet(H, s(a, y), unit(H)),
+        λ x => fst(snd(snd(reductionKernel[A, M](C, V, P, scalar[A, M](C, V, a, x)))))(inIdealTimes[A, M](C, V, P, a, u, x))
+    )
+
+pub def reductionModule[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type, I_: Ideal(C, P)): Module(QuotRing(C, P), Reduction[A, M](C, V, P), quotientRing(C, P, I_)) =
+    residueModule[A, Reduction[A, M](C, V, P)](C, quotientOverBase[A, M](C, V, P), P, I_, reductionKilled[A, M](C, V, P))
+
+// Any A-linear map into an A/I-module kills the whole submodule IM.
+pub opaque killsIdealTimes[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), N, quotientRing(C, P, I_)),
+    f: LinearMap[A, M, N](
+        C,
+        V,
+        restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    ),
+    x: M
+): IdealTimesModule[A, M](C, V, P, x) -> Path(N, fst(fst(f))(x), unit(fst(fst(W)))) =
+    let U = restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W) in
+    let K = Kernel[M, N](fst(fst(V)), fst(fst(W)), fst(f)) in
+    idealTimesLeast[A, M](
+        C,
+        V,
+        P,
+        K,
+        kernelSubmodule[A, M, N](C, V, U, f),
+        λ a => λ u => λ y => concat(
+            snd(f)(a)(y),
+            unit(fst(fst(W))),
+            residueActsZero[A, N](C, P, I_, W, a, u, fst(fst(f))(y))
+        ),
+        x
+    )
+
+pub def reductionLift[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), N, quotientRing(C, P, I_)),
+    f: LinearMap[A, M, N](
+        C,
+        V,
+        restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+): LinearMap[QuotRing(C, P), Reduction[A, M](C, V, P), N](quotientRing(C, P, I_), reductionModule[A, M](C, V, P, I_), W) =
+    let T = restrictScalars[A, QuotRing(C, P), N](C, quotientRing(C, P, I_), residueHom(C, P, I_), W) in
+    let l = liftModuleQuotient[A, M, N](
+            C,
+            V,
+            IdealTimesModule[A, M](C, V, P),
+            idealTimesSubmodule[A, M](C, V, P),
+            T,
+            f,
+            killsIdealTimes[A, M, N](C, V, P, I_, W, f)
+        ) in
+    residueLinearMap[A, Reduction[A, M](C, V, P), N](C, P, I_, reductionModule[A, M](C, V, P, I_), W, l)

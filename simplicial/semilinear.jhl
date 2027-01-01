@@ -1,0 +1,102 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/module.jhl" { restrictScalars }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/semilinear.jhl" { LinearOver, intoSubmoduleOver }
+import "../algebra/submodule.jhl" { submoduleInclusion }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "chain.jhl" { ModuleChain }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "normalized.jhl" { NormalTerms, ZeroFaces, normalExt, normalModule, normalizeModule, zeroFacesSubmodule }
+
+pub def SimplicialModuleMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y)
+): Type =
+    let a = moduleAct[A, X](C, S) in
+    let b = moduleAct[B, Y](K, T) in
+    Sigma(f: Pi(n: Nat, LinearOver[A, B, X(n), Y(n)](C, K, p, fst(S)(n), fst(T)(n))), Pi(n: Nat, Pi(m: Nat, Pi(r: SimplexOp(n, m), Pi(x: X(n), Path(Y(m), fst(fst(f(m)))(a(n, m, r, x)), b(n, m, r, fst(fst(f(n)))(x))))))))
+
+pub def ChainMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    D: ModuleChain(C, X),
+    E: ModuleChain(K, Y)
+): Type =
+    let d = fst(snd(D)) in
+    let e = fst(snd(E)) in
+    Sigma(f: Pi(n: Nat, LinearOver[A, B, X(n), Y(n)](C, K, p, fst(D)(n), fst(E)(n))), Pi(n: Nat, Pi(x: X(suc(n)), Path(Y(n), fst(fst(f(n)))(fst(fst(d(n)))(x)), fst(fst(e(n)))(fst(fst(f(suc(n))))(x))))))
+
+pub def normalMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    n: Nat
+): LinearOver[A, B, NormalTerms[A, X](C, S, n), NormalTerms[B, Y](K, T, n)](C, K, p, normalModule[A, X](C, S, n), normalModule[B, Y](K, T, n)) =
+    let V = fst(S) in
+    let W = fst(T) in
+    let h = fst(f) in
+    match n {
+        zero => h(zero),
+        suc(k) => let m = suc(k) in
+            let N = NormalTerms[A, X](C, S, m) in
+            let U = normalModule[A, X](C, S, m) in
+            let i = submoduleInclusion[A, X(m)](C, V(m), ZeroFaces[A, X](C, S, k), zeroFacesSubmodule[A, X](C, S, k)) in
+            let g = composeLinear[A, N, X(m), Y(m)](C, U, V(m), restrictScalars[A, B, Y(m)](C, K, p, W(m)), i, h(m)) in
+            let z = unit(fst(fst(W(k)))) in
+            let u = homUnit[X(k), Y(k)](fst(fst(V(k))), fst(fst(W(k))), fst(h(k))) in
+            intoSubmoduleOver[A, B, N, Y(m)](
+                C,
+                K,
+                p,
+                U,
+                W(m),
+                ZeroFaces[B, Y](K, T, k),
+                zeroFacesSubmodule[B, Y](K, T, k),
+                g,
+                λ x => λ j => concat(
+                    sym(snd(f)(m)(k)(faceOp(k, j))(fst(x))),
+                    z,
+                    concat(path t => fst(fst(h(k)))(snd(x)(j)(t)), z, u)
+                )
+            )
+    }
+
+pub def normalizeMapOver[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T)
+): ChainMapOver[A, B, NormalTerms[A, X](C, S), NormalTerms[B, Y](K, T)](C, K, p, normalizeModule[A, X](C, S), normalizeModule[B, Y](K, T)) =
+    let h = normalMapOver[A, B, X, Y](C, K, p, S, T, f) in
+    let d = fst(snd(normalizeModule[A, X](C, S))) in
+    let e = fst(snd(normalizeModule[B, Y](K, T))) in
+    (
+        h,
+        λ n => match n {
+            zero => λ x => snd(f)(suc(zero))(zero)(finalOp(zero))(fst(x)),
+            suc(k) => λ x => let m = suc(k) in
+                normalExt[B, Y](
+                    K,
+                    T,
+                    k,
+                    fst(fst(h(m)))(fst(fst(d(m)))(x)),
+                    fst(fst(e(m)))(fst(fst(h(suc(m))))(x)),
+                    snd(f)(suc(m))(m)(finalOp(m))(fst(x))
+                )
+        }
+    )

@@ -1,0 +1,148 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cokernel.jhl" { IsCokernel }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, finalOp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" { RAlgebra, algRing }
+import "../resolution/diagram.jhl" { SimplicialAlgebra }
+pub import "../resolution/edges.jhl" { SectionEdges }
+import "../simplicial/normalized.jhl" { NormalTerms, normalBoundary, normalModule }
+import "../simplicial/vertices.jhl" { EqualizesModuleFaces, equalizeFaces, initialFaceOp, killEdges }
+import "descent.jhl" { AlgForms, algD, algFormsModule, augmentForms, factorThroughForms }
+import "forms.jhl" { dAt, formsAtExt }
+import "simplicial.jhl" { Augmentation, FormLevels, formActionD, simplicialFormsAt }
+
+// The two maps out of A ⊗ Ω¹(F₁/R) agree on generators by naturality
+// of the augmentation, hence on the entire module.
+pub opaque augmentEqualizes[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S)
+): let X = FormLevels(K, A, F, fst(u)) in
+EqualizesModuleFaces[fst(A), X, AlgForms(K, A)](
+    algRing(K, A),
+    simplicialFormsAt(K, A, F, S, u),
+    algFormsModule(K, A),
+    augmentForms(K, A, F(zero), fst(u)(zero))
+) =
+    let C = algRing(K, A) in
+    let n = suc(zero) in
+    let X = FormLevels(K, A, F, fst(u)) in
+    let L = simplicialFormsAt(K, A, F, S, u) in
+    let V = fst(L) in
+    let Y = AlgForms(K, A) in
+    let W = algFormsModule(K, A) in
+    let h = augmentForms(K, A, F(zero), fst(u)(zero)) in
+    let f = λ r: SimplexOp(n, zero) => composeLinear[fst(A), X(n), X(zero), Y](C, V(n), V(zero), W, fst(snd(L))(n)(zero)(r), h) in
+    let law = λ r: SimplexOp(n, zero) => λ x: fst(F(n)) => concat(
+            path i => fst(fst(h))(formActionD(K, A, F, S, u, n, zero, r, x, i)),
+            algD(K, A, fst(fst(fst(u)(n)))(x)),
+            path i => algD(K, A, snd(u)(n)(zero)(r)(x)(i))
+        ) in
+    let p = formsAtExt[R, Y](
+            K,
+            A,
+            F(n),
+            fst(u)(n),
+            W,
+            f(initialFaceOp),
+            f(finalOp(zero)),
+            λ x => let q = law(finalOp(zero), x) in
+            concat(law(initialFaceOp, x), q(i0), sym(q))
+        ) in
+    λ z => path i => fst(fst(p(i)))(z)
+
+// Conversely, any linear map killing the normalized boundaries takes
+// 1 ⊗ dx and 1 ⊗ d(s(u(x))) to the same value.
+private opaque agreeOnSection[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    edges: SectionEdges(K, A, F, S, u, s),
+    T: Module(fst(A), M, algRing(K, A))
+): let C = algRing(K, A) in
+let X = FormLevels(K, A, F, fst(u)) in
+let L = simplicialFormsAt(K, A, F, S, u) in
+let dx = dAt(K, A, F(zero), fst(u)(zero)) in
+let h = fst(fst(fst(u)(zero))) in
+Pi(f: LinearMap[fst(A), X(zero), M](C, fst(L)(zero), T), EqualizesModuleFaces[fst(A), X, M](C, L, T, f) -> Pi(x: fst(F(zero)), Path(M, fst(fst(f))(dx(x)), fst(fst(f))(dx(s(h(x))))))) =
+    let n = suc(zero) in
+    let dx = dAt(K, A, F(zero), fst(u)(zero)) in
+    let pull = formActionD(K, A, F, S, u, n, zero) in
+    λ f => λ eq => λ x => let e = edges(x) in
+    let a = fst(e) in
+    let b = dAt(K, A, F(n), fst(u)(n), a) in
+    let h = fst(fst(f)) in
+    let l = concat(pull(initialFaceOp, a), dx(x), path i => dx(fst(snd(e))(i))) in
+    let r = concat(
+            pull(finalOp(zero), a),
+            dx(s(fst(fst(fst(u)(zero)))(x))),
+            path i => dx(snd(snd(e))(i))
+        ) in
+    path i => hcomp(M, eq(b, i), rev(i), path j => h(l(j)), i, path j => h(r(j)))
+
+pub opaque formsCokernel[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    F: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    u: Augmentation(K, A, F, S),
+    s: fst(A) -> fst(F(zero)),
+    split: Pi(y: fst(A), Path(fst(A), fst(fst(fst(u)(zero)))(s(y)), y)),
+    edges: SectionEdges(K, A, F, S, u, s)
+): let C = algRing(K, A) in
+let X = FormLevels(K, A, F, fst(u)) in
+let L = simplicialFormsAt(K, A, F, S, u) in
+let n = suc(zero) in
+IsCokernel[fst(A), NormalTerms[fst(A), X](C, L, n), X(zero), AlgForms(K, A)](
+    C,
+    normalModule[fst(A), X](C, L, n),
+    fst(L)(zero),
+    algFormsModule(K, A),
+    normalBoundary[fst(A), X](C, L, zero),
+    augmentForms(K, A, F(zero), fst(u)(zero))
+) =
+    let C = algRing(K, A) in
+    let X = FormLevels(K, A, F, fst(u)) in
+    let L = simplicialFormsAt(K, A, F, S, u) in
+    let h = fst(u)(zero) in
+    let zeroOn = killEdges[fst(A), X, AlgForms(K, A)](
+            C,
+            L,
+            algFormsModule(K, A),
+            augmentForms(K, A, F(zero), h),
+            augmentEqualizes(K, A, F, S, u)
+        ) in
+    (
+        zeroOn,
+        λ M => λ T => λ f => λ kills => factorThroughForms[R, M](
+            K,
+            A,
+            F(zero),
+            h,
+            s,
+            split,
+            T,
+            f,
+            agreeOnSection[R, M](
+                K,
+                A,
+                F,
+                S,
+                u,
+                s,
+                edges,
+                T,
+                f,
+                equalizeFaces[fst(A), X, M](C, L, T, f, kills)
+            )
+        )
+    )

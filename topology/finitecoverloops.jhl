@@ -1,0 +1,108 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "../algebra/intmod.jhl" { IntMod, intModGroup }
+import "../data/integer.jhl" { Above }
+import "../data/nat.jhl" { Nat, zero }
+import "../data/slots.jhl" { Slot, slotSet }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/effective.jhl" { familySubtypeGroupoid }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { biInjective, reverseEquiv }
+import "../foundations/pathequiv.jhl" { IsGroupoid }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, isSetProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "circle.jhl" { Circle_, base }
+import "connected.jhl" { circleConnected, connectedPropAt, fiberFromComponent }
+import "cyclicpaths.jhl" { cyclicLoopCode, cyclicLoopConcat }
+import "finitefamilies.jhl" {
+    ConnectedSheets,
+    FiniteCircleCovers,
+    connectedSheetsProp,
+    finiteCoverPaths,
+    standardCircleCover
+}
+import "fundamental.jhl" { mapLoopConcat }
+import "loopgroup.jhl" { loopGroup }
+
+// A proposition at the standard cover holds everywhere. Mere
+// existence of a sheet suffices because paths are indexed by sheets.
+pub opaque finiteCoverInd.{u = 0}(
+    n: Nat,
+    h: Path(Nat, n, zero) -> Empty,
+    P: FiniteCircleCovers(n) -> Type(u),
+    s: Pi(C: FiniteCircleCovers(n), IsProp(P(C))),
+    d: P(standardCircleCover(n, h)),
+    C: FiniteCircleCovers(n)
+): P(C) =
+    let e = finiteCoverPaths(n, h, C) in
+    let k = fst(snd(snd(e))) in
+    let t = fiberFromComponent[Circle_](base, circleConnected, fst(C), fst(snd(snd(C)))) in
+    truncRec.{u}[fst(C)(base), P(C)](λ x => transport(path i => P(k(x, i)), d), s(C), t)
+
+pub def FiniteCoverLoops(n: Nat, h: Path(Nat, n, zero) -> Empty): Type(1) =
+    let b = standardCircleCover(n, h) in
+    Path(FiniteCircleCovers(n), b, b)
+
+pub def finiteCoverLoops(n: Nat, h: Path(Nat, n, zero) -> Empty): BiEquiv(FiniteCoverLoops(n, h), IntMod(Above(n))) =
+    finiteCoverPaths(n, h, standardCircleCover(n, h))
+
+// The numbering exists only under truncation. Being a set is a
+// proposition, so the result holds at every point of the circle.
+pub opaque finiteSheetSet(n: Nat, C: FiniteCircleCovers(n), t: Circle_): IsSet(fst(C)(t)) =
+    let P = fst(C) in
+    let A = P(base) in
+    let k = λ f: BiEquiv(Slot(n), A) => let e = reverseEquiv[Slot(n), A](f) in
+        injectiveSet[A, Slot(n)](fst(e), slotSet(n), biInjective(fst(e), snd(e))) in
+    let u = truncRec[BiEquiv(Slot(n), A), IsSet(A)](k, isSetProp(A), fst(snd(C))) in
+    connectedPropAt[Circle_](base, circleConnected, λ x => IsSet(P(x)), λ x => isSetProp(P(x)), base, u, t)
+
+// Path spaces are sets for every n, including the empty case n = 0.
+pub lemma finiteCoverGroupoid(n: Nat): IsGroupoid(FiniteCircleCovers(n)) =
+    familySubtypeGroupoid[Circle_](ConnectedSheets(n), connectedSheetsProp(n), finiteSheetSet(n))
+
+pub opaque finiteCoverLoopSet(n: Nat, h: Path(Nat, n, zero) -> Empty): IsSet(FiniteCoverLoops(n, h)) =
+    let b = standardCircleCover(n, h) in
+    finiteCoverGroupoid(n, b, b)
+
+pub def finiteCoverLoopGroup(n: Nat, h: Path(Nat, n, zero) -> Empty): Group(FiniteCoverLoops(n, h)) =
+    loopGroup.{1}(FiniteCircleCovers(n), standardCircleCover(n, h), finiteCoverLoopSet(n, h))
+
+// Forgetting the two propositional conditions projects a loop of
+// covers to a loop of families. The sheet code agrees by computation.
+private opaque finiteCoverConcat(
+    n: Nat,
+    h: Path(Nat, n, zero) -> Empty,
+    p: FiniteCoverLoops(n, h),
+    q: FiniteCoverLoops(n, h)
+): Path(
+    IntMod(Above(n)),
+    fst(finiteCoverLoops(n, h))(concat(p, standardCircleCover(n, h), q)),
+    mul(
+        intModGroup(Above(n)),
+        fst(finiteCoverLoops(n, h))(p),
+        fst(finiteCoverLoops(n, h))(q)
+    )
+) =
+    let m = Above(n) in
+    let f = fst(finiteCoverLoops(n, h)) in
+    let d = mapLoopConcat.{1, 1}[FiniteCircleCovers(n), Circle_ -> Type](λ C => fst(C), standardCircleCover(n, h), p, q) in
+    concat(
+        path i => cyclicLoopCode(m, d(i)),
+        mul(intModGroup(m), f(p), f(q)),
+        cyclicLoopConcat(m, path i => fst(p(i)), path i => fst(q(i)))
+    )
+
+pub def finiteCoverLoopIso(n: Nat, h: Path(Nat, n, zero) -> Empty): GroupIso(
+    FiniteCoverLoops(n, h),
+    IntMod(Above(n)),
+    finiteCoverLoopGroup(n, h),
+    intModGroup(Above(n))
+) =
+    groupIsoOfEquiv.{1, 0}[FiniteCoverLoops(n, h), IntMod(Above(n))](
+        finiteCoverLoopGroup(n, h),
+        intModGroup(Above(n)),
+        finiteCoverLoops(n, h),
+        finiteCoverConcat(n, h)
+    )

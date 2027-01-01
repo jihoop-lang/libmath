@@ -1,0 +1,145 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualLocal, dualRing, dualUnit }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/localization.jhl" { clearDen }
+import "../algebra/loclift.jhl" { locLift, locLiftBeta }
+import "../algebra/polyline.jhl" { Univariate, evalAt, polyT }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, ringOne }
+import "../algebra/ringhom.jhl" { RingHom, mapOne }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/unit.jhl" { One, star }
+import "../geometry/affine.jhl" { structureRingSheaf }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf, sectionMul, sectionOne }
+import "../geometry/sheaf.jhl" { restrictSection, restrictSectionId, sectionExt }
+import "../geometry/space.jhl" { Open, Space, SubOpen, intersectOpen, whole }
+import "../geometry/spectrum.jhl" { Spec, localPoint, pointDen }
+import "../geometry/structure.jhl" { fractionSection, globalElement }
+import "../geometry/zariski.jhl" { distinguished, zariski }
+import "../sheaves/cocycle.jhl" { frameCocycle, restrictedFactor }
+import "../sheaves/line.jhl" { LineFrame, trivialFrame }
+import "../sheaves/module.jhl" { SheafOfModules, structureModule }
+import "../sheaves/rescale.jhl" { SectionUnit, rescaleFactor, rescaleFrame }
+import "../sheaves/transition.jhl" { frameFactor, frameFactorAt, frameFactorInverse }
+
+// Factors are genuine units satisfying the cocycle on the triple overlap.
+private def inverse(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    d: LineFrame(T, O, L, V),
+    e: LineFrame(T, O, L, W)
+): SectionUnit(T, O, intersectOpen(T, V, W), frameFactor(T, O, L, V, W, d, e)) =
+    frameFactorInverse(T, O, L, V, W, d, e)
+
+private lemma triple(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    Z: Open(T),
+    d: LineFrame(T, O, L, V),
+    e: LineFrame(T, O, L, W),
+    f: LineFrame(T, O, L, Z)
+): let U = intersectOpen(T, V, intersectOpen(T, W, Z)) in
+let a = restrictedFactor(T, O, L, V, W, d, e, U, λ x => λ t => (fst(t), fst(snd(t)))) in
+let b = restrictedFactor(T, O, L, W, Z, e, f, U, λ x => λ t => snd(t)) in
+let c = restrictedFactor(T, O, L, V, Z, d, f, U, λ x => λ t => (fst(t), snd(snd(t)))) in
+Path(RingSections(T, O, U), sectionMul(T, O, U, a, b), c) =
+    frameCocycle(T, O, L, V, W, Z, d, e, f)
+
+// Change the standard generator by t on D(t) in the affine line over F₂.
+private def A(): Type = Univariate(f2CommRing)
+
+private def C(): CommRing(A) = polyRing(f2CommRing, One)
+
+private def t(): A = polyT(f2CommRing)
+
+private def T(): Space = zariski(C)
+
+private def O(): RingSheaf(T) = structureRingSheaf(C)
+
+private def D(): Open(T) = distinguished(C, t)
+
+private def R(): Type(1) = RingSections(T, O, D)
+
+private def L(): SheafOfModules(T, O) = structureModule(T, O)
+
+private def coord(): R =
+    restrictSection(T, fst(O), whole(T), D, λ p => λ u => star, globalElement(C, t))
+
+private def inv(): R = fractionSection(C, ringOne(fst(C)), t)
+
+private def invertible(): SectionUnit(T, O, D, coord) =
+    (
+        inv,
+        sectionExt(
+            T,
+            fst(O),
+            D,
+            sectionMul(T, O, D, coord, inv),
+            sectionOne(T, O, D),
+            λ p => λ u => clearDen(C, pointDen(C, p), (ringOne(fst(C)), (t, u)))
+        )
+    )
+
+private def d(): LineFrame(T, O, L, D) = trivialFrame(T, O, D)
+
+private def e(): LineFrame(T, O, L, D) = rescaleFrame(T, O, L, D, d, coord, invertible)
+
+private def inside(): SubOpen(T, D, D) = λ p => λ u => u
+
+private def multiplier(): R = frameFactorAt(T, O, L, D, D, d, e, D, inside, inside)
+
+private lemma multiplierIsT(): Path(R, multiplier, coord) =
+    concat(
+        rescaleFactor(T, O, L, D, d, coord, invertible, D, inside),
+        coord,
+        restrictSectionId(T, fst(O), D, coord)
+    )
+
+// The only F₂-valued point of D(t) has t = 1. The dual-number point
+// t = 1 + ε distinguishes the new basis from the old one.
+private def h(): RingHom(A, DualF2, C, dualRing) =
+    evalAt[Bool, DualF2](f2CommRing, dualRing, dualScalar(f2CommRing), (true, true))
+
+private def p(): Spec(C) = localPoint[A, DualF2](C, dualRing, dualLocal, h)
+
+private def value(s: R): DualF2 =
+    locLift[A, DualF2](
+        C,
+        pointDen(C, p),
+        dualRing,
+        h,
+        λ w => snd(w),
+        fst(s)(p)(dualUnit((true, true), refl))
+    )
+
+private lemma atT(): Path(DualF2, value(multiplier), (true, true)) =
+    concat(
+        path i => value(multiplierIsT(i)),
+        (true, true),
+        locLiftBeta[A, DualF2](C, pointDen(C, p), dualRing, h, λ w => snd(w), t)
+    )
+
+private lemma atOne(): Path(DualF2, value(sectionOne(T, O, D)), (true, false)) =
+    concat(
+        locLiftBeta[A, DualF2](C, pointDen(C, p), dualRing, h, λ w => snd(w), ringOne(fst(C))),
+        (true, false),
+        mapOne[A, DualF2](C, dualRing, h)
+    )
+
+private lemma nonidentity(): Path(R, multiplier, sectionOne(T, O, D)) -> Empty =
+    λ q => trueNonzero(path i => hcomp(
+            Bool,
+            snd(value(q(i))),
+            rev(i),
+            path j => snd(atT(j)),
+            i,
+            path j => snd(atOne(j))
+        ))

@@ -1,0 +1,133 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulUnit, uniqueInverse }
+import "../algebra/ring.jhl" { CommRing, plus }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "forms.jhl" { AdditiveSymbols, Forms, firstPair, firstSymbols, formPair, wedgeD }
+import "module.jhl" { nextFormPair }
+import "step.jhl" {
+    FormPair,
+    NextForms,
+    attachAdd,
+    attachD,
+    attachRepeat,
+    attachSum,
+    nextAbelian,
+    nextAdd,
+    nextLeftZero,
+    nextNeg,
+    nextZero,
+    prepend,
+    prevForms
+}
+
+// Expand d(a+b) ∧ d(a+b) ∧ x. The two diagonal terms vanish
+// separately. There is no division by two in the off-diagonal identity.
+pub opaque attachCancel[R: Type, A: Type](
+    C: CommRing(A),
+    j: R -> A,
+    S: FormPair(C),
+    u: AdditiveSymbols(C, S),
+    a: A,
+    b: A,
+    x: prevForms(C, S)
+): Path(
+    NextForms(R, A, C, j, S),
+    nextAdd(
+        R,
+        A,
+        C,
+        j,
+        S,
+        attachD(R, A, C, j, S, a, prepend(C, S, b, x)),
+        attachD(R, A, C, j, S, b, prepend(C, S, a, x))
+    ),
+    nextZero(R, A, C, j, S)
+) =
+    let T = NextForms(R, A, C, j, S) in
+    let G = fst(nextAbelian[R, A](C, j, S)) in
+    let d = attachD(R, A, C, j, S) in
+    let p = nextAdd(R, A, C, j, S) in
+    let t = attachRepeat(R, A, C, j, S) in
+    let c = plus(fst(C), a, b) in
+    let v = prepend(C, S, a, x) in
+    let w = prepend(C, S, b, x) in
+    let expand = λ r: A => concat(
+            path i => d(r, u(a, b, x, i)),
+            p(d(r, v), d(r, w)),
+            attachAdd(R, A, C, j, S, r, v, w)
+        ) in
+    let left = path i => hcomp(
+            T,
+            p(t(a, x, i), d(a, w)),
+            rev(i),
+            path k => expand(a, rev(k)),
+            i,
+            path k => nextLeftZero(R, A, C, j, S, d(a, w), k)
+        ) in
+    let right = path i => hcomp(
+            T,
+            p(d(b, v), t(b, x, i)),
+            rev(i),
+            path k => expand(b, rev(k)),
+            i,
+            path k => mulUnit(G, d(b, v), k)
+        ) in
+    path i => hcomp(
+        T,
+        attachSum(R, A, C, j, S, a, b, prepend(C, S, c, x), rev(i)),
+        rev(i),
+        path k => p(left(k), right(k)),
+        i,
+        path k => t(c, x, k)
+    )
+
+pub opaque attachSkew[R: Type, A: Type](
+    C: CommRing(A),
+    j: R -> A,
+    S: FormPair(C),
+    u: AdditiveSymbols(C, S),
+    a: A,
+    b: A,
+    x: prevForms(C, S)
+): Path(
+    NextForms(R, A, C, j, S),
+    attachD(R, A, C, j, S, a, prepend(C, S, b, x)),
+    nextNeg(R, A, C, j, S, attachD(R, A, C, j, S, b, prepend(C, S, a, x)))
+) =
+    let d = attachD(R, A, C, j, S) in
+    uniqueInverse(
+        fst(nextAbelian[R, A](C, j, S)),
+        d(b, prepend(C, S, a, x)),
+        d(a, prepend(C, S, b, x)),
+        attachCancel[R, A](C, j, S, u, b, a, x)
+    )
+
+pub lemma wedgeDRepeat[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Pi(a: A, Pi(x: Forms[R, A](K, C, h, n), Path(
+    Forms[R, A](K, C, h, suc(suc(n))),
+    wedgeD[R, A](K, C, h, suc(n), a, wedgeD[R, A](K, C, h, n, a, x)),
+    nextZero(R, A, C, fst(h), formPair[R, A](K, C, h, n))
+))) =
+    match n {
+        zero => attachRepeat(R, A, C, fst(h), firstPair[R, A](K, C, h)),
+        suc(k) => attachRepeat(R, A, C, fst(h), formPair[R, A](K, C, h, suc(k)))
+    }
+
+pub lemma wedgeDSkew[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Pi(a: A, Pi(b: A, Pi(x: Forms[R, A](K, C, h, n), Path(
+    Forms[R, A](K, C, h, suc(suc(n))),
+    wedgeD[R, A](K, C, h, suc(n), a, wedgeD[R, A](K, C, h, n, b, x)),
+    nextNeg(
+        R,
+        A,
+        C,
+        fst(h),
+        formPair[R, A](K, C, h, n),
+        wedgeD[R, A](K, C, h, suc(n), b, wedgeD[R, A](K, C, h, n, a, x))
+    )
+)))) =
+    match n {
+        zero => attachSkew[R, A](C, fst(h), firstPair[R, A](K, C, h), firstSymbols[R, A](K, C, h)),
+        suc(k) => let S = formPair[R, A](K, C, h, k) in
+            attachSkew[R, A](C, fst(h), nextFormPair[R, A](C, fst(h), S), attachSum(R, A, C, fst(h), S))
+    }

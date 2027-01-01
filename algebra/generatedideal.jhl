@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/unit.jhl" { One, star }
+import "ideal.jhl" { Ideal, ringKernel, ringKernelIdeal }
+import "ideallaws.jhl" { principalLeast }
+import "module.jhl" { regularModule }
+import "multiples.jhl" { Multiples, principalGenerator }
+import "quotring.jhl" { QuotRing, liftResidue, quotientRing }
+import "ring.jhl" { CommRing, ringZero }
+import "ringhom.jhl" { RingHom, RingLaws }
+import "span.jhl" { Span, spanGenerator, spanLeast, spanSubmodule }
+
+// A presentation of an existing ideal by a family of generators.
+// This also applies to predicates with a different membership test.
+pub def GeneratesIdeal[A: Type](C: CommRing(A), P: A -> Type, J: Type, f: J -> A): Type(1) =
+    Sigma(contains: Pi(j: J, P(f(j))), Pi(Q: A -> Type, Ideal(C, Q) -> (Pi(j: J, Q(f(j)))) -> Pi(a: A, P(a) -> Q(a))))
+
+pub def GeneratedIdeal[A: Type](C: CommRing(A), J: Type, f: J -> A): A -> Type =
+    Span[A, A, J](C, regularModule(C), f)
+
+pub opaque generatedIdeal[A: Type](C: CommRing(A), J: Type, f: J -> A): Ideal(C, GeneratedIdeal(C, J, f)) =
+    spanSubmodule[A, A, J](C, regularModule(C), f)
+
+pub opaque generatedBy[A: Type](C: CommRing(A), J: Type, f: J -> A): GeneratesIdeal(C, GeneratedIdeal(C, J, f), J, f) =
+    let V = regularModule(C) in
+    (spanGenerator[A, A, J](C, V, f), spanLeast[A, A, J](C, V, f))
+
+pub opaque principalGenerates[A: Type](C: CommRing(A), a: A): GeneratesIdeal(C, Multiples(C, a), One, λ i => a) =
+    (
+        λ i => principalGenerator(C, a),
+        λ Q => λ I_ => λ h => principalLeast(C, a, Q, I_, h(star))
+    )
+
+private def liftOnGenerators[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    J: Type,
+    f: J -> A,
+    gen: GeneratesIdeal(C, P, J, f),
+    h: RingHom(A, B, C, D),
+    zero: Pi(j: J, Path(B, fst(h)(f(j)), ringZero(fst(D))))
+): RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D) =
+    liftResidue[A, B](
+        C,
+        D,
+        P,
+        I_,
+        h,
+        snd(gen)(ringKernel[A, B](C, D, h))(ringKernelIdeal[A, B](C, D, h))(zero)
+    )
+
+private opaque liftGeneratedLaws[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    J: Type,
+    f: J -> A,
+    gen: GeneratesIdeal(C, P, J, f),
+    h: RingHom(A, B, C, D),
+    zero: Pi(j: J, Path(B, fst(h)(f(j)), ringZero(fst(D))))
+): RingLaws[QuotRing(C, P), B](
+    quotientRing(C, P, I_),
+    D,
+    fst(liftOnGenerators[A, B](C, D, P, I_, J, f, gen, h, zero))
+) =
+    snd(liftOnGenerators[A, B](C, D, P, I_, J, f, gen, h, zero))
+
+// A map vanishing on the chosen generators descends to A/I.
+// Evaluation on residue classes is judgmental.
+pub def liftGenerated[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    J: Type,
+    f: J -> A,
+    gen: GeneratesIdeal(C, P, J, f),
+    h: RingHom(A, B, C, D),
+    zero: Pi(j: J, Path(B, fst(h)(f(j)), ringZero(fst(D))))
+): RingHom(QuotRing(C, P), B, quotientRing(C, P, I_), D) =
+    (
+        fst(liftOnGenerators[A, B](C, D, P, I_, J, f, gen, h, zero)),
+        liftGeneratedLaws[A, B](C, D, P, I_, J, f, gen, h, zero)
+    )

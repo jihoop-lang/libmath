@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/hom.jhl" { idIso }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../foundations/truncation.jhl" { inc }
+import "../foundations/unit.jhl" { One, star }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf }
+import "../geometry/sectionring.jhl" { sectionRing }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/space.jhl" { Open, OpenCover, Space, SubOpen, whole }
+import "module.jhl" { ModuleSections, SheafOfModules, moduleAtOpen, moduleRestrict, structureModule }
+
+// Coordinates in a frame on V give an O(U)-linear isomorphism
+// L(U) → O(U) for every open U inside V.
+pub def FrameMaps(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O), V: Open(T)): Type(1) =
+    Pi(U: Open(T), SubOpen(T, U, V) -> let R = sectionRing(T, O, U) in
+    ModuleIso[RingSections(T, O, U), ModuleSections(T, O, L, U), RingSections(T, O, U)](R, moduleAtOpen(T, O, L, U), regularModule(R)))
+
+// The coordinates of a restriction are the restricted coordinates.
+// The two inclusions into V may be given independently.
+pub def FrameNatural(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    e: FrameMaps(T, O, L, V)
+): Type(1) =
+    Pi(U: Open(T), Pi(W: Open(T), Pi(u: SubOpen(T, U, V), Pi(w: SubOpen(T, W, V), Pi(j: SubOpen(T, W, U), Pi(s: ModuleSections(T, O, L, U), Path(
+        RingSections(T, O, W),
+        restrictSection(T, fst(O), U, W, j, fst(fst(fst(e(U, u))))(s)),
+        fst(fst(fst(e(W, w))))(moduleRestrict(T, O, L, U, W, j, s))
+    )))))))
+
+pub def LineFrame(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O), V: Open(T)): Type(1) =
+    Sigma(e: FrameMaps(T, O, L, V), FrameNatural(T, O, L, V, e))
+
+// A line bundle is an O-module sheaf together with an open cover
+// and a trivialization over each member of the cover.
+pub def LineBundle(T: Space, O: RingSheaf(T)): Type(2) =
+    Sigma(L: SheafOfModules(T, O), Sigma(I_: Type, Sigma(V: I_ -> Open(T), Sigma(c: OpenCover(T, whole(T), I_, V), Pi(i: I_, LineFrame(T, O, L, V(i)))))))
+
+pub def restrictFrame(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    i: SubOpen(T, W, V),
+    d: LineFrame(T, O, L, V)
+): LineFrame(T, O, L, W) =
+    let extend: Pi(U: Open(T), SubOpen(T, U, W) -> SubOpen(T, U, V)) = λ U => λ u => λ x => λ t => i(x, u(x, t)) in
+    (
+        λ U => λ u => fst(d)(U)(extend(U, u)),
+        λ U => λ Z => λ u => λ z => snd(d)(U)(Z)(extend(U, u))(extend(Z, z))
+    )
+
+pub def singleOpenCover(T: Space, V: Open(T)): OpenCover(T, V, One, λ i => V) =
+    (
+        λ i => λ x => λ u => u,
+        λ x => λ u => inc(Sigma(i: One, fst(V)(x)), (star, u))
+    )
+
+pub def trivialFrame(T: Space, O: RingSheaf(T), V: Open(T)): LineFrame(T, O, structureModule(T, O), V) =
+    (
+        λ U => λ u => (idIso(fst(fst(regularModule(sectionRing(T, O, U))))), λ a => λ x => refl),
+        λ U => λ W => λ u => λ w => λ j => λ x => refl
+    )
+
+pub def trivialLineBundle(T: Space, O: RingSheaf(T)): LineBundle(T, O) =
+    (
+        structureModule(T, O),
+        (
+            One,
+            (
+                λ i => whole(T),
+                (singleOpenCover(T, whole(T)), λ i => trivialFrame(T, O, whole(T)))
+            )
+        )
+    )

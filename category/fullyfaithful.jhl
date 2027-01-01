@@ -1,0 +1,152 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/equivalence.jhl" { biInjective, inverseLeft }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "category.jhl" { Category, Hom, catId, compose }
+import "functor.jhl" { FullyFaithful, Functor, joinFunctorLaw, mapArrow, mapCompose, mapId }
+import "isomorphism.jhl" { Iso, catIsoExt, isoBackward, isoLeft, isoRight }
+
+pub opaque fullyFaithfulProp.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D)): IsProp(FullyFaithful.{a, u, b, v}[A, B](C, D, F)) =
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    λ p => λ q => path i => λ x => λ y => isBiInvProp[Hom(C, x, y), Hom(D, fst(F)(x), fst(F)(y))](m(x, y), p(x, y), q(x, y), i)
+
+// A functor carries either triangle to a triangle in the target.
+private opaque mapTriangle.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A,
+    y: A,
+    f: Hom(C, x, y),
+    g: Hom(C, y, x),
+    t: Path(Hom(C, x, x), compose(C, x, y, x, f, g), catId(C, x))
+): Path(
+    Hom(D, fst(F)(x), fst(F)(x)),
+    compose(
+        D,
+        fst(F)(x),
+        fst(F)(y),
+        fst(F)(x),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, y, x, g)
+    ),
+    catId(D, fst(F)(x))
+) =
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let end = catId(D, fst(F)(x)) in
+    joinFunctorLaw(
+        sym(mapCompose.{a, u, b, v}[A, B](C, D, F, x, y, x, f, g)),
+        end,
+        joinFunctorLaw(path i => m(x, x, t(i)), end, mapId.{a, u, b, v}[A, B](C, D, F, x))
+    )
+
+pub def mapIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A,
+    y: A,
+    d: Iso(C, x, y)
+): Iso(D, fst(F)(x), fst(F)(y)) =
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let f = fst(d) in
+    let g = isoBackward(C, x, y, d) in
+    let triangle = mapTriangle.{a, u, b, v}[A, B](C, D, F) in
+    (
+        m(x, y, f),
+        (
+            m(y, x, g),
+            (
+                triangle(x, y, f, g, isoLeft(C, x, y, d)),
+                triangle(y, x, g, f, isoRight(C, x, y, d))
+            )
+        )
+    )
+
+// Fullness provides lifts of both arrows. Faithfulness reflects each
+// triangle after replacing its sides by the images of the chosen lifts.
+private opaque reflectTriangle.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    x: A,
+    y: A,
+    d: Hom(D, fst(F)(x), fst(F)(y)),
+    e: Hom(D, fst(F)(y), fst(F)(x)),
+    law: Path(
+        Hom(D, fst(F)(x), fst(F)(x)),
+        compose(D, fst(F)(x), fst(F)(y), fst(F)(x), d, e),
+        catId(D, fst(F)(x))
+    )
+): Path(
+    Hom(C, x, x),
+    compose(C, x, y, x, fst(snd(full(x, y)))(d), fst(snd(full(y, x)))(e)),
+    catId(C, x)
+) =
+    let p = fst(F) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let f = fst(snd(full(x, y)))(d) in
+    let g = fst(snd(full(y, x)))(e) in
+    let target = m(x, x, catId(C, x)) in
+    let sides = path i => compose(D, p(x), p(y), p(x), snd(snd(full(x, y)))(d)(i), snd(snd(full(y, x)))(e)(i)) in
+    biInjective(
+        m(x, x),
+        full(x, x),
+        compose(C, x, y, x, f, g),
+        catId(C, x),
+        joinFunctorLaw(
+            mapCompose.{a, u, b, v}[A, B](C, D, F, x, y, x, f, g),
+            target,
+            joinFunctorLaw(
+                sides,
+                target,
+                joinFunctorLaw(law, target, sym(mapId.{a, u, b, v}[A, B](C, D, F, x)))
+            )
+        )
+    )
+
+pub def reflectIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    x: A,
+    y: A,
+    d: Iso(D, fst(F)(x), fst(F)(y))
+): Iso(C, x, y) =
+    let p = fst(F) in
+    let f = fst(d) in
+    let g = isoBackward(D, p(x), p(y), d) in
+    let triangle = reflectTriangle.{a, u, b, v}[A, B](C, D, F, full) in
+    (
+        fst(snd(full(x, y)))(f),
+        (
+            fst(snd(full(y, x)))(g),
+            (
+                triangle(x, y, f, g, isoLeft(D, p(x), p(y), d)),
+                triangle(y, x, g, f, isoRight(D, p(x), p(y), d))
+            )
+        )
+    )
+
+// Both round trips compare the entire isomorphism by its forward map.
+pub def fullyFaithfulIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    x: A,
+    y: A
+): BiEquiv(Iso(C, x, y), Iso(D, fst(F)(x), fst(F)(y))) =
+    let p = fst(F) in
+    let forward_ = mapIso.{a, u, b, v}[A, B](C, D, F, x, y) in
+    let back = reflectIso.{a, u, b, v}[A, B](C, D, F, full, x, y) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F, x, y) in
+    equiv_.{u, v}[Iso(C, x, y), Iso(D, p(x), p(y))](
+        forward_,
+        back,
+        λ d => catIsoExt(C, x, y, back(forward_(d)), d, inverseLeft(m, full(x, y), fst(d))),
+        λ e => catIsoExt(D, p(x), p(y), forward_(back(e)), e, snd(snd(full(x, y)))(fst(e)))
+    )

@@ -1,0 +1,56 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualMul, dualRing }
+import "../algebra/f2.jhl" { and2, xor2 }
+import "../algebra/group.jhl" { makeGroup }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../algebra/ring.jhl" { CommRing, makeCommRing, multiplicative }
+import "../algebra/ringhom.jhl" { ringSet }
+
+// ℤ/4 and the dual numbers over 𝔽₂ have the same multiplication on
+// pairs of bits. Addition here carries the low bit into the high bit.
+private def add4(x: DualF2, y: DualF2): DualF2 =
+    (xor2(fst(x), fst(y)), xor2(xor2(snd(x), snd(y)), and2(fst(x), fst(y))))
+
+private def neg4(x: DualF2): DualF2 = (fst(x), xor2(fst(x), snd(x)))
+
+private lemma assoc4(a: Bool, b: Bool, c: Bool, d: Bool, e: Bool, f: Bool): Path(DualF2, add4(add4((a, b), (c, d)), (e, f)), add4((a, b), add4((c, d), (e, f)))) =
+    by decide
+
+private lemma comm4(a: Bool, b: Bool, c: Bool, d: Bool): Path(DualF2, add4((a, b), (c, d)), add4((c, d), (a, b))) =
+    by decide
+
+private lemma zero4(a: Bool, b: Bool): Path(DualF2, add4((a, b), (false, false)), (a, b)) =
+    by decide
+
+private lemma leftZero4(a: Bool, b: Bool): Path(DualF2, add4((false, false), (a, b)), (a, b)) =
+    by decide
+
+private lemma left4(a: Bool, b: Bool): Path(DualF2, add4(neg4((a, b)), (a, b)), (false, false)) =
+    by decide
+
+private lemma right4(a: Bool, b: Bool): Path(DualF2, add4((a, b), neg4((a, b))), (false, false)) =
+    by decide
+
+private lemma dist4(a: Bool, b: Bool, c: Bool, d: Bool, e: Bool, f: Bool): Path(
+    DualF2,
+    dualMul((a, b), add4((c, d), (e, f))),
+    add4(dualMul((a, b), (c, d)), dualMul((a, b), (e, f)))
+) =
+    by decide
+
+pub def z4(): CommRing(DualF2) =
+    let M = makeMonoid[DualF2](
+            add4,
+            ringSet(dualRing),
+            λ x => λ y => λ z => assoc4(fst(x), snd(x), fst(y), snd(y), fst(z), snd(z)),
+            (false, false),
+            λ x => leftZero4(fst(x), snd(x)),
+            λ x => zero4(fst(x), snd(x))
+        ) in
+    let G = makeGroup(M, neg4, λ x => left4(fst(x), snd(x)), λ x => right4(fst(x), snd(x))) in
+    makeCommRing[DualF2](
+        (G, λ x => λ y => comm4(fst(x), snd(x), fst(y), snd(y))),
+        multiplicative(fst(dualRing)),
+        snd(dualRing),
+        λ x => λ y => λ z => dist4(fst(x), snd(x), fst(y), snd(y), fst(z), snd(z))
+    )

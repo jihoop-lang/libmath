@@ -1,0 +1,123 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, pathToEquiv, sym, transportBack }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma, reindexSigma }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" { setTruncExt }
+import "../foundations/typecomponent.jhl" { typeComponentSet }
+import "coveraction.jhl" { coverAction, coverFromRep }
+import "coverclass.jhl" { coverTypes }
+import "coverrepresentation.jhl" { CoverRepresentation, MarkedCover, classifyMarkedCovers, coverRepresentation }
+import "fixedsections.jhl" { BasedConnected, TransportFixed }
+pub import "fixedsections.jhl" { fixedSections }
+import "fundamental.jhl" { Pi1, loopClass }
+import "unmarked.jhl" { forgetFamilyMark }
+
+pub def coverSets[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A), x: X): IsSet(fst(F)(x)) =
+    typeComponentSet(A, s, coverTypes(a, c, A, forgetFamilyMark(a, A, F), x))
+
+// Express equivariance of the marking on elements of the actual fiber.
+pub opaque coverActionAt[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    p: Path(X, a, a),
+    x: fst(F)(a)
+): Path(
+    A,
+    fst(fst(coverRepresentation(a, c, A, s, F))(loopClass(X, a, p)))(transport(snd(F), x)),
+    transport(snd(F), transport(path i => fst(F)(p(i)), x))
+) =
+    let L = snd(F) in
+    let T = path i => fst(F)(p(i)) in
+    concat(
+        coverAction(a, c, A, s, F, p, transport(L, x)),
+        transport(L, transport(T, x)),
+        path i => transport(L, transport(T, transportBack(L, x, i)))
+    )
+
+pub def labelOrbit[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A, g: Pi1(X, a)): A =
+    fst(fst(k)(g))(z)
+
+pub def FixesLabel[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A, g: Pi1(X, a)): Type =
+    Path(A, labelOrbit(a, A, s, k, z, g), z)
+
+pub def FixedLabel[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), z: A): Type =
+    Pi(g: Pi1(X, a), FixesLabel(a, A, s, k, z, g))
+
+pub def FixedLabels[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s)): Type =
+    Sigma(z: A, FixedLabel(a, A, s, k, z))
+
+private opaque fixedAt[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    x: fst(F)(a)
+): BiEquiv(
+    TransportFixed.{0, 0}[X](a, fst(F), x),
+    FixedLabel(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x))
+) =
+    let L = snd(F) in
+    let z = transport(L, x) in
+    let k = coverRepresentation(a, c, A, s, F) in
+    let act = λ g: Pi1(X, a) => fst(fst(k)(g))(z) in
+    let T = λ p: Path(X, a, a) => transport(path i => fst(F)(p(i)), x) in
+    let U = TransportFixed.{0, 0}[X](a, fst(F), x) in
+    let V = FixedLabel(a, A, s, k, z) in
+    let t = coverSets(a, c, A, s, F, a) in
+    let e = pathToEquiv(L) in
+    propEquiv[U, V](
+        λ h => λ jhl_2959_k => path i => λ p => t(T(p), x, h(p), jhl_2959_k(p), i),
+        λ h => λ jhl_3028_k => path i => λ g => s(act(g), z, h(g), jhl_3028_k(g), i),
+        λ h => λ g => path i => setTruncExt[Path(X, a, a), A](
+            s,
+            act,
+            λ jhl_unused3158 => z,
+            λ p => concat(coverActionAt(a, c, A, s, F, p, x), z, path j => transport(L, h(p, j))),
+            i,
+            g
+        ),
+        λ h => λ p => biInjective(
+            fst(e),
+            snd(e),
+            T(p),
+            x,
+            concat(sym(coverActionAt(a, c, A, s, F, p, x)), z, h(loopClass(X, a, p)))
+        )
+    )
+
+pub def coverSections[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): BiEquiv(Pi(x: X, fst(F)(x)), FixedLabels(a, A, s, coverRepresentation(a, c, A, s, F))) =
+    let B = fst(F)(a) in
+    let T = TransportFixed.{0, 0}[X](a, fst(F)) in
+    let k = coverRepresentation(a, c, A, s, F) in
+    let H = FixedLabel(a, A, s, k) in
+    let P = λ x: B => H(transport(snd(F), x)) in
+    let S = Pi(x: X, fst(F)(x)) in
+    let U = Sigma(x: B, T(x)) in
+    let V = Sigma(x: B, P(x)) in
+    let W = FixedLabels(a, A, s, k) in
+    composeEquiv[S, V, W](
+        composeEquiv[S, U, V](
+            fixedSections.{0}[X](a, c, fst(F), coverSets(a, c, A, s, F)),
+            fiberwiseSigma.{0, 0, 0}[B](T, P, fixedAt(a, c, A, s, F))
+        ),
+        reindexSigma.{0, 0, 0}[B, A](pathToEquiv(snd(F)), H)
+    )
+
+// Realizing a representation recovers exactly its fixed labels as sections.
+pub def coverFromRepSections[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    k: CoverRepresentation(X, a, A, s)
+): BiEquiv(Pi(x: X, fst(coverFromRep(a, c, A, s, k))(x)), FixedLabels(a, A, s, k)) =
+    let F = coverFromRep(a, c, A, s, k) in
+    let t = snd(snd(snd(classifyMarkedCovers(a, c, A, s))))(k) in
+    let H = FixedLabels(a, A, s) in
+    composeEquiv[Pi(x: X, fst(F)(x)), H(t(i0)), H(k)](coverSections(a, c, A, s, F), pathToEquiv(path i => H(t(i))))

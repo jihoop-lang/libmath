@@ -1,0 +1,142 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/sheaf.jhl" { HasGerms, Represents, Values, generators }
+import "../geometry/space.jhl" { Open, Points, Space }
+import "atoms.jhl" { atomDomain, atomOnto, atomValue }
+import "chart.jhl" { ChartEquivalence, RegularAlong }
+import "generatorpresentation.jhl" { generatorPresentation }
+import "generators.jhl" { ChartCover, ChartFamily, ChartRegular, ChartValues, RingPresentation }
+import "span.jhl" { embedOpen, fromOpenImage }
+
+pub def AtlasStalks(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X)
+): Type(1) =
+    Pi(i: I_, ChartEquivalence(S, F, R, X(i), e(i)))
+
+pub def AtlasGenerator(I_: Type, X: I_ -> LocallyRingedSpace): Type =
+    Sigma(i: I_, generators(fst(X(i)), fst(structure(X(i)))))
+
+pub def atlasDomain(
+    S: Space,
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    a: AtlasGenerator(I_, X)
+): Open(S) =
+    atomDomain(S, X(fst(a)), e(fst(a)), snd(a))
+
+pub def atlasValue(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    h: AtlasStalks(S, F, R, I_, X, e)
+): Values(S, F, AtlasGenerator(I_, X), atlasDomain(S, I_, X, e)) =
+    λ a => atomValue(S, F, R, X(fst(a)), e(fst(a)), h(fst(a)), snd(a))
+
+// Any chosen chart at a point supplies a generator. The result is
+// truncated, so mere coverage suffices to obtain it.
+pub opaque atlasOnto(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    h: AtlasStalks(S, F, R, I_, X, e),
+    top: ChartCover(S, I_, X, e)
+): HasGerms(
+    S,
+    F,
+    AtlasGenerator(I_, X),
+    atlasDomain(S, I_, X, e),
+    atlasValue(S, F, R, I_, X, e, h)
+) =
+    let D = atlasDomain(S, I_, X, e) in
+    let v = atlasValue(S, F, R, I_, X, e, h) in
+    let B = Represents(S, F, AtlasGenerator(I_, X), D, v) in
+    let P = λ s: Points(S) => Pi(z: F(s), Trunc(B(s, z))) in
+    let lift: Pi(i: I_, Pi(x: Points(fst(X(i))), P(fst(e(i))(x)))) = λ i => λ x => λ z => let s = fst(e(i))(x) in
+        let G = generators(fst(X(i)), fst(structure(X(i)))) in
+        let A = Represents(
+                S,
+                F,
+                G,
+                atomDomain(S, X(i), e(i)),
+                atomValue(S, F, R, X(i), e(i), h(i)),
+                s,
+                z
+            ) in
+        truncRec[A, Trunc(B(s, z))](
+            λ a => inc(B(s, z), ((i, fst(a)), snd(a))),
+            truncIsProp(B(s, z)),
+            atomOnto(S, F, R, X(i), e(i), h(i), x, z)
+        ) in
+    λ s => λ z => let A = Sigma(i: I_, fst(embedOpen(fst(X(i)), S, e(i)))(s)) in
+    truncRec[A, Trunc(B(s, z))](
+        λ a => let i = fst(a) in
+        let t = fromOpenImage(fst(X(i)), S, e(i), s, snd(a)) in
+        transport(path j => P(snd(t)(j)), lift(i, fst(t)))(z),
+        truncIsProp(B(s, z)),
+        top(s)
+    )
+
+// Only the pairwise compatibility of the chart generators is needed.
+// Arbitrary sections and the ring operations follow from the presentation.
+pub def AtlasRegular(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    h: AtlasStalks(S, F, R, I_, X, e)
+): Type(1) =
+    Pi(i: I_, Pi(j: I_, Pi(a: generators(fst(X(j)), fst(structure(X(j)))), RegularAlong(
+        S,
+        F,
+        R,
+        X(i),
+        e(i),
+        h(i),
+        atomDomain(S, X(j), e(j), a),
+        atomValue(S, F, R, X(j), e(j), h(j), a)
+    ))))
+
+pub def atlasPresentation(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    h: AtlasStalks(S, F, R, I_, X, e),
+    top: ChartCover(S, I_, X, e),
+    reg: AtlasRegular(S, F, R, I_, X, e, h)
+): Sigma(p: RingPresentation(S, F, R), ChartRegular(S, F, R, I_, X, e, λ i => λ x => fst(h(i, x)), p)) =
+    let k: ChartValues(S, F, R, I_, X, e) = λ i => λ x => fst(h(i, x)) in
+    generatorPresentation(
+        S,
+        F,
+        R,
+        I_,
+        X,
+        e,
+        k,
+        λ i => λ x => snd(h(i, x)),
+        top,
+        AtlasGenerator(I_, X),
+        atlasDomain(S, I_, X, e),
+        atlasValue(S, F, R, I_, X, e, h),
+        atlasOnto(S, F, R, I_, X, e, h, top),
+        λ i => λ a => reg(i, fst(a), snd(a))
+    )

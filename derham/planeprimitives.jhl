@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../data/nat.jhl" { suc, zero }
+import "../differential/dualforms.jhl" { TwoIsZero }
+import "../differential/kahler.jhl" { differential }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "first.jhl" { firstDForm }
+import "plane.jhl" { Plane, planeMixedPartials, planePartialX, planePartialY, planeRing, planeScalar }
+import "planearea.jhl" { planeCoefficient, planeForms, planeModule }
+import "planebasis.jhl" { planeComponents, planeCovector, planeCovectorEta }
+import "planecoordinates.jhl" { planeCurl, planeGradientPotential, planePeriods, planePotential }
+import "planecurl.jhl" { contractExterior }
+
+// The exterior differential in these coordinates is X(v) - Y(u).
+pub opaque planeCurlD[A: Type](C: CommRing(A), h: TwoIsZero(C), w: planeForms(C, suc(zero))): Path(
+    Plane(A),
+    planeCoefficient(C, h, firstDForm[A, Plane(A)](C, planeRing(C), planeScalar(C), w)),
+    planeCurl(C, fst(fst(planeComponents(C, h)))(w))
+) =
+    contractExterior[A, Plane(A)](
+        C,
+        planeRing(C),
+        planeScalar(C),
+        planePartialX(C, h),
+        planePartialY(C, h),
+        planeMixedPartials(C, h),
+        w
+    )
+
+// Transfer the coordinate primitive to an equality of Kähler forms.
+pub opaque planePotentialCorrect[A: Type](
+    C: CommRing(A),
+    h: TwoIsZero(C),
+    w: planeForms(C, suc(zero)),
+    closed: Path(
+        planeForms(C, suc(suc(zero))),
+        firstDForm[A, Plane(A)](C, planeRing(C), planeScalar(C), w),
+        unit(fst(fst(planeModule(C, suc(suc(zero))))))
+    ),
+    e: Path(
+        Prod(A, A),
+        planePeriods[A](fst(fst(planeComponents(C, h)))(w)),
+        (ringZero(fst(C)), ringZero(fst(C)))
+    )
+): Path(
+    planeForms(C, suc(zero)),
+    differential(
+        A,
+        Plane(A),
+        planeRing(C),
+        fst(planeScalar(C)),
+        planePotential(C, fst(fst(planeComponents(C, h)))(w))
+    ),
+    w
+) =
+    let B = planeRing(C) in
+    let d = differential(A, Plane(A), B, fst(planeScalar(C))) in
+    let p = fst(fst(planeComponents(C, h)))(w) in
+    let t = fst(fst(planeCovector(C))) in
+    let q = concat(
+            sym(planeCurlD(C, h, w)),
+            ringZero(fst(B)),
+            path i => planeCoefficient(C, h, closed(i))
+        ) in
+    let u = planeGradientPotential(C, p, q, e) in
+    path i => hcomp(
+        planeForms(C, suc(zero)),
+        t(u(i)),
+        rev(i),
+        path j => planeCovectorEta(C, h, d(planePotential(C, p)), j),
+        i,
+        path j => planeCovectorEta(C, h, w, j)
+    )

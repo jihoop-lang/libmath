@@ -1,0 +1,68 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../derived/omission.jhl" { omitFirst, omitOp }
+import "../derived/simplex.jhl" { finalOp, simplexExt }
+import "../foundations/cubical.jhl" { concat }
+import "action.jhl" { polynomialLevel }
+import "algebra.jhl" { AlgMap, RAlgebra, algId, bracket }
+import "augmentation.jhl" { polynomialAugment }
+import "brackets.jhl" { advanceBracket, advanceOp, augmentBracket, dropBracket, dropOp, finalBracket }
+import "diagonal.jhl" { freeAlgebraDiagram }
+import "tower.jhl" { iterateFree }
+
+// Use the augmentation for the one face of a vertex. This lets the
+// commutation proof descend all the way to the coefficient algebra A.
+pub def augmentedFace[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): Slot(suc(n)) -> AlgMap(K, polynomialLevel(K, A, n), iterateFree(K, A, n)) =
+    match n {
+        zero => λ i => polynomialAugment(K, A, zero),
+        suc(k) => λ i => fst(freeAlgebraDiagram(K, A))(suc(k))(k)(omitOp(k, i))
+    }
+
+pub opaque firstAugmented[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): let P = iterateFree(K, A, n) in
+let f = augmentedFace(K, A, n, firstSlot(Slot(n))) in
+Pi(x: fst(P), Path(fst(P), fst(fst(f))(bracket(K, P, x)), x)) =
+    match n {
+        zero => augmentBracket(K, A),
+        suc(k) => λ x => let i = firstSlot(Slot(suc(k))) in
+            let p = simplexExt(
+                    suc(k),
+                    k,
+                    omitOp(k, i),
+                    dropOp(k),
+                    λ j => path t => omitFirst(k, t, j)
+                ) in
+            let f = fst(freeAlgebraDiagram(K, A))(suc(k))(k) in
+            let y = bracket(K, polynomialLevel(K, A, k), x) in
+            concat(path t => fst(fst(f(p(t))))(y), x, dropBracket(K, A, k, x))
+    }
+
+pub opaque laterAugmented[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): let P = polynomialLevel(K, A) in
+let F = iterateFree(K, A) in
+let d = augmentedFace(K, A) in
+Pi(i: Slot(suc(n)), Pi(x: fst(P(n)), Path(
+    fst(P(n)),
+    fst(fst(d(suc(n), laterSlot(Slot(suc(n)), i))))(bracket(K, P(n), x)),
+    bracket(K, F(n), fst(fst(d(n, i)))(x))
+))) =
+    let f = fst(freeAlgebraDiagram(K, A)) in
+    let P = polynomialLevel(K, A) in
+    match n {
+        zero => λ i => λ x => let r = omitOp(zero, laterSlot(Slot(suc(zero)), i)) in
+            let p = simplexExt(suc(zero), zero, r, finalOp(zero), λ j => refl) in
+            concat(
+                path t => fst(fst(f(suc(zero), zero, p(t))))(bracket(K, P(zero), x)),
+                bracket(K, A, fst(fst(polynomialAugment(K, A, zero)))(x)),
+                finalBracket(K, A, x)
+            ),
+        suc(k) => λ i => λ x => let a = suc(k) in
+            let r = omitOp(a, laterSlot(Slot(suc(a)), i)) in
+            let t = omitOp(k, i) in
+            let p = simplexExt(suc(a), a, r, advanceOp(a, k, t), λ j => refl) in
+            concat(
+                path j => fst(fst(f(suc(a), a, p(j))))(bracket(K, P(a), x)),
+                bracket(K, P(k), fst(fst(f(a, k, t)))(x)),
+                advanceBracket(K, A, A, algId(K, A), a, k, t, x)
+            )
+    }

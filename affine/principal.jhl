@@ -1,0 +1,122 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { Away, IsAway, awayExt, awayHom, awayRing, localizationAway }
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/localization.jhl" { localizationHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../descent/away.jhl" { awayRadicalDetection }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, inverseLeft }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/morphism.jhl" { Global, globalExt }
+import "../geometry/spectrum.jhl" { Spec, pointDen, specMap, unitBasic }
+import "../geometry/stalk.jhl" { Stalk, stalkRing }
+import "../geometry/stalkmap.jhl" { germMap, sendBase, sendGerm }
+import "../geometry/structure.jhl" { globalElement }
+import "principalpull.jhl" { principalPull, principalPullBiInv }
+pub import "principalsections.jhl" {
+    PrincipalSections,
+    awayFraction,
+    principalFractionValue,
+    principalSection,
+    principalSectionBase,
+    principalSectionHom,
+    principalSectionRing
+}
+import "principalsections.jhl" { principalGerm, principalGermBase }
+import "recovery.jhl" { RadicalDetection, affineGlobalSections }
+
+// For a chart Spec B → D(f), the composite B → A_p → B_q agrees
+// with B → B_q. By uniqueness out of A[1/f] it suffices to check A.
+private opaque chartGermTriangle[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    q: Spec(D),
+    k: RingHom(B, Stalk(C, specMap[A, B](C, D, h, q)), D, stalkRing(C, specMap[A, B](C, D, h, q))),
+    e: Pi(a: A, let p = specMap[A, B](C, D, h, q) in
+    Path(Stalk(C, p), fst(k)(fst(h)(a)), localize(C, pointDen(C, p), a))),
+    z: B
+): Path(Stalk(D, q), sendGerm[A, B](C, D, h, q, fst(k)(z)), localize(D, pointDen(D, q), z)) =
+    let p = specMap[A, B](C, D, h, q) in
+    let g = germMap[A, B](C, D, h, q) in
+    let T = pointDen(D, q) in
+    let m = composeRingHom[B, Stalk(C, p), Stalk(D, q)](D, stalkRing(C, p), stalkRing(D, q), k, g) in
+    let line = awayExt[A, B, Stalk(D, q)](
+            C,
+            D,
+            stalkRing(D, q),
+            h,
+            f,
+            L,
+            m,
+            localizationHom(D, T),
+            λ a => joinFunctorLaw(
+                path i => fst(g)(e(a, i)),
+                localize(D, T, fst(h)(a)),
+                sendBase[A, B](C, D, h, q, a)
+            )
+        ) in
+    path i => fst(line(i))(z)
+
+// Pulling the section of a fraction back to Spec A[1/f] gives the
+// corresponding global element. This triangle needs no detection.
+pub opaque principalTriangle[A: Type](C: CommRing(A), f: A, z: Away(C, f)): Path(
+    Global(affineSpace(awayRing(C, f))),
+    principalPull(C, f, principalSection(C, f, z)),
+    globalElement(awayRing(C, f), z)
+) =
+    let B = Away(C, f) in
+    let D = awayRing(C, f) in
+    let h = awayHom(C, f) in
+    let L = localizationAway(C, f) in
+    globalExt(
+        affineSpace(D),
+        principalPull(C, f, principalSection(C, f, z)),
+        globalElement(D, z),
+        λ q => let p = specMap[A, B](C, D, h, q) in
+        let u = unitBasic(D, q, fst(h)(f), fst(L)) in
+        chartGermTriangle[A, B](C, D, h, f, L, q, principalGerm(C, f, p, u), principalGermBase(C, f, p, u), z)
+    )
+
+private opaque triangleBiInv[A: Type, B: Type(1), G: Type(1)](
+    f: A -> B,
+    p: B -> G,
+    g: A -> G,
+    e: Pi(x: A, Path(G, p(f(x)), g(x))),
+    u: BiInv(B, G, p),
+    v: BiInv(A, G, g)
+): BiInv(A, B, f) =
+    let read = fst(snd(v)) in
+    let back = λ b: B => read(p(b)) in
+    (
+        (
+            back,
+            λ x => joinFunctorLaw(path i => read(e(x, i)), x, inverseLeft[A, G](g, v, x))
+        ),
+        (
+            back,
+            λ b => biInjective[B, G](p, u, f(back(b)), b, joinFunctorLaw(e(back(b)), p(b), snd(snd(v))(p(b))))
+        )
+    )
+
+// Detection descends to the localization. The two other sides of
+// the comparison triangle are therefore equivalences.
+pub opaque principalSectionBiInv[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A): BiInv(Away(C, f), PrincipalSections(C, f), principalSection(C, f)) =
+    let B = Away(C, f) in
+    let D = awayRing(C, f) in
+    let t = awayRadicalDetection[A, B](C, D, awayHom(C, f), f, localizationAway(C, f), h) in
+    triangleBiInv[B, PrincipalSections(C, f), Global(affineSpace(D))](
+        principalSection(C, f),
+        principalPull(C, f),
+        globalElement(D),
+        principalTriangle(C, f),
+        principalPullBiInv(C, f),
+        affineGlobalSections(D, t)
+    )
+
+pub def principalSectionEquiv[A: Type](C: CommRing(A), h: RadicalDetection(C), f: A): RingEquiv(Away(C, f), PrincipalSections(C, f), awayRing(C, f), principalSectionRing(C, f)) =
+    (principalSectionHom(C, f), principalSectionBiInv(C, h, f))

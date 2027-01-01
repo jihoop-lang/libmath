@@ -1,0 +1,173 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { biInjective, reverseEquiv }
+import "adjunction.jhl" { AdjointCounit, AdjointUnit, Adjunction, HomAdjunction }
+import "category.jhl" { Category, Hom, catId, compose, idThen, thenId }
+import "functor.jhl" { Functor, mapArrow }
+
+// Evaluate the equivalence at the identity to get eta. Naturality
+// in the target then recovers its value on every arrow.
+pub opaque transposeByUnit.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B,
+    h: Hom(D, fst(F)(x), y)
+): let fx = fst(F)(x) in
+let e = fst(fst(H)(x)(fx))(catId(D, fx)) in
+Path(
+    Hom(C, x, fst(G)(y)),
+    compose(C, x, fst(G)(fx), fst(G)(y), e, mapArrow.{b, v, a, u}[B, A](D, C, G, fx, y, h)),
+    fst(fst(H)(x)(y))(h)
+) =
+    let fx = fst(F)(x) in
+    let t = fst(fst(H)(x)(y)) in
+    concat(
+        sym(snd(snd(H))(x)(fx)(y)(catId(D, fx))(h)),
+        t(h),
+        path i => t(idThen(D, fx, y, h, i))
+    )
+
+pub def unitFromHom.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G)
+): AdjointUnit.{a, u, b, v}[A, B](C, D, F, G) =
+    let p = fst(F) in
+    let e = λ x: A => fst(fst(H)(x)(p(x)))(catId(D, p(x))) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    (
+        e,
+        λ x => λ y => λ f => let g = m(x, y, f) in
+        let t = fst(fst(H)(x)(p(y))) in
+        let s = transposeByUnit.{a, u, b, v}[A, B](C, D, F, G, H, x, p(y), g) in
+        let r = fst(snd(H))(x)(y)(p(y))(f)(catId(D, p(y))) in
+        path i => hcomp(
+            Hom(C, x, fst(G)(p(y))),
+            t(thenId(D, p(x), p(y), g, rev(i))),
+            rev(i),
+            path j => s(rev(j)),
+            i,
+            path j => r(j)
+        )
+    )
+
+// Use the chosen right inverse for the counit. The square in the
+// source variable gives the universal factorization of k.
+private def epsilon.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    y: B
+): Hom(D, fst(F)(fst(G)(y)), y) =
+    let gy = fst(G)(y) in
+    fst(reverseEquiv(fst(H)(gy)(y)))(catId(C, gy))
+
+private opaque counitBeta.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    y: B
+): Path(
+    Hom(C, fst(G)(y), fst(G)(y)),
+    fst(fst(H)(fst(G)(y))(y))(epsilon.{a, u, b, v}[A, B](C, D, F, G, H, y)),
+    catId(C, fst(G)(y))
+) =
+    snd(snd(snd(fst(H)(fst(G)(y))(y))))(catId(C, fst(G)(y)))
+
+private opaque factorCounit.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B,
+    k: Hom(C, x, fst(G)(y))
+): let p = fst(F) in
+let gy = fst(G)(y) in
+let f = mapArrow.{a, u, b, v}[A, B](C, D, F, x, gy, k) in
+Path(
+    Hom(C, x, gy),
+    fst(fst(H)(x)(y))(compose(D, p(x), p(gy), y, f, epsilon.{a, u, b, v}[A, B](C, D, F, G, H, y))),
+    k
+) =
+    let gy = fst(G)(y) in
+    let d = epsilon.{a, u, b, v}[A, B](C, D, F, G, H, y) in
+    let r = counitBeta.{a, u, b, v}[A, B](C, D, F, G, H, y) in
+    path i => hcomp(
+        Hom(C, x, gy),
+        compose(C, x, gy, gy, k, r(i)),
+        rev(i),
+        path j => fst(snd(H))(x)(gy)(y)(k)(d)(rev(j)),
+        i,
+        path j => thenId(C, x, gy, k, j)
+    )
+
+pub def counitFromHom.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G)
+): AdjointCounit.{a, u, b, v}[A, B](C, D, F, G) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let d = epsilon.{a, u, b, v}[A, B](C, D, F, G, H) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    (
+        d,
+        λ y => λ z => λ g => let t = fst(H)(q(y))(z) in
+        let f = n(y, z, g) in
+        let r = counitBeta.{a, u, b, v}[A, B](C, D, F, G, H, y) in
+        let s = factorCounit.{a, u, b, v}[A, B](C, D, F, G, H, q(y), z, f) in
+        let b = path i => hcomp(
+                Hom(C, q(y), q(z)),
+                compose(C, q(y), q(y), q(z), r(i), f),
+                rev(i),
+                path j => snd(snd(H))(q(y))(y)(z)(d(y))(g)(rev(j)),
+                i,
+                path j => idThen(C, q(y), q(z), f, j)
+            ) in
+        let left = compose(D, p(q(y)), y, z, d(y), g) in
+        let right = compose(D, p(q(y)), p(q(z)), z, m(q(y), q(z), f), d(z)) in
+        biInjective(fst(t), snd(t), left, right, concat(b, fst(t)(right), sym(s)))
+    )
+
+pub def homToAdjunction.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    H: HomAdjunction.{a, u, b, v}[A, B](C, D, F, G)
+): Adjunction.{a, u, b, v}[A, B](C, D, F, G) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let e = unitFromHom.{a, u, b, v}[A, B](C, D, F, G, H) in
+    let d = counitFromHom.{a, u, b, v}[A, B](C, D, F, G, H) in
+    let left = λ x: A => let t = fst(H)(x)(p(x)) in
+        let f = mapArrow.{a, u, b, v}[A, B](C, D, F, x, q(p(x)), fst(e)(x)) in
+        let h = compose(D, p(x), p(q(p(x))), p(x), f, fst(d)(p(x))) in
+        biInjective(
+            fst(t),
+            snd(t),
+            h,
+            catId(D, p(x)),
+            factorCounit.{a, u, b, v}[A, B](C, D, F, G, H, x, p(x), fst(e)(x))
+        ) in
+    let right = λ y: B => concat(
+            transposeByUnit.{a, u, b, v}[A, B](C, D, F, G, H, q(y), y, fst(d)(y)),
+            catId(C, q(y)),
+            counitBeta.{a, u, b, v}[A, B](C, D, F, G, H, y)
+        ) in
+    (e, (d, (left, right)))

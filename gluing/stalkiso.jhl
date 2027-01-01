@@ -1,0 +1,152 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv, inverseLeft }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { propSet }
+import "pair.jhl" { MatchingGerms, PatchRing }
+pub import "stalkring.jhl" { germExt, germLeft, germRight, germRing, germSet }
+
+// A value over one witness of a proposition extends over every witness.
+// The dependent path also transports the overlap comparison.
+private def extendAt(A: Type, P: A -> Type, p: IsProp(A), a: A, x: P(a), c: A): P(c) =
+    transport(path i => P(p(a, c, i)), x)
+
+private opaque extendPath(A: Type, P: A -> Type, p: IsProp(A), a: A, x: P(a), c: A): PathP(path i => P(p(a, c, i)), x, extendAt(A, P, p, a, x, c)) =
+    path i => transp(path j => P(p(a, c, i & j)), rev(i), x)
+
+private opaque extendAtBeta(A: Type, P: A -> Type, p: IsProp(A), a: A, x: P(a)): Path(P(a), extendAt(A, P, p, a, x, a), x) =
+    let r = propSet[A](p, a, a, p(a, a), refl) in
+    path i => transp(path j => P(r(i, j)), i, x)
+
+private opaque extendAtEta(A: Type, P: A -> Type, p: IsProp(A), a: A, x: Pi(c: A, P(c)), c: A): Path(P(c), extendAt(A, P, p, a, x(a), c), x(c)) =
+    path i => transp(path j => P(p(a, c, i | j)), i, x(p(a, c, i)))
+
+// From a germ on the left, the transition itself gives every right value.
+pub def germFromLeft(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    a: A,
+    x: P(a)
+): MatchingGerms(A, B, P, Q, C, D, m) =
+    (
+        extendAt(A, P, p, a, x),
+        (
+            λ b => fst(fst(m(a, b)))(x),
+            λ c => λ b => path i => fst(fst(m(p(a, c, rev(i)), b)))(extendPath(A, P, p, a, x, c, rev(i)))
+        )
+    )
+
+// For the converse use the chosen right inverse of each comparison.
+pub def germFromRight(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    q: IsProp(B),
+    b: B,
+    y: Q(b)
+): MatchingGerms(A, B, P, Q, C, D, m) =
+    let v = extendAt(B, Q, q, b, y) in
+    let g = λ a: A => λ d: B => fst(snd(snd(m(a, d)))) in
+    (
+        λ a => g(a, b, y),
+        (
+            v,
+            λ a => λ d => let r = path i => g(a, q(b, d, i), extendPath(B, Q, q, b, y, d, i)) in
+            concat(path i => fst(fst(m(a, d)))(r(i)), v(d), snd(snd(snd(m(a, d))))(v(d)))
+        )
+    )
+
+// Evaluating on a chosen side is an equivalence as soon as membership
+// in that side is a proposition. No witness on the other side is used.
+pub def germLeftBiInv(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    a: A
+): BiInv(MatchingGerms(A, B, P, Q, C, D, m), P(a), fst(germLeft(A, B, P, Q, C, D, m, a))) =
+    let f = germFromLeft(A, B, P, Q, C, D, m, p, a) in
+    let ext = germExt(A, B, P, Q, C, D, m) in
+    (
+        (
+            f,
+            λ z => ext(f(fst(z)(a)), z, extendAtEta(A, P, p, a, fst(z)), snd(snd(z))(a))
+        ),
+        (f, extendAtBeta(A, P, p, a))
+    )
+
+pub def germRightBiInv(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    q: IsProp(B),
+    b: B
+): BiInv(MatchingGerms(A, B, P, Q, C, D, m), Q(b), fst(germRight(A, B, P, Q, C, D, m, b))) =
+    let f = germFromRight(A, B, P, Q, C, D, m, q, b) in
+    let ext = germExt(A, B, P, Q, C, D, m) in
+    (
+        (
+            f,
+            λ z => ext(
+                f(fst(snd(z))(b)),
+                z,
+                λ a => let u = snd(m(a, b)) in
+                let g = fst(snd(u)) in
+                let t = fst(z)(a) in
+                concat(
+                    path i => g(snd(snd(z))(a)(b)(rev(i))),
+                    t,
+                    inverseLeft[P(a), Q(b)](fst(fst(m(a, b))), u, t)
+                ),
+                extendAtEta(B, Q, q, b, fst(snd(z)))
+            )
+        ),
+        (f, extendAtBeta(B, Q, q, b))
+    )
+
+pub def germLeftIso(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    q: IsProp(B),
+    a: A
+): BiInv(MatchingGerms(A, B, P, Q, C, D, m), P(a), fst(germLeft(A, B, P, Q, C, D, m, a))) =
+    germLeftBiInv(A, B, P, Q, C, D, m, p, a)
+
+pub def germRightIso(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    p: IsProp(A),
+    q: IsProp(B),
+    b: B
+): BiInv(MatchingGerms(A, B, P, Q, C, D, m), Q(b), fst(germRight(A, B, P, Q, C, D, m, b))) =
+    germRightBiInv(A, B, P, Q, C, D, m, q, b)

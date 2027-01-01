@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "group.jhl" { Group, groupSet, inverse, mul, unit }
+import "grouphom.jhl" { GroupHom, homInverse, homUnit }
+import "product.jhl" { prodGroup }
+import "subgroup.jhl" { Subgroup, subgroupOn }
+
+// The pullback of two homomorphisms is a subgroup of the product.
+// Both projections compute on pairs, including on sums and inverses.
+pub def MatchingPairs[A: Type, B: Type, C: Type](f: A -> C, g: B -> C): Type =
+    Sigma(t: Prod(A, B), Path(C, f(fst(t)), g(snd(t))))
+
+private opaque matchingSubgroup[A: Type, B: Type, C: Type](
+    G: Group(A),
+    H: Group(B),
+    K: Group(C),
+    f: GroupHom(A, C, G, K),
+    g: GroupHom(B, C, H, K)
+): Subgroup(Prod(A, B), prodGroup[A, B](G, H), λ t => Path(C, fst(f)(fst(t)), fst(g)(snd(t)))) =
+    (
+        λ t => groupSet(K, fst(f)(fst(t)), fst(g)(snd(t))),
+        (
+            concat(homUnit[A, C](G, K, f), fst(g)(unit(H)), sym(homUnit[B, C](H, K, g))),
+            (
+                λ t => λ u => λ p => λ q => path i => hcomp(
+                    C,
+                    mul(K, p(i), q(i)),
+                    rev(i),
+                    path j => snd(f)(fst(t))(fst(u))(rev(j)),
+                    i,
+                    path j => snd(g)(snd(t))(snd(u))(rev(j))
+                ),
+                λ t => λ p => path i => hcomp(
+                    C,
+                    inverse(K, p(i)),
+                    rev(i),
+                    path j => homInverse[A, C](G, K, f, fst(t), rev(j)),
+                    i,
+                    path j => homInverse[B, C](H, K, g, snd(t), rev(j))
+                )
+            )
+        )
+    )
+
+pub def pullbackGroup[A: Type, B: Type, C: Type](
+    G: Group(A),
+    H: Group(B),
+    K: Group(C),
+    f: GroupHom(A, C, G, K),
+    g: GroupHom(B, C, H, K)
+): Group(MatchingPairs[A, B, C](fst(f), fst(g))) =
+    subgroupOn[Prod(A, B)](
+        prodGroup[A, B](G, H),
+        λ t => Path(C, fst(f)(fst(t)), fst(g)(snd(t))),
+        matchingSubgroup[A, B, C](G, H, K, f, g)
+    )

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/effective.jhl" { Props }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/surjection.jhl" { Injective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "basic.jhl" { Cardinal, cardProp, cardProp3, cardinality }
+
+pub def Injection(A: Type, B: Type): Type = Sigma(f: A -> B, Injective(A, B, f))
+
+pub def composeInjections[A: Type, B: Type, C: Type](f: Injection(A, B), g: Injection(B, C)): Injection(A, C) =
+    (
+        λ a => fst(g)(fst(f)(a)),
+        λ a => λ b => λ p => snd(f)(a)(b)(snd(g)(fst(f)(a))(fst(f)(b))(p))
+    )
+
+pub def embeds(X: SetObject, Y: SetObject): Props =
+    let I_ = Injection(fst(X), fst(Y)) in
+    (Trunc(I_), truncIsProp(I_))
+
+pub def cardComparison(x: Cardinal, y: Cardinal): Props =
+    fst(x)(λ X => fst(y)(embeds(X)))
+
+pub def CardLE(x: Cardinal, y: Cardinal): Type = fst(cardComparison(x, y))
+
+pub lemma cardLEProp(x: Cardinal, y: Cardinal): IsProp(CardLE(x, y)) =
+    snd(cardComparison(x, y))
+
+// Strict comparison rules out even a reverse injection. Its transitivity
+// needs neither excluded middle nor the Cantor-Schroeder-Bernstein theorem.
+pub def CardLT(x: Cardinal, y: Cardinal): Type =
+    Prod(CardLE(x, y), CardLE(y, x) -> Empty)
+
+pub lemma cardLTProp(x: Cardinal, y: Cardinal): IsProp(CardLT(x, y)) =
+    λ p => λ q => path i => (cardLEProp(x, y, fst(p), fst(q), i), negationProp(CardLE(y, x), snd(p), snd(q), i))
+
+pub def cardLE(X: SetObject, Y: SetObject, f: Injection(fst(X), fst(Y))): CardLE(cardinality(X), cardinality(Y)) =
+    inc(Injection(fst(X), fst(Y)), f)
+
+pub opaque cardLERefl(x: Cardinal): CardLE(x, x) =
+    cardProp(
+        λ a => CardLE(a, a),
+        λ a => cardLEProp(a, a),
+        λ X => cardLE(X, X, (λ a => a, λ a => λ b => λ p => p)),
+        x
+    )
+
+pub opaque cardLEPath[x: Cardinal, y: Cardinal](p: Path(Cardinal, x, y)): CardLE(x, y) =
+    transport(path i => CardLE(x, p(i)), cardLERefl(x))
+
+pub opaque cardLETrans(x: Cardinal, y: Cardinal, z: Cardinal): CardLE(x, y) -> CardLE(y, z) -> CardLE(x, z) =
+    let P = λ a: Cardinal => λ b: Cardinal => λ c: Cardinal => CardLE(a, b) -> CardLE(b, c) -> CardLE(a, c) in
+    let h: Pi(a: Cardinal, Pi(b: Cardinal, Pi(c: Cardinal, IsProp(P(a, b, c))))) = λ a => λ b => λ c => λ p => λ q => path i => λ f => λ g => cardLEProp(a, c, p(f, g), q(f, g), i) in
+    let base: Pi(X: SetObject, Pi(Y: SetObject, Pi(Z: SetObject, P(cardinality(X), cardinality(Y), cardinality(Z))))) = λ X => λ Y => λ Z => λ f => λ g => truncRec[Injection(fst(X), fst(Y)), fst(embeds(X, Z))](
+            λ u => truncRec[Injection(fst(Y), fst(Z)), fst(embeds(X, Z))](
+                λ v => cardLE(X, Z, composeInjections[fst(X), fst(Y), fst(Z)](u, v)),
+                snd(embeds(X, Z)),
+                g
+            ),
+            snd(embeds(X, Z)),
+            f
+        ) in
+    cardProp3(P, h, base, x, y, z)
+
+pub lemma cardLELT(x: Cardinal, y: Cardinal, z: Cardinal, p: CardLE(x, y), q: CardLT(y, z)): CardLT(x, z) =
+    (cardLETrans(x, y, z, p, fst(q)), λ r => snd(q)(cardLETrans(z, x, y, r, p)))
+
+pub lemma cardLTLE(x: Cardinal, y: Cardinal, z: Cardinal, p: CardLT(x, y), q: CardLE(y, z)): CardLT(x, z) =
+    (cardLETrans(x, y, z, fst(p), q), λ r => snd(p)(cardLETrans(y, z, x, q, r)))
+
+pub lemma cardLTTrans(x: Cardinal, y: Cardinal, z: Cardinal, p: CardLT(x, y), q: CardLT(y, z)): CardLT(x, z) =
+    cardLTLE(x, y, z, p, fst(q))
+
+pub lemma cardLTDistinct(x: Cardinal, y: Cardinal, p: CardLT(x, y)): Path(Cardinal, x, y) -> Empty =
+    λ q => snd(p)(cardLEPath(sym(q)))

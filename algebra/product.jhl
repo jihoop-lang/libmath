@@ -1,0 +1,88 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "group.jhl" { AbelianGroup, Group, invMul, inverse, makeGroup, mulInv }
+import "grouphom.jhl" { GroupHom, composeHom, homExt }
+import "monoid.jhl" {
+    Monoid,
+    identity,
+    identityLeft,
+    identityRight,
+    makeMonoid,
+    monoidSet,
+    product,
+    productAssoc
+}
+import "operation.jhl" { BinOp }
+
+// The additive and multiplicative structures of a product ring share
+// this construction. Each operation computes on the two projections.
+pub def prodMonoid.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Monoid(A), H: Monoid(B)): Monoid(Prod(A, B)) =
+    let op: BinOp(Prod(A, B)) = λ x => λ y => (product(G, fst(x), fst(y)), product(H, snd(x), snd(y))) in
+    makeMonoid[Prod(A, B)](
+        op,
+        prodSet[A, B](monoidSet(G), monoidSet(H)),
+        λ x => λ y => λ z => path i => (
+            productAssoc(G, fst(x), fst(y), fst(z), i),
+            productAssoc(H, snd(x), snd(y), snd(z), i)
+        ),
+        (identity(G), identity(H)),
+        λ x => path i => (identityLeft(G, fst(x), i), identityLeft(H, snd(x), i)),
+        λ x => path i => (identityRight(G, fst(x), i), identityRight(H, snd(x), i))
+    )
+
+pub def prodGroup.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B)): Group(Prod(A, B)) =
+    let M = prodMonoid[A, B](fst(G), fst(H)) in
+    makeGroup(
+        M,
+        λ x => (inverse(G, fst(x)), inverse(H, snd(x))),
+        λ x => path i => (invMul(G, fst(x), i), invMul(H, snd(x), i)),
+        λ x => path i => (mulInv(G, fst(x), i), mulInv(H, snd(x), i))
+    )
+
+pub def prodAbelian.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: AbelianGroup(A), H: AbelianGroup(B)): AbelianGroup(Prod(A, B)) =
+    (
+        prodGroup[A, B](fst(G), fst(H)),
+        λ x => λ y => path i => (snd(G)(fst(x))(fst(y))(i), snd(H)(snd(x))(snd(y))(i))
+    )
+
+pub def firstHom.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B)): GroupHom(Prod(A, B), A, prodGroup[A, B](G, H), G) =
+    (λ x => fst(x), λ x => λ y => refl)
+
+pub def secondHom.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B)): GroupHom(Prod(A, B), B, prodGroup[A, B](G, H), H) =
+    (λ x => snd(x), λ x => λ y => refl)
+
+pub def pairHom.{w = 0, u = 0, v = 0}[X: Type(w), A: Type(u), B: Type(v)](
+    K: Group(X),
+    G: Group(A),
+    H: Group(B),
+    f: GroupHom(X, A, K, G),
+    g: GroupHom(X, B, K, H)
+): GroupHom(X, Prod(A, B), K, prodGroup[A, B](G, H)) =
+    (
+        λ x => (fst(f)(x), fst(g)(x)),
+        λ x => λ y => path i => (snd(f)(x)(y)(i), snd(g)(x)(y)(i))
+    )
+
+// The universal property holds for homomorphisms including their laws.
+pub lemma productUniversal.{w = 0, u = 0, v = 0}[X: Type(w), A: Type(u), B: Type(v)](K: Group(X), G: Group(A), H: Group(B)): BiEquiv(
+    GroupHom(X, Prod(A, B), K, prodGroup[A, B](G, H)),
+    Prod(GroupHom(X, A, K, G), GroupHom(X, B, K, H))
+) =
+    let P = prodGroup[A, B](G, H) in
+    let U = GroupHom(X, Prod(A, B), K, P) in
+    let V = Prod(GroupHom(X, A, K, G), GroupHom(X, B, K, H)) in
+    let split: U -> V = λ h => (
+            composeHom[X, Prod(A, B), A](K, P, G, h, firstHom[A, B](G, H)),
+            composeHom[X, Prod(A, B), B](K, P, H, h, secondHom[A, B](G, H))
+        ) in
+    let pair: V -> U = λ fg => pairHom[X, A, B](K, G, H, fst(fg), snd(fg)) in
+    equiv_[U, V](
+        split,
+        pair,
+        λ h => homExt[X, Prod(A, B)](K, P, pair(split(h)), h, λ x => refl),
+        λ fg => path i => (
+            homExt[X, A](K, G, fst(split(pair(fg))), fst(fg), λ x => refl, i),
+            homExt[X, B](K, H, snd(split(pair(fg))), snd(fg), λ x => refl, i)
+        )
+    )

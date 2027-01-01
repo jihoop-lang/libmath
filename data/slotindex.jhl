@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/decidable.jhl" { DecEq, decideBy }
+import "../foundations/empty.jhl" { absurd }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/sets.jhl" { boolSet, subtypePath }
+import "nat.jhl" { Nat, suc, zero }
+import "natorder.jhl" { NatBefore, decideNat, natLess, nothingBeforeZero }
+import "slots.jhl" { Slot, firstSlot, laterSlot }
+
+// A natural strictly below n can be stored as a slot of length n.
+// The projection back to Nat certifies that this loses no information.
+pub def slotOfNat(n: Nat): Pi(x: Nat, NatBefore(x, n) -> Slot(n)) =
+    match n {
+        zero => λ x => nothingBeforeZero(x),
+        suc(k) with (ih) => λ x => match x {
+                zero => λ p => firstSlot(Slot(k)),
+                suc(y) => λ p => laterSlot(Slot(k), ih(y, p))
+            }
+    }
+
+pub def natOfSlot(n: Nat): Slot(n) -> Nat =
+    match n {
+        zero => absurd(Nat),
+        suc(_) with (ih) => λ s => match s {
+                firstSlot => zero,
+                laterSlot(t) => suc(ih(t))
+            }
+    }
+
+pub lemma slotBack(n: Nat): Pi(x: Nat, Pi(p: NatBefore(x, n), Path(Nat, natOfSlot(n, slotOfNat(n, x, p)), x))) =
+    match n {
+        zero => λ x => λ p => match nothingBeforeZero(x, p) {},
+        suc(_) with (ih) => λ x => match x {
+                zero => λ p => refl,
+                suc(y) => λ p => path i => suc(ih(y, p, i))
+            }
+    }
+
+pub lemma slotBelow(n: Nat): Pi(i: Slot(n), NatBefore(natOfSlot(n, i), n)) =
+    match n {
+        zero => λ i => match i {},
+        suc(_) with (ih) => λ i => match i {
+                firstSlot => refl,
+                laterSlot(j) => ih(j)
+            }
+    }
+
+pub lemma slotIndexBack(n: Nat): Pi(i: Slot(n), Path(Slot(n), slotOfNat(n, natOfSlot(n, i), slotBelow(n, i)), i)) =
+    match n {
+        zero => λ i => match i {},
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => refl,
+                laterSlot(j) => path t => laterSlot(Slot(k), ih(j, t))
+            }
+    }
+
+pub def BoundedNat(n: Nat): Type = Sigma(x: Nat, NatBefore(x, n))
+
+pub def slotIndexEquiv(n: Nat): BiEquiv(Slot(n), BoundedNat(n)) =
+    let put: Slot(n) -> BoundedNat(n) = λ i => (natOfSlot(n, i), slotBelow(n, i)) in
+    let get = λ t: BoundedNat(n) => slotOfNat(n, fst(t), snd(t)) in
+    equiv_[Slot(n), BoundedNat(n)](
+        put,
+        get,
+        slotIndexBack(n),
+        λ t => subtypePath[Nat](
+            λ x => NatBefore(x, n),
+            λ x => boolSet(natLess(x, n), true),
+            put(get(t)),
+            t,
+            slotBack(n, fst(t), snd(t))
+        )
+    )
+
+pub opaque slotIndexInjective(n: Nat, i: Slot(n), j: Slot(n), p: Path(Nat, natOfSlot(n, i), natOfSlot(n, j))): Path(Slot(n), i, j) =
+    let e = slotIndexEquiv(n) in
+    biInjective(
+        fst(e),
+        snd(e),
+        i,
+        j,
+        subtypePath[Nat](
+            λ x => NatBefore(x, n),
+            λ x => boolSet(natLess(x, n), true),
+            fst(e)(i),
+            fst(e)(j),
+            p
+        )
+    )
+
+pub def decideSlot(n: Nat): DecEq(Slot(n)) =
+    decideBy[Slot(n), Nat](natOfSlot(n), slotIndexInjective(n), decideNat)

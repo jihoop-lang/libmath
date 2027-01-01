@@ -1,0 +1,176 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "bilinear.jhl" { BilinearMap, bilinearLeft, bilinearRight }
+import "group.jhl" { groupSet }
+import "linear.jhl" { composeLinear, idLinear }
+import "module.jhl" { LinearMap, Module, oneScalar, scalar, scalarAssoc }
+import "monoid.jhl" { makeMonoid }
+import "operation.jhl" { Associative, Commutative }
+import "ring.jhl" { CommRing, makeCommRing, oneTimes, ringOne, times, timesAssoc }
+import "ringhom.jhl" { RingHom }
+
+// Test linear identities on a family of module generators. In a scalar
+// extension 1 ⊗ a generates over the new coefficient ring.
+pub def LinearGenerators[B: Type, A: Type, X: Type](D: CommRing(B), W: Module(B, X, D), i: A -> X): Type(1) =
+    Pi(Y: Type, Pi(V: Module(B, Y, D), Pi(f: LinearMap[B, X, Y](D, W, V), Pi(g: LinearMap[B, X, Y](D, W, V), (Pi(a: A, Path(Y, fst(fst(f))(i(a)), fst(fst(g))(i(a))))) -> Pi(x: X, Path(Y, fst(fst(f))(x), fst(fst(g))(x)))))))
+
+pub def ProductOnGenerators[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    p: BilinearMap[B, X, X, X](D, W, W, W)
+): Type =
+    Pi(a: A, Pi(b: A, Path(X, fst(p)(i(a))(i(b)), i(times(fst(C), a, b)))))
+
+pub opaque generatorAssociativity[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)
+): Associative(X, fst(p)) =
+    let m = fst(p) in
+    let a = times(fst(C)) in
+    let l = bilinearLeft[B, X, X, X](D, W, W, W, p) in
+    let r = bilinearRight[B, X, X, X](D, W, W, W, p) in
+    let c = composeLinear[B, X, X, X](D, W, W, W) in
+    let u = e(X, W) in
+    λ x => λ y => λ z => u(
+        c(r(y), r(z)),
+        r(m(y, z)),
+        λ b => u(
+            c(l(i(b)), r(z)),
+            c(r(z), l(i(b))),
+            λ d => u(
+                l(m(i(b), i(d))),
+                c(l(i(d)), l(i(b))),
+                λ f => let left = concat(path j => m(q(b, d, j), i(f)), i(a(a(b, d), f)), q(a(b, d), f)) in
+                let right = concat(path j => m(i(b), q(d, f, j)), i(a(b, a(d, f))), q(b, a(d, f))) in
+                path j => hcomp(
+                    X,
+                    i(timesAssoc(fst(C), b, d, f, j)),
+                    rev(j),
+                    path k => left(rev(k)),
+                    j,
+                    path k => right(rev(k))
+                ),
+                z
+            ),
+            y
+        ),
+        x
+    )
+
+pub opaque generatorCommutativity[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)
+): Commutative(X, fst(p)) =
+    let l = bilinearLeft[B, X, X, X](D, W, W, W, p) in
+    let r = bilinearRight[B, X, X, X](D, W, W, W, p) in
+    let u = e(X, W) in
+    λ x => λ y => u(
+        r(y),
+        l(y),
+        λ a => u(
+            l(i(a)),
+            r(i(a)),
+            λ b => path j => hcomp(
+                X,
+                i(snd(C)(a)(b)(j)),
+                rev(j),
+                path k => q(a, b, rev(k)),
+                j,
+                path k => q(b, a, rev(k))
+            ),
+            y
+        ),
+        x
+    )
+
+pub opaque generatorIdentity[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)
+): Pi(x: X, Path(X, fst(p)(i(ringOne(fst(C))))(x), x)) =
+    let a = ringOne(fst(C)) in
+    let h = bilinearLeft[B, X, X, X](D, W, W, W, p, i(a)) in
+    e(
+        X,
+        W,
+        h,
+        idLinear[B, X](D, W),
+        λ b => concat(q(a, b), i(b), path j => i(oneTimes(fst(C), b, j)))
+    )
+
+pub def generatedRing[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)
+): CommRing(X) =
+    let c = generatorCommutativity[A, B, X](C, D, W, i, e, p, q) in
+    let a = i(ringOne(fst(C))) in
+    let l = generatorIdentity[A, B, X](C, D, W, i, e, p, q) in
+    let h = generatorAssociativity[A, B, X](C, D, W, i, e, p, q) in
+    let M = makeMonoid[X](fst(p), groupSet(fst(fst(W))), h, a, l, λ x => concat(c(x, a), x, l(x))) in
+    makeCommRing[X](fst(W), M, c, λ x => fst(fst(snd(p))(x)))
+
+// The scalar action coincides with multiplication by the image of b.
+pub opaque scalarProductLaw[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p),
+    b: B,
+    x: X
+): Path(X, fst(p)(scalar[B, X](D, W, b, i(ringOne(fst(C)))))(x), scalar[B, X](D, W, b, x)) =
+    let t = snd(snd(snd(p))(x))(b)(i(ringOne(fst(C)))) in
+    concat(
+        t,
+        scalar[B, X](D, W, b, x),
+        path j => scalar[B, X](D, W, b, generatorIdentity[A, B, X](C, D, W, i, e, p, q, x, j))
+    )
+
+pub def generatedScalars[A: Type, B: Type, X: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p)
+): RingHom(B, X, D, generatedRing[A, B, X](C, D, W, i, e, p, q)) =
+    let a = i(ringOne(fst(C))) in
+    let j = λ b: B => scalar[B, X](D, W, b, a) in
+    (
+        j,
+        (
+            fst(snd(snd(snd(W))))(a),
+            (
+                λ b => λ c => concat(
+                    scalarAssoc[B, X](D, W, b, c, a),
+                    fst(p)(j(b))(j(c)),
+                    sym(scalarProductLaw[A, B, X](C, D, W, i, e, p, q, b, j(c)))
+                ),
+                oneScalar[B, X](D, W, a)
+            )
+        )
+    )

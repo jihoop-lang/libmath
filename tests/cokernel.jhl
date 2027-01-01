@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cokernel.jhl" { IsCokernel, cokernelIso }
+import "../algebra/dual.jhl" { DualF2, dualResidue, dualRing, epsilon }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/module.jhl" { LinearMap, Module, multiplyLinear, regularModule, restrictScalars }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/rightexact.jhl" {
+    Cokernel,
+    RightExact,
+    cokernelMap,
+    cokernelModule,
+    cokernelRightExact,
+    cokernelUniversal,
+    cokernelZero,
+    rightExactCokernel
+}
+import "../algebra/scalars.jhl" { ringLinear }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/surjection.jhl" { FiberOf, sectionOnto }
+import "../foundations/truncation.jhl" { inc, truncIsProp, truncRec }
+
+// For A = F₂[ε], the sequence A --ε--> A --residue--> F₂ -> 0
+// is right exact. Its first map itself has a nontrivial kernel.
+private def U(): Module(DualF2, DualF2, dualRing) = regularModule(dualRing)
+
+private def W(): Module(DualF2, Bool, dualRing) =
+    restrictScalars[DualF2, Bool, Bool](dualRing, f2CommRing, dualResidue, regularModule(f2CommRing))
+
+private def f(): LinearMap[DualF2, DualF2, DualF2](dualRing, U, U) =
+    multiplyLinear[DualF2, DualF2](dualRing, U, epsilon)
+
+private def g(): LinearMap[DualF2, DualF2, Bool](dualRing, U, W) =
+    ringLinear[DualF2, Bool](dualRing, f2CommRing, dualResidue)
+
+private lemma exact(): RightExact[DualF2, DualF2, DualF2, Bool](dualRing, U, U, W, f, g) =
+    let F = FiberOf(DualF2, DualF2, fst(fst(f))) in
+    (
+        sectionOnto[DualF2, Bool](fst(fst(g)), λ a => (a, false), λ a => refl),
+        λ x => let K = Path(Bool, fst(x), false) in
+        let I_ = InImage[DualF2, DualF2](fst(fst(f)), x) in
+        let get = λ p: K => inc(F(x), ((snd(x), false), path i => (p(rev(i)), snd(x)))) in
+        let put = truncRec[F(x), K](λ w => path i => fst(snd(w)(rev(i))), boolSet(fst(x), false)) in
+        equiv_[K, I_](
+            get,
+            put,
+            λ p => boolSet(fst(x), false, put(get(p)), p),
+            λ h => truncIsProp(F(x), get(put(h)), h)
+        )
+    )
+
+private def presents(): IsCokernel[DualF2, DualF2, DualF2, Bool](dualRing, U, U, W, f, g) =
+    rightExactCokernel[DualF2, DualF2, DualF2, Bool](dualRing, U, U, W, f, g, exact)
+
+private def Q(): Type = Cokernel[DualF2, DualF2, DualF2](dualRing, U, U, f)
+
+private def T(): Module(DualF2, Q, dualRing) =
+    cokernelModule[DualF2, DualF2, DualF2](dualRing, U, U, f)
+
+private def projection(): LinearMap[DualF2, DualF2, Q](dualRing, U, T) =
+    cokernelMap[DualF2, DualF2, DualF2](dualRing, U, U, f)
+
+private def q(): DualF2 -> Q = fst(fst(projection))
+
+private def iso(): ModuleIso[DualF2, Q, Bool](dualRing, T, W) =
+    cokernelIso[DualF2, DualF2, DualF2, Q, Bool](
+        dualRing,
+        U,
+        U,
+        T,
+        W,
+        f,
+        projection,
+        g,
+        cokernelUniversal[DualF2, DualF2, DualF2](dualRing, U, U, f),
+        presents
+    )
+
+private lemma compute(x: DualF2): Path(Bool, fst(fst(fst(iso)))(q(x)), fst(x)) = refl
+
+private lemma kill(): Path(Q, q(epsilon), q((false, false))) =
+    cokernelZero[DualF2, DualF2, DualF2](dualRing, U, U, f, (true, false))
+
+private lemma separate(p: Path(Q, q((true, true)), q(epsilon))): Empty =
+    trueNonzero(path i => fst(fst(fst(iso)))(p(i)))
+
+private lemma recover(x: DualF2, p: Path(Q, q(x), q((false, false)))): InImage[DualF2, DualF2](fst(fst(f)), x) =
+    let r = cokernelRightExact[DualF2, DualF2, DualF2, Q](
+            dualRing,
+            U,
+            U,
+            T,
+            f,
+            projection,
+            cokernelUniversal[DualF2, DualF2, DualF2](dualRing, U, U, f)
+        ) in
+    fst(snd(r)(x))(p)

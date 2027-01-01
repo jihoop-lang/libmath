@@ -1,0 +1,175 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf, sectionMul }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/space.jhl" { Open, Space, SubOpen, intersectOpen }
+import "../line/sections.jhl" { LineSections, factorOnCommon, leftOnCommon, weightedRight }
+import "../line/transition.jhl" { InverseTransition, Transition, commonPatch }
+import "../sheaves/cocycle.jhl" { frameOverlapEquation }
+import "../sheaves/descent.jhl" { restrictVia }
+import "../sheaves/frame.jhl" { frameRead, frameReadRestrict }
+import "../sheaves/line.jhl" { LineFrame }
+import "../sheaves/module.jhl" { ModuleSections, SheafOfModules, moduleRestrict }
+import "../sheaves/transition.jhl" { frameFactor, frameFactorInverse }
+
+// The coefficient of the second basis vector in the first frame.
+// The covering hypothesis is only needed for the inverse construction.
+pub def frameTransition(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    e: LineFrame(T, O, L, V),
+    f: LineFrame(T, O, L, W)
+): Transition(T, O) =
+    (V, (W, frameFactor(T, O, L, V, W, e, f)))
+
+pub def frameTransitionInverse(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    e: LineFrame(T, O, L, V),
+    f: LineFrame(T, O, L, W)
+): InverseTransition(T, O, frameTransition(T, O, L, V, W, e, f)) =
+    frameFactorInverse(T, O, L, V, W, e, f)
+
+pub def patchRead(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    e: LineFrame(T, O, L, V),
+    U: Open(T),
+    s: ModuleSections(T, O, L, U)
+): RingSections(T, O, intersectOpen(T, U, V)) =
+    let A = intersectOpen(T, U, V) in
+    frameRead(
+        T,
+        O,
+        L,
+        V,
+        e,
+        A,
+        λ x => λ t => snd(t),
+        moduleRestrict(T, O, L, U, A, λ x => λ t => fst(t), s)
+    )
+
+pub opaque patchReadVia(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    e: LineFrame(T, O, L, V),
+    U: Open(T),
+    D: Open(T),
+    u: SubOpen(T, D, U),
+    v: SubOpen(T, D, V),
+    j: SubOpen(T, D, intersectOpen(T, U, V)),
+    s: ModuleSections(T, O, L, U)
+): Path(
+    RingSections(T, O, D),
+    restrictSection(T, fst(O), intersectOpen(T, U, V), D, j, patchRead(T, O, L, V, e, U, s)),
+    frameRead(T, O, L, V, e, D, v, moduleRestrict(T, O, L, U, D, u, s))
+) =
+    let A = intersectOpen(T, U, V) in
+    let p: SubOpen(T, A, U) = λ x => λ t => fst(t) in
+    let read = frameRead(T, O, L, V, e, D, v) in
+    concat(
+        frameReadRestrict(
+            T,
+            O,
+            L,
+            V,
+            e,
+            A,
+            D,
+            λ x => λ t => snd(t),
+            v,
+            j,
+            moduleRestrict(T, O, L, U, A, p, s)
+        ),
+        read(moduleRestrict(T, O, L, U, D, u, s)),
+        path i => read(restrictVia(T, fst(L), U, A, D, p, j, u, s, i))
+    )
+
+private opaque patchReadEquation(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    e: LineFrame(T, O, L, V),
+    f: LineFrame(T, O, L, W),
+    U: Open(T),
+    s: ModuleSections(T, O, L, U)
+): let d = frameTransition(T, O, L, V, W, e, f) in
+Path(
+    RingSections(T, O, commonPatch(T, O, d, U)),
+    leftOnCommon(T, O, d, U, patchRead(T, O, L, V, e, U, s)),
+    weightedRight(T, O, d, U, patchRead(T, O, L, W, f, U, s))
+) =
+    let d = frameTransition(T, O, L, V, W, e, f) in
+    let C = commonPatch(T, O, d, U) in
+    let u: SubOpen(T, C, U) = λ x => λ t => fst(t) in
+    let v: SubOpen(T, C, V) = λ x => λ t => fst(snd(t)) in
+    let w: SubOpen(T, C, W) = λ x => λ t => snd(snd(t)) in
+    let h = frameOverlapEquation(
+            T,
+            O,
+            L,
+            V,
+            W,
+            e,
+            f,
+            C,
+            v,
+            w,
+            λ x => λ t => snd(t),
+            moduleRestrict(T, O, L, U, C, u, s)
+        ) in
+    path i => hcomp(
+        RingSections(T, O, C),
+        h(i),
+        rev(i),
+        path k => patchReadVia(T, O, L, V, e, U, C, u, v, λ x => λ t => (fst(t), fst(snd(t))), s, rev(k)),
+        i,
+        path k => sectionMul(
+            T,
+            O,
+            C,
+            factorOnCommon(T, O, d, U),
+            patchReadVia(
+                T,
+                O,
+                L,
+                W,
+                f,
+                U,
+                C,
+                u,
+                w,
+                λ x => λ t => (fst(t), snd(snd(t))),
+                s,
+                rev(k)
+            )
+        )
+    )
+
+pub def framedRead(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    W: Open(T),
+    e: LineFrame(T, O, L, V),
+    f: LineFrame(T, O, L, W),
+    U: Open(T),
+    s: ModuleSections(T, O, L, U)
+): LineSections(T, O, frameTransition(T, O, L, V, W, e, f), U) =
+    (
+        (patchRead(T, O, L, V, e, U, s), patchRead(T, O, L, W, f, U, s)),
+        patchReadEquation(T, O, L, V, W, e, f, U, s)
+    )

@@ -1,0 +1,167 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { invMul }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive, ringZero, times, timesZero }
+import "../algebra/ringhom.jhl" { addHom, mapMul }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "clamp.jhl" { clampNatural, clampOp }
+import "cycles.jhl" { PiCycle }
+import "faceofrepeat.jhl" { RepeatRule, adjacentFace, boundaryCut, boundaryFirst, repeatFaceRule }
+import "interval.jhl" { Cut, insideCut, lowCut, onCuts }
+import "omission.jhl" { omitCuts, omitOp }
+import "prismface.jhl" { cycleThroughZero }
+import "prismrows.jhl" { RowPattern }
+import "simplex.jhl" { SimplexOp, degeneracyOp, simplexCompose, simplexExt, simplexId }
+import "simplicial.jhl" { SimplicialRing, act, actCompose }
+
+// Vary the scalar through the represented simplex while keeping the
+// cycle fixed. Subtract the initial product so the first row vanishes.
+pub def scalarProductAt[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    b: X(n),
+    x: X(n),
+    m: Nat,
+    f: SimplexOp(n, m),
+    u: Cut(Slot(m))
+): X(m) =
+    let a = act[X](S, n, m) in
+    times(fst(fst(S)(m)), fst(a(clampOp(n, m, f, u)))(b), fst(a(f))(x))
+
+pub def scalarChange[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    b: X(n),
+    x: X(n),
+    m: Nat,
+    f: SimplexOp(n, m),
+    u: Cut(Slot(m))
+): X(m) =
+    let h = scalarProductAt[X](S, n, b, x, m, f) in
+    difference(additive(fst(fst(S)(m))), h(lowCut(Slot(m))), h(u))
+
+pub opaque scalarProductNatural[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    b: X(n),
+    x: X(n),
+    m: Nat,
+    k: Nat,
+    f: SimplexOp(n, m),
+    g: SimplexOp(m, k),
+    u: Cut(Slot(m))
+): Path(
+    X(k),
+    fst(act[X](S, m, k, g))(scalarProductAt[X](S, n, b, x, m, f, u)),
+    scalarProductAt[X](S, n, b, x, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u))
+) =
+    let a = act[X](S, n, m) in
+    let w = clampOp(n, m, f, u) in
+    let r = clampNatural(n, m, k, f, g, u) in
+    let p = concat(
+            actCompose[X](S, n, m, k, w, g, b),
+            fst(act[X](S, n, k, r(i1)))(b),
+            path i => fst(act[X](S, n, k, r(i)))(b)
+        ) in
+    let q = actCompose[X](S, n, m, k, f, g, x) in
+    concat(
+        mapMul[X(m), X(k)](fst(S)(m), fst(S)(k), act[X](S, m, k, g), fst(a(w))(b), fst(a(f))(x)),
+        times(fst(fst(S)(k)), p(i1), q(i1)),
+        path i => times(fst(fst(S)(k)), p(i), q(i))
+    )
+
+pub opaque scalarChangeNatural[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    b: X(n),
+    x: X(n),
+    m: Nat,
+    k: Nat,
+    f: SimplexOp(n, m),
+    g: SimplexOp(m, k),
+    u: Cut(Slot(m))
+): Path(
+    X(k),
+    fst(act[X](S, m, k, g))(scalarChange[X](S, n, b, x, m, f, u)),
+    scalarChange[X](S, n, b, x, k, simplexCompose(n, m, k, f, g), onCuts(m, k, fst(g), u))
+) =
+    let C = fst(S)(m) in
+    let D = fst(S)(k) in
+    let G = additive(fst(D)) in
+    let h = addHom[X(m), X(k)](C, D, act[X](S, m, k, g)) in
+    let t = scalarProductAt[X](S, n, b, x, m, f) in
+    let w = lowCut(Slot(m)) in
+    let p = scalarProductNatural[X](S, n, b, x, m, k, f, g) in
+    concat(
+        mapDifference[X(m), X(k)](additive(fst(C)), G, h, t(w), t(u)),
+        difference(G, p(w, i1), p(u, i1)),
+        path i => difference(G, p(w, i), p(u, i))
+    )
+
+private opaque scalarRepeat[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    b: X(n),
+    x: PiCycle[X](S, n),
+    a: Bool,
+    f: SimplexOp(n, n),
+    u: Cut(Slot(n)),
+    v: Cut(Slot(n))
+): RepeatRule(n, a, fst(f), u, v) -> Path(
+    X(n),
+    scalarChange[X](S, n, b, fst(fst(x)), n, f, u),
+    if a { scalarChange[X](S, n, b, fst(fst(x)), n, simplexId(n), v) } else { ringZero(fst(fst(S)(n))) }
+) =
+    let t = fst(fst(x)) in
+    let R = fst(fst(S)(n)) in
+    let G = additive(R) in
+    let z = ringZero(R) in
+    if a { λ p => let e = simplexExt(n, n, f, simplexId(n), λ i => path j => fst(p)(j)(i)) in
+        path j => scalarChange[X](S, n, b, t, n, e(j), snd(p)(j)) } else { λ p => let q = cycleThroughZero[X](S, n, x, f, p) in
+        let h = λ c: Cut(Slot(n)) => let w = fst(act[X](S, n, n, clampOp(n, n, f, c)))(b) in
+            concat(path j => times(R, w, q(j)), z, timesZero(R, w)) in
+        concat(path j => difference(G, h(lowCut(Slot(n)), j), h(u, j)), z, invMul(G, z)) }
+
+pub def scalarTerm[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n), i: Slot(suc(n))): X(suc(n)) =
+    scalarChange[X](S, n, b, fst(fst(x)), suc(n), degeneracyOp(n, i), insideCut(Slot(suc(n)), i))
+
+pub opaque scalarRows[X: Nat -> Type](S: SimplicialRing(X), n: Nat, b: X(n), x: PiCycle[X](S, n)): RowPattern[X](
+    S,
+    n,
+    scalarTerm[X](S, n, b, x),
+    λ j => scalarChange[X](S, n, b, fst(fst(x)), n, simplexId(n), boundaryCut(n, j))
+) =
+    let a = fst(fst(x)) in
+    let r = simplexId(n) in
+    let G = additive(fst(fst(S)(n))) in
+    (
+        λ j => match j {
+            firstSlot => concat(
+                    sym(invMul(G, scalarProductAt[X](S, n, b, a, n, r, lowCut(Slot(n))))),
+                    scalarChange[X](S, n, b, a, n, r, boundaryFirst(n, i0)),
+                    path k => scalarChange[X](S, n, b, a, n, r, boundaryFirst(n, rev(k)))
+                ),
+            laterSlot(_) => refl
+        },
+        λ i => λ j => let f = degeneracyOp(n, i) in
+        let g = omitOp(n, j) in
+        let p = scalarRepeat[X](
+                S,
+                n,
+                b,
+                x,
+                adjacentFace(n, i, j),
+                simplexCompose(n, suc(n), n, f, g),
+                omitCuts(n, j, i),
+                boundaryCut(n, j),
+                repeatFaceRule(n, i, j)
+            ) in
+        concat(
+            scalarChangeNatural[X](S, n, b, a, suc(n), n, f, g, insideCut(Slot(suc(n)), i)),
+            p(i1),
+            p
+        )
+    )

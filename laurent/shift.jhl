@@ -1,0 +1,210 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulAssoc, mulUnit }
+import "../algebra/localring.jhl" { cancelUnit }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    oneTimes,
+    plus,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    timesZero
+}
+import "../algebra/ringhom.jhl" { mapAdd }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/surjection.jhl" { Injective }
+import "../foundations/unit.jhl" { One }
+import "core.jhl" {
+    Laurent,
+    laurentInverse,
+    laurentLeft,
+    laurentRight,
+    laurentRing,
+    laurentScalar,
+    laurentT,
+    laurentU
+}
+import "division.jhl" { polyCons, polyExpansion, polyHead, polyHeadCons, polyTail, polyTailCons }
+import "parts.jhl" { LaurentParts, laurentCombine, laurentLeftShift, laurentNegative, laurentPositive }
+
+// Multiplication by t moves the first coefficient on the u side
+// into the middle. Multiplication by u does the reverse.
+pub def partsForward[R: Type](K: CommRing(R), z: LaurentParts(K)): LaurentParts(K) =
+    let y = snd(snd(z)) in
+    (polyHead(K, y), (polyCons(K, fst(z), fst(snd(z))), polyTail(K, y)))
+
+pub def partsBackward[R: Type](K: CommRing(R), z: LaurentParts(K)): LaurentParts(K) =
+    let x = fst(snd(z)) in
+    (polyHead(K, x), (polyTail(K, x), polyCons(K, fst(z), snd(snd(z)))))
+
+pub opaque partsForwardBack[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(LaurentParts(K), partsForward(K, partsBackward(K, z)), z) =
+    let c = fst(z) in
+    let y = snd(snd(z)) in
+    path i => (
+        polyHeadCons(K, c, y, i),
+        (polyExpansion(K, fst(snd(z)), i), polyTailCons(K, c, y, i))
+    )
+
+pub opaque partsBackForward[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(LaurentParts(K), partsBackward(K, partsForward(K, z)), z) =
+    let c = fst(z) in
+    let x = fst(snd(z)) in
+    path i => (
+        polyHeadCons(K, c, x, i),
+        (polyTailCons(K, c, x, i), polyExpansion(K, snd(snd(z)), i))
+    )
+
+pub def partsShiftEquiv[R: Type](K: CommRing(R)): BiEquiv(LaurentParts(K), LaurentParts(K)) =
+    equiv_[LaurentParts(K), LaurentParts(K)](partsForward(K), partsBackward(K), partsBackForward(K), partsForwardBack(K))
+
+pub opaque partsForwardInjective[R: Type](K: CommRing(R)): Injective(LaurentParts(K), LaurentParts(K), partsForward(K)) =
+    λ z => λ w => λ e => path i => hcomp(
+        LaurentParts(K),
+        partsBackward(K, e(i)),
+        rev(i),
+        path j => partsBackForward(K, z, j),
+        i,
+        path j => partsBackForward(K, w, j)
+    )
+
+// Left and right chart restrictions on constant/remainder pairs.
+pub opaque laurentLeftCons[R: Type](K: CommRing(R), c: R, x: Univariate(K)): Path(
+    Laurent(K),
+    fst(laurentLeft(K))(polyCons(K, c, x)),
+    plus(fst(laurentRing(K)), fst(laurentScalar(K))(c), laurentPositive(K, x))
+) =
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let p = mapAdd[Univariate(K), Laurent(K)](C, D, laurentLeft(K), fst(polyScalar(K, One))(c), times(fst(C), polyT(K), x)) in
+    let a = fst(laurentScalar(K))(c) in
+    concat(
+        p,
+        plus(fst(D), a, laurentPositive(K, x)),
+        path i => plus(fst(D), a, laurentLeftShift(K, x, i))
+    )
+
+pub lemma laurentRightCons[R: Type](K: CommRing(R), c: R, y: Univariate(K)): Path(
+    Laurent(K),
+    fst(laurentRight(K))(polyCons(K, c, y)),
+    plus(fst(laurentRing(K)), fst(laurentScalar(K))(c), laurentNegative(K, y))
+) =
+    refl
+
+pub opaque combineNonnegative[R: Type](K: CommRing(R), c: R, x: Univariate(K)): Path(
+    Laurent(K),
+    laurentCombine(K, (c, (x, ringZero(fst(polyRing(K, One)))))),
+    fst(laurentLeft(K))(polyCons(K, c, x))
+) =
+    let S = fst(laurentRing(K)) in
+    let p = laurentPositive(K, x) in
+    let e = concat(path i => plus(S, p, timesZero(S, laurentU(K), i)), p, mulUnit(additive(S), p)) in
+    let q = sym(laurentLeftCons(K, c, x)) in
+    concat(path i => plus(S, fst(laurentScalar(K))(c), e(i)), q(i1), q)
+
+pub opaque combineLeft[R: Type](K: CommRing(R), p: Univariate(K)): Path(
+    Laurent(K),
+    laurentCombine(K, (polyHead(K, p), (polyTail(K, p), ringZero(fst(polyRing(K, One)))))),
+    fst(laurentLeft(K))(p)
+) =
+    concat(
+        combineNonnegative(K, polyHead(K, p), polyTail(K, p)),
+        fst(laurentLeft(K))(p),
+        path i => fst(laurentLeft(K))(polyExpansion(K, p, i))
+    )
+
+private opaque unshift[A: Type](D: CommRing(A), t: A, u: A, e: Path(A, times(fst(D), t, u), ringOne(fst(D))), y: A): Path(A, times(fst(D), t, times(fst(D), u, y)), y) =
+    let S = fst(D) in
+    path i => hcomp(
+        A,
+        times(S, e(i), y),
+        rev(i),
+        path j => timesAssoc(S, t, u, y, j),
+        i,
+        path j => oneTimes(S, y, j)
+    )
+
+private opaque shiftSum[A: Type](
+    D: CommRing(A),
+    t: A,
+    u: A,
+    e: Path(A, times(fst(D), t, u), ringOne(fst(D))),
+    c: A,
+    a: A,
+    d: A,
+    b: A
+): let m = times(fst(D)) in
+let p = plus(fst(D)) in
+Path(A, p(d, p(m(t, p(c, a)), b)), m(t, p(c, p(a, m(u, p(d, b)))))) =
+    let S = fst(D) in
+    let m = times(S) in
+    let p = plus(S) in
+    let r = mulAssoc(additive(S)) in
+    let x = m(t, p(c, a)) in
+    let y = p(d, b) in
+    let q = path i => hcomp(
+            A,
+            p(snd(fst(S))(d)(x)(i), b),
+            rev(i),
+            path j => r(d, x, b, j),
+            i,
+            path j => r(x, d, b, j)
+        ) in
+    let l = path i => p(x, unshift(D, t, u, e, y, rev(i))) in
+    let h = path i => m(t, r(c, a, m(u, y), i)) in
+    concat(
+        q,
+        h(i1),
+        concat(l, h(i1), concat(sym(distribLeft(S, t, p(c, a), m(u, y))), h(i1), h))
+    )
+
+pub opaque combineForward[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(
+    Laurent(K),
+    laurentCombine(K, partsForward(K, z)),
+    times(fst(laurentRing(K)), laurentT(K), laurentCombine(K, z))
+) =
+    let D = laurentRing(K) in
+    let p = plus(fst(D)) in
+    let m = times(fst(D)) in
+    let c = fst(z) in
+    let x = fst(snd(z)) in
+    let y = snd(snd(z)) in
+    let a = fst(laurentScalar(K))(c) in
+    let b = laurentPositive(K, x) in
+    let d = fst(laurentScalar(K))(polyHead(K, y)) in
+    let f = laurentNegative(K, polyTail(K, y)) in
+    let t = laurentT(K) in
+    let u = laurentU(K) in
+    path i => hcomp(
+        Laurent(K),
+        shiftSum(D, t, u, laurentInverse(K), a, b, d, f, i),
+        rev(i),
+        path j => p(d, p(m(t, laurentLeftCons(K, c, x, rev(j))), f)),
+        i,
+        path j => m(t, p(a, p(b, m(u, fst(laurentRight(K))(polyExpansion(K, y, j))))))
+    )
+
+pub opaque combineBackward[R: Type](K: CommRing(R), z: LaurentParts(K)): Path(
+    Laurent(K),
+    laurentCombine(K, partsBackward(K, z)),
+    times(fst(laurentRing(K)), laurentU(K), laurentCombine(K, z))
+) =
+    let D = laurentRing(K) in
+    let m = times(fst(D)) in
+    let f = laurentCombine(K) in
+    let t = laurentT(K) in
+    let u = laurentU(K) in
+    let e = laurentInverse(K) in
+    let x = partsBackward(K, z) in
+    let l = concat(sym(combineForward(K, x)), f(z), path i => f(partsForwardBack(K, z, i))) in
+    cancelUnit(
+        D,
+        t,
+        (u, e),
+        f(x),
+        m(u, f(z)),
+        concat(l, m(t, m(u, f(z))), sym(unshift(D, t, u, e, f(z))))
+    )

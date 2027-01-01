@@ -1,0 +1,123 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../geometry/ringsheaf.jhl" { RingSheaf }
+import "../geometry/sheaf.jhl" { restrictSection, sectionExt }
+import "../geometry/space.jhl" { Open, Space, SubOpen, intersectOpen }
+import "../sheaves/condition.jhl" { OpenPresheaf }
+import "sections.jhl" { LineSections, lineByValues, lineExt, lineSectionsSet }
+import "transition.jhl" { Transition, leftPatch, rightPatch }
+
+pub def patchSubOpen(T: Space, U: Open(T), V: Open(T), j: SubOpen(T, V, U), W: Open(T)): SubOpen(T, intersectOpen(T, V, W), intersectOpen(T, U, W)) =
+    λ x => λ p => (j(x, fst(p)), snd(p))
+
+pub def lineRestrict(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    V: Open(T),
+    j: SubOpen(T, V, U),
+    s: LineSections(T, O, d, U)
+): LineSections(T, O, d, V) =
+    let L = leftPatch(T, O, d) in
+    let R = rightPatch(T, O, d) in
+    let a = restrictSection(T, fst(O), L(U), L(V), patchSubOpen(T, U, V, j, fst(d)), fst(fst(s))) in
+    let b = restrictSection(T, fst(O), R(U), R(V), patchSubOpen(T, U, V, j, fst(snd(d))), snd(fst(s))) in
+    (
+        (a, b),
+        lineByValues(
+            T,
+            O,
+            d,
+            V,
+            a,
+            b,
+            λ x => λ v => λ l => λ r => path i => fst(snd(s)(i))(x)((j(x, v), (l, r)))
+        )
+    )
+
+pub opaque lineRestrictId(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    s: LineSections(T, O, d, U)
+): Path(LineSections(T, O, d, U), lineRestrict(T, O, d, U, U, λ x => λ u => u, s), s) =
+    let b = lineRestrict(T, O, d, U, U, λ x => λ u => u, s) in
+    lineExt(
+        T,
+        O,
+        d,
+        U,
+        b,
+        s,
+        sectionExt(
+            T,
+            fst(O),
+            leftPatch(T, O, d, U),
+            fst(fst(b)),
+            fst(fst(s)),
+            λ x => λ v => refl
+        ),
+        sectionExt(
+            T,
+            fst(O),
+            rightPatch(T, O, d, U),
+            snd(fst(b)),
+            snd(fst(s)),
+            λ x => λ v => refl
+        )
+    )
+
+pub opaque lineRestrictComp(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    V: Open(T),
+    W: Open(T),
+    j: SubOpen(T, U, V),
+    k: SubOpen(T, V, W),
+    s: LineSections(T, O, d, W)
+): Path(
+    LineSections(T, O, d, U),
+    lineRestrict(T, O, d, W, U, λ x => λ u => k(x, j(x, u)), s),
+    lineRestrict(T, O, d, V, U, j, lineRestrict(T, O, d, W, V, k, s))
+) =
+    let a = lineRestrict(T, O, d, W, U, λ x => λ u => k(x, j(x, u)), s) in
+    let b = lineRestrict(T, O, d, V, U, j, lineRestrict(T, O, d, W, V, k, s)) in
+    lineExt(
+        T,
+        O,
+        d,
+        U,
+        a,
+        b,
+        sectionExt(
+            T,
+            fst(O),
+            leftPatch(T, O, d, U),
+            fst(fst(a)),
+            fst(fst(b)),
+            λ x => λ v => refl
+        ),
+        sectionExt(
+            T,
+            fst(O),
+            rightPatch(T, O, d, U),
+            snd(fst(a)),
+            snd(fst(b)),
+            λ x => λ v => refl
+        )
+    )
+
+pub def linePresheaf(T: Space, O: RingSheaf(T), d: Transition(T, O)): OpenPresheaf(T) =
+    (
+        LineSections(T, O, d),
+        (
+            lineSectionsSet(T, O, d),
+            (
+                λ U => λ V => lineRestrict(T, O, d, V, U),
+                (lineRestrictId(T, O, d), lineRestrictComp(T, O, d))
+            )
+        )
+    )

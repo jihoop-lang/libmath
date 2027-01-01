@@ -1,0 +1,130 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { characteristicTwo, f2CommRing }
+import "../algebra/reflection.jhl" *
+import "../algebra/ring.jhl" { CommRing, plus, ringNeg, ringOne, ringZero, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/list.jhl" { cons_, nil_ }
+import "../data/nat.jhl" { Nat, suc, zero }
+
+private def x(): RingExpr = rVar(zero)
+
+private def y(): RingExpr = rVar(suc(zero))
+
+private def z(): RingExpr = rVar(suc(suc(zero)))
+
+private def square(e: RingExpr): RingExpr = rMul(e, e)
+
+// Read the equality as an ordinary ring identity in any universe.
+private lemma differenceOfSquares.{u = 0}[A: Type(u)](C: CommRing(A), a: A, b: A): Path(
+    A,
+    times(fst(C), plus(fst(C), a, b), plus(fst(C), a, ringNeg(fst(C), b))),
+    plus(fst(C), times(fst(C), a, a), ringNeg(fst(C), times(fst(C), b, b)))
+) =
+    let values = valueCons(a, λ jhl_unused845 => b) in
+    ringProof(C, values, rMul(rAdd(x, y), rSub(x, y)), rSub(square(x), square(y)), refl)
+
+private lemma unitAndSigns[A: Type](C: CommRing(A), a: A): Path(
+    A,
+    plus(
+        fst(C),
+        times(fst(C), ringNeg(fst(C), a), ringNeg(fst(C), ringOne(fst(C)))),
+        ringZero(fst(C))
+    ),
+    a
+) =
+    ringProof(C, λ jhl_unused1138 => a, rAdd(rMul(rNeg(x), rNeg(rOne)), rZero), x, refl)
+
+private lemma repeated[A: Type](C: CommRing(A), a: A, b: A): Path(
+    A,
+    times(fst(C), plus(fst(C), a, b), plus(fst(C), a, b)),
+    plus(
+        fst(C),
+        plus(
+            fst(C),
+            times(fst(C), a, a),
+            plus(fst(C), times(fst(C), a, b), times(fst(C), a, b))
+        ),
+        times(fst(C), b, b)
+    )
+) =
+    let v = ringValues(ringZero(fst(C)), cons_(A, a, cons_(A, b, nil_(A)))) in
+    let middle = rAdd(rMul(x, y), rMul(x, y)) in
+    ringProof(C, v, square(rAdd(x, y)), rAdd(rAdd(square(x), middle), square(y)), refl)
+
+private lemma zeroExponent(): RingCertificate(rPow(x, zero), rOne) = refl
+
+private lemma characteristic(b: Bool): Path(Bool, plus(fst(f2CommRing), b, b), false) =
+    ringProofUsing(
+        f2CommRing,
+        λ jhl_unused1858 => b,
+        rAdd(x, x),
+        rZero,
+        rScale(rOne, rAdd(x, x), rZero),
+        characteristicTwo(b),
+        refl
+    )
+
+private lemma reorder(): RingCertificate(rMul(rMul(x, z), y), rMul(y, rMul(z, x))) = refl
+
+private lemma constantTerm(): RingCertificate(rAdd(rAdd(x, rOne), y), rAdd(y, rAdd(x, rOne))) =
+    refl
+
+private lemma cube(): RingCertificate(
+    rPow(rSub(x, y), suc(suc(suc(zero)))),
+    rMul(rSub(x, y), rSub(rAdd(square(x), square(y)), rAdd(rMul(x, y), rMul(y, x))))
+) =
+    refl
+
+// z(xy - 1) - x(yz - 1) = x - z. Both hypotheses are necessary.
+private lemma sameInverse.{u = 0}[A: Type(u)](
+    C: CommRing(A),
+    a: A,
+    b: A,
+    c: A,
+    p: Path(A, times(fst(C), a, b), ringOne(fst(C))),
+    q: Path(A, times(fst(C), b, c), ringOne(fst(C)))
+): Path(A, a, c) =
+    let v = valueCons(a, valueCons(b, λ jhl_unused2609 => c)) in
+    let uses = rJoin(rScale(z, rMul(x, y), rOne), rScale(rNeg(x), rMul(y, z), rOne)) in
+    ringProofUsing(C, v, x, z, uses, (p, q), refl)
+
+private lemma squareZero.{u = 0}[A: Type(u)](C: CommRing(A), a: A, p: Path(A, times(fst(C), a, a), ringZero(fst(C)))): Path(
+    A,
+    times(
+        fst(C),
+        plus(fst(C), ringOne(fst(C)), a),
+        plus(fst(C), ringOne(fst(C)), ringNeg(fst(C), a))
+    ),
+    ringOne(fst(C))
+) =
+    ringProofUsing(
+        C,
+        λ jhl_unused3029 => a,
+        rMul(rAdd(rOne, x), rSub(rOne, x)),
+        rOne,
+        rScale(rNeg(rOne), square(x), rZero),
+        p,
+        refl
+    )
+
+private lemma substitution.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    values: Nat -> A,
+    s: Nat -> RingExpr,
+    e: RingExpr
+): Path(
+    B,
+    fst(h)(ringEval(C, values, substituteRing(s, e))),
+    ringEval(D, λ k => fst(h)(ringEval(C, values, s(k))), e)
+) =
+    let q = ringEvalMap[A, B](C, D, h, λ k => ringEval(C, values, s(k)), e) in
+    path i => hcomp(
+        B,
+        q(i),
+        rev(i),
+        path j => fst(h)(ringEvalSubstitute(C, values, s, e, rev(j))),
+        i,
+        path j => q(i1)
+    )

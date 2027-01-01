@@ -1,0 +1,123 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualLocal, dualResidue, dualRing, dualSquare, epsilon, epsilonNonzero }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { ringZero, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, basicProduct, specExt }
+import "../laurent/core.jhl" { laurentRing }
+import "../projective/affinepoints.jhl" { lineValueBase, lineValueInjective, lineValueMap, lineValueOnto, lineValueRead }
+import "../projective/affinepointsequiv.jhl" { AffineLinePoint, lineValueEquiv }
+import "../projective/affinepointsinversion.jhl" { lineValueInversion }
+import "../projective/charts.jhl" { projectiveLeftChart, projectiveRightChart }
+import "z4.jhl" { z4 }
+
+private def base(): RingHom(Bool, DualF2, f2CommRing, dualRing) = dualScalar(f2CommRing)
+
+private def P(): Type = Univariate(f2CommRing)
+
+private def maps(): Type(1) =
+    LRMorphism(affineSpace(dualRing), affineSpace(polyRing(f2CommRing, One)))
+
+private def point(a: DualF2): maps =
+    lineValueMap[Bool, DualF2](f2CommRing, dualRing, base, a)
+
+private def origin(): DualF2 = ringZero(fst(dualRing))
+
+private def eval(a: DualF2): RingHom(P, DualF2, polyRing(f2CommRing, One), dualRing) =
+    evalAt[Bool, DualF2](f2CommRing, dualRing, base, a)
+
+// The polynomial values at zero and ε have equal constant coefficient.
+// In the dual numbers over F₂, squaring therefore identifies them.
+private lemma sameSquare(z: P): Path(
+    DualF2,
+    times(fst(dualRing), fst(eval(epsilon))(z), fst(eval(epsilon))(z)),
+    times(fst(dualRing), fst(eval(origin))(z), fst(eval(origin))(z))
+) =
+    let reduce = λ a: DualF2 => composeRingHom[P, DualF2, Bool](polyRing(f2CommRing, One), dualRing, f2CommRing, eval(a), dualResidue) in
+    let e = polyExt[Bool, Bool](
+            f2CommRing,
+            One,
+            f2CommRing,
+            reduce(epsilon),
+            reduce(origin),
+            λ r => refl,
+            λ x => refl
+        ) in
+    let u = fst(eval(epsilon))(z) in
+    let v = fst(eval(origin))(z) in
+    path i => hcomp(
+        DualF2,
+        (fst(e(i))(z), false),
+        rev(i),
+        path t => dualSquare(fst(u), snd(u), rev(t)),
+        i,
+        path t => dualSquare(fst(v), snd(v), rev(t))
+    )
+
+// The two morphisms agree on the underlying points.
+private lemma sameUnderlyingPoint(p: Spec(dualRing)): Path(Spec(polyRing(f2CommRing, One)), fst(point(epsilon))(p), fst(point(origin))(p)) =
+    let forward_ = λ a: DualF2 => λ b: DualF2 => λ e: Path(DualF2, times(fst(dualRing), a, a), times(fst(dualRing), b, b)) => λ t: fst(p)(a) => fst(basicFactors(
+                dualRing,
+                p,
+                b,
+                b,
+                transport(path i => fst(p)(e(i)), basicProduct(dualRing, p, a, a, t, t))
+            )) in
+    specExt(
+        polyRing(f2CommRing, One),
+        fst(point(epsilon))(p),
+        fst(point(origin))(p),
+        λ z => forward_(fst(eval(epsilon))(z), fst(eval(origin))(z), sameSquare(z)),
+        λ z => forward_(fst(eval(origin))(z), fst(eval(epsilon))(z), path i => sameSquare(z, rev(i)))
+    )
+
+// The coordinate of the morphism still detects the infinitesimal.
+private lemma distinctMorphisms(): Path(maps, point(epsilon), point(origin)) -> Empty =
+    λ e => epsilonNonzero(lineValueInjective[Bool, DualF2](f2CommRing, dualRing, base, dualLocal, epsilon, origin, e))
+
+private lemma readEpsilon(): Path(
+    DualF2,
+    lineValueRead[Bool, DualF2](f2CommRing, dualRing, dualLocal, point(epsilon)),
+    epsilon
+) =
+    snd(fst(snd(lineValueEquiv[Bool, DualF2](f2CommRing, dualRing, base, dualLocal))))(epsilon)
+
+private lemma classify(): BiEquiv(DualF2, AffineLinePoint[Bool, DualF2](f2CommRing, dualRing, base)) =
+    lineValueEquiv[Bool, DualF2](f2CommRing, dualRing, base, dualLocal)
+
+private lemma reconstruct(a: DualF2): Path(
+    maps,
+    point(lineValueRead[Bool, DualF2](f2CommRing, dualRing, dualLocal, point(a))),
+    point(a)
+) =
+    snd(lineValueOnto[Bool, DualF2](
+            f2CommRing,
+            dualRing,
+            base,
+            dualLocal,
+            point(a),
+            lineValueBase[Bool, DualF2](f2CommRing, dualRing, base, a)
+        ))
+
+// Over (ℤ/4)[δ]/(δ²), 1 + δ has the distinct inverse 1 - δ.
+private def u(): Dual(DualF2) = ((true, false), (true, false))
+
+private def v(): Dual(DualF2) = ((true, false), (true, true))
+
+private lemma distinctReciprocals(): Path(Dual(DualF2), v, u) -> Empty =
+    λ e => trueNonzero(path i => snd(snd(e(i))))
+
+private lemma reciprocal(): let X = affineSpace(dualExtension(z4)) in
+let Y = affineSpace(polyRing(z4, One)) in
+let Z = affineSpace(laurentRing(z4)) in
+let f = lineValueMap[DualF2, Dual(DualF2)](z4, dualExtension(z4), dualScalar(z4)) in
+Sigma(m: LRMorphism(X, Z), Sigma(l: Path(LRMorphism(X, Y), composeLR(X, Z, Y, m, fst(projectiveLeftChart(z4))), f(u)), Path(LRMorphism(X, Y), composeLR(X, Z, Y, m, fst(projectiveRightChart(z4))), f(v)))) =
+    lineValueInversion[DualF2, Dual(DualF2)](z4, dualExtension(z4), dualScalar(z4), u, v, refl)

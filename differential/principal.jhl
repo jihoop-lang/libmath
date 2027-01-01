@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, mul, unit, unitMul }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar, scalarZero }
+import "../algebra/principalideal.jhl" { Multiples, principalGenerator, principalIdeal }
+import "../algebra/principalquotient.jhl" { PrincipalQuotient, principalQuotientRing, principalResidue }
+import "../algebra/residueaction.jhl" { residueActsZero }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { truncRec }
+import "quotient.jhl" { DerivationMod, KillsIdeal, ResidueDerivation, quotientDerivations }
+
+// A derivation with values in an A/(a)-module sends every multiple
+// of a to zero once it sends a to zero.
+pub opaque principalDerivationKills[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    a: A,
+    W: Module(PrincipalQuotient(C, a), M, principalQuotientRing(C, a)),
+    d: DerivationMod[R, A, M](K, C, h, Multiples(C, a), principalIdeal(C, a), W),
+    p: Path(M, fst(fst(d))(a), unit(fst(fst(W))))
+): KillsIdeal[R, A, M](K, C, h, Multiples(C, a), principalIdeal(C, a), W, d) =
+    let B = PrincipalQuotient(C, a) in
+    let D = principalQuotientRing(C, a) in
+    let V = restrictScalars[A, B, M](C, D, principalResidue(C, a), W) in
+    let s = scalar[A, M](C, V) in
+    let f = fst(fst(d)) in
+    let G = fst(fst(W)) in
+    let z = unit(G) in
+    let vanish = residueActsZero[A, M](C, Multiples(C, a), principalIdeal(C, a), W, a, principalGenerator(C, a)) in
+    let kill = λ b: A => concat(
+            fst(snd(d))(a)(b),
+            z,
+            concat(
+                path i => mul(G, vanish(f(b), i), s(b, p(i))),
+                z,
+                concat(unitMul(G, s(b, z)), z, scalarZero[A, M](C, V, b))
+            )
+        ) in
+    λ x => truncRec[FiberOf(A, A, times(fst(C), a), x), Path(M, f(x), z)](λ w => concat(path i => f(snd(w)(rev(i))), z, kill(fst(w))), groupSet(G, f(x), z))
+
+// Der_R(A/(a), M) ≃ { d : Der_R(A,M) | d(a) = 0 }.
+// The inverse computes at the class of x by evaluation at x.
+pub def principalDerivations[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    a: A,
+    W: Module(PrincipalQuotient(C, a), M, principalQuotientRing(C, a))
+): BiEquiv(
+    ResidueDerivation[R, A, M](K, C, h, Multiples(C, a), principalIdeal(C, a), W),
+    Sigma(d: DerivationMod[R, A, M](K, C, h, Multiples(C, a), principalIdeal(C, a), W), Path(M, fst(fst(d))(a), unit(fst(fst(W)))))
+) =
+    let P = Multiples(C, a) in
+    let I_ = principalIdeal(C, a) in
+    let L = ResidueDerivation[R, A, M](K, C, h, P, I_, W) in
+    let D = DerivationMod[R, A, M](K, C, h, P, I_, W) in
+    let G = fst(fst(W)) in
+    let H = KillsIdeal[R, A, M](K, C, h, P, I_, W) in
+    let T = λ d: D => Path(M, fst(fst(d))(a), unit(G)) in
+    let X = Sigma(d: D, H(d)) in
+    let Y = Sigma(d: D, T(d)) in
+    let get: X -> Y = λ x => (fst(x), snd(x)(a)(principalGenerator(C, a))) in
+    let put: Y -> X = λ y => (fst(y), principalDerivationKills[R, A, M](K, C, h, a, W, fst(y), snd(y))) in
+    let e = quotientDerivations[R, A, M](K, C, h, P, I_, W) in
+    let u = equiv_[X, Y](
+            get,
+            put,
+            λ x => subtypePath[D](
+                H,
+                λ d => λ p => λ q => path i => λ b => λ v => groupSet(G, fst(fst(d))(b), unit(G), p(b, v), q(b, v), i),
+                put(get(x)),
+                x,
+                refl
+            ),
+            λ y => subtypePath[D](T, λ d => groupSet(G, fst(fst(d))(a), unit(G)), get(put(y)), y, refl)
+        ) in
+    (λ d => get(fst(e)(d)), composeBiInv[L, X, Y](fst(e), get, snd(e), snd(u)))

@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slots.jhl" { Slot }
+import "../derived/identities.jhl" { thenShift }
+import "../derived/interval.jhl" {
+    CutMap,
+    advanceCuts,
+    dropFirst,
+    dropShift,
+    highCut,
+    onCuts,
+    onSameCuts,
+    sameCuts,
+    thenCuts
+}
+import "../derived/simplex.jhl" { SimplexOp, onThenCuts, orderedEndpoints, slotLe }
+import "../foundations/cubical.jhl" { concat }
+import "levels.jhl" { cutLevel, cutLevelOrder, cutOfLevel, levelCut, levelOfCut, levelShift, shiftLevel }
+import "tower.jhl" { LevelOrder, PreservesBaseLevel, TowerIndex, nextLevel }
+
+// A simplicial operator acts on the whole string, including the base.
+// The outermost index is preserved by computation.
+pub def onLevels(n: Nat, m: Nat, f: CutMap(n, m), i: TowerIndex(suc(n))): TowerIndex(suc(m)) =
+    cutLevel(m, onCuts(n, m, f, levelCut(n, i)))
+
+pub opaque levelsBase(n: Nat, m: Nat, f: CutMap(n, m)): PreservesBaseLevel(suc(n), suc(m), onLevels(n, m, f)) =
+    path t => cutLevel(m, onCuts(n, m, f, levelOfCut(n, highCut(Slot(n)), t)))
+
+pub opaque levelsOrdered(n: Nat, m: Nat, f: SimplexOp(n, m)): LevelOrder(suc(n), suc(m), onLevels(n, m, fst(f))) =
+    λ i => λ j => λ p => let a = levelCut(n, i) in
+    let b = levelCut(n, j) in
+    let h = onCuts(n, m, fst(f)) in
+    let t = transport(
+            path u => Path(
+                Bool,
+                slotLe(suc(suc(n)), cutOfLevel(n, i, rev(u)), cutOfLevel(n, j, rev(u))),
+                true
+            ),
+            p
+        ) in
+    let q = orderedEndpoints(
+            n,
+            m,
+            f,
+            a,
+            b,
+            transport(path u => Path(Bool, cutLevelOrder(n, a, b, u), true), t)
+        ) in
+    concat(cutLevelOrder(m, h(a), h(b)), true, q)
+
+pub opaque levelsId(n: Nat, i: TowerIndex(suc(n))): Path(TowerIndex(suc(n)), onLevels(n, n, sameCuts(n), i), i) =
+    concat(path t => cutLevel(n, onSameCuts(n, levelCut(n, i), t)), i, cutOfLevel(n, i))
+
+pub opaque levelsCompose(n: Nat, m: Nat, k: Nat, f: CutMap(n, m), g: CutMap(m, k), i: TowerIndex(suc(n))): Path(
+    TowerIndex(suc(k)),
+    onLevels(m, k, g, onLevels(n, m, f, i)),
+    onLevels(n, k, thenCuts(n, m, k, f, g), i)
+) =
+    let a = levelCut(n, i) in
+    let b = onCuts(n, m, f, a) in
+    concat(
+        path t => cutLevel(k, onCuts(m, k, g, levelOfCut(m, b, t))),
+        onLevels(n, k, thenCuts(n, m, k, f, g), i),
+        path t => cutLevel(k, onThenCuts(n, m, k, f, g, a, t))
+    )
+
+pub opaque levelsDrop(n: Nat, i: TowerIndex(suc(n))): Path(TowerIndex(suc(n)), onLevels(suc(n), n, dropFirst(n), nextLevel(suc(n), i)), i) =
+    let d = onCuts(suc(n), n, dropFirst(n)) in
+    concat(
+        path t => cutLevel(n, d(levelShift(n, i, t))),
+        i,
+        concat(path t => cutLevel(n, dropShift(n, levelCut(n, i), t)), i, cutOfLevel(n, i))
+    )
+
+pub opaque levelsAdvance(n: Nat, m: Nat, f: CutMap(n, m), i: TowerIndex(suc(n))): Path(
+    TowerIndex(suc(suc(m))),
+    onLevels(suc(n), suc(m), advanceCuts(n, m, f), nextLevel(suc(n), i)),
+    nextLevel(suc(m), onLevels(n, m, f, i))
+) =
+    let a = levelCut(n, i) in
+    let d = onCuts(suc(n), suc(m), advanceCuts(n, m, f)) in
+    let p = shiftLevel(m, onCuts(n, m, f, a)) in
+    concat(
+        path t => cutLevel(suc(m), d(levelShift(n, i, t))),
+        p(i1),
+        concat(path t => cutLevel(suc(m), thenShift(n, m, f, a, t)), p(i1), p)
+    )

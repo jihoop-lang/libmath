@@ -1,0 +1,239 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, mul }
+import "../algebra/grouphom.jhl" { GroupHom, Preserves, composeHom, homExt, idHom, preservesProp }
+import "../algebra/hom.jhl" { GroupIso }
+import "../foundations/cubical.jhl" { concat3, idEquiv }
+import "../foundations/equivalence.jhl" { inverseLeft }
+import "connected.jhl" { byConnected }
+import "h1.jhl" { H1, h1Group, pullH1 }
+import "monodromy.jhl" { BasedConnected, monodromy }
+import "ordinaryh1.jhl" { h1Descent, periods, periodsFamily, periodsMark }
+import "pointed.jhl" { monodromyNatural, pullMarked }
+import "representation.jhl" { familyFromRep, markedFromRep, monodromyFamily }
+import "torsor.jhl" { K1 }
+
+// Precompose the reconstructed family and read its periods. The map f
+// need not take a to b, and the formula uses no connecting path.
+pub def pullPeriods[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A),
+    h: H1(b, d, D)
+): H1(a, c, D) =
+    periods(a, c, D, λ x => familyFromRep(b, fst(D), d, h, f(x)))
+
+pub opaque periodsNatural[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A),
+    F: Y -> K1(A, fst(D))
+): Path(
+    H1(a, c, D),
+    pullPeriods(f, a, b, c, d, D, periods(b, d, D, F)),
+    periods(a, c, D, λ x => F(f(x)))
+) =
+    h1Descent[Y, A, H1(a, c, D)](b, d, D, groupSet(h1Group(a, c, D)), λ H => periods(a, c, D, λ x => H(f(x))), F)
+
+// With the target based at f(a), this is the pullback by the induced
+// homomorphism on fundamental groups.
+pub opaque pullPeriodsBased[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, f(a)),
+    D: AbelianGroup(A),
+    h: H1(f(a), d, D)
+): Path(H1(a, c, D), pullPeriods(f, a, f(a), c, d, D, h), fst(pullH1(f, a, c, d, D))(h)) =
+    let G = fst(D) in
+    let M = markedFromRep(f(a), G, d, h) in
+    let N = pullMarked(f, a, G, M) in
+    let p = fst(pullH1(f, a, c, d, D)) in
+    concat3(
+        periodsMark(a, c, D, fst(N), snd(N)),
+        p(monodromy(f(a), G, M)),
+        monodromyNatural(f, a, G, M),
+        p(h),
+        path i => p(monodromyFamily(f(a), G, d, h, i))
+    )
+
+private opaque basedPreserves[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    c: BasedConnected(X, a),
+    D: AbelianGroup(A),
+    d: BasedConnected(Y, f(a))
+): Preserves(
+    H1(f(a), d, D),
+    H1(a, c, D),
+    h1Group(f(a), d, D),
+    h1Group(a, c, D),
+    pullPeriods(f, a, f(a), c, d, D)
+) =
+    let q = pullPeriodsBased(f, a, c, d, D) in
+    λ x => λ y => path i => hcomp(
+        H1(a, c, D),
+        snd(pullH1(f, a, c, d, D))(x)(y)(i),
+        rev(i),
+        path j => q(mul(h1Group(f(a), d, D), x, y), rev(j)),
+        i,
+        path j => mul(h1Group(a, c, D), q(x, rev(j)), q(y, rev(j)))
+    )
+
+// Preservation of sums is a proposition. In this proof alone, use
+// connectivity to reduce the target basepoint to f(a).
+private opaque pullPreserves[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A)
+): Preserves(
+    H1(b, d, D),
+    H1(a, c, D),
+    h1Group(b, d, D),
+    h1Group(a, c, D),
+    pullPeriods(f, a, b, c, d, D)
+) =
+    let L = H1(a, c, D) in
+    let G = h1Group(a, c, D) in
+    let H = h1Group(b, d, D) in
+    let q = pullPeriods(f, a, b, c, d, D) in
+    let P = λ y: Y => Pi(t: BasedConnected(Y, y), Preserves(H1(y, t, D), L, h1Group(y, t, D), G, pullPeriods(f, a, y, c, t, D))) in
+    byConnected[Y, Preserves(H1(b, d, D), L, H, G, q)](
+        b,
+        d,
+        P,
+        f(a),
+        basedPreserves(f, a, c, D),
+        preservesProp[H1(b, d, D), L](H, G, q),
+        λ t => t(d)
+    )
+
+pub def pullOrdinaryH1[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A)
+): GroupHom(H1(b, d, D), H1(a, c, D), h1Group(b, d, D), h1Group(a, c, D)) =
+    (pullPeriods(f, a, b, c, d, D), pullPreserves(f, a, b, c, d, D))
+
+pub opaque pullOrdinaryId[X: Type, A: Type](a: X, c: BasedConnected(X, a), D: AbelianGroup(A)): Path(
+    GroupHom(H1(a, c, D), H1(a, c, D), h1Group(a, c, D), h1Group(a, c, D)),
+    pullOrdinaryH1[X, X, A](λ x => x, a, a, c, c, D),
+    idHom(h1Group(a, c, D))
+) =
+    let L = H1(a, c, D) in
+    let G = h1Group(a, c, D) in
+    homExt[L, L](
+        G,
+        G,
+        pullOrdinaryH1[X, X, A](λ x => x, a, a, c, c, D),
+        idHom(G),
+        periodsFamily(a, c, D)
+    )
+
+pub opaque pullOrdinaryCompose[X: Type, Y: Type, Z: Type, A: Type](
+    f: X -> Y,
+    g: Y -> Z,
+    a: X,
+    b: Y,
+    z: Z,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    e: BasedConnected(Z, z),
+    D: AbelianGroup(A)
+): Path(
+    GroupHom(H1(z, e, D), H1(a, c, D), h1Group(z, e, D), h1Group(a, c, D)),
+    pullOrdinaryH1[X, Z, A](λ x => g(f(x)), a, z, c, e, D),
+    composeHom[H1(z, e, D), H1(b, d, D), H1(a, c, D)](
+        h1Group(z, e, D),
+        h1Group(b, d, D),
+        h1Group(a, c, D),
+        pullOrdinaryH1(g, b, z, d, e, D),
+        pullOrdinaryH1(f, a, b, c, d, D)
+    )
+) =
+    let F = pullOrdinaryH1(f, a, b, c, d, D) in
+    let L = pullOrdinaryH1(g, b, z, d, e, D) in
+    let M = pullOrdinaryH1[X, Z, A](λ x => g(f(x)), a, z, c, e, D) in
+    let G = h1Group(a, c, D) in
+    let K = h1Group(z, e, D) in
+    let N = composeHom[H1(z, e, D), H1(b, d, D), H1(a, c, D)](K, h1Group(b, d, D), G, L, F) in
+    homExt[H1(z, e, D), H1(a, c, D)](
+        K,
+        G,
+        M,
+        N,
+        λ h => path i => periodsNatural(f, a, b, c, d, D, λ y => familyFromRep(z, fst(D), e, h, g(y)), rev(i))
+    )
+
+pub lemma pullOrdinaryHomotopy[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    g: X -> Y,
+    p: Pi(x: X, Path(Y, f(x), g(x))),
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A)
+): Path(
+    GroupHom(H1(b, d, D), H1(a, c, D), h1Group(b, d, D), h1Group(a, c, D)),
+    pullOrdinaryH1(f, a, b, c, d, D),
+    pullOrdinaryH1(g, a, b, c, d, D)
+) =
+    path i => pullOrdinaryH1[X, Y, A](λ x => p(x, i), a, b, c, d, D)
+
+private opaque pullSection[X: Type, Y: Type, A: Type](
+    f: X -> Y,
+    g: Y -> X,
+    k: Pi(y: Y, Path(Y, f(g(y)), y)),
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A),
+    h: H1(b, d, D)
+): Path(H1(b, d, D), pullPeriods(g, b, a, d, c, D, pullPeriods(f, a, b, c, d, D, h)), h) =
+    let F = familyFromRep(b, fst(D), d, h) in
+    concat3(
+        periodsNatural(g, b, a, d, c, D, λ x => F(f(x))),
+        periods(b, d, D, F),
+        path i => periods(b, d, D, λ y => F(k(y, i))),
+        h,
+        periodsFamily(b, d, D, h)
+    )
+
+// An equivalence of the underlying spaces gives a group isomorphism
+// with no compatibility condition on the two chosen points.
+pub def h1AlongEquiv[X: Type, Y: Type, A: Type](
+    e: BiEquiv(X, Y),
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A)
+): GroupIso(H1(b, d, D), H1(a, c, D), h1Group(b, d, D), h1Group(a, c, D)) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    (
+        pullOrdinaryH1(f, a, b, c, d, D),
+        (
+            pullOrdinaryH1(g, b, a, d, c, D),
+            (
+                pullSection(f, g, snd(snd(snd(e))), a, b, c, d, D),
+                pullSection(g, f, inverseLeft(f, snd(e)), b, a, d, c, D)
+            )
+        )
+    )
+
+pub def changeH1Base[X: Type, A: Type](a: X, b: X, c: BasedConnected(X, a), d: BasedConnected(X, b), D: AbelianGroup(A)): GroupIso(H1(a, c, D), H1(b, d, D), h1Group(a, c, D), h1Group(b, d, D)) =
+    h1AlongEquiv(idEquiv(X), b, a, d, c, D)

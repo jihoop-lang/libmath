@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/sets.jhl" { subtypePath }
+import "polyinduction.jhl" { polyExt }
+import "polynomial.jhl" { Polynomial, polyEvalHom, polyRing, polyScalar, polyVar }
+import "ring.jhl" { CommRing }
+import "ringhom.jhl" { RingHom, composeRingHom, idRingHom, ringHomExt, ringSet }
+
+// A homomorphism of commutative algebras over a fixed base R.
+pub def AlgebraHom[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(R, B, K, D)
+): Type =
+    Sigma(f: RingHom(A, B, C, D), Pi(r: R, Path(B, fst(f)(fst(h)(r)), fst(k)(r))))
+
+pub opaque algebraHomExt[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(R, B, K, D),
+    f: AlgebraHom[R, A, B](K, C, D, h, k),
+    g: AlgebraHom[R, A, B](K, C, D, h, k),
+    eq: Pi(a: A, Path(B, fst(fst(f))(a), fst(fst(g))(a)))
+): Path(AlgebraHom[R, A, B](K, C, D, h, k), f, g) =
+    let T = RingHom(A, B, C, D) in
+    let P = λ u: T => Pi(r: R, Path(B, fst(u)(fst(h)(r)), fst(k)(r))) in
+    subtypePath[T](
+        P,
+        λ u => λ p => λ q => path i => λ r => ringSet(D, fst(u)(fst(h)(r)), fst(k)(r), p(r), q(r), i),
+        f,
+        g,
+        ringHomExt[A, B](C, D, fst(f), fst(g), eq)
+    )
+
+pub def polyMap[R: Type, A: Type](K: CommRing(R), X: Type, C: CommRing(A), h: RingHom(R, A, K, C), u: X -> A): AlgebraHom[R, Polynomial(R, K, X), A](K, polyRing(K, X), C, polyScalar(K, X), h) =
+    (polyEvalHom[R, A](K, X, C, h, u), λ r => refl)
+
+// An R-algebra map R[X] → A is exactly an assignment of values to X.
+// Evaluation respects the constants and recovers the assignment by refl.
+pub def polyUniversal[R: Type, A: Type](K: CommRing(R), X: Type, C: CommRing(A), h: RingHom(R, A, K, C)): BiEquiv(
+    AlgebraHom[R, Polynomial(R, K, X), A](K, polyRing(K, X), C, polyScalar(K, X), h),
+    X -> A
+) =
+    let P = Polynomial(R, K, X) in
+    let D = polyRing(K, X) in
+    let j = polyScalar(K, X) in
+    let T = AlgebraHom[R, P, A](K, D, C, j, h) in
+    let get = λ f: T => λ x: X => fst(fst(f))(polyVar(R, K, X, x)) in
+    let put = polyMap[R, A](K, X, C, h) in
+    equiv_[T, X -> A](
+        get,
+        put,
+        λ f => let g = put(get(f)) in
+        let p = polyExt[R, A](K, X, C, fst(g), fst(f), λ r => sym(snd(f)(r)), λ x => refl) in
+        algebraHomExt[R, P, A](K, D, C, j, h, g, f, λ t => path i => fst(p(i))(t)),
+        λ u => refl
+    )
+
+// Polynomial substitution is evaluation with polynomial values.
+pub def polySubstitute[R: Type](K: CommRing(R), X: Type, Y: Type, u: X -> Polynomial(R, K, Y)): RingHom(Polynomial(R, K, X), Polynomial(R, K, Y), polyRing(K, X), polyRing(K, Y)) =
+    polyEvalHom[R, Polynomial(R, K, Y)](K, X, polyRing(K, Y), polyScalar(K, Y), u)
+
+pub opaque polySubstituteId[R: Type](K: CommRing(R), X: Type): Path(
+    RingHom(Polynomial(R, K, X), Polynomial(R, K, X), polyRing(K, X), polyRing(K, X)),
+    polySubstitute(K, X, X, polyVar(R, K, X)),
+    idRingHom(polyRing(K, X))
+) =
+    let D = polyRing(K, X) in
+    polyExt[R, Polynomial(R, K, X)](
+        K,
+        X,
+        D,
+        polySubstitute(K, X, X, polyVar(R, K, X)),
+        idRingHom(D),
+        λ r => refl,
+        λ x => refl
+    )
+
+// Evaluate after substitution by evaluating each substituted variable first.
+pub opaque polyEvalSubstitute[R: Type, A: Type](
+    K: CommRing(R),
+    X: Type,
+    Y: Type,
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    u: X -> Polynomial(R, K, Y),
+    v: Y -> A
+): let f = polySubstitute(K, X, Y, u) in
+let g = polyEvalHom[R, A](K, Y, C, h, v) in
+Path(
+    RingHom(Polynomial(R, K, X), A, polyRing(K, X), C),
+    composeRingHom[Polynomial(R, K, X), Polynomial(R, K, Y), A](polyRing(K, X), polyRing(K, Y), C, f, g),
+    polyEvalHom[R, A](K, X, C, h, λ x => fst(g)(u(x)))
+) =
+    let f = polySubstitute(K, X, Y, u) in
+    let g = polyEvalHom[R, A](K, Y, C, h, v) in
+    let t = composeRingHom[Polynomial(R, K, X), Polynomial(R, K, Y), A](polyRing(K, X), polyRing(K, Y), C, f, g) in
+    polyExt[R, A](
+        K,
+        X,
+        C,
+        t,
+        polyEvalHom[R, A](K, X, C, h, λ x => fst(g)(u(x))),
+        λ r => refl,
+        λ x => refl
+    )

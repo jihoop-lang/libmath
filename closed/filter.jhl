@@ -1,0 +1,118 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, cosetEquivalence }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times }
+import "../algebra/subgroup.jhl" { difference, mulDifference }
+import "../foundations/disjunction.jhl" { Or, orProp, orRec }
+import "../foundations/effective.jhl" { Props, propExt, quotPredicate }
+import "../foundations/empty.jhl" { absurd }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { byPairs }
+import "../geometry/spectrum.jhl" {
+    PrimeFilter,
+    Spec,
+    basicFactors,
+    basicOne,
+    basicProduct,
+    basicProp,
+    basicSum,
+    basicZero,
+    pairProp,
+    specExt,
+    specMap
+}
+import "../geometry/zariski.jhl" { vanishingLocus }
+
+// The contraction of a point of Spec(A/I) lies in V(I).
+pub opaque residueVanishes[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), q: Spec(quotientRing(C, P, I_))): vanishingLocus(C, P, specMap[A, QuotRing(C, P)](C, quotientRing(C, P, I_), residueHom(C, P, I_), q)) =
+    λ a => λ t => λ u => basicZero(
+        quotientRing(C, P, I_),
+        q,
+        transport(path i => fst(q)(fst(snd(snd(residueKernel(C, P, I_, a))))(t)(i)), u)
+    )
+
+// If y is in the filter and y = x + d with d in I, primality of
+// the filter applied to this sum gives x, since d is excluded.
+private opaque removeDifference[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    p: Spec(C),
+    t: vanishingLocus(C, P, p),
+    x: A,
+    y: A,
+    e: CosetRel(additive(fst(C)), P, x, y),
+    u: fst(p)(y)
+): fst(p)(x) =
+    let G = additive(fst(C)) in
+    let d = difference(G, x, y) in
+    let w = transport(path i => fst(p)(mulDifference(G, x, y, rev(i))), u) in
+    orRec[fst(p)(x), fst(p)(d), fst(p)(x)](
+        basicProp(C, x, p),
+        λ v => v,
+        λ v => absurd(fst(p)(x), t(d, e, v)),
+        basicSum(C, p, x, d, w)
+    )
+
+// Descend the positive predicate directly to the quotient. In particular
+// no decision procedure for the ideal or the filter is involved.
+private def residuePredicate[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: Spec(C), t: vanishingLocus(C, P, p)): QuotRing(C, P) -> Props =
+    let G = additive(fst(C)) in
+    let F: A -> Props = λ x => (fst(p)(x), basicProp(C, x, p)) in
+    let rev_ = fst(snd(snd(cosetEquivalence(G, P, fst(I_))))) in
+    let drop = removeDifference(C, P, p, t) in
+    quotPredicate[A](
+        CosetRel(G, P),
+        F,
+        λ x => λ y => λ e => propExt(F(x), F(y), drop(y, x, rev_(x, y, e)), drop(x, y, e))
+    )
+
+private opaque quotientFilter[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: Spec(C), t: vanishingLocus(C, P, p)): PrimeFilter(quotientRing(C, P, I_), λ b => fst(residuePredicate(C, P, I_, p, t, b))) =
+    let Q = QuotRing(C, P) in
+    let r = residue(C, P) in
+    let onto = classOnto(A, CosetRel(additive(fst(C)), P)) in
+    let D = fst(quotientRing(C, P, I_)) in
+    let m = times(D) in
+    let F = residuePredicate(C, P, I_, p, t) in
+    let S = λ b: Q => fst(F(b)) in
+    let prop = λ b: Q => snd(F(b)) in
+    let product = byPairs(
+            r,
+            onto,
+            λ x => λ y => S(x) -> S(y) -> S(m(x, y)),
+            λ x => λ y => λ u => λ v => path i => λ a => λ b => prop(m(x, y), u(a, b), v(a, b), i),
+            basicProduct(C, p)
+        ) in
+    let factors = byPairs(
+            r,
+            onto,
+            λ x => λ y => S(m(x, y)) -> Prod(S(x), S(y)),
+            λ x => λ y => λ u => λ v => path i => λ a => pairProp[S(x), S(y)](prop(x), prop(y), u(a), v(a), i),
+            basicFactors(C, p)
+        ) in
+    let sum = byPairs(
+            r,
+            onto,
+            λ x => λ y => S(plus(D, x, y)) -> Or(S(x), S(y)),
+            λ x => λ y => λ u => λ v => path i => λ a => orProp(S(x), S(y), u(a), v(a), i),
+            basicSum(C, p)
+        ) in
+    ((prop, (basicOne(C, p), product)), (basicZero(C, p), (factors, sum)))
+
+pub def quotientPoint[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: Spec(C), t: vanishingLocus(C, P, p)): Spec(quotientRing(C, P, I_)) =
+    (λ b => fst(residuePredicate(C, P, I_, p, t, b)), quotientFilter(C, P, I_, p, t))
+
+pub lemma quotientPointBase[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: Spec(C), t: vanishingLocus(C, P, p)): Path(
+    Spec(C),
+    specMap[A, QuotRing(C, P)](C, quotientRing(C, P, I_), residueHom(C, P, I_), quotientPoint(C, P, I_, p, t)),
+    p
+) =
+    let q = quotientPoint(C, P, I_, p, t) in
+    specExt(
+        C,
+        specMap[A, QuotRing(C, P)](C, quotientRing(C, P, I_), residueHom(C, P, I_), q),
+        p,
+        λ a => λ u => u,
+        λ a => λ u => u
+    )

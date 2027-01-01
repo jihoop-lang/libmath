@@ -1,0 +1,156 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/module.jhl" { restrictScalars }
+import "../algebra/modulepower.jhl" { ModuleFraction, PowerClears }
+import "../algebra/powers.jhl" { mapRingPower, ringPower }
+import "../data/nat.jhl" { Nat, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "cycles.jhl" { PiCycle, PiRelation, piClass, piCycleExt }
+import "loclift.jhl" { LiftAfterPower, liftCyclePower }
+import "locnormalized.jhl" { ClosedAt }
+import "locpower.jhl" { DegreeFractions, degreePower }
+import "maps.jhl" { degenerateOp, vertexInDegree }
+import "pi.jhl" { SimplicialPi, vertexClass }
+import "piaction.jhl" { piAction, scaleCycle }
+import "pizeromap.jhl" { mapPiZero }
+import "pimap.jhl" { mapCycle, mapPi, mapVertex }
+import "pimodulebase.jhl" { piModule }
+import "pizero.jhl" { piZeroRing, vertexHom }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, simplicialNatural }
+
+// Computing the action of [a]^k on a class only requires the
+// constant n-simplex of a, raised to k in the degree-n ring.
+pub opaque piPowerClass[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, k: Nat, x: PiCycle[X](S, n)): Path(
+    SimplicialPi[X](S, n),
+    piAction[X](S, n, ringPower(piZeroRing[X](S), vertexClass[X](S, a), k), piClass[X](S, n, x)),
+    piClass[X](S, n, scaleCycle[X](S, n, degreePower[X](S, a, n, k), x))
+) =
+    let C = fst(S)(zero) in
+    let v = vertexInDegree[X](S, n) in
+    let p = mapRingPower[X(zero), SimplicialPi[X](S, zero)](C, piZeroRing[X](S), vertexHom[X](S), a, k) in
+    let q = mapRingPower[X(zero), X(n)](C, fst(S)(n), v, a, k) in
+    let c = piClass[X](S, n) in
+    concat(
+        path i => piAction[X](S, n, p(rev(i)), c(x)),
+        c(scaleCycle[X](S, n, degreePower[X](S, a, n, k), x)),
+        path i => c(scaleCycle[X](S, n, q(i), x))
+    )
+
+private opaque imagePowerClass[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    n: Nat,
+    k: Nat,
+    y: PiCycle[Y](T, n)
+): Path(
+    SimplicialPi[Y](T, n),
+    piAction[Y](
+        T,
+        n,
+        fst(mapPiZero[X, Y](S, T, h))(ringPower(piZeroRing[X](S), vertexClass[X](S, a), k)),
+        piClass[Y](T, n, y)
+    ),
+    piClass[Y](T, n, scaleCycle[Y](T, n, fst(fst(h)(n))(degreePower[X](S, a, n, k)), y))
+) =
+    let C = fst(S)(zero) in
+    let b = ringPower(C, a, k) in
+    let f = fst(mapPiZero[X, Y](S, T, h)) in
+    let g = fst(fst(h)(n)) in
+    let c = piClass[Y](T, n) in
+    let u = mapRingPower[X(zero), SimplicialPi[X](S, zero)](C, piZeroRing[X](S), vertexHom[X](S), a, k) in
+    let v = mapRingPower[X(zero), X(n)](C, fst(S)(n), vertexInDegree[X](S, n), a, k) in
+    let p = concat(
+            path i => f(u(rev(i))),
+            vertexClass[Y](T, fst(fst(h)(zero))(b)),
+            mapVertex[X, Y](S, T, h, b)
+        ) in
+    let q = concat(
+            sym(simplicialNatural[X, Y](S, T, h, zero, n, degenerateOp(n), b)),
+            g(degreePower[X](S, a, n, k)),
+            path i => g(v(i))
+        ) in
+    concat(
+        path i => piAction[Y](T, n, p(i), c(y)),
+        c(scaleCycle[Y](T, n, q(i1), y)),
+        path i => c(scaleCycle[Y](T, n, q(i), y))
+    )
+
+pub def PiClears[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    n: Nat
+): Type =
+    let A = SimplicialPi[X](S, zero) in
+    let B = SimplicialPi[Y](T, zero) in
+    let N = SimplicialPi[Y](T, n) in
+    PowerClears[A, SimplicialPi[X](S, n), N](
+        piZeroRing[X](S),
+        restrictScalars[A, B, N](
+            piZeroRing[X](S),
+            piZeroRing[Y](T),
+            mapPiZero[X, Y](S, T, h),
+            piModule[Y](T, n)
+        ),
+        vertexClass[X](S, a),
+        fst(mapPi[X, Y](S, T, h, n))
+    )
+
+pub opaque piClears[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat
+): PiClears[X, Y](S, T, h, a, n) =
+    let A = SimplicialPi[X](S, zero) in
+    let B = SimplicialPi[Y](T, zero) in
+    let M = SimplicialPi[X](S, n) in
+    let N = SimplicialPi[Y](T, n) in
+    let g = fst(mapPi[X, Y](S, T, h, n)) in
+    let W = restrictScalars[A, B, N](
+            piZeroRing[X](S),
+            piZeroRing[Y](T),
+            mapPiZero[X, Y](S, T, h),
+            piModule[Y](T, n)
+        ) in
+    let F = ModuleFraction[A, M, N](piZeroRing[X](S), W, vertexClass[X](S, a), g) in
+    let c = piClass[Y](T, n) in
+    bySurjection[PiCycle[Y](T, n), N](
+        c,
+        classOnto(PiCycle[Y](T, n), PiRelation[Y](T, n)),
+        λ y => Trunc(F(y)),
+        λ y => truncIsProp(F(y)),
+        λ y => let L = LiftAfterPower[X, Y](S, T, h, a, n, ClosedAt[X](S, n), fst(fst(y))) in
+        let P = F(c(y)) in
+        truncRec[L, Trunc(P)](
+            λ w => let k = fst(w) in
+            let u = fst(snd(snd(w))) in
+            let x: PiCycle[X](S, n) = ((fst(snd(w)), fst(u)), snd(u)) in
+            let z = piClass[X](S, n, x) in
+            let r = scaleCycle[Y](T, n, fst(fst(h)(n))(degreePower[X](S, a, n, k)), y) in
+            let e = piCycleExt[Y](T, n, r, mapCycle[X, Y](S, T, h, n, x), snd(snd(snd(w)))) in
+            inc(
+                P,
+                (
+                    k,
+                    (
+                        z,
+                        concat(
+                            imagePowerClass[X, Y](S, T, h, a, n, k, y),
+                            g(z),
+                            path i => c(e(i))
+                        )
+                    )
+                )
+            ),
+            truncIsProp(P),
+            liftCyclePower[X, Y](S, T, h, a, d, n, y)
+        )
+    )

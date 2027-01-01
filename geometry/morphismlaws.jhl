@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ringhom.jhl" { RingHom, ringHomExt, ringHomSet }
+import "../foundations/sets.jhl" { IsSet, arrowSet, injectiveSet, piSet, sigmaSet }
+import "morphism.jhl" { LRMorphism, PointMap, StalkMaps, composeLR, idLR, morphismExt, stalkMap }
+import "ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt }
+import "space.jhl" { Points }
+
+// A morphism is determined by the point map together with its dependent
+// family of stalk maps. Both parts are sets.
+pub opaque morphismSet(X: LocallyRingedSpace, Y: LocallyRingedSpace): IsSet(LRMorphism(X, Y)) =
+    let D = Sigma(f: PointMap(X, Y), StalkMaps(X, Y, f)) in
+    let points = arrowSet[Points(fst(X)), Points(fst(Y))](fst(snd(fst(Y)))) in
+    let stalks = λ f: PointMap(X, Y) => piSet.{1, 0}[Points(fst(X))](
+            λ x => RingHom(stalkAt(Y, f(x)), stalkAt(X, x), ringAt(Y, f(x)), ringAt(X, x)),
+            λ x => ringHomSet[stalkAt(Y, f(x)), stalkAt(X, x)](ringAt(Y, f(x)), ringAt(X, x))
+        ) in
+    injectiveSet[LRMorphism(X, Y), D](
+        λ m => (fst(m), stalkMap(X, Y, m)),
+        sigmaSet.{1, 1}[PointMap(X, Y)](StalkMaps(X, Y), points, stalks),
+        λ m => λ n => λ p => morphismExt(X, Y, m, n, path i => fst(p(i)), path i => snd(p(i)))
+    )
+
+// The category laws are paths of whole morphisms, including the
+// dependent stalk maps and the compatibility with regular sections.
+pub opaque idThenLR(X: LocallyRingedSpace, Y: LocallyRingedSpace, f: LRMorphism(X, Y)): Path(LRMorphism(X, Y), composeLR(X, X, Y, idLR(X), f), f) =
+    let g = composeLR(X, X, Y, idLR(X), f) in
+    morphismExt(
+        X,
+        Y,
+        g,
+        f,
+        refl,
+        path i => λ x => ringHomExt[stalkAt(Y, fst(f)(x)), stalkAt(X, x)](
+            ringAt(Y, fst(f)(x)),
+            ringAt(X, x),
+            stalkMap(X, Y, g, x),
+            stalkMap(X, Y, f, x),
+            λ z => refl,
+            i
+        )
+    )
+
+pub opaque lrThenId(X: LocallyRingedSpace, Y: LocallyRingedSpace, f: LRMorphism(X, Y)): Path(LRMorphism(X, Y), composeLR(X, Y, Y, f, idLR(Y)), f) =
+    let g = composeLR(X, Y, Y, f, idLR(Y)) in
+    morphismExt(
+        X,
+        Y,
+        g,
+        f,
+        refl,
+        path i => λ x => ringHomExt[stalkAt(Y, fst(f)(x)), stalkAt(X, x)](
+            ringAt(Y, fst(f)(x)),
+            ringAt(X, x),
+            stalkMap(X, Y, g, x),
+            stalkMap(X, Y, f, x),
+            λ z => refl,
+            i
+        )
+    )
+
+pub opaque lrAssoc(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    Z: LocallyRingedSpace,
+    W: LocallyRingedSpace,
+    f: LRMorphism(X, Y),
+    g: LRMorphism(Y, Z),
+    h: LRMorphism(Z, W)
+): Path(
+    LRMorphism(X, W),
+    composeLR(X, Z, W, composeLR(X, Y, Z, f, g), h),
+    composeLR(X, Y, W, f, composeLR(Y, Z, W, g, h))
+) =
+    let l = composeLR(X, Z, W, composeLR(X, Y, Z, f, g), h) in
+    let r = composeLR(X, Y, W, f, composeLR(Y, Z, W, g, h)) in
+    morphismExt(
+        X,
+        W,
+        l,
+        r,
+        refl,
+        path i => λ x => ringHomExt[stalkAt(W, fst(l)(x)), stalkAt(X, x)](
+            ringAt(W, fst(l)(x)),
+            ringAt(X, x),
+            stalkMap(X, W, l, x),
+            stalkMap(X, W, r, x),
+            λ z => refl,
+            i
+        )
+    )

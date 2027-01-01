@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/truncation.jhl" { inc }
+import "../foundations/unit.jhl" { star }
+import "../framed/read.jhl" { frameTransition, framedRead }
+import "../framed/write.jhl" { framedReadWrite, framedWrite }
+import "../geometry/affine.jhl" { structureRingSheaf }
+import "../geometry/ringsheaf.jhl" { RingSheaf }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/space.jhl" { Open, Space, intersectOpen, whole }
+import "../geometry/structure.jhl" { globalElement }
+import "../geometry/twopoints.jhl" { F2Pair, chooseSide, sameSide, sideOpen, sidesDisjoint, twoPoint, twoRing }
+import "../geometry/twosections.jhl" { readGlobal, readStalk }
+import "../geometry/zariski.jhl" { zariski }
+import "../line/cover.jhl" { CoversPair, twoOpenCover }
+import "../line/sections.jhl" { LineSections, lineByValues }
+import "../line/transition.jhl" { Transition }
+import "../sheaves/line.jhl" { LineFrame, trivialFrame }
+import "../sheaves/module.jhl" { SheafOfModules, structureModule }
+
+private def T(): Space = zariski(twoRing)
+
+private def O(): RingSheaf(T) = structureRingSheaf(twoRing)
+
+private def L(): SheafOfModules(T, O) = structureModule(T, O)
+
+private def V(): Open(T) = sideOpen(false)
+
+private def W(): Open(T) = sideOpen(true)
+
+private def U(): Open(T) = whole(T)
+
+private def e(): LineFrame(T, O, L, V) = trivialFrame(T, O, V)
+
+private def f(): LineFrame(T, O, L, W) = trivialFrame(T, O, W)
+
+private def d(): Transition(T, O) = frameTransition(T, O, L, V, W, e, f)
+
+private def cover(): CoversPair(T, V, W) =
+    let B = twoOpenCover(T, V, W) in
+    (
+        λ b => λ x => λ t => star,
+        λ x => λ u => let i = chooseSide(x) in
+        let j: Pi(b: Bool, fst(sideOpen(b))(x) -> fst(B(b))(x)) = λ b => if b { λ z => z } else { λ z => z } in
+        inc(Sigma(b: Bool, fst(B(b))(x)), (fst(i), j(fst(i), snd(i))))
+    )
+
+// Reading in the two frames extracts the two coordinates in order.
+private def values(p: LineSections(T, O, d, U)): F2Pair =
+    (
+        readStalk(false, fst(fst(fst(p)))(twoPoint(false))((star, sameSide(false)))),
+        readStalk(true, fst(snd(fst(p)))(twoPoint(true))((star, sameSide(true))))
+    )
+
+private lemma readCoordinates(a: F2Pair): Path(F2Pair, values(framedRead(T, O, L, V, W, e, f, U, globalElement(twoRing, a))), a) =
+    refl
+
+// Give the two sections independently. There is no point in the overlap.
+private def independent(a: Bool, b: Bool): LineSections(T, O, d, U) =
+    let l = restrictSection(
+            T,
+            fst(O),
+            U,
+            intersectOpen(T, U, V),
+            λ x => λ t => fst(t),
+            globalElement(twoRing, (a, a))
+        ) in
+    let r = restrictSection(
+            T,
+            fst(O),
+            U,
+            intersectOpen(T, U, W),
+            λ x => λ t => fst(t),
+            globalElement(twoRing, (b, b))
+        ) in
+    (
+        (l, r),
+        lineByValues(
+            T,
+            O,
+            d,
+            U,
+            l,
+            r,
+            λ x => λ u => λ v => λ w => match sidesDisjoint(x, false, v, w) {}
+        )
+    )
+
+private lemma recoverCoordinates(a: Bool, b: Bool): let p = independent(a, b) in
+let s = framedWrite(T, O, L, V, W, e, f, cover, U, p) in
+Path(LineSections(T, O, d, U), framedRead(T, O, L, V, W, e, f, U, s), p) =
+    framedReadWrite(T, O, L, V, W, e, f, cover, U, independent(a, b))
+
+private lemma glueCoordinates(a: Bool, b: Bool): Path(
+    F2Pair,
+    readGlobal(framedWrite(T, O, L, V, W, e, f, cover, U, independent(a, b))),
+    (a, b)
+) =
+    path i => values(recoverCoordinates(a, b, i))

@@ -1,0 +1,182 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { cancelLeft, mul, mulUnit }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, mapAdd, mapMul }
+import "../differential/derivation.jhl" { zeroDerivation }
+import "../differential/point.jhl" { IsAugmentation }
+import "../differential/pointcotangent.jhl" { TangentDerivation }
+import "../differential/polyderivation.jhl" { polyDerivationExt }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" {
+    AlgMap,
+    RAlgebra,
+    algBase,
+    algCompose,
+    algId,
+    algRing,
+    bracket,
+    extendFree,
+    extendFreeExt,
+    freeOn
+}
+import "forms.jhl" { readAt }
+import "maps.jhl" { restrictAt }
+import "relations.jhl" {
+    CotangentRelations,
+    EdgeAugmentation,
+    EdgeForms,
+    edgeAlgebra,
+    edgeFormsModule,
+    edgeSymbol,
+    evaluateEdge,
+    groundAlgebra,
+    liftVertex,
+    rebracketEdge
+}
+
+// Substitute [h(y)] for [y], viewing h(y) as a constant of P. The
+// two faces of this map T : P → Q are inclusion ∘ lift and identity.
+private def substituteSection[R: Type](K: CommRing(R), A: RAlgebra(K), h: RingHom(fst(A), R, algRing(K, A), K)): AlgMap(K, freeOn(K, A), edgeAlgebra(K, A)) =
+    let P = freeOn(K, A) in
+    extendFree(K, A, edgeAlgebra(K, A), λ y => bracket(K, P, fst(algBase(K, P))(fst(h)(y))))
+
+// D ∘ T vanishes on the variables, hence is the zero derivation.
+// Applying the triangle law to T(x) determines λ on every x in P.
+pub opaque lowerEdge[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    h: RingHom(fst(A), R, algRing(K, A), K),
+    s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    W: Module(fst(A), M, algRing(K, A)),
+    f: LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W),
+    law: CotangentRelations(K, A, u, h, M, W, f)
+): let g = λ x: fst(freeOn(K, A)) => fst(fst(f))(edgeSymbol(K, A, u, x)) in
+let c = fst(algBase(K, freeOn(K, A))) in
+let t = fst(fst(liftVertex(K, A, h))) in
+Pi(x: fst(freeOn(K, A)), Path(M, g(c(t(x))), g(x))) =
+    let P = freeOn(K, A) in
+    let Q = edgeAlgebra(K, A) in
+    let C = algRing(K, A) in
+    let B = algRing(K, P) in
+    let G = fst(fst(W)) in
+    let T = substituteSection(K, A, h) in
+    let a = algCompose(K, P, Q, P, T, evaluateEdge(K, A)) in
+    let b = algCompose(K, P, Q, P, T, rebracketEdge(K, A)) in
+    let l = liftVertex(K, A, h) in
+    let k = algCompose(K, P, groundAlgebra(K), P, l, (algBase(K, P), λ r => refl)) in
+    let left = extendFreeExt(K, A, P, a, k, λ y => refl) in
+    let right = extendFreeExt(K, A, P, b, algId(K, P), λ y => path i => bracket(K, A, s(y, i))) in
+    let v = algCompose(K, P, Q, A, T, u) in
+    let d = restrictAt[R, M](K, A, P, Q, v, u, T, λ x => refl, W, readAt[R, M](K, A, Q, u, W, f)) in
+    let V = restrictScalars[fst(P), fst(A), M](B, C, fst(v), W) in
+    let z = polyDerivationExt[R, M](
+            K,
+            fst(A),
+            V,
+            d,
+            zeroDerivation[R, fst(P), M](K, B, algBase(K, P), V),
+            snd(law)
+        ) in
+    let g = λ x: fst(P) => fst(fst(f))(edgeSymbol(K, A, u, x)) in
+    λ x => path i => hcomp(
+        M,
+        fst(law)(fst(fst(T))(x))(i),
+        rev(i),
+        path j => g(fst(fst(left(j)))(x)),
+        i,
+        path j => concat(
+            path t => mul(G, g(fst(fst(right(t)))(x)), fst(fst(z(t)))(x)),
+            g(x),
+            mulUnit(G, g(x)),
+            j
+        )
+    )
+
+// Read a tangent derivation δ on R from the edges of the constants.
+// Although j(r) = [r] is only a set map, D(j(r)) is additive and
+// satisfies Leibniz. Indeed D(w) depends only on the two lifted faces.
+pub def edgeTangent[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u),
+    h: RingHom(fst(A), R, algRing(K, A), K),
+    s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    W: Module(fst(A), M, algRing(K, A)),
+    f: LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W),
+    law: CotangentRelations(K, A, u, h, M, W, f)
+): TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W) =
+    let C = algRing(K, A) in
+    let P = freeOn(K, A) in
+    let Q = edgeAlgebra(K, A) in
+    let B = algRing(K, Q) in
+    let G = fst(fst(W)) in
+    let c = fst(algBase(K, P)) in
+    let j = λ r: R => bracket(K, P, c(r)) in
+    let a = evaluateEdge(K, A) in
+    let b = rebracketEdge(K, A) in
+    let t = liftVertex(K, A, h) in
+    let l = fst(algCompose(K, Q, P, groundAlgebra(K), a, t)) in
+    let r = fst(algCompose(K, Q, P, groundAlgebra(K), b, t)) in
+    let hp = composeRingHom[R, fst(A), R](K, C, K, algBase(K, A), h) in
+    let d = readAt[R, M](K, A, Q, u, W, f) in
+    let D = fst(fst(d)) in
+    let g = λ x: fst(P) => D(bracket(K, P, x)) in
+    let delta = λ x: R => D(j(x)) in
+    let lower = lowerEdge[R, M](K, A, u, h, s, W, f, law) in
+    let agree = λ x: fst(P) => λ y: fst(P) => λ e: Path(R, fst(fst(t))(x), fst(fst(t))(y)) => path i => hcomp(M, delta(e(i)), rev(i), path k => lower(x, k), i, path k => lower(y, k)) in
+    let same_ = λ x: fst(Q) => λ y: fst(Q) => λ p: Path(R, fst(l)(x), fst(l)(y)) => λ q: Path(R, fst(r)(x), fst(r)(y)) => let v = g(fst(fst(b))(x)) in
+        let w = agree(fst(fst(b))(x), fst(fst(b))(y), q) in
+        let e = path i => hcomp(
+                M,
+                agree(fst(fst(a))(x), fst(fst(a))(y), p, i),
+                rev(i),
+                path k => fst(law)(x)(k),
+                i,
+                path k => fst(law)(y)(k)
+            ) in
+        cancelLeft(
+            G,
+            v,
+            D(x),
+            D(y),
+            concat(e, mul(G, v, D(y)), path i => mul(G, w(rev(i)), D(y)))
+        ) in
+    let act = scalar[fst(A), M](C, W) in
+    (
+        (
+            delta,
+            λ x => λ y => let w = plus(fst(B), j(x), j(y)) in
+            let p = sym(mapAdd[fst(Q), R](B, K, l, j(x), j(y))) in
+            let q = concat(
+                    mapAdd[R, R](K, K, hp, x, y),
+                    fst(r)(w),
+                    sym(mapAdd[fst(Q), R](B, K, r, j(x), j(y)))
+                ) in
+            concat(
+                same_(j(plus(fst(K), x, y)), w, p, q),
+                mul(G, delta(x), delta(y)),
+                snd(fst(d))(j(x))(j(y))
+            )
+        ),
+        (
+            λ x => λ y => let w = times(fst(B), j(x), j(y)) in
+            let p = sym(mapMul[fst(Q), R](B, K, l, j(x), j(y))) in
+            let q = concat(
+                    mapMul[R, R](K, K, hp, x, y),
+                    fst(r)(w),
+                    sym(mapMul[fst(Q), R](B, K, r, j(x), j(y)))
+                ) in
+            path i => hcomp(
+                M,
+                fst(snd(d))(j(x))(j(y))(i),
+                rev(i),
+                path k => same_(j(times(fst(K), x, y)), w, p, q, rev(k)),
+                i,
+                path k => mul(G, act(aug(c(x), k), delta(y)), act(aug(c(y), k), delta(x)))
+            ),
+            snd(law)
+        )
+    )

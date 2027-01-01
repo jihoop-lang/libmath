@@ -1,0 +1,74 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "cochain.jhl" { Cochain }
+import "fiber.jhl" { FiberTerms, mappingFiber }
+import "fiberfunctor.jhl" { FiberSquare, fiberMap, fiberMapComponents }
+import "cochainiso.jhl" { CochainIso, forwardCochain, inverseCochain }
+import "morphism.jhl" { CochainMap }
+
+private opaque fiberComponentsRetract[X: Nat -> Type, Y: Nat -> Type, U: Nat -> Type, V: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    E: Cochain(U),
+    F: Cochain(V),
+    u: CochainMap[X, U](C, E),
+    v: CochainMap[Y, V](D, F),
+    p: CochainMap[U, X](E, C),
+    q: CochainMap[V, Y](F, D),
+    left: Pi(n: Nat, Pi(x: X(n), Path(X(n), fst(fst(p)(n))(fst(fst(u)(n))(x)), x))),
+    right: Pi(n: Nat, Pi(y: Y(n), Path(Y(n), fst(fst(q)(n))(fst(fst(v)(n))(y)), y))),
+    n: Nat
+): Pi(z: FiberTerms(X, Y, n), Path(
+    FiberTerms(X, Y, n),
+    fst(fiberMapComponents[U, V, X, Y](E, F, C, D, p, q, n))(fst(fiberMapComponents[X, Y, U, V](C, D, E, F, u, v, n))(z)),
+    z
+)) =
+    match n {
+        zero => left(zero),
+        suc(k) => λ z => path i => (left(suc(k), fst(z), i), right(k, snd(z), i))
+    }
+
+// Invertible vertical arrows in a commuting square induce an
+// isomorphism of mapping fibers. Only the forward square is required.
+pub def fiberIso[X: Nat -> Type, Y: Nat -> Type, U: Nat -> Type, V: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    t: CochainMap[X, Y](C, D),
+    E: Cochain(U),
+    F: Cochain(V),
+    r: CochainMap[U, V](E, F),
+    u: CochainIso[X, U](C, E),
+    v: CochainIso[Y, V](D, F),
+    square: FiberSquare[X, Y, U, V](C, D, t, E, F, r, forwardCochain[X, U](C, E, u), forwardCochain[Y, V](D, F, v))
+): CochainIso[FiberTerms(X, Y), FiberTerms(U, V)](mappingFiber[X, Y](C, D, t), mappingFiber[U, V](E, F, r)) =
+    let a = forwardCochain[X, U](C, E, u) in
+    let b = forwardCochain[Y, V](D, F, v) in
+    let c = inverseCochain[X, U](C, E, u) in
+    let d = inverseCochain[Y, V](D, F, v) in
+    let f = fiberMap[X, Y, U, V](C, D, t, E, F, r, a, b, square) in
+    let g = fiberMapComponents[U, V, X, Y](E, F, C, D, c, d) in
+    let p = fiberComponentsRetract[X, Y, U, V](
+            C,
+            D,
+            E,
+            F,
+            a,
+            b,
+            c,
+            d,
+            λ n => fst(snd(snd(fst(u)(n)))),
+            λ n => fst(snd(snd(fst(v)(n))))
+        ) in
+    let q = fiberComponentsRetract[U, V, X, Y](
+            E,
+            F,
+            C,
+            D,
+            c,
+            d,
+            a,
+            b,
+            λ n => snd(snd(snd(fst(u)(n)))),
+            λ n => snd(snd(snd(fst(v)(n))))
+        ) in
+    (λ n => (fst(f)(n), (g(n), (p(n), q(n)))), snd(f))

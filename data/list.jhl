@@ -1,0 +1,46 @@
+// Converted to Jihoop Lambda by jhl port.
+
+// An ordinary parameterized inductive type. It can be reused as a
+// container for recursive fields of later declarations.
+pub data List_(A: Type) = nil_ | cons_(x: A, xs: List_(A))
+
+pub def foldRight.{u = 0}[A: Type](xs: List_(A), B: Type(u), op: A -> B -> B, start: B): B =
+    match xs {
+        nil_ => start,
+        cons_(x, _) with (rest) => op(x, rest)
+    }
+
+// Insert before the first element satisfying the comparison. Keeping
+// equal elements allows a sorted list to record multiplicities.
+pub def insertBy[A: Type](before: A -> A -> Bool, x: A, xs: List_(A)): List_(A) =
+    match xs {
+        nil_ => cons_(A, x, nil_(A)),
+        cons_(y, ys) with (rest) => if before(x, y) { cons_(A, x, cons_(A, y, ys)) } else { cons_(A, y, rest) }
+    }
+
+pub def insertAll[A: Type](before: A -> A -> Bool, xs: List_(A), ys: List_(A)): List_(A) =
+    foldRight(xs, List_(A), insertBy(before), ys)
+
+pub def listMap[A: Type](xs: List_(A), B: Type, f: A -> B): List_(B) =
+    foldRight(xs, List_(B), λ x => λ ys => cons_(B, f(x), ys), nil_(B))
+
+pub lemma listMapId[A: Type](xs: List_(A)): Path(List_(A), listMap(xs, A, λ x => x), xs) =
+    match xs {
+        nil_ => refl,
+        cons_(x, _) with (p) => path i => cons_(A, x, p(i))
+    }
+
+// Fuse a map into the folding step, even when the result lives in a
+// larger universe. The path at cons applies the step to the tail path.
+pub lemma listFoldMap.{u = 0}[A: Type, B: Type](xs: List_(A), f: A -> B, C: Type(u), step: B -> C -> C, start: C): Path(
+    C,
+    foldRight.{u}(listMap(xs, B, f), C, step, start),
+    foldRight.{u}(xs, C, λ x => step(f(x)), start)
+) =
+    match xs {
+        nil_ => refl,
+        cons_(x, _) with (p) => path i => step(f(x), p(i))
+    }
+
+pub lemma listMapCompose[A: Type, B: Type, C: Type](xs: List_(A), f: A -> B, g: B -> C): Path(List_(C), listMap(listMap(xs, B, f), C, g), listMap(xs, C, λ x => g(f(x)))) =
+    listFoldMap[A, B](xs, f, List_(C), λ y => λ ys => cons_(C, g(y), ys), nil_(C))

@@ -1,0 +1,70 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/sets.jhl" { boolSet }
+import "field.jhl" { Field, Nonzero, fieldRing }
+import "group.jhl" { AbelianGroup, makeGroup }
+import "monoid.jhl" { Monoid, makeMonoid }
+import "operation.jhl" { Associative, Commutative }
+import "ring.jhl" { CommRing, LeftDistributive, Ring, makeCommRing, plus, ringZero, times }
+
+// false represents zero and true represents one in the field of two
+// elements. Addition is exclusive or, multiplication is conjunction.
+pub def xor2(x: Bool, y: Bool): Bool = if x { not(y) } else { y }
+
+pub def and2(x: Bool, y: Bool): Bool = if x { y } else { false }
+
+pub lemma xorAssoc(): Associative(Bool, xor2) = by decide
+
+pub lemma xorComm(): Commutative(Bool, xor2) =
+    λ x => λ y => by {
+        cases x
+        cases y
+        exact refl
+    }
+
+pub lemma xorZero(x: Bool): Path(Bool, xor2(x, false), x) = by decide
+
+pub lemma xorSelf(x: Bool): Path(Bool, xor2(x, x), false) = by decide
+
+pub def f2Add(): AbelianGroup(Bool) =
+    (
+        makeGroup(
+            makeMonoid(xor2, boolSet, xorAssoc, false, λ x => refl, xorZero),
+            λ x => x,
+            xorSelf,
+            xorSelf
+        ),
+        xorComm
+    )
+
+pub lemma andAssoc(): Associative(Bool, and2) = by decide
+
+pub lemma andComm(): Commutative(Bool, and2) = by decide
+
+pub def f2Mul(): Monoid(Bool) =
+    makeMonoid(and2, boolSet, andAssoc, true, λ x => refl, by decide)
+
+pub lemma andDistrib(): LeftDistributive(Bool, xor2, and2) = by decide
+
+pub def f2CommRing(): CommRing(Bool) = makeCommRing(f2Add, f2Mul, andComm, andDistrib)
+
+pub def f2Ring(): Ring(Bool) = fst(f2CommRing)
+
+pub lemma trueNonzero(): Nonzero(f2Ring, true) =
+    λ p => transport(path i => if p(i) { Bool } else { Empty }, true)
+
+pub def zeroF2(x: Bool): Type = Path(Bool, x, false)
+
+pub def decideZeroF2(x: Bool): Decidable(zeroF2(x)) =
+    if x { refuted(zeroF2(true), trueNonzero) } else { proved(zeroF2(false), refl) }
+
+pub def f2Inverse(x: Bool): Nonzero(f2Ring, x) -> Sigma(y: Bool, Path(Bool, and2(x, y), true)) =
+    if x { λ h => (true, refl) } else { λ h => absurd(Sigma(y: Bool, Path(Bool, and2(false, y), true)), h(refl)) }
+
+pub def F2(): Field(Bool) = (f2CommRing, (trueNonzero, f2Inverse))
+
+pub lemma characteristicTwo(x: Bool): Path(Bool, plus(fieldRing(F2), x, x), ringZero(fieldRing(F2))) =
+    xorSelf(x)
+
+pub lemma f2Square(x: Bool): Path(Bool, times(fieldRing(F2), x, x), x) = by decide

@@ -1,0 +1,94 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/modulepower.jhl" { ModuleEqual, PowerReflects }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { byPairs }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "cycles.jhl" { BoundsDifference, PiCycle, PiRelation, piClass, piRelate }
+import "effective.jhl" { piEffective }
+import "locboundary.jhl" { PowerBoundary, clearBoundary }
+import "loccycles.jhl" { piPowerClass }
+import "locpower.jhl" { DegreeFractions, degreePower }
+import "moore.jhl" { MooreChains }
+import "pi.jhl" { SimplicialPi, vertexClass }
+import "piaction.jhl" { scaleCycle }
+import "pimap.jhl" { mapCycle, mapPi }
+import "pimodulebase.jhl" { piModule }
+import "pizero.jhl" { piZeroRing }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing }
+
+private opaque boundaryPowerClass[X: Nat -> Type](
+    S: SimplicialRing(X),
+    a: X(zero),
+    n: Nat,
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    w: PowerBoundary[X](S, a, n, x, y)
+): ModuleEqual[SimplicialPi[X](S, zero), SimplicialPi[X](S, n)](
+    piZeroRing[X](S),
+    piModule[X](S, n),
+    vertexClass[X](S, a),
+    piClass[X](S, n, x),
+    piClass[X](S, n, y)
+) =
+    let k = fst(w) in
+    let s = scaleCycle[X](S, n, degreePower[X](S, a, n, k)) in
+    let p = piRelate[X](S, n, s(x), s(y), fst(snd(w)), snd(snd(w))) in
+    (
+        k,
+        path i => hcomp(
+            SimplicialPi[X](S, n),
+            p(i),
+            rev(i),
+            path j => piPowerClass[X](S, a, n, k, x, rev(j)),
+            i,
+            path j => piPowerClass[X](S, a, n, k, y, rev(j))
+        )
+    )
+
+pub def PiReflects[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    n: Nat
+): Type =
+    PowerReflects[SimplicialPi[X](S, zero), SimplicialPi[X](S, n), SimplicialPi[Y](T, n)](
+        piZeroRing[X](S),
+        piModule[X](S, n),
+        vertexClass[X](S, a),
+        fst(mapPi[X, Y](S, T, h, n))
+    )
+
+pub opaque piReflects[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat
+): PiReflects[X, Y](S, T, h, a, n) =
+    let M = SimplicialPi[X](S, n) in
+    let N = SimplicialPi[Y](T, n) in
+    let c = piClass[X](S, n) in
+    let f = fst(mapPi[X, Y](S, T, h, n)) in
+    let g = mapCycle[X, Y](S, T, h, n) in
+    let E = ModuleEqual[SimplicialPi[X](S, zero), M](piZeroRing[X](S), piModule[X](S, n), vertexClass[X](S, a)) in
+    byPairs[PiCycle[X](S, n), M](
+        c,
+        classOnto(PiCycle[X](S, n), PiRelation[X](S, n)),
+        λ u => λ v => Path(N, f(u), f(v)) -> Trunc(E(u, v)),
+        λ u => λ v => λ p => λ q => path i => λ e => truncIsProp(E(u, v), p(e), q(e), i),
+        λ x => λ y => λ p => let B = Sigma(z: MooreChains[Y](T, suc(n)), BoundsDifference[Y](T, n, g(x), g(y), z)) in
+        let P = E(c(x), c(y)) in
+        let r = truncIsProp(P) in
+        truncRec[B, Trunc(P)](
+            λ z => truncRec[PowerBoundary[X](S, a, n, x, y), Trunc(P)](
+                λ w => inc(P, boundaryPowerClass[X](S, a, n, x, y, w)),
+                r,
+                clearBoundary[X, Y](S, T, h, a, d, n, x, y, fst(z), snd(z))
+            ),
+            r,
+            piEffective[Y](T, n, g(x), g(y), p)
+        )
+    )

@@ -1,0 +1,305 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { backTransport, backwards, concat, concat3, pathToEquiv, sym, transportBinary }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhl" { homotopyBiInv }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet, arrowSet, subtypePath }
+import "../foundations/univalence.jhl" { equivExt }
+import "coveroperation.jhl" { coverBinary }
+import "coverrepresentation.jhl" { CoverRepresentation, MarkedCover, coverRepresentation }
+import "coversections.jhl" { FixedLabel, coverSections, labelOrbit }
+import "fundamental.jhl" { Pi1 }
+import "monodromy.jhl" { BasedConnected }
+import "setuniverse.jhl" { equivalencesIntoSet }
+
+// A map between sets of labels commutes with the two actions.
+pub def Intertwines[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    k: CoverRepresentation(X, a, A, s),
+    l: CoverRepresentation(X, a, B, t),
+    f: A -> B
+): Type =
+    Pi(g: Pi1(X, a), Pi(z: A, Path(B, f(labelOrbit(a, A, s, k, z, g)), labelOrbit(a, B, t, l, f(z), g))))
+
+pub opaque intertwinesProp[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    k: CoverRepresentation(X, a, A, s),
+    l: CoverRepresentation(X, a, B, t),
+    f: A -> B
+): IsProp(Intertwines(a, A, s, B, t, k, l, f)) =
+    λ p => λ q => path i => λ g => λ z => t(
+        f(labelOrbit(a, A, s, k, z, g)),
+        labelOrbit(a, B, t, l, f(z), g),
+        p(g, z),
+        q(g, z),
+        i
+    )
+
+pub def ActionMaps[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    k: CoverRepresentation(X, a, A, s),
+    l: CoverRepresentation(X, a, B, t)
+): Type =
+    Sigma(f: A -> B, Intertwines(a, A, s, B, t, k, l, f))
+
+pub def ActionEquivs[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    k: CoverRepresentation(X, a, A, s),
+    l: CoverRepresentation(X, a, B, t)
+): Type =
+    Sigma(e: BiEquiv(A, B), Intertwines(a, A, s, B, t, k, l, fst(e)))
+
+// When evaluation is equivariant, an operator is fixed precisely
+// when it intertwines the two actions. For the reverse direction,
+// test at the inverse image of each label under the source action.
+private opaque fixedOperator[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    D: Type,
+    u: IsSet(D),
+    k: CoverRepresentation(X, a, A, s),
+    l: CoverRepresentation(X, a, B, t),
+    r: CoverRepresentation(X, a, D, u),
+    m: D -> A -> B,
+    ext: Pi(d: D, Pi(e: D, (Pi(z: A, Path(B, m(d, z), m(e, z)))) -> Path(D, d, e))),
+    h: Pi(g: Pi1(X, a), Pi(d: D, Pi(z: A, Path(
+        B,
+        labelOrbit(a, B, t, l, m(d, z), g),
+        m(labelOrbit(a, D, u, r, d, g), labelOrbit(a, A, s, k, z, g))
+    )))),
+    d: D
+): BiEquiv(FixedLabel(a, D, u, r, d), Intertwines(a, A, s, B, t, k, l, m(d))) =
+    let U = FixedLabel(a, D, u, r, d) in
+    let V = Intertwines(a, A, s, B, t, k, l, m(d)) in
+    let f = labelOrbit(a, A, s, k) in
+    let q = labelOrbit(a, D, u, r, d) in
+    let read: U -> V = λ p => λ g => λ z => concat(
+            path i => m(p(g, rev(i)), f(z, g)),
+            labelOrbit(a, B, t, l, m(d, z), g),
+            sym(h(g, d, z))
+        ) in
+    let put: V -> U = λ p => λ g => ext(
+            q(g),
+            d,
+            λ y => let e = fst(k)(g) in
+            let z = fst(snd(snd(e)))(y) in
+            let b = snd(snd(snd(e)))(y) in
+            let c = concat(sym(h(g, d, z)), m(d, f(z, g)), sym(p(g, z))) in
+            concat3(
+                path i => m(q(g), b(rev(i))),
+                m(d, f(z, g)),
+                c,
+                m(d, y),
+                path i => m(d, b(i))
+            )
+        ) in
+    propEquiv[U, V](
+        λ p => λ b => path i => λ g => u(q(g), d, p(g), b(g), i),
+        intertwinesProp(a, A, s, B, t, k, l, m(d)),
+        read,
+        put
+    )
+
+// A change of predicate over D and a homotopy on the observable
+// coordinate suffice to identify a subtype with its presentation by S.
+private opaque markedCoordinates[S: Type, D: Type](
+    P: D -> Type,
+    Q: D -> Type,
+    prop: Pi(d: D, IsProp(Q(d))),
+    e: Pi(d: D, BiEquiv(P(d), Q(d))),
+    code: BiEquiv(S, Sigma(d: D, P(d))),
+    mark: S -> D,
+    point: Pi(x: S, Path(D, mark(x), fst(fst(code)(x))))
+): Sigma(law: Pi(x: S, Q(mark(x))), BiInv(S, Sigma(d: D, Q(d)), λ x => (mark(x), law(x)))) =
+    let U = Sigma(d: D, P(d)) in
+    let V = Sigma(d: D, Q(d)) in
+    let g = composeEquiv[S, U, V](code, fiberwiseSigma[D](P, Q, e)) in
+    let proof = λ x: S => transport(path i => Q(point(x, rev(i))), snd(fst(g)(x))) in
+    let read: S -> V = λ x => (mark(x), proof(x)) in
+    let same_ = λ x: S => subtypePath[D](Q, prop, fst(g)(x), read(x), sym(point(x))) in
+    (proof, homotopyBiInv[S, V](fst(g), read, same_, snd(g)))
+
+// Convert fixed sections to commuting maps. The comparison with the
+// marked evaluation lets both public maps compute by applying the
+// inverse source mark, the original map and the target mark in order.
+private opaque operatorSections[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    D: Type,
+    u: IsSet(D),
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, B),
+    H: MarkedCover(X, a, D),
+    apply: Pi(x: X, fst(H)(x) -> fst(F)(x) -> fst(G)(x)),
+    m: D -> A -> B,
+    h: PathP(path i => snd(H)(i) -> snd(F)(i) -> snd(G)(i), apply(a), m),
+    ext: Pi(d: D, Pi(e: D, (Pi(z: A, Path(B, m(d, z), m(e, z)))) -> Path(D, d, e))),
+    mark: fst(H)(a) -> D,
+    beta: Pi(d: fst(H)(a), Pi(z: A, Path(B, m(mark(d), z), transport(snd(G), apply(a, d, backwards(snd(F), z))))))
+): Sigma(law: Pi(f: Pi(x: X, fst(H)(x)), Intertwines(
+    a,
+    A,
+    s,
+    B,
+    t,
+    coverRepresentation(a, c, A, s, F),
+    coverRepresentation(a, c, B, t, G),
+    m(mark(f(a)))
+)), BiInv(
+    Pi(x: X, fst(H)(x)),
+    Sigma(d: D, Intertwines(
+        a,
+        A,
+        s,
+        B,
+        t,
+        coverRepresentation(a, c, A, s, F),
+        coverRepresentation(a, c, B, t, G),
+        m(d)
+    )),
+    λ f => (mark(f(a)), law(f))
+)) =
+    let k = coverRepresentation(a, c, A, s, F) in
+    let l = coverRepresentation(a, c, B, t, G) in
+    let r = coverRepresentation(a, c, D, u, H) in
+    let P = FixedLabel(a, D, u, r) in
+    let Q = λ d: D => Intertwines(a, A, s, B, t, k, l, m(d)) in
+    let law = coverBinary(a, c, D, A, B, u, s, t, H, F, G, apply, m, h) in
+    let e = fixedOperator(a, A, s, B, t, D, u, k, l, r, m, ext, law) in
+    let S = Pi(x: X, fst(H)(x)) in
+    let code = coverSections(a, c, D, u, H) in
+    let point = λ f: S => ext(
+            mark(f(a)),
+            fst(fst(code)(f)),
+            λ z => let x = backwards(snd(F), z) in
+            let w = transportBinary(snd(H), snd(F), snd(G), apply(a), m, h, f(a), x) in
+            let b = fst(fst(code)(f)) in
+            concat3(
+                beta(f(a), z),
+                m(b, transport(snd(F), x)),
+                w,
+                m(b, z),
+                path i => m(b, backTransport(snd(F), z, i))
+            )
+        ) in
+    markedCoordinates[S, D](
+        P,
+        Q,
+        λ d => intertwinesProp(a, A, s, B, t, k, l, m(d)),
+        e,
+        code,
+        λ f => mark(f(a)),
+        point
+    )
+
+pub def classifyCoverMaps[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, B)
+): BiEquiv(
+    Pi(x: X, fst(F)(x) -> fst(G)(x)),
+    ActionMaps(
+        a,
+        A,
+        s,
+        B,
+        t,
+        coverRepresentation(a, c, A, s, F),
+        coverRepresentation(a, c, B, t, G)
+    )
+) =
+    let H: MarkedCover(X, a, A -> B) = (λ x => fst(F)(x) -> fst(G)(x), path i => snd(F)(i) -> snd(G)(i)) in
+    let mark = λ f: fst(H)(a) => λ z: A => transport(snd(G), f(backwards(snd(F), z))) in
+    let h = operatorSections(
+            a,
+            c,
+            A,
+            s,
+            B,
+            t,
+            A -> B,
+            arrowSet[A, B](t),
+            F,
+            G,
+            H,
+            λ x => λ f => f,
+            λ f => f,
+            path i => λ f => f,
+            λ f => λ g => λ h => path i => λ z => h(z, i),
+            mark,
+            λ f => λ z => refl
+        ) in
+    (λ f => (mark(f(a)), fst(h)(f)), snd(h))
+
+pub def classifyCoverEquivs[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    B: Type,
+    t: IsSet(B),
+    F: MarkedCover(X, a, A),
+    G: MarkedCover(X, a, B)
+): BiEquiv(
+    Pi(x: X, BiEquiv(fst(F)(x), fst(G)(x))),
+    ActionEquivs(
+        a,
+        A,
+        s,
+        B,
+        t,
+        coverRepresentation(a, c, A, s, F),
+        coverRepresentation(a, c, B, t, G)
+    )
+) =
+    let H: MarkedCover(X, a, BiEquiv(A, B)) = (λ x => BiEquiv(fst(F)(x), fst(G)(x)), path i => BiEquiv(snd(F)(i), snd(G)(i))) in
+    let mark = λ e: fst(H)(a) => composeEquiv(pathToEquiv(sym(snd(F))), composeEquiv(e, pathToEquiv(snd(G)))) in
+    let h = operatorSections(
+            a,
+            c,
+            A,
+            s,
+            B,
+            t,
+            BiEquiv(A, B),
+            equivalencesIntoSet(A, B, t),
+            F,
+            G,
+            H,
+            λ x => λ e => fst(e),
+            λ e => fst(e),
+            path i => λ e => fst(e),
+            λ e => λ d => equivExt(e, d),
+            mark,
+            λ e => λ z => refl
+        ) in
+    (λ f => (mark(f(a)), fst(h)(f)), snd(h))

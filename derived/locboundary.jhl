@@ -1,0 +1,190 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/awayfraction.jhl" { PowerEqual }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive, leftScale, times }
+import "../algebra/ringhom.jhl" { addHom, mapMul }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "cycles.jhl" { BoundsDifference, PiCycle }
+import "loclift.jhl" { LiftAfterPower, imageTimes, liftMoorePower }
+import "locpower.jhl" { DegreeFractions, actPower, actPowerTimes, degreePower, powerTimes, powerTimesAdd }
+import "maps.jhl" { vertexInDegree }
+import "moore.jhl" { InMoore, MooreChains, lastMap }
+import "piaction.jhl" { scaleChain, scaleCycle }
+import "pimap.jhl" { mapCycle }
+import "simplex.jhl" { finalOp }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, simplicialNatural }
+
+pub def PowerBoundary[X: Nat -> Type](S: SimplicialRing(X), a: X(zero), n: Nat, x: PiCycle[X](S, n), y: PiCycle[X](S, n)): Type =
+    let s = λ k: Nat => scaleCycle[X](S, n, degreePower[X](S, a, n, k)) in
+    Sigma(k: Nat, Sigma(z: MooreChains[X](S, suc(n)), BoundsDifference[X](S, n, s(k, x), s(k, y), z)))
+
+// Take the last face of a fraction whose numerator is the lifted
+// bounding chain. The denominator is a constant simplex.
+private opaque lastFraction[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    n: Nat,
+    k: Nat,
+    z: Y(suc(n)),
+    w: X(suc(n)),
+    p: Path(Y(suc(n)), imageTimes[X, Y](S, T, h, a, suc(n), k, z), fst(fst(h)(suc(n)))(w))
+): Path(
+    Y(n),
+    fst(fst(h)(n))(fst(lastMap[X](S, n))(w)),
+    imageTimes[X, Y](S, T, h, a, n, k, fst(lastMap[Y](T, n))(z))
+) =
+    let r = finalOp(n) in
+    let b = lastMap[Y](T, n) in
+    let g = fst(fst(h)(n)) in
+    let u = degreePower[X](S, a, suc(n), k) in
+    let v = degreePower[X](S, a, n, k) in
+    let t = fst(fst(h)(suc(n)))(u) in
+    let m = times(fst(fst(T)(n))) in
+    let e = concat(
+            sym(simplicialNatural[X, Y](S, T, h, suc(n), n, r, u)),
+            g(v),
+            path i => g(actPower[X](S, a, suc(n), n, r, k, i))
+        ) in
+    let l = concat(
+            simplicialNatural[X, Y](S, T, h, suc(n), n, r, w),
+            fst(b)(p(i0)),
+            path i => fst(b)(p(rev(i)))
+        ) in
+    concat(
+        l,
+        m(g(v), fst(b)(z)),
+        concat(
+            mapMul[Y(suc(n)), Y(n)](fst(T)(suc(n)), fst(T)(n), b, t, z),
+            m(g(v), fst(b)(z)),
+            path i => m(e(i), fst(b)(z))
+        )
+    )
+
+private opaque liftBoundaryEquation[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    n: Nat,
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    z: MooreChains[Y](T, suc(n)),
+    e: BoundsDifference[Y](T, n, mapCycle[X, Y](S, T, h, n, x), mapCycle[X, Y](S, T, h, n, y), z),
+    k: Nat,
+    w: X(suc(n)),
+    p: Path(Y(suc(n)), imageTimes[X, Y](S, T, h, a, suc(n), k, fst(z)), fst(fst(h)(suc(n)))(w))
+): Path(
+    Y(n),
+    fst(fst(h)(n))(fst(lastMap[X](S, n))(w)),
+    fst(fst(h)(n))(powerTimes[X](S, a, n, k, difference[X(n)](additive(fst(fst(S)(n))), fst(fst(x)), fst(fst(y)))))
+) =
+    let C = fst(S)(n) in
+    let D = fst(T)(n) in
+    let g = fst(h)(n) in
+    let u = fst(fst(x)) in
+    let v = fst(fst(y)) in
+    let b = difference[X(n)](additive(fst(C)), u, v) in
+    let q = mapDifference[X(n), Y(n)](additive(fst(C)), additive(fst(D)), addHom[X(n), Y(n)](C, D, g), u, v) in
+    let r = concat(e, fst(g)(b), sym(q)) in
+    let t = imageTimes[X, Y](S, T, h, a, n, k) in
+    path i => hcomp(
+        Y(n),
+        t(r(i)),
+        rev(i),
+        path j => lastFraction[X, Y](S, T, h, a, n, k, fst(z), w, p, rev(j)),
+        i,
+        path j => mapMul[X(n), Y(n)](C, D, g, degreePower[X](S, a, n, k), b, rev(j))
+    )
+
+private opaque finishBoundary[X: Nat -> Type](
+    S: SimplicialRing(X),
+    a: X(zero),
+    n: Nat,
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    k: Nat,
+    w: MooreChains[X](S, suc(n)),
+    l: Nat,
+    p: Path(
+        X(n),
+        powerTimes[X](S, a, n, l, fst(lastMap[X](S, n))(fst(w))),
+        powerTimes[X](
+            S,
+            a,
+            n,
+            l,
+            powerTimes[X](
+                S,
+                a,
+                n,
+                k,
+                difference[X(n)](additive(fst(fst(S)(n))), fst(fst(x)), fst(fst(y)))
+            )
+        )
+    )
+): PowerBoundary[X](S, a, n, x, y) =
+    let R = fst(fst(S)(n)) in
+    let G = additive(R) in
+    let u = fst(fst(x)) in
+    let v = fst(fst(y)) in
+    let b = difference[X(n)](G, u, v) in
+    let t = plusNat(l, k) in
+    let r = degreePower[X](S, a, n, t) in
+    let z = scaleChain[X](S, suc(n), degreePower[X](S, a, suc(n), l), w) in
+    let e = concat(p, times(R, r, b), sym(powerTimesAdd[X](S, a, n, l, k, b))) in
+    (
+        t,
+        (
+            z,
+            path i => hcomp(
+                X(n),
+                e(i),
+                rev(i),
+                path j => actPowerTimes[X](S, a, suc(n), n, finalOp(n), l, fst(w), rev(j)),
+                i,
+                path j => mapDifference[X(n), X(n)](G, G, leftScale(R, r), u, v, j)
+            )
+        )
+    )
+
+// Clear the bounding chain, then clear the equation on its last face.
+// Both existential eliminations have a proposition as their target.
+pub opaque clearBoundary[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat,
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    z: MooreChains[Y](T, suc(n)),
+    e: BoundsDifference[Y](T, n, mapCycle[X, Y](S, T, h, n, x), mapCycle[X, Y](S, T, h, n, y), z)
+): Trunc(PowerBoundary[X](S, a, n, x, y)) =
+    let C = fst(S)(n) in
+    let v = fst(vertexInDegree[X](S, n))(a) in
+    let b = difference[X(n)](additive(fst(C)), fst(fst(x)), fst(fst(y))) in
+    let P = PowerBoundary[X](S, a, n, x, y) in
+    let L = LiftAfterPower[X, Y](S, T, h, a, suc(n), InMoore[X](S, suc(n)), fst(z)) in
+    truncRec[L, Trunc(P)](
+        λ t => let k = fst(t) in
+        let w = fst(snd(t)) in
+        let l = fst(lastMap[X](S, n))(w) in
+        let r = powerTimes[X](S, a, n, k, b) in
+        let q = liftBoundaryEquation[X, Y](S, T, h, a, n, x, y, z, e, k, w, snd(snd(snd(t)))) in
+        truncRec[PowerEqual(C, v, l, r), Trunc(P)](
+            λ u => inc(
+                P,
+                finishBoundary[X](S, a, n, x, y, k, (w, fst(snd(snd(t)))), fst(u), snd(u))
+            ),
+            truncIsProp(P),
+            snd(d(n))(l)(r)(q)
+        ),
+        truncIsProp(P),
+        liftMoorePower[X, Y](S, T, h, a, d, suc(n), z)
+    )

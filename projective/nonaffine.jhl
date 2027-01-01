@@ -1,0 +1,105 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/faithful.jhl" { affinePullbackExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, ringOne, ringZero }
+import "../algebra/ringhom.jhl" { idRingHom }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/unit.jhl" { One, star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/morphism.jhl" { Global, LRMorphism, globalExt }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, stalkAt }
+import "../geometry/scheme.jhl" { IsAffine, Scheme }
+import "../geometry/spectrum.jhl" { Spec, specMap }
+import "../geometry/structure.jhl" { globalElement }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../laurent/core.jhl" { laurentRing }
+import "charts.jhl" { projectiveLeftChart, projectiveRightChart }
+import "chartvalues.jhl" { projectiveSamePullback }
+import "coordinates.jhl" { LineCoordinates }
+import "marked.jhl" { affineZeroMap, projectiveMarks }
+
+// Nontriviality suffices. We need not choose a prime of the base ring.
+private opaque noBasePoints[R: Type](K: CommRing(R), a: LineCoordinates(K), h: Spec(K) -> Empty): Path(R, ringOne(fst(K)), ringZero(fst(K))) =
+    let C = polyRing(K, One) in
+    let X = affineSpace(C) in
+    let B = Univariate(K) in
+    let u = polyScalar(K, One) in
+    let x = fst(u)(ringOne(fst(K))) in
+    let y = fst(u)(ringZero(fst(K))) in
+    let s = globalElement(C, x) in
+    let t = globalElement(C, y) in
+    let e = globalExt(
+            X,
+            s,
+            t,
+            λ p => absurd(
+                Path(stalkAt(X, p), fst(s)(p)(star), fst(t)(p)(star)),
+                h(specMap[R, B](K, C, u, p))
+            )
+        ) in
+    let w = biInjective[B, Global(X)](globalElement(C), fst(a), x, y, e) in
+    path i => fst(evalAt[R, R](K, K, idRingHom(K), ringZero(fst(K))))(w(i))
+
+pub opaque projectiveChartsDistinct[R: Type](
+    K: CommRing(R),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(affineSpace(polyRing(K, One)), S),
+    r: OpenImmersion(affineSpace(polyRing(K, One)), S),
+    d: GlueDiagram(
+        affineSpace(laurentRing(K)),
+        affineSpace(polyRing(K, One)),
+        affineSpace(polyRing(K, One)),
+        projectiveLeftChart(K),
+        projectiveRightChart(K),
+        S,
+        l,
+        r
+    ),
+    a: LineCoordinates(K),
+    h: Path(R, ringOne(fst(K)), ringZero(fst(K))) -> Empty,
+    e: Path(LRMorphism(affineSpace(polyRing(K, One)), S), fst(l), fst(r))
+): Empty =
+    let t = snd(snd(projectiveMarks(K, S, l, r, d))) in
+    h(noBasePoints(K, a, λ p => t(p, p, path i => fst(e(i))(fst(affineZeroMap(K))(p)))))
+
+// The two inclusions of the affine line pull back every global function
+// equally, yet send the origin to disjoint sections.
+pub opaque projectiveNonAffine[R: Type](
+    K: CommRing(R),
+    S: Scheme,
+    l: OpenImmersion(affineSpace(polyRing(K, One)), fst(S)),
+    r: OpenImmersion(affineSpace(polyRing(K, One)), fst(S)),
+    d: GlueDiagram(
+        affineSpace(laurentRing(K)),
+        affineSpace(polyRing(K, One)),
+        affineSpace(polyRing(K, One)),
+        projectiveLeftChart(K),
+        projectiveRightChart(K),
+        fst(S),
+        l,
+        r
+    ),
+    a: LineCoordinates(K),
+    h: Path(R, ringOne(fst(K)), ringZero(fst(K))) -> Empty,
+    t: IsAffine(S)
+): Empty =
+    projectiveChartsDistinct(
+        K,
+        fst(S),
+        l,
+        r,
+        d,
+        a,
+        h,
+        affinePullbackExt(
+            affineSpace(polyRing(K, One)),
+            S,
+            t,
+            fst(l),
+            fst(r),
+            projectiveSamePullback(K, fst(S), l, r, d, a)
+        )
+    )

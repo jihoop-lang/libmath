@@ -1,0 +1,160 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/groupkernel.jhl" { intoKernel }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/splitkernel.jhl" { ignoreSummand }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, predNat, suc }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "boundary.jhl" { cohomologyKernel, exactClassZero }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cochainD,
+    cochainGroup,
+    cochainIn,
+    cochainInOut,
+    cohomologyClass,
+    cohomologyGroup
+}
+import "maps.jhl" { CochainMap, mapCochainIn }
+import "zigzag.jhl" { CochainCokernel, CochainKernel, Zigzag }
+import "zigzagend.jhl" { zigzagEnd, zigzagTarget }
+import "zigzagstart.jhl" { zigzagSource, zigzagStart }
+
+// If p x is a coboundary, lift a primitive across p, then lift
+// x − d(primitive) across b. This gives dx = b(dc) for some c.
+// Using cochainIn also covers degree zero, where the input is zero.
+private opaque liftExactStart[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y),
+    C: Cochain(X),
+    E: Cochain(Q),
+    b: CochainMap[Y, X](D, C),
+    p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p),
+    n: Nat,
+    x: X(n),
+    z: Cocycle[Q](E, n),
+    e: Path(Q(n), fst(fst(p)(n))(x), fst(z)),
+    h: Path(Cohomology[Q](E, n), cohomologyClass[Q](E, n, z), unit(cohomologyGroup[Q](E, n)))
+): InImage[Y(n), X(suc(n))](λ y => fst(fst(b)(suc(n)))(cochainD[Y](D, n, y)), cochainD[X](C, n, x)) =
+    let k = suc(n) in
+    let l = predNat(n) in
+    let f = fst(fst(p)(n)) in
+    let g = fst(fst(p)(l)) in
+    let u = fst(cochainIn[Q](E, n)) in
+    let d = cochainD[X](C, n) in
+    let G = cochainGroup[X](C, n) in
+    let L = FiberOf(Y(n), X(k), λ y => fst(fst(b)(k))(cochainD[Y](D, n, y)), d(x)) in
+    truncRec[FiberOf(Q(l), Q(n), u, fst(z)), Trunc(L)](
+        λ a => truncRec[FiberOf(X(l), Q(l), g, fst(a)), Trunc(L)](
+            λ v => let w = fst(cochainIn[X](C, n))(fst(v)) in
+            let r = difference(G, w, x) in
+            let q = path i => hcomp(
+                    Q(n),
+                    u(snd(v)(i)),
+                    rev(i),
+                    path j => mapCochainIn[X, Q](C, E, p, n, fst(v), rev(j)),
+                    i,
+                    path j => snd(a)(j)
+                ) in
+            let t = intoKernel[X(n), Q(n)](G, cochainGroup[Q](E, n), fst(p)(n), w, x, concat(q, f(x), sym(e))) in
+            let s = ignoreSummand[X(n), X(k)](
+                    G,
+                    cochainGroup[X](C, k),
+                    fst(snd(C))(n),
+                    w,
+                    x,
+                    cochainInOut[X](C, n, fst(v))
+                ) in
+            truncRec[FiberOf(Y(n), X(n), fst(fst(b)(n)), r), Trunc(L)](
+                λ y => inc(
+                    L,
+                    (
+                        fst(y),
+                        path i => hcomp(
+                            X(k),
+                            d(snd(y)(i)),
+                            rev(i),
+                            path j => snd(b)(n)(fst(y))(rev(j)),
+                            i,
+                            path j => s(j)
+                        )
+                    )
+                ),
+                truncIsProp(L),
+                fst(snd(c(n))(r))(t)
+            ),
+            truncIsProp(L),
+            fst(c(l))(fst(a))
+        ),
+        truncIsProp(L),
+        fst(cohomologyKernel[Q](E, n, z))(h)
+    )
+
+// Now y − dc is in the kernel of b. A preimage under j is a
+// primitive of the endpoint because d(y − dc) = dy.
+pub opaque zigzagZero[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    F: Cochain(W),
+    D: Cochain(Y),
+    C: Cochain(X),
+    E: Cochain(Q),
+    j: CochainMap[W, Y](F, D),
+    b: CochainMap[Y, X](D, C),
+    p: CochainMap[X, Q](C, E),
+    k: CochainKernel[W, Y, X](F, D, C, j, b),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p),
+    n: Nat,
+    t: Zigzag[Y, X](D, C, b, n),
+    h: Path(
+        Cohomology[Q](E, n),
+        fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n))(t),
+        unit(cohomologyGroup[Q](E, n))
+    )
+): Path(
+    Cohomology[W](F, suc(suc(n))),
+    fst(zigzagTarget[W, Y, X](F, D, C, j, b, k, n))(t),
+    unit(cohomologyGroup[W](F, suc(suc(n))))
+) =
+    let r = suc(n) in
+    let m = suc(r) in
+    let x = fst(fst(t)) in
+    let y = snd(fst(t)) in
+    let a = fst(zigzagStart[Y, X, Q](D, C, E, b, p, c, n))(t) in
+    let v = zigzagEnd[W, Y, X](F, D, C, j, b, k, n) in
+    let z = fst(fst(v))(t) in
+    let L = cohomologyGroup[W](F, m) in
+    let goal = cohomologyClass[W](F, m, z) in
+    let H = cochainGroup[Y](D) in
+    let d = cochainD[Y](D) in
+    let f = fst(fst(b)(r)) in
+    truncRec[
+        FiberOf(Y(n), X(r), λ u => f(d(n, u)), cochainD[X](C, n, x)),
+        Path(Cohomology[W](F, m), goal, unit(L))
+    ](
+        λ u => let w = d(n, fst(u)) in
+        let g = difference(H(r), w, y) in
+        let e = intoKernel[Y(r), X(r)](H(r), cochainGroup[X](C, r), fst(b)(r), w, y, concat(snd(u), f(y), snd(t))) in
+        let l = snd(snd(k(r)))(g)(e) in
+        let q = ignoreSummand[Y(r), Y(m)](H(r), H(m), fst(snd(D))(r), w, y, snd(snd(D))(n)(fst(u))) in
+        let o = path i => hcomp(
+                Y(m),
+                d(r, snd(l)(i)),
+                rev(i),
+                path jhl_4631_v => snd(j)(r)(fst(l))(rev(jhl_4631_v)),
+                i,
+                path jhl_4675_v => q(jhl_4675_v)
+            ) in
+        exactClassZero[W](
+            F,
+            m,
+            z,
+            fst(l),
+            fst(k(m))(cochainD[W](F, r, fst(l)))(fst(z))(concat(o, fst(fst(j)(m))(fst(z)), sym(snd(v)(t))))
+        ),
+        groupSet(L, goal, unit(L)),
+        liftExactStart[Y, X, Q](D, C, E, b, p, c, n, x, a, refl, h)
+    )

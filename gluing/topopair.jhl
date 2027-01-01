@@ -1,0 +1,107 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+import "../geometry/immersion.jhl" { OpenInjection }
+import "../geometry/space.jhl" { Continuous, Near, Points, Space, indices }
+import "pointpartial.jhl" { PartialPoint, PointChart }
+import "topochart.jhl" { chartInjection, chartPatch, chartPatchProp }
+import "topology.jhl" { continuousOnSubbasis, nearSubbasis, subbasisSpace }
+
+// Generate the topology from both families of chart images.
+private def Labels(U: Space, V: Space): Type = Alternative(indices(U), indices(V))
+
+private def chartFamily[X: Type(1)](
+    U: Space,
+    V: Space,
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V)),
+    t: Labels(U, V)
+): X -> Type =
+    match t {
+        onLeft(i) => chartPatch[X](U, a, i),
+        onRight(i) => chartPatch[X](V, b, i)
+    }
+
+private opaque familyProp[X: Type(1)](
+    U: Space,
+    V: Space,
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V)),
+    t: Labels(U, V)
+): Pi(s: X, IsProp(chartFamily[X](U, V, a, b, t, s))) =
+    match t {
+        onLeft(i) => chartPatchProp[X](U, a, i),
+        onRight(i) => chartPatchProp[X](V, b, i)
+    }
+
+pub def chartTopology[X: Type(1)](
+    U: Space,
+    V: Space,
+    h: IsSet(X),
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V))
+): Space =
+    subbasisSpace[X, Labels(U, V)](h, chartFamily[X](U, V, a, b), familyProp[X](U, V, a, b))
+
+pub def openLeftChart[X: Type(1)](
+    U: Space,
+    V: Space,
+    h: IsSet(X),
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V)),
+    f: Points(U) -> X,
+    c: PointChart[Points(U), X](f, a)
+): OpenInjection(U, chartTopology[X](U, V, h, a, b), f) =
+    let D = chartFamily[X](U, V, a, b) in
+    let l = onLeft(indices(U), indices(V)) in
+    chartInjection(
+        U,
+        chartTopology[X](U, V, h, a, b),
+        f,
+        a,
+        c,
+        λ i => nearSubbasis[X, Labels(U, V)](h, D, familyProp[X](U, V, a, b), l(i))
+    )
+
+pub def openRightChart[X: Type(1)](
+    U: Space,
+    V: Space,
+    h: IsSet(X),
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V)),
+    g: Points(V) -> X,
+    c: PointChart[Points(V), X](g, b)
+): OpenInjection(V, chartTopology[X](U, V, h, a, b), g) =
+    let D = chartFamily[X](U, V, a, b) in
+    let r = onRight(indices(U), indices(V)) in
+    chartInjection(
+        V,
+        chartTopology[X](U, V, h, a, b),
+        g,
+        b,
+        c,
+        λ i => nearSubbasis[X, Labels(U, V)](h, D, familyProp[X](U, V, a, b), r(i))
+    )
+
+pub def NearChartPatches[X: Type(1)](W: Space, U: Space, a: X -> PartialPoint(Points(U)), f: Points(W) -> X): Type(1) =
+    let D = chartPatch[X](U, a) in
+    Pi(i: indices(U), Pi(x: Points(W), D(i, f(x)) -> Near(W, x, λ y => D(i, f(y)))))
+
+pub opaque continuousByCharts[X: Type(1)](
+    W: Space,
+    U: Space,
+    V: Space,
+    h: IsSet(X),
+    a: X -> PartialPoint(Points(U)),
+    b: X -> PartialPoint(Points(V)),
+    f: Points(W) -> X,
+    l: NearChartPatches[X](W, U, a, f),
+    r: NearChartPatches[X](W, V, b, f)
+): Continuous(W, chartTopology[X](U, V, h, a, b), f) =
+    let D = chartFamily[X](U, V, a, b) in
+    let near = λ x: Points(W) => λ t: Labels(U, V) => match t return { Alternative(s) => D(s, f(x)) -> Near(W, x, λ y => D(s, f(y))) } {
+            onLeft(i) => l(i, x),
+            onRight(i) => r(i, x)
+        } in
+    continuousOnSubbasis[X, Labels(U, V)](W, h, D, familyProp[X](U, V, a, b), f, near)

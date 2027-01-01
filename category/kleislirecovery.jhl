@@ -1,0 +1,53 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "adjunctionmonad.jhl" { adjunctionMonad }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
+import "functor.jhl" { mapCompose, mapId }
+import "functorpath.jhl" { functorPath }
+import "kleisli.jhl" { bind, kleisli }
+import "kleisliadjunction.jhl" { kleisliAdjunction, kleisliForget, kleisliFree, kleisliLift }
+import "monad.jhl" { Monad, eta, monadMap, monadObj, monadRightUnit, mu }
+import "monadpath.jhl" { monadPath }
+
+// The composite of free and forgetful maps f to the extension of
+// f followed by eta. The right unit law reduces this to T(f).
+pub opaque bindLift.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O, y: O, f: Hom(C, x, y)): Path(
+    Hom(C, monadObj(C, M, x), monadObj(C, M, y)),
+    bind(C, M, x, y, kleisliLift(C, M, x, y, f)),
+    monadMap(C, M, x, y, f)
+) =
+    let t = monadObj(C, M) in
+    let m = monadMap(C, M) in
+    let a = m(x, y, f) in
+    let b = m(y, t(y), eta(C, M, y)) in
+    let c = mu(C, M, y) in
+    let s = mapCompose.{o, h, o, h}[O, O](C, C, fst(M), x, y, t(y), f, eta(C, M, y)) in
+    let p = path i => hcomp(
+            Hom(C, t(x), t(y)),
+            catAssoc(C, t(x), t(y), t(t(y)), t(y), a, b, c, i),
+            rev(i),
+            path j => compose(C, t(x), t(t(y)), t(y), s(rev(j)), c),
+            i,
+            path j => compose(C, t(x), t(y), t(y), a, monadRightUnit(C, M, y, j))
+        ) in
+    concat(p, a, thenId(C, t(x), t(y), a))
+
+// The Kleisli counit at x is represented by the ordinary identity
+// of T(x). Extending it gives the original multiplication.
+pub opaque bindIdentity.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): let t = monadObj(C, M) in
+Path(Hom(C, t(t(x)), t(x)), bind(C, M, t(x), x, catId(C, t(x))), mu(C, M, x)) =
+    let t = monadObj(C, M) in
+    let p = mapId.{o, h, o, h}[O, O](C, C, fst(M), t(x)) in
+    concat(
+        path i => compose(C, t(t(x)), t(t(x)), t(x), p(i), mu(C, M, x)),
+        mu(C, M, x),
+        idThen(C, t(t(x)), t(x), mu(C, M, x))
+    )
+
+pub def kleisliMonad.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Monad(C) =
+    adjunctionMonad.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M), kleisliForget(C, M), kleisliAdjunction(C, M))
+
+pub lemma kleisliRecovery.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Path(Monad(C), kleisliMonad(C, M), M) =
+    let K = kleisliMonad(C, M) in
+    let p = functorPath.{o, h, o, h}[O, O](C, C, fst(K), fst(M), λ x => refl, bindLift(C, M)) in
+    monadPath(C, K, M, p, λ x => refl, bindIdentity(C, M))

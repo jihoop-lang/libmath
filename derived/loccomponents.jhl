@@ -1,0 +1,167 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { Den, Denominators, Localization, localize }
+import "../algebra/localization.jhl" { denUnit, localizationHom, localizationRing }
+import "../algebra/localring.jhl" { IsUnit, mapUnit, unitProp }
+import "../algebra/loclift.jhl" { Inverts, liftLocalization, locLiftBeta, localizationExt }
+import "../algebra/locmap.jhl" { MapsDen, mapLocalization, mapLocalized }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/truncation.jhl" { truncRec }
+import "components.jhl" { ComponentsRing, EqualizesFaces }
+import "localization.jhl" { SimplicialDen, localAction, localActionBeta, localFamily, simplicialLocalization }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act }
+pub import "../algebra/denimage.jhl" { CoversDen }
+
+pub opaque invertsCovered[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    T: Denominators(D),
+    h: RingHom(A, B, C, D),
+    v: CoversDen[A, B](C, S, D, T, h),
+    K: CommRing(E),
+    f: RingHom(Localization(C, S), E, localizationRing(C, S), K),
+    g: RingHom(B, E, D, K),
+    e: Pi(a: A, Path(E, fst(g)(fst(h)(a)), fst(f)(localize(C, S, a))))
+): Inverts[B, E](D, T, K, g) =
+    λ t => let P = Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), fst(t))) in
+    let y = fst(g)(fst(t)) in
+    truncRec[P, IsUnit(K, y)](
+        λ p => let s = fst(p) in
+        let a = localize(C, S, fst(s)) in
+        let b = concat(sym(e(fst(s))), y, path i => fst(g)(snd(p)(i))) in
+        transport(
+            path i => IsUnit(K, b(i)),
+            mapUnit[Localization(C, S), E](localizationRing(C, S), K, f, a, denUnit(C, S, s))
+        ),
+        unitProp(K, y),
+        v(t)
+    )
+
+pub opaque localFacesAgree[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    D: SimplicialDen[X](S),
+    C: CommRing(A),
+    U: Denominators(C),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    eq: EqualizesFaces[X, A](S, C, h),
+    u: MapsDen[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h)
+): EqualizesFaces[localFamily[X](S, D), Localization(C, U)](
+    simplicialLocalization[X](S, D),
+    localizationRing(C, U),
+    mapLocalization[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h, u)
+) =
+    let n = suc(zero) in
+    let L = localFamily[X](S, D) in
+    let R = λ k: Nat => localizationRing(fst(S)(k), fst(D)(k)) in
+    let E = Localization(C, U) in
+    let K = localizationRing(C, U) in
+    let f = mapLocalization[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h, u) in
+    let b = mapLocalized[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h, u) in
+    let k = λ r: SimplexOp(n, zero) => composeRingHom[L(n), L(zero), E](R(n), R(zero), K, localAction[X](S, D, n, zero, r), f) in
+    let c = λ r: SimplexOp(n, zero) => λ x: X(n) => let y = fst(act[X](S, n, zero, r))(x) in
+        concat(
+            path i => fst(f)(localActionBeta[X](S, D, n, zero, r, x, i)),
+            localize(C, U, fst(h)(y)),
+            b(y)
+        ) in
+    let r = faceOp(zero, firstSlot(Empty)) in
+    let s = finalOp(zero) in
+    let e = localizationExt[X(n), E](
+            fst(S)(n),
+            fst(D)(n),
+            K,
+            k(r),
+            k(s),
+            λ x => path i => hcomp(
+                E,
+                localize(C, U, eq(x, i)),
+                rev(i),
+                path j => c(r, x, rev(j)),
+                i,
+                path j => c(s, x, rev(j))
+            )
+        ) in
+    λ x => path i => fst(e(i))(x)
+
+// If S₀ -> A presents π₀(S), then D₀⁻¹S₀ -> U⁻¹A presents
+// π₀(D⁻¹S). Descend first to A, then invert U.
+pub lemma localizedComponents[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    D: SimplicialDen[X](S),
+    C: CommRing(A),
+    U: Denominators(C),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: ComponentsRing[X, A](S, C, h),
+    u: MapsDen[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h),
+    v: CoversDen[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h)
+): ComponentsRing[localFamily[X](S, D), Localization(C, U)](
+    simplicialLocalization[X](S, D),
+    localizationRing(C, U),
+    mapLocalization[X(zero), A](fst(S)(zero), fst(D)(zero), C, U, h, u)
+) =
+    let n = suc(zero) in
+    let V = X(zero) in
+    let B = fst(S)(zero) in
+    let M = fst(D)(zero) in
+    let L = Localization(B, M) in
+    let R = localizationRing(B, M) in
+    let E = Localization(C, U) in
+    let K = localizationRing(C, U) in
+    let j = localize(B, M) in
+    let i = localize(C, U) in
+    let f = mapLocalization[V, A](B, M, C, U, h, u) in
+    let b = mapLocalized[V, A](B, M, C, U, h, u) in
+    (
+        localFacesAgree[X, A](S, D, C, U, h, fst(p), u),
+        λ Y => λ H => λ k => λ eq => let a = composeRingHom[V, L, Y](B, R, H, localizationHom(B, M), k) in
+        let t = snd(p)(Y)(H)(a)(λ x => path l => hcomp(
+                Y,
+                eq(localize(fst(S)(n), fst(D)(n), x), l),
+                rev(l),
+                path w => fst(k)(localActionBeta[X](S, D, n, zero, faceOp(zero, firstSlot(Empty)), x, w)),
+                l,
+                path w => fst(k)(localActionBeta[X](S, D, n, zero, finalOp(zero), x, w))
+            )) in
+        let g = fst(t) in
+        let d = fst(snd(t)) in
+        let z = invertsCovered[V, A, Y](B, M, C, U, h, v, H, k, g, d) in
+        let l = liftLocalization[A, Y](C, U, H, g, z) in
+        let c = locLiftBeta[A, Y](C, U, H, g, z) in
+        let beta = localizationExt[V, Y](
+                B,
+                M,
+                H,
+                composeRingHom[L, E, Y](R, K, H, f, l),
+                k,
+                λ x => path s => hcomp(
+                    Y,
+                    c(fst(h)(x), s),
+                    rev(s),
+                    path w => fst(l)(b(x, rev(w))),
+                    s,
+                    path w => d(x, w)
+                )
+            ) in
+        (
+            l,
+            (
+                λ x => path s => fst(beta(s))(x),
+                λ m => λ e => let r = composeRingHom[A, E, Y](C, K, H, localizationHom(C, U), m) in
+                let unique = snd(snd(t))(r)(λ x => concat(path w => fst(m)(b(x, rev(w))), fst(k)(j(x)), e(j(x)))) in
+                localizationExt[A, Y](
+                    C,
+                    U,
+                    H,
+                    m,
+                    l,
+                    λ y => concat(path w => fst(unique(w))(y), fst(l)(i(y)), sym(c(y)))
+                )
+            )
+        )
+    )

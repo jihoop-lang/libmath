@@ -1,0 +1,144 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Int, addInt, intZero, up }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/natorder.jhl" { NatBefore, natLess }
+import "../data/natset.jhl" { natSet }
+import "../data/slotindex.jhl" { BoundedNat, slotIndexEquiv }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, concat3, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/quotient.jhl" { quotRec }
+import "../foundations/sets.jhl" { boolSet, subtypePath, subtypeSet }
+import "../foundations/surjection.jhl" { FiberOf, bySurjection }
+import "../foundations/truncation.jhl" { truncRec }
+import "cosets.jhl" { CosetRel }
+import "halves.jhl" { divideByTwo, halfInt, rebuild }
+pub import "intdivision.jhl" { differenceBound, divisionPath, divisionUnique }
+import "intdivision.jhl" { IntDivision, divideInt, quotientInt, remainderInt, smallIntFactor }
+import "intdomain.jhl" { nonzeroInt }
+import "integerring.jhl" { mulInt, twoMulInt }
+import "intgroup.jhl" { addComm, integerGroup }
+import "intmod.jhl" { IntMod, intMod, intModOnto, intModPath, intModSet, intModShift }
+import "intpower.jhl" { intTwo }
+import "intreduction.jhl" { IntDivides }
+import "intunits.jhl" { absInt }
+import "parity.jhl" { oddInt }
+import "subgroup.jhl" { difference, mulDifference }
+
+pub opaque smallMultiple(d: Int, z: Int, h: NatBefore(absInt(z), absInt(d)), w: IntDivides(d, z)): Path(Int, z, intZero) =
+    truncRec[FiberOf(Int, Int, mulInt(d), z), Path(Int, z, intZero)](
+        λ t => concat(
+            sym(snd(t)),
+            intZero,
+            path i => mulInt(d, smallIntFactor(d, z, h, fst(t), snd(t), i))
+        ),
+        intSet(z, intZero),
+        w
+    )
+
+pub def boundedResidue(d: Int, r: BoundedNat(absInt(d))): IntMod(d) =
+    intMod(d, Above(fst(r)))
+
+// Two distinct bounded residues cannot differ by a multiple of d.
+pub opaque boundedResidueInjective(
+    d: Int,
+    r: BoundedNat(absInt(d)),
+    s: BoundedNat(absInt(d)),
+    p: Path(IntMod(d), boundedResidue(d, r), boundedResidue(d, s))
+): Path(BoundedNat(absInt(d)), r, s) =
+    let n = absInt(d) in
+    let a = Above(fst(r)) in
+    let b = Above(fst(s)) in
+    let z = difference(integerGroup, a, b) in
+    let t = smallMultiple(
+            d,
+            z,
+            differenceBound(n, fst(r), fst(s), snd(r), snd(s)),
+            fst(intModPath(d, a, b))(p)
+        ) in
+    let e = concat(path i => addInt(a, t(rev(i))), b, mulDifference(integerGroup, a, b)) in
+    subtypePath[Nat](
+        λ x => NatBefore(x, n),
+        λ x => boolSet(natLess(x, n), true),
+        r,
+        s,
+        path i => absInt(e(i))
+    )
+
+// Every solution of the division equation gives a representative of x.
+pub opaque divisionResidue(d: Int, x: Int, u: IntDivision(d, x)): Path(IntMod(d), boundedResidue(d, fst(snd(u))), intMod(d, x)) =
+    let q = fst(u) in
+    let r = Above(fst(fst(snd(u)))) in
+    let y = mulInt(d, q) in
+    concat3(
+        intModShift(d, r, q),
+        intMod(d, addInt(y, r)),
+        path i => intMod(d, addComm(r, y, i)),
+        intMod(d, x),
+        path i => intMod(d, snd(snd(u))(i))
+    )
+
+// Descend the computed remainder through the set quotient, retaining
+// its computation rule on every integer representative.
+pub def intModRemainders(d: Int, h: Path(Int, d, intZero) -> Empty): BiEquiv(IntMod(d), BoundedNat(absInt(d))) =
+    let n = absInt(d) in
+    let B = BoundedNat(n) in
+    let s = subtypeSet[Nat](λ x => NatBefore(x, n), λ x => boolSet(natLess(x, n), true), natSet) in
+    let R = CosetRel(integerGroup, IntDivides(d)) in
+    let get = λ x: Int => fst(snd(divideInt(d, h, x))) in
+    let put = boundedResidue(d) in
+    let back = λ x: Int => divisionResidue(d, x, divideInt(d, h, x)) in
+    let read = quotRec[Int, B](
+            R,
+            s,
+            get,
+            λ x => λ y => λ r => boundedResidueInjective(
+                d,
+                get(x),
+                get(y),
+                concat3(
+                    back(x),
+                    intMod(d, y),
+                    fst(snd(snd(intModPath(d, x, y))))(r),
+                    put(get(y)),
+                    sym(back(y))
+                )
+            )
+        ) in
+    let left = bySurjection(
+            intMod(d),
+            intModOnto(d),
+            λ z => Path(IntMod(d), put(read(z)), z),
+            λ z => intModSet(d, put(read(z)), z),
+            back
+        ) in
+    equiv_[IntMod(d), B](read, put, left, λ r => boundedResidueInjective(d, read(put(r)), r, left(put(r))))
+
+pub def intModSlots(d: Int, h: Path(Int, d, intZero) -> Empty): BiEquiv(IntMod(d), Slot(absInt(d))) =
+    let n = absInt(d) in
+    composeEquiv[IntMod(d), BoundedNat(n), Slot(n)](intModRemainders(d, h), reverseEquiv(slotIndexEquiv(n)))
+
+// Compare with the existing parity algorithm by proving that its
+// result satisfies the general division specification.
+pub def parityIndex(b: Bool): BoundedNat(absInt(intTwo)) =
+    if b { (suc(zero), refl) } else { (zero, refl) }
+
+private opaque rebuildPair(q: Int, b: Bool): Path(Int, addInt(mulInt(intTwo, q), Above(fst(parityIndex(b)))), rebuild(q, b)) =
+    if b { path i => up(twoMulInt(q, i)) } else { twoMulInt(q) }
+
+pub def halfDivision(x: Int): IntDivision(intTwo, x) =
+    (
+        halfInt(x),
+        (
+            parityIndex(oddInt(x)),
+            concat(rebuildPair(halfInt(x), oddInt(x)), x, snd(divideByTwo(x)))
+        )
+    )
+
+pub lemma quotientByTwo(x: Int): Path(Int, quotientInt(intTwo, nonzeroInt(intTwo, refl), x), halfInt(x)) =
+    path i => fst(divisionPath(intTwo, nonzeroInt(intTwo, refl), x, halfDivision(x), i))
+
+pub lemma remainderByTwo(x: Int): Path(Nat, remainderInt(intTwo, nonzeroInt(intTwo, refl), x), fst(parityIndex(oddInt(x)))) =
+    path i => fst(fst(snd(divisionPath(intTwo, nonzeroInt(intTwo, refl), x, halfDivision(x), i))))

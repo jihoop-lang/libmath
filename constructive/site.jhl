@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../category/category.jhl" { Category, makeCategory }
+import "../category/presheaf.jhl" { Presheaf, restrict }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/sets.jhl" { propSet }
+import "basis.jhl" { zJoin }
+import "opens.jhl" { BelowOpen, ZOpen, belowProp, zMeet, zRefl, zTrans }
+
+// Small hom-sets and small section types, even though the frame of
+// all opens lives one universe higher than the coefficient ring.
+pub def zOpenCategory[A: Type](C: CommRing(A)): Category.{1, 0}(ZOpen(C)) =
+    makeCategory.{1, 0}[ZOpen(C)](
+        BelowOpen(C),
+        zRefl(C),
+        zTrans(C),
+        λ U => λ V => propSet[BelowOpen(C, U, V)](belowProp(C, U, V)),
+        (
+            λ U => λ V => λ f => belowProp(C, U, V, zTrans(C, U, U, V, zRefl(C, U), f), f),
+            (
+                λ U => λ V => λ f => belowProp(C, U, V, zTrans(C, U, V, V, f, zRefl(C, V)), f),
+                λ U => λ V => λ W => λ Z => λ f => λ g => λ h => refl
+            )
+        )
+    )
+
+pub def ZPresheaf[A: Type](C: CommRing(A)): Type(1) =
+    Presheaf.{1, 0, 0}(zOpenCategory(C))
+
+pub def zRestriction[A: Type](C: CommRing(A), P: ZPresheaf(C), U: ZOpen(C), V: ZOpen(C), i: BelowOpen(C, V, U)): fst(P)(U) -> fst(P)(V) =
+    restrict.{1, 0, 0}(zOpenCategory(C), P, V, U, i)
+
+pub def ZCover[A: Type](C: CommRing(A), U: ZOpen(C), J: Type, V: J -> ZOpen(C)): Type =
+    Sigma(i: Pi(j: J, BelowOpen(C, V(j), U)), BelowOpen(C, U, zJoin(C, J, V)))
+
+pub def zMeetLeft[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)): BelowOpen(C, zMeet(C, U, V), U) =
+    λ x => λ v => fst(v)
+
+pub def zMeetRight[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)): BelowOpen(C, zMeet(C, U, V), V) =
+    λ x => λ v => snd(v)
+
+pub def ZMatching[A: Type](C: CommRing(A), P: ZPresheaf(C), J: Type, V: J -> ZOpen(C), t: Pi(j: J, fst(P)(V(j)))): Type =
+    Pi(i: J, Pi(j: J, let W = zMeet(C, V(i), V(j)) in
+    Path(
+        fst(P)(W),
+        zRestriction(C, P, V(i), W, zMeetLeft(C, V(i), V(j)), t(i)),
+        zRestriction(C, P, V(j), W, zMeetRight(C, V(i), V(j)), t(j))
+    )))
+
+pub def ZGlue[A: Type](
+    C: CommRing(A),
+    P: ZPresheaf(C),
+    U: ZOpen(C),
+    J: Type,
+    V: J -> ZOpen(C),
+    h: ZCover(C, U, J, V),
+    t: Pi(j: J, fst(P)(V(j)))
+): Type =
+    Sigma(s: fst(P)(U), Pi(j: J, Path(fst(P)(V(j)), zRestriction(C, P, U, V(j), fst(h)(j), s), t(j))))
+
+pub def ZSheaf[A: Type](C: CommRing(A), P: ZPresheaf(C)): Type(1) =
+    Pi(U: ZOpen(C), Pi(J: Type, Pi(V: J -> ZOpen(C), Pi(h: ZCover(C, U, J, V), Pi(t: Pi(j: J, fst(P)(V(j))), ZMatching(C, P, J, V, t) -> IsContr(ZGlue(C, P, U, J, V, h, t)))))))

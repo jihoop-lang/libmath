@@ -1,0 +1,186 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/surjection.jhl" { FiberOf, Injective }
+import "../foundations/truncation.jhl" { inc, truncIsProp, truncRec }
+import "group.jhl" { inverse, mul, unit }
+import "grouphom.jhl" { homInverse, homUnit }
+import "image.jhl" { InImage }
+import "module.jhl" { LinearMap, Module, scalar }
+import "quotmodule.jhl" { Submodule }
+import "ring.jhl" { CommRing }
+
+// Finite expressions in the module operations. The span below only
+// remembers whether some expression evaluates to the given element.
+pub data LinearCombination(A: Type, X: Type) = lcGen(x: X)
+    | lcZero
+    | lcNeg(t: LinearCombination(A, X))
+    | lcAdd(s: LinearCombination(A, X), t: LinearCombination(A, X))
+    | lcScale(a: A, t: LinearCombination(A, X))
+
+pub def evalCombination[A: Type, M: Type, X: Type](C: CommRing(A), V: Module(A, M, C), g: X -> M, t: LinearCombination(A, X)): M =
+    let G = fst(fst(V)) in
+    match t {
+        lcGen(x) => g(x),
+        lcZero => unit(G),
+        lcNeg(_) with (x) => inverse(G, x),
+        lcAdd(_, _) with (x, y) => mul(G, x, y),
+        lcScale(a, _) with (x) => scalar[A, M](C, V, a, x)
+    }
+
+pub def Span[A: Type, M: Type, X: Type](C: CommRing(A), V: Module(A, M, C), g: X -> M): M -> Type =
+    InImage[LinearCombination(A, X), M](evalCombination[A, M, X](C, V, g))
+
+pub def spanGenerator[A: Type, M: Type, X: Type](C: CommRing(A), V: Module(A, M, C), g: X -> M, x: X): Span[A, M, X](C, V, g, g(x)) =
+    inc(
+        FiberOf(LinearCombination(A, X), M, evalCombination[A, M, X](C, V, g), g(x)),
+        (lcGen(A, X, x), refl)
+    )
+
+pub opaque spanSubmodule[A: Type, M: Type, X: Type](C: CommRing(A), V: Module(A, M, C), g: X -> M): Submodule[A, M](C, V, Span[A, M, X](C, V, g)) =
+    let G = fst(fst(V)) in
+    let F = FiberOf(LinearCombination(A, X), M, evalCombination[A, M, X](C, V, g)) in
+    let P = Span[A, M, X](C, V, g) in
+    let h = λ x: M => truncIsProp(F(x)) in
+    let close = λ f: M -> M => λ x: M => λ u: F(x) -> F(f(x)) => truncRec[F(x), P(f(x))](λ t => inc(F(f(x)), u(t)), h(f(x))) in
+    (
+        (
+            h,
+            (
+                inc(F(unit(G)), (lcZero(A, X), refl)),
+                (
+                    λ x => λ y => λ p => λ q => truncRec[F(x), P(mul(G, x, y))](
+                        λ s => truncRec[F(y), P(mul(G, x, y))](
+                            λ t => inc(
+                                F(mul(G, x, y)),
+                                (
+                                    lcAdd(A, X, fst(s), fst(t)),
+                                    path i => mul(G, snd(s)(i), snd(t)(i))
+                                )
+                            ),
+                            h(mul(G, x, y)),
+                            q
+                        ),
+                        h(mul(G, x, y)),
+                        p
+                    ),
+                    λ x => close(
+                        inverse(G),
+                        x,
+                        λ t => (lcNeg(A, X, fst(t)), path i => inverse(G, snd(t)(i)))
+                    )
+                )
+            )
+        ),
+        λ a => λ x => close(
+            scalar[A, M](C, V, a),
+            x,
+            λ t => (lcScale(A, X, a, fst(t)), path i => scalar[A, M](C, V, a, snd(t)(i)))
+        )
+    )
+
+private opaque evalInSubmodule[A: Type, M: Type, X: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    g: X -> M,
+    P: M -> Type,
+    S: Submodule[A, M](C, V, P),
+    h: Pi(x: X, P(g(x))),
+    t: LinearCombination(A, X)
+): P(evalCombination[A, M, X](C, V, g, t)) =
+    let e = evalCombination[A, M, X](C, V, g) in
+    match t {
+        lcGen(x) => h(x),
+        lcZero => fst(snd(fst(S))),
+        lcNeg(s) with (p) => snd(snd(snd(fst(S))))(e(s))(p),
+        lcAdd(s, jhl_3246_t) with (p, q) => fst(snd(snd(fst(S))))(e(s))(e(jhl_3246_t))(p)(q),
+        lcScale(a, s) with (p) => snd(S)(a)(e(s))(p)
+    }
+
+// The span is the least submodule containing the generators.
+pub opaque spanLeast[A: Type, M: Type, X: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    g: X -> M,
+    P: M -> Type,
+    S: Submodule[A, M](C, V, P),
+    h: Pi(x: X, P(g(x))),
+    y: M
+): Span[A, M, X](C, V, g, y) -> P(y) =
+    truncRec[FiberOf(LinearCombination(A, X), M, evalCombination[A, M, X](C, V, g), y), P(y)](
+        λ w => transport(path i => P(snd(w)(i)), evalInSubmodule[A, M, X](C, V, g, P, S, h, fst(w))),
+        fst(fst(S))(y)
+    )
+
+pub opaque mapCombination[A: Type, M: Type, N: Type, X: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    g: X -> M,
+    f: LinearMap[A, M, N](C, V, W),
+    t: LinearCombination(A, X)
+): Path(
+    N,
+    fst(fst(f))(evalCombination[A, M, X](C, V, g, t)),
+    evalCombination[A, N, X](C, W, λ x => fst(fst(f))(g(x)), t)
+) =
+    let G = fst(fst(V)) in
+    let H = fst(fst(W)) in
+    let e = evalCombination[A, M, X](C, V, g) in
+    let d = evalCombination[A, N, X](C, W, λ x => fst(fst(f))(g(x))) in
+    match t {
+        lcGen(x) => refl,
+        lcZero => homUnit[M, N](G, H, fst(f)),
+        lcNeg(s) with (p) => concat(
+                homInverse[M, N](G, H, fst(f), e(s)),
+                inverse(H, d(s)),
+                path i => inverse(H, p(i))
+            ),
+        lcAdd(s, jhl_4587_t) with (p, q) => concat(
+                snd(fst(f))(e(s))(e(jhl_4587_t)),
+                mul(H, d(s), d(jhl_4587_t)),
+                path i => mul(H, p(i), q(i))
+            ),
+        lcScale(a, s) with (p) => concat(
+                snd(f)(a)(e(s)),
+                scalar[A, N](C, W, a, d(s)),
+                path i => scalar[A, N](C, W, a, p(i))
+            )
+    }
+
+// In particular the span inside a submodule agrees with the span
+// computed in the ambient module.
+pub opaque spanInjective[A: Type, M: Type, N: Type, X: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    g: X -> M,
+    f: LinearMap[A, M, N](C, V, W),
+    inj: Injective(M, N, fst(fst(f))),
+    y: M
+): BiEquiv(
+    Span[A, M, X](C, V, g, y),
+    Span[A, N, X](C, W, λ x => fst(fst(f))(g(x)), fst(fst(f))(y))
+) =
+    let u = fst(fst(f)) in
+    let h = λ x: X => u(g(x)) in
+    let a = evalCombination[A, M, X](C, V, g) in
+    let b = evalCombination[A, N, X](C, W, h) in
+    let S = Span[A, M, X](C, V, g, y) in
+    let T = Span[A, N, X](C, W, h, u(y)) in
+    let F = FiberOf(LinearCombination(A, X), M, a, y) in
+    let G = FiberOf(LinearCombination(A, X), N, b, u(y)) in
+    let p = mapCombination[A, M, N, X](C, V, W, g, f) in
+    let get = truncRec[F, T](
+            λ w => inc(G, (fst(w), concat(sym(p(fst(w))), u(y), path i => u(snd(w)(i))))),
+            truncIsProp(G)
+        ) in
+    let put = truncRec[G, S](
+            λ w => inc(F, (fst(w), inj(a(fst(w)), y, concat(p(fst(w)), u(y), snd(w))))),
+            truncIsProp(F)
+        ) in
+    equiv_[S, T](
+        get,
+        put,
+        λ s => truncIsProp(F, put(get(s)), s),
+        λ t => truncIsProp(G, get(put(t)), t)
+    )

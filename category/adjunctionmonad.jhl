@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "adjunction.jhl" { AdjointCounit, Adjunction }
+import "category.jhl" { Category, Hom, compose }
+import "functor.jhl" { Functor, composeFunctor, mapArrow, mapCompose, mapId }
+import "monad.jhl" { Monad }
+
+// Apply G to the naturality square of the counit. The same square
+// yields naturality of multiplication at F(f) and associativity at
+// the counit component on F(x).
+pub opaque mapCounitSquare.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    d: AdjointCounit.{a, u, b, v}[A, B](C, D, F, G),
+    y: B,
+    z: B,
+    g: Hom(D, y, z)
+): let p = fst(F) in
+let q = fst(G) in
+let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+let fy = p(q(y)) in
+let fz = p(q(z)) in
+Path(
+    Hom(C, q(fy), q(z)),
+    compose(C, q(fy), q(y), q(z), n(fy, y, fst(d)(y)), n(y, z, g)),
+    compose(C, q(fy), q(fz), q(z), n(fy, fz, m(q(y), q(z), n(y, z, g))), n(fz, z, fst(d)(z)))
+) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    let law = mapCompose.{b, v, a, u}[B, A](D, C, G) in
+    let fy = p(q(y)) in
+    let fz = p(q(z)) in
+    path i => hcomp(
+        Hom(C, q(fy), q(z)),
+        n(fy, z, snd(d)(y)(z)(g)(i)),
+        rev(i),
+        path j => law(fy, y, z, fst(d)(y), g, j),
+        i,
+        path j => law(fy, fz, z, m(q(y), q(z), n(y, z, g)), fst(d)(z), j)
+    )
+
+pub def adjunctionMonad.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G)
+): Monad.{a, u}(C) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    let T = composeFunctor.{a, u, b, v, a, u}[A, B, A](C, D, C, F, G) in
+    let e = fst(adj) in
+    let d = fst(snd(adj)) in
+    let counit = λ x: A => fst(d)(p(x)) in
+    let multiply = λ x: A => n(p(q(p(x))), p(x), counit(x)) in
+    let square = mapCounitSquare.{a, u, b, v}[A, B](C, D, F, G, d) in
+    let natural = λ x: A => λ y: A => λ f: Hom(C, x, y) => square(p(x), p(y), m(x, y, f)) in
+    let left = λ x: A => snd(snd(snd(adj)))(p(x)) in
+    let right = λ x: A => let t = fst(snd(snd(adj)))(x) in
+        let f = m(x, q(p(x)), fst(e)(x)) in
+        path i => hcomp(
+            Hom(C, q(p(x)), q(p(x))),
+            n(p(x), p(x), t(i)),
+            rev(i),
+            path j => mapCompose.{b, v, a, u}[B, A](D, C, G, p(x), p(q(p(x))), p(x), f, counit(x), j),
+            i,
+            path j => mapId.{b, v, a, u}[B, A](D, C, G, p(x), j)
+        ) in
+    let assoc = λ x: A => square(p(q(p(x))), p(x), counit(x)) in
+    (T, (e, ((multiply, natural), (left, (right, assoc)))))

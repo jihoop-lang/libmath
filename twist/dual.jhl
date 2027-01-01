@@ -1,0 +1,92 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/bilinear.jhl" { bilinearLeft, bilinearRight }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { composeLinear, linearExt }
+import "../algebra/module.jhl" { regularModule }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "block.jhl" { CoefficientBlock, blockGroup }
+import "dot.jhl" { blockDot, blockDotBasis, blockDotBilinear, blockDotComm }
+import "perfect.jhl" { LinearDual, PerfectPairing }
+import "vectors.jhl" { blockBasis, blockDecompose, blockExtendLinear, blockModule, blockTail }
+
+// A functional on a finite block is represented by its basis values.
+pub def dualCoordinates[R: Type](K: CommRing(R), m: Nat, f: LinearDual[R, CoefficientBlock(R, m)](K, blockModule(K, m))): CoefficientBlock(R, m) =
+    λ i => fst(fst(f))(blockBasis(K, m, i))
+
+pub opaque blockDotRepresents[R: Type](K: CommRing(R), m: Nat): Pi(f: LinearDual[R, CoefficientBlock(R, m)](K, blockModule(K, m)), Pi(x: CoefficientBlock(R, m), Path(R, blockDot(K, m, dualCoordinates(K, m, f), x), fst(fst(f))(x)))) =
+    let S = fst(K) in
+    let A = regularModule(K) in
+    match m {
+        zero => λ f => λ x => let G = blockGroup(additive(S), zero) in
+            let p: Pi(i: Slot(zero), Path(R, ringZero(S), x(i))) = λ i => match i {} in
+            let h = homUnit[CoefficientBlock(R, zero), R](G, additive(S), fst(f)) in
+            concat(sym(h), fst(fst(f))(x), path j => fst(fst(f))(λ i => p(i, j))),
+        suc(n) with (ih) => λ f => λ x => let U = CoefficientBlock(R, n) in
+            let V = CoefficientBlock(R, suc(n)) in
+            let i = firstSlot(Slot(n)) in
+            let a = x(i) in
+            let e = blockBasis(K, suc(n), i) in
+            let g = fst(fst(f)) in
+            let shift = blockExtendLinear(K, n) in
+            let tail_ = blockTail[R](n, x) in
+            let lower = composeLinear[R, U, V, R](K, blockModule(K, n), blockModule(K, suc(n)), A, shift, f) in
+            let l = concat(
+                    snd(K)(g(e))(a),
+                    g(fst(snd(blockModule(K, suc(n))))(a)(e)),
+                    sym(snd(f)(a)(e))
+                ) in
+            let r = ih(lower, tail_) in
+            let h = snd(fst(f))(fst(snd(blockModule(K, suc(n))))(a)(e))(fst(fst(shift))(tail_)) in
+            concat(
+                path j => plus(S, l(j), r(j)),
+                g(x),
+                concat(sym(h), g(x), path j => g(blockDecompose(K, n, x, j)))
+            )
+    }
+
+// Both adjoints of the dot product are equivalences, including rank zero.
+pub def blockDotPerfect[R: Type](K: CommRing(R), m: Nat): PerfectPairing[R, CoefficientBlock(R, m), CoefficientBlock(R, m)](K, blockModule(K, m), blockModule(K, m)) =
+    let V = CoefficientBlock(R, m) in
+    let U = blockModule(K, m) in
+    let A = regularModule(K) in
+    let D = LinearDual[R, V](K, U) in
+    let p = blockDotBilinear(K, m) in
+    let l = bilinearLeft[R, V, V, R](K, U, U, A, p) in
+    let r = bilinearRight[R, V, V, R](K, U, U, A, p) in
+    let c = dualCoordinates(K, m) in
+    (
+        p,
+        (
+            snd(equiv_[V, D](
+                    l,
+                    c,
+                    λ x => path t => λ i => blockDotBasis(K, m, x, i, t),
+                    λ f => linearExt[R, V, R](K, U, A, l(c(f)), f, blockDotRepresents(K, m, f))
+                )),
+            snd(equiv_[V, D](
+                    r,
+                    c,
+                    λ x => path t => λ i => concat(
+                        blockDotComm(K, m, blockBasis(K, m, i), x),
+                        x(i),
+                        blockDotBasis(K, m, x, i),
+                        t
+                    ),
+                    λ f => linearExt[R, V, R](
+                        K,
+                        U,
+                        A,
+                        r(c(f)),
+                        f,
+                        λ x => concat(
+                            blockDotComm(K, m, x, c(f)),
+                            fst(fst(f))(x),
+                            blockDotRepresents(K, m, f, x)
+                        )
+                    )
+                ))
+        )
+    )

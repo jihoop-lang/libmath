@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/ringpath.jhl" { ringEquivExt }
+import "../category/isomorphism.jhl" { catIsoExt, isIsoProp }
+import "../category/ringiso.jhl" { ringIsoToEquiv }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+pub import "../geometry/inducediso.jhl" { affineMapIso }
+import "../geometry/isomorphism.jhl" { IsLRIso, IsSchemeIso, SchemeIso }
+import "../geometry/morphism.jhl" { LRMorphism }
+import "../geometry/over.jhl" { lrCategory }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/scheme.jhl" { affineScheme }
+import "maps.jhl" { RecoversGlobals, affineMapsEquiv, readAffineMapBeta }
+import "specisos.jhl" { recoveredSpecIsos }
+
+pub def readAffineIso[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    d: RecoversGlobals(D),
+    c: RecoversGlobals(C),
+    e: SchemeIso(affineScheme(C), affineScheme(D))
+): RingEquiv(B, A, D, C) =
+    let i = recoveredSpecIsos(((B, D), d), ((A, C), c)) in
+    ringIsoToEquiv((B, D), (A, C), fst(snd(snd(i)))(e))
+
+pub opaque lrIsoProp(X: LocallyRingedSpace, Y: LocallyRingedSpace, f: LRMorphism(X, Y)): IsProp(IsLRIso(X, Y, f)) =
+    isIsoProp(lrCategory, X, Y, f)
+
+// The inverse reads both maps on global functions. In particular the
+// inverse of the recovered ring map is the recovered inverse scheme map.
+pub def affineIsoEquiv[B: Type, A: Type](D: CommRing(B), C: CommRing(A), d: RecoversGlobals(D), c: RecoversGlobals(C)): BiEquiv(RingEquiv(B, A, D, C), SchemeIso(affineScheme(C), affineScheme(D))) =
+    let f = affineMapIso[B, A](D, C) in
+    let g = readAffineIso[B, A](D, C, d, c) in
+    let h = snd(affineMapsEquiv[B, A](D, C, c)) in
+    equiv_[RingEquiv(B, A, D, C), SchemeIso(affineScheme(C), affineScheme(D))](
+        f,
+        g,
+        λ e => ringEquivExt[B, A](D, C, g(f(e)), e, readAffineMapBeta[B, A](D, C, c, fst(e))),
+        λ e => catIsoExt(lrCategory, affineSpace(C), affineSpace(D), f(g(e)), e, snd(snd(h))(fst(e)))
+    )
+
+// Reflection at an individual map keeps the original ring homomorphism
+// fixed, including its proofs of the ring laws.
+pub opaque affineMapReflectsIso[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    d: RecoversGlobals(D),
+    c: RecoversGlobals(C),
+    f: RingHom(B, A, D, C),
+    t: IsSchemeIso(affineScheme(C), affineScheme(D), affineMap[B, A](D, C, f))
+): BiInv(B, A, fst(f)) =
+    let e = readAffineIso[B, A](D, C, d, c, (affineMap[B, A](D, C, f), t)) in
+    let p = readAffineMapBeta[B, A](D, C, c, f) in
+    transport(path i => BiInv(B, A, λ b => p(b, i)), snd(e))
+
+pub def affineMapIsoCriterion[B: Type, A: Type](
+    D: CommRing(B),
+    C: CommRing(A),
+    d: RecoversGlobals(D),
+    c: RecoversGlobals(C),
+    f: RingHom(B, A, D, C)
+): BiEquiv(
+    BiInv(B, A, fst(f)),
+    IsSchemeIso(affineScheme(C), affineScheme(D), affineMap[B, A](D, C, f))
+) =
+    let U = BiInv(B, A, fst(f)) in
+    let V = IsSchemeIso(affineScheme(C), affineScheme(D), affineMap[B, A](D, C, f)) in
+    let g: U -> V = λ t => snd(affineMapIso[B, A](D, C, (f, t))) in
+    let h = affineMapReflectsIso[B, A](D, C, d, c, f) in
+    equiv_[U, V](
+        g,
+        h,
+        λ t => isBiInvProp[B, A](fst(f), h(g(t)), t),
+        λ v => lrIsoProp(affineSpace(C), affineSpace(D), affineMap[B, A](D, C, f), g(h(v)), v)
+    )

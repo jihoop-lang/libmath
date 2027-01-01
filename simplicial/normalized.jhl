@@ -1,0 +1,157 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/quotmodule.jhl" { Submodule }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/subgroup.jhl" { Subtype }
+import "../algebra/submodule.jhl" { intersectSubmodules, intoSubmodule, kernelSubmodule, submoduleOn }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot }
+import "../derived/identities.jhl" { earlyAfterLast, endSlot, keepSlot, lastAfterLast }
+import "../derived/interval.jhl" { CutMap, earlyFace, lastFace, thenCuts }
+import "../derived/simplex.jhl" { SimplexOp, faceOp, finalOp, simplexCompose, simplexExt }
+import "../foundations/sets.jhl" { subtypePath }
+import "chain.jhl" { ModuleChain }
+import "module.jhl" { SimplicialModule, moduleAct }
+
+// In degree n+1 impose the n+1 early face equations. Degree zero
+// remains literally the original module, so H₀ is a cokernel on X₀.
+pub def ZeroFaces[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat, x: X(suc(n))): Type =
+    Pi(i: Slot(suc(n)), Path(X(n), moduleAct[A, X](C, S, suc(n), n, faceOp(n, i), x), unit(fst(fst(fst(S)(n))))))
+
+pub opaque zeroFacesSubmodule[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): Submodule[A, X(suc(n))](C, fst(S)(suc(n)), ZeroFaces[A, X](C, S, n)) =
+    let V = fst(S) in
+    let f = λ i: Slot(suc(n)) => fst(snd(S))(suc(n))(n)(faceOp(n, i)) in
+    intersectSubmodules[A, X(suc(n))](
+        C,
+        V(suc(n)),
+        Slot(suc(n)),
+        λ i => λ x => Path(X(n), fst(fst(f(i)))(x), unit(fst(fst(V(n))))),
+        λ i => kernelSubmodule[A, X(suc(n)), X(n)](C, V(suc(n)), V(n), f(i))
+    )
+
+pub def NormalTerms[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): Type =
+    match n {
+        zero => X(zero),
+        suc(k) => Subtype(X(suc(k)), ZeroFaces[A, X](C, S, k))
+    }
+
+pub def normalModule[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): Module(A, NormalTerms[A, X](C, S, n), C) =
+    match n {
+        zero => fst(S)(zero),
+        suc(k) => submoduleOn[A, X(suc(k))](
+                C,
+                fst(S)(suc(k)),
+                ZeroFaces[A, X](C, S, k),
+                zeroFacesSubmodule[A, X](C, S, k)
+            )
+    }
+
+pub opaque normalExt[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    n: Nat,
+    x: NormalTerms[A, X](C, S, suc(n)),
+    y: NormalTerms[A, X](C, S, suc(n)),
+    e: Path(X(suc(n)), fst(x), fst(y))
+): Path(NormalTerms[A, X](C, S, suc(n)), x, y) =
+    subtypePath[X(suc(n))](ZeroFaces[A, X](C, S, n), fst(fst(zeroFacesSubmodule[A, X](C, S, n))), x, y, e)
+
+// One argument treats both the early faces of a boundary and its
+// last face. Move the chosen face past the last face using the cut
+// identity, and apply the last face to a zero of the input.
+private opaque faceOfBoundary[A: Type, X: Nat -> Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    n: Nat,
+    x: NormalTerms[A, X](C, S, suc(suc(n))),
+    u: SimplexOp(suc(n), n),
+    i: Slot(suc(suc(n))),
+    e: Path(
+        CutMap(suc(suc(n)), n),
+        thenCuts(suc(suc(n)), suc(n), n, lastFace(suc(n)), fst(u)),
+        thenCuts(suc(suc(n)), suc(n), n, earlyFace(suc(n), i), lastFace(n))
+    )
+): let d = moduleAct[A, X](C, S) in
+Path(
+    X(n),
+    d(suc(n), n, u, d(suc(suc(n)), suc(n), finalOp(suc(n)), fst(x))),
+    unit(fst(fst(fst(S)(n))))
+) =
+    let k = suc(n) in
+    let m = suc(k) in
+    let v = faceOp(k, i) in
+    let l = finalOp(n) in
+    let a = finalOp(k) in
+    let p = simplexExt(
+            m,
+            n,
+            simplexCompose(m, k, n, a, u),
+            simplexCompose(m, k, n, v, l),
+            λ j => path t => e(t, j)
+        ) in
+    let d = moduleAct[A, X](C, S) in
+    let compose = snd(snd(snd(S)))(m)(k)(n) in
+    let q = path t => hcomp(
+            X(n),
+            d(m, n, p(t), fst(x)),
+            rev(t),
+            path j => compose(a, u, fst(x), rev(j)),
+            t,
+            path j => compose(v, l, fst(x), rev(j))
+        ) in
+    path t => hcomp(
+        X(n),
+        d(k, n, l, snd(x)(i)(t)),
+        rev(t),
+        path j => q(rev(j)),
+        t,
+        path j => homUnit[X(k), X(n)](fst(fst(fst(S)(k))), fst(fst(fst(S)(n))), fst(fst(snd(S))(k)(n)(l)), j)
+    )
+
+// The normalized submodule inherits both operations. Restrict the last
+// face and its two linearity proofs directly to the underlying elements.
+private def lastLinear[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): LinearMap[A, NormalTerms[A, X](C, S, suc(n)), X(n)](C, normalModule[A, X](C, S, suc(n)), fst(S)(n)) =
+    let d = fst(snd(S))(suc(n))(n)(finalOp(n)) in
+    (
+        (λ x => fst(fst(d))(fst(x)), λ x => λ y => snd(fst(d))(fst(x))(fst(y))),
+        λ a => λ x => snd(d)(a)(fst(x))
+    )
+
+pub def normalBoundary[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): LinearMap[A, NormalTerms[A, X](C, S, suc(n)), NormalTerms[A, X](C, S, n)](C, normalModule[A, X](C, S, suc(n)), normalModule[A, X](C, S, n)) =
+    match n {
+        zero => lastLinear[A, X](C, S, zero),
+        suc(k) => intoSubmodule[A, NormalTerms[A, X](C, S, suc(suc(k))), X(suc(k))](
+                C,
+                normalModule[A, X](C, S, suc(suc(k))),
+                fst(S)(suc(k)),
+                ZeroFaces[A, X](C, S, k),
+                zeroFacesSubmodule[A, X](C, S, k),
+                lastLinear[A, X](C, S, suc(k)),
+                λ x => λ i => faceOfBoundary[A, X](C, S, k, x, faceOp(k, i), keepSlot(suc(k), i), earlyAfterLast(k, i))
+            )
+    }
+
+pub opaque normalSquared[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), n: Nat): Pi(x: NormalTerms[A, X](C, S, suc(suc(n))), let d = normalBoundary[A, X](C, S) in
+Path(
+    NormalTerms[A, X](C, S, n),
+    fst(fst(d(n)))(fst(fst(d(suc(n))))(x)),
+    unit(fst(fst(normalModule[A, X](C, S, n))))
+)) =
+    let d = normalBoundary[A, X](C, S) in
+    match n {
+        zero => λ x => faceOfBoundary[A, X](C, S, zero, x, finalOp(zero), endSlot(suc(zero)), lastAfterLast(zero)),
+        suc(k) => λ x => let m = suc(k) in
+            normalExt[A, X](
+                C,
+                S,
+                k,
+                fst(fst(d(m)))(fst(fst(d(suc(m))))(x)),
+                unit(fst(fst(normalModule[A, X](C, S, m)))),
+                faceOfBoundary[A, X](C, S, m, x, finalOp(m), endSlot(suc(m)), lastAfterLast(m))
+            )
+    }
+
+pub def normalizeModule[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X)): ModuleChain(C, NormalTerms[A, X](C, S)) =
+    (normalModule[A, X](C, S), (normalBoundary[A, X](C, S), normalSquared[A, X](C, S)))

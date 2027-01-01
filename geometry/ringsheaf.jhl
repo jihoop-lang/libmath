@@ -1,0 +1,186 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal, LocalRing }
+import "../algebra/operation.jhl" { BinOp }
+import "../algebra/ring.jhl" { CommRing, plus, ringNeg, ringOne, ringZero, times }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "sheaf.jhl" { Assignment, Formula, Regular, Section, Sheaf, domainOf, generators, valueAt }
+import "space.jhl" { Open, Points, Space, nearAll, nearBoth, nearMap }
+
+// Ring operations in the stalks must act on sections. It suffices to
+// give a formula for their action on each generator, on the common domain.
+pub def Gives(T: Space, H: Sheaf(T), g: generators(T, H), x: Points(T), a: fst(H)(x)): Type =
+    Sigma(t: fst(domainOf(T, H, g))(x), Path(fst(H)(x), valueAt(T, H, g, x, t), a))
+
+pub def ConstantFormula(T: Space, H: Sheaf(T), c: Pi(x: Points(T), fst(H)(x))): Type(1) =
+    Sigma(g: generators(T, H), Pi(x: Points(T), Gives(T, H, g, x, c(x))))
+
+pub def UnaryFormula(T: Space, H: Sheaf(T), f: Pi(x: Points(T), fst(H)(x) -> fst(H)(x))): Type(1) =
+    Pi(g: generators(T, H), Sigma(k: generators(T, H), Pi(x: Points(T), Pi(u: fst(domainOf(T, H, g))(x), Gives(T, H, k, x, f(x, valueAt(T, H, g, x, u)))))))
+
+pub def BinaryFormula(T: Space, H: Sheaf(T), f: Pi(x: Points(T), BinOp(fst(H)(x)))): Type(1) =
+    Pi(g: generators(T, H), Pi(h: generators(T, H), Sigma(k: generators(T, H), Pi(x: Points(T), Pi(u: fst(domainOf(T, H, g))(x), Pi(v: fst(domainOf(T, H, h))(x), Gives(T, H, k, x, f(x, valueAt(T, H, g, x, u), valueAt(T, H, h, x, v)))))))))
+
+pub def RingClosed(T: Space, H: Sheaf(T), R: Pi(x: Points(T), CommRing(fst(H)(x)))): Type(1) =
+    Sigma(z: ConstantFormula(T, H, λ x => ringZero(fst(R(x)))), Sigma(e: ConstantFormula(T, H, λ x => ringOne(fst(R(x)))), Sigma(n: UnaryFormula(T, H, λ x => ringNeg(fst(R(x)))), Sigma(a: BinaryFormula(T, H, λ x => plus(fst(R(x)))), BinaryFormula(T, H, λ x => times(fst(R(x))))))))
+
+pub def RingSheaf(T: Space): Type(1) =
+    Sigma(H: Sheaf(T), Sigma(R: Pi(x: Points(T), CommRing(fst(H)(x))), RingClosed(T, H, R)))
+
+pub def ringsAt(T: Space, O: RingSheaf(T)): Pi(x: Points(T), CommRing(fst(fst(O))(x))) =
+    fst(snd(O))
+
+pub def ringFormulas(T: Space, O: RingSheaf(T)): RingClosed(T, fst(O), ringsAt(T, O)) =
+    snd(snd(O))
+
+pub def RingSections(T: Space, O: RingSheaf(T), U: Open(T)): Type(1) =
+    Section(T, fst(O), U)
+
+// Keep evaluation pointwise and the proofs of regularity opaque.
+pub opaque constantRegular(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    c: Pi(x: Points(T), fst(H)(x)),
+    w: ConstantFormula(T, H, c)
+): Regular(T, H, U, λ x => λ u => c(x)) =
+    let a: Assignment(T, H, U) = λ x => λ u => c(x) in
+    λ x => λ u => λ Q => λ h => λ k => k(
+        fst(w),
+        nearAll(
+            T,
+            x,
+            Formula(T, H, U, a, fst(w)),
+            λ y => (fst(snd(w)(y)), λ v => snd(snd(w)(y)))
+        )
+    )
+
+pub def constantSection(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    c: Pi(x: Points(T), fst(H)(x)),
+    w: ConstantFormula(T, H, c)
+): Section(T, H, U) =
+    (λ x => λ u => c(x), constantRegular(T, H, U, c, w))
+
+pub opaque unaryRegular(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    f: Pi(x: Points(T), fst(H)(x) -> fst(H)(x)),
+    w: UnaryFormula(T, H, f),
+    a: Section(T, H, U)
+): Regular(T, H, U, λ x => λ u => f(x, fst(a)(x)(u))) =
+    let b: Assignment(T, H, U) = λ x => λ u => f(x, fst(a)(x)(u)) in
+    λ x => λ u => λ Q => λ h => λ k => snd(a)(x)(u)(Q)(h)(λ g => λ n => k(
+        fst(w(g)),
+        nearMap(
+            T,
+            x,
+            Formula(T, H, U, fst(a), g),
+            Formula(T, H, U, b, fst(w(g))),
+            λ y => λ t => let l = snd(w(g))(y)(fst(t)) in
+            (fst(l), λ v => concat(snd(l), b(y, v), path i => f(y, snd(t)(v)(i)))),
+            n
+        )
+    ))
+
+pub def unarySection(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    f: Pi(x: Points(T), fst(H)(x) -> fst(H)(x)),
+    w: UnaryFormula(T, H, f),
+    a: Section(T, H, U)
+): Section(T, H, U) =
+    (λ x => λ u => f(x, fst(a)(x)(u)), unaryRegular(T, H, U, f, w, a))
+
+pub opaque binaryRegular(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    f: Pi(x: Points(T), BinOp(fst(H)(x))),
+    w: BinaryFormula(T, H, f),
+    a: Section(T, H, U),
+    b: Section(T, H, U)
+): Regular(T, H, U, λ x => λ u => f(x, fst(a)(x)(u), fst(b)(x)(u))) =
+    let c: Assignment(T, H, U) = λ x => λ u => f(x, fst(a)(x)(u), fst(b)(x)(u)) in
+    λ x => λ u => λ Q => λ s => λ k => snd(a)(x)(u)(Q)(s)(λ g => λ m => snd(b)(x)(u)(Q)(s)(λ h => λ n => let P = Formula(T, H, U, fst(a), g) in
+    let R = Formula(T, H, U, fst(b), h) in
+    let z = w(g, h) in
+    k(
+        fst(z),
+        nearMap(
+            T,
+            x,
+            λ y => Prod(P(y), R(y)),
+            Formula(T, H, U, c, fst(z)),
+            λ y => λ t => let l = snd(z)(y)(fst(fst(t)))(fst(snd(t))) in
+            (
+                fst(l),
+                λ v => concat(snd(l), c(y, v), path i => f(y, snd(fst(t))(v)(i), snd(snd(t))(v)(i)))
+            ),
+            nearBoth(T, x, P, R, m, n)
+        )
+    )))
+
+pub def binarySection(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    f: Pi(x: Points(T), BinOp(fst(H)(x))),
+    w: BinaryFormula(T, H, f),
+    a: Section(T, H, U),
+    b: Section(T, H, U)
+): Section(T, H, U) =
+    (
+        λ x => λ u => f(x, fst(a)(x)(u), fst(b)(x)(u)),
+        binaryRegular(T, H, U, f, w, a, b)
+    )
+
+pub def sectionZero(T: Space, O: RingSheaf(T), U: Open(T)): RingSections(T, O, U) =
+    constantSection(T, fst(O), U, λ x => ringZero(fst(ringsAt(T, O, x))), fst(ringFormulas(T, O)))
+
+pub def sectionOne(T: Space, O: RingSheaf(T), U: Open(T)): RingSections(T, O, U) =
+    constantSection(T, fst(O), U, λ x => ringOne(fst(ringsAt(T, O, x))), fst(snd(ringFormulas(T, O))))
+
+pub def sectionNeg(T: Space, O: RingSheaf(T), U: Open(T)): RingSections(T, O, U) -> RingSections(T, O, U) =
+    unarySection(
+        T,
+        fst(O),
+        U,
+        λ x => ringNeg(fst(ringsAt(T, O, x))),
+        fst(snd(snd(ringFormulas(T, O))))
+    )
+
+pub def sectionAdd(T: Space, O: RingSheaf(T), U: Open(T)): RingSections(T, O, U) -> RingSections(T, O, U) -> RingSections(T, O, U) =
+    binarySection(
+        T,
+        fst(O),
+        U,
+        λ x => plus(fst(ringsAt(T, O, x))),
+        fst(snd(snd(snd(ringFormulas(T, O)))))
+    )
+
+pub def sectionMul(T: Space, O: RingSheaf(T), U: Open(T)): RingSections(T, O, U) -> RingSections(T, O, U) -> RingSections(T, O, U) =
+    binarySection(
+        T,
+        fst(O),
+        U,
+        λ x => times(fst(ringsAt(T, O, x))),
+        snd(snd(snd(snd(ringFormulas(T, O)))))
+    )
+
+pub def LocallyRingedSpace(): Type(2) =
+    Sigma(T: Space, Sigma(O: RingSheaf(T), Pi(x: Points(T), IsLocal(ringsAt(T, O, x)))))
+
+pub def structure(X: LocallyRingedSpace): RingSheaf(fst(X)) = fst(snd(X))
+
+pub def stalkAt(X: LocallyRingedSpace): Points(fst(X)) -> Type = fst(fst(structure(X)))
+
+pub def ringAt(X: LocallyRingedSpace, x: Points(fst(X))): CommRing(stalkAt(X, x)) =
+    ringsAt(fst(X), structure(X), x)
+
+pub def localAt(X: LocallyRingedSpace, x: Points(fst(X))): LocalRing(stalkAt(X, x)) =
+    (ringAt(X, x), snd(snd(X))(x))

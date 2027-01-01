@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, equiv_, idEquiv, pathToEquiv, sym, ua_, uaBeta, uaLine }
+import "equivalence.jhl" { BiInv }
+import "proposition.jhl" { IsProp, propLine }
+
+// Transport identifies paths of types in the same universe with
+// equivalences. The inverse witnesses form a proposition, so the
+// forward map determines the entire equivalence.
+// For the identity map both witness types are the same singleton.
+pub def IdWitness.{u = 0}(A: Type(u)): Type(u) =
+    Sigma(g: A -> A, Pi(x: A, Path(A, g(x), x)))
+
+pub def idCenter.{u = 0}(A: Type(u)): IdWitness(A) = (λ x => x, λ x => refl)
+
+pub lemma contractId.{u = 0}(A: Type(u), p: IdWitness(A)): Path(IdWitness(A), p, idCenter(A)) =
+    path i => (λ x => snd(p)(x)(i), λ x => path j => snd(p)(x)(i | j))
+
+pub lemma sameWitness.{u = 0}(A: Type(u), p: IdWitness(A), q: IdWitness(A)): Path(IdWitness(A), p, q) =
+    concat(contractId(A, p), q, sym(contractId(A, q)))
+
+pub lemma idBiInv.{u = 0}(A: Type(u)): IsProp(BiInv(A, A, λ x => x)) =
+    λ p => λ q => path i => (sameWitness(A, fst(p), fst(q))(i), sameWitness(A, snd(p), snd(q))(i))
+
+// Move this fact along the line from the identity to the underlying
+// function of e. Its codomain varies along ua(e). Seal the result
+// so later equivalence proofs need not normalize the whole transport.
+pub opaque biInvProp.{u = 0}[A: Type(u), B: Type(u)](e: BiEquiv(A, B)): IsProp(BiInv(A, B, fst(e))) =
+    transport(path i => IsProp(BiInv(A, ua_(e)(i), λ x => uaLine(e, x)(i))), idBiInv(A))
+
+// Pointwise agreement of the maps extends to the entire dependent pairs.
+pub lemma equivExt.{u = 0}[A: Type(u), B: Type(u)](e: BiEquiv(A, B), f: BiEquiv(A, B), h: Pi(x: A, Path(B, fst(e)(x), fst(f)(x)))): Path(BiEquiv(A, B), e, f) =
+    let maps = path i => λ x: A => h(x)(i) in
+    let witnesses = propLine(path i => BiInv(A, B, maps(i)), snd(e), snd(f), biInvProp(f)) in
+    path i => (maps(i), witnesses(i))
+
+pub lemma uaRight.{u = 0}[A: Type(u), B: Type(u)](e: BiEquiv(A, B)): Path(BiEquiv(A, B), pathToEquiv(ua_(e)), e) =
+    equivExt(pathToEquiv(ua_(e)), e, λ x => uaBeta(e, x))
+
+// Correct the starting point by the loop obtained from refl. This gives
+// a left inverse without assuming that ua on an identity reduces to refl.
+pub def basedUa.{u = 0}[A: Type(u), B: Type(u)](e: BiEquiv(A, B)): Path(Type(u), A, B) =
+    path i => hcomp(Type(u), A, rev(i), path j => ua_(pathToEquiv(refl(A)))(j), i, path j => ua_(e)(j))
+
+pub lemma basedUaLeft.{u = 0}[A: Type(u), B: Type(u)](p: Path(Type(u), A, B)): Path(Path(Type(u), A, B), basedUa(pathToEquiv(p)), p) =
+    path t => path i => hcomp(
+        Type(u),
+        A,
+        rev(i),
+        path j => ua_(pathToEquiv(refl(A)))(j),
+        i,
+        path j => ua_(pathToEquiv(p))(j),
+        t,
+        path j => ua_(pathToEquiv(path r => p(i & r)))(j)
+    )
+
+// The left and right inverses agree by filling one more square.
+pub lemma uaEta.{u = 0}[A: Type(u), B: Type(u)](p: Path(Type(u), A, B)): Path(Path(Type(u), A, B), ua_(pathToEquiv(p)), p) =
+    path i => hcomp(
+        Path(Type(u), A, B),
+        basedUa(uaRight(pathToEquiv(p))(i)),
+        rev(i),
+        path j => basedUaLeft(ua_(pathToEquiv(p)))(j),
+        i,
+        path j => basedUaLeft(p)(j)
+    )
+
+pub lemma univalence.{u = 0}(A: Type(u), B: Type(u)): BiEquiv(Path(Type(u), A, B), BiEquiv(A, B)) =
+    equiv_[Path(Type(u), A, B), BiEquiv(A, B)](λ p => pathToEquiv(p), λ e => ua_(e), λ p => uaEta(p), λ e => uaRight(e))
+
+// Two paths of types agree if they transport every input the same way.
+pub lemma typePathExt.{u = 0}[A: Type(u), B: Type(u)](
+    p: Path(Type(u), A, B),
+    q: Path(Type(u), A, B),
+    h: Pi(x: A, Path(B, transport(p, x), transport(q, x)))
+): Path(Path(Type(u), A, B), p, q) =
+    let maps = equivExt(pathToEquiv(p), pathToEquiv(q), h) in
+    path i => hcomp(
+        Path(Type(u), A, B),
+        ua_(maps(i)),
+        rev(i),
+        path j => uaEta(p)(j),
+        i,
+        path j => uaEta(q)(j)
+    )
+
+pub lemma uaId.{u = 0}(A: Type(u)): Path(Path(Type(u), A, A), ua_(idEquiv(A)), refl(A)) =
+    typePathExt(ua_(idEquiv(A)), refl(A), λ x => refl)

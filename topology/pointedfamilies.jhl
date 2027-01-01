@@ -1,0 +1,63 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/homotopy.jhl" { equivHomotopy }
+import "../foundations/pointfamily.jhl" { PointedFamilyEquiv }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, isSetProp, subtypePath }
+import "connected.jhl" { connectedPropAt }
+import "monodromy.jhl" { BasedConnected }
+
+// A map out of a connected total space is determined by a single
+// value whenever the target fiber there is a set. No separate
+// connectedness assumption on the base is needed.
+pub opaque familyMapExt.{v = 0}[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type(v),
+    s: IsSet(G(a)),
+    f: Pi(x: X, F(x) -> G(x)),
+    g: Pi(x: X, F(x) -> G(x)),
+    h: Path(G(a), f(a, r), g(a, r))
+): Path(Pi(x: X, F(x) -> G(x)), f, g) =
+    let T = Sigma(x: X, F(x)) in
+    let b: T = (a, r) in
+    let k = connectedPropAt.{v}[T](b, c, λ t => IsSet(G(fst(t))), λ t => isSetProp(G(fst(t))), b, s) in
+    let p = λ t: T => f(fst(t), snd(t)) in
+    let q = λ t: T => g(fst(t), snd(t)) in
+    let d = connectedPropAt.{v}[T](b, c, λ t => Path(G(fst(t)), p(t), q(t)), λ t => k(t, p(t), q(t)), b, h) in
+    path i => λ x => λ z => d((x, z), i)
+
+pub opaque familyEquivExt.{v = 0}[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type(v),
+    s: IsSet(G(a)),
+    e: Pi(x: X, BiEquiv(F(x), G(x))),
+    d: Pi(x: X, BiEquiv(F(x), G(x))),
+    p: Path(G(a), fst(e(a))(r), fst(d(a))(r))
+): Path(Pi(x: X, BiEquiv(F(x), G(x))), e, d) =
+    let h = familyMapExt.{v}[X](a, F, r, c, G, s, λ x => fst(e(x)), λ x => fst(d(x)), p) in
+    path i => λ x => fst(snd(snd(equivHomotopy[F(x), G(x)](e(x), d(x)))))(λ y => path j => h(j, x, y))(i)
+
+pub lemma pointedFamilyEquivProp.{v = 0}[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type(v),
+    t: G(a),
+    s: IsSet(G(a))
+): IsProp(PointedFamilyEquiv.{0, 0, v}[X](a, F, r, G, t)) =
+    let E = Pi(x: X, BiEquiv(F(x), G(x))) in
+    let at_ = λ e: E => fst(e(a))(r) in
+    λ u => λ v => subtypePath.{v, v}[E](
+        λ e => Path(G(a), at_(e), t),
+        λ e => s(at_(e), t),
+        u,
+        v,
+        familyEquivExt.{v}[X](a, F, r, c, G, s, fst(u), fst(v), concat(snd(u), at_(fst(v)), sym(snd(v))))
+    )

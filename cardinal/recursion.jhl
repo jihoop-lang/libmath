@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/decidable.jhl" { verdict, verdictTrue }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet }
+import "bernstein.jhl" { ExcludedMiddle }
+import "wellorder.jhl" { Before, Holds, PointsOf, WellOrdered, decidedYes, orderInd, orderTrans }
+
+// Recursion on a well-order for predicates depending only on the
+// earlier answers. A Boolean answer keeps partial functions small.
+pub def PredicateStep(W: WellOrdered): Type(1) =
+    let A = PointsOf(W) in
+    Pi(x: A, (A -> Bool) -> Type)
+
+pub def EarlierImplies(W: WellOrdered, x: PointsOf(W), t: PointsOf(W) -> Bool, u: PointsOf(W) -> Bool): Type =
+    Pi(y: PointsOf(W), Before(W, y, x) -> Holds(t(y)) -> Holds(u(y)))
+
+pub def EarlierRule(W: WellOrdered, F: PredicateStep(W)): Type =
+    let A = PointsOf(W) in
+    Pi(x: A, Pi(t: A -> Bool, Pi(u: A -> Bool, EarlierImplies(W, x, t, u) -> EarlierImplies(W, x, u, t) -> F(x, t) -> F(x, u))))
+
+pub def AnswersAt(W: WellOrdered, F: PredicateStep(W), t: PointsOf(W) -> Bool, x: PointsOf(W)): Type =
+    Prod(Holds(t(x)) -> F(x, t), F(x, t) -> Holds(t(x)))
+
+pub def EarlierAnswers(W: WellOrdered, F: PredicateStep(W), t: PointsOf(W) -> Bool, x: PointsOf(W)): Type =
+    Pi(y: PointsOf(W), Before(W, y, x) -> AnswersAt(W, F, t, y))
+
+// Two partial solutions agree throughout their common initial segment.
+// Use an induction statement in both directions because the rule can
+// depend negatively on earlier answers.
+pub opaque earlierUnique(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    F: PredicateStep(W),
+    rule: EarlierRule(W, F),
+    x: PointsOf(W),
+    t: PointsOf(W) -> Bool,
+    u: PointsOf(W) -> Bool,
+    e: EarlierAnswers(W, F, t, x),
+    d: EarlierAnswers(W, F, u, x)
+): EarlierImplies(W, x, t, u) =
+    let A = PointsOf(W) in
+    let R = Before(W) in
+    let trans = orderTrans(W) in
+    let P = λ y: A => R(y, x) -> Prod(Holds(t(y)) -> Holds(u(y)), Holds(u(y)) -> Holds(t(y))) in
+    let a = orderInd(
+            em,
+            W,
+            P,
+            λ y => λ p => λ q => path i => λ r => (
+                λ h => boolSet(u(y), true, fst(p(r))(h), fst(q(r))(h), i),
+                λ h => boolSet(t(y), true, snd(p(r))(h), snd(q(r))(h), i)
+            ),
+            λ y => λ ih => λ r => let l: EarlierImplies(W, y, t, u) = λ z => λ s => fst(ih(z, s, trans(z, y, x, s, r))) in
+            let k: EarlierImplies(W, y, u, t) = λ z => λ s => snd(ih(z, s, trans(z, y, x, s, r))) in
+            (
+                λ h => snd(d(y, r))(rule(y, t, u, l, k, fst(e(y, r))(h))),
+                λ h => snd(e(y, r))(rule(y, u, t, k, l, fst(d(y, r))(h)))
+            )
+        ) in
+    λ y => λ r => fst(a(y, r))
+
+// Decide the consequence common to all partial solutions below x.
+// By induction the resulting answers are themselves such a solution,
+// so the universal quantifier is never used vacuously.
+pub opaque predicateRecursion(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    F: PredicateStep(W),
+    prop: Pi(x: PointsOf(W), Pi(t: PointsOf(W) -> Bool, IsProp(F(x, t)))),
+    rule: EarlierRule(W, F)
+): Sigma(t: PointsOf(W) -> Bool, Pi(x: PointsOf(W), AnswersAt(W, F, t, x))) =
+    let A = PointsOf(W) in
+    let P = λ x: A => Pi(u: A -> Bool, EarlierAnswers(W, F, u, x) -> F(x, u)) in
+    let d = λ x: A => em(
+            P(x),
+            λ a => λ b => path i => λ u => λ e => prop(x, u, a(u, e), b(u, e), i)
+        ) in
+    let t = λ x: A => verdict(d(x)) in
+    let h = orderInd(
+            em,
+            W,
+            AnswersAt(W, F, t),
+            λ x => λ p => λ q => path i => (
+                λ r => prop(x, t, fst(p)(r), fst(q)(r), i),
+                λ r => boolSet(t(x), true, snd(p)(r), snd(q)(r), i)
+            ),
+            λ x => λ ih => (
+                λ y => verdictTrue(d(x), y, t, ih),
+                λ a => decidedYes(
+                    d(x),
+                    λ u => λ e => rule(
+                        x,
+                        t,
+                        u,
+                        earlierUnique(em, W, F, rule, x, t, u, ih, e),
+                        earlierUnique(em, W, F, rule, x, u, t, e, ih),
+                        a
+                    )
+                )
+            )
+        ) in
+    (t, h)

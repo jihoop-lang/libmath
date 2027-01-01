@@ -1,0 +1,136 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, mul, mulUnit, unit, unitMul }
+import "../algebra/localring.jhl" { IsUnit }
+import "../algebra/module.jhl" { Module, oneScalar, scalar, scalarAssoc, scalarZero, zeroScalar }
+import "../algebra/ring.jhl" { CommRing, ringOne, ringZero, times }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { subtypePath }
+import "node.jhl" { NodeDirections, NodeTangent, nodeConstraint, nodeTangentCoordinates }
+
+// A direction is determined by its two coordinates.
+private opaque directionPath[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    b: R,
+    u: NodeDirections[R, M](K, V, a, b),
+    v: NodeDirections[R, M](K, V, a, b),
+    p: Path(Prod(M, M), fst(u), fst(v))
+): Path(NodeDirections[R, M](K, V, a, b), u, v) =
+    let G = fst(fst(V)) in
+    let s = scalar[R, M](K, V) in
+    subtypePath[Prod(M, M)](
+        nodeConstraint[R, M](K, V, a, b),
+        λ w => groupSet(G, mul(G, s(a, snd(w)), s(b, fst(w))), unit(G)),
+        u,
+        v,
+        p
+    )
+
+// At the intersection the linear part of xy vanishes identically.
+pub def nodeOriginDirections[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K)): BiEquiv(NodeDirections[R, M](K, V, ringZero(fst(K)), ringZero(fst(K))), Prod(M, M)) =
+    let z = ringZero(fst(K)) in
+    let G = fst(fst(V)) in
+    let D = NodeDirections[R, M](K, V, z, z) in
+    let zero = zeroScalar[R, M](K, V) in
+    let put: Prod(M, M) -> D = λ u => (
+            u,
+            concat(
+                path i => mul(G, zero(snd(u), i), zero(fst(u), i)),
+                unit(G),
+                unitMul(G, unit(G))
+            )
+        ) in
+    equiv_[D, Prod(M, M)](
+        λ u => fst(u),
+        put,
+        λ u => directionPath[R, M](K, V, z, z, put(fst(u)), u, refl),
+        λ u => refl
+    )
+
+// Multiplication by a unit has trivial kernel on every module.
+private opaque unitKernel[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    h: IsUnit(K, a),
+    x: M,
+    p: Path(M, scalar[R, M](K, V, a, x), unit(fst(fst(V))))
+): Path(M, x, unit(fst(fst(V)))) =
+    let s = scalar[R, M](K, V) in
+    let r = concat(snd(K)(fst(h))(a), ringOne(fst(K)), snd(h)) in
+    let l = path i => hcomp(
+            M,
+            s(r(i), x),
+            rev(i),
+            path j => scalarAssoc[R, M](K, V, fst(h), a, x, j),
+            i,
+            path j => oneScalar[R, M](K, V, x, j)
+        ) in
+    let z = unit(fst(fst(V))) in
+    concat(sym(l), z, concat(path i => s(fst(h), p(i)), z, scalarZero[R, M](K, V, fst(h))))
+
+// On D(x), the equation a·D(y) = 0 forces D(y) = 0.
+pub def nodeXDirections[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), a: R, h: IsUnit(K, a)): BiEquiv(NodeDirections[R, M](K, V, a, ringZero(fst(K))), M) =
+    let z = ringZero(fst(K)) in
+    let G = fst(fst(V)) in
+    let e = unit(G) in
+    let D = NodeDirections[R, M](K, V, a, z) in
+    let s = scalar[R, M](K, V, a) in
+    let clean = λ u: M => λ v: M => concat(path i => mul(G, s(v), zeroScalar[R, M](K, V, u, i)), s(v), mulUnit(G, s(v))) in
+    let put: M -> D = λ x => ((x, e), concat(clean(x, e), e, scalarZero[R, M](K, V, a))) in
+    equiv_[D, M](
+        λ u => fst(fst(u)),
+        put,
+        λ u => let x = fst(fst(u)) in
+        let y = snd(fst(u)) in
+        let p = unitKernel[R, M](K, V, a, h, y, concat(sym(clean(x, y)), e, snd(u))) in
+        directionPath[R, M](K, V, a, z, put(x), u, path i => (x, p(rev(i)))),
+        λ x => refl
+    )
+
+// On D(y) the roles of the coordinates are reversed.
+pub def nodeYDirections[R: Type, M: Type](K: CommRing(R), V: Module(R, M, K), b: R, h: IsUnit(K, b)): BiEquiv(NodeDirections[R, M](K, V, ringZero(fst(K)), b), M) =
+    let z = ringZero(fst(K)) in
+    let G = fst(fst(V)) in
+    let e = unit(G) in
+    let D = NodeDirections[R, M](K, V, z, b) in
+    let s = scalar[R, M](K, V, b) in
+    let clean = λ u: M => λ v: M => concat(path i => mul(G, zeroScalar[R, M](K, V, v, i), s(u)), s(u), unitMul(G, s(u))) in
+    let put: M -> D = λ y => ((e, y), concat(clean(e, y), e, scalarZero[R, M](K, V, b))) in
+    equiv_[D, M](
+        λ u => snd(fst(u)),
+        put,
+        λ u => let x = fst(fst(u)) in
+        let y = snd(fst(u)) in
+        let p = unitKernel[R, M](K, V, b, h, x, concat(sym(clean(x, y)), e, snd(u))) in
+        directionPath[R, M](K, V, z, b, put(y), u, path i => (p(rev(i)), y)),
+        λ y => refl
+    )
+
+pub def nodeOriginTangents[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    p: Path(R, times(fst(K), ringZero(fst(K)), ringZero(fst(K))), ringZero(fst(K)))
+): BiEquiv(NodeTangent[R, M](K, V, ringZero(fst(K)), ringZero(fst(K)), p), Prod(M, M)) =
+    let z = ringZero(fst(K)) in
+    nodeTangentCoordinates[R, M, Prod(M, M)](K, V, z, z, p, nodeOriginDirections[R, M](K, V))
+
+pub def nodeXTangents[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    a: R,
+    h: IsUnit(K, a),
+    p: Path(R, times(fst(K), a, ringZero(fst(K))), ringZero(fst(K)))
+): BiEquiv(NodeTangent[R, M](K, V, a, ringZero(fst(K)), p), M) =
+    nodeTangentCoordinates[R, M, M](K, V, a, ringZero(fst(K)), p, nodeXDirections[R, M](K, V, a, h))
+
+pub def nodeYTangents[R: Type, M: Type](
+    K: CommRing(R),
+    V: Module(R, M, K),
+    b: R,
+    h: IsUnit(K, b),
+    p: Path(R, times(fst(K), ringZero(fst(K)), b), ringZero(fst(K)))
+): BiEquiv(NodeTangent[R, M](K, V, ringZero(fst(K)), b, p), M) =
+    nodeTangentCoordinates[R, M, M](K, V, ringZero(fst(K)), b, p, nodeYDirections[R, M](K, V, b, h))

@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { Preserves }
+import "../algebra/module.jhl" { LinearMap, Module, regularModule, restrictScalars, scalar }
+import "../geometry/presheaf.jhl" { sectionPresheaf }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf }
+import "../geometry/sectionring.jhl" { restrictRingHom, restrictRingMap, sectionRing }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/space.jhl" { Open, Space, SubOpen }
+import "condition.jhl" { IsSheafOnOpens, OpenPresheaf, restrictOpen, sectionPresheafSheaf }
+
+pub def SectionModules(T: Space, O: RingSheaf(T), P: OpenPresheaf(T)): Type(1) =
+    Pi(U: Open(T), Module(RingSections(T, O, U), fst(P)(U), sectionRing(T, O, U)))
+
+// Restriction preserves addition and acts on coefficients by
+// the restriction homomorphism O(U) → O(V).
+pub def ModuleRestrictionLaws(T: Space, O: RingSheaf(T), P: OpenPresheaf(T), M: SectionModules(T, O, P)): Type(1) =
+    Pi(U: Open(T), Pi(V: Open(T), Pi(j: SubOpen(T, V, U), let r = restrictOpen(T, P, U, V, j) in
+    let s = scalar[RingSections(T, O, U), fst(P)(U)](sectionRing(T, O, U), M(U)) in
+    let t = scalar[RingSections(T, O, V), fst(P)(V)](sectionRing(T, O, V), M(V)) in
+    Sigma(add: Preserves(fst(P)(U), fst(P)(V), fst(fst(M(U))), fst(fst(M(V))), r), Pi(a: RingSections(T, O, U), Pi(x: fst(P)(U), Path(fst(P)(V), r(s(a, x)), t(restrictSection(T, fst(O), U, V, j, a), r(x)))))))))
+
+pub def SheafOfModules(T: Space, O: RingSheaf(T)): Type(2) =
+    Sigma(P: OpenPresheaf(T), Sigma(cond: IsSheafOnOpens(T, P), Sigma(M: SectionModules(T, O, P), ModuleRestrictionLaws(T, O, P, M))))
+
+pub def moduleSheafCondition(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O)): IsSheafOnOpens(T, fst(L)) =
+    fst(snd(L))
+
+pub def ModuleSections(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O), U: Open(T)): Type(1) =
+    fst(fst(L))(U)
+
+pub def moduleAtOpen(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O), U: Open(T)): Module(RingSections(T, O, U), ModuleSections(T, O, L, U), sectionRing(T, O, U)) =
+    fst(snd(snd(L)))(U)
+
+pub def moduleRestrict(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    U: Open(T),
+    V: Open(T),
+    j: SubOpen(T, V, U),
+    x: ModuleSections(T, O, L, U)
+): ModuleSections(T, O, L, V) =
+    restrictOpen(T, fst(L), U, V, j, x)
+
+// Regard the smaller open's module as an O(U)-module by restriction of scalars.
+pub def moduleRestrictLinear(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    U: Open(T),
+    V: Open(T),
+    j: SubOpen(T, V, U)
+): let M = ModuleSections(T, O, L) in
+let R = RingSections(T, O) in
+let A = sectionRing(T, O, U) in
+let B = sectionRing(T, O, V) in
+LinearMap[R(U), M(U), M(V)](
+    A,
+    moduleAtOpen(T, O, L, U),
+    restrictScalars[R(U), R(V), M(V)](A, B, restrictRingHom(T, O, U, V, j), moduleAtOpen(T, O, L, V))
+) =
+    let h = snd(snd(snd(L)))(U)(V)(j) in
+    ((moduleRestrict(T, O, L, U, V, j), fst(h)), snd(h))
+
+// The structure sheaf as a module over itself.
+pub def structureModule(T: Space, O: RingSheaf(T)): SheafOfModules(T, O) =
+    (
+        sectionPresheaf(T, fst(O)),
+        (
+            sectionPresheafSheaf(T, fst(O)),
+            (
+                λ U => regularModule(sectionRing(T, O, U)),
+                λ U => λ V => λ j => let h = restrictRingMap(T, O, U, V, j) in
+                (fst(h), fst(snd(h)))
+            )
+        )
+    )

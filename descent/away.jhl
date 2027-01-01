@@ -1,0 +1,135 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/radical.jhl" { IdealConditions, MeetsIdeal, RadicalDetection }
+import "../algebra/powers.jhl" { mapRingPower, powerProduct }
+import "../algebra/away.jhl" { IsAway, WrittenFraction, mapPowerUnit, ringPower }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom, mapMul }
+import "../data/nat.jhl" { Nat }
+import "../foundations/truncation.jhl" { truncRec }
+import "../geometry/awaypoint.jhl" { awayPoint, awayPointBeta, fractionBasic }
+import "../geometry/spectrum.jhl" { Spec, basicFactors, specMap }
+import "ideal.jhl" { contractIdeal, dropUnitFactor }
+
+// If q meets an ideal then its image meets the contraction. Clear the
+// denominator of the witness inside the given prime filter.
+pub opaque awayMeets[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    P: B -> Type(1),
+    I_: IdealConditions.{1}(D, P),
+    q: Spec(D),
+    m: MeetsIdeal.{1}(D, P, q)
+): MeetsIdeal.{1}(C, λ x => P(fst(h)(x)), specMap[A, B](C, D, h, q)) =
+    let W = WrittenFraction[A, B](C, D, h) in
+    λ Q => λ s => λ k => m(
+        Q,
+        s,
+        λ b => λ t => λ v => truncRec[W(b), Q](
+            λ w => let a = fst(w) in
+            let r = fst(h)(fst(snd(w))) in
+            let p = transport(fractionBasic[A, B](C, D, h, b, w, q), t) in
+            let e = snd(snd(snd(w))) in
+            k(a, p, transport(path i => P(e(i)), snd(snd(snd(I_)))(r)(b)(v))),
+            s,
+            fst(snd(L))(b)
+        )
+    )
+
+// Over D(fa), the lifted point lies in D(b) for b = h(a)/h(s).
+private opaque meetOverProduct[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    P: B -> Type(1),
+    I_: IdealConditions.{1}(D, P),
+    b: B,
+    w: WrittenFraction[A, B](C, D, h, b),
+    hit: Pi(q: Spec(D), fst(q)(b) -> MeetsIdeal.{1}(D, P, q)),
+    p: Spec(C),
+    t: fst(p)(times(fst(C), f, fst(w)))
+): MeetsIdeal.{1}(C, λ x => P(fst(h)(x)), p) =
+    let a = fst(w) in
+    let u = basicFactors(C, p, f, a, t) in
+    let q = awayPoint[A, B](C, D, h, f, L, p, fst(u)) in
+    let e = awayPointBeta[A, B](C, D, h, f, L, p, fst(u)) in
+    let r = transport(path i => fst(e(rev(i)))(a), snd(u)) in
+    let jhl_2118_t = transport(path i => fractionBasic[A, B](C, D, h, b, w, q, rev(i)), r) in
+    transport(
+        path i => MeetsIdeal.{1}(C, λ x => P(fst(h)(x)), e(i)),
+        awayMeets[A, B](C, D, h, f, L, P, I_, q, hit(q, jhl_2118_t))
+    )
+
+private opaque removeDenominators[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    P: B -> Type(1),
+    I_: IdealConditions.{1}(D, P),
+    b: B,
+    w: WrittenFraction[A, B](C, D, h, b),
+    n: Nat,
+    t: P(fst(h)(ringPower(C, times(fst(C), f, fst(w)), n)))
+): P(ringPower(D, b, n)) =
+    let a = fst(w) in
+    let s = fst(snd(w)) in
+    let m = times(fst(D)) in
+    let x = ringPower(C, f, n) in
+    let y = ringPower(C, a, n) in
+    let v = transport(path i => P(fst(h)(powerProduct(C, f, a, n, i))), t) in
+    let z = dropUnitFactor.{1}(
+            D,
+            P,
+            I_,
+            fst(h)(x),
+            mapPowerUnit[A, B](C, D, h, f, fst(L), n),
+            fst(h)(y),
+            transport(path i => P(mapMul[A, B](C, D, h, x, y, i)), v)
+        ) in
+    let u = transport(path i => P(mapRingPower[A, B](C, D, h, a, n, i)), z) in
+    let r = transport(path i => P(ringPower(D, snd(snd(snd(w)))(rev(i)), n)), u) in
+    let g = ringPower(C, s, n) in
+    let e = transport(path i => P(powerProduct(D, fst(h)(s), b, n, i)), r) in
+    dropUnitFactor.{1}(
+        D,
+        P,
+        I_,
+        fst(h)(g),
+        mapPowerUnit[A, B](C, D, h, s, fst(snd(snd(w))), n),
+        ringPower(D, b, n),
+        transport(
+            path i => P(m(mapRingPower[A, B](C, D, h, s, n, rev(i)), ringPower(D, b, n))),
+            e
+        )
+    )
+
+// Radical detection is inherited by every principal localization. No
+// regularity or nonzero assumption on f is needed, including for f = 0.
+pub opaque awayRadicalDetection[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, h, f),
+    detect: RadicalDetection(C)
+): RadicalDetection(D) =
+    let W = WrittenFraction[A, B](C, D, h) in
+    λ P => λ I_ => λ b => λ hit => λ Q => λ r => λ k => truncRec.{1}[W(b), Q](
+        λ w => detect(
+            λ x => P(fst(h)(x)),
+            contractIdeal.{1}[A, B](C, D, h, P, I_),
+            times(fst(C), f, fst(w)),
+            meetOverProduct[A, B](C, D, h, f, L, P, I_, b, w, hit),
+            Q,
+            r,
+            λ n => λ z => k(n, removeDenominators[A, B](C, D, h, f, L, P, I_, b, w, n, z))
+        ),
+        r,
+        fst(snd(L))(b)
+    )

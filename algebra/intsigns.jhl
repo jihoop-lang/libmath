@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, intZero }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "intgroup.jhl" { negInt }
+import "intunits.jhl" { absInt, intNegative, negAbove }
+
+// Keep track of the sign taking m to n. At zero the signs remain
+// distinct, while for nonzero m the choice is unique if it exists.
+pub def SignRule(m: Int, n: Int, b: Bool): Type =
+    Path(Int, if b { negInt(m) } else { m }, n)
+
+pub def IntSigns(m: Int, n: Int): Type = Sigma(b: Bool, SignRule(m, n, b))
+
+pub def signFromMagnitude(m: Int): Pi(n: Int, Path(Nat, absInt(m), absInt(n)) -> IntSigns(m, n)) =
+    match m {
+        Above(k) => λ n => match n {
+                Above(l) => λ p => (false, path i => Above(p(i))),
+                Below(l) => λ p => (true, concat(path i => negInt(Above(p(i))), Below(l), negAbove(l)))
+            },
+        Below(k) => λ n => match n {
+                Above(l) => λ p => (true, path i => Above(p(i))),
+                Below(l) => λ p => (false, path i => Below(predNat(p(i))))
+            }
+    }
+
+pub lemma negIntFixed(m: Int): Path(Int, negInt(m), m) -> Path(Int, m, intZero) =
+    match m {
+        Above(k) => match k {
+                zero => λ p => refl,
+                suc(n) => λ p => absurd(
+                        Path(Int, Above(suc(n)), intZero),
+                        boolApart(
+                            true,
+                            path i => intNegative(concat(sym(negAbove(n)), Above(suc(n)), p, i))
+                        )
+                    )
+            },
+        Below(k) => λ p => absurd(
+                Path(Int, Below(k), intZero),
+                boolApart(false, path i => intNegative(p(i)))
+            )
+    }
+
+private opaque signUnique(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, a: Bool, b: Bool): Path(Int, if a { negInt(m) } else { m }, n) -> Path(Int, if b { negInt(m) } else { m }, n) -> Path(Bool, a, b) =
+    if a { if b { λ p => λ q => refl } else { λ p => λ q => absurd(Path(Bool, true, false), h(negIntFixed(m, concat(p, m, sym(q))))) } } else { if b { λ p => λ q => absurd(Path(Bool, false, true), h(negIntFixed(m, concat(q, m, sym(p))))) } else { λ p => λ q => refl } }
+
+pub opaque intSignsProp(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty): IsProp(IntSigns(m, n)) =
+    let f = λ b: Bool => if b { negInt(m) } else { m } in
+    λ x => λ y => subtypePath[Bool](
+        λ b => Path(Int, f(b), n),
+        λ b => intSet(f(b), n),
+        x,
+        y,
+        signUnique(m, n, h, fst(x), fst(y), snd(x), snd(y))
+    )
+
+pub def nonzeroSigns(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, d: Path(Nat, absInt(m), absInt(n))): IsContr(IntSigns(m, n)) =
+    let w = signFromMagnitude(m, n, d) in
+    (w, intSignsProp(m, n, h, w))
+
+// Keep the sign projection computational even when the equality
+// to zero was established by an opaque proof.
+private def bothSigns(m: Int, p: Path(Int, negInt(m), m)): BiEquiv(IntSigns(m, m), Bool) =
+    let f = λ b: Bool => if b { negInt(m) } else { m } in
+    let z = λ b: Bool => Path(Int, f(b), m) in
+    let h: Pi(b: Bool, z(b)) = λ b => if b { p } else { refl } in
+    let T = IntSigns(m, m) in
+    let back: Bool -> T = λ b => (b, h(b)) in
+    equiv_[T, Bool](
+        λ t => fst(t),
+        back,
+        λ t => subtypePath[Bool](z, λ b => intSet(f(b), m), back(fst(t)), t, refl),
+        λ b => refl
+    )
+
+pub def zeroSigns(): BiEquiv(IntSigns(intZero, intZero), Bool) = bothSigns(intZero, refl)
+
+pub def zeroSignsAt(m: Int, h: Path(Int, m, intZero)): BiEquiv(IntSigns(m, m), Bool) =
+    bothSigns(m, concat(path i => negInt(h(i)), m, sym(h)))

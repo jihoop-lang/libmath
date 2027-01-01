@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, xor2 }
+import "../algebra/hom.jhl" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../foundations/cubical.jhl" { concat, equiv_, idEquiv, ua_ }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/univalence.jhl" { equivExt, univalence }
+import "setuniverse.jhl" { permutationGroup, setUniverseIso, universeLoopGroup, universeLoopIso }
+import "sheets.jhl" { colorSwap }
+import "universegroup.jhl" { UniversePi1, universeGroup }
+
+private opaque opposite(a: Bool, b: Bool): (Path(Bool, a, b) -> Empty) -> Path(Bool, b, not(a)) =
+    if a { if b { λ h => absurd(Path(Bool, true, false), h(refl)) } else { λ h => refl } } else { if b { λ h => refl } else { λ h => absurd(Path(Bool, false, true), h(refl)) } }
+
+// Evaluation at false determines the entire permutation, since the
+// image of true is forced to be the other element.
+pub def boolPermutation(b: Bool): BiEquiv(Bool, Bool) =
+    if b { colorSwap } else { idEquiv(Bool) }
+
+pub def boolCode(e: BiEquiv(Bool, Bool)): Bool = fst(e)(false)
+
+pub lemma boolCodeBeta(b: Bool): Path(Bool, boolCode(boolPermutation(b)), b) =
+    if b { refl } else { refl }
+
+pub lemma boolAction(e: BiEquiv(Bool, Bool), x: Bool): Path(Bool, fst(e)(x), xor2(x, boolCode(e))) =
+    if x { opposite(
+            fst(e)(false),
+            fst(e)(true),
+            λ p => boolApart(false, biInjective(fst(e), snd(e), false, true, p))
+        ) } else { refl }
+
+pub lemma boolCodeEta(e: BiEquiv(Bool, Bool)): Path(BiEquiv(Bool, Bool), boolPermutation(boolCode(e)), e) =
+    let d = boolPermutation(boolCode(e)) in
+    equivExt(
+        d,
+        e,
+        λ x => path i => hcomp(
+            Bool,
+            xor2(x, boolCodeBeta(boolCode(e), i)),
+            rev(i),
+            path j => boolAction(d, x, rev(j)),
+            i,
+            path j => boolAction(e, x, rev(j))
+        )
+    )
+
+pub def boolPermutations(): BiEquiv(BiEquiv(Bool, Bool), Bool) =
+    equiv_[BiEquiv(Bool, Bool), Bool](boolCode, boolPermutation, boolCodeEta, boolCodeBeta)
+
+pub def boolPermutationIso(): GroupIso(BiEquiv(Bool, Bool), Bool, permutationGroup(Bool, boolSet), fst(f2Add)) =
+    groupIsoOfEquiv[BiEquiv(Bool, Bool), Bool](
+        permutationGroup(Bool, boolSet),
+        fst(f2Add),
+        boolPermutations,
+        λ e => λ f => boolAction(f, boolCode(e))
+    )
+
+pub def boolAutIso(): GroupIso(UniversePi1(Bool), Bool, universeGroup(Bool), fst(f2Add)) =
+    composeIso[UniversePi1(Bool), BiEquiv(Bool, Bool), Bool](
+        universeGroup(Bool),
+        permutationGroup(Bool, boolSet),
+        fst(f2Add),
+        setUniverseIso(Bool, boolSet),
+        boolPermutationIso
+    )
+
+// No truncation is needed at Bool. Transport false along the loop.
+pub def boolUniverseLoops(): BiEquiv(Path(Type, Bool, Bool), Bool) =
+    composeEquiv[Path(Type, Bool, Bool), BiEquiv(Bool, Bool), Bool](univalence(Bool, Bool), boolPermutations)
+
+pub def boolLoopIso(): GroupIso(Path(Type, Bool, Bool), Bool, universeLoopGroup(Bool, boolSet), fst(f2Add)) =
+    composeIso[Path(Type, Bool, Bool), BiEquiv(Bool, Bool), Bool](
+        universeLoopGroup(Bool, boolSet),
+        permutationGroup(Bool, boolSet),
+        fst(f2Add),
+        universeLoopIso(Bool, boolSet),
+        boolPermutationIso
+    )
+
+pub def boolLoopCode(p: Path(Type, Bool, Bool)): Bool = transport(p, false)
+
+pub lemma boolLoopConcat(p: Path(Type, Bool, Bool), q: Path(Type, Bool, Bool)): Path(Bool, boolLoopCode(concat(p, Bool, q)), xor2(boolLoopCode(p), boolLoopCode(q))) =
+    snd(fst(boolLoopIso))(p)(q)
+
+pub lemma boolLoopSwap(): Path(Bool, boolLoopCode(ua_(colorSwap)), true) = refl
+
+pub lemma boolLoopId(): Path(Bool, boolLoopCode(refl), false) = refl
+
+pub lemma boolLoopNormalize(p: Path(Type, Bool, Bool)): Path(Path(Type, Bool, Bool), ua_(boolPermutation(boolLoopCode(p))), p) =
+    let e = univalence(Bool, Bool) in
+    concat(path i => ua_(boolCodeEta(fst(e)(p), i)), p, snd(fst(snd(e)))(p))
+
+pub lemma boolSwapTwice(): Path(Path(Type, Bool, Bool), concat(ua_(colorSwap), Bool, ua_(colorSwap)), refl(Bool)) =
+    let p = ua_(colorSwap) in
+    biInjective[Path(Type, Bool, Bool), Bool](
+        fst(boolUniverseLoops),
+        snd(boolUniverseLoops),
+        concat(p, Bool, p),
+        refl,
+        boolLoopConcat(p, p)
+    )

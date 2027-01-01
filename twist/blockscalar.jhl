@@ -1,0 +1,55 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../laurent/division.jhl" { polyHead, polyTail }
+import "block.jhl" { CoefficientBlock, blockCut }
+import "polynomial.jhl" { polyBlock }
+import "scalar.jhl" { polyHeadScale, polyScale, polyTailScale }
+
+// A map commuting with head and tail acts coefficientwise on any
+// finite block and by the original map on its remainder.
+pub opaque blockCutMap[R: Type, P: Type](
+    head: P -> R,
+    tail_: P -> P,
+    f: P -> P,
+    g: R -> R,
+    h: Pi(y: P, Path(R, head(f(y)), g(head(y)))),
+    t: Pi(y: P, Path(P, tail_(f(y)), f(tail_(y)))),
+    m: Nat
+): Pi(y: P, let c = blockCut[R, P](head, tail_, m) in
+Path(Prod(CoefficientBlock(R, m), P), c(f(y)), (λ i => g(fst(c(y))(i)), f(snd(c(y)))))) =
+    match m {
+        zero => λ y => let c = blockCut[R, P](head, tail_, zero) in
+            let p: Pi(j: Slot(zero), Path(R, fst(c(f(y)))(j), g(fst(c(y))(j)))) = λ j => match j {} in
+            path i => (λ j => p(j, i), f(y)),
+        suc(n) with (ih) => λ y => let c = blockCut[R, P](head, tail_, suc(n)) in
+            let r = snd(blockCut[R, P](head, tail_, n, y)) in
+            let e = ih(y) in
+            let p: Pi(j: Slot(suc(n)), Path(R, fst(c(f(y)))(j), g(fst(c(y))(j)))) = λ j => match j {
+                    firstSlot => concat(path i => head(snd(e(i))), g(head(r)), h(r)),
+                    laterSlot(k) => path i => fst(e(i))(k)
+                } in
+            let q = concat(path i => tail_(snd(e(i))), f(tail_(r)), t(r)) in
+            path i => (λ j => p(j, i), q(i))
+    }
+
+pub opaque polyBlockScale[R: Type](K: CommRing(R), m: Nat, a: R, y: Univariate(K)): Path(
+    CoefficientBlock(R, m),
+    fst(polyBlock(K, m, polyScale(K, a, y))),
+    λ i => times(fst(K), a, fst(polyBlock(K, m, y))(i))
+) =
+    path i => fst(blockCutMap[R, Univariate(K)](
+            polyHead(K),
+            polyTail(K),
+            polyScale(K, a),
+            times(fst(K), a),
+            polyHeadScale(K, a),
+            polyTailScale(K, a),
+            m,
+            y,
+            i
+        ))

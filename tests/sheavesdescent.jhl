@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { trueNonzero }
+import "../foundations/contractible.jhl" { contrProp }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { arrowSet, boolSet }
+import "../geometry/space.jhl" { Open, OpenCover, Space, emptyOpen }
+import "../sheaves/condition.jhl" { IsSheafOnOpens, OpenPresheaf, restrictOpen }
+import "../sheaves/descent.jhl" { MatchingOnOpens, sheafDescent, sheafEmpty, sheafExt }
+
+// The descent equivalence actually sends a section to its restrictions.
+private lemma onPiece(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    s: fst(P)(U),
+    i: I_
+): Path(
+    fst(P)(V(i)),
+    fst(fst(sheafDescent(T, P, h, U, I_, V, c))(s))(i),
+    restrictOpen(T, P, U, V(i), fst(c)(i), s)
+) =
+    refl
+
+private lemma roundtrip(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: MatchingOnOpens(T, P, I_, V)
+): let e = sheafDescent(T, P, h, U, I_, V, c) in
+Path(MatchingOnOpens(T, P, I_, V), fst(e)(fst(snd(snd(e)))(a)), a) =
+    snd(snd(snd(sheafDescent(T, P, h, U, I_, V, c))))(a)
+
+private lemma separated(
+    T: Space,
+    P: OpenPresheaf(T),
+    h: IsSheafOnOpens(T, P),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    s: fst(P)(U),
+    t: fst(P)(U),
+    e: Pi(i: I_, Path(
+        fst(P)(V(i)),
+        restrictOpen(T, P, U, V(i), fst(c)(i), s),
+        restrictOpen(T, P, U, V(i), fst(c)(i), t)
+    ))
+): Path(fst(P)(U), s, t) =
+    sheafExt(T, P, h, U, I_, V, c, s, t, e)
+
+// A constant presheaf with two distinct sections even over the
+// empty open fails uniqueness for the empty covering family.
+private def labels(T: Space): OpenPresheaf(T) =
+    (
+        λ U => Open(T) -> Bool,
+        (
+            λ U => arrowSet[Open(T), Bool](boolSet),
+            (
+                λ V => λ U => λ j => λ s => s,
+                (
+                    λ U => λ s => refl,
+                    λ W => λ V => λ U => λ i => λ j => λ s => refl
+                )
+            )
+        )
+    )
+
+private lemma failsEmptyCover(T: Space): IsSheafOnOpens(T, labels(T)) -> Empty =
+    λ h => let p = contrProp[Open(T) -> Bool](sheafEmpty(T, labels(T), h), λ U => true, λ U => false) in
+    trueNonzero(path i => p(i, emptyOpen(T)))

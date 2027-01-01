@@ -1,0 +1,55 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/ring.jhl" { CommRing }
+import "../cohomology/cochain.jhl" { Cochain }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "chain.jhl" { ModuleChain }
+import "homology.jhl" { ChainCycles, chainCycleExt, chainCyclesModule }
+import "induced.jhl" { mapChainCycles }
+import "morphism.jhl" { ChainMap }
+
+// The horizontal cochain differential acts on an entire vertical
+// chain complex. Its commutation with the boundary is part of ChainMap.
+pub def ChainCochain[A: Type](K: CommRing(A), X: Nat -> Nat -> Type): Type =
+    Sigma(S: Pi(p: Nat, ModuleChain(K, X(p))), Sigma(d: Pi(p: Nat, ChainMap[A, X(p), X(suc(p))](K, S(p), S(suc(p)))), Pi(p: Nat, Pi(q: Nat, Pi(x: X(p, q), Path(
+        X(suc(suc(p)), q),
+        fst(fst(fst(d(suc(p)))(q)))(fst(fst(fst(d(p))(q)))(x)),
+        unit(fst(fst(fst(S(suc(suc(p))))(q))))
+    ))))))
+
+pub def horizontalTerms(X: Nat -> Nat -> Type, q: Nat, p: Nat): Type = X(p, q)
+
+pub def horizontalRow[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat): Cochain(horizontalTerms(X, q)) =
+    (
+        λ p => fst(fst(fst(B)(p))(q)),
+        (λ p => fst(fst(fst(snd(B))(p))(q)), λ p => snd(snd(B))(p)(q))
+    )
+
+pub def verticalCycles[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat, p: Nat): Type =
+    ChainCycles[A, X(p)](K, fst(B)(p), q)
+
+private opaque cycleRowSquare[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), p: Nat, q: Nat): let S = fst(B) in
+let k = suc(p) in
+let l = suc(k) in
+let d = λ n: Nat => fst(fst(mapChainCycles[A, X(n), X(suc(n))](K, S(n), S(suc(n)), fst(snd(B))(n), q))) in
+let z = unit(fst(fst(chainCyclesModule[A, X(l)](K, S(l), q)))) in
+Pi(x: verticalCycles[A, X](K, B, q, p), Path(verticalCycles[A, X](K, B, q, l), d(k, d(p, x)), z)) =
+    let S = fst(B) in
+    let l = suc(suc(p)) in
+    let d = λ n: Nat => λ m: Nat => fst(fst(mapChainCycles[A, X(n), X(suc(n))](K, S(n), S(suc(n)), fst(snd(B))(n), m))) in
+    match q {
+        zero => snd(snd(B))(p)(zero),
+        suc(t) => λ x => let m = suc(t) in
+            let z = unit(fst(fst(chainCyclesModule[A, X(l)](K, S(l), m)))) in
+            chainCycleExt[A, X(l)](K, S(l), t, d(suc(p), m, d(p, m, x)), z, snd(snd(B))(p)(m)(fst(x)))
+    }
+
+pub def verticalCycleRow[A: Type, X: Nat -> Nat -> Type](K: CommRing(A), B: ChainCochain(K, X), q: Nat): Cochain(verticalCycles[A, X](K, B, q)) =
+    let S = fst(B) in
+    (
+        λ p => fst(chainCyclesModule[A, X(p)](K, S(p), q)),
+        (
+            λ p => fst(mapChainCycles[A, X(p), X(suc(p))](K, S(p), S(suc(p)), fst(snd(B))(p), q)),
+            λ p => cycleRowSquare[A, X](K, B, p, q)
+        )
+    )

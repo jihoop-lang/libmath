@@ -1,0 +1,119 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, subtypePath, subtypeSet }
+import "group.jhl" {
+    Group,
+    cancelLeft,
+    groupSet,
+    inverse,
+    mul,
+    mulInv,
+    mulUnit,
+    uniqueInverse,
+    unit,
+    unitMul
+}
+import "operation.jhl" { BinOp, PreservesOp, composePreservesOp, inversePreservesOp, preservesOpProp }
+
+// In a group, preserving the product already forces preservation of
+// the unit and inverses.
+pub def Preserves.{u = 0, v = 0}(A: Type(u), B: Type(v), G: Group(A), H: Group(B), f: A -> B): Type(max(u, v)) =
+    PreservesOp[A, B](mul(G), mul(H), f)
+
+pub def GroupHom.{u = 0, v = 0}(A: Type(u), B: Type(v), G: Group(A), H: Group(B)): Type(max(u, v)) =
+    Sigma(f: A -> B, Preserves(A, B, G, H, f))
+
+pub def zeroHom.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B)): GroupHom(A, B, G, H) =
+    (λ x => unit(H), λ x => λ y => sym(unitMul(H, unit(H))))
+
+pub opaque homUnit.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H)): Path(B, fst(h)(unit(G)), unit(H)) =
+    let x = fst(h)(unit(G)) in
+    let idempotent = path i => hcomp(
+            B,
+            fst(h)(mul(G, unit(G), unit(G))),
+            rev(i),
+            path j => snd(h)(unit(G))(unit(G))(j),
+            i,
+            path j => fst(h)(unitMul(G, unit(G), j))
+        ) in
+    cancelLeft(H, x, x, unit(H), concat(idempotent, mul(H, x, unit(H)), sym(mulUnit(H, x))))
+
+pub opaque homInverse.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H), x: A): Path(B, fst(h)(inverse(G, x)), inverse(H, fst(h)(x))) =
+    uniqueInverse(
+        H,
+        fst(h)(x),
+        fst(h)(inverse(G, x)),
+        path i => hcomp(
+            B,
+            fst(h)(mulInv(G, x, i)),
+            rev(i),
+            path j => snd(h)(x)(inverse(G, x))(j),
+            i,
+            path j => homUnit[A, B](G, H, h, j)
+        )
+    )
+
+pub def idHom.{u = 0}[A: Type(u)](G: Group(A)): GroupHom(A, A, G, G) =
+    (λ x => x, λ x => λ y => refl)
+
+// Group carriers are sets, so preservation is a proposition. Keep
+// evaluation of composite maps independent of the size of these proofs.
+private opaque composePreserves.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    G: Group(A),
+    H: Group(B),
+    K: Group(C),
+    h: GroupHom(A, B, G, H),
+    k: GroupHom(B, C, H, K)
+): Preserves(A, C, G, K, λ x => fst(k)(fst(h)(x))) =
+    composePreservesOp[A, B, C](mul(G), mul(H), mul(K), fst(h), fst(k), snd(h), snd(k))
+
+pub def composeHom.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    G: Group(A),
+    H: Group(B),
+    K: Group(C),
+    h: GroupHom(A, B, G, H),
+    k: GroupHom(B, C, H, K)
+): GroupHom(A, C, G, K) =
+    (λ x => fst(k)(fst(h)(x)), composePreserves[A, B, C](G, H, K, h, k))
+
+// The proof only depends on the operations, the maps and the two
+// homotopies. Avoid specializing it to the rest of the group records.
+private opaque inverseProductLaw.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    m: BinOp(A),
+    n: BinOp(B),
+    f: A -> B,
+    g: B -> A,
+    p: PreservesOp[A, B](m, n, f),
+    left: Pi(x: A, Path(A, g(f(x)), x)),
+    right: Pi(y: B, Path(B, f(g(y)), y))
+): PreservesOp[B, A](n, m, g) =
+    inversePreservesOp[A, B](m, n, f, g, p, left, right)
+
+// Pull the product back along the two inverse laws. This gives a
+// homomorphism in the reverse direction without a second algebra proof.
+pub def inversePreserves.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    G: Group(A),
+    H: Group(B),
+    h: GroupHom(A, B, G, H),
+    g: B -> A,
+    left: Pi(x: A, Path(A, g(fst(h)(x)), x)),
+    right: Pi(y: B, Path(B, fst(h)(g(y)), y))
+): Preserves(B, A, H, G, g) =
+    inverseProductLaw[A, B](mul(G), mul(H), fst(h), g, snd(h), left, right)
+
+pub opaque preservesProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), f: A -> B): IsProp(Preserves(A, B, G, H, f)) =
+    preservesOpProp[A, B](mul(G), mul(H), f, groupSet(H))
+
+pub opaque groupHomSet.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B)): IsSet(GroupHom(A, B, G, H)) =
+    subtypeSet.{max(u, v), max(u, v)}[A -> B](Preserves(A, B, G, H), preservesProp[A, B](G, H), arrowSet[A, B](groupSet(H)))
+
+// A path between the functions lifts to a path of homomorphisms.
+pub opaque homExt.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    G: Group(A),
+    H: Group(B),
+    f: GroupHom(A, B, G, H),
+    g: GroupHom(A, B, G, H),
+    h: Pi(x: A, Path(B, fst(f)(x), fst(g)(x)))
+): Path(GroupHom(A, B, G, H), f, g) =
+    subtypePath.{max(u, v), max(u, v)}[A -> B](Preserves(A, B, G, H), preservesProp[A, B](G, H), f, g, path i => λ x => h(x, i))

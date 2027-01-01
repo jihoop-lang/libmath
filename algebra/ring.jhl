@@ -1,0 +1,89 @@
+// Converted to Jihoop Lambda by jhl port.
+import "group.jhl" { AbelianGroup, Group, inverse, mul, unit }
+import "grouphom.jhl" { GroupHom, homInverse, homUnit }
+import "monoid.jhl" { Monoid, identity, identityLeft, identityRight, product, productAssoc }
+import "operation.jhl" { Associative, BinOp, Commutative }
+
+// Unital rings, with a common carrier for the additive and
+// multiplicative structures.
+pub def LeftDistributive.{u = 0}(A: Type(u), plus: BinOp(A), times: BinOp(A)): Type(u) =
+    Pi(x: A, Pi(y: A, Pi(z: A, Path(A, times(x, plus(y, z)), plus(times(x, y), times(x, z))))))
+
+pub def RightDistributive.{u = 0}(A: Type(u), plus: BinOp(A), times: BinOp(A)): Type(u) =
+    Pi(x: A, Pi(y: A, Pi(z: A, Path(A, times(plus(y, z), x), plus(times(y, x), times(z, x))))))
+
+pub def Ring.{u = 0}(A: Type(u)): Type(u) =
+    Sigma(S: AbelianGroup(A), Sigma(M: Monoid(A), Sigma(left: LeftDistributive(A, mul(fst(S)), product(M)), RightDistributive(A, mul(fst(S)), product(M)))))
+
+pub def additive.{u = 0}[A: Type(u)](R: Ring(A)): Group(A) = fst(fst(R))
+
+pub def multiplicative.{u = 0}[A: Type(u)](R: Ring(A)): Monoid(A) = fst(snd(R))
+
+pub def plus.{u = 0}[A: Type(u)](R: Ring(A)): BinOp(A) = mul(additive(R))
+
+pub def times.{u = 0}[A: Type(u)](R: Ring(A)): BinOp(A) = product(multiplicative(R))
+
+pub def ringNeg.{u = 0}[A: Type(u)](R: Ring(A)): A -> A = inverse(additive(R))
+
+pub def ringZero.{u = 0}[A: Type(u)](R: Ring(A)): A = unit(additive(R))
+
+pub def ringOne.{u = 0}[A: Type(u)](R: Ring(A)): A = identity(multiplicative(R))
+
+pub def CommRing.{u = 0}(A: Type(u)): Type(u) =
+    Sigma(R: Ring(A), Commutative(A, times(R)))
+
+// Bundle the carrier with the operations for paths of rings and for
+// diagrams with several different carriers.
+pub def RingObject.{u = 0}(): Type(u + 1) = Sigma(A: Type(u), CommRing(A))
+
+pub lemma distribLeft.{u = 0}[A: Type(u)](R: Ring(A)): LeftDistributive(A, plus(R), times(R)) =
+    fst(snd(snd(R)))
+
+pub lemma distribRight.{u = 0}[A: Type(u)](R: Ring(A)): RightDistributive(A, plus(R), times(R)) =
+    snd(snd(snd(R)))
+
+pub lemma timesAssoc.{u = 0}[A: Type(u)](R: Ring(A)): Associative(A, times(R)) =
+    productAssoc(multiplicative(R))
+
+pub lemma oneTimes.{u = 0}[A: Type(u)](R: Ring(A), x: A): Path(A, times(R, ringOne(R), x), x) =
+    identityLeft(multiplicative(R), x)
+
+pub lemma timesOne.{u = 0}[A: Type(u)](R: Ring(A), x: A): Path(A, times(R, x, ringOne(R)), x) =
+    identityRight(multiplicative(R), x)
+
+// Commutativity turns the first distributive law into the second.
+pub def makeCommRing.{u = 0}[A: Type(u)](
+    S: AbelianGroup(A),
+    M: Monoid(A),
+    comm: Commutative(A, product(M)),
+    dist: LeftDistributive(A, mul(fst(S)), product(M))
+): CommRing(A) =
+    let add = mul(fst(S)) in
+    let right = λ x: A => λ y: A => λ z: A => path i => hcomp(
+            A,
+            dist(x, y, z, i),
+            rev(i),
+            path j => comm(x, add(y, z), j),
+            i,
+            path j => add(comm(x, y, j), comm(x, z, j))
+        ) in
+    ((S, (M, (dist, right))), comm)
+
+// Multiplication on either side is an additive homomorphism.
+pub def leftScale.{u = 0}[A: Type(u)](R: Ring(A), x: A): GroupHom(A, A, additive(R), additive(R)) =
+    (times(R, x), distribLeft(R, x))
+
+pub def rightScale.{u = 0}[A: Type(u)](R: Ring(A), x: A): GroupHom(A, A, additive(R), additive(R)) =
+    (λ y => times(R, y, x), distribRight(R, x))
+
+pub lemma timesZero.{u = 0}[A: Type(u)](R: Ring(A), x: A): Path(A, times(R, x, ringZero(R)), ringZero(R)) =
+    homUnit[A, A](additive(R), additive(R), leftScale(R, x))
+
+pub lemma zeroTimes.{u = 0}[A: Type(u)](R: Ring(A), x: A): Path(A, times(R, ringZero(R), x), ringZero(R)) =
+    homUnit[A, A](additive(R), additive(R), rightScale(R, x))
+
+pub lemma timesNeg.{u = 0}[A: Type(u)](R: Ring(A), x: A, y: A): Path(A, times(R, x, ringNeg(R, y)), ringNeg(R, times(R, x, y))) =
+    homInverse[A, A](additive(R), additive(R), leftScale(R, x), y)
+
+pub lemma negTimes.{u = 0}[A: Type(u)](R: Ring(A), x: A, y: A): Path(A, times(R, ringNeg(R, x), y), ringNeg(R, times(R, x, y))) =
+    homInverse[A, A](additive(R), additive(R), rightScale(R, y), x)

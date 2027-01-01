@@ -1,0 +1,213 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "category.jhl" { Category, Hom, catId, compose, homSet, idThen, thenId }
+
+// The four levels are the object and arrow levels of the source,
+// followed by the object and arrow levels of the target.
+pub def ArrowMap.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: A -> B): Type(max(max(a, u), v)) =
+    Pi(x: A, Pi(y: A, Hom(C, x, y) -> Hom(D, F(x), F(y))))
+
+pub def FunctorLaws.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: A -> B,
+    m: ArrowMap.{a, u, b, v}[A, B](C, D, F)
+): Type(max(max(a, u), v)) =
+    let H = Hom(C) in
+    let K = Hom(D) in
+    Sigma(id: Pi(x: A, Path(K(F(x), F(x)), m(x, x, catId(C, x)), catId(D, F(x)))), Pi(x: A, Pi(y: A, Pi(z: A, Pi(f: H(x, y), Pi(g: H(y, z), Path(
+        K(F(x), F(z)),
+        m(x, z, compose(C, x, y, z, f, g)),
+        compose(D, F(x), F(y), F(z), m(x, y, f), m(y, z, g))
+    )))))))
+
+// With the object map fixed, the arrows and their laws can live in a
+// smaller universe. In particular a diagram of small rings stays small.
+pub def FunctorOn.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: A -> B): Type(max(max(a, u), v)) =
+    Sigma(m: ArrowMap.{a, u, b, v}[A, B](C, D, F), FunctorLaws.{a, u, b, v}[A, B](C, D, F, m))
+
+pub def Functor.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B)): Type(max(max(max(a, u), b), v)) =
+    Sigma(F: A -> B, FunctorOn.{a, u, b, v}[A, B](C, D, F))
+
+pub def mapArrow.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D)): ArrowMap.{a, u, b, v}[A, B](C, D, fst(F)) =
+    fst(snd(F))
+
+pub lemma mapId.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A
+): Path(
+    Hom(D, fst(F)(x), fst(F)(x)),
+    mapArrow.{a, u, b, v}[A, B](C, D, F, x, x, catId(C, x)),
+    catId(D, fst(F)(x))
+) =
+    fst(snd(snd(F)))(x)
+
+pub lemma mapCompose.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A,
+    y: A,
+    z: A,
+    f: Hom(C, x, y),
+    g: Hom(C, y, z)
+): Path(
+    Hom(D, fst(F)(x), fst(F)(z)),
+    mapArrow.{a, u, b, v}[A, B](C, D, F, x, z, compose(C, x, y, z, f, g)),
+    compose(
+        D,
+        fst(F)(x),
+        fst(F)(y),
+        fst(F)(z),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y, f),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, y, z, g)
+    )
+) =
+    snd(snd(snd(F)))(x)(y)(z)(f)(g)
+
+pub def idFunctor.{a = 0, u = 0}[A: Type(a)](C: Category.{a, u}(A)): Functor.{a, u, a, u}[A, A](C, C) =
+    (
+        λ x => x,
+        (
+            λ x => λ y => λ f => f,
+            (λ x => refl, λ x => λ y => λ z => λ f => λ g => refl)
+        )
+    )
+
+// Composition of functors needs only the endpoints of each law.
+// Keeping the filler opaque avoids expanding composition through every
+// field of a structured morphism, e.g. a morphism of schemes.
+pub opaque joinFunctorLaw.{u = 0}[A: Type(u), x: A, y: A](p: Path(A, x, y), z: A, q: Path(A, y, z)): Path(A, x, z) =
+    concat(p, z, q)
+
+pub def composeFunctor.{a = 0, u = 0, b = 0, v = 0, c = 0, w = 0}[A: Type(a), B: Type(b), T: Type(c)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    E: Category.{c, w}(T),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, c, w}[B, T](D, E)
+): Functor.{a, u, c, w}[A, T](C, E) =
+    let p = fst(F) in
+    let q = λ x: A => fst(G)(p(x)) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{b, v, c, w}[B, T](D, E, G) in
+    let k = λ x: A => λ y: A => λ f: Hom(C, x, y) => n(p(x), p(y), m(x, y, f)) in
+    let id = mapId.{a, u, b, v}[A, B](C, D, F) in
+    let law = mapCompose.{a, u, b, v}[A, B](C, D, F) in
+    (
+        q,
+        (
+            k,
+            (
+                λ x => joinFunctorLaw(
+                    path i => n(p(x), p(x), id(x, i)),
+                    catId(E, q(x)),
+                    mapId.{b, v, c, w}[B, T](D, E, G, p(x))
+                ),
+                λ x => λ y => λ z => λ f => λ g => joinFunctorLaw(
+                    path i => n(p(x), p(z), law(x, y, z, f, g, i)),
+                    compose(E, q(x), q(y), q(z), k(x, y, f), k(y, z, g)),
+                    mapCompose.{b, v, c, w}[B, T](D, E, G, p(x), p(y), p(z), m(x, y, f), m(y, z, g))
+                )
+            )
+        )
+    )
+
+pub def FullyFaithful.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D)): Type(max(max(a, u), v)) =
+    Pi(x: A, Pi(y: A, BiInv(
+        Hom(C, x, y),
+        Hom(D, fst(F)(x), fst(F)(y)),
+        mapArrow.{a, u, b, v}[A, B](C, D, F, x, y)
+    )))
+
+// Each square compares the route through G with the route through F.
+pub def CommutingSquares.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    t: Pi(x: A, Hom(D, fst(F)(x), fst(G)(x)))
+): Type(max(max(a, u), v)) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{a, u, b, v}[A, B](C, D, G) in
+    let c = compose(D) in
+    Pi(x: A, Pi(y: A, Pi(f: Hom(C, x, y), Path(
+        Hom(D, p(x), q(y)),
+        c(p(x), q(x), q(y), t(x), n(x, y, f)),
+        c(p(x), p(y), q(y), m(x, y, f), t(y))
+    ))))
+
+pub def Transformation.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D)
+): Type(max(max(a, u), v)) =
+    Sigma(t: Pi(x: A, Hom(D, fst(F)(x), fst(G)(x))), CommutingSquares.{a, u, b, v}[A, B](C, D, F, G, t))
+
+// The naturality witnesses live in hom-sets and hence need no separate comparison.
+pub opaque commutingSquaresProp.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    h: Pi(x: A, Hom(D, fst(F)(x), fst(G)(x)))
+): IsProp(CommutingSquares.{a, u, b, v}[A, B](C, D, F, G, h)) =
+    λ l => λ r => path i => λ x => λ y => λ f => let p = l(x, y, f) in
+    homSet(D, fst(F)(x), fst(G)(y), p(i0), p(i1), p, r(x, y, f), i)
+
+// A dependent path of components lifts to a path of transformations
+// even when both functors vary along it.
+pub def transformationPath.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    H: Functor.{a, u, b, v}[A, B](C, D),
+    K: Functor.{a, u, b, v}[A, B](C, D),
+    p: Path(Functor.{a, u, b, v}[A, B](C, D), F, H),
+    q: Path(Functor.{a, u, b, v}[A, B](C, D), G, K),
+    s: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    t: Transformation.{a, u, b, v}[A, B](C, D, H, K),
+    e: Pi(x: A, PathP(path i => Hom(D, fst(p(i))(x), fst(q(i))(x)), fst(s)(x), fst(t)(x)))
+): PathP(path i => Transformation.{a, u, b, v}[A, B](C, D, p(i), q(i)), s, t) =
+    let maps = path i => λ x: A => e(x, i) in
+    let laws = propLine(
+            path i => CommutingSquares.{a, u, b, v}[A, B](C, D, p(i), q(i), maps(i)),
+            snd(s),
+            snd(t),
+            commutingSquaresProp.{a, u, b, v}[A, B](C, D, H, K, fst(t))
+        ) in
+    path i => (maps(i), laws(i))
+
+pub opaque transformationExt.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    s: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    t: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    e: Pi(x: A, Path(Hom(D, fst(F)(x), fst(G)(x)), fst(s)(x), fst(t)(x)))
+): Path(Transformation.{a, u, b, v}[A, B](C, D, F, G), s, t) =
+    transformationPath.{a, u, b, v}[A, B](C, D, F, G, F, G, refl, refl, s, t, e)
+
+pub def idTransformation.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D)): Transformation.{a, u, b, v}[A, B](C, D, F, F) =
+    let p = fst(F) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    (
+        λ x => catId(D, p(x)),
+        λ x => λ y => λ f => path i => hcomp(
+            Hom(D, p(x), p(y)),
+            m(x, y, f),
+            rev(i),
+            path j => idThen(D, p(x), p(y), m(x, y, f), rev(j)),
+            i,
+            path j => thenId(D, p(x), p(y), m(x, y, f), rev(j))
+        )
+    )

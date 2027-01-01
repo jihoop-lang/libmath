@@ -1,0 +1,199 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocalMap, mapUnit, unitProp }
+import "../foundations/proposition.jhl" { propLine }
+import "../geometry/immersion.jhl" { OpenImmersion }
+import "../geometry/morphism.jhl" {
+    LRMorphism,
+    LocalMaps,
+    PointMap,
+    PreservesSections,
+    StalkMaps,
+    composeLR,
+    composeStalks,
+    stalkMap
+}
+import "../geometry/reflection.jhl" { reflectRegular }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt, structure }
+import "../geometry/sheaf.jhl" { Assignment, RegularAt }
+import "../geometry/space.jhl" { Continuous, Points, continuousComp, continuousProp, preOpen }
+import "cover.jhl" { BinaryCover, chartEmbedding }
+import "pointmap.jhl" { PointStalk, pointMorphismExt, pointOf, restrictPoint }
+import "spatialcover.jhl" { byOpenPair }
+
+// Compare the point and stalk data on a chart before proving that the
+// global data preserve units and regular sections.
+pub def PointRestriction(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    f: PointMap(S, T),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T)
+): Type(1) =
+    let j = fst(fst(l)) in
+    Path(
+        Pi(x: Points(fst(X)), PointStalk(X, T, x)),
+        λ x => restrictPoint(X, S, T, l, x, (f(j(x)), h(j(x)))),
+        pointOf(X, T, a)
+    )
+
+// A unit in the ambient stalk stays a unit in the chart stalk.
+// Localness of the chart morphism then gives the desired reflection.
+private opaque chartLocalMaps(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    f: PointMap(S, T),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T),
+    p: PointRestriction(X, S, T, l, f, h, a)
+): Pi(x: Points(fst(X)), let s = fst(fst(l))(x) in
+IsLocalMap[stalkAt(T, f(s)), stalkAt(S, s)](ringAt(T, f(s)), ringAt(S, s), h(s))) =
+    λ x => let s = fst(fst(l))(x) in
+    let P = λ q: PointStalk(X, T, x) => IsLocalMap[stalkAt(T, fst(q)), stalkAt(X, x)](ringAt(T, fst(q)), ringAt(X, x), snd(q)) in
+    let local = transport(path i => P(p(rev(i), x)), fst(snd(snd(snd(a))))(x)) in
+    let send = mapUnit[stalkAt(S, s), stalkAt(X, x)](ringAt(S, s), ringAt(X, x), stalkMap(X, S, fst(l), x)) in
+    λ z => λ u => local(z, send(fst(h(s))(z), u))
+
+// Move the chart morphism's preservation proof along the given path
+// of point and stalk maps. Continuity is a proposition, so its two
+// witnesses extend along the same change of point map.
+private opaque chartPreservesSections(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    f: PointMap(S, T),
+    c: Continuous(fst(S), fst(T), f),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T),
+    p: PointRestriction(X, S, T, l, f, h, a)
+): let j = fst(fst(l)) in
+let d = continuousComp(fst(X), fst(S), fst(T), j, f, fst(snd(fst(l))), c) in
+PreservesSections(X, T, λ x => f(j(x)), d, composeStalks(X, S, T, j, f, stalkMap(X, S, fst(l)), h)) =
+    let j = fst(fst(l)) in
+    let d = continuousComp(fst(X), fst(S), fst(T), j, f, fst(snd(fst(l))), c) in
+    let q = path i => λ x: Points(fst(X)) => fst(p(i, x)) in
+    let t = propLine(
+            path i => Continuous(fst(X), fst(T), q(i)),
+            d,
+            fst(snd(a)),
+            continuousProp(fst(X), fst(T), fst(a))
+        ) in
+    transport(
+        path i => PreservesSections(X, T, q(rev(i)), t(rev(i)), λ x => snd(p(rev(i), x))),
+        snd(snd(snd(snd(a))))
+    )
+
+private opaque coveredLocalMaps(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    top: BinaryCover(fst(S), X, Y, chartEmbedding(X, S, l), chartEmbedding(Y, S, r)),
+    f: PointMap(S, T),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T),
+    b: LRMorphism(Y, T),
+    left: PointRestriction(X, S, T, l, f, h, a),
+    right: PointRestriction(Y, S, T, r, f, h, b)
+): LocalMaps(S, T, f, h) =
+    let P = λ s: Points(fst(S)) => IsLocalMap[stalkAt(T, f(s)), stalkAt(S, s)](ringAt(T, f(s)), ringAt(S, s), h(s)) in
+    byOpenPair.{0}(
+        fst(X),
+        fst(Y),
+        fst(S),
+        chartEmbedding(X, S, l),
+        chartEmbedding(Y, S, r),
+        top,
+        P,
+        λ s => λ p => λ q => path i => λ z => λ u => unitProp(ringAt(T, f(s)), z, p(z, u), q(z, u), i),
+        chartLocalMaps(X, S, T, l, f, h, a, left),
+        chartLocalMaps(Y, S, T, r, f, h, b, right)
+    )
+
+// Regularity is local on the source. Pull back to each chart,
+// reflect regularity along its open immersion and eliminate the
+// cover into the proposition of regularity at the given point.
+private opaque coveredPreservesSections(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    top: BinaryCover(fst(S), X, Y, chartEmbedding(X, S, l), chartEmbedding(Y, S, r)),
+    f: PointMap(S, T),
+    c: Continuous(fst(S), fst(T), f),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T),
+    b: LRMorphism(Y, T),
+    left: PointRestriction(X, S, T, l, f, h, a),
+    right: PointRestriction(Y, S, T, r, f, h, b)
+): PreservesSections(S, T, f, c, h) =
+    let H = fst(structure(S)) in
+    let p = chartPreservesSections(X, S, T, l, f, c, h, a, left) in
+    let q = chartPreservesSections(Y, S, T, r, f, c, h, b, right) in
+    λ U => λ z => let V = preOpen(fst(S), fst(T), f, c, U) in
+    let t: Assignment(fst(S), H, V) = λ s => λ u => fst(h(s))(fst(z)(f(s))(u)) in
+    byOpenPair.{1}(
+        fst(X),
+        fst(Y),
+        fst(S),
+        chartEmbedding(X, S, l),
+        chartEmbedding(Y, S, r),
+        top,
+        RegularAt(fst(S), H, V, t),
+        λ s => λ m => λ n => path i => λ u => λ Q => λ prop => λ done => prop(m(u, Q, prop, done), n(u, Q, prop, done), i),
+        reflectRegular(X, S, l, V, t, p(U, z)),
+        reflectRegular(Y, S, r, V, t, q(U, z))
+    )
+
+// Keep the prescribed point map and stalk homomorphisms unchanged.
+// Only the two remaining properties are obtained by the cover.
+pub def makeCoveredMorphism(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    top: BinaryCover(fst(S), X, Y, chartEmbedding(X, S, l), chartEmbedding(Y, S, r)),
+    f: PointMap(S, T),
+    c: Continuous(fst(S), fst(T), f),
+    h: StalkMaps(S, T, f),
+    a: LRMorphism(X, T),
+    b: LRMorphism(Y, T),
+    left: PointRestriction(X, S, T, l, f, h, a),
+    right: PointRestriction(Y, S, T, r, f, h, b)
+): LRMorphism(S, T) =
+    (
+        f,
+        (
+            c,
+            (
+                h,
+                (
+                    coveredLocalMaps(X, Y, S, T, l, r, top, f, h, a, b, left, right),
+                    coveredPreservesSections(X, Y, S, T, l, r, top, f, c, h, a, b, left, right)
+                )
+            )
+        )
+    )
+
+// Recover the chart restriction as equality of morphisms, including
+// the proofs of locality and preservation of sections.
+pub opaque restrictionMorphism(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    T: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(S, T),
+    a: LRMorphism(X, T),
+    p: PointRestriction(X, S, T, l, fst(m), stalkMap(S, T, m), a)
+): Path(LRMorphism(X, T), composeLR(X, S, T, fst(l), m), a) =
+    pointMorphismExt(X, T, composeLR(X, S, T, fst(l), m), a, λ x => path i => p(i, x))

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, mulUnit, unit, unitMul }
+import "../algebra/linearkernel.jhl" { LinearKernel, linearKernelModule }
+import "../algebra/linearrelations.jhl" { PresentedBy }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot }
+import "../derived/simplex.jhl" { finalOp, initialFaceOp }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "edgecokernel.jhl" { TriangleRelations, onNormalEdges, triangleCokernel }
+import "kernelhomology.jhl" { chainKernelComparison }
+import "loops.jhl" { FirstHomology, ModuleLoops, firstHomologyModule, moduleLoopClass }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "normalized.jhl" { NormalTerms, normalizeModule }
+
+private def one(): Nat = suc(zero)
+
+// The sign in d q = d₀ − d₁ agrees with the usual differential on
+// relations. The normalized complex uses d₁ on the kernel of d₀.
+pub def EdgeDifference[A: Type, X: Nat -> Type, J: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    T: Module(A, J, C),
+    q: LinearMap[A, X(one), J](C, fst(S)(one), T),
+    d: LinearMap[A, J, X(zero)](C, T, fst(S)(zero))
+): Type =
+    let a = moduleAct[A, X](C, S, one, zero) in
+    let m = mul(fst(fst(fst(S)(zero)))) in
+    Pi(e: X(one), Path(X(zero), m(a(finalOp(zero), e), fst(fst(d))(fst(fst(q))(e))), a(initialFaceOp, e)))
+
+// No edge section is assumed. The isomorphism retains the value
+// of q on the underlying edge of every loop.
+pub opaque firstKernel[A: Type, X: Nat -> Type, J: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    T: Module(A, J, C),
+    q: LinearMap[A, X(one), J](C, fst(S)(one), T),
+    d: LinearMap[A, J, X(zero)](C, T, fst(S)(zero)),
+    p: PresentedBy[A, X(one), J](C, fst(S)(one), T, TriangleRelations[A, X](C, S), q),
+    diff: EdgeDifference[A, X, J](C, S, T, q, d)
+): let H = FirstHomology[A, X](C, S) in
+let V = fst(S)(zero) in
+let L = LinearKernel[A, J, X(zero)](C, T, V, d) in
+Sigma(e: ModuleIso[A, H, L](C, firstHomologyModule[A, X](C, S), linearKernelModule[A, J, X(zero)](C, T, V, d)), Pi(z: ModuleLoops[A, X](C, S), Path(J, fst(fst(fst(fst(e)))(moduleLoopClass[A, X](C, S, z))), fst(fst(q))(fst(fst(z)))))) =
+    let N = NormalTerms[A, X](C, S) in
+    let G = fst(fst(fst(S)(zero))) in
+    let z = unit(G) in
+    let sum = λ x: N(one) => concat(diff(fst(x)), z, snd(x)(firstSlot(Empty))) in
+    let a = moduleAct[A, X](C, S, one, zero, finalOp(zero)) in
+    let b = λ e: X(one) => fst(fst(d))(fst(fst(q))(e)) in
+    chainKernelComparison[A, N, J](
+        C,
+        normalizeModule[A, X](C, S),
+        zero,
+        T,
+        onNormalEdges[A, X, J](C, S, T, q),
+        d,
+        triangleCokernel[A, X, J](C, S, T, q, p),
+        λ x => λ h => path i => hcomp(
+            X(zero),
+            sum(x, i),
+            rev(i),
+            path j => concat(path k => mul(G, h(k), b(fst(x))), b(fst(x)), unitMul(G, b(fst(x))), j),
+            i,
+            path j => z
+        ),
+        λ x => λ h => path i => hcomp(
+            X(zero),
+            sum(x, i),
+            rev(i),
+            path j => concat(path k => mul(G, a(fst(x)), h(k)), a(fst(x)), mulUnit(G, a(fst(x))), j),
+            i,
+            path j => z
+        )
+    )

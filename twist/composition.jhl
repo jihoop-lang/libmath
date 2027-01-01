@@ -1,0 +1,83 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, times, timesAssoc }
+import "../algebra/ringhom.jhl" { mapMul }
+import "../cohomology/complex.jhl" { Cochain, Cohomology, cocycleExt, cohomologyClass, cohomologyExt, cohomologyGroup }
+import "../cohomology/maps.jhl" { CochainMap, mapCocycle, mapCohomology }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing }
+import "classes.jhl" { TwistSections }
+import "complex.jhl" { TwistTerms }
+import "multiply.jhl" { twistSectionMap }
+import "products.jhl" { twistSectionProduct }
+
+// Test equality of an induced map and a composite in only the
+// degree in question, without identifying the whole cochain maps.
+pub opaque compareComposition[X: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(X),
+    E: Cochain(X),
+    u: CochainMap[X, X](C, D),
+    v: CochainMap[X, X](D, E),
+    w: CochainMap[X, X](C, E),
+    q: Nat,
+    h: Pi(x: X(q), Path(X(q), fst(fst(w)(q))(x), fst(fst(v)(q))(fst(fst(u)(q))(x))))
+): Pi(z: Cohomology[X](C, q), Path(
+    Cohomology[X](E, q),
+    fst(mapCohomology[X, X](C, E, w, q))(z),
+    fst(mapCohomology[X, X](D, E, v, q))(fst(mapCohomology[X, X](C, D, u, q))(z))
+)) =
+    let A = Cohomology[X](E, q) in
+    let f = fst(mapCohomology[X, X](C, D, u, q)) in
+    let g = fst(mapCohomology[X, X](D, E, v, q)) in
+    let k = fst(mapCohomology[X, X](C, E, w, q)) in
+    let r = cohomologyExt[X, A](
+            C,
+            q,
+            groupSet[A](cohomologyGroup[X](E, q)),
+            k,
+            λ x => g(f(x)),
+            λ x => let a = mapCocycle[X, X](C, E, w, q, x) in
+            let b = mapCocycle[X, X](D, E, v, q, mapCocycle[X, X](C, D, u, q, x)) in
+            path i => cohomologyClass[X](E, q, cocycleExt[X](E, q, a, b, h(fst(x)), i))
+        ) in
+    λ z => path i => r(i, z)
+
+pub opaque twistSectionCompose[R: Type](
+    K: CommRing(R),
+    a: Laurent(K),
+    b: Laurent(K),
+    c: Laurent(K),
+    ab: Laurent(K),
+    bc: Laurent(K),
+    d: Laurent(K),
+    p: Path(Laurent(K), times(fst(laurentRing(K)), a, b), ab),
+    r: Path(Laurent(K), times(fst(laurentRing(K)), b, c), bc),
+    s: Path(Laurent(K), times(fst(laurentRing(K)), ab, c), d),
+    t: Path(Laurent(K), times(fst(laurentRing(K)), a, bc), d),
+    x: TwistSections(K, a),
+    y: TwistSections(K, b),
+    q: Nat
+): let f = twistSectionMap(K, b, c, bc, r, y) in
+let g = twistSectionMap(K, a, bc, d, t, x) in
+let h = twistSectionMap(K, ab, c, d, s, twistSectionProduct(K, a, b, ab, p, x, y)) in
+Pi(z: TwistTerms(K, q), Path(TwistTerms(K, q), fst(fst(h)(q))(z), fst(fst(g)(q))(fst(fst(f)(q))(z)))) =
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let l = laurentLeft(K) in
+    let m = timesAssoc(fst(C)) in
+    let u = fst(fst(x)) in
+    let v = fst(fst(y)) in
+    match q {
+        zero => λ z => path i => (m(u, v, fst(z), i), m(snd(fst(x)), snd(fst(y)), snd(z), i)),
+        suc(n) => match n {
+                zero => λ w => let e = mapMul[Univariate(K), Laurent(K)](C, D, l, u, v) in
+                    let k = timesAssoc(fst(D), fst(l)(u), fst(l)(v), w) in
+                    concat(path i => times(fst(D), e(i), w), k(i1), k),
+                suc(_) => λ z => refl
+            }
+    }

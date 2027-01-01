@@ -1,0 +1,131 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/groupkernel.jhl" { intoKernel }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/splitkernel.jhl" { ignoreSummand }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot }
+import "../derived/simplex.jhl" { degenerateOp, finalOp, initialFaceOp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "columnmap.jhl" { mapColumnCycles }
+import "loops.jhl" { EdgeSection, ModuleLoops, loopExt, moduleLoop }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "semilinear.jhl" { SimplicialModuleMapOver }
+import "vertices.jhl" { normalEdge }
+
+private def one(): Nat = suc(zero)
+
+// A section of d₁ on the source must take vertices in ker f₀ to
+// edges in ker f₁. There need not be a chosen section on the target.
+pub def SectionKernel[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    l: EdgeSection[A, X](C, S)
+): Type =
+    let v = fst(fst(fst(f)(zero))) in
+    let e = fst(fst(fst(f)(one))) in
+    let o = λ n: Nat => unit(fst(fst(fst(T)(n)))) in
+    Pi(x: X(zero), Path(Y(zero), v(x), o(zero)) -> Path(Y(one), e(fst(fst(fst(l)))(x)), o(one)))
+
+// Lift the underlying edge, subtract the degeneracy of its first
+// endpoint, then the section of its remaining endpoint. Both
+// corrections are in the kernel, so the given loop is unchanged.
+pub opaque liftModuleLoop[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    l: EdgeSection[A, X](C, S),
+    h: SectionKernel[A, B, X, Y](C, K, p, S, T, f, l),
+    z: ModuleLoops[B, Y](K, T),
+    x: X(one),
+    eq: Path(Y(one), fst(fst(fst(f)(one)))(x), fst(fst(z)))
+): let g = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one))) in
+FiberOf(ModuleLoops[A, X](C, S), ModuleLoops[B, Y](K, T), g, z) =
+    let d = moduleAct[A, X](C, S) in
+    let a = moduleAct[B, Y](K, T) in
+    let s = degenerateOp(one) in
+    let G = fst(fst(fst(S)(one))) in
+    let H = fst(fst(fst(S)(zero))) in
+    let L = fst(fst(fst(T)(one))) in
+    let M = fst(fst(fst(T)(zero))) in
+    let i = initialFaceOp in
+    let j = finalOp(zero) in
+    let r = d(one, zero, i, x) in
+    let b = path t => hcomp(
+            Y(zero),
+            a(one, zero, i, eq(t)),
+            rev(t),
+            path k => snd(f)(one)(zero)(i)(x)(rev(k)),
+            t,
+            path k => snd(fst(z))(firstSlot(Empty))(k)
+        ) in
+    let w = path t => hcomp(
+            Y(one),
+            a(zero, one, s, b(t)),
+            rev(t),
+            path k => snd(f)(zero)(one)(s)(r)(rev(k)),
+            t,
+            path k => homUnit[Y(zero), Y(one)](M, L, fst(fst(snd(T))(zero)(one)(s)), k)
+        ) in
+    let erase = ignoreSummand[X(one), Y(one)](G, L, fst(fst(f)(one))) in
+    let m = normalEdge[A, X](C, S, x) in
+    let y = fst(m) in
+    let e = concat(erase(d(zero, one, s, r), x, w), fst(fst(z)), eq) in
+    let b1 = path t => hcomp(
+            Y(zero),
+            a(one, zero, j, e(t)),
+            rev(t),
+            path k => snd(f)(one)(zero)(j)(y)(rev(k)),
+            t,
+            path k => snd(z)(k)
+        ) in
+    let r1 = d(one, zero, j, y) in
+    let c = fst(fst(fst(l)))(r1) in
+    let kill = intoKernel[X(one), X(zero)](G, H) in
+    let left = concat(fst(snd(l))(r1), d(one, zero, i, y), sym(snd(m)(firstSlot(Empty)))) in
+    let loop = moduleLoop[A, X](
+            C,
+            S,
+            difference(G, c, y),
+            kill(fst(fst(snd(S))(one)(zero)(i)), c, y, left),
+            kill(fst(fst(snd(S))(one)(zero)(j)), c, y, snd(snd(l))(r1))
+        ) in
+    let g = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one))) in
+    (
+        loop,
+        loopExt[B, Y](K, T, g(loop), z, concat(erase(c, y, h(r1, b1)), fst(fst(z)), e))
+    )
+
+pub opaque loopMapOnto[A: Type, B: Type, X: Nat -> Type, Y: Nat -> Type](
+    C: CommRing(A),
+    K: CommRing(B),
+    p: RingHom(A, B, C, K),
+    S: SimplicialModule(C, X),
+    T: SimplicialModule(K, Y),
+    f: SimplicialModuleMapOver[A, B, X, Y](C, K, p, S, T),
+    l: EdgeSection[A, X](C, S),
+    h: SectionKernel[A, B, X, Y](C, K, p, S, T, f, l),
+    onto: Surjective(X(one), Y(one), fst(fst(fst(f)(one))))
+): let g = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one))) in
+Surjective(ModuleLoops[A, X](C, S), ModuleLoops[B, Y](K, T), g) =
+    let g = fst(fst(mapColumnCycles[A, B, X, Y](C, K, p, S, T, f, one))) in
+    let u = fst(fst(fst(f)(one))) in
+    λ z => let P = FiberOf(ModuleLoops[A, X](C, S), ModuleLoops[B, Y](K, T), g, z) in
+    truncRec[FiberOf(X(one), Y(one), u, fst(fst(z))), Trunc(P)](
+        λ w => inc(P, liftModuleLoop[A, B, X, Y](C, K, p, S, T, f, l, h, z, fst(w), snd(w))),
+        truncIsProp(P),
+        onto(fst(fst(z)))
+    )

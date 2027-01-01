@@ -1,0 +1,94 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, equiv_ }
+
+// Independent left and right inverses of the same function.
+pub def BiInv.{u = 0, v = 0}(A: Type(u), B: Type(v), f: A -> B): Type(max(u, v)) =
+    Sigma(left: Sigma(g: B -> A, Pi(x: A, Path(A, g(f(x)), x))), Sigma(h: B -> A, Pi(y: B, Path(B, f(h(y)), y))))
+
+// Use the retraction as the inverse. The section supplies injectivity,
+// so the two choices of inverse need not be definitionally equal.
+pub opaque inverseLeft.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, t: BiInv(A, B, f)): Pi(x: A, Path(A, fst(snd(t))(f(x)), x)) =
+    let g = fst(fst(t)) in
+    let section = snd(fst(t)) in
+    let h = fst(snd(t)) in
+    λ x => path i => hcomp(
+        A,
+        g(snd(snd(t))(f(x))(i)),
+        rev(i),
+        path j => section(h(f(x)), j),
+        i,
+        path j => section(x, j)
+    )
+
+// Dually the chosen left inverse is also a right inverse. This lets a
+// computation on the source determine a simpler inverse on the target.
+pub opaque inverseRight.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, t: BiInv(A, B, f)): Pi(y: B, Path(B, f(fst(fst(t))(y)), y)) =
+    let g = fst(fst(t)) in
+    let h = fst(snd(t)) in
+    let r = snd(snd(t)) in
+    λ y => let q = concat(path i => g(r(y, rev(i))), h(y), snd(fst(t))(h(y))) in
+    concat(path i => f(q(i)), y, r(y))
+
+pub def reverseEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B)): BiEquiv(B, A) =
+    equiv_[B, A](fst(snd(snd(e))), fst(e), snd(snd(snd(e))), inverseLeft(fst(e), snd(e)))
+
+pub opaque biInjective.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, t: BiInv(A, B, f), x: A, y: A, p: Path(B, f(x), f(y))): Path(A, x, y) =
+    path i => hcomp(
+        A,
+        fst(fst(t))(p(i)),
+        rev(i),
+        path j => snd(fst(t))(x)(j),
+        i,
+        path j => snd(fst(t))(y)(j)
+    )
+
+// Keep the composite maps and their two inverses transparent. The
+// retraction squares need only their boundaries when specialized to
+// large dependent types.
+private opaque composeRetraction.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    f: A -> B,
+    g: B -> C,
+    l: B -> A,
+    r: C -> B,
+    p: Pi(x: A, Path(A, l(f(x)), x)),
+    q: Pi(y: B, Path(B, r(g(y)), y)),
+    x: A
+): Path(A, l(r(g(f(x)))), x) =
+    concat(path i => l(q(f(x), i)), x, p(x))
+
+pub def composeBiInv.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), E: Type(w)](f: A -> B, g: B -> E, h: BiInv(A, B, f), k: BiInv(B, E, g)): BiInv(A, E, λ x => g(f(x))) =
+    let l = fst(fst(h)) in
+    let r = fst(fst(k)) in
+    let u = fst(snd(h)) in
+    let v = fst(snd(k)) in
+    (
+        (
+            λ z => l(r(z)),
+            composeRetraction[A, B, E](f, g, l, r, snd(fst(h)), snd(fst(k)))
+        ),
+        (
+            λ z => u(v(z)),
+            composeRetraction[E, B, A](v, u, g, f, snd(snd(k)), snd(snd(h)))
+        )
+    )
+
+pub def composeEquiv.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](h: BiEquiv(A, B), k: BiEquiv(B, C)): BiEquiv(A, C) =
+    (λ x => fst(k)(fst(h)(x)), composeBiInv[A, B, C](fst(h), fst(k), snd(h), snd(k)))
+
+// An equivalence after f reflects invertibility. The two inverses of
+// the composite can be different, so pull back each one separately.
+pub def reflectBiInv.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](f: A -> B, e: BiEquiv(B, C), h: BiInv(A, C, λ x => fst(e)(f(x)))): BiInv(A, B, f) =
+    let l = fst(fst(h)) in
+    let r = fst(snd(h)) in
+    let g = fst(e) in
+    (
+        (λ y => l(g(y)), snd(fst(h))),
+        (
+            λ y => r(g(y)),
+            λ y => biInjective(g, snd(e), f(r(g(y))), y, snd(snd(h))(g(y)))
+        )
+    )
+
+// Bring a path ending at e(x) back along the chosen left inverse.
+pub opaque inverseAlong.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), x: X, y: Y, p: Path(Y, y, fst(e)(x))): Path(X, fst(fst(snd(e)))(y), x) =
+    concat(path i => fst(fst(snd(e)))(p(i)), x, snd(fst(snd(e)))(x))

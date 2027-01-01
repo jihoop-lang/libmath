@@ -1,0 +1,113 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../cech/diagonal.jhl" { SplitTotalTable, splitTotalTarget }
+import "../cech/total.jhl" { CechTotalTerms, cechTotal }
+import "../cech/totaliso.jhl" { RestrictionIsoSquare, cechTotalIso }
+import "../cohomology/cochain.jhl" { Cochain }
+import "../cohomology/isomorphism.jhl" { CochainIso, computeCohomology }
+import "../cohomology/morphism.jhl" { CochainMap }
+import "../cohomology/twoterm.jhl" { TwoTerm }
+import "../data/nat.jhl" { Nat }
+import "../derham/polylinecomplex.jhl" { polyComparison }
+import "../derham/polylinemodel.jhl" { polyDeRham }
+import "../foundations/cubical.jhl" { sym }
+import "../laurent/comparison.jhl" { laurentComparison }
+import "../laurent/core.jhl" { Laurent }
+import "../laurent/model.jhl" { laurentDeRham }
+import "../laurent/pull.jhl" { laurentLeftMap, laurentRightMap }
+import "../laurent/pullleft.jhl" { laurentLeftNatural }
+import "../laurent/pullright.jhl" { laurentRightNatural }
+import "../projective/exterior.jhl" {
+    ChartForms,
+    FullProjectiveTerms,
+    OverlapForms,
+    ProjectiveDiagram,
+    chartExterior,
+    exteriorDiagram,
+    fullDiagram,
+    fullProjectiveDeRham,
+    leftExterior,
+    overlapExterior,
+    projectiveTotal,
+    rightExterior
+}
+import "../projective/model.jhl" { ProjectiveTerms, projectiveDeRham }
+import "../projective/result.jhl" { projectiveDeRhamTable }
+
+// The two charts have the same source complex and the same comparison.
+// They differ in the restrictions to the overlap.
+private opaque transfer[A: Nat -> Type, W: Nat -> Type, E: Nat -> Type, Z: Nat -> Type](
+    P: Cochain(E),
+    N: Cochain(Z),
+    r: CochainMap[E, Z](P, N),
+    s: CochainMap[E, Z](P, N),
+    G: Cochain(A),
+    u: CochainIso[A, E](G, P),
+    L: Cochain(W),
+    t: CochainIso[W, Z](L, N),
+    f: CochainMap[A, W](G, L),
+    g: CochainMap[A, W](G, L),
+    p: RestrictionIsoSquare[A, W, E, Z](G, L, f, P, N, r, u, t),
+    q: RestrictionIsoSquare[A, W, E, Z](G, L, g, P, N, s, u, t)
+): CochainIso[CechTotalTerms(A, A, W), CechTotalTerms(E, E, Z)](cechTotal[A, A, W](G, G, L, f, g), cechTotal[E, E, Z](P, P, N, r, s)) =
+    cechTotalIso[A, A, W, E, E, Z](G, G, L, f, g, P, P, N, r, s, u, u, t, p, q)
+
+// Compare the Čech totalization of the actual exterior complexes and
+// their pullbacks with the three two-term models used on the line.
+private opaque exteriorComparison[R: Type](K: CommRing(R)): CochainIso[FullProjectiveTerms(K), ProjectiveTerms(K)](projectiveTotal(K, exteriorDiagram(K)), projectiveDeRham(K)) =
+    let X = ChartForms(K) in
+    let Y = OverlapForms(K) in
+    let U = TwoTerm(Univariate(K), Univariate(K)) in
+    let V = TwoTerm(Laurent(K), Laurent(K)) in
+    transfer[X, Y, U, V](
+        polyDeRham(K),
+        laurentDeRham(K),
+        laurentLeftMap(K),
+        laurentRightMap(K),
+        chartExterior(K),
+        polyComparison(K),
+        overlapExterior(K),
+        laurentComparison(K),
+        leftExterior(K),
+        rightExterior(K),
+        λ n => λ w => sym(laurentLeftNatural(K, n, w)),
+        λ n => λ w => sym(laurentRightNatural(K, n, w))
+    )
+
+private opaque atPresentation[D: Type](X: D -> Type, d: D, e: D, p: Path(D, d, e), x: X(e)): X(d) =
+    transport(path i => X(p(rev(i))), x)
+
+// Transfer the isomorphism along the presentation path carried by
+// fullDiagram. No equality of the two chart restrictions is assumed.
+pub opaque projectiveComparison[R: Type](K: CommRing(R)): CochainIso[FullProjectiveTerms(K), ProjectiveTerms(K)](fullProjectiveDeRham(K), projectiveDeRham(K)) =
+    let X = λ d: ProjectiveDiagram(K) => CochainIso[FullProjectiveTerms(K), ProjectiveTerms(K)](projectiveTotal(K, d), projectiveDeRham(K)) in
+    atPresentation[ProjectiveDiagram(K)](
+        X,
+        fst(fullDiagram(K)),
+        exteriorDiagram(K),
+        snd(fullDiagram(K)),
+        exteriorComparison(K)
+    )
+
+private opaque transferTable[X: Nat -> Type, Y: Nat -> Type, A: Type](
+    G: Group(A),
+    D: Cochain(Y),
+    table: SplitTotalTable[Y, A](D, G),
+    C: Cochain(X),
+    e: CochainIso[X, Y](C, D)
+): SplitTotalTable[X, A](C, G) =
+    λ n => let t = splitTotalTarget[A](G, n) in
+    computeCohomology[X, Y, fst(t)](C, D, snd(t), e, n, table(n))
+
+// In the original Čech–de Rham complex of the projective line the
+// additive groups are R in degrees zero and two, and trivial elsewhere.
+pub opaque fullProjectiveTable[R: Type](K: CommRing(R)): SplitTotalTable[FullProjectiveTerms(K), R](fullProjectiveDeRham(K), additive(fst(K))) =
+    transferTable[FullProjectiveTerms(K), ProjectiveTerms(K), R](
+        additive(fst(K)),
+        projectiveDeRham(K),
+        projectiveDeRhamTable(K),
+        fullProjectiveDeRham(K),
+        projectiveComparison(K)
+    )

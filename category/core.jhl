@@ -1,0 +1,116 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "category.jhl" { Category, catAssoc, idThen, makeCategory, thenId }
+import "fullyfaithful.jhl" { fullyFaithfulIso, mapIso }
+import "functor.jhl" { FullyFaithful, Functor, mapCompose, mapId }
+import "isomorphism.jhl" { IsIso, Iso, catIsoExt, inverseIso, isoCompose, isoIdentity, isoLeft, isoRight, isoSet }
+import "univalent.jhl" { IsUnivalent, categoryUnivalence, idToIsoRefl, univalentBy }
+
+// The core retains every object and exactly the invertible arrows.
+pub def coreCategory.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Category.{o, h}(O) =
+    let c = isoCompose(C) in
+    let id = isoIdentity(C) in
+    makeCategory.{o, h}[O](
+        Iso(C),
+        id,
+        c,
+        isoSet(C),
+        (
+            λ x => λ y => λ f => catIsoExt(C, x, y, c(x, x, y, id(x), f), f, idThen(C, x, y, fst(f))),
+            (
+                λ x => λ y => λ f => catIsoExt(C, x, y, c(x, y, y, f, id(y)), f, thenId(C, x, y, fst(f))),
+                λ w => λ x => λ y => λ z => λ f => λ g => λ k => catIsoExt(
+                    C,
+                    w,
+                    z,
+                    c(w, y, z, c(w, x, y, f, g), k),
+                    c(w, x, z, f, c(x, y, z, g, k)),
+                    catAssoc(C, w, x, y, z, fst(f), fst(g), fst(k))
+                )
+            )
+        )
+    )
+
+pub def coreInverse.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): IsIso(coreCategory(C), x, y, d) =
+    let e = inverseIso(C, x, y, d) in
+    (
+        e,
+        (
+            catIsoExt(
+                C,
+                x,
+                x,
+                isoCompose(C, x, y, x, d, e),
+                isoIdentity(C, x),
+                isoLeft(C, x, y, d)
+            ),
+            catIsoExt(
+                C,
+                y,
+                y,
+                isoCompose(C, y, x, y, e, d),
+                isoIdentity(C, y),
+                isoRight(C, x, y, d)
+            )
+        )
+    )
+
+pub def forgetCore.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Functor.{o, h, o, h}[O, O](coreCategory(C), C) =
+    (
+        λ x => x,
+        (
+            λ x => λ y => λ d => fst(d),
+            (λ x => refl, λ x => λ y => λ z => λ f => λ g => refl)
+        )
+    )
+
+pub def coreFunctor.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), F: Functor.{a, u, b, v}[A, B](C, D)): Functor.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D)) =
+    let p = fst(F) in
+    let m = mapIso.{a, u, b, v}[A, B](C, D, F) in
+    (
+        p,
+        (
+            m,
+            (
+                λ x => catIsoExt(
+                    D,
+                    p(x),
+                    p(x),
+                    m(x, x, isoIdentity(C, x)),
+                    isoIdentity(D, p(x)),
+                    mapId.{a, u, b, v}[A, B](C, D, F, x)
+                ),
+                λ x => λ y => λ z => λ f => λ g => catIsoExt(
+                    D,
+                    p(x),
+                    p(z),
+                    m(x, z, isoCompose(C, x, y, z, f, g)),
+                    isoCompose(D, p(x), p(y), p(z), m(x, y, f), m(y, z, g)),
+                    mapCompose.{a, u, b, v}[A, B](C, D, F, x, y, z, fst(f), fst(g))
+                )
+            )
+        )
+    )
+
+pub lemma fullyFaithfulCore.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F)
+): FullyFaithful.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D), coreFunctor.{a, u, b, v}[A, B](C, D, F)) =
+    λ x => λ y => snd(fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, y))
+
+pub def coreIsos.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): BiEquiv(Iso(C, x, y), Iso(coreCategory(C), x, y)) =
+    let D = coreCategory(C) in
+    let f: Iso(C, x, y) -> Iso(D, x, y) = λ d => (d, coreInverse(C, x, y, d)) in
+    equiv_[Iso(C, x, y), Iso(D, x, y)](f, λ e => fst(e), λ d => refl, λ e => catIsoExt(D, x, y, f(fst(e)), e, refl))
+
+pub def coreUnivalent.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C)): IsUnivalent(coreCategory(C)) =
+    let D = coreCategory(C) in
+    let E = λ x: O => λ y: O => composeEquiv[Path(O, x, y), Iso(C, x, y), Iso(D, x, y)](categoryUnivalence(C, U, x, y), coreIsos(C, x, y)) in
+    univalentBy(
+        D,
+        E,
+        λ x => catIsoExt(D, x, x, fst(E(x, x))(refl), isoIdentity(D, x), idToIsoRefl(C, x))
+    )

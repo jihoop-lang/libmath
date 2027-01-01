@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" {
+    Den,
+    Expansion,
+    Fraction,
+    expandEq,
+    expandFrac,
+    fraction,
+    fractionEffective,
+    fractionOnto,
+    fractionPath,
+    locSet
+}
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "sheaf.jhl" {
+    AgreeNear,
+    HasGerms,
+    Represents,
+    Section,
+    Sheaf,
+    Values,
+    generatorSection,
+    restrictSection
+}
+import "space.jhl" { Near, Open, whole }
+import "spectrum.jhl" { Spec, basicFactors, basicOne, basicProduct, pointDen }
+import "stalk.jhl" { Stalk, germ }
+import "zariski.jhl" { distinguished, zariski }
+
+// Each (a,s) supplies the section a/s on D(s).
+pub def fractionDomain[A: Type](C: CommRing(A), g: Prod(A, A)): Open(zariski(C)) =
+    distinguished(C, snd(g))
+
+pub def fractionValue[A: Type](C: CommRing(A)): Values(zariski(C), Stalk(C), Prod(A, A), fractionDomain(C)) =
+    λ g => λ p => germ(C, p, fst(g), snd(g))
+
+pub opaque stalkGerms[A: Type](C: CommRing(A)): HasGerms(zariski(C), Stalk(C), Prod(A, A), fractionDomain(C), fractionValue(C)) =
+    λ p => let S = pointDen(C, p) in
+    let W = Represents(zariski(C), Stalk(C), Prod(A, A), fractionDomain(C), fractionValue(C), p) in
+    bySurjection(
+        fraction(C, S),
+        fractionOnto(C, S),
+        λ a => Trunc(W(a)),
+        λ a => truncIsProp(W(a)),
+        λ x => inc(W(fraction(C, S, x)), ((fst(x), fst(snd(x))), (snd(snd(x)), refl)))
+    )
+
+// At p a common expansion uses two multipliers u and v. The same
+// equations hold over the whole neighborhood D(uv), where u and v
+// remain denominators. Only the membership proofs need replacing.
+pub opaque germExpansion[A: Type](
+    C: CommRing(A),
+    g: Prod(A, A),
+    h: Prod(A, A),
+    p: Spec(C),
+    a: fst(p)(snd(g)),
+    b: fst(p)(snd(h)),
+    w: Expansion(C, pointDen(C, p), (fst(g), (snd(g), a)), (fst(h), (snd(h), b)))
+): Near(
+    zariski(C),
+    p,
+    λ q => Pi(d: fst(q)(snd(g)), Pi(e: fst(q)(snd(h)), Path(Stalk(C, q), fractionValue(C, g, q, d), fractionValue(C, h, q, e))))
+) =
+    let u = fst(w) in
+    let v = fst(snd(w)) in
+    let line = snd(snd(w)) in
+    let s = times(fst(C), fst(u), fst(v)) in
+    λ Q => λ r => λ k => k(
+        s,
+        basicProduct(C, p, fst(u), fst(v), snd(u), snd(v)),
+        λ q => λ t => λ d => λ e => let S = pointDen(C, q) in
+        let both = basicFactors(C, q, fst(u), fst(v), t) in
+        let l: Den(C, S) = (fst(u), fst(both)) in
+        let m: Den(C, S) = (fst(v), snd(both)) in
+        let x: Fraction(C, S) = (fst(g), (snd(g), d)) in
+        let y: Fraction(C, S) = (fst(h), (snd(h), e)) in
+        let eq = fractionPath(
+                C,
+                S,
+                expandFrac(C, S, l, x),
+                expandFrac(C, S, m, y),
+                path i => fst(line(i)),
+                path i => fst(snd(line(i)))
+            ) in
+        path i => hcomp(
+            Stalk(C, q),
+            fraction(C, S, eq(i)),
+            rev(i),
+            path j => expandEq(C, S, l, x, j),
+            i,
+            path j => expandEq(C, S, m, y, j)
+        )
+    )
+
+pub opaque stalkAgreement[A: Type](C: CommRing(A)): AgreeNear(zariski(C), Stalk(C), Prod(A, A), fractionDomain(C), fractionValue(C)) =
+    λ g => λ h => λ p => λ a => λ b => λ e => λ Q => λ r => λ k => let S = pointDen(C, p) in
+    let x: Fraction(C, S) = (fst(g), (snd(g), a)) in
+    let y: Fraction(C, S) = (fst(h), (snd(h), b)) in
+    truncRec[Expansion(C, S, x, y), Q](
+        λ w => germExpansion(C, g, h, p, a, b, w, Q, r, k),
+        r,
+        fractionEffective(C, S, x, y, e)
+    )
+
+pub def structureSheaf[A: Type](C: CommRing(A)): Sheaf(zariski(C)) =
+    (
+        Stalk(C),
+        (
+            λ p => locSet(C, pointDen(C, p)),
+            (
+                Prod(A, A),
+                (
+                    fractionDomain(C),
+                    (fractionValue(C), (stalkGerms(C), stalkAgreement(C)))
+                )
+            )
+        )
+    )
+
+pub def RegularFunctions[A: Type](C: CommRing(A), U: Open(zariski(C))): Type(1) =
+    Section(zariski(C), structureSheaf(C), U)
+
+pub def fractionSection[A: Type](C: CommRing(A), a: A, s: A): RegularFunctions(C, distinguished(C, s)) =
+    generatorSection(zariski(C), structureSheaf(C), (a, s))
+
+pub def globalElement[A: Type](C: CommRing(A), a: A): RegularFunctions(C, whole(zariski(C))) =
+    restrictSection(
+        zariski(C),
+        structureSheaf(C),
+        distinguished(C, ringOne(fst(C))),
+        whole(zariski(C)),
+        λ p => λ u => basicOne(C, p),
+        fractionSection(C, a, ringOne(fst(C)))
+    )

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+pub import "../algebra/powers.jhl" { onePower }
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, ringZero, times }
+import "../data/nat.jhl" { Nat }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "../geometry/spectrum.jhl" { Spec }
+
+// Membership in an ideal can involve an equation of global sections.
+pub def IdealConditions.{u = 0}[A: Type](C: CommRing(A), P: A -> Type(u)): Type(u) =
+    Sigma(prop: Pi(r: A, IsProp(P(r))), Sigma(zero: P(ringZero(fst(C))), Sigma(add: Pi(r: A, Pi(s: A, P(r) -> P(s) -> P(plus(fst(C), r, s)))), Pi(r: A, Pi(s: A, P(s) -> P(times(fst(C), r, s)))))))
+
+// A point meets P if some element of P belongs to its prime filter.
+// As in Near, express existence by elimination into small propositions.
+pub def MeetsIdeal.{u = 0}[A: Type](C: CommRing(A), P: A -> Type(u), p: Spec(C)): Type(max(1, u)) =
+    Pi(Q: Type, IsProp(Q) -> (Pi(r: A, fst(p)(r) -> P(r) -> Q)) -> Q)
+
+// The only spectrum principle assumed for affine recovery. If every
+// point of D(f) meets the ideal, a power of f belongs to it. The
+// exponent is used only in a proof of a proposition.
+pub def RadicalDetection[A: Type](C: CommRing(A)): Type(2) =
+    Pi(P: A -> Type(1), IdealConditions.{1}(C, P) -> Pi(f: A, (Pi(p: Spec(C), fst(p)(f) -> MeetsIdeal.{1}(C, P, p))) -> Pi(Q: Type(1), IsProp(Q) -> (Pi(n: Nat, P(ringPower(C, f, n)) -> Q)) -> Q)))
+
+// At f = 1 the exponent can be forgotten.
+pub opaque detectOne[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    P: A -> Type(1),
+    I_: IdealConditions.{1}(C, P),
+    hit: Pi(p: Spec(C), MeetsIdeal.{1}(C, P, p))
+): P(ringOne(fst(C))) =
+    let e = ringOne(fst(C)) in
+    h(
+        P,
+        I_,
+        e,
+        λ p => λ t => hit(p),
+        P(e),
+        fst(I_)(e),
+        λ n => λ a => transport(path i => P(onePower(C, n, i)), a)
+    )
+
+// The universes are noncumulative. A small membership proposition
+// can be raised by taking constant families indexed by Type.
+private def Raised(B: Type): Type(1) = Type -> B
+
+private opaque raiseConditions[A: Type](C: CommRing(A), P: A -> Type, I_: IdealConditions.{0}(C, P)): IdealConditions.{1}(C, λ a => Raised(P(a))) =
+    (
+        λ a => λ x => λ y => path i => λ T => fst(I_)(a)(x(T))(y(T))(i),
+        (
+            λ T => fst(snd(I_)),
+            (
+                λ a => λ b => λ x => λ y => λ T => fst(snd(snd(I_)))(a)(b)(x(T))(y(T)),
+                λ a => λ b => λ y => λ T => snd(snd(snd(I_)))(a)(b)(y(T))
+            )
+        )
+    )
+
+pub opaque detectSmall[A: Type](
+    C: CommRing(A),
+    h: RadicalDetection(C),
+    P: A -> Type,
+    I_: IdealConditions.{0}(C, P),
+    f: A,
+    hit: Pi(p: Spec(C), fst(p)(f) -> MeetsIdeal.{0}(C, P, p))
+): Trunc(Sigma(n: Nat, P(ringPower(C, f, n)))) =
+    let E = Sigma(n: Nat, P(ringPower(C, f, n))) in
+    h(
+        λ a => Raised(P(a)),
+        raiseConditions(C, P, I_),
+        f,
+        λ p => λ t => λ Q => λ q => λ k => hit(p, t, Q, q, λ a => λ u => λ x => k(a, u, λ T => x)),
+        Raised(Trunc(E)),
+        λ x => λ y => path i => λ T => truncIsProp(E, x(T), y(T), i),
+        λ n => λ x => λ T => inc(E, (n, x(T))),
+        Nat
+    )

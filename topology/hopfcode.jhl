@@ -1,0 +1,185 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { cancelBack, concat, concatTypes, equiv_, sym, ua_, uaLine }
+import "../foundations/effective.jhl" { setPathSet, setTruncPath }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/settrunc.jhl" { SetTrunc, inc0, setTruncMap, truncIsSet }
+import "../foundations/truncation.jhl" { truncRec }
+import "circle.jhl" { Circle_, base, loop }
+import "hopf.jhl" {
+    Hopf,
+    SphereLoops,
+    SphereSquares,
+    boundarySurface,
+    hopfBoundary,
+    hopfOrbit,
+    meridian,
+    suspendLoop
+}
+import "loopgroup.jhl" { reflConcat }
+import "sphere.jhl" { Sphere, pole, surface }
+import "spheregroup.jhl" { sphereConnected }
+
+// Compare a row on the sphere with a meridian, up to homotopy of
+// squares. The two parameters will vary together over the sphere.
+private def SquareClasses(r: SphereLoops, s: SphereLoops): Type =
+    SetTrunc(Path(SphereLoops, r, s))
+
+private def Code(r: SphereLoops, z: Circle_): Type = SquareClasses(r, meridian(z))
+
+// Right translation by r moves the constant loop to r. Its action on
+// loop spaces identifies all diagonal fibers with the same set.
+private def translateClass(r: SphereLoops): Path(Type, SetTrunc(SphereSquares), SquareClasses(r, r)) =
+    let e = equiv_[SphereLoops, SphereLoops](
+            λ p => concat(p, pole, r),
+            λ q => concat(q, pole, sym(r)),
+            λ p => cancelBack(p, pole, sym(r)),
+            λ q => cancelBack(q, pole, r)
+        ) in
+    let u = uaLine(e, refl(pole)) in
+    let s = reflConcat(r) in
+    concatTypes(
+        path i => SetTrunc(Path(ua_(e, i), u(i), u(i))),
+        SquareClasses(r, r),
+        path i => SquareClasses(s(i), s(i))
+    )
+
+private opaque diagonalNull(): Path(
+    Path(Type, SetTrunc(SphereSquares), SetTrunc(SphereSquares)),
+    path i => SquareClasses(surface(i), surface(i)),
+    refl
+) =
+    let c = translateClass(refl(pole)) in
+    transport(
+        path u => Path(Path(Type, c(u), c(u)), path i => translateClass(surface(i), u), refl),
+        refl
+    )
+
+// Moving the endpoint of a row along the surface adds a turn. Starting
+// at the constant row, slide along the row itself to identify this
+// turn with the original generating square.
+private def moveRow(r: SphereLoops): Path(SphereLoops, r, r) =
+    path i => transp(path j => Path(Sphere, pole, surface(i, j)), i | rev(i), r)
+
+private lemma rowBeta(): Path(SphereSquares, moveRow(refl(pole)), surface) =
+    path u => path i => transp(
+        path j => Path(Sphere, pole, surface(i, u | j)),
+        (i | rev(i)) | u,
+        path k => surface(i, u & k)
+    )
+
+private def orbitCode(r: SphereLoops, z: Circle_): Path(Type, Code(r, z), Code(r, z)) =
+    path i => Code(moveRow(r, i), hopfOrbit(z, i))
+
+private def Compatible(r: SphereLoops, z: Circle_): Type(1) =
+    Path(Path(Type, Code(r, z), Code(r, z)), orbitCode(r, z), refl)
+
+private opaque compatibleBase(): Compatible(refl(pole), base) =
+    let C = SetTrunc(SphereSquares) in
+    transport(
+        path u => Path(
+            Path(Type, C, C),
+            path i => Code(rowBeta(rev(u), i), boundarySurface(rev(u), i)),
+            refl
+        ),
+        diagonalNull
+    )
+
+// Compatibility is a proposition because the codes are sets. First
+// extend it around the circle, then along the merely existing path
+// from the constant sphere loop to an arbitrary row.
+private opaque compatibleProp(r: SphereLoops, z: Circle_): IsProp(Compatible(r, z)) =
+    let T = Code(r, z) in
+    setPathSet(T, T, truncIsSet(Path(SphereLoops, r, meridian(z))), orbitCode(r, z), refl)
+
+private opaque compatibleCircle(z: Circle_): Compatible(refl(pole), z) =
+    match z {
+        base => compatibleBase,
+        loop(i) => propLine(
+                path j => Compatible(refl(pole), loop(j)),
+                compatibleBase,
+                compatibleBase,
+                compatibleProp(refl(pole), base),
+                i
+            )
+    }
+
+private opaque compatible(r: SphereLoops, z: Circle_): Compatible(r, z) =
+    let e = setTruncPath(SphereLoops, refl(pole), r) in
+    let pathToRow = fst(e)(snd(sphereConnected(pole))(inc0(SphereLoops, r))) in
+    truncRec.{1}[Path(SphereLoops, refl(pole), r), Compatible(r, z)](
+        λ p => transport(path i => Compatible(p(i), z), compatibleCircle(z)),
+        compatibleProp(r, z),
+        pathToRow
+    )
+
+// Move both inputs to the far edge. The three stationary sides already
+// give Code. On the remaining edge, compatible contracts the simultaneous
+// transport of both arguments. This extends Code over the entire sphere.
+private def fiberCode(x: Sphere): Path(Sphere, pole, x) -> Hopf(x) -> Type =
+    match x {
+        pole => Code,
+        surface(i, j) => λ r => λ z => let s = transp(path k => Path(Sphere, pole, surface(i, j | k)), (i | rev(i)) | j, r) in
+            let w = transp(path k => Hopf(surface(i, j | k)), (i | rev(i)) | j, z) in
+            hcomp(
+                Type,
+                Code(s, w),
+                rev(i),
+                path t => Code(r, z),
+                i,
+                path t => Code(r, z),
+                j,
+                path t => Code(r, z),
+                rev(j),
+                path t => compatible(r, z, t, i)
+            )
+    }
+
+// Lift the constant class along every row, keeping both vertical edges
+// fixed. At the far end this compares the original square to the
+// suspension of its boundary, one row at a time.
+private opaque traceRows(p: SphereSquares): PathP(
+    path i => Code(p(i), hopfBoundary(p, i)),
+    inc0(SphereSquares, refl),
+    inc0(SphereSquares, refl)
+) =
+    path i => transp(
+        path j => fiberCode(
+            p(i, j),
+            path k => p(i, j & k),
+            transp(path k => Hopf(p(i, j & k)), (i | rev(i)) | rev(j), base)
+        ),
+        i | rev(i),
+        inc0(SphereSquares, refl)
+    )
+
+// Sweep a path class between the moving points p(i) and q(i) back to
+// the common basepoint. The endpoint comparisons are the left unit law
+// and the same law with both paths reversed.
+private opaque classSquare[A: Type, a: A](
+    p: Path(A, a, a),
+    q: Path(A, a, a),
+    h: PathP(
+        path i => SetTrunc(Path(A, p(i), q(i))),
+        inc0(Path(A, a, a), refl),
+        inc0(Path(A, a, a), refl)
+    )
+): Path(SetTrunc(Path(A, a, a)), inc0(Path(A, a, a), p), inc0(Path(A, a, a), q)) =
+    let L = Path(A, a, a) in
+    path i => hcomp(
+        SetTrunc(L),
+        setTruncMap[Path(A, p(rev(i)), q(rev(i))), L](
+            λ v => path j => hcomp(A, v(j), rev(j), path k => p(rev(i) & rev(k)), j, path k => q(rev(i) | k)),
+            h(rev(i))
+        ),
+        rev(i),
+        path t => inc0(L, path j => reflConcat(sym(p), t, rev(j))),
+        i,
+        path t => inc0(L, reflConcat(q, t))
+    )
+
+pub opaque suspendedBoundary(p: SphereSquares): Path(
+    SetTrunc(SphereSquares),
+    inc0(SphereSquares, suspendLoop(hopfBoundary(p))),
+    inc0(SphereSquares, p)
+) =
+    sym(classSquare[SphereLoops, refl(pole)](p, suspendLoop(hopfBoundary(p)), traceRows(p)))

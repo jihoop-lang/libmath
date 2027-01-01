@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv, inverseLeft }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhl" { WrittenFraction }
+import "dencomparison.jhl" { denComparisonBiInv }
+import "denscalars.jhl" { invertsDenOver }
+import "fraction.jhl" { Denominators, Localization, localize }
+import "linear.jhl" { ringLinear }
+import "localization.jhl" { denUnit, localizationHom, localizationRing }
+import "locden.jhl" { localizationClears }
+import "loclift.jhl" { Inverts, liftLocalization, locLiftBeta }
+import "module.jhl" { LinearMap, regularModule, restrictScalars }
+import "moduleden.jhl" { ClearsDen, DenFraction, ReflectsDen }
+import "ring.jhl" { CommRing, times }
+import "ringequiv.jhl" { RingEquiv, reverseRingEquiv }
+import "ringhom.jhl" { RingHom, addHom, composeRingHom, mapMul }
+
+// A test for a ring map to present A[S⁻¹], phrased entirely in
+// terms of units, fractions and equality in A and B.
+pub def IsDenLocalization[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)): Type =
+    let W = restrictScalars[A, B, B](C, D, h, regularModule(D)) in
+    Sigma(u: Inverts[A, B](C, S, D, h), Sigma(c: ClearsDen[A, A, B](C, S, W, fst(h)), ReflectsDen[A, A, B](C, S, regularModule(C), fst(h))))
+
+pub opaque denWritten[A: Type, B: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    d: IsDenLocalization[A, B](C, S, D, h),
+    b: B
+): Trunc(WrittenFraction[A, B](C, D, h, b)) =
+    let W = restrictScalars[A, B, B](C, D, h, regularModule(D)) in
+    let P = WrittenFraction[A, B](C, D, h, b) in
+    truncRec[DenFraction[A, A, B](C, S, W, fst(h), b), Trunc(P)](
+        λ w => inc(P, (fst(snd(w)), (fst(fst(w)), (fst(d)(fst(w)), snd(snd(w)))))),
+        truncIsProp(P),
+        fst(snd(d))(b)
+    )
+
+pub opaque denRingBiInv[A: Type, B: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    d: IsDenLocalization[A, B](C, S, D, h)
+): BiInv(Localization(C, S), B, fst(liftLocalization[A, B](C, S, D, h, fst(d)))) =
+    let L = Localization(C, S) in
+    let E = localizationRing(C, S) in
+    let i = localizationHom(C, S) in
+    let W = restrictScalars[A, L, L](C, E, i, regularModule(E)) in
+    let T = restrictScalars[A, B, B](C, D, h, regularModule(D)) in
+    let k = liftLocalization[A, B](C, S, D, h, fst(d)) in
+    let e = locLiftBeta[A, B](C, S, D, h, fst(d)) in
+    let l: LinearMap[A, L, B](C, W, T) = (
+            addHom[L, B](E, D, k),
+            λ a => λ y => concat(
+                mapMul[L, B](E, D, k, localize(C, S, a), y),
+                times(fst(D), fst(h)(a), fst(k)(y)),
+                path t => times(fst(D), e(a, t), fst(k)(y))
+            )
+        ) in
+    denComparisonBiInv[A, A, L, B](
+        C,
+        S,
+        regularModule(C),
+        W,
+        T,
+        ringLinear[A, L](C, E, i),
+        ringLinear[A, B](C, D, h),
+        l,
+        e,
+        invertsDenOver[A, L, L](C, S, E, i, denUnit(C, S), regularModule(E)),
+        invertsDenOver[A, B, B](C, S, D, h, fst(d), regularModule(D)),
+        localizationClears(C, S),
+        fst(snd(d)),
+        snd(snd(d))
+    )
+
+pub def denRingEquiv[A: Type, B: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    d: IsDenLocalization[A, B](C, S, D, h)
+): RingEquiv(Localization(C, S), B, localizationRing(C, S), D) =
+    (liftLocalization[A, B](C, S, D, h, fst(d)), denRingBiInv[A, B](C, S, D, h, d))
+
+// The factorization property for any ring passing the three tests.
+pub opaque denFactorization[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    d: IsDenLocalization[A, B](C, S, D, h),
+    R: CommRing(E),
+    k: RingHom(A, E, C, R),
+    u: Inverts[A, E](C, S, R, k)
+): Sigma(g: RingHom(B, E, D, R), Pi(a: A, Path(E, fst(g)(fst(h)(a)), fst(k)(a)))) =
+    let L = Localization(C, S) in
+    let F = localizationRing(C, S) in
+    let e = denRingEquiv[A, B](C, S, D, h, d) in
+    let b = fst(reverseRingEquiv[L, B](F, D, e)) in
+    let w = liftLocalization[A, E](C, S, R, k, u) in
+    let q = inverseLeft[L, B](fst(fst(e)), snd(e)) in
+    let t = locLiftBeta[A, B](C, S, D, h, fst(d)) in
+    (
+        composeRingHom[B, L, E](D, F, R, b, w),
+        λ a => path i => hcomp(
+            E,
+            fst(w)(q(localize(C, S, a), i)),
+            rev(i),
+            path j => fst(w)(fst(b)(t(a, j))),
+            i,
+            path j => locLiftBeta[A, E](C, S, R, k, u, a, j)
+        )
+    )

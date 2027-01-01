@@ -1,0 +1,129 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul }
+import "../algebra/intmod.jhl" { IntMod, intMod, intModGroup, intModOnto }
+import "../data/integer.jhl" { Int, addInt, intZero }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/fiberpaths.jhl" { fiberTransport }
+import "../foundations/settrunc.jhl" { SetTrunc, inc0, setTruncMap, truncIsSet }
+import "../foundations/surjection.jhl" { FiberOf, bySurjection }
+import "circle.jhl" { Circle_, base }
+import "circleclasses.jhl" { circleFiberAtDegree, circleFiberClasses, circleFiberMod }
+import "circlecriterion.jhl" { circleFiberSet }
+import "circlemaps.jhl" { circleMapDegree, windingAt }
+import "fibercosets.jhl" { fiberEntry, turnsAt, windingAtConcat, windingTurnsAt }
+
+// Appending a loop to a turn adds its winding at the current point.
+pub opaque turnsAtShift(x: Circle_, n: Int, p: Path(Circle_, x, x)): Path(
+    Path(Circle_, x, x),
+    concat(turnsAt(x, n), x, p),
+    turnsAt(x, addInt(n, fst(windingAt(x))(p)))
+) =
+    let e = windingAt(x) in
+    let k = addInt(n, fst(e)(p)) in
+    let u = turnsAt(x, n) in
+    let v = turnsAt(x, k) in
+    biInjective(
+        fst(e),
+        snd(e),
+        concat(u, x, p),
+        v,
+        concat3(
+            windingAtConcat(x, u, p),
+            k,
+            path i => addInt(windingTurnsAt(x, n, i), fst(e)(p)),
+            fst(e)(v),
+            sym(windingTurnsAt(x, k))
+        )
+    )
+
+// Transport in the actual family of fibers, for an arbitrary domain.
+pub def followFiber[X: Type](f: X -> Circle_, a: X, p: Path(Circle_, f(a), f(a)), u: FiberOf(X, Circle_, f, f(a))): FiberOf(X, Circle_, f, f(a)) =
+    transport(path i => FiberOf(X, Circle_, f, p(i)), u)
+
+pub opaque followEntry[X: Type](f: X -> Circle_, a: X, p: Path(Circle_, f(a), f(a)), n: Int): Path(
+    FiberOf(X, Circle_, f, f(a)),
+    followFiber(f, a, p, fiberEntry(f, a, n)),
+    fiberEntry(f, a, addInt(n, fst(windingAt(f(a)))(p)))
+) =
+    let b = f(a) in
+    let m = addInt(n, fst(windingAt(b))(p)) in
+    concat(
+        fiberTransport(f, b, b, p, fiberEntry(f, a, n)),
+        fiberEntry(f, a, m),
+        path i => (a, turnsAtShift(b, n, p, i))
+    )
+
+// The action on components makes sense even for degree zero.
+pub opaque circleClassMonodromy(
+    f: Circle_ -> Circle_,
+    p: Path(Circle_, f(base), f(base)),
+    r: IntMod(circleMapDegree(f))
+): Path(
+    SetTrunc(FiberOf(Circle_, Circle_, f, f(base))),
+    setTruncMap(followFiber(f, base, p), fst(circleFiberClasses(f))(r)),
+    fst(circleFiberClasses(f))(mul(
+        intModGroup(circleMapDegree(f)),
+        r,
+        intMod(circleMapDegree(f), fst(windingAt(f(base)))(p))
+    ))
+) =
+    let d = circleMapDegree(f) in
+    let F = FiberOf(Circle_, Circle_, f, f(base)) in
+    let L = fst(circleFiberClasses(f)) in
+    let z = intMod(d, fst(windingAt(f(base)))(p)) in
+    let a = λ x: IntMod(d) => setTruncMap[F, F](followFiber(f, base, p), L(x)) in
+    let b = λ x: IntMod(d) => L(mul(intModGroup(d), x, z)) in
+    bySurjection(
+        intMod(d),
+        intModOnto(d),
+        λ x => Path(SetTrunc(F), a(x), b(x)),
+        λ x => truncIsSet(F, a(x), b(x)),
+        λ n => path i => inc0(F, followEntry(f, base, p, n, i)),
+        r
+    )
+
+// For nonzero degree the residue formula holds on the fiber itself.
+pub opaque circleMonodromyAt(
+    f: Circle_ -> Circle_,
+    d: Int,
+    degree: Path(Int, circleMapDegree(f), d),
+    h: Path(Int, d, intZero) -> Empty,
+    p: Path(Circle_, f(base), f(base)),
+    r: IntMod(d)
+): Path(
+    FiberOf(Circle_, Circle_, f, f(base)),
+    followFiber(f, base, p, fst(circleFiberAtDegree(f, d, degree, h))(r)),
+    fst(circleFiberAtDegree(f, d, degree, h))(mul(intModGroup(d), r, intMod(d, fst(windingAt(f(base)))(p))))
+) =
+    let F = FiberOf(Circle_, Circle_, f, f(base)) in
+    let s = circleFiberSet(f, λ q => h(concat(sym(degree), intZero, q)), f(base)) in
+    let L = fst(circleFiberAtDegree(f, d, degree, h)) in
+    let z = intMod(d, fst(windingAt(f(base)))(p)) in
+    let a = λ x: IntMod(d) => followFiber(f, base, p, L(x)) in
+    let b = λ x: IntMod(d) => L(mul(intModGroup(d), x, z)) in
+    bySurjection(
+        intMod(d),
+        intModOnto(d),
+        λ x => Path(F, a(x), b(x)),
+        λ x => s(a(x), b(x)),
+        followEntry(f, base, p),
+        r
+    )
+
+pub lemma circleMonodromy(
+    f: Circle_ -> Circle_,
+    h: Path(Int, circleMapDegree(f), intZero) -> Empty,
+    p: Path(Circle_, f(base), f(base)),
+    r: IntMod(circleMapDegree(f))
+): Path(
+    FiberOf(Circle_, Circle_, f, f(base)),
+    followFiber(f, base, p, fst(circleFiberMod(f, h))(r)),
+    fst(circleFiberMod(f, h))(mul(
+        intModGroup(circleMapDegree(f)),
+        r,
+        intMod(circleMapDegree(f), fst(windingAt(f(base)))(p))
+    ))
+) =
+    circleMonodromyAt(f, circleMapDegree(f), refl, h, p, r)

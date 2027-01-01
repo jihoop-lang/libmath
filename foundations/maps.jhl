@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_, pathInd, pathToEquiv, ua_ }
+import "equivalence.jhl" { BiInv, composeEquiv, reverseEquiv }
+import "homotopy.jhl" { familyUnivalence, functionPaths }
+import "pathequiv.jhl" { pathEquiv }
+import "reindex.jhl" { fiberwiseSigma, reindexSigma, sigmaPathData }
+import "surjection.jhl" { FiberOf }
+import "totalspace.jhl" { projectionFiber }
+import "univalence.jhl" { univalence }
+
+// The total space of the fibers of f recovers its domain.
+pub def fiberTotal.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y): BiEquiv(X, Sigma(y: Y, FiberOf(X, Y, f, y))) =
+    let T = Sigma(y: Y, FiberOf(X, Y, f, y)) in
+    equiv_[X, T](
+        λ x => (f(x), (x, refl)),
+        λ t => fst(snd(t)),
+        λ x => refl,
+        λ t => let p = snd(snd(t)) in
+        path i => (p(i), (fst(snd(t)), path j => p(i & j)))
+    )
+
+pub def MapsTo.{u = 0, v = 0}(Z: Type(v)): Type(max(u + 1, v)) =
+    Sigma(X: Type(u), X -> Z)
+
+pub def EquivOver.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v), Z: Type(w)](f: X -> Z, g: Y -> Z): Type(max(max(u, v), w)) =
+    Sigma(e: BiEquiv(X, Y), Pi(x: X, Path(Z, f(x), g(fst(e)(x)))))
+
+// A map to Z and its family of fibers carry the same information.
+// Along the path given by fiberTotal, unglue supplies the projection
+// to Z at each intermediate point, including both endpoints.
+pub def familiesOver.{u = 0}(Z: Type(u)): BiEquiv(MapsTo.{u, u}(Z), Z -> Type(u)) =
+    let M = MapsTo.{u, u}(Z) in
+    let V = Z -> Type(u) in
+    let read = λ t: M => FiberOf(fst(t), Z, snd(t)) in
+    let build: V -> M = λ P => (Sigma(z: Z, P(z)), λ t => fst(t)) in
+    equiv_[M, V](
+        read,
+        build,
+        λ t => let e = fiberTotal(snd(t)) in
+        let T = Sigma(z: Z, read(t, z)) in
+        path i => (ua_(e, rev(i)), λ x => fst(biUnglue(rev(i), fst(t), T, e, x))),
+        λ P => path i => λ z => ua_(projectionFiber.{u, u}[Z](P, z), i)
+    )
+
+// Evaluate a line of functions on a moving input.
+pub def applyOver.{u = 0, v = 0}[X: Type(u), Y: Type(u), Z: Type(v)](
+    p: Path(Type(u), X, Y),
+    f: X -> Z,
+    g: Y -> Z,
+    h: PathP(path i => p(i) -> Z, f, g),
+    x: X
+): Path(Z, f(x), g(transport(p, x))) =
+    path i => h(i, transp(path j => p(i & j), rev(i), x))
+
+pub opaque applyOverBiInv.{u = 0, v = 0}[X: Type(u), Y: Type(u), Z: Type(v)](p: Path(Type(u), X, Y), f: X -> Z, g: Y -> Z): BiInv(
+    PathP(path i => p(i) -> Z, f, g),
+    Pi(x: X, Path(Z, f(x), g(transport(p, x)))),
+    applyOver.{u, v}[X, Y, Z](p, f, g)
+) =
+    let P = λ B: Type(u) => λ q: Path(Type(u), X, B) => Pi(k: B -> Z, BiInv(
+            PathP(path i => q(i) -> Z, f, k),
+            Pi(x: X, Path(Z, f(x), k(transport(q, x)))),
+            applyOver.{u, v}[X, B, Z](q, f, k)
+        )) in
+    let d: P(X, refl) = λ k => transport(
+            path t => BiInv(
+                Path(X -> Z, f, k),
+                Pi(x: X, Path(Z, f(x), k(transp(refl(X), rev(t), x)))),
+                λ h => λ x => path i => h(i, transp(refl(X), rev(t) | rev(i), x))
+            ),
+            snd(functionPaths.{u, v}[X](λ x => Z, f, k))
+        ) in
+    pathInd.{u + 1, max(u, v)}(Type(u), X, P, d, Y, p, g)
+
+// A path between maps to the same target is an equivalence of
+// domains together with the commuting triangle, including its homotopy.
+pub def mapOverPath.{u = 0, v = 0}[X: Type(u), Y: Type(u), Z: Type(v)](f: X -> Z, g: Y -> Z): BiEquiv(Path(MapsTo.{u, v}(Z), (X, f), (Y, g)), EquivOver.{u, u, v}[X, Y, Z](f, g)) =
+    let L = Path(Type(u), X, Y) in
+    let E = BiEquiv(X, Y) in
+    let P = λ p: L => PathP(path i => p(i) -> Z, f, g) in
+    let Q = λ e: E => Pi(x: X, Path(Z, f(x), g(fst(e)(x)))) in
+    let R = λ p: L => Q(pathToEquiv(p)) in
+    let U = Path(MapsTo.{u, v}(Z), (X, f), (Y, g)) in
+    let V = Sigma(p: L, P(p)) in
+    let W = Sigma(p: L, R(p)) in
+    let first = sigmaPathData.{u + 1, max(u, v)}[Type(u)](λ T => T -> Z, (X, f), (Y, g)) in
+    let second = fiberwiseSigma.{u + 1, max(u, v), max(u, v)}[L](
+            P,
+            R,
+            λ p => (
+                applyOver.{u, v}[X, Y, Z](p, f, g),
+                applyOverBiInv.{u, v}[X, Y, Z](p, f, g)
+            )
+        ) in
+    let third = reindexSigma.{u + 1, u, max(u, v)}[L, E](univalence(X, Y), Q) in
+    composeEquiv[U, W, EquivOver.{u, u, v}[X, Y, Z](f, g)](composeEquiv[U, V, W](first, second), third)
+
+pub def fiberClassification.{u = 0}[X: Type(u), Y: Type(u), Z: Type(u)](f: X -> Z, g: Y -> Z): BiEquiv(
+    EquivOver.{u, u, u}[X, Y, Z](f, g),
+    Pi(z: Z, BiEquiv(FiberOf(X, Z, f, z), FiberOf(Y, Z, g, z)))
+) =
+    let V = Path(MapsTo.{u, u}(Z), (X, f), (Y, g)) in
+    let F = FiberOf(X, Z, f) in
+    let G = FiberOf(Y, Z, g) in
+    let W = Path(Z -> Type(u), F, G) in
+    let T = Pi(z: Z, BiEquiv(F(z), G(z))) in
+    let e = reverseEquiv[V, EquivOver.{u, u, u}[X, Y, Z](f, g)](mapOverPath.{u, u}[X, Y, Z](f, g)) in
+    let p = pathEquiv(familiesOver(Z), (X, f), (Y, g)) in
+    composeEquiv[EquivOver.{u, u, u}[X, Y, Z](f, g), W, T](
+        composeEquiv[EquivOver.{u, u, u}[X, Y, Z](f, g), V, W](e, p),
+        familyUnivalence.{u, u}[Z](F, G)
+    )

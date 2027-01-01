@@ -1,0 +1,144 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, funext }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "arithmetic.jhl" {
+    cardAdd,
+    cardMul,
+    cardOne,
+    cardPow,
+    cardZero,
+    emptyObject,
+    expObject,
+    oneObject,
+    prodObject,
+    sumObject
+}
+import "basic.jhl" { Cardinal, cardLaw, cardLaw3, cardPath }
+
+// Splitting a function on a coproduct gives a pair of functions.
+pub def splitDomain(A: Type, B: Type, C: Type): BiEquiv(Alternative(B, C) -> A, Prod(B -> A, C -> A)) =
+    let S = Alternative(B, C) in
+    let put: (S -> A) -> Prod(B -> A, C -> A) = λ f => (λ b => f(onLeft(B, C, b)), λ c => f(onRight(B, C, c))) in
+    let get = λ p: Prod(B -> A, C -> A) => λ z: S => match z {
+            onLeft(b) => fst(p)(b),
+            onRight(c) => snd(p)(c)
+        } in
+    equiv_(
+        put,
+        get,
+        λ f => funext(
+            get(put(f)),
+            f,
+            λ z => match z {
+                onLeft(_) => refl,
+                onRight(_) => refl
+            }
+        ),
+        λ p => refl
+    )
+
+pub opaque cardPowAdd(x: Cardinal, y: Cardinal, z: Cardinal): Path(Cardinal, cardPow(x, cardAdd(y, z)), cardMul(cardPow(x, y), cardPow(x, z))) =
+    cardLaw3(
+        λ a => λ b => λ c => cardPow(a, cardAdd(b, c)),
+        λ a => λ b => λ c => cardMul(cardPow(a, b), cardPow(a, c)),
+        λ X => λ Y => λ Z => cardPath(
+            expObject(X, sumObject(Y, Z)),
+            prodObject(expObject(X, Y), expObject(X, Z)),
+            splitDomain(fst(X), fst(Y), fst(Z))
+        ),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardMulPow(x: Cardinal, y: Cardinal, z: Cardinal): Path(Cardinal, cardPow(cardMul(x, y), z), cardMul(cardPow(x, z), cardPow(y, z))) =
+    cardLaw3(
+        λ a => λ b => λ c => cardPow(cardMul(a, b), c),
+        λ a => λ b => λ c => cardMul(cardPow(a, c), cardPow(b, c)),
+        λ X => λ Y => λ Z => cardPath(
+            expObject(prodObject(X, Y), Z),
+            prodObject(expObject(X, Z), expObject(Y, Z)),
+            equiv_[fst(Z) -> Prod(fst(X), fst(Y)), Prod(fst(Z) -> fst(X), fst(Z) -> fst(Y))](
+                λ f => (λ t => fst(f(t)), λ t => snd(f(t))),
+                λ p => λ t => (fst(p)(t), snd(p)(t)),
+                λ f => refl,
+                λ p => refl
+            )
+        ),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardPowPow(x: Cardinal, y: Cardinal, z: Cardinal): Path(Cardinal, cardPow(cardPow(x, y), z), cardPow(x, cardMul(y, z))) =
+    cardLaw3(
+        λ a => λ b => λ c => cardPow(cardPow(a, b), c),
+        λ a => λ b => λ c => cardPow(a, cardMul(b, c)),
+        λ X => λ Y => λ Z => cardPath(
+            expObject(expObject(X, Y), Z),
+            expObject(X, prodObject(Y, Z)),
+            equiv_[fst(Z) -> fst(Y) -> fst(X), Prod(fst(Y), fst(Z)) -> fst(X)](
+                λ f => λ p => f(snd(p), fst(p)),
+                λ g => λ c => λ b => g((b, c)),
+                λ f => refl,
+                λ g => refl
+            )
+        ),
+        x,
+        y,
+        z
+    )
+
+pub opaque cardPowZero(x: Cardinal): Path(Cardinal, cardPow(x, cardZero), cardOne) =
+    cardLaw(
+        λ a => cardPow(a, cardZero),
+        λ a => cardOne,
+        λ X => cardPath(
+            expObject(X, emptyObject),
+            oneObject,
+            equiv_[Empty -> fst(X), One](
+                λ f => star,
+                λ u => absurd(fst(X)),
+                λ f => funext(absurd(fst(X)), f, λ e => match e {}),
+                onePath
+            )
+        ),
+        x
+    )
+
+pub opaque cardPowOne(x: Cardinal): Path(Cardinal, cardPow(x, cardOne), x) =
+    cardLaw(
+        λ a => cardPow(a, cardOne),
+        λ a => a,
+        λ X => cardPath(
+            expObject(X, oneObject),
+            X,
+            equiv_[One -> fst(X), fst(X)](
+                λ f => f(star),
+                λ a => λ u => a,
+                λ f => path i => λ u => f(onePath(u, i)),
+                λ a => refl
+            )
+        ),
+        x
+    )
+
+pub opaque cardOnePow(x: Cardinal): Path(Cardinal, cardPow(cardOne, x), cardOne) =
+    cardLaw(
+        cardPow(cardOne),
+        λ a => cardOne,
+        λ X => cardPath(
+            expObject(oneObject, X),
+            oneObject,
+            equiv_[fst(X) -> One, One](
+                λ f => star,
+                λ u => λ a => star,
+                λ f => path i => λ a => onePath(f(a), i),
+                onePath
+            )
+        ),
+        x
+    )

@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../algebra/grouphom.jhl" { GroupHom, homInverse }
+import "../algebra/grouppath.jhl" { Groups, groupPath }
+import "../algebra/hom.jhl" { GroupIso, composeIso, isoInjective, makeGroupIso, reverseIso }
+import "../algebra/intgroup.jhl" { integerGroup, negInt }
+import "../data/integer.jhl" { Int, addInt }
+import "../data/intset.jhl" { intSet }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/effective.jhl" { setTruncPath }
+import "../foundations/settrunc.jhl" { setTruncExt, setTruncRec, truncIsSet }
+import "../foundations/truncation.jhl" { Trunc, truncIsProp, truncRec }
+import "circle.jhl" { Circle_, base }
+import "fundamental.jhl" { mapLoopConcat }
+pub import "higher.jhl" { Pi2, secondGroup, squareClass }
+import "hopf.jhl" {
+    SphereLoops,
+    SphereSquares,
+    boundarySuspended,
+    hopfBoundary,
+    meridian,
+    sphereDegree,
+    sphereTurns,
+    suspendLoop
+}
+import "hopfcode.jhl" { suspendedBoundary }
+import "pi1.jhl" { circlePi1, circlePi1Iso, loopsSet }
+import "sphere.jhl" { Sphere, pole }
+import "winding.jhl" { Loops }
+
+pub def spherePi2(): Group(Pi2(Sphere, pole)) = secondGroup(Sphere, pole)
+
+// Suspension respects concatenation by functoriality of meridian.
+// The Hopf boundary descends to classes because circle loops form a
+// set. The two homotopies provide inverse laws in opposite directions.
+pub def suspensionIso(): GroupIso(Loops, Pi2(Sphere, pole), circlePi1, spherePi2) =
+    let Q = Pi2(Sphere, pole) in
+    let c = squareClass(Sphere, pole) in
+    let h: GroupHom(Loops, Q, circlePi1, spherePi2) = (
+            λ p => c(suspendLoop(p)),
+            λ p => λ q => path i => c(mapLoopConcat[Circle_, SphereLoops](meridian, base, p, q, i))
+        ) in
+    let back = setTruncRec[SphereSquares, Loops](hopfBoundary, loopsSet) in
+    let fixes = setTruncExt[SphereSquares, Q](
+            truncIsSet(SphereSquares),
+            λ x => fst(h)(back(x)),
+            λ x => x,
+            suspendedBoundary
+        ) in
+    makeGroupIso[Loops, Q](circlePi1, spherePi2, h, back, boundarySuspended, λ x => path i => fixes(i, x))
+
+pub def spherePi2Iso(): GroupIso(Pi2(Sphere, pole), Int, spherePi2, integerGroup) =
+    composeIso[Pi2(Sphere, pole), Loops, Int](
+        spherePi2,
+        circlePi1,
+        integerGroup,
+        reverseIso[Loops, Pi2(Sphere, pole)](circlePi1, spherePi2, suspensionIso),
+        circlePi1Iso
+    )
+
+pub def classDegree(): Pi2(Sphere, pole) -> Int = fst(fst(spherePi2Iso))
+
+pub lemma classDegreeBeta(p: SphereSquares): Path(Int, classDegree(squareClass(Sphere, pole, p)), sphereDegree(p)) =
+    refl
+
+pub lemma sphereNormalForm(p: SphereSquares): Path(
+    Pi2(Sphere, pole),
+    squareClass(Sphere, pole, sphereTurns(sphereDegree(p))),
+    squareClass(Sphere, pole, p)
+) =
+    fst(snd(snd(spherePi2Iso)))(squareClass(Sphere, pole, p))
+
+pub lemma degreeConcat(p: SphereSquares, q: SphereSquares): Path(Int, sphereDegree(concat(p, refl(pole), q)), addInt(sphereDegree(p), sphereDegree(q))) =
+    snd(fst(spherePi2Iso))(squareClass(Sphere, pole, p))(squareClass(Sphere, pole, q))
+
+pub lemma degreeReverse(p: SphereSquares): Path(Int, sphereDegree(sym(p)), negInt(sphereDegree(p))) =
+    homInverse[Pi2(Sphere, pole), Int](spherePi2, integerGroup, fst(spherePi2Iso), squareClass(Sphere, pole, p))
+
+// Equality of degrees characterizes mere homotopy relative to the
+// boundary. There is no choice of a particular homotopy in this law.
+pub lemma sameDegree(p: SphereSquares, q: SphereSquares): BiEquiv(Path(Int, sphereDegree(p), sphereDegree(q)), Trunc(Path(SphereSquares, p, q))) =
+    let E = Path(Int, sphereDegree(p), sphereDegree(q)) in
+    let D = Path(SphereSquares, p, q) in
+    let c = squareClass(Sphere, pole) in
+    let h = intSet(sphereDegree(p), sphereDegree(q)) in
+    let get = λ e: E => fst(setTruncPath(SphereSquares, p, q))(isoInjective[Pi2(Sphere, pole), Int, spherePi2, integerGroup](spherePi2Iso, c(p), c(q), e)) in
+    let put = truncRec[D, E](λ r => path i => sphereDegree(r(i)), h) in
+    equiv_[E, Trunc(D)](get, put, λ e => h(put(get(e)), e), λ r => truncIsProp(D, get(put(r)), r))
+
+pub lemma sphereGroupPath(): Path(Groups, (Pi2(Sphere, pole), spherePi2), (Int, integerGroup)) =
+    groupPath[Pi2(Sphere, pole), Int](spherePi2, integerGroup, spherePi2Iso)
+
+pub lemma sphereGroupBeta(p: SphereSquares): Path(
+    Int,
+    transport(path i => fst(sphereGroupPath(i)), squareClass(Sphere, pole, p)),
+    sphereDegree(p)
+) =
+    refl

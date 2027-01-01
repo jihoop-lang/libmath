@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" {
+    DualF2,
+    dualLocal,
+    dualResidue,
+    dualRing,
+    dualSquare,
+    dualUnit,
+    epsilon,
+    epsilonNonzero
+}
+import "../algebra/f2.jhl" { f2CommRing }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "affine.jhl" { structureRingSheaf }
+import "affinemap.jhl" { affineMap, affinePull }
+import "global.jhl" { globalElementLaws, globalZero }
+import "localspec.jhl" { localGlobalSections, localValue }
+import "ringsheaf.jhl" { sectionMul, sectionZero }
+import "scheme.jhl" { GlobalSections, Scheme, SchemeMorphism, affineScheme, pullGlobal }
+import "space.jhl" { whole }
+import "spectrum.jhl" { Spec, basicProduct, basicZero, closedPoint, specExt, unitBasic }
+import "structure.jhl" { globalElement }
+import "zariski.jhl" { zariski }
+
+// Spec of the dual numbers has a single point. Every element with
+// zero constant term squares to zero, so its basic open is empty.
+pub def fatPoint(): Scheme = affineScheme(dualRing)
+
+pub def originDual(): Spec(dualRing) = closedPoint(dualRing, dualLocal)
+
+pub opaque onlyDualPoint(p: Spec(dualRing)): Path(Spec(dualRing), originDual, p) =
+    let outside = λ x: DualF2 => λ t: fst(p)(x) => let h = basicProduct(dualRing, p, x, x, t, t) in
+        let e = dualSquare(fst(x), snd(x)) in
+        let v = transport(path i => fst(p)(e(i)), h) in
+        dualUnit(x, constantAtPoint(p, fst(x), v)) in
+    specExt(dualRing, originDual, p, unitBasic(dualRing, p), outside)
+
+pub lemma constantAtPoint(p: Spec(dualRing), b: Bool): fst(p)((b, false)) -> Path(Bool, b, true) =
+    if b { λ t => refl } else { λ t => absurd(Path(Bool, false, true), basicZero(dualRing, p, t)) }
+
+pub def infinitesimal(): GlobalSections(fatPoint) = globalElement(dualRing, epsilon)
+
+pub lemma fatSections(): BiEquiv(DualF2, GlobalSections(fatPoint)) =
+    localGlobalSections(dualRing, dualLocal)
+
+pub lemma readInfinitesimal(): Path(DualF2, localValue(dualRing, dualLocal, infinitesimal), epsilon) =
+    refl
+
+// The infinitesimal is a nonzero global section whose square is zero.
+pub def fatZero(): GlobalSections(fatPoint) =
+    sectionZero(zariski(dualRing), structureRingSheaf(dualRing), whole(zariski(dualRing)))
+
+pub lemma infinitesimalNonzero(): Path(GlobalSections(fatPoint), infinitesimal, fatZero) -> Empty =
+    λ p => epsilonNonzero(path i => localValue(dualRing, dualLocal, p(i)))
+
+pub lemma infinitesimalSquare(): Path(
+    GlobalSections(fatPoint),
+    sectionMul(
+        zariski(dualRing),
+        structureRingSheaf(dualRing),
+        whole(zariski(dualRing)),
+        infinitesimal,
+        infinitesimal
+    ),
+    fatZero
+) =
+    let m = fst(snd(globalElementLaws(dualRing))) in
+    path i => hcomp(
+        GlobalSections(fatPoint),
+        globalElement(dualRing, (false, false)),
+        rev(i),
+        path j => m(epsilon, epsilon, j),
+        i,
+        path j => globalZero(dualRing, j)
+    )
+
+// Pulling back to the residue field kills this section.
+pub def reducedPoint(): SchemeMorphism(affineScheme(f2CommRing), fatPoint) =
+    affineMap[DualF2, Bool](dualRing, f2CommRing, dualResidue)
+
+pub lemma infinitesimalResidue(): Path(
+    GlobalSections(affineScheme(f2CommRing)),
+    pullGlobal(affineScheme(f2CommRing), fatPoint, reducedPoint, infinitesimal),
+    sectionZero(zariski(f2CommRing), structureRingSheaf(f2CommRing), whole(zariski(f2CommRing)))
+) =
+    path i => hcomp(
+        GlobalSections(affineScheme(f2CommRing)),
+        globalElement(f2CommRing, false),
+        rev(i),
+        path j => affinePull[DualF2, Bool](dualRing, f2CommRing, dualResidue, epsilon, rev(j)),
+        i,
+        path j => globalZero(f2CommRing, j)
+    )

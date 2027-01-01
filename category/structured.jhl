@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath, subtypeSet }
+import "category.jhl" {
+    Category,
+    Composition,
+    Hom,
+    catAssoc,
+    catId,
+    compose,
+    homSet,
+    idThen,
+    makeCategory,
+    setCategory,
+    thenId
+}
+
+// Add a proposition to each hom-set of a base category, indexing
+// the objects by their underlying objects in the base category.
+pub def structuredOver.{o = 0, h = 0, u = 0}[O: Type(o), X: Type(u)](
+    C: Category.{o, h}(O),
+    base: X -> O,
+    P: Pi(x: X, Pi(y: X, Hom(C, base(x), base(y)) -> Type(h))),
+    prop: Pi(x: X, Pi(y: X, Pi(f: Hom(C, base(x), base(y)), IsProp(P(x, y, f))))),
+    identity: Pi(x: X, P(x, x, catId(C, base(x)))),
+    closed: Pi(x: X, Pi(y: X, Pi(z: X, Pi(f: Sigma(a: Hom(C, base(x), base(y)), P(x, y, a)), Pi(g: Sigma(b: Hom(C, base(y), base(z)), P(y, z, b)), P(x, z, compose(C, base(x), base(y), base(z), fst(f), fst(g))))))))
+): Category.{u, h}(X) =
+    let H = λ x: X => λ y: X => Sigma(f: Hom(C, base(x), base(y)), P(x, y, f)) in
+    let id: Pi(x: X, H(x, x)) = λ x => (catId(C, base(x)), identity(x)) in
+    let c: Composition.{u, h}[X](H) = λ x => λ y => λ z => λ f => λ g => (compose(C, base(x), base(y), base(z), fst(f), fst(g)), closed(x, y, z, f, g)) in
+    let ext = λ x: X => λ y: X => subtypePath.{h, h}[Hom(C, base(x), base(y))](P(x, y), prop(x, y)) in
+    makeCategory.{u, h}[X](
+        H,
+        id,
+        c,
+        λ x => λ y => subtypeSet.{h, h}[Hom(C, base(x), base(y))](P(x, y), prop(x, y), homSet(C, base(x), base(y))),
+        (
+            λ x => λ y => λ f => ext(x, y, c(x, x, y, id(x), f), f, idThen(C, base(x), base(y), fst(f))),
+            (
+                λ x => λ y => λ f => ext(x, y, c(x, y, y, f, id(y)), f, thenId(C, base(x), base(y), fst(f))),
+                λ w => λ x => λ y => λ z => λ f => λ g => λ k => ext(
+                    w,
+                    z,
+                    c(w, y, z, c(w, x, y, f, g), k),
+                    c(w, x, z, f, c(x, y, z, g, k)),
+                    catAssoc(C, base(w), base(x), base(y), base(z), fst(f), fst(g), fst(k))
+                )
+            )
+        )
+    )
+
+// Structure-preserving maps form a category whenever the preservation
+// law is a proposition closed under identities and composition.
+pub def structuredCategory.{o = 0, u = 0}[O: Type(o)](
+    A: O -> Type(u),
+    s: Pi(x: O, IsSet(A(x))),
+    P: Pi(x: O, Pi(y: O, (A(x) -> A(y)) -> Type(u))),
+    prop: Pi(x: O, Pi(y: O, Pi(f: A(x) -> A(y), IsProp(P(x, y, f))))),
+    identity: Pi(x: O, P(x, x, λ a => a)),
+    closed: Pi(x: O, Pi(y: O, Pi(z: O, Pi(f: Sigma(h: A(x) -> A(y), P(x, y, h)), Pi(g: Sigma(h: A(y) -> A(z), P(y, z, h)), P(x, z, λ a => fst(g)(fst(f)(a))))))))
+): Category.{o, u}(O) =
+    structuredOver.{o, u, o}[O, O](setCategory.{o, u}[O](A, s), λ x => x, P, prop, identity, closed)

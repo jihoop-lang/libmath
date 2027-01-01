@@ -1,0 +1,143 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/descent.jhl" { preservesOn }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar, dualVariable, timesVariable }
+import "../algebra/group.jhl" { groupSet, invMul, unitMul }
+import "../algebra/grouphom.jhl" { idHom }
+import "../algebra/groupkernel.jhl" { fromKernel }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso }
+import "../algebra/principalideal.jhl" { Multiples, principalIdeal }
+import "../algebra/product.jhl" { prodGroup }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue }
+import "../algebra/ring.jhl" { CommRing, additive, distribRight, oneTimes, plus, ringOne, ringZero, times }
+import "../algebra/ringhom.jhl" { ringSet }
+import "../algebra/subgroup.jhl" { difference }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/quotient.jhl" { classOnto, quotExt, quotRec, relate }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc, truncIsProp, truncRec }
+import "dualquotient.jhl" { DualForms, dualForm, dualFormsModule, twiceEpsilon }
+
+pub def ringTwo[A: Type](C: CommRing(A)): A =
+    plus(fst(C), ringOne(fst(C)), ringOne(fst(C)))
+
+pub def ModuloTwo[A: Type](C: CommRing(A)): Type = QuotRing(C, Multiples(C, ringTwo(C)))
+
+pub def moduloTwoRing[A: Type](C: CommRing(A)): CommRing(ModuloTwo(C)) =
+    let t = ringTwo(C) in
+    quotientRing(C, Multiples(C, t), principalIdeal(C, t))
+
+pub def reduceTwo[A: Type](C: CommRing(A), x: A): ModuloTwo(C) =
+    residue(C, Multiples(C, ringTwo(C)), x)
+
+// Multiplication by 2ε sends (a,b) to (0,2a).
+pub opaque timesTwiceEpsilon[A: Type](C: CommRing(A), x: Dual(A)): Path(
+    Dual(A),
+    times(fst(dualExtension(C)), twiceEpsilon(C), x),
+    (ringZero(fst(C)), times(fst(C), ringTwo(C), fst(x)))
+) =
+    let R = fst(C) in
+    let B = fst(dualExtension(C)) in
+    let t = dualVariable(C) in
+    let one = ringOne(R) in
+    let a = fst(x) in
+    let d = concat(
+            distribRight(R, a, one, one),
+            plus(R, a, a),
+            path i => plus(R, oneTimes(R, a, i), oneTimes(R, a, i))
+        ) in
+    let u = timesVariable(C, x) in
+    path i => hcomp(
+        Dual(A),
+        plus(B, u(i), u(i)),
+        rev(i),
+        path j => distribRight(B, x, t, t, rev(j)),
+        i,
+        path j => (unitMul(additive(R), ringZero(R), j), d(rev(j)))
+    )
+
+private opaque readMultiple[A: Type](C: CommRing(A), x: Dual(A)): Multiples(dualExtension(C), twiceEpsilon(C), x) -> Prod(Path(A, fst(x), ringZero(fst(C))), Multiples(C, ringTwo(C), snd(x))) =
+    let B = dualExtension(C) in
+    let m = times(fst(B), twiceEpsilon(C)) in
+    let F = FiberOf(A, A, times(fst(C), ringTwo(C)), snd(x)) in
+    let Y = Prod(Path(A, fst(x), ringZero(fst(C))), Multiples(C, ringTwo(C), snd(x))) in
+    truncRec[FiberOf(Dual(A), Dual(A), m, x), Y](
+        λ t => let y = fst(t) in
+        let p = concat(sym(timesTwiceEpsilon(C, y)), x, snd(t)) in
+        (path i => fst(p(rev(i))), inc(F, (fst(y), path i => snd(p(i))))),
+        λ p => λ q => path i => (
+            ringSet(C, fst(x), ringZero(fst(C)), fst(p), fst(q), i),
+            truncIsProp(F, snd(p), snd(q), i)
+        )
+    )
+
+private opaque writeMultiple[A: Type](
+    C: CommRing(A),
+    x: Dual(A),
+    h: Path(A, fst(x), ringZero(fst(C))),
+    k: Multiples(C, ringTwo(C), snd(x))
+): Multiples(dualExtension(C), twiceEpsilon(C), x) =
+    let G = FiberOf(Dual(A), Dual(A), times(fst(dualExtension(C)), twiceEpsilon(C)), x) in
+    truncRec[
+        FiberOf(A, A, times(fst(C), ringTwo(C)), snd(x)),
+        Multiples(dualExtension(C), twiceEpsilon(C), x)
+    ](
+        λ t => let y = fst(dualScalar(C))(fst(t)) in
+        inc(G, (y, concat(timesTwiceEpsilon(C, y), x, path i => (h(rev(i)), snd(t)(i))))),
+        truncIsProp(G),
+        k
+    )
+
+// The additive coordinates of (a + bε) dε are (a, [b] mod 2A).
+// Both maps descend through set quotients, without choosing representatives.
+pub def dualFormCoordinates[A: Type](C: CommRing(A)): GroupIso(
+    DualForms(C),
+    Prod(A, ModuloTwo(C)),
+    fst(fst(dualFormsModule(C))),
+    prodGroup[A, ModuloTwo(C)](additive(fst(C)), additive(fst(moduloTwoRing(C))))
+) =
+    let B = dualExtension(C) in
+    let G = additive(fst(C)) in
+    let H = additive(fst(B)) in
+    let Q = DualForms(C) in
+    let F = fst(fst(dualFormsModule(C))) in
+    let T = ModuloTwo(C) in
+    let D = Prod(A, T) in
+    let L = prodGroup[A, T](G, additive(fst(moduloTwoRing(C)))) in
+    let R = CosetRel(H, Multiples(B, twiceEpsilon(C))) in
+    let S = CosetRel(G, Multiples(C, ringTwo(C))) in
+    let read = quotRec[Dual(A), D](
+            R,
+            groupSet(L),
+            λ x => (fst(x), reduceTwo(C, snd(x))),
+            λ x => λ y => λ k => let u = readMultiple(C, difference(H, x, y), k) in
+            path i => (
+                fromKernel[A, A](G, G, idHom(G), fst(x), fst(y), fst(u), i),
+                relate(A, S, snd(x), snd(y), snd(u), i)
+            )
+        ) in
+    let row = λ a: A => quotRec[A, Q](
+            S,
+            groupSet(F),
+            λ b => dualForm(C, (a, b)),
+            λ x => λ y => λ k => relate(
+                Dual(A),
+                R,
+                (a, x),
+                (a, y),
+                writeMultiple(C, difference(H, (a, x), (a, y)), invMul(G, a), k)
+            )
+        ) in
+    let put = λ p: D => row(fst(p), snd(p)) in
+    let add = preservesOn[Dual(A), Q, D](dualForm(C), classOnto(Dual(A), R), F, L, read, λ x => λ y => refl) in
+    let left = quotExt[Dual(A), Q](R, groupSet(F), λ q => put(read(q)), λ q => q, λ x => refl) in
+    let right = λ a: A => quotExt[A, D](S, groupSet(L), λ t => read(row(a, t)), λ t => (a, t), λ b => refl) in
+    makeGroupIso[Q, D](
+        F,
+        L,
+        (read, add),
+        put,
+        λ q => path i => left(i, q),
+        λ p => path i => right(fst(p), i, snd(p))
+    )

@@ -1,0 +1,97 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, mul, unit }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv, reflectBiInv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/truncation.jhl" { truncMap2, truncRec }
+import "klabels.jhl" { translateEquivariant }
+import "torsor.jhl" {
+    K1,
+    TorsorLaws,
+    makeTorsor,
+    orbitEquiv,
+    torsorAct,
+    torsorAssoc,
+    torsorInhabited,
+    torsorPath,
+    torsorSet,
+    torsorUnit
+}
+import "torsorhom.jhl" { TorsorHom, evaluateTorsorHom, torsorHomAt, torsorHomExt, torsorHomSet }
+
+// Let A act pointwise on the equivariant maps X -> Y. Commutativity
+// ensures that every translate remains equivariant.
+pub def shiftTorsorHom[A: Type](
+    D: AbelianGroup(A),
+    X: K1(A, fst(D)),
+    Y: K1(A, fst(D)),
+    g: A,
+    f: TorsorHom(fst(D), X, Y)
+): TorsorHom(fst(D), X, Y) =
+    let G = fst(D) in
+    let act = torsorAct(G, Y) in
+    (
+        λ x => act(g, fst(f)(x)),
+        λ h => λ x => concat(
+            path i => act(g, snd(f)(h)(x)(i)),
+            act(h, act(g, fst(f)(x))),
+            translateEquivariant(D, Y, g, h, fst(f)(x))
+        )
+    )
+
+private opaque translationLaws[A: Type](D: AbelianGroup(A), X: K1(A, fst(D)), Y: K1(A, fst(D))): TorsorLaws(fst(D), TorsorHom(fst(D), X, Y), shiftTorsorHom(D, X, Y)) =
+    let G = fst(D) in
+    let F = TorsorHom(G, X, Y) in
+    let act = shiftTorsorHom(D, X, Y) in
+    let orbit = λ f: F => λ g: A => act(g, f) in
+    let U = torsorSet(G, X) in
+    let V = torsorSet(G, Y) in
+    (
+        truncMap2[U, V, F](torsorHomAt(G, X, Y), torsorInhabited(G, X), torsorInhabited(G, Y)),
+        (
+            λ f => torsorHomExt(G, X, Y, act(unit(G), f), f, λ x => torsorUnit(G, Y, fst(f)(x))),
+            (
+                λ g => λ h => λ f => torsorHomExt(
+                    G,
+                    X,
+                    Y,
+                    act(mul(G, g, h), f),
+                    act(g, act(h, f)),
+                    λ x => torsorAssoc(G, Y, g, h, fst(f)(x))
+                ),
+                λ f => truncRec[U, BiInv(A, F, orbit(f))](
+                    λ u => reflectBiInv[A, F, V](
+                        orbit(f),
+                        evaluateTorsorHom(G, X, Y, u),
+                        snd(orbitEquiv(G, Y, fst(f)(u)))
+                    ),
+                    isBiInvProp[A, F](orbit(f)),
+                    torsorInhabited(G, X)
+                )
+            )
+        )
+    )
+
+// Translation by X sends Y to the torsor of equivariant maps X -> Y.
+// Its value at X has a distinguished point, the identity map.
+pub def translateTorsor[A: Type](D: AbelianGroup(A), X: K1(A, fst(D)), Y: K1(A, fst(D))): K1(A, fst(D)) =
+    let G = fst(D) in
+    makeTorsor(
+        G,
+        TorsorHom(G, X, Y),
+        torsorHomSet(G, X, Y),
+        shiftTorsorHom(D, X, Y),
+        translationLaws(D, X, Y)
+    )
+
+// A mark on X identifies the entire translation with the identity.
+pub def evaluateTranslation[A: Type](D: AbelianGroup(A), X: K1(A, fst(D)), u: torsorSet(fst(D), X)): Path(K1(A, fst(D)) -> K1(A, fst(D)), translateTorsor(D, X), λ Y => Y) =
+    let G = fst(D) in
+    path i => λ Y => torsorPath(
+        G,
+        translateTorsor(D, X, Y),
+        Y,
+        evaluateTorsorHom(G, X, Y, u),
+        λ g => λ f => refl,
+        i
+    )

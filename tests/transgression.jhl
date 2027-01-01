@@ -1,0 +1,145 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, trueNonzero }
+import "../algebra/group.jhl" { AbelianGroup, groupSet, unit }
+import "../algebra/grouphom.jhl" { GroupHom, homUnit, idHom }
+import "../algebra/product.jhl" { pairHom, prodAbelian, secondHom }
+import "../cohomology/complex.jhl" { Cochain, Cohomology, cochainGroup, cohomologyClass, cohomologyGroup, zeroHom }
+import "../cohomology/morphism.jhl" { CochainMap }
+import "../cohomology/transgression.jhl" { CochainCokernel, CochainKernel, transgressClass, transgression }
+import "../cohomology/zerodifferential.jhl" { zeroDifferentialIso }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { FiberOf, sectionOnto }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+
+// In every degree the sequence is A → A² → A² → A with maps
+// x ↦ (x,0), (x,y) ↦ (y,0), (x,y) ↦ y. Use the middle arrow
+// itself as the cochain differential of both copies of A².
+pub def ends(A: Type, n: Nat): Type = A
+
+pub def pairs(A: Type, n: Nat): Type = Prod(A, A)
+
+pub def outer[A: Type](G: AbelianGroup(A)): Cochain(ends(A)) =
+    (λ n => G, (λ n => zeroHom[A, A](fst(G), fst(G)), λ n => λ x => refl))
+
+private def middleMap[A: Type](G: AbelianGroup(A)): let H = fst(prodAbelian[A, A](G, G)) in
+GroupHom(Prod(A, A), Prod(A, A), H, H) =
+    let H = fst(prodAbelian[A, A](G, G)) in
+    pairHom[Prod(A, A), A, A](
+        H,
+        fst(G),
+        fst(G),
+        secondHom[A, A](fst(G), fst(G)),
+        zeroHom[Prod(A, A), A](H, fst(G))
+    )
+
+pub def middle[A: Type](G: AbelianGroup(A)): Cochain(pairs(A)) =
+    (λ n => prodAbelian[A, A](G, G), (λ n => middleMap(G), λ n => λ x => refl))
+
+pub def left[A: Type](G: AbelianGroup(A)): CochainMap[ends(A), pairs(A)](outer(G), middle(G)) =
+    (
+        λ n => pairHom[A, A, A](fst(G), fst(G), fst(G), idHom(fst(G)), zeroHom[A, A](fst(G), fst(G))),
+        λ n => λ x => refl
+    )
+
+pub def arrow[A: Type](G: AbelianGroup(A)): CochainMap[pairs(A), pairs(A)](middle(G), middle(G)) =
+    (λ n => middleMap(G), λ n => λ x => refl)
+
+pub def right[A: Type](G: AbelianGroup(A)): CochainMap[pairs(A), ends(A)](middle(G), outer(G)) =
+    (λ n => secondHom[A, A](fst(G), fst(G)), λ n => λ x => refl)
+
+pub opaque kernel[A: Type](G: AbelianGroup(A)): CochainKernel[ends(A), pairs(A), pairs(A)](outer(G), middle(G), middle(G), left(G), arrow(G)) =
+    λ n => (
+        λ x => λ y => λ p => path i => fst(p(i)),
+        (λ a => refl, λ x => λ p => (fst(x), path i => (fst(x), fst(p(rev(i))))))
+    )
+
+pub opaque cokernel[A: Type](G: AbelianGroup(A)): CochainCokernel[pairs(A), pairs(A), ends(A)](middle(G), middle(G), outer(G), arrow(G), right(G)) =
+    let P = Prod(A, A) in
+    let z = unit(fst(G)) in
+    let s: A -> P = λ x => (z, x) in
+    let q = fst(middleMap(G)) in
+    λ n => (
+        sectionOnto[P, A](λ t => snd(t), s, λ x => refl),
+        λ t => let F = FiberOf(P, P, q, t) in
+        let E = Path(A, snd(t), z) in
+        let prop = groupSet(fst(G), snd(t), z) in
+        let f = λ e: E => inc(F, (s(fst(t)), path i => (fst(t), e(rev(i))))) in
+        let g = truncRec[F, E](λ v => path i => snd(snd(v)(rev(i))), prop) in
+        equiv_[E, Trunc(F)](f, g, λ e => prop(g(f(e)), e), λ v => truncIsProp(F, f(g(v)), v))
+    )
+
+private def move[A: Type](G: AbelianGroup(A), n: Nat): let E = ends(A) in
+let F = outer(G) in
+let m = suc(suc(n)) in
+GroupHom(
+    Cohomology[E](F, n),
+    Cohomology[E](F, m),
+    cohomologyGroup[E](F, n),
+    cohomologyGroup[E](F, m)
+) =
+    let E = ends(A) in
+    let P = pairs(A) in
+    fst(transgression[E, P, P, E](
+            outer(G),
+            middle(G),
+            middle(G),
+            outer(G),
+            left(G),
+            arrow(G),
+            right(G),
+            kernel(G),
+            cokernel(G),
+            n
+        ))
+
+// Choose (0,x) for both lifts. The answer has coordinate x even
+// though both middle complexes have zero cohomology in positive degrees.
+pub lemma movesClass[A: Type](G: AbelianGroup(A), n: Nat, x: A): let value = λ m: Nat => cohomologyClass[ends(A)](outer(G), m, (x, refl)) in
+Path(
+    Cohomology[ends(A)](outer(G), suc(suc(n))),
+    fst(move(G, n))(value(n)),
+    value(suc(suc(n)))
+) =
+    let E = ends(A) in
+    let P = pairs(A) in
+    let s: Prod(A, A) = (unit(fst(G)), x) in
+    transgressClass[E, P, P, E](
+        outer(G),
+        middle(G),
+        middle(G),
+        outer(G),
+        left(G),
+        arrow(G),
+        right(G),
+        kernel(G),
+        cokernel(G),
+        n,
+        (x, refl),
+        (x, refl),
+        s,
+        s,
+        refl,
+        refl,
+        refl
+    )
+
+pub lemma nonzero(n: Nat): let E = ends(Bool) in
+let F = outer(f2Add) in
+let x = cohomologyClass[E](F, n, (true, refl)) in
+let m = suc(suc(n)) in
+Path(Cohomology[E](F, m), fst(move(f2Add, n))(x), unit(cohomologyGroup[E](F, m))) -> Empty =
+    let E = ends(Bool) in
+    let F = outer(f2Add) in
+    let m = suc(suc(n)) in
+    let f = fst(zeroDifferentialIso[E](F, λ k => λ a => refl, m)) in
+    λ h => trueNonzero(path i => hcomp(
+            Bool,
+            fst(f)(h(i)),
+            rev(i),
+            path j => fst(f)(movesClass(f2Add, n, true, j)),
+            i,
+            path j => homUnit[Cohomology[E](F, m), Bool](cohomologyGroup[E](F, m), cochainGroup[E](F, m), f, j)
+        ))

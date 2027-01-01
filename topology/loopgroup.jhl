@@ -1,0 +1,54 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, makeGroup }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../foundations/cubical.jhl" { concat, concatSym, sym }
+import "../foundations/sets.jhl" { IsSet }
+
+// Fill the two unit squares for path concatenation.
+pub lemma concatRefl.{u = 0}[A: Type(u), x: A, y: A](p: Path(A, x, y)): Path(Path(A, x, y), concat(p, y, refl), p) =
+    path t => path i => hcomp(A, p(i), rev(i), path j => x, i, path j => y, t, path j => p(i))
+
+pub lemma reflConcat.{u = 0}[A: Type(u), x: A, y: A](p: Path(A, x, y)): Path(Path(A, x, y), concat(refl(x), y, p), p) =
+    path t => path i => hcomp(A, x, rev(i), path j => x, i, path j => p(j), t, path j => p(i & j))
+
+// Path induction on the last factor. The starting square uses the
+// right unit law at p.q and at q.
+pub lemma concatAssoc.{u = 0}[A: Type(u), x: A, y: A](p: Path(A, x, y), z: A, q: Path(A, y, z), w: A, r: Path(A, z, w)): Path(Path(A, x, w), concat(concat(p, z, q), w, r), concat(p, w, concat(q, w, r))) =
+    transport(
+        path i => Path(
+            Path(A, x, r(i)),
+            concat(concat(p, z, q), r(i), path j => r(i & j)),
+            concat(p, r(i), concat(q, r(i), path j => r(i & j)))
+        ),
+        concat(
+            concatRefl(concat(p, z, q)),
+            concat(p, z, concat(q, z, refl)),
+            path i => concat(p, z, concatRefl(q, rev(i)))
+        )
+    )
+
+// Keep the law witnesses abstract when specializing the group to
+// a structured type. Multiplication, the unit and inverse still reduce.
+private opaque loopAssociative.{u = 0}(A: Type(u), x: A, p: Path(A, x, x), q: Path(A, x, x), r: Path(A, x, x)): Path(Path(A, x, x), concat(concat(p, x, q), x, r), concat(p, x, concat(q, x, r))) =
+    concatAssoc(p, x, q, x, r)
+
+private opaque loopLeft.{u = 0}(A: Type(u), x: A, p: Path(A, x, x)): Path(Path(A, x, x), concat(refl(x), x, p), p) =
+    reflConcat(p)
+
+private opaque loopRight.{u = 0}(A: Type(u), x: A, p: Path(A, x, x)): Path(Path(A, x, x), concat(p, x, refl), p) =
+    concatRefl(p)
+
+private opaque loopInverse.{u = 0}(A: Type(u), x: A, p: Path(A, x, x)): Path(Path(A, x, x), concat(p, x, sym(p)), refl(x)) =
+    concatSym(p)
+
+// When the based loop space is already a set it needs no truncation.
+pub def loopGroup.{u = 0}(A: Type(u), x: A, s: IsSet(Path(A, x, x))): Group(Path(A, x, x)) =
+    let M = makeMonoid[Path(A, x, x)](
+            λ p => λ q => concat(p, x, q),
+            s,
+            loopAssociative(A, x),
+            refl,
+            loopLeft(A, x),
+            loopRight(A, x)
+        ) in
+    makeGroup(M, λ p => sym(p), λ p => loopInverse(A, x, sym(p)), loopInverse(A, x))

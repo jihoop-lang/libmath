@@ -1,0 +1,128 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/surjection.jhl" { bySurjection }
+import "extension.jhl" { ScalarExtension, extensionIso, extensionModule }
+import "group.jhl" { groupSet }
+import "ideal.jhl" { Ideal }
+import "idealproduct.jhl" { IdealTimesModule, idealTimesSubmodule }
+import "linear.jhl" { idLinear, linearExt }
+import "module.jhl" { LinearMap, Module, restrictScalars }
+import "moduleiso.jhl" { ModuleIso }
+import "quotmodule.jhl" { moduleProjection }
+import "quotring.jhl" { QuotRing, quotientRing, residueHom }
+pub import "reducebase.jhl" *
+import "residueaction.jhl" { AnnihilatedBy, residueLinearMap, residueModule }
+import "ring.jhl" { CommRing }
+import "scalars.jhl" { IsScalarExtension, precomposeExtension }
+
+pub def reductionMap[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type, I_: Ideal(C, P)): LinearMap[A, M, Reduction[A, M](C, V, P)](
+    C,
+    V,
+    restrictScalars[A, QuotRing(C, P), Reduction[A, M](C, V, P)](
+        C,
+        quotientRing(C, P, I_),
+        residueHom(C, P, I_),
+        reductionModule[A, M](C, V, P, I_)
+    )
+) =
+    moduleProjection[A, M](C, V, IdealTimesModule[A, M](C, V, P), idealTimesSubmodule[A, M](C, V, P))
+
+pub def reductionUniversal[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type, I_: Ideal(C, P)): IsScalarExtension[A, QuotRing(C, P), M, Reduction[A, M](C, V, P)](
+    C,
+    quotientRing(C, P, I_),
+    residueHom(C, P, I_),
+    V,
+    reductionModule[A, M](C, V, P, I_),
+    reductionMap[A, M](C, V, P, I_)
+) =
+    let B = QuotRing(C, P) in
+    let D = quotientRing(C, P, I_) in
+    let k = residueHom(C, P, I_) in
+    let Q = Reduction[A, M](C, V, P) in
+    let T = reductionModule[A, M](C, V, P, I_) in
+    λ N => λ W => let pre = precomposeExtension[A, B, M, Q, N](C, D, k, V, T, reductionMap[A, M](C, V, P, I_), W) in
+    let lift = reductionLift[A, M, N](C, V, P, I_, W) in
+    (
+        (
+            lift,
+            λ g => let f = lift(pre(g)) in
+            let a = fst(fst(f)) in
+            let b = fst(fst(g)) in
+            linearExt[B, Q, N](
+                D,
+                T,
+                W,
+                f,
+                g,
+                bySurjection(
+                    reduceClass[A, M](C, V, P),
+                    reductionOnto[A, M](C, V, P),
+                    λ x => Path(N, a(x), b(x)),
+                    λ x => groupSet(fst(fst(W)), a(x), b(x)),
+                    λ m => refl
+                )
+            )
+        ),
+        (
+            lift,
+            λ f => linearExt[A, M, N](C, V, restrictScalars[A, B, N](C, D, k, W), pre(lift(f)), f, λ x => refl)
+        )
+    )
+
+// (A/I) ⊗_A M ≅ M/IM with both maps computing on representatives.
+pub def reductionIso[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), P: A -> Type, I_: Ideal(C, P)): ModuleIso[
+    QuotRing(C, P),
+    ScalarExtension[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), V),
+    Reduction[A, M](C, V, P)
+](
+    quotientRing(C, P, I_),
+    extensionModule[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), V),
+    reductionModule[A, M](C, V, P, I_)
+) =
+    extensionIso[A, QuotRing(C, P), M, Reduction[A, M](C, V, P)](
+        C,
+        quotientRing(C, P, I_),
+        residueHom(C, P, I_),
+        V,
+        reductionModule[A, M](C, V, P, I_),
+        reductionMap[A, M](C, V, P, I_),
+        reductionUniversal[A, M](C, V, P, I_)
+    )
+
+// If I annihilates M, reduction induces an isomorphism M ≅ M/IM.
+// The inverse descends the identity, so it computes on [x].
+pub def annihilatedReduction[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: AnnihilatedBy[A, M](C, V, P)
+): ModuleIso[QuotRing(C, P), M, Reduction[A, M](C, V, P)](
+    quotientRing(C, P, I_),
+    residueModule[A, M](C, V, P, I_, h),
+    reductionModule[A, M](C, V, P, I_)
+) =
+    let Q = Reduction[A, M](C, V, P) in
+    let W = reductionModule[A, M](C, V, P, I_) in
+    let U = residueModule[A, M](C, V, P, I_, h) in
+    let f = residueLinearMap[A, M, Q](C, P, I_, U, W, reductionMap[A, M](C, V, P, I_)) in
+    let g = reductionLift[A, M, M](C, V, P, I_, U, idLinear[A, M](C, V)) in
+    let a = λ x: Q => fst(fst(f))(fst(fst(g))(x)) in
+    (
+        (
+            fst(f),
+            (
+                fst(g),
+                (
+                    λ x => refl,
+                    bySurjection(
+                        fst(fst(f)),
+                        reductionOnto[A, M](C, V, P),
+                        λ x => Path(Q, a(x), x),
+                        λ x => groupSet(fst(fst(W)), a(x), x),
+                        λ m => refl
+                    )
+                )
+            )
+        ),
+        snd(f)
+    )

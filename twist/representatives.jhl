@@ -1,0 +1,61 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulUnit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringZero }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRing }
+import "../laurent/parts.jhl" { laurentNegative, laurentNegativeHom }
+import "block.jhl" { CoefficientBlock }
+import "classes.jhl" { TwistSections }
+import "join.jhl" { joinLaurent }
+import "polynomial.jhl" { polyBlock, polyBlockIso, polyRestore, reversePrefix }
+import "restriction.jhl" { twistRight }
+import "shift.jhl" { upperRestriction }
+import "weight.jhl" { upperWeight }
+
+// A block with zero remainder, viewed as a polynomial on the u-chart.
+pub def blockPolynomial[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m)): Univariate(K) =
+    polyRestore(K, m, (v, ringZero(fst(polyRing(K, One)))))
+
+pub opaque blockPolynomialRead[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m)): Path(
+    Prod(CoefficientBlock(R, m), Univariate(K)),
+    polyBlock(K, m, blockPolynomial(K, m, v)),
+    (v, ringZero(fst(polyRing(K, One))))
+) =
+    snd(snd(snd(polyBlockIso(K, m))))((v, ringZero(fst(polyRing(K, One)))))
+
+pub opaque joinLaurentLeft[R: Type](K: CommRing(R), x: Univariate(K)): Path(
+    Laurent(K),
+    joinLaurent(K, (x, ringZero(fst(polyRing(K, One))))),
+    fst(laurentLeft(K))(x)
+) =
+    let S = fst(laurentRing(K)) in
+    let a = fst(laurentLeft(K))(x) in
+    let p = homUnit[Univariate(K), Laurent(K)](additive(fst(polyRing(K, One))), additive(S), laurentNegativeHom(K)) in
+    concat(path i => plus(S, a, p(i)), a, mulUnit(additive(S), a))
+
+private opaque blockSectionEquation[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m)): let y = blockPolynomial(K, m, v) in
+Path(
+    Laurent(K),
+    fst(laurentLeft(K))(reversePrefix(K, m, y)),
+    fst(twistRight(K, upperWeight(K, m)))(y)
+) =
+    let y = blockPolynomial(K, m, v) in
+    let x = reversePrefix(K, m, y) in
+    let h = upperRestriction(K, m, y) in
+    let p = path i => joinLaurent(K, (x, snd(blockPolynomialRead(K, m, v, rev(i))))) in
+    concat(sym(joinLaurentLeft(K, x)), h(i0), concat(p, h(i0), sym(h)))
+
+// The same coefficient block represents a section of O(m−1) and a
+// degree-one cocycle for O(−m−1). The latter uses powers t⁻ᵐ,…,t⁻¹.
+pub def blockSection[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m)): TwistSections(K, upperWeight(K, m)) =
+    let y = blockPolynomial(K, m, v) in
+    ((reversePrefix(K, m, y), y), blockSectionEquation(K, m, v))
+
+pub def blockOverlap[R: Type](K: CommRing(R), m: Nat, v: CoefficientBlock(R, m)): Laurent(K) =
+    laurentNegative(K, blockPolynomial(K, m, v))

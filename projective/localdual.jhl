@@ -1,0 +1,77 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualConstant, dualRing, dualUnit }
+import "../algebra/f2.jhl" { trueNonzero }
+import "../algebra/localring.jhl" { IsUnit }
+import "../data/slots.jhl" { firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/disjunction.jhl" { onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, absurd, negationProp }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { subtypePath }
+import "localvalues.jhl" { InfinityParameters, LocalValues, localFinite, localInfinity }
+import "values.jhl" { WithInfinity, finiteValue, infiniteValue }
+
+// In F₂[ε]/(ε²), an element is a unit exactly when its constant
+// coefficient is one. The two nonunits are 0 and ε.
+pub def dualNonunit(d: Bool): IsUnit(dualRing, (false, d)) -> Empty =
+    λ u => trueNonzero(sym(dualConstant(false, d, u)))
+
+private def decideDual(a: Bool, d: Bool): Decidable(IsUnit(dualRing, (a, d))) =
+    if a { proved(IsUnit(dualRing, (true, d)), dualUnit((true, d), refl)) } else { refuted(IsUnit(dualRing, (false, d)), dualNonunit(d)) }
+
+pub def decideDualUnit(x: DualF2): Decidable(IsUnit(dualRing, x)) =
+    decideDual(fst(x), snd(x))
+
+private def nonunitConstant(a: Bool, d: Bool): (IsUnit(dualRing, (a, d)) -> Empty) -> Path(Bool, false, a) =
+    if a { λ n => absurd(Path(Bool, false, true), n(dualUnit((true, d), refl))) } else { λ n => refl }
+
+// Over each of the three residue values the free bit d is the
+// coefficient of ε in the corresponding affine chart.
+pub def dualLocalLift(d: Bool, x: WithInfinity(Bool)): LocalValues(dualRing) =
+    match x {
+        firstSlot => localInfinity(dualRing, (false, d), dualNonunit(d)),
+        laterSlot(a) => localFinite(dualRing, (a, d))
+    }
+
+pub def dualLocalDigits(x: LocalValues(dualRing)): Prod(Bool, WithInfinity(Bool)) =
+    match x {
+        onLeft(a) => (snd(a), finiteValue(fst(a))),
+        onRight(b) => (snd(fst(b)), infiniteValue(Bool))
+    }
+
+private opaque recoverInfinity(b: InfinityParameters(dualRing)): Path(InfinityParameters(dualRing), ((false, snd(fst(b))), dualNonunit(snd(fst(b)))), b) =
+    let d = snd(fst(b)) in
+    let e = nonunitConstant(fst(fst(b)), d, snd(b)) in
+    subtypePath[DualF2](
+        λ a => IsUnit(dualRing, a) -> Empty,
+        λ a => negationProp(IsUnit(dualRing, a)),
+        ((false, d), dualNonunit(d)),
+        b,
+        path i => (e(i), d)
+    )
+
+pub def dualLocalCoordinates(): BiEquiv(Prod(Bool, WithInfinity(Bool)), LocalValues(dualRing)) =
+    let P = Prod(Bool, WithInfinity(Bool)) in
+    let V = LocalValues(dualRing) in
+    let back: Pi(d: Bool, Pi(x: WithInfinity(Bool), Path(P, dualLocalDigits(dualLocalLift(d, x)), (d, x)))) = λ d => λ x => match x {
+            firstSlot => refl,
+            laterSlot(a) => refl
+        } in
+    equiv_[P, V](
+        λ p => dualLocalLift(fst(p), snd(p)),
+        dualLocalDigits,
+        λ p => back(fst(p), snd(p)),
+        λ x => match x {
+            onLeft(a) => refl,
+            onRight(b) => path i => onRight(DualF2, InfinityParameters(dualRing), recoverInfinity(b, i))
+        }
+    )
+
+private opaque dualLocalInverse.{u = 0}[Y: Type(u)](v: BiEquiv(LocalValues(dualRing), Y)): BiInv(Prod(Bool, WithInfinity(Bool)), Y, λ z => fst(v)(fst(dualLocalCoordinates)(z))) =
+    let e = dualLocalCoordinates in
+    composeBiInv.{0, 0, u}[Prod(Bool, WithInfinity(Bool)), LocalValues(dualRing), Y](fst(e), fst(v), snd(e), snd(v))
+
+pub def dualLocalPoints.{u = 0}[Y: Type(u)](v: BiEquiv(LocalValues(dualRing), Y)): BiEquiv(Prod(Bool, WithInfinity(Bool)), Y) =
+    (λ z => fst(v)(fst(dualLocalCoordinates)(z)), dualLocalInverse.{u}[Y](v))

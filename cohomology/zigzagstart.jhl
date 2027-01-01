@@ -1,0 +1,130 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomologous,
+    Cohomology,
+    classProjection,
+    cochainD,
+    cochainGroup,
+    cocycleExt,
+    cocycleGroup,
+    cohomologyClass,
+    cohomologyGroup
+}
+import "morphism.jhl" { CochainMap }
+import "zigzag.jhl" { CochainCokernel, Zigzag, zigzagGroup }
+
+// The start of a zigzag represents [p x]. The relation dx = b y
+// supplies closedness because p kills the image of b.
+pub def zigzagStart[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y),
+    C: Cochain(X),
+    E: Cochain(Q),
+    b: CochainMap[Y, X](D, C),
+    p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p),
+    n: Nat
+): GroupHom(
+    Zigzag[Y, X](D, C, b, n),
+    Cocycle[Q](E, n),
+    zigzagGroup[Y, X](D, C, b, n),
+    cocycleGroup[Q](E, n)
+) =
+    let k = suc(n) in
+    let T = Zigzag[Y, X](D, C, b, n) in
+    let h = fst(p)(n) in
+    let a: T -> Cocycle[Q](E, n) = λ t => let x = fst(fst(t)) in
+        let u = cochainD[X](C, n, x) in
+        let v = fst(fst(b)(k)) in
+        let e = snd(c(k))(u) in
+        let q = fst(fst(snd(e)))(inc(FiberOf(Y(k), X(k), v, u), (snd(fst(t)), sym(snd(t))))) in
+        (fst(h)(x), concat(sym(snd(p)(n)(x)), unit(cochainGroup[Q](E, k)), q)) in
+    let m = mul[T](zigzagGroup[Y, X](D, C, b, n)) in
+    let r = mul[Cocycle[Q](E, n)](cocycleGroup[Q](E, n)) in
+    (
+        a,
+        λ t => λ s => cocycleExt[Q](E, n, a(m(t, s)), r(a(t), a(s)), snd(h)(fst(fst(t)))(fst(fst(s))))
+    )
+
+pub def zigzagSource[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y),
+    C: Cochain(X),
+    E: Cochain(Q),
+    b: CochainMap[Y, X](D, C),
+    p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p),
+    n: Nat
+): GroupHom(
+    Zigzag[Y, X](D, C, b, n),
+    Cohomology[Q](E, n),
+    zigzagGroup[Y, X](D, C, b, n),
+    cohomologyGroup[Q](E, n)
+) =
+    composeHom[Zigzag[Y, X](D, C, b, n), Cocycle[Q](E, n), Cohomology[Q](E, n)](
+        zigzagGroup[Y, X](D, C, b, n),
+        cocycleGroup[Q](E, n),
+        cohomologyGroup[Q](E, n),
+        zigzagStart[Y, X, Q](D, C, E, b, p, c, n),
+        classProjection[Q](E, n)
+    )
+
+// Starting from a class, first lift a cocycle across p, then lift
+// its differential across b. Both eliminations end in a proposition.
+pub opaque zigzagOnto[Y: Nat -> Type, X: Nat -> Type, Q: Nat -> Type](
+    D: Cochain(Y),
+    C: Cochain(X),
+    E: Cochain(Q),
+    b: CochainMap[Y, X](D, C),
+    p: CochainMap[X, Q](C, E),
+    c: CochainCokernel[Y, X, Q](D, C, E, b, p),
+    n: Nat
+): Surjective(
+    Zigzag[Y, X](D, C, b, n),
+    Cohomology[Q](E, n),
+    fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n))
+) =
+    let k = suc(n) in
+    let T = Zigzag[Y, X](D, C, b, n) in
+    let U = Cohomology[Q](E, n) in
+    let Z = Cocycle[Q](E, n) in
+    let a = fst(zigzagStart[Y, X, Q](D, C, E, b, p, c, n)) in
+    let f = fst(zigzagSource[Y, X, Q](D, C, E, b, p, c, n)) in
+    let q = cohomologyClass[Q](E, n) in
+    let g = fst(fst(p)(n)) in
+    let v = fst(fst(b)(k)) in
+    let L = FiberOf(T, U, f) in
+    bySurjection[Z, U](
+        q,
+        classOnto(Z, Cohomologous[Q](E, n)),
+        λ w => Trunc(L(w)),
+        λ w => truncIsProp(L(w)),
+        λ z => let F = L(q(z)) in
+        truncRec[FiberOf(X(n), Q(n), g, fst(z)), Trunc(F)](
+            λ u => let x = fst(u) in
+            let d = cochainD[X](C, n, x) in
+            let e = path i => hcomp(
+                    Q(k),
+                    cochainD[Q](E, n, snd(u)(i)),
+                    rev(i),
+                    path j => snd(p)(n)(x)(rev(j)),
+                    i,
+                    path j => snd(z)(j)
+                ) in
+            truncRec[FiberOf(Y(k), X(k), v, d), Trunc(F)](
+                λ y => let t: T = ((x, fst(y)), sym(snd(y))) in
+                inc(F, (t, path i => q(cocycleExt[Q](E, n, a(t), z, snd(u), i)))),
+                truncIsProp(F),
+                fst(snd(c(k))(d))(e)
+            ),
+            truncIsProp(F),
+            fst(c(n))(fst(z))
+        )
+    )

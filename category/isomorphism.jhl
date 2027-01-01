@@ -1,0 +1,170 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath, subtypeSet }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, homSet, idThen, opCategory, thenId }
+
+// Arrows compose in travel order. The first triangle goes from x back to x.
+pub def InverseLaws.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y), g: Hom(C, y, x)): Type(h) =
+    Sigma(left: Path(Hom(C, x, x), compose(C, x, y, x, f, g), catId(C, x)), Path(Hom(C, y, y), compose(C, y, x, y, g, f), catId(C, y)))
+
+pub def IsIso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y)): Type(h) =
+    Sigma(g: Hom(C, y, x), InverseLaws(C, x, y, f, g))
+
+pub def Iso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): Type(h) =
+    Sigma(f: Hom(C, x, y), IsIso(C, x, y, f))
+
+pub def isoBackward.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): Hom(C, y, x) =
+    fst(snd(d))
+
+pub lemma isoLeft.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): Path(Hom(C, x, x), compose(C, x, y, x, fst(d), isoBackward(C, x, y, d)), catId(C, x)) =
+    fst(snd(snd(d)))
+
+pub lemma isoRight.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): Path(Hom(C, y, y), compose(C, y, x, y, isoBackward(C, x, y, d), fst(d)), catId(C, y)) =
+    snd(snd(snd(d)))
+
+// Slide across associativity from g followed by (f followed by k) to
+// (g followed by f) followed by k. The two outer edges cancel separately.
+pub opaque inverseUnique.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    x: O,
+    y: O,
+    f: Hom(C, x, y),
+    g: Hom(C, y, x),
+    k: Hom(C, y, x),
+    right: Path(Hom(C, y, y), compose(C, y, x, y, g, f), catId(C, y)),
+    left: Path(Hom(C, x, x), compose(C, x, y, x, f, k), catId(C, x))
+): Path(Hom(C, y, x), g, k) =
+    let c = compose(C) in
+    path i => hcomp(
+        Hom(C, y, x),
+        catAssoc(C, y, x, y, x, g, f, k, rev(i)),
+        rev(i),
+        path j => concat(path t => c(y, x, x, g, left(t)), g, thenId(C, y, x, g), j),
+        i,
+        path j => concat(path t => c(y, y, x, right(t), k), k, idThen(C, y, x, k), j)
+    )
+
+pub opaque isIsoProp.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, f: Hom(C, x, y)): IsProp(IsIso(C, x, y, f)) =
+    let law = InverseLaws(C, x, y, f) in
+    let unique: Pi(g: Hom(C, y, x), IsProp(law(g))) = λ g => λ p => λ q => path i => (
+            homSet(C, x, x, compose(C, x, y, x, f, g), catId(C, x), fst(p), fst(q), i),
+            homSet(C, y, y, compose(C, y, x, y, g, f), catId(C, y), snd(p), snd(q), i)
+        ) in
+    λ d => λ e => subtypePath.{h, h}[Hom(C, y, x)](
+        law,
+        unique,
+        d,
+        e,
+        inverseUnique(C, x, y, f, fst(d), fst(e), snd(snd(d)), fst(snd(e)))
+    )
+
+pub opaque catIsoExt.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    x: O,
+    y: O,
+    d: Iso(C, x, y),
+    e: Iso(C, x, y),
+    p: Path(Hom(C, x, y), fst(d), fst(e))
+): Path(Iso(C, x, y), d, e) =
+    subtypePath.{h, h}[Hom(C, x, y)](IsIso(C, x, y), isIsoProp(C, x, y), d, e, p)
+
+pub opaque isoSet.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): IsSet(Iso(C, x, y)) =
+    subtypeSet.{h, h}[Hom(C, x, y)](IsIso(C, x, y), isIsoProp(C, x, y), homSet(C, x, y))
+
+pub def isoIdentity.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O): Iso(C, x, x) =
+    let id = catId(C, x) in
+    let law = idThen(C, x, x, id) in
+    (id, (id, (law, law)))
+
+pub def inverseIso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): Iso(C, y, x) =
+    (isoBackward(C, x, y, d), (fst(d), (isoRight(C, x, y, d), isoLeft(C, x, y, d))))
+
+pub def isoOpposite.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, d: Iso(C, x, y)): Iso(opCategory(C), y, x) =
+    (fst(d), (isoBackward(C, x, y, d), (isoRight(C, x, y, d), isoLeft(C, x, y, d))))
+
+// Reversing the category and both endpoints keeps the forward arrow.
+pub def isoOppositeEquiv.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): BiEquiv(Iso(C, x, y), Iso(opCategory(C), y, x)) =
+    let D = opCategory(C) in
+    let f = isoOpposite(C, x, y) in
+    let g = isoOpposite(D, y, x) in
+    equiv_[Iso(C, x, y), Iso(D, y, x)](
+        f,
+        g,
+        λ d => catIsoExt(C, x, y, g(f(d)), d, refl),
+        λ e => catIsoExt(D, y, x, f(g(e)), e, refl)
+    )
+
+// With a fixed source, postcomposition by an isomorphism is an
+// equivalence of hom-sets. The inverse postcomposes by the inverse.
+private opaque undoPostcompose.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, z: O, d: Iso(C, y, z), f: Hom(C, x, y)): Path(
+    Hom(C, x, y),
+    compose(C, x, z, y, compose(C, x, y, z, f, fst(d)), isoBackward(C, y, z, d)),
+    f
+) =
+    let p = catAssoc(C, x, y, z, y, f, fst(d), isoBackward(C, y, z, d)) in
+    let r = path i => compose(C, x, y, y, f, isoLeft(C, y, z, d, i)) in
+    concat(p, f, concat(r, f, thenId(C, x, y, f)))
+
+pub def postcomposeIso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, z: O, d: Iso(C, y, z)): BiEquiv(Hom(C, x, y), Hom(C, x, z)) =
+    equiv_[Hom(C, x, y), Hom(C, x, z)](
+        λ f => compose(C, x, y, z, f, fst(d)),
+        λ g => compose(C, x, z, y, g, isoBackward(C, y, z, d)),
+        undoPostcompose(C, x, y, z, d),
+        undoPostcompose(C, x, z, y, inverseIso(C, y, z, d))
+    )
+
+// Cancel g and k inside the composite of two pairs.
+pub opaque cancelMiddle.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    w: O,
+    x: O,
+    y: O,
+    z: O,
+    f: Hom(C, w, x),
+    g: Hom(C, x, y),
+    k: Hom(C, y, x),
+    l: Hom(C, x, z),
+    p: Path(Hom(C, x, x), compose(C, x, y, x, g, k), catId(C, x))
+): Path(
+    Hom(C, w, z),
+    compose(C, w, y, z, compose(C, w, x, y, f, g), compose(C, y, x, z, k, l)),
+    compose(C, w, x, z, f, l)
+) =
+    let c = compose(C) in
+    let edge = concat(path i => c(x, x, z, p(i), l), l, idThen(C, x, z, l)) in
+    let reduce = concat(sym(catAssoc(C, x, y, x, z, g, k, l)), l, edge) in
+    concat(
+        catAssoc(C, w, x, y, z, f, g, c(y, x, z, k, l)),
+        c(w, x, z, f, l),
+        path i => c(w, x, z, f, reduce(i))
+    )
+
+// Keep both arrows computational. Sharing the two inverse equations
+// avoids expanding cancellations at each large hom-type.
+private opaque composedInverseLaws.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, z: O, d: Iso(C, x, y), e: Iso(C, y, z)): InverseLaws(
+    C,
+    x,
+    z,
+    compose(C, x, y, z, fst(d), fst(e)),
+    compose(C, z, y, x, isoBackward(C, y, z, e), isoBackward(C, x, y, d))
+) =
+    let f = fst(d) in
+    let g = fst(e) in
+    let k = isoBackward(C, y, z, e) in
+    let l = isoBackward(C, x, y, d) in
+    let left = cancelMiddle(C, x, y, z, x, f, g, k, l, isoLeft(C, y, z, e)) in
+    let right = cancelMiddle(C, z, y, x, z, k, l, f, g, isoRight(C, x, y, d)) in
+    (
+        concat(left, catId(C, x), isoLeft(C, x, y, d)),
+        concat(right, catId(C, z), isoRight(C, y, z, e))
+    )
+
+pub def isoCompose.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, z: O, d: Iso(C, x, y), e: Iso(C, y, z)): Iso(C, x, z) =
+    (
+        compose(C, x, y, z, fst(d), fst(e)),
+        (
+            compose(C, z, y, x, isoBackward(C, y, z, e), isoBackward(C, x, y, d)),
+            composedInverseLaws(C, x, y, z, d, e)
+        )
+    )

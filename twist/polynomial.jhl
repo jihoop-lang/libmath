@@ -1,0 +1,52 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, unit }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/product.jhl" { prodGroup }
+import "../algebra/ring.jhl" { CommRing, additive, ringZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "../laurent/division.jhl" { polyCons, polyExpansion, polyHead, polyHeadCons, polyTail, polyTailCons, polyTailHom }
+import "../projective/basic.jhl" { polyHeadHom }
+import "block.jhl" { CoefficientBlock, blockCut, blockCutIso, blockGroup, blockInsert }
+
+pub def twistBlockGroup[R: Type](K: CommRing(R), m: Nat): Group(CoefficientBlock(R, m)) =
+    blockGroup(additive(fst(K)), m)
+
+// If y = c₀ + c₁u + ⋯ + uᵐr, the block is (cₘ₋₁,…,c₀) and the
+// second projection is r. This works over a ring with zero divisors.
+pub def polyBlock[R: Type](K: CommRing(R), m: Nat): Univariate(K) -> Prod(CoefficientBlock(R, m), Univariate(K)) =
+    blockCut[R, Univariate(K)](polyHead(K), polyTail(K), m)
+
+pub def polyRestore[R: Type](K: CommRing(R), m: Nat): Prod(CoefficientBlock(R, m), Univariate(K)) -> Univariate(K) =
+    blockInsert[R, Univariate(K)](polyCons(K), m)
+
+pub def polyBlockIso[R: Type](K: CommRing(R), m: Nat): let P = Univariate(K) in
+let G = additive(fst(polyRing(K, One))) in
+let V = CoefficientBlock(R, m) in
+GroupIso(P, Prod(V, P), G, prodGroup[V, P](twistBlockGroup(K, m), G)) =
+    blockCutIso[R, Univariate(K)](
+        additive(fst(K)),
+        additive(fst(polyRing(K, One))),
+        polyHeadHom(K),
+        polyTailHom(K),
+        polyCons(K),
+        polyExpansion(K),
+        polyHeadCons(K),
+        polyTailCons(K),
+        m
+    )
+
+// Multiplication by uᵐ on the right chart inserts m zero coefficients.
+pub def polyZeroBlock[R: Type](K: CommRing(R), m: Nat, y: Univariate(K)): Univariate(K) =
+    polyRestore(K, m, (unit(twistBlockGroup(K, m)), y))
+
+// Turn the removed coefficients into a polynomial in the other
+// coordinate. A new coefficient enters as the new constant term.
+pub def reversePrefix[R: Type](K: CommRing(R), m: Nat): Univariate(K) -> Univariate(K) =
+    match m {
+        zero => λ y => ringZero(fst(polyRing(K, One))),
+        suc(n) with (f) => λ y => polyCons(K, polyHead(K, snd(polyBlock(K, n, y))), f(y))
+    }

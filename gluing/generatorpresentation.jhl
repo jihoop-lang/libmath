@@ -1,0 +1,125 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../geometry/germs.jhl" { formulaProp }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/sheaf.jhl" {
+    Assignment,
+    Formula,
+    HasGerms,
+    Regular,
+    Section,
+    Sheaf,
+    Values,
+    domainOf,
+    generators,
+    valueAt
+}
+import "../geometry/space.jhl" { Continuous, Open, Points, Space, nearAt, nearBoth, nearMap, preOpen }
+import "generatoragree.jhl" { chartsAgreeNear }
+import "generatorcode.jhl" { SectionExpr, exprDomain, exprValue, expressionPresentation }
+import "generatorregular.jhl" { exprRegular }
+import "generators.jhl" {
+    AtomRegular,
+    ChartBijective,
+    ChartCover,
+    ChartFamily,
+    ChartRegular,
+    ChartValues,
+    RingPresentation,
+    presentedRings
+}
+
+// For sheaves of sets, it suffices to check regularity on the chosen
+// generators. Pull back the neighborhood of a local formula, then
+// intersect it with the neighborhood on which the chart formula holds.
+pub opaque regularFromGenerators(
+    S: Space,
+    J: Sheaf(S),
+    T: Space,
+    H: Sheaf(T),
+    f: Points(T) -> Points(S),
+    c: Continuous(T, S, f),
+    k: Pi(x: Points(T), fst(J)(f(x)) -> fst(H)(x)),
+    reg: Pi(g: generators(S, J), Regular(
+        T,
+        H,
+        preOpen(T, S, f, c, domainOf(S, J, g)),
+        λ x => λ u => k(x, valueAt(S, J, g, f(x), u))
+    )),
+    U: Open(S),
+    a: Section(S, J, U)
+): Regular(T, H, preOpen(T, S, f, c, U), λ x => λ u => k(x, fst(a)(f(x))(u))) =
+    let V = preOpen(T, S, f, c, U) in
+    let b: Assignment(T, H, V) = λ x => λ u => k(x, fst(a)(f(x))(u)) in
+    λ x => λ u => λ Q => λ prop => λ done => snd(a)(f(x))(u)(Q)(prop)(λ g => λ m => let P = Formula(S, J, U, fst(a), g) in
+    let d = fst(nearAt(S, f(x), P, formulaProp(S, J, U, fst(a), g, f(x)), m)) in
+    let W = preOpen(T, S, f, c, domainOf(S, J, g)) in
+    let z: Assignment(T, H, W) = λ y => λ v => k(y, valueAt(S, J, g, f(y), v)) in
+    reg(
+        g,
+        x,
+        d,
+        Q,
+        prop,
+        λ h => λ n => let R = Formula(T, H, W, z, h) in
+        let l = nearBoth(T, x, λ y => P(f(y)), R, c(x, P, m), n) in
+        done(
+            h,
+            nearMap(
+                T,
+                x,
+                λ y => Prod(P(f(y)), R(y)),
+                Formula(T, H, V, b, h),
+                λ y => λ t => (
+                    fst(snd(t)),
+                    λ v => concat(
+                        snd(snd(t))(fst(fst(t))),
+                        b(y, v),
+                        path i => k(y, snd(fst(t))(v)(i))
+                    )
+                ),
+                l
+            )
+        )
+    ))
+
+// The new presentation uses exactly the specified fibers and stalk
+// rings. The only extra generators are finite ring expressions.
+pub def generatorPresentation(
+    S: Space,
+    F: Points(S) -> Type,
+    R: Pi(s: Points(S), CommRing(F(s))),
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    e: ChartFamily(S, I_, X),
+    k: ChartValues(S, F, R, I_, X, e),
+    iso: ChartBijective(S, F, R, I_, X, e, k),
+    top: ChartCover(S, I_, X, e),
+    G: Type,
+    D: G -> Open(S),
+    v: Values(S, F, G, D),
+    cover: HasGerms(S, F, G, D, v),
+    reg: AtomRegular(S, F, R, I_, X, e, k, G, D, v)
+): Sigma(p: RingPresentation(S, F, R), ChartRegular(S, F, R, I_, X, e, k, p)) =
+    let E = SectionExpr(G) in
+    let U = exprDomain(S, G, D) in
+    let w = exprValue(S, F, R, G, D, v) in
+    let a = exprRegular(S, F, R, I_, X, e, k, G, D, v, reg) in
+    let agree = chartsAgreeNear(S, F, R, I_, X, e, k, iso, top, E, U, w, a) in
+    let p = expressionPresentation(S, F, R, G, D, v, cover, agree) in
+    let H = fst(presentedRings(S, F, R, p)) in
+    (
+        p,
+        λ i => regularFromGenerators(
+            S,
+            H,
+            fst(X(i)),
+            fst(structure(X(i))),
+            fst(e(i)),
+            fst(snd(e(i))),
+            λ x => fst(k(i, x)),
+            a(i)
+        )
+    )

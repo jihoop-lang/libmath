@@ -1,0 +1,111 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/maps.jhl" { RecoversGlobals }
+import "../affine/mapsover.jhl" { AffineMapOver }
+import "../affine/mapspoints.jhl" { affineLineMapEquiv, affinePolynomialEquiv }
+import "../affine/mapsreduction.jhl" { polynomialValueReduction, readLineReduction, readLineValue }
+import "../algebra/f2.jhl" { F2, decideZeroF2, f2CommRing }
+import "../algebra/polynomial.jhl" { Polynomial, polyRing, polyScalar }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/fieldspec.jhl" { fieldLocal }
+import "../geometry/localspec.jhl" { localGlobalSections }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/twopoints.jhl" { F2Pair, coordinate, coordinateHom, idempotent, twoRing }
+import "../geometry/twosections.jhl" { twoGlobalRecovery }
+import "../projective/affinepointsequiv.jhl" { AffineLinePoint }
+import "../projective/affinepointsmap.jhl" { lineValueMap }
+
+private def fieldRecovery(): RecoversGlobals(f2CommRing) =
+    snd(localGlobalSections(f2CommRing, fieldLocal(F2, decideZeroF2)))
+
+private def diagonal(): RingHom(Bool, F2Pair, f2CommRing, twoRing) =
+    (λ x => (x, x), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+// The same type previously used for local test rings now admits the
+// four values (0,0), (1,0), (0,1), (1,1) over the disconnected source.
+private def fourLinePoints(): BiEquiv(F2Pair, AffineLinePoint[Bool, F2Pair](f2CommRing, twoRing, diagonal)) =
+    affineLineMapEquiv[Bool, F2Pair](f2CommRing, twoRing, diagonal, twoGlobalRecovery)
+
+private def planePoints(): BiEquiv(
+    Bool -> F2Pair,
+    AffineMapOver[Bool, Polynomial(Bool, f2CommRing, Bool), F2Pair](
+        f2CommRing,
+        polyRing(f2CommRing, Bool),
+        twoRing,
+        polyScalar(f2CommRing, Bool),
+        diagonal
+    )
+) =
+    affinePolynomialEquiv[Bool, F2Pair](f2CommRing, Bool, twoRing, diagonal, twoGlobalRecovery)
+
+private def lineSpace(): Type(1) =
+    LRMorphism(affineSpace(twoRing), affineSpace(polyRing(f2CommRing, One)))
+
+private lemma sendsValue(a: F2Pair): Path(
+    lineSpace,
+    fst(fst(fourLinePoints)(a)),
+    lineValueMap[Bool, F2Pair](f2CommRing, twoRing, diagonal, a)
+) =
+    refl
+
+private lemma readsValue(a: F2Pair): Path(
+    F2Pair,
+    readLineValue[Bool, F2Pair](f2CommRing, twoRing, twoGlobalRecovery, fst(fst(fourLinePoints)(a))),
+    a
+) =
+    snd(fst(snd(fourLinePoints)))(a)
+
+private def reduceSide(b: Bool, m: lineSpace): LRMorphism(affineSpace(f2CommRing), affineSpace(polyRing(f2CommRing, One))) =
+    composeLR(
+        affineSpace(f2CommRing),
+        affineSpace(twoRing),
+        affineSpace(polyRing(f2CommRing, One)),
+        affineMap[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(b)),
+        m
+    )
+
+// Restricting along either residue field gives the selected component,
+// as a path of actual scheme maps and also on the recovered coordinate.
+private lemma pointAtSide(b: Bool, a: F2Pair): Path(
+    LRMorphism(affineSpace(f2CommRing), affineSpace(polyRing(f2CommRing, One))),
+    reduceSide(b, fst(fst(fourLinePoints)(a))),
+    lineValueMap[Bool, Bool](
+        f2CommRing,
+        f2CommRing,
+        composeRingHom[Bool, F2Pair, Bool](f2CommRing, twoRing, f2CommRing, diagonal, coordinateHom(b)),
+        coordinate(b, a)
+    )
+) =
+    polynomialValueReduction[Bool, F2Pair, Bool](f2CommRing, One, twoRing, f2CommRing, diagonal, coordinateHom(b), λ x => a)
+
+private lemma valueAtSide(b: Bool, a: F2Pair): Path(
+    Bool,
+    readLineValue[Bool, Bool](f2CommRing, f2CommRing, fieldRecovery, reduceSide(b, fst(fst(fourLinePoints)(a)))),
+    coordinate(b, a)
+) =
+    let m = fst(fst(fourLinePoints)(a)) in
+    concat(
+        readLineReduction[Bool, F2Pair, Bool](
+            f2CommRing,
+            twoRing,
+            f2CommRing,
+            twoGlobalRecovery,
+            fieldRecovery,
+            coordinateHom(b),
+            m
+        ),
+        coordinate(b, a),
+        path i => coordinate(b, readsValue(a, i))
+    )
+
+private lemma separatedValues(): Path(
+    F2Pair,
+    let read = readLineValue[Bool, Bool](f2CommRing, f2CommRing, fieldRecovery) in
+    let m = fst(fst(fourLinePoints)(idempotent(false))) in
+    (read(reduceSide(false, m)), read(reduceSide(true, m))),
+    (true, false)
+) =
+    path i => (valueAtSide(false, idempotent(false), i), valueAtSide(true, idempotent(false), i))

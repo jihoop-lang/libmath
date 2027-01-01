@@ -1,0 +1,72 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../data/nat.jhl" { suc, zero }
+import "../data/slots.jhl" { singleSlot }
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "basis.jhl" { FiniteBasis }
+import "components.jhl" { constantComponents }
+import "maps.jhl" { constantHom, idSimplicial, simplicialHomExt }
+import "pi.jhl" { constantHigher }
+import "pizero.jhl" { componentsIdentify }
+import "resolved.jhl" { FreeResolutionOn, LinearCoordinates, ResolvedTensor }
+import "simplicial.jhl" { constantFamily, constantRing }
+import "square.jhl" { SimplicialPushout }
+
+// The identity needs only the constant resolution, of rank one
+// in every degree. It works over any ground ring and right algebra.
+pub def unitBasis(): FiniteBasis = (λ n => One, λ n => (suc(zero), singleSlot))
+
+pub def unitCoordinates[R: Type](C: CommRing(R)): LinearCoordinates[R, R](C, C, idRingHom(C), One) =
+    let e = equiv_[One -> R, R](
+            λ f => f(star),
+            λ r => λ i => r,
+            λ f => path t => λ i => f(onePath(i, t)),
+            λ r => refl
+        ) in
+    (e, (λ f => λ g => refl, λ r => λ f => refl))
+
+pub def unitResolution[R: Type](C: CommRing(R)): FreeResolutionOn[R, R, constantFamily(R)](
+    C,
+    C,
+    idRingHom(C),
+    constantRing(C),
+    idSimplicial[constantFamily(R)](constantRing(C)),
+    idSimplicial[constantFamily(R)](constantRing(C)),
+    unitBasis
+) =
+    let p = constantComponents(C) in
+    (
+        λ n => λ r => refl,
+        (
+            λ n => unitCoordinates(C),
+            (
+                p,
+                (
+                    componentsIdentify[constantFamily(R), R](constantRing(C), C, idRingHom(C), p),
+                    constantHigher(C)
+                )
+            )
+        )
+    )
+
+pub lemma tensorUnit[R: Type, B: Type](C: CommRing(R), E: CommRing(B), k: RingHom(R, B, C, E)): ResolvedTensor[R, R, B, constantFamily(B)](C, C, E, idRingHom(C), k, constantRing(E), unitBasis) =
+    let P = constantFamily(R) in
+    let Y = constantFamily(B) in
+    let S = constantRing(C) in
+    let T = constantRing(E) in
+    let c = idSimplicial[P](S) in
+    let i = constantHom[R, B](C, E, k) in
+    let j = idSimplicial[Y](T) in
+    let push: SimplicialPushout[R, B, P, Y](C, E, S, T, k, c, i, j) = (
+            λ n => λ r => refl,
+            λ X => λ F => λ u => λ v => λ eq => (
+                v,
+                (
+                    (λ n => λ r => sym(eq(n, r)), λ n => λ b => refl),
+                    λ g => λ p => simplicialHomExt[Y, X](T, F, g, v, snd(p))
+                )
+            )
+        ) in
+    (P, (S, (c, (c, (unitResolution(C), (i, (j, push)))))))

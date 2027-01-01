@@ -1,0 +1,123 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intpower.jhl" { intOne }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/intset.jhl" { intSet }
+import "../foundations/component.jhl" { PathWitnesses, mereSmall }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/reflection.jhl" { classPath }
+import "../foundations/settrunc.jhl" { SetTrunc, setTruncClasses }
+import "../foundations/truncation.jhl" { Trunc, truncIsProp, truncMap, truncRec }
+import "connected.jhl" { pathsFromComponents, spherePathConnected }
+import "forgetpoint.jhl" { LoopsConnected, forgetPoint }
+import "higher.jhl" { DoubleLoop }
+import "hopf.jhl" {
+    SphereLoops,
+    SphereSquares,
+    degreeConstant,
+    degreeSurface,
+    degreeTurns,
+    sphereDegree,
+    sphereTurns
+}
+import "pi2.jhl" { sameDegree }
+import "pointed.jhl" { PointedMap }
+import "sphere.jhl" { Sphere, pole, sphereRec, surface }
+import "spheregroup.jhl" { sphereConnected }
+import "sphereuniversal.jhl" { pointedSphereBeta, pointedSphereEta, pointedSphereRead }
+
+// When the target is connected, it suffices to prove a proposition
+// on maps defined by a square at the chosen point.
+pub opaque bySphereSquare.{u = 0, w = 0}[Y: Type(u)](
+    b: Y,
+    c: PathWitnesses.{w, u}[Y](b),
+    P: (Sphere -> Y) -> Type,
+    s: Pi(f: Sphere -> Y, IsProp(P(f))),
+    d: Pi(q: DoubleLoop(Y, b), P(sphereRec(b, q))),
+    f: Sphere -> Y
+): P(f) =
+    let W = fst(c(f(pole))) in
+    let lift = snd(snd(c(f(pole)))) in
+    let mark = λ x: W => let g: PointedMap.{0, u}(Sphere, pole, Y, b) = (f, lift(x)) in
+        transport(path i => P(fst(pointedSphereEta(b, g, i))), d(pointedSphereRead(b, g))) in
+    mereSmall[W, P(f)](fst(snd(c(f(pole)))), s(f), mark)
+
+pub def sphereWitnesses(): PathWitnesses.{0, 0}[Sphere](pole) =
+    λ x => (
+        Path(Sphere, pole, x),
+        (
+            λ P => λ s => λ f => truncRec[Path(Sphere, pole, x), P](f, s, spherePathConnected(x)),
+            λ p => sym(p)
+        )
+    )
+
+pub opaque sphereLoopsConnected(): LoopsConnected(pole) =
+    let c = pathsFromComponents[SphereLoops](refl, sphereConnected(pole)) in
+    λ P => λ s => λ d => λ q => truncRec[Path(SphereLoops, refl(pole), q), P(q)](λ p => transport(path i => P(p(i)), d), s(q), c(q))
+
+pub def pointedDegree(f: PointedMap(Sphere, pole, Sphere, pole)): Int =
+    sphereDegree(pointedSphereRead(pole, f))
+
+// Any path from the image of the pole back to the pole gives the
+// same degree. Connectedness of the loop space removes the choice.
+pub def sphereMapDegree(f: Sphere -> Sphere): Int =
+    fst(forgetPoint.{0, 0, 0}[Sphere, Sphere, Int](pole, pole, sphereWitnesses, sphereLoopsConnected, intSet, pointedDegree, f))
+
+pub lemma sphereMapDegreeAt(f: Sphere -> Sphere, p: Path(Sphere, f(pole), pole)): Path(Int, sphereMapDegree(f), pointedDegree((f, p))) =
+    snd(forgetPoint.{0, 0, 0}[Sphere, Sphere, Int](pole, pole, sphereWitnesses, sphereLoopsConnected, intSet, pointedDegree, f))(p)
+
+pub opaque sphereMapDegreeSquare(q: SphereSquares): Path(Int, sphereMapDegree(sphereRec(pole, q)), sphereDegree(q)) =
+    concat(
+        sphereMapDegreeAt(sphereRec(pole, q), refl),
+        sphereDegree(q),
+        path i => sphereDegree(pointedSphereBeta(pole, q, i))
+    )
+
+pub def sphereDegreeMap(n: Int): Sphere -> Sphere = sphereRec(pole, sphereTurns(n))
+
+pub lemma sphereDegreeMapBeta(n: Int): Path(Int, sphereMapDegree(sphereDegreeMap(n)), n) =
+    concat(sphereMapDegreeSquare(sphereTurns(n)), n, degreeTurns(n))
+
+pub lemma sphereMapDegreeId(): Path(Int, sphereMapDegree(λ x => x), intOne) =
+    let p = sphereMapDegreeAt(λ x => x, refl) in
+    concat3(
+        p,
+        sphereDegree(surface),
+        path i => sphereDegree(pointedSphereBeta(pole, surface, i)),
+        intOne,
+        degreeSurface
+    )
+
+pub lemma sphereMapDegreeConstant(): Path(Int, sphereMapDegree(λ x => pole), intZero) =
+    let p = sphereMapDegreeAt(λ x => pole, refl) in
+    let q: SphereSquares = refl in
+    concat3(
+        p,
+        sphereDegree(q),
+        path i => sphereDegree(pointedSphereBeta(pole, q, i)),
+        intZero,
+        degreeConstant
+    )
+
+// A self-map is merely homotopic to the representative of its degree.
+// The truncation preserves the distinction between existence and a
+// particular choice of homotopy.
+pub opaque sphereMapNormal(f: Sphere -> Sphere): Trunc(Path(Sphere -> Sphere, sphereDegreeMap(sphereMapDegree(f)), f)) =
+    let Q = λ g: Sphere -> Sphere => Path(Sphere -> Sphere, sphereDegreeMap(sphereMapDegree(g)), g) in
+    bySphereSquare.{0, 0}[Sphere](
+        pole,
+        sphereWitnesses,
+        λ g => Trunc(Q(g)),
+        λ g => truncIsProp(Q(g)),
+        λ q => let g = sphereRec(pole, q) in
+        let n = sphereMapDegree(g) in
+        let h = concat(degreeTurns(n), sphereDegree(q), sphereMapDegreeSquare(q)) in
+        truncMap[Path(SphereSquares, sphereTurns(n), q), Q(g)](λ p => path i => sphereRec(pole, p(i)), fst(sameDegree(sphereTurns(n), q))(h)),
+        f
+    )
+
+pub def sphereMapClasses(): BiEquiv(SetTrunc(Sphere -> Sphere), Int) =
+    setTruncClasses[Sphere -> Sphere, Int](sphereMapDegree, intSet, sphereDegreeMap, sphereDegreeMapBeta, sphereMapNormal)
+
+pub def sameMapDegree(f: Sphere -> Sphere, g: Sphere -> Sphere): BiEquiv(Path(Int, sphereMapDegree(f), sphereMapDegree(g)), Trunc(Path(Sphere -> Sphere, f, g))) =
+    classPath[Sphere -> Sphere, Int](sphereMapClasses, f, g)

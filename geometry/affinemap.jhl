@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/product.jhl" { Prod }
+import "affine.jhl" { affineSpace }
+import "morphism.jhl" { globalExt }
+import "scheme.jhl" { GlobalSections, SchemeMorphism, affineScheme, pullGlobal }
+import "sheaf.jhl" { Assignment, Formula, Regular }
+import "space.jhl" { Open, nearMap, preOpen }
+import "spectrum.jhl" { specMap }
+import "stalkmap.jhl" { germMap, germMapLocal, sendBase, sendGerm }
+import "structure.jhl" { RegularFunctions, globalElement, structureSheaf }
+import "zariski.jhl" { specContinuous, zariski }
+
+// Pulling a local formula a/s back along Spec(h) gives h(a)/h(s).
+pub opaque regularPullback[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): Pi(U: Open(zariski(C)), Pi(a: RegularFunctions(C, U), Regular(
+    zariski(D),
+    structureSheaf(D),
+    preOpen(zariski(D), zariski(C), specMap[A, B](C, D, h), specContinuous[A, B](C, D, h), U),
+    λ q => λ u => sendGerm[A, B](C, D, h, q, fst(a)(specMap[A, B](C, D, h, q))(u))
+))) =
+    let f = specMap[A, B](C, D, h) in
+    let k = sendGerm[A, B](C, D, h) in
+    let c = specContinuous[A, B](C, D, h) in
+    λ U => λ a => let V = preOpen(zariski(D), zariski(C), f, c, U) in
+    let b: Assignment(zariski(D), structureSheaf(D), V) = λ q => λ u => k(q, fst(a)(f(q))(u)) in
+    λ q => λ u => λ Q => λ s => λ w => snd(a)(f(q))(u)(Q)(s)(λ g => λ n => let l: Prod(B, B) = (fst(h)(fst(g)), fst(h)(snd(g))) in
+    let P = Formula(zariski(C), structureSheaf(C), U, fst(a), g) in
+    let R = Formula(zariski(D), structureSheaf(D), V, b, l) in
+    w(
+        l,
+        nearMap(
+            zariski(D),
+            q,
+            λ y => P(f(y)),
+            R,
+            λ y => λ t => (fst(t), λ v => path i => k(y, snd(t)(v)(i))),
+            c(q, P, n)
+        )
+    ))
+
+pub def affineMap[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): SchemeMorphism(affineScheme(D), affineScheme(C)) =
+    (
+        specMap[A, B](C, D, h),
+        (
+            specContinuous[A, B](C, D, h),
+            (
+                germMap[A, B](C, D, h),
+                (germMapLocal[A, B](C, D, h), regularPullback[A, B](C, D, h))
+            )
+        )
+    )
+
+// On the canonical global sections pullback is the original ring map.
+pub lemma affinePull[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), a: A): Path(
+    GlobalSections(affineScheme(D)),
+    pullGlobal(affineScheme(D), affineScheme(C), affineMap[A, B](C, D, h), globalElement(C, a)),
+    globalElement(D, fst(h)(a))
+) =
+    let m = affineMap[A, B](C, D, h) in
+    let s = pullGlobal(affineScheme(D), affineScheme(C), m, globalElement(C, a)) in
+    globalExt(
+        affineSpace(D),
+        s,
+        globalElement(D, fst(h)(a)),
+        λ p => sendBase[A, B](C, D, h, p, a)
+    )

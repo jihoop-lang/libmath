@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cokernel.jhl" { LinearFactor, linearFactorExt }
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { composeLinear, linearExt }
+import "../algebra/linearrelations.jhl" { LinearRelations, PresentedBy }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/surjection.jhl" { bySurjection }
+import "homology.jhl" { chainClassOnto, chainCokernel, chainProjection, chainToCycles }
+pub import "loops.jhl" { FirstHomology, OnLoops, firstHomologyModule, moduleLoopClass }
+import "loops.jhl" { EdgeSection, KillsSection, ModuleLoops, loopInclusion, loopModule, projectLoops }
+import "module.jhl" { SimplicialModule }
+import "normalized.jhl" { NormalTerms, normalizeModule }
+import "triangles.jhl" { TriangleLaw, killTriangles, triangleDegenerate, triangleFromNormal }
+
+// A triangle cocycle descends on loops, whether or not the vertices
+// admit a section. The computation rule is on the original edge.
+pub opaque liftLoops[A: Type, X: Nat -> Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    W: Module(A, M, C),
+    f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W),
+    law: TriangleLaw[A, X, M](C, S, W, f)
+): let H = FirstHomology[A, X](C, S) in
+Sigma(g: LinearMap[A, H, M](C, firstHomologyModule[A, X](C, S), W), Pi(z: ModuleLoops[A, X](C, S), Path(M, fst(fst(g))(moduleLoopClass[A, X](C, S, z)), fst(fst(f))(fst(fst(z)))))) =
+    let n = suc(zero) in
+    let N = NormalTerms[A, X](C, S) in
+    let D = normalizeModule[A, X](C, S) in
+    let g = composeLinear[A, ModuleLoops[A, X](C, S), X(n), M](C, loopModule[A, X](C, S), fst(S)(n), W, loopInclusion[A, X](C, S), f) in
+    fst(snd(chainCokernel[A, N](C, D, n))(M)(W)(g)(killTriangles[A, X, M](C, S, W, f, law)))
+
+pub def EdgeRelations[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), l: EdgeSection[A, X](C, S)): LinearRelations[A, X(suc(zero))](C, fst(S)(suc(zero))) =
+    λ M => λ W => λ f => Sigma(law: TriangleLaw[A, X, M](C, S, W, f), KillsSection[A, X, M](C, S, l, W, f))
+
+private opaque uniqueOnLoops[A: Type, X: Nat -> Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    W: Module(A, M, C),
+    f: LinearMap[A, X(suc(zero)), M](C, fst(S)(suc(zero)), W),
+    q: LinearMap[A, X(suc(zero)), FirstHomology[A, X](C, S)](C, fst(S)(suc(zero)), firstHomologyModule[A, X](C, S)),
+    beta: OnLoops[A, X](C, S, q)
+): let H = FirstHomology[A, X](C, S) in
+let T = LinearFactor[A, X(suc(zero)), H, M](C, fst(S)(suc(zero)), firstHomologyModule[A, X](C, S), W, q, f) in
+T -> IsContr(T) =
+    let n = suc(zero) in
+    let N = NormalTerms[A, X](C, S) in
+    let H = FirstHomology[A, X](C, S) in
+    let U = firstHomologyModule[A, X](C, S) in
+    λ a => (
+        a,
+        λ b => linearFactorExt[A, X(n), H, M](
+            C,
+            fst(S)(n),
+            U,
+            W,
+            q,
+            f,
+            a,
+            b,
+            linearExt[A, H, M](
+                C,
+                U,
+                W,
+                fst(a),
+                fst(b),
+                let u = fst(fst(fst(a))) in
+                let v = fst(fst(fst(b))) in
+                bySurjection(
+                    moduleLoopClass[A, X](C, S),
+                    chainClassOnto[A, N](C, normalizeModule[A, X](C, S), n),
+                    λ x => Path(M, u(x), v(x)),
+                    λ x => groupSet(fst(fst(W)), u(x), v(x)),
+                    λ z => path i => hcomp(
+                        M,
+                        concat(
+                            snd(a)(fst(fst(z))),
+                            v(fst(fst(q))(fst(fst(z)))),
+                            sym(snd(b)(fst(fst(z)))),
+                            i
+                        ),
+                        rev(i),
+                        path j => u(beta(z, j)),
+                        i,
+                        path j => v(beta(z, j))
+                    )
+                )
+            )
+        )
+    )
+
+// With a section we may use all edges as generators. Quotient out
+// the boundaries of triangles and the chosen edges of the section.
+pub opaque firstPresentation[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialModule(C, X), l: EdgeSection[A, X](C, S)): let B = X(suc(zero)) in
+let H = FirstHomology[A, X](C, S) in
+let V = fst(S)(suc(zero)) in
+let U = firstHomologyModule[A, X](C, S) in
+Sigma(q: LinearMap[A, B, H](C, V, U), Sigma(beta: OnLoops[A, X](C, S, q), PresentedBy[A, B, H](C, V, U, EdgeRelations[A, X](C, S, l), q))) =
+    let n = suc(zero) in
+    let N = NormalTerms[A, X](C, S) in
+    let D = normalizeModule[A, X](C, S) in
+    let Z = ModuleLoops[A, X](C, S) in
+    let H = FirstHomology[A, X](C, S) in
+    let V = fst(S)(n) in
+    let B = loopModule[A, X](C, S) in
+    let U = firstHomologyModule[A, X](C, S) in
+    let r = projectLoops[A, X](C, S, l) in
+    let p = chainProjection[A, N](C, D, n) in
+    let c = fst(fst(p)) in
+    let q = composeLinear[A, X(n), Z, H](C, V, B, U, fst(r), p) in
+    let beta = λ z: Z => path i => c(fst(snd(r))(z)(i)) in
+    let t = snd(snd(r)) in
+    let z = unit(fst(fst(U))) in
+    let e = homUnit[Z, H](fst(fst(B)), fst(fst(U)), fst(p)) in
+    let deg = λ x: X(zero) => concat(path i => c(fst(t)(x)(i)), z, e) in
+    let sec = λ x: X(zero) => concat(path i => c(fst(snd(t))(x)(i)), z, e) in
+    let law = triangleFromNormal[A, X, H](
+            C,
+            S,
+            U,
+            q,
+            deg,
+            λ w => concat(
+                beta(fst(fst(chainToCycles[A, N](C, D, n)))(w)),
+                z,
+                fst(chainCokernel[A, N](C, D, n))(w)
+            )
+        ) in
+    (
+        q,
+        (
+            beta,
+            (
+                (law, sec),
+                λ M => λ W => λ f => λ h => let g = liftLoops[A, X, M](C, S, W, f, fst(h)) in
+                let k = snd(snd(t))(M)(W)(f)(triangleDegenerate[A, X, M](C, S, W, f, fst(h)))(snd(h)) in
+                uniqueOnLoops[A, X, M](
+                    C,
+                    S,
+                    W,
+                    f,
+                    q,
+                    beta,
+                    (
+                        fst(g),
+                        λ x => concat(snd(g)(fst(fst(fst(r)))(x)), fst(fst(f))(x), k(x))
+                    )
+                )
+            )
+        )
+    )

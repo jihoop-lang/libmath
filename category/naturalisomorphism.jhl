@@ -1,0 +1,161 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/sets.jhl" { subtypePath }
+import "category.jhl" { Category, Hom, catAssoc, compose, idThen, thenId }
+import "functor.jhl" { Functor, Transformation, idTransformation, joinFunctorLaw, mapArrow, transformationExt }
+import "functorcategory.jhl" { composeTransformation, functorCategory }
+import "isomorphism.jhl" { IsIso, Iso, catIsoExt, isIsoProp, isoBackward, isoLeft, isoRight }
+
+pub def NaturalIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D)
+): Type(max(max(a, u), v)) =
+    Iso(functorCategory.{a, u, b, v}[A, B](C, D), F, G)
+
+pub def naturalIsoAt.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    d: NaturalIso.{a, u, b, v}[A, B](C, D, F, G),
+    x: A
+): Iso(D, fst(F)(x), fst(G)(x)) =
+    (
+        fst(fst(d))(x),
+        (
+            fst(fst(snd(d)))(x),
+            (
+                path i => fst(fst(snd(snd(d)))(i))(x),
+                path i => fst(snd(snd(snd(d)))(i))(x)
+            )
+        )
+    )
+
+// Given a commuting square with invertible horizontal arrows, reverse
+// those two arrows. Cancel the right pair on one side and the left pair
+// on the other, leaving the naturality square of the inverses.
+pub opaque inverseSquare.{b = 0, v = 0}[B: Type(b)](
+    D: Category.{b, v}(B),
+    x: B,
+    y: B,
+    p: B,
+    q: B,
+    f: Hom(D, x, y),
+    g: Hom(D, p, q),
+    s: Iso(D, x, p),
+    t: Iso(D, y, q),
+    square: Path(Hom(D, x, q), compose(D, x, p, q, fst(s), g), compose(D, x, y, q, f, fst(t)))
+): Path(
+    Hom(D, p, y),
+    compose(D, p, x, y, isoBackward(D, x, p, s), f),
+    compose(D, p, q, y, g, isoBackward(D, y, q, t))
+) =
+    let c = compose(D) in
+    let u = isoBackward(D, x, p, s) in
+    let v = isoBackward(D, y, q, t) in
+    let left = joinFunctorLaw(
+            catAssoc(D, x, y, q, y, f, fst(t), v),
+            f,
+            joinFunctorLaw(path i => c(x, y, y, f, isoLeft(D, y, q, t, i)), f, thenId(D, x, y, f))
+        ) in
+    let right = joinFunctorLaw(
+            sym(catAssoc(D, p, x, p, q, u, fst(s), g)),
+            g,
+            joinFunctorLaw(path i => c(p, p, q, isoRight(D, x, p, s, i), g), g, idThen(D, p, q, g))
+        ) in
+    path i => hcomp(
+        Hom(D, p, y),
+        c(p, x, y, u, c(x, q, y, square(rev(i)), v)),
+        rev(i),
+        path j => c(p, x, y, u, left(j)),
+        i,
+        path j => joinFunctorLaw(
+            sym(catAssoc(D, p, x, q, y, u, c(x, p, q, fst(s), g), v)),
+            c(p, q, y, g, v),
+            path k => c(p, q, y, right(k), v),
+            j
+        )
+    )
+
+pub def inverseTransformation.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    t: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    h: Pi(x: A, IsIso(D, fst(F)(x), fst(G)(x), fst(t)(x)))
+): Transformation.{a, u, b, v}[A, B](C, D, G, F) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D) in
+    (
+        λ x => fst(h(x)),
+        λ x => λ y => λ f => inverseSquare(
+            D,
+            p(x),
+            p(y),
+            q(x),
+            q(y),
+            m(F, x, y, f),
+            m(G, x, y, f),
+            (fst(t)(x), h(x)),
+            (fst(t)(y), h(y)),
+            snd(t)(x)(y)(f)
+        )
+    )
+
+pub def naturalIso.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    t: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    h: Pi(x: A, IsIso(D, fst(F)(x), fst(G)(x), fst(t)(x)))
+): NaturalIso.{a, u, b, v}[A, B](C, D, F, G) =
+    let s = inverseTransformation.{a, u, b, v}[A, B](C, D, F, G, t, h) in
+    let ext = transformationExt.{a, u, b, v}[A, B](C, D) in
+    let c = composeTransformation.{a, u, b, v}[A, B](C, D) in
+    let id = idTransformation.{a, u, b, v}[A, B](C, D) in
+    (
+        t,
+        (
+            s,
+            (
+                ext(F, F, c(F, G, F, t, s), id(F), λ x => fst(snd(h(x)))),
+                ext(G, G, c(G, F, G, s, t), id(G), λ x => snd(snd(h(x))))
+            )
+        )
+    )
+
+// The pointwise criterion is an equivalence of types, including both
+// inverse laws. A second natural transformation need not be supplied.
+pub def naturalIsoPointwise.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D)
+): BiEquiv(
+    NaturalIso.{a, u, b, v}[A, B](C, D, F, G),
+    Sigma(t: Transformation.{a, u, b, v}[A, B](C, D, F, G), Pi(x: A, IsIso(D, fst(F)(x), fst(G)(x), fst(t)(x))))
+) =
+    let T = Transformation.{a, u, b, v}[A, B](C, D, F, G) in
+    let P = λ t: T => Pi(x: A, IsIso(D, fst(F)(x), fst(G)(x), fst(t)(x))) in
+    let I_ = NaturalIso.{a, u, b, v}[A, B](C, D, F, G) in
+    let J = Sigma(t: T, P(t)) in
+    let at_ = naturalIsoAt.{a, u, b, v}[A, B](C, D, F, G) in
+    let f: I_ -> J = λ d => (fst(d), λ x => snd(at_(d, x))) in
+    let g = λ e: J => naturalIso.{a, u, b, v}[A, B](C, D, F, G, fst(e), snd(e)) in
+    equiv_[I_, J](
+        f,
+        g,
+        λ d => catIsoExt(functorCategory.{a, u, b, v}[A, B](C, D), F, G, g(f(d)), d, refl),
+        λ e => subtypePath.{max(max(a, u), v), max(a, v)}[T](
+            P,
+            λ t => λ h => λ k => path i => λ x => isIsoProp(D, fst(F)(x), fst(G)(x), fst(t)(x), h(x), k(x), i),
+            f(g(e)),
+            e,
+            refl
+        )
+    )

@@ -1,0 +1,53 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/subgroups.jhl" { SubgroupInclusion }
+import "../foundations/cubical.jhl" { pathToEquiv }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/maps.jhl" { fiberTotal }
+import "../foundations/pointfamily.jhl" { PointedFamilyMap }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "circle.jhl" { Circle_, base }
+import "circleclassification.jhl" { ConnectedCircleCovers }
+import "circlestabilizer.jhl" { circleStabilizer, circleStabilizerAt }
+import "connected.jhl" { pathsFromComponents }
+import "turnmaps.jhl" { PreservesTurns, pointedTurnMaps }
+
+pub def CircleCoverMap(C: ConnectedCircleCovers, D: ConnectedCircleCovers): Type =
+    Pi(t: Circle_, fst(C)(t) -> fst(D)(t))
+
+pub def CircleInclusion(C: ConnectedCircleCovers, D: ConnectedCircleCovers): Type =
+    SubgroupInclusion(integerGroup, circleStabilizer(C), circleStabilizer(D))
+
+// Replacing the sheet stabilizers by the common stabilizers
+// removes the dependence on the proposed image y.
+private opaque turnsToInclusion(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base)): BiEquiv(PreservesTurns(fst(C), x, fst(D), y), CircleInclusion(C, D)) =
+    let p = circleStabilizerAt(C, x) in
+    let q = circleStabilizerAt(D, y) in
+    pathToEquiv(path i => SubgroupInclusion(integerGroup, p(rev(i)), q(rev(i))))
+
+// Specifying the image of x leaves only an inclusion to prove.
+pub opaque markedCircleMaps(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers, y: fst(D)(base)): BiEquiv(PointedFamilyMap[Circle_](base, fst(C), x, fst(D), y), CircleInclusion(C, D)) =
+    let P = fst(C) in
+    let Q = fst(D) in
+    let c = pathsFromComponents[Sigma(t: Circle_, P(t))]((base, x), snd(snd(C))) in
+    let A = PointedFamilyMap[Circle_](base, P, x, Q, y) in
+    composeEquiv[A, PreservesTurns(P, x, Q, y), CircleInclusion(C, D)](pointedTurnMaps(P, x, c, Q, fst(snd(D)), y), turnsToInclusion(C, x, D, y))
+
+// Sum the marked classification over all choices of the target sheet.
+// The forward map computes the chosen sheet by evaluating at x.
+pub lemma connectedCoverMaps(C: ConnectedCircleCovers, x: fst(C)(base), D: ConnectedCircleCovers): BiEquiv(CircleCoverMap(C, D), Prod(fst(D)(base), CircleInclusion(C, D))) =
+    let M = CircleCoverMap(C, D) in
+    let B = fst(D)(base) in
+    let K = CircleInclusion(C, D) in
+    let P = PointedFamilyMap[Circle_](base, fst(C), x, fst(D)) in
+    let k = fiberwiseSigma[B](P, λ y => K, markedCircleMaps(C, x, D)) in
+    composeEquiv[M, Sigma(y: B, P(y)), Prod(B, K)](fiberTotal[M, B](λ f => f(base, x)), k)
+
+pub lemma connectedCoverMapsAt(
+    C: ConnectedCircleCovers,
+    x: fst(C)(base),
+    D: ConnectedCircleCovers,
+    f: CircleCoverMap(C, D)
+): Path(fst(D)(base), fst(fst(connectedCoverMaps(C, x, D))(f)), f(base, x)) =
+    refl

@@ -1,0 +1,109 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "f2pair.jhl" { F2Pair, exchangeFactors, idempotent, twoRing, twoRingObject }
+import "ring.jhl" { RingObject, plus }
+import "ringequiv.jhl" { RingEquiv, idRingEquiv }
+import "ringhom.jhl" { RingHom, mapAdd, mapOne, mapZero }
+import "ringpath.jhl" { ringEquivExt, ringUnivalence }
+
+// Zero and one are fixed. The other two vectors are the complementary
+// idempotents (1,0) and (0,1). A bijection can only fix them or swap them.
+private opaque nontrivialPair(a: Bool, b: Bool): (Path(F2Pair, (a, b), (false, false)) -> Empty) -> (Path(F2Pair, (a, b), (true, true)) -> Empty) -> Path(F2Pair, (a, b), idempotent(b)) =
+    if a { if b { λ z => λ o => absurd(Path(F2Pair, (true, true), idempotent(true)), o(refl)) } else { λ z => λ o => refl } } else { if b { λ z => λ o => refl } else { λ z => λ o => absurd(Path(F2Pair, (false, false), idempotent(false)), z(refl)) } }
+
+pub def factorPermutation(b: Bool): RingEquiv(F2Pair, F2Pair, twoRing, twoRing) =
+    if b { exchangeFactors } else { idRingEquiv(twoRing) }
+
+pub def factorCode(e: RingEquiv(F2Pair, F2Pair, twoRing, twoRing)): Bool =
+    snd(fst(fst(e))(idempotent(false)))
+
+private opaque imageIdempotent(e: RingEquiv(F2Pair, F2Pair, twoRing, twoRing)): Path(F2Pair, fst(fst(e))(idempotent(false)), idempotent(factorCode(e))) =
+    let h = fst(e) in
+    let f = fst(h) in
+    let k = idempotent(false) in
+    let inject = biInjective(f, snd(e), k) in
+    let z: F2Pair = (false, false) in
+    let o: F2Pair = (true, true) in
+    nontrivialPair(
+        fst(f(k)),
+        snd(f(k)),
+        λ p => boolApart(
+            true,
+            path i => fst(inject(
+                    z,
+                    concat(p, f(z), sym(mapZero[F2Pair, F2Pair](twoRing, twoRing, h))),
+                    i
+                ))
+        ),
+        λ p => boolApart(
+            false,
+            path i => snd(inject(
+                    o,
+                    concat(p, f(o), sym(mapOne[F2Pair, F2Pair](twoRing, twoRing, h))),
+                    i
+                ))
+        )
+    )
+
+// A unital homomorphism is determined by its value at (1,0), since
+// (0,1) is the sum of (1,0) and the unit.
+private opaque complement(h: RingHom(F2Pair, F2Pair, twoRing, twoRing)): Path(
+    F2Pair,
+    fst(h)(idempotent(true)),
+    plus(fst(twoRing), fst(h)(idempotent(false)), (true, true))
+) =
+    let k = idempotent(false) in
+    concat(
+        mapAdd[F2Pair, F2Pair](twoRing, twoRing, h, k, (true, true)),
+        plus(fst(twoRing), fst(h)(k), (true, true)),
+        path i => plus(fst(twoRing), fst(h)(k), mapOne[F2Pair, F2Pair](twoRing, twoRing, h, i))
+    )
+
+pub opaque factorMapExt(
+    f: RingHom(F2Pair, F2Pair, twoRing, twoRing),
+    g: RingHom(F2Pair, F2Pair, twoRing, twoRing),
+    p: Path(F2Pair, fst(f)(idempotent(false)), fst(g)(idempotent(false))),
+    a: Bool,
+    b: Bool
+): Path(F2Pair, fst(f)((a, b)), fst(g)((a, b))) =
+    let unit = mapOne[F2Pair, F2Pair](twoRing, twoRing) in
+    let zero = mapZero[F2Pair, F2Pair](twoRing, twoRing) in
+    if a { if b { concat(unit(f), fst(g)((true, true)), sym(unit(g))) } else { p } } else { if b { path i => hcomp(
+                F2Pair,
+                plus(fst(twoRing), p(i), (true, true)),
+                rev(i),
+                path j => complement(f, rev(j)),
+                i,
+                path j => complement(g, rev(j))
+            ) } else { concat(zero(f), fst(g)((false, false)), sym(zero(g))) } }
+
+private opaque chosenImage(b: Bool): Path(F2Pair, fst(fst(factorPermutation(b)))(idempotent(false)), idempotent(b)) =
+    if b { refl } else { refl }
+
+pub opaque recoverPermutation(e: RingEquiv(F2Pair, F2Pair, twoRing, twoRing)): Path(RingEquiv(F2Pair, F2Pair, twoRing, twoRing), factorPermutation(factorCode(e)), e) =
+    let d = factorPermutation(factorCode(e)) in
+    let p = concat(
+            chosenImage(factorCode(e)),
+            fst(fst(e))(idempotent(false)),
+            sym(imageIdempotent(e))
+        ) in
+    ringEquivExt[F2Pair, F2Pair](twoRing, twoRing, d, e, λ x => factorMapExt(fst(d), fst(e), p, fst(x), snd(x)))
+
+pub def twoRingAutomorphisms(): BiEquiv(Bool, RingEquiv(F2Pair, F2Pair, twoRing, twoRing)) =
+    equiv_[Bool, RingEquiv(F2Pair, F2Pair, twoRing, twoRing)](
+        factorPermutation,
+        factorCode,
+        λ b => if b { refl } else { refl },
+        recoverPermutation
+    )
+
+pub def twoRingLoops(): BiEquiv(Bool, Path(RingObject, twoRingObject, twoRingObject)) =
+    let P = Path(RingObject, twoRingObject, twoRingObject) in
+    let I_ = RingEquiv(F2Pair, F2Pair, twoRing, twoRing) in
+    composeEquiv[Bool, I_, P](
+        twoRingAutomorphisms,
+        reverseEquiv[P, I_](ringUnivalence[F2Pair, F2Pair](twoRing, twoRing))
+    )

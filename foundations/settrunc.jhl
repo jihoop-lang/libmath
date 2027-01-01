@@ -1,0 +1,179 @@
+// Converted to Jihoop Lambda by jhl port.
+import "contractible.jhl" { IsContr }
+import "cubical.jhl" { equiv_ }
+import "proposition.jhl" { IsProp, propLine }
+import "sets.jhl" { IsSet, arrowSet, overSet, propSet }
+import "surjection.jhl" { FiberOf, Surjective }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+
+// Keep the points of A and identify parallel paths between them.
+// The two dimensions of squash0 range over the choice of path and
+// the position along that path, respectively.
+pub hit SetTrunc(A: Type) {
+    inc0(a: A): SetTrunc(A)
+    squash0(
+        x: SetTrunc(A),
+        y: SetTrunc(A),
+        p: Path(SetTrunc(A), x, y),
+        q: Path(SetTrunc(A), x, y)
+    ): Path(Path(SetTrunc(A), x, y), p, q)
+}
+
+pub lemma truncIsSet(A: Type): IsSet(SetTrunc(A)) = squash0(A)
+
+pub def setTruncRec.{u = 0}[A: Type, B: Type(u)](f: A -> B, s: IsSet(B), t: SetTrunc(A)): B =
+    match t {
+        inc0(a) => f(a),
+        squash0(_, _, _, _, i, j) with (x, y, p, q) => s(x, y, p, q, i, j)
+    }
+
+// For a family of sets the two path hypotheses lie over p and q.
+// Fill between them in the family of dependent paths over squash0.
+pub def setTruncInd.{u = 0}[A: Type](
+    P: SetTrunc(A) -> Type(u),
+    s: Pi(x: SetTrunc(A), IsSet(P(x))),
+    f: Pi(a: A, P(inc0(A, a))),
+    t: SetTrunc(A)
+): P(t) =
+    match t return { SetTrunc(z) => P(z) } {
+        inc0(a) => f(a),
+        squash0(x, y, p, q, i, j) with (u, v, h, k) => propLine(
+                path r => PathP(path jhl_1401_t => P(squash0(A, x, y, p, q, r, jhl_1401_t)), u, v),
+                h,
+                k,
+                overSet(path jhl_1481_t => P(q(jhl_1481_t)), u, v, s(y)),
+                i,
+                j
+            )
+    }
+
+pub def setTruncProp.{u = 0}[A: Type](
+    P: SetTrunc(A) -> Type(u),
+    h: Pi(x: SetTrunc(A), IsProp(P(x))),
+    f: Pi(a: A, P(inc0(A, a))),
+    t: SetTrunc(A)
+): P(t) =
+    setTruncInd.{u}[A](P, λ x => propSet[P(x)](h(x)), f, t)
+
+pub opaque setTruncContr[A: Type](c: IsContr(A)): IsContr(SetTrunc(A)) =
+    let b = inc0(A, fst(c)) in
+    let P = λ x: SetTrunc(A) => Path(SetTrunc(A), b, x) in
+    (b, setTruncProp[A](P, truncIsSet(A, b), λ a => path i => inc0(A, snd(c)(a)(i))))
+
+pub opaque setTruncExt.{u = 0}[A: Type, B: Type(u)](
+    s: IsSet(B),
+    f: SetTrunc(A) -> B,
+    g: SetTrunc(A) -> B,
+    h: Pi(a: A, Path(B, f(inc0(A, a)), g(inc0(A, a))))
+): Path(SetTrunc(A) -> B, f, g) =
+    path i => λ t => setTruncProp.{u}[A](λ x => Path(B, f(x), g(x)), λ x => s(f(x), g(x)), h, t, i)
+
+// Restriction to representatives and extension by recursion are inverse.
+pub lemma setTruncUniversal.{u = 0}(A: Type, B: Type(u), s: IsSet(B)): BiEquiv(SetTrunc(A) -> B, A -> B) =
+    let restrict = λ g: SetTrunc(A) -> B => λ a: A => g(inc0(A, a)) in
+    let extend = λ f: A -> B => setTruncRec.{u}[A, B](f, s) in
+    equiv_[SetTrunc(A) -> B, A -> B](
+        restrict,
+        extend,
+        λ g => setTruncExt.{u}[A, B](s, extend(restrict(g)), g, λ a => refl),
+        λ f => refl
+    )
+
+pub def setTruncMap[A: Type, B: Type](f: A -> B): SetTrunc(A) -> SetTrunc(B) =
+    setTruncRec[A, SetTrunc(B)](λ a => inc0(B, f(a)), truncIsSet(B))
+
+// An equivalence induces one on components. Lift each inverse law
+// separately so its defining map still computes on representatives.
+pub def setTruncMapEquiv[A: Type, B: Type](e: BiEquiv(A, B)): BiEquiv(SetTrunc(A), SetTrunc(B)) =
+    let f = setTruncMap[A, B](fst(e)) in
+    let l = fst(snd(e)) in
+    let r = snd(snd(e)) in
+    let g = setTruncMap[B, A](fst(l)) in
+    let k = setTruncMap[B, A](fst(r)) in
+    let left = setTruncExt[A, SetTrunc(A)](
+            truncIsSet(A),
+            λ x => g(f(x)),
+            λ x => x,
+            λ a => path i => inc0(A, snd(l)(a)(i))
+        ) in
+    let right = setTruncExt[B, SetTrunc(B)](
+            truncIsSet(B),
+            λ y => f(k(y)),
+            λ y => y,
+            λ b => path i => inc0(B, snd(r)(b)(i))
+        ) in
+    (f, ((g, λ x => path i => left(i, x)), (k, λ y => path i => right(i, y))))
+
+pub opaque setTruncMapId(A: Type): Path(SetTrunc(A) -> SetTrunc(A), setTruncMap[A, A](λ x => x), λ x => x) =
+    setTruncExt[A, SetTrunc(A)](truncIsSet(A), setTruncMap[A, A](λ x => x), λ x => x, λ x => refl)
+
+pub opaque setTruncMapCompose[A: Type, B: Type, C: Type](f: A -> B, g: B -> C): Path(
+    SetTrunc(A) -> SetTrunc(C),
+    setTruncMap[A, C](λ a => g(f(a))),
+    λ t => setTruncMap(g, setTruncMap(f, t))
+) =
+    setTruncExt[A, SetTrunc(C)](
+        truncIsSet(C),
+        setTruncMap[A, C](λ a => g(f(a))),
+        λ t => setTruncMap(g, setTruncMap(f, t)),
+        λ a => refl
+    )
+
+// A set is unchanged up to equivalence. On representatives the forward
+// map computes to the original element.
+pub def untruncate[A: Type](s: IsSet(A)): SetTrunc(A) -> A =
+    setTruncRec[A, A](λ a => a, s)
+
+pub lemma setTruncEquiv[A: Type](s: IsSet(A)): BiEquiv(SetTrunc(A), A) =
+    let forget = untruncate[A](s) in
+    let back = setTruncExt[A, SetTrunc(A)](truncIsSet(A), λ x => inc0(A, forget(x)), λ x => x, λ a => refl) in
+    equiv_[SetTrunc(A), A](forget, inc0(A), λ x => path i => back(i, x), λ a => refl)
+
+pub lemma inc0Onto(A: Type): Surjective(A, SetTrunc(A), inc0(A)) =
+    let F = FiberOf(A, SetTrunc(A), inc0(A)) in
+    setTruncProp[A](
+        λ x => Trunc(F(x)),
+        λ x => truncIsProp(F(x)),
+        λ a => inc(F(inc0(A, a)), (a, refl))
+    )
+
+// Descend two arguments, allowing the sources to be different types.
+pub def setTruncRec2.{u = 0}[A: Type, B: Type, C: Type(u)](f: A -> B -> C, s: IsSet(C)): SetTrunc(A) -> SetTrunc(B) -> C =
+    setTruncRec.{u}[A, SetTrunc(B) -> C](λ a => setTruncRec.{u}[B, C](f(a), s), arrowSet[SetTrunc(B), C](s))
+
+pub opaque setTruncExt2.{u = 0}[A: Type, B: Type, C: Type(u)](
+    s: IsSet(C),
+    f: SetTrunc(A) -> SetTrunc(B) -> C,
+    g: SetTrunc(A) -> SetTrunc(B) -> C,
+    h: Pi(a: A, Pi(b: B, Path(C, f(inc0(A, a), inc0(B, b)), g(inc0(A, a), inc0(B, b)))))
+): Path(SetTrunc(A) -> SetTrunc(B) -> C, f, g) =
+    setTruncExt.{u}[A, SetTrunc(B) -> C](
+        arrowSet[SetTrunc(B), C](s),
+        f,
+        g,
+        λ a => setTruncExt.{u}[B, C](s, f(inc0(A, a)), g(inc0(A, a)), h(a))
+    )
+
+// A set of representatives classifies components when reading back a
+// representative gives the original value and each point is merely
+// connected to its representative.
+pub def setTruncClasses.{u = 0}[A: Type, B: Type(u)](
+    read: A -> B,
+    s: IsSet(B),
+    rep: B -> A,
+    beta: Pi(b: B, Path(B, read(rep(b)), b)),
+    eta: Pi(a: A, Trunc(Path(A, rep(read(a)), a)))
+): BiEquiv(SetTrunc(A), B) =
+    let get = setTruncRec.{u}[A, B](read, s) in
+    let put = λ b: B => inc0(A, rep(b)) in
+    let back = setTruncExt[A, SetTrunc(A)](
+            truncIsSet(A),
+            λ x => put(get(x)),
+            λ x => x,
+            λ a => truncRec[Path(A, rep(read(a)), a), Path(SetTrunc(A), put(read(a)), inc0(A, a))](
+                λ p => path i => inc0(A, p(i)),
+                truncIsSet(A, put(read(a)), inc0(A, a)),
+                eta(a)
+            )
+        ) in
+    equiv_[SetTrunc(A), B](get, put, λ x => path i => back(i, x), beta)

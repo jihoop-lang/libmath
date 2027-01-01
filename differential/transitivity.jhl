@@ -1,0 +1,248 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cokernel.jhl" { IsCokernel, LinearFactor, ZeroComposite, cokernelIso, linearFactorExt }
+import "../algebra/linear.jhl" { composeLinear, zeroLinear }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/rightexact.jhl" {
+    Cokernel,
+    RightExact,
+    cokernelMap,
+    cokernelModule,
+    cokernelRightExact,
+    cokernelUniversal
+}
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../foundations/cubical.jhl" { sym }
+import "derivation.jhl" { Derivation, mapDerivation }
+pub import "extended.jhl" *
+import "kahler.jhl" { Kahler, dBase, differential, kahlerD, kahlerLift, kahlerModule }
+import "represent.jhl" { kahlerExt }
+
+// Along R -> A -> B, every A-derivation on B is an R-derivation.
+pub def weakenDerivation.{u = 0, v = 0, w = 0, t = 0}[R: Type(u), A: Type(v), B: Type(w), M: Type(t)](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    V: Module(B, M, D),
+    d: Derivation[A, B, M](C, D, k, V)
+): Derivation[R, B, M](K, D, composeRingHom[R, A, B](K, C, D, h, k), V) =
+    (fst(d), (fst(snd(d)), λ r => snd(snd(d))(fst(h)(r))))
+
+// The second arrow Ω¹(B/R) -> Ω¹(B/A) imposes d(k(a)) = 0.
+pub def relativeForms[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): LinearMap[B, Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)), Kahler[A, B](C, D, k)](
+    D,
+    kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    kahlerModule[A, B](C, D, k)
+) =
+    let Z = Kahler[A, B](C, D, k) in
+    let W = kahlerModule[A, B](C, D, k) in
+    kahlerLift[R, B, Z](
+        K,
+        D,
+        composeRingHom[R, A, B](K, C, D, h, k),
+        W,
+        weakenDerivation[R, A, B, Z](K, C, D, h, k, W, kahlerD[A, B](C, D, k))
+    )
+
+pub lemma relativeFormsBeta[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    b: B
+): Path(
+    Kahler[A, B](C, D, k),
+    fst(fst(relativeForms[R, A, B](K, C, D, h, k)))(differential(R, B, D, λ r => fst(k)(fst(h)(r)), b)),
+    differential(A, B, D, fst(k), b)
+) =
+    refl
+
+pub opaque transitivityZero[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): ZeroComposite[
+    B,
+    ExtendedForms[R, A, B](K, C, D, h, k),
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    Kahler[A, B](C, D, k)
+](
+    D,
+    extendedFormsModule[R, A, B](K, C, D, h, k),
+    kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    kahlerModule[A, B](C, D, k),
+    extendedFormsMap[R, A, B](K, C, D, h, k),
+    relativeForms[R, A, B](K, C, D, h, k)
+) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let X = ExtendedForms[R, A, B](K, C, D, h, k) in
+    let Y = Kahler[R, B](K, D, j) in
+    let Z = Kahler[A, B](C, D, k) in
+    let U = extendedFormsModule[R, A, B](K, C, D, h, k) in
+    let W = kahlerModule[A, B](C, D, k) in
+    let p = composeLinear[B, X, Y, Z](
+            D,
+            U,
+            kahlerModule[R, B](K, D, j),
+            W,
+            extendedFormsMap[R, A, B](K, C, D, h, k),
+            relativeForms[R, A, B](K, C, D, h, k)
+        ) in
+    let q = extendedFormsExt[R, A, B, Z](K, C, D, h, k, W, p, zeroLinear[B, X, Z](D, U, W), dBase(A, B, D, fst(k))) in
+    λ x => path i => fst(fst(q(i)))(x)
+
+// If t kills the image of the first map then b ↦ t(d_R b) is
+// A-relative. Its extension to forms factors t, uniquely on d_A b.
+pub def transitivityCokernel[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): IsCokernel[
+    B,
+    ExtendedForms[R, A, B](K, C, D, h, k),
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    Kahler[A, B](C, D, k)
+](
+    D,
+    extendedFormsModule[R, A, B](K, C, D, h, k),
+    kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    kahlerModule[A, B](C, D, k),
+    extendedFormsMap[R, A, B](K, C, D, h, k),
+    relativeForms[R, A, B](K, C, D, h, k)
+) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let Y = Kahler[R, B](K, D, j) in
+    let Z = Kahler[A, B](C, D, k) in
+    let V = kahlerModule[R, B](K, D, j) in
+    let W = kahlerModule[A, B](C, D, k) in
+    let g = relativeForms[R, A, B](K, C, D, h, k) in
+    (
+        transitivityZero[R, A, B](K, C, D, h, k),
+        λ M => λ T => λ t => λ kills => let d = mapDerivation[R, B, Y, M](K, D, j, V, T, t, kahlerD[R, B](K, D, j)) in
+        let e: Derivation[A, B, M](C, D, k, T) = (
+                fst(d),
+                (
+                    fst(snd(d)),
+                    λ a => kills(extendedDifferential[R, A, B](K, C, D, h, k, a))
+                )
+            ) in
+        let l = kahlerLift[A, B, M](C, D, k, T, e) in
+        let p = kahlerExt[R, B, M](K, D, j, T, composeLinear[B, Y, Z, M](D, V, W, T, g, l), t, λ b => refl) in
+        let c: LinearFactor[B, Y, Z, M](D, V, W, T, g, t) = (l, λ y => path i => fst(fst(p(i)))(y)) in
+        (
+            c,
+            λ v => linearFactorExt[B, Y, Z, M](
+                D,
+                V,
+                W,
+                T,
+                g,
+                t,
+                c,
+                v,
+                kahlerExt[A, B, M](
+                    C,
+                    D,
+                    k,
+                    T,
+                    l,
+                    fst(v),
+                    λ b => sym(snd(v)(differential(R, B, D, fst(j), b)))
+                )
+            )
+        )
+    )
+
+// B ⊗_A Ω¹(A/R) -> Ω¹(B/R) -> Ω¹(B/A) -> 0 is exact. The first
+// arrow need not be injective. The second is always surjective.
+pub opaque transitivityExact[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): RightExact[
+    B,
+    ExtendedForms[R, A, B](K, C, D, h, k),
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    Kahler[A, B](C, D, k)
+](
+    D,
+    extendedFormsModule[R, A, B](K, C, D, h, k),
+    kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    kahlerModule[A, B](C, D, k),
+    extendedFormsMap[R, A, B](K, C, D, h, k),
+    relativeForms[R, A, B](K, C, D, h, k)
+) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    cokernelRightExact[
+        B,
+        ExtendedForms[R, A, B](K, C, D, h, k),
+        Kahler[R, B](K, D, j),
+        Kahler[A, B](C, D, k)
+    ](
+        D,
+        extendedFormsModule[R, A, B](K, C, D, h, k),
+        kahlerModule[R, B](K, D, j),
+        kahlerModule[A, B](C, D, k),
+        extendedFormsMap[R, A, B](K, C, D, h, k),
+        relativeForms[R, A, B](K, C, D, h, k),
+        transitivityCokernel[R, A, B](K, C, D, h, k)
+    )
+
+// The concrete quotient Ω¹(B/R) / im(B ⊗ Ω¹(A/R)) ≅ Ω¹(B/A).
+// In the reverse direction d_A b computes to the class of d_R b.
+pub def TransitivityIso[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): Type =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let X = ExtendedForms[R, A, B](K, C, D, h, k) in
+    let Y = Kahler[R, B](K, D, j) in
+    let U = extendedFormsModule[R, A, B](K, C, D, h, k) in
+    let V = kahlerModule[R, B](K, D, j) in
+    let f = extendedFormsMap[R, A, B](K, C, D, h, k) in
+    ModuleIso[B, Cokernel[B, X, Y](D, U, V, f), Kahler[A, B](C, D, k)](D, cokernelModule[B, X, Y](D, U, V, f), kahlerModule[A, B](C, D, k))
+
+pub def transitivityIso[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): TransitivityIso[R, A, B](K, C, D, h, k) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let X = ExtendedForms[R, A, B](K, C, D, h, k) in
+    let Y = Kahler[R, B](K, D, j) in
+    let U = extendedFormsModule[R, A, B](K, C, D, h, k) in
+    let V = kahlerModule[R, B](K, D, j) in
+    let f = extendedFormsMap[R, A, B](K, C, D, h, k) in
+    cokernelIso[B, X, Y, Cokernel[B, X, Y](D, U, V, f), Kahler[A, B](C, D, k)](
+        D,
+        U,
+        V,
+        cokernelModule[B, X, Y](D, U, V, f),
+        kahlerModule[A, B](C, D, k),
+        f,
+        cokernelMap[B, X, Y](D, U, V, f),
+        relativeForms[R, A, B](K, C, D, h, k),
+        cokernelUniversal[B, X, Y](D, U, V, f),
+        transitivityCokernel[R, A, B](K, C, D, h, k)
+    )

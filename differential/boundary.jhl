@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/conormalbase.jhl" { Conormal, conormalClass, conormalLift, conormalModule, conormalOnto }
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/residueaction.jhl" { residueActsZero }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/subgroup.jhl" { Subtype }
+import "../algebra/submodule.jhl" { idealModule }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/surjection.jhl" { bySurjection }
+pub import "extendedderivation.jhl" { extendedDerivation }
+import "idealrestriction.jhl" { restrictDerivationIdeal }
+import "quotient.jhl" { DerivationMod, KillsIdeal }
+
+// Restricting a derivation to I is A-linear since the extra term
+// x·d(a) vanishes when x lies in I and the target is an A/I-module.
+pub def derivationOnIdeal[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W)
+): LinearMap[A, Subtype(A, P), M](
+    C,
+    idealModule(C, P, I_),
+    restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+) =
+    let V = restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W) in
+    restrictDerivationIdeal[R, A, M](K, C, h, P, I_, V, residueActsZero[A, M](C, P, I_, W), d)
+
+pub def derivationBoundary[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W)
+): LinearMap[QuotRing(C, P), Conormal(C, P, I_), M](quotientRing(C, P, I_), conormalModule(C, P, I_), W) =
+    conormalLift[A, M](C, P, I_, W, derivationOnIdeal[R, A, M](K, C, h, P, I_, W, d))
+
+// This is precisely the obstruction to descending d to A/I.
+pub opaque boundaryVanishing[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W)
+): BiEquiv(
+    Pi(x: Conormal(C, P, I_), Path(
+        M,
+        fst(fst(derivationBoundary[R, A, M](K, C, h, P, I_, W, d)))(x),
+        unit(fst(fst(W)))
+    )),
+    KillsIdeal[R, A, M](K, C, h, P, I_, W, d)
+) =
+    let G = fst(fst(W)) in
+    let z = unit(G) in
+    let f = fst(fst(derivationBoundary[R, A, M](K, C, h, P, I_, W, d))) in
+    let S = Pi(x: Conormal(C, P, I_), Path(M, f(x), z)) in
+    let T = KillsIdeal[R, A, M](K, C, h, P, I_, W, d) in
+    let get: S -> T = λ p => λ x => λ u => p(conormalClass(C, P, I_, (x, u))) in
+    let put = λ q: T => bySurjection(
+            conormalClass(C, P, I_),
+            conormalOnto(C, P, I_),
+            λ x => Path(M, f(x), z),
+            λ x => groupSet(G, f(x), z),
+            λ x => q(fst(x), snd(x))
+        ) in
+    equiv_[S, T](
+        get,
+        put,
+        λ p => path i => λ x => groupSet(G, f(x), z, put(get(p))(x), p(x), i),
+        λ q => path i => λ x => λ u => groupSet(G, fst(fst(d))(x), z, get(put(q))(x)(u), q(x, u), i)
+    )

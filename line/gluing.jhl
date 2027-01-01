@@ -1,0 +1,181 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { times }
+import "../foundations/truncation.jhl" { truncRec }
+import "../geometry/gluing.jhl" { glueUnique }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf, ringsAt }
+import "../geometry/sheaf.jhl" { fiberSet }
+import "../geometry/space.jhl" { Open, OpenCover, Space }
+import "../sheaves/condition.jhl" {
+    CompatibleOnOpens,
+    GluesOnOpens,
+    GluingOnOpens,
+    IsSheafOnOpens,
+    OpenFamily,
+    gluingOnOpensContr
+}
+import "cover.jhl" { PatchGluing, gluePatch, patchCover, patchFamily, patchValue }
+import "restriction.jhl" { linePresheaf, lineRestrict }
+import "sections.jhl" { LineSections, leftOnCommon, lineByValues, lineExt, weightedRight }
+import "transition.jhl" { Transition, commonPatch, leftPatch, rightPatch, transitionFactor }
+
+// The transition equation holds for the two glued functions since it
+// holds on each member of the cover. Existence of an index is truncated.
+pub opaque glueLineEquation(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, linePresheaf(T, O, d), I_, V),
+    l: PatchGluing(T, fst(O), U, I_, V, c, fst(d), λ i => fst(fst(a(i)))),
+    r: PatchGluing(T, fst(O), U, I_, V, c, fst(snd(d)), λ i => snd(fst(a(i))))
+): Path(
+    RingSections(T, O, commonPatch(T, O, d, U)),
+    leftOnCommon(T, O, d, U, fst(l)),
+    weightedRight(T, O, d, U, fst(r))
+) =
+    let p = patchValue(T, fst(O), U, I_, V, c, fst(d), λ i => fst(fst(a(i))), l) in
+    let q = patchValue(T, fst(O), U, I_, V, c, fst(snd(d)), λ i => snd(fst(a(i))), r) in
+    lineByValues(
+        T,
+        O,
+        d,
+        U,
+        fst(l),
+        fst(r),
+        λ x => λ u => λ v => λ w => let B = fst(fst(O))(x) in
+        let f = times(fst(ringsAt(T, O, x)), fst(transitionFactor(T, O, d))(x)((v, w))) in
+        let y = fst(fst(l))(x)((u, v)) in
+        let z = f(fst(fst(r))(x)((u, w))) in
+        truncRec[Sigma(i: I_, fst(V(i))(x)), Path(B, y, z)](
+            λ b => path j => hcomp(
+                B,
+                fst(snd(a(fst(b)))(j))(x)((snd(b), (v, w))),
+                rev(j),
+                path k => p(x, u, v, fst(b), snd(b), rev(k)),
+                j,
+                path k => f(q(x, u, w, fst(b), snd(b), rev(k)))
+            ),
+            fiberSet(T, fst(O), x, y, z),
+            snd(c)(x)(u)
+        )
+    )
+
+pub def glueLineSections(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, linePresheaf(T, O, d), I_, V),
+    e: CompatibleOnOpens(T, linePresheaf(T, O, d), I_, V, a)
+): GluingOnOpens(T, linePresheaf(T, O, d), U, I_, V, c, a) =
+    let H = fst(O) in
+    let L = fst(d) in
+    let R = fst(snd(d)) in
+    let l = gluePatch(
+            T,
+            H,
+            U,
+            I_,
+            V,
+            c,
+            L,
+            λ i => fst(fst(a(i))),
+            λ i => λ j => λ x => λ b => λ w => path k => fst(fst(fst(e(i, j, k))))(x)(((fst(b), fst(w)), fst(snd(L))(x)(snd(b))(snd(w))(k)))
+        ) in
+    let r = gluePatch(
+            T,
+            H,
+            U,
+            I_,
+            V,
+            c,
+            R,
+            λ i => snd(fst(a(i))),
+            λ i => λ j => λ x => λ b => λ w => path k => fst(snd(fst(e(i, j, k))))(x)(((fst(b), fst(w)), fst(snd(R))(x)(snd(b))(snd(w))(k)))
+        ) in
+    let s: LineSections(T, O, d, U) = ((fst(l), fst(r)), glueLineEquation(T, O, d, U, I_, V, c, a, l, r)) in
+    (
+        s,
+        λ i => lineExt(
+            T,
+            O,
+            d,
+            V(i),
+            lineRestrict(T, O, d, U, V(i), fst(c)(i), s),
+            a(i),
+            snd(l)(i),
+            snd(r)(i)
+        )
+    )
+
+pub opaque lineGlueUnique(
+    T: Space,
+    O: RingSheaf(T),
+    d: Transition(T, O),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, linePresheaf(T, O, d), I_, V),
+    s: LineSections(T, O, d, U),
+    t: LineSections(T, O, d, U),
+    p: GluesOnOpens(T, linePresheaf(T, O, d), U, I_, V, c, a, s),
+    q: GluesOnOpens(T, linePresheaf(T, O, d), U, I_, V, c, a, t)
+): Path(LineSections(T, O, d, U), s, t) =
+    let L = fst(d) in
+    let R = fst(snd(d)) in
+    lineExt(
+        T,
+        O,
+        d,
+        U,
+        s,
+        t,
+        glueUnique(
+            T,
+            fst(O),
+            leftPatch(T, O, d, U),
+            I_,
+            patchFamily(T, I_, V, L),
+            patchCover(T, U, I_, V, c, L),
+            λ i => fst(fst(a(i))),
+            fst(fst(s)),
+            fst(fst(t)),
+            λ i => path k => fst(fst(p(i, k))),
+            λ i => path k => fst(fst(q(i, k)))
+        ),
+        glueUnique(
+            T,
+            fst(O),
+            rightPatch(T, O, d, U),
+            I_,
+            patchFamily(T, I_, V, R),
+            patchCover(T, U, I_, V, c, R),
+            λ i => snd(fst(a(i))),
+            snd(fst(s)),
+            snd(fst(t)),
+            λ i => path k => snd(fst(p(i, k))),
+            λ i => path k => snd(fst(q(i, k)))
+        )
+    )
+
+pub opaque lineSheafCondition(T: Space, O: RingSheaf(T), d: Transition(T, O)): IsSheafOnOpens(T, linePresheaf(T, O, d)) =
+    λ U => λ I_ => λ V => λ c => λ a => λ e => let y = glueLineSections(T, O, d, U, I_, V, c, a, e) in
+    gluingOnOpensContr(
+        T,
+        linePresheaf(T, O, d),
+        U,
+        I_,
+        V,
+        c,
+        a,
+        fst(y),
+        snd(y),
+        λ t => lineGlueUnique(T, O, d, U, I_, V, c, a, fst(y), t, snd(y))
+    )

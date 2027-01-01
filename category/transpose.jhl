@@ -1,0 +1,223 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "adjunction.jhl" { AdjointUnit, Adjunction, HomAdjunction, transposeAlong, untransposeAlong }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, idThen, thenId }
+import "functor.jhl" { Functor, mapArrow, mapCompose }
+
+// Move h past the counit and apply the triangle at F(x).
+private opaque untransposeTranspose.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B,
+    h: Hom(D, fst(F)(x), y)
+): Path(
+    Hom(D, fst(F)(x), y),
+    untransposeAlong.{a, u, b, v}[A, B](
+        C,
+        D,
+        F,
+        G,
+        fst(snd(adj)),
+        x,
+        y,
+        transposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(adj), x, y, h)
+    ),
+    h
+) =
+    let e = fst(fst(adj)) in
+    let d = fst(fst(snd(adj))) in
+    let fx = fst(F)(x) in
+    let gfx = fst(G)(fx) in
+    let gy = fst(G)(y) in
+    let fgfx = fst(F)(gfx) in
+    let fgy = fst(F)(gy) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G, fx, y, h) in
+    let f = m(x, gfx, e(x)) in
+    let g = m(gfx, gy, n) in
+    let s = mapCompose.{a, u, b, v}[A, B](C, D, F, x, gfx, gy, e(x), n) in
+    let t = snd(fst(snd(adj)))(fx)(y)(h) in
+    let first = path i => hcomp(
+            Hom(D, fx, y),
+            catAssoc(D, fx, fgfx, fgy, y, f, g, d(y), i),
+            rev(i),
+            path j => compose(D, fx, fgy, y, s(rev(j)), d(y)),
+            i,
+            path j => compose(D, fx, fgfx, y, f, t(rev(j)))
+        ) in
+    let last = path i => hcomp(
+            Hom(D, fx, y),
+            compose(D, fx, fx, y, fst(snd(snd(adj)))(x)(i), h),
+            rev(i),
+            path j => catAssoc(D, fx, fgfx, fx, y, f, d(fx), h, j),
+            i,
+            path j => idThen(D, fx, y, h, j)
+        ) in
+    concat(first, h, last)
+
+// Move k past the unit and apply the triangle at G(y).
+private opaque transposeUntranspose.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B,
+    k: Hom(C, x, fst(G)(y))
+): Path(
+    Hom(C, x, fst(G)(y)),
+    transposeAlong.{a, u, b, v}[A, B](
+        C,
+        D,
+        F,
+        G,
+        fst(adj),
+        x,
+        y,
+        untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(adj)), x, y, k)
+    ),
+    k
+) =
+    let e = fst(fst(adj)) in
+    let d = fst(fst(snd(adj))) in
+    let p = fst(F)(x) in
+    let q = fst(G)(y) in
+    let fgy = fst(F)(q) in
+    let gfx = fst(G)(p) in
+    let w = fst(G)(fgy) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F, x, q, k) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    let f = n(p, fgy, m) in
+    let g = n(fgy, y, d(y)) in
+    let s = mapCompose.{b, v, a, u}[B, A](D, C, G, p, fgy, y, m, d(y)) in
+    let t = snd(fst(adj))(x)(q)(k) in
+    let first = path i => hcomp(
+            Hom(C, x, q),
+            catAssoc(C, x, gfx, w, q, e(x), f, g, rev(i)),
+            rev(i),
+            path j => compose(C, x, gfx, q, e(x), s(rev(j))),
+            i,
+            path j => compose(C, x, w, q, t(j), g)
+        ) in
+    let last = path i => hcomp(
+            Hom(C, x, q),
+            compose(C, x, q, q, k, snd(snd(snd(adj)))(y)(i)),
+            rev(i),
+            path j => catAssoc(C, x, q, w, q, k, e(q), g, rev(j)),
+            i,
+            path j => thenId(C, x, q, k, j)
+        ) in
+    concat(first, k, last)
+
+pub def adjunctionEquiv.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B
+): BiEquiv(Hom(D, fst(F)(x), y), Hom(C, x, fst(G)(y))) =
+    equiv_[Hom(D, fst(F)(x), y), Hom(C, x, fst(G)(y))](
+        transposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(adj), x, y),
+        untransposeAlong.{a, u, b, v}[A, B](C, D, F, G, fst(snd(adj)), x, y),
+        untransposeTranspose.{a, u, b, v}[A, B](C, D, F, G, adj, x, y),
+        transposeUntranspose.{a, u, b, v}[A, B](C, D, F, G, adj, x, y)
+    )
+
+pub opaque transposePre.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    w: A,
+    x: A,
+    y: B,
+    f: Hom(C, w, x),
+    h: Hom(D, fst(F)(x), y)
+): let t = transposeAlong.{a, u, b, v}[A, B](C, D, F, G, e) in
+let m = mapArrow.{a, u, b, v}[A, B](C, D, F) in
+Path(
+    Hom(C, w, fst(G)(y)),
+    t(w, y, compose(D, fst(F)(w), fst(F)(x), y, m(w, x, f), h)),
+    compose(C, w, x, fst(G)(y), f, t(x, y, h))
+) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D, F, w, x, f) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    let r = n(p(x), y, h) in
+    let a1 = q(p(w)) in
+    let a2 = q(p(x)) in
+    let u1 = n(p(w), p(x), m) in
+    let law = mapCompose.{b, v, a, u}[B, A](D, C, G, p(w), p(x), y, m, h) in
+    let s = snd(e)(w)(x)(f) in
+    let first = path i => hcomp(
+            Hom(C, w, q(y)),
+            catAssoc(C, w, a1, a2, q(y), fst(e)(w), u1, r, rev(i)),
+            rev(i),
+            path j => compose(C, w, a1, q(y), fst(e)(w), law(rev(j))),
+            i,
+            path j => compose(C, w, a2, q(y), s(j), r)
+        ) in
+    concat(
+        first,
+        compose(C, w, x, q(y), f, transposeAlong.{a, u, b, v}[A, B](C, D, F, G, e, x, y, h)),
+        catAssoc(C, w, x, a2, q(y), f, fst(e)(x), r)
+    )
+
+pub opaque transposePost.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    e: AdjointUnit.{a, u, b, v}[A, B](C, D, F, G),
+    x: A,
+    y: B,
+    z: B,
+    h: Hom(D, fst(F)(x), y),
+    g: Hom(D, y, z)
+): let t = transposeAlong.{a, u, b, v}[A, B](C, D, F, G, e) in
+let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+Path(
+    Hom(C, x, fst(G)(z)),
+    t(x, z, compose(D, fst(F)(x), y, z, h, g)),
+    compose(C, x, fst(G)(y), fst(G)(z), t(x, y, h), n(y, z, g))
+) =
+    let p = fst(F)(x) in
+    let q = fst(G) in
+    let n = mapArrow.{b, v, a, u}[B, A](D, C, G) in
+    let law = mapCompose.{b, v, a, u}[B, A](D, C, G, p, y, z, h, g) in
+    concat(
+        path i => compose(C, x, q(p), q(z), fst(e)(x), law(i)),
+        compose(
+            C,
+            x,
+            q(y),
+            q(z),
+            transposeAlong.{a, u, b, v}[A, B](C, D, F, G, e, x, y, h),
+            n(y, z, g)
+        ),
+        sym(catAssoc(C, x, q(p), q(y), q(z), fst(e)(x), n(p, y, h), n(y, z, g)))
+    )
+
+pub def adjunctionToHom.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{b, v, a, u}[B, A](D, C),
+    adj: Adjunction.{a, u, b, v}[A, B](C, D, F, G)
+): HomAdjunction.{a, u, b, v}[A, B](C, D, F, G) =
+    (
+        adjunctionEquiv.{a, u, b, v}[A, B](C, D, F, G, adj),
+        (
+            transposePre.{a, u, b, v}[A, B](C, D, F, G, fst(adj)),
+            transposePost.{a, u, b, v}[A, B](C, D, F, G, fst(adj))
+        )
+    )

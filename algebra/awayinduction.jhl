@@ -1,0 +1,101 @@
+// Converted to Jihoop Lambda by jhl port.
+import "away.jhl" { Away, awayHom, awayRing, ringPower }
+import "awayfraction.jhl" { PowerEqual, PowerFraction, awayPowerEqual, awayPowerFraction }
+import "ring.jhl" { CommRing, oneTimes, times, timesAssoc }
+import "ringhom.jhl" { RingHom, mapMul, mapOne, ringSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/surjection.jhl" { Injective }
+import "../foundations/truncation.jhl" { truncRec }
+
+// Powers of a non-zero-divisor still act injectively.
+pub opaque powerInjective[A: Type](C: CommRing(A), t: A, reg: Injective(A, A, times(fst(C), t)), n: Nat): Injective(A, A, times(fst(C), ringPower(C, t, n))) =
+    let S = fst(C) in
+    let m = times(S) in
+    match n {
+        zero => λ x => λ y => λ p => path i => hcomp(
+                A,
+                p(i),
+                rev(i),
+                path j => oneTimes(S, x, j),
+                i,
+                path j => oneTimes(S, y, j)
+            ),
+        suc(k) with (h) => λ x => λ y => λ p => let s = ringPower(C, t, k) in
+            h(
+                x,
+                y,
+                reg(
+                    m(s, x),
+                    m(s, y),
+                    path i => hcomp(
+                        A,
+                        p(i),
+                        rev(i),
+                        path j => timesAssoc(S, t, s, x, j),
+                        i,
+                        path j => timesAssoc(S, t, s, y, j)
+                    )
+                )
+            )
+    }
+
+// A regular denominator cancels even over a ring with zero divisors.
+pub opaque awayRegularInjective[A: Type](C: CommRing(A), t: A, reg: Injective(A, A, times(fst(C), t))): Injective(A, Away(C, t), fst(awayHom(C, t))) =
+    λ x => λ y => λ p => truncRec[PowerEqual(C, t, x, y), Path(A, x, y)](
+        λ w => powerInjective(C, t, reg, fst(w), x, y, snd(w)),
+        ringSet(C, x, y),
+        awayPowerEqual(C, t, x, y, p)
+    )
+
+private opaque removePower[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    t: A,
+    Q: B -> Type,
+    step: Pi(y: B, Q(times(fst(D), fst(h)(t), y)) -> Q(y)),
+    n: Nat,
+    y: B
+): Q(times(fst(D), fst(h)(ringPower(C, t, n)), y)) -> Q(y) =
+    let R = fst(D) in
+    let m = times(R) in
+    let f = fst(h) in
+    match n {
+        zero => let e = concat(path i => m(mapOne[A, B](C, D, h, i), y), y, oneTimes(R, y)) in
+            λ q => transport(path i => Q(e(i)), q),
+        suc(k) with (u) => let a = ringPower(C, t, k) in
+            let e = concat(
+                    path i => m(mapMul[A, B](C, D, h, t, a, i), y),
+                    m(f(t), m(f(a), y)),
+                    timesAssoc(R, f(t), f(a), y)
+                ) in
+            λ q => u(step(m(f(a), y), transport(path i => Q(e(i)), q)))
+    }
+
+// To prove a proposition on A[1/t], start on A and divide by t.
+// The choice of a power representing the denominator stays truncated.
+pub opaque awayPowerInd[A: Type](
+    C: CommRing(A),
+    t: A,
+    Q: Away(C, t) -> Type,
+    prop: Pi(y: Away(C, t), IsProp(Q(y))),
+    base: Pi(x: A, Q(fst(awayHom(C, t))(x))),
+    step: Pi(y: Away(C, t), Q(times(fst(awayRing(C, t)), fst(awayHom(C, t))(t), y)) -> Q(y))
+): Pi(y: Away(C, t), Q(y)) =
+    λ y => truncRec[PowerFraction(C, t, y), Q(y)](
+        λ w => removePower[A, Away(C, t)](
+            C,
+            awayRing(C, t),
+            awayHom(C, t),
+            t,
+            Q,
+            step,
+            fst(w),
+            y,
+            transport(path i => Q(snd(snd(w))(rev(i))), base(fst(snd(w))))
+        ),
+        prop(y),
+        awayPowerFraction(C, t, y)
+    )

@@ -1,0 +1,65 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "category.jhl" { Category, Hom, homSet }
+import "functor.jhl" { composeFunctor, idFunctor, transformationPath }
+import "monad.jhl" { Endofunctor, Monad, MonadLaws, eta, monadLaws, monadMultiplication, monadUnit, mu }
+
+pub opaque monadLawsProp.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    T: Endofunctor(C),
+    e: Pi(x: O, Hom(C, x, fst(T)(x))),
+    m: Pi(x: O, Hom(C, fst(T)(fst(T)(x)), fst(T)(x)))
+): IsProp(MonadLaws(C, T, e, m)) =
+    let t = fst(T) in
+    λ l => λ r => path i => (
+        λ x => let p = fst(l)(x) in
+        homSet(C, t(x), t(x), p(i0), p(i1), p, fst(r)(x), i),
+        (
+            λ x => let p = fst(snd(l))(x) in
+            homSet(C, t(x), t(x), p(i0), p(i1), p, fst(snd(r))(x), i),
+            λ x => let p = snd(snd(l))(x) in
+            homSet(C, t(t(t(x))), t(x), p(i0), p(i1), p, snd(snd(r))(x), i)
+        )
+    )
+
+// A path of endofunctors and dependent paths of the unit and
+// multiplication components determine a path of the packaged monads.
+pub def monadPath.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    M: Monad(C),
+    N: Monad(C),
+    p: Path(Endofunctor(C), fst(M), fst(N)),
+    e: Pi(x: O, PathP(path i => Hom(C, x, fst(p(i))(x)), eta(C, M, x), eta(C, N, x))),
+    m: Pi(x: O, PathP(path i => Hom(C, fst(p(i))(fst(p(i))(x)), fst(p(i))(x)), mu(C, M, x), mu(C, N, x)))
+): Path(Monad(C), M, N) =
+    let square = λ T: Endofunctor(C) => composeFunctor.{o, h, o, h, o, h}[O, O, O](C, C, C, T, T) in
+    let extend = transformationPath.{o, h, o, h}[O, O](C, C) in
+    let u = extend(
+            idFunctor(C),
+            fst(M),
+            idFunctor(C),
+            fst(N),
+            refl,
+            p,
+            monadUnit(C, M),
+            monadUnit(C, N),
+            e
+        ) in
+    let v = extend(
+            square(fst(M)),
+            fst(M),
+            square(fst(N)),
+            fst(N),
+            path i => square(p(i)),
+            p,
+            monadMultiplication(C, M),
+            monadMultiplication(C, N),
+            m
+        ) in
+    let laws = propLine(
+            path i => MonadLaws(C, p(i), fst(u(i)), fst(v(i))),
+            monadLaws(C, M),
+            monadLaws(C, N),
+            monadLawsProp(C, fst(N), eta(C, N), mu(C, N))
+        ) in
+    path i => (p(i), (u(i), (v(i), laws(i))))

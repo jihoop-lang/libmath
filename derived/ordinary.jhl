@@ -1,0 +1,100 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { F2, decideZeroF2, f2CommRing }
+import "../algebra/localization.jhl" { localizationHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom, mapOne, mapZero }
+import "../data/nat.jhl" { Nat, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affineext.jhl" { affineExt }
+import "../geometry/fatpoint.jhl" { fatPoint, reducedPoint }
+import "../geometry/fieldspec.jhl" { fieldLocal, fieldPoints }
+import "../geometry/morphism.jhl" { stalkMap }
+import "../geometry/ringsheaf.jhl" { ringAt, stalkAt, structure }
+import "../geometry/scheme.jhl" { Scheme, SchemeMorphism, affineScheme, composeScheme, idScheme }
+import "../geometry/space.jhl" { Points }
+import "../geometry/spectrum.jhl" { closedPoint, pointDen }
+import "../geometry/stalk.jhl" { Stalk, stalkRing }
+import "components.jhl" { ComponentsRing }
+import "componentsheaf.jhl" { ComponentsSheaf }
+import "simplicial.jhl" { SimplicialRing }
+import "structure.jhl" { derivedStructure, structureComponents }
+import "truncation.jhl" { derivedPoint, pointComponents }
+
+// The classical truncation of an affine presentation is Spec(π₀).
+pub def truncateAffine[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: ComponentsRing[X, A](S, C, h)
+): Scheme =
+    affineScheme(C)
+
+pub def ordinaryPoint(): Scheme =
+    truncateAffine[fst(derivedPoint), Bool](snd(derivedPoint), f2CommRing, idRingHom(f2CommRing), pointComponents)
+
+pub lemma singlePoint(): Sigma(p: Points(fst(fst(ordinaryPoint))), Pi(x: Points(fst(fst(ordinaryPoint))), Path(Points(fst(fst(ordinaryPoint))), p, x))) =
+    let p = closedPoint(f2CommRing, fieldLocal(F2, decideZeroF2)) in
+    (p, fieldPoints(F2, p))
+
+// The same structure sheaf occurs in the comparison of the
+// simplicial diagram with the ordinary scheme.
+pub lemma pointTruncation(): ComponentsSheaf(fst(fst(ordinaryPoint)), derivedStructure, structure(fst(ordinaryPoint))) =
+    structureComponents
+
+// Maps to Spec(F₂) are unique when they exist. At each point the
+// coordinate maps must agree on zero and one, hence on every element.
+pub opaque f2MapsAgree[A: Type](
+    C: CommRing(A),
+    f: RingHom(Bool, A, f2CommRing, C),
+    g: RingHom(Bool, A, f2CommRing, C),
+    b: Bool
+): Path(A, fst(f)(b), fst(g)(b)) =
+    if b { concat(
+            mapOne[Bool, A](f2CommRing, C, f),
+            fst(g)(true),
+            sym(mapOne[Bool, A](f2CommRing, C, g))
+        ) } else { concat(
+            mapZero[Bool, A](f2CommRing, C, f),
+            fst(g)(false),
+            sym(mapZero[Bool, A](f2CommRing, C, g))
+        ) }
+
+pub opaque toPointUnique(X: Scheme, f: SchemeMorphism(X, ordinaryPoint), g: SchemeMorphism(X, ordinaryPoint)): Path(SchemeMorphism(X, ordinaryPoint), f, g) =
+    let U = fst(X) in
+    let K = f2CommRing in
+    let at_ = λ h: SchemeMorphism(X, ordinaryPoint) => λ x: Points(fst(U)) => let p = fst(h)(x) in
+        composeRingHom[Bool, Stalk(K, p), stalkAt(U, x)](
+            K,
+            stalkRing(K, p),
+            ringAt(U, x),
+            localizationHom(K, pointDen(K, p)),
+            stalkMap(U, affineSpace(K), h, x)
+        ) in
+    affineExt(K, U, f, g, λ x => f2MapsAgree[stalkAt(U, x)](ringAt(U, x), at_(f, x), at_(g, x)))
+
+// Universal property of the ordinary self-pullback of i : Y -> Z.
+// The candidate object is Y with both projections the identity.
+pub def SelfPullbackFiller(X: Scheme, Y: Scheme, f: SchemeMorphism(X, Y), g: SchemeMorphism(X, Y)): Type(1) =
+    let M = SchemeMorphism(X, Y) in
+    let p = λ h: M => composeScheme(X, Y, Y, h, idScheme(Y)) in
+    Sigma(h: M, Sigma(left: Path(M, p(h), f), Sigma(right: Path(M, p(h), g), Pi(k: M, Path(M, p(k), f) -> Path(M, p(k), g) -> Path(M, k, h)))))
+
+pub lemma ordinarySelfIntersection(
+    X: Scheme,
+    f: SchemeMorphism(X, ordinaryPoint),
+    g: SchemeMorphism(X, ordinaryPoint),
+    square: Path(
+        SchemeMorphism(X, fatPoint),
+        composeScheme(X, ordinaryPoint, fatPoint, f, reducedPoint),
+        composeScheme(X, ordinaryPoint, fatPoint, g, reducedPoint)
+    )
+): SelfPullbackFiller(X, ordinaryPoint, f, g) =
+    let p = composeScheme(X, ordinaryPoint, ordinaryPoint, f, idScheme(ordinaryPoint)) in
+    (
+        f,
+        (
+            toPointUnique(X, p, f),
+            (toPointUnique(X, p, g), λ k => λ l => λ r => toPointUnique(X, k, f))
+        )
+    )

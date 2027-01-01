@@ -1,0 +1,108 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, times }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { IsSet }
+import "basis.jhl" { BasicCover, ZIncl, zBasic, zFamily }
+import "opens.jhl" { BelowOpen, zBottom, zLeast }
+import "frame.jhl" { zLeft, zRight }
+
+pub def BasisRestriction[A: Type](C: CommRing(A), F: A -> Type): Type =
+    Pi(f: A, Pi(g: A, ZIncl(C, g, f) -> F(f) -> F(g)))
+
+pub def BasisMatching[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    J: Type,
+    g: J -> A,
+    y: Pi(i: J, F(g(i)))
+): Type =
+    Pi(i: J, Pi(j: J, let b = times(fst(C), g(i), g(j)) in
+    Path(
+        F(b),
+        r(g(i), b, zLeft(C, g(i), g(j)), y(i)),
+        r(g(j), b, zRight(C, g(i), g(j)), y(j))
+    )))
+
+pub def BasisGlue[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    f: A,
+    J: Type,
+    g: J -> A,
+    u: Pi(i: J, ZIncl(C, g(i), f)),
+    y: Pi(i: J, F(g(i)))
+): Type =
+    Sigma(x: F(f), Pi(i: J, Path(F(g(i)), r(f, g(i), u(i), x), y(i))))
+
+pub def BasisDescent[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)): Type(1) =
+    Pi(f: A, Pi(J: Type, Pi(g: J -> A, Pi(u: Pi(i: J, ZIncl(C, g(i), f)), BasicCover(C, f, J, g) -> Pi(y: Pi(i: J, F(g(i))), BasisMatching(C, F, r, J, g, y) -> IsContr(BasisGlue(C, F, r, f, J, g, u, y)))))))
+
+pub def BasisIdentity[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)): Type =
+    Pi(f: A, Pi(j: ZIncl(C, f, f), Pi(x: F(f), Path(F(f), r(f, f, j, x), x))))
+
+pub def BasisComposition[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)): Type =
+    Pi(f: A, Pi(g: A, Pi(b: A, Pi(j: ZIncl(C, g, f), Pi(k: ZIncl(C, b, g), Pi(w: ZIncl(C, b, f), Pi(x: F(f), Path(F(b), r(g, b, k, r(f, g, j, x)), r(f, b, w, x)))))))))
+
+pub def BasisSheaf[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F)): Type(1) =
+    Sigma(s: Pi(f: A, IsSet(F(f))), Sigma(id: BasisIdentity(C, F, r), Sigma(composition: BasisComposition(C, F, r), BasisDescent(C, F, r))))
+
+pub def basisDescent[A: Type](C: CommRing(A), F: A -> Type, r: BasisRestriction(C, F), S: BasisSheaf(C, F, r)): BasisDescent(C, F, r) =
+    snd(snd(snd(S)))
+
+pub opaque basisSeparated[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    f: A,
+    J: Type,
+    g: J -> A,
+    u: Pi(i: J, ZIncl(C, g(i), f)),
+    h: BasicCover(C, f, J, g),
+    x: F(f),
+    y: F(f),
+    e: Pi(i: J, Path(F(g(i)), r(f, g(i), u(i), x), r(f, g(i), u(i), y)))
+): Path(F(f), x, y) =
+    let t = λ i: J => r(f, g(i), u(i), y) in
+    let p = fst(snd(snd(S))) in
+    let m: BasisMatching(C, F, r, J, g, t) = λ i => λ j => let b = times(fst(C), g(i), g(j)) in
+        let l = zLeft(C, g(i), g(j)) in
+        let k = zRight(C, g(i), g(j)) in
+        let w: ZIncl(C, b, f) = λ z => λ v => u(i, z, l(z, v)) in
+        concat(
+            p(f, g(i), b, u(i), l, w, y),
+            r(g(j), b, k, t(j)),
+            sym(p(f, g(j), b, u(j), k, w, y))
+        ) in
+    let a = basisDescent(C, F, r, S, f, J, g, u, h, t, m) in
+    let q = contrProp[BasisGlue(C, F, r, f, J, g, u, t)](a, (x, e), (y, λ i => refl)) in
+    path i => fst(q(i))
+
+pub opaque basisEmpty[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    f: A,
+    n: BelowOpen(C, zBasic(C, f), zBottom(C))
+): IsContr(F(f)) =
+    let g = λ i: Empty => f in
+    let u: Pi(i: Empty, ZIncl(C, g(i), f)) = λ i => match i {} in
+    let h: BasicCover(C, f, Empty, g) = λ x => λ p => zLeast(C, zFamily(C, Empty, g), x, n(x, p)) in
+    let c = basisDescent(C, F, r, S, f, Empty, g, u, h, λ i => match i {}, λ i => match i {}) in
+    let x = fst(fst(c)) in
+    (x, λ y => basisSeparated(C, F, r, S, f, Empty, g, u, h, x, y, λ i => match i {}))
+
+pub opaque changeRestriction[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    s: BasisRestriction(C, F),
+    e: Pi(f: A, Pi(g: A, Pi(j: ZIncl(C, g, f), Pi(x: F(f), Path(F(g), r(f, g, j, x), s(f, g, j, x)))))),
+    H: BasisSheaf(C, F, r)
+): BasisSheaf(C, F, s) =
+    transport(path t => BasisSheaf(C, F, λ f => λ g => λ j => λ x => e(f, g, j, x, t)), H)

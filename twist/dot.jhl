@@ -1,0 +1,107 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/bilinear.jhl" { BilinearMap, IsLinear, linearLaws }
+import "../algebra/functions.jhl" { evaluationLinear }
+import "../algebra/group.jhl" { mulUnit, unitMul }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { composeLinear, zeroLinear }
+import "../algebra/module.jhl" { multiplyLinear, regularModule }
+import "../algebra/moduleproduct.jhl" { sumLinear }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringZero, times, timesOne, timesZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "block.jhl" { CoefficientBlock, blockGroup }
+import "vectors.jhl" { blockBasis, blockModule, blockTail, blockTailLinear }
+
+pub def blockDot[R: Type](K: CommRing(R), m: Nat): CoefficientBlock(R, m) -> CoefficientBlock(R, m) -> R =
+    let S = fst(K) in
+    match m {
+        zero => λ x => λ y => ringZero(S),
+        suc(n) with (dot) => λ x => λ y => plus(
+                S,
+                times(S, x(firstSlot(Slot(n))), y(firstSlot(Slot(n)))),
+                dot(blockTail[R](n, x), blockTail[R](n, y))
+            )
+    }
+
+pub opaque blockDotComm[R: Type](K: CommRing(R), m: Nat): Pi(x: CoefficientBlock(R, m), Pi(y: CoefficientBlock(R, m), Path(R, blockDot(K, m, x, y), blockDot(K, m, y, x)))) =
+    match m {
+        zero => λ x => λ y => refl,
+        suc(n) with (ih) => λ x => λ y => path i => plus(
+                fst(K),
+                snd(K)(x(firstSlot(Slot(n))))(y(firstSlot(Slot(n))))(i),
+                ih(blockTail[R](n, x), blockTail[R](n, y), i)
+            )
+    }
+
+pub opaque blockDotLinear[R: Type](K: CommRing(R), m: Nat): Pi(x: CoefficientBlock(R, m), IsLinear[R, CoefficientBlock(R, m), R](K, blockModule(K, m), regularModule(K), blockDot(K, m, x))) =
+    let A = regularModule(K) in
+    match m {
+        zero => λ x => linearLaws[R, CoefficientBlock(R, zero), R](
+                K,
+                blockModule(K, zero),
+                A,
+                zeroLinear[R, CoefficientBlock(R, zero), R](K, blockModule(K, zero), A)
+            ),
+        suc(n) with (ih) => λ x => let U = CoefficientBlock(R, n) in
+            let V = CoefficientBlock(R, suc(n)) in
+            let B = blockModule(K, n) in
+            let C = blockModule(K, suc(n)) in
+            let i = firstSlot(Slot(n)) in
+            let u = blockTail[R](n, x) in
+            let h = ih(u) in
+            let l = composeLinear[R, V, R, R](
+                    K,
+                    C,
+                    A,
+                    A,
+                    evaluationLinear[R, R](K, A, Slot(suc(n)), i),
+                    multiplyLinear[R, R](K, A, x(i))
+                ) in
+            let r = composeLinear[R, V, U, R](
+                    K,
+                    C,
+                    B,
+                    A,
+                    blockTailLinear(K, n),
+                    ((blockDot(K, n, u), fst(h)), snd(h))
+                ) in
+            linearLaws[R, V, R](K, C, A, sumLinear[R, V, R](K, C, A, l, r))
+    }
+
+pub def blockDotBilinear[R: Type](K: CommRing(R), m: Nat): BilinearMap[R, CoefficientBlock(R, m), CoefficientBlock(R, m), R](K, blockModule(K, m), blockModule(K, m), regularModule(K)) =
+    let V = CoefficientBlock(R, m) in
+    let l = blockDotLinear(K, m) in
+    (
+        blockDot(K, m),
+        (
+            l,
+            λ y => transport(
+                path i => IsLinear[R, V, R](
+                    K,
+                    blockModule(K, m),
+                    regularModule(K),
+                    λ x => blockDotComm(K, m, y, x, i)
+                ),
+                l(y)
+            )
+        )
+    )
+
+pub opaque blockDotBasis[R: Type](K: CommRing(R), m: Nat): Pi(x: CoefficientBlock(R, m), Pi(i: Slot(m), Path(R, blockDot(K, m, x, blockBasis(K, m, i)), x(i)))) =
+    let S = fst(K) in
+    let G = additive(S) in
+    match m {
+        zero => λ x => λ i => match i {},
+        suc(n) with (ih) => λ x => let a = x(firstSlot(Slot(n))) in
+            let y = blockTail[R](n, x) in
+            let z = homUnit[CoefficientBlock(R, n), R](blockGroup(G, n), G, (blockDot(K, n, y), fst(blockDotLinear(K, n, y)))) in
+            λ i => match i {
+                firstSlot => concat(path j => plus(S, timesOne(S, a, j), z(j)), a, mulUnit(G, a)),
+                laterSlot(k) => concat(
+                        path j => plus(S, timesZero(S, a, j), ih(y, k, j)),
+                        y(k),
+                        unitMul(G, y(k))
+                    )
+            }
+    }

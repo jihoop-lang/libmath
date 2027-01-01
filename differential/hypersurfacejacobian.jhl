@@ -1,0 +1,89 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/module.jhl" { Module, restrictScalars }
+import "../algebra/polynomial.jhl" { Polynomial, polyRing, polyScalar }
+import "../algebra/principalideal.jhl" { Multiples, principalIdeal }
+import "../algebra/principalquotient.jhl" { PrincipalQuotient, principalQuotientRing, principalResidue }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/sets.jhl" { subtypePath }
+import "jacobian.jhl" { jacobianApply }
+import "polyderivation.jhl" { polyDerivations, polyDerive }
+import "principal.jhl" { principalDerivations }
+import "quotient.jhl" { DerivationMod, ResidueDerivation }
+
+pub def EquationKernel[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    V: Module(Polynomial(R, K, X), M, polyRing(K, X)),
+    f: Polynomial(R, K, X)
+): Type =
+    Sigma(u: X -> M, Path(M, jacobianApply[R, M](K, X, V, f, u), unit(fst(fst(V)))))
+
+// In the hypersurface case there is only one linearized equation.
+pub def hypersurfaceJacobian[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    f: Polynomial(R, K, X),
+    W: Module(PrincipalQuotient(polyRing(K, X), f), M, principalQuotientRing(polyRing(K, X), f))
+): BiEquiv(
+    ResidueDerivation[R, Polynomial(R, K, X), M](
+        K,
+        polyRing(K, X),
+        polyScalar(K, X),
+        Multiples(polyRing(K, X), f),
+        principalIdeal(polyRing(K, X), f),
+        W
+    ),
+    EquationKernel[R, M](
+        K,
+        X,
+        restrictScalars[Polynomial(R, K, X), PrincipalQuotient(polyRing(K, X), f), M](
+            polyRing(K, X),
+            principalQuotientRing(polyRing(K, X), f),
+            principalResidue(polyRing(K, X), f),
+            W
+        ),
+        f
+    )
+) =
+    let A = Polynomial(R, K, X) in
+    let C = polyRing(K, X) in
+    let P = Multiples(C, f) in
+    let I_ = principalIdeal(C, f) in
+    let V = restrictScalars[A, PrincipalQuotient(C, f), M](C, principalQuotientRing(C, f), principalResidue(C, f), W) in
+    let L = ResidueDerivation[R, A, M](K, C, polyScalar(K, X), P, I_, W) in
+    let D = DerivationMod[R, A, M](K, C, polyScalar(K, X), P, I_, W) in
+    let G = fst(fst(W)) in
+    let z = unit(G) in
+    let H = λ d: D => Path(M, fst(fst(d))(f), z) in
+    let T = Sigma(d: D, H(d)) in
+    let U = EquationKernel[R, M](K, X, V, f) in
+    let a = jacobianApply[R, M](K, X, V, f) in
+    let p = polyDerivations[R, M](K, X, V) in
+    let get: T -> U = λ t => (
+            fst(p)(fst(t)),
+            concat(path i => fst(fst(snd(fst(snd(p)))(fst(t))(i)))(f), z, snd(t))
+        ) in
+    let put: U -> T = λ s => (polyDerive[R, M](K, X, V, fst(s)), snd(s)) in
+    let e = principalDerivations[R, A, M](K, C, polyScalar(K, X), f, W) in
+    let t = equiv_[T, U](
+            get,
+            put,
+            λ y => subtypePath[D](
+                H,
+                λ d => groupSet(G, fst(fst(d))(f), z),
+                put(get(y)),
+                y,
+                snd(fst(snd(p)))(fst(y))
+            ),
+            λ u => subtypePath[X -> M](
+                λ v => Path(M, a(v), z),
+                λ v => groupSet(G, a(v), z),
+                get(put(u)),
+                u,
+                refl
+            )
+        ) in
+    (λ d => get(fst(e)(d)), composeBiInv[L, T, U](fst(e), get, snd(e), snd(t)))

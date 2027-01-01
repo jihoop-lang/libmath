@@ -1,0 +1,65 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/reindex.jhl" { fiberwisePi, precomposeEquiv }
+import "../foundations/surjection.jhl" { FiberOf }
+import "contractiblecover.jhl" { pathYoneda }
+
+// A map from the fibers of f into P is a section of P pulled back
+// along f. Evaluation uses the point (x,refl) of the fiber over f(x).
+pub def mapsFromFibers.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v)](f: X -> Y, P: Y -> Type(w)): BiEquiv(Pi(y: Y, FiberOf(X, Y, f, y) -> P(y)), Pi(x: X, P(f(x)))) =
+    let M = Pi(y: Y, FiberOf(X, Y, f, y) -> P(y)) in
+    let S = λ x: X => Pi(y: Y, Path(Y, f(x), y) -> P(y)) in
+    let T = Pi(x: X, S(x)) in
+    let N = Pi(x: X, P(f(x))) in
+    let e = equiv_[M, T](
+            λ g => λ x => λ y => λ p => g(y, (x, p)),
+            λ h => λ y => λ t => h(fst(t), y, snd(t)),
+            λ g => refl,
+            λ h => refl
+        ) in
+    composeEquiv[M, T, N](
+        e,
+        fiberwisePi.{u, max(v, w), w}[X](S, λ x => P(f(x)), λ x => pathYoneda.{v, w}[Y](f(x), P))
+    )
+
+pub lemma mapsFromFibersBeta.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v)](f: X -> Y, P: Y -> Type(w), h: Pi(x: X, P(f(x))), y: Y, t: FiberOf(X, Y, f, y)): Path(
+    P(y),
+    fst(snd(snd(mapsFromFibers.{u, v, w}[X, Y](f, P))))(h)(y)(t),
+    transport(path i => P(snd(t)(i)), h(fst(t)))
+) =
+    refl
+
+// Replace the fibers by any equivalent family before evaluating.
+pub def mapsFromFiberModel.{u = 0, v = 0, w = 0, a = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    F: Y -> Type(w),
+    e: Pi(y: Y, BiEquiv(F(y), FiberOf(X, Y, f, y))),
+    P: Y -> Type(a)
+): BiEquiv(Pi(y: Y, F(y) -> P(y)), Pi(x: X, P(f(x)))) =
+    let M = λ y: Y => F(y) -> P(y) in
+    let N = λ y: Y => FiberOf(X, Y, f, y) -> P(y) in
+    let d = fiberwisePi.{v, max(max(u, v), a), max(w, a)}[Y](
+            N,
+            M,
+            λ y => precomposeEquiv.{w, max(u, v), a}[F(y), FiberOf(X, Y, f, y)](e(y), P(y))
+        ) in
+    composeEquiv[Pi(y: Y, M(y)), Pi(y: Y, N(y)), Pi(x: X, P(f(x)))](reverseEquiv(d), mapsFromFibers.{u, v, a}[X, Y](f, P))
+
+pub lemma mapsFromFiberModelAt.{u = 0, v = 0, w = 0, a = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    F: Y -> Type(w),
+    e: Pi(y: Y, BiEquiv(F(y), FiberOf(X, Y, f, y))),
+    P: Y -> Type(a),
+    g: Pi(y: Y, F(y) -> P(y)),
+    x: X,
+    z: F(f(x)),
+    p: Path(FiberOf(X, Y, f, f(x)), fst(e(f(x)))(z), (x, refl))
+): Path(P(f(x)), fst(mapsFromFiberModel.{u, v, w, a}[X, Y](f, F, e, P))(g)(x), g(f(x), z)) =
+    let k = e(f(x)) in
+    let d = fst(snd(snd(k))) in
+    concat(
+        path i => g(f(x), d(p(rev(i)))),
+        g(f(x), z),
+        path i => g(f(x), inverseLeft(fst(k), snd(k), z, i))
+    )

@@ -1,0 +1,125 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/abelianlaws.jhl" { AbelianLaws, abelianFromLaws }
+import "../algebra/group.jhl" { AbelianGroup, groupSet, invMul, inverse, mul, mulAssoc, unit, unitMul }
+import "../algebra/grouphom.jhl" { Preserves, homInverse, homUnit }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat }
+import "basis.jhl" { ZIncl }
+import "basissheaf.jhl" { BasisRestriction }
+import "opens.jhl" { ZOpen }
+import "sections.jhl" { ZSection, zSectionExt, zSectionSet }
+
+// The same construction supplies the additive groups of functions
+// and of sections of any module with additive transition maps.
+pub def ZAdditive[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f)))
+): Type =
+    Pi(f: A, Pi(g: A, Pi(j: ZIncl(C, g, f), Preserves(F(f), F(g), fst(G(f)), fst(G(g)), r(f, g, j)))))
+
+pub def zSectionZero[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f))),
+    h: ZAdditive(C, F, r, G),
+    U: ZOpen(C)
+): ZSection(C, F, r, U) =
+    (
+        λ f => λ p => unit(fst(G(f))),
+        λ f => λ g => λ p => λ q => λ j => homUnit[F(f), F(g)](fst(G(f)), fst(G(g)), (r(f, g, j), h(f, g, j)))
+    )
+
+pub def zSectionNeg[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f))),
+    h: ZAdditive(C, F, r, G),
+    U: ZOpen(C),
+    x: ZSection(C, F, r, U)
+): ZSection(C, F, r, U) =
+    (
+        λ f => λ p => inverse(fst(G(f)), fst(x)(f)(p)),
+        λ f => λ g => λ p => λ q => λ j => concat(
+            homInverse[F(f), F(g)](fst(G(f)), fst(G(g)), (r(f, g, j), h(f, g, j)), fst(x)(f)(p)),
+            inverse(fst(G(g)), fst(x)(g)(q)),
+            path i => inverse(fst(G(g)), snd(x)(f)(g)(p)(q)(j)(i))
+        )
+    )
+
+pub def zSectionAdd[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f))),
+    h: ZAdditive(C, F, r, G),
+    U: ZOpen(C),
+    x: ZSection(C, F, r, U),
+    y: ZSection(C, F, r, U)
+): ZSection(C, F, r, U) =
+    (
+        λ f => λ p => mul(fst(G(f)), fst(x)(f)(p), fst(y)(f)(p)),
+        λ f => λ g => λ p => λ q => λ j => concat(
+            h(f, g, j, fst(x)(f)(p), fst(y)(f)(p)),
+            mul(fst(G(g)), fst(x)(g)(q), fst(y)(g)(q)),
+            path i => mul(fst(G(g)), snd(x)(f)(g)(p)(q)(j)(i), snd(y)(f)(g)(p)(q)(j)(i))
+        )
+    )
+
+private opaque zAbelianLaws[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f))),
+    h: ZAdditive(C, F, r, G),
+    U: ZOpen(C)
+): AbelianLaws(
+    ZSection(C, F, r, U),
+    zSectionZero(C, F, r, G, h, U),
+    zSectionNeg(C, F, r, G, h, U),
+    zSectionAdd(C, F, r, G, h, U)
+) =
+    let s = λ f: A => groupSet(fst(G(f))) in
+    let e = zSectionExt(C, F, r, s, U) in
+    let z = zSectionZero(C, F, r, G, h, U) in
+    let n = zSectionNeg(C, F, r, G, h, U) in
+    let a = zSectionAdd(C, F, r, G, h, U) in
+    (
+        zSectionSet(C, F, r, s, U),
+        (
+            λ x => λ y => λ w => e(
+                a(a(x, y), w),
+                a(x, a(y, w)),
+                λ f => λ p => mulAssoc(fst(G(f)), fst(x)(f)(p), fst(y)(f)(p), fst(w)(f)(p))
+            ),
+            (
+                λ x => λ y => e(
+                    a(x, y),
+                    a(y, x),
+                    λ f => λ p => snd(G(f))(fst(x)(f)(p))(fst(y)(f)(p))
+                ),
+                (
+                    λ x => e(a(z, x), x, λ f => λ p => unitMul(fst(G(f)), fst(x)(f)(p))),
+                    λ x => e(a(n(x), x), z, λ f => λ p => invMul(fst(G(f)), fst(x)(f)(p)))
+                )
+            )
+        )
+    )
+
+pub def zSectionGroup[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: Pi(f: A, AbelianGroup(F(f))),
+    h: ZAdditive(C, F, r, G),
+    U: ZOpen(C)
+): AbelianGroup(ZSection(C, F, r, U)) =
+    abelianFromLaws[ZSection(C, F, r, U)](
+        zSectionZero(C, F, r, G, h, U),
+        zSectionNeg(C, F, r, G, h, U),
+        zSectionAdd(C, F, r, G, h, U),
+        zAbelianLaws(C, F, r, G, h, U)
+    )

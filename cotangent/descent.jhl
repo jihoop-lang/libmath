@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cokernel.jhl" { LinearFactor, linearFactorExt }
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/module.jhl" { LinearMap, Module, scalar }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../algebra/ringhom.jhl" { mapAdd, mapMul }
+import "../differential/derivation.jhl" { Derivation }
+import "../differential/kahler.jhl" { kahlerD, kahlerLift }
+import "../differential/represent.jhl" { kahlerExt }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algBase, algId, algRing }
+import "forms.jhl" { DerivationAt, FormsAt, dAt, formsAtExt, formsAtModule, liftAt, readAt }
+import "maps.jhl" { restrictAt }
+pub import "ordinary.jhl" { AlgForms, algD, algFormsModule }
+
+// The augmentation comparison sends 1 ⊗ dx to d(u(x)).
+pub def augmentForms[R: Type](K: CommRing(R), A: RAlgebra(K), P: RAlgebra(K), u: AlgMap(K, P, A)): LinearMap[fst(A), FormsAt(K, A, P, u), AlgForms(K, A)](algRing(K, A), formsAtModule(K, A, P, u), algFormsModule(K, A)) =
+    let V = algFormsModule(K, A) in
+    let d = kahlerD[R, fst(A)](K, algRing(K, A), algBase(K, A)) in
+    liftAt[R, AlgForms(K, A)](
+        K,
+        A,
+        P,
+        u,
+        V,
+        restrictAt[R, AlgForms(K, A)](K, A, P, A, u, algId(K, A), u, λ x => refl, V, d)
+    )
+
+// The section s is a function of sets only. Move sums and products to P,
+// apply the derivation laws there, then evaluate the coefficients in A.
+pub def descendAt[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    s: fst(A) -> fst(P),
+    split: Pi(y: fst(A), Path(fst(A), fst(fst(u))(s(y)), y)),
+    V: Module(fst(A), M, algRing(K, A)),
+    d: DerivationAt[R, M](K, A, P, u, V),
+    same_: Pi(x: fst(P), Path(M, fst(fst(d))(x), fst(fst(d))(s(fst(fst(u))(x)))))
+): Derivation[R, fst(A), M](K, algRing(K, A), algBase(K, A), V) =
+    let C = algRing(K, A) in
+    let B = algRing(K, P) in
+    let G = fst(fst(V)) in
+    let act = scalar[fst(A), M](C, V) in
+    let g = fst(fst(d)) in
+    let h = λ y: fst(A) => g(s(y)) in
+    let lift = λ x: fst(P) => λ y: fst(A) => λ p: Path(fst(A), fst(fst(u))(x), y) => concat(path i => h(p(rev(i))), g(x), sym(same_(x))) in
+    let add = λ a: fst(A) => λ b: fst(A) => concat(
+            mapAdd[fst(P), fst(A)](B, C, fst(u), s(a), s(b)),
+            plus(fst(C), a, b),
+            path i => plus(fst(C), split(a, i), split(b, i))
+        ) in
+    let prod = λ a: fst(A) => λ b: fst(A) => concat(
+            mapMul[fst(P), fst(A)](B, C, fst(u), s(a), s(b)),
+            times(fst(C), a, b),
+            path i => times(fst(C), split(a, i), split(b, i))
+        ) in
+    (
+        (
+            h,
+            λ a => λ b => concat(
+                lift(plus(fst(B), s(a), s(b)), plus(fst(C), a, b), add(a, b)),
+                mul(G, h(a), h(b)),
+                snd(fst(d))(s(a))(s(b))
+            )
+        ),
+        (
+            λ a => λ b => path i => hcomp(
+                M,
+                fst(snd(d))(s(a))(s(b))(i),
+                rev(i),
+                path j => lift(times(fst(B), s(a), s(b)), times(fst(C), a, b), prod(a, b), rev(j)),
+                i,
+                path j => mul(G, act(split(a, j), h(b)), act(split(b, j), h(a)))
+            ),
+            λ r => concat(
+                lift(fst(algBase(K, P))(r), fst(algBase(K, A))(r), snd(u)(r)),
+                unit(G),
+                snd(snd(d))(r)
+            )
+        )
+    )
+
+pub opaque factorThroughForms[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    s: fst(A) -> fst(P),
+    split: Pi(y: fst(A), Path(fst(A), fst(fst(u))(s(y)), y)),
+    V: Module(fst(A), M, algRing(K, A)),
+    t: LinearMap[fst(A), FormsAt(K, A, P, u), M](algRing(K, A), formsAtModule(K, A, P, u), V),
+    same_: Pi(x: fst(P), Path(
+        M,
+        fst(fst(t))(dAt(K, A, P, u, x)),
+        fst(fst(t))(dAt(K, A, P, u, s(fst(fst(u))(x))))
+    ))
+): IsContr(LinearFactor[fst(A), FormsAt(K, A, P, u), AlgForms(K, A), M](
+        algRing(K, A),
+        formsAtModule(K, A, P, u),
+        algFormsModule(K, A),
+        V,
+        augmentForms(K, A, P, u),
+        t
+    )) =
+    let C = algRing(K, A) in
+    let X = FormsAt(K, A, P, u) in
+    let Y = AlgForms(K, A) in
+    let U = formsAtModule(K, A, P, u) in
+    let W = algFormsModule(K, A) in
+    let b = algBase(K, A) in
+    let g = augmentForms(K, A, P, u) in
+    let d = descendAt[R, M](K, A, P, u, s, split, V, readAt[R, M](K, A, P, u, V, t), same_) in
+    let f = kahlerLift[R, fst(A), M](K, C, b, V, d) in
+    let p = formsAtExt[R, M](
+            K,
+            A,
+            P,
+            u,
+            V,
+            composeLinear[fst(A), X, Y, M](C, U, W, V, g, f),
+            t,
+            λ x => sym(same_(x))
+        ) in
+    let c: LinearFactor[fst(A), X, Y, M](C, U, W, V, g, t) = (f, λ y => path i => fst(fst(p(i)))(y)) in
+    (
+        c,
+        λ v => linearFactorExt[fst(A), X, Y, M](
+            C,
+            U,
+            W,
+            V,
+            g,
+            t,
+            c,
+            v,
+            kahlerExt[R, fst(A), M](
+                K,
+                C,
+                b,
+                V,
+                f,
+                fst(v),
+                λ y => concat(
+                    sym(snd(v)(dAt(K, A, P, u, s(y)))),
+                    fst(fst(fst(v)))(algD(K, A, y)),
+                    path i => fst(fst(fst(v)))(algD(K, A, split(y, i)))
+                )
+            )
+        )
+    )

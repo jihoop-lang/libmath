@@ -1,0 +1,149 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, composeEquiv, inverseLeft }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, injectiveSet }
+import "category.jhl" { Category, Hom, catId, opCategory }
+import "isomorphism.jhl" { IsIso, Iso, catIsoExt, inverseIso, isoBackward, isoIdentity, isoOpposite, isoSet }
+
+// For natural transformations the inverse and its two triangle proofs
+// can be large. Transport those once for an arbitrary category and keep
+// the forward arrow transparent.
+private opaque movedInverse.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, p: Path(O, x, y)): IsIso(C, x, y, transport(path i => Hom(C, x, p(i)), catId(C, x))) =
+    snd(transport(path i => Iso(C, x, p(i)), isoIdentity(C, x)))
+
+// Every object path induces an isomorphism by moving the codomain
+// of the identity. Univalence asks that this specific map be invertible.
+pub def idToIso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, p: Path(O, x, y)): Iso(C, x, y) =
+    (transport(path i => Hom(C, x, p(i)), catId(C, x)), movedInverse(C, x, y, p))
+
+pub opaque idToIsoTransport.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, p: Path(O, x, y)): Path(
+    Iso(C, x, y),
+    idToIso(C, x, y, p),
+    transport(path i => Iso(C, x, p(i)), isoIdentity(C, x))
+) =
+    catIsoExt(
+        C,
+        x,
+        y,
+        idToIso(C, x, y, p),
+        transport(path i => Iso(C, x, p(i)), isoIdentity(C, x)),
+        refl
+    )
+
+pub lemma idToIsoRefl.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O): Path(Iso(C, x, x), idToIso(C, x, x, refl), isoIdentity(C, x)) =
+    catIsoExt(
+        C,
+        x,
+        x,
+        idToIso(C, x, x, refl),
+        isoIdentity(C, x),
+        path i => transp(path jhl_unused1787 => Hom(C, x, x), i, catId(C, x))
+    )
+
+pub def IsUnivalent.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Type(max(o, h)) =
+    Pi(x: O, Pi(y: O, BiInv(Path(O, x, y), Iso(C, x, y), idToIso(C, x, y))))
+
+pub opaque isUnivalentProp.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): IsProp(IsUnivalent(C)) =
+    λ U => λ V => path i => λ x => λ y => isBiInvProp[Path(O, x, y), Iso(C, x, y)](idToIso(C, x, y), U(x, y), V(x, y), i)
+
+pub def categoryUnivalence.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O): BiEquiv(Path(O, x, y), Iso(C, x, y)) =
+    (idToIso(C, x, y), U(x, y))
+
+pub def isoToPath.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O, d: Iso(C, x, y)): Path(O, x, y) =
+    fst(snd(U(x, y)))(d)
+
+pub lemma isoToPathBeta.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O, d: Iso(C, x, y)): Path(Iso(C, x, y), idToIso(C, x, y, isoToPath(C, U, x, y, d)), d) =
+    snd(snd(U(x, y)))(d)
+
+pub lemma isoToPathEta.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O, p: Path(O, x, y)): Path(Path(O, x, y), isoToPath(C, U, x, y, idToIso(C, x, y, p)), p) =
+    inverseLeft(idToIso(C, x, y), U(x, y), p)
+
+pub opaque objectPathExt.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    U: IsUnivalent(C),
+    x: O,
+    y: O,
+    p: Path(O, x, y),
+    q: Path(O, x, y),
+    r: Path(Hom(C, x, y), fst(idToIso(C, x, y, p)), fst(idToIso(C, x, y, q)))
+): Path(Path(O, x, y), p, q) =
+    let f = idToIso(C, x, y) in
+    biInjective(f, U(x, y), p, q, catIsoExt(C, x, y, f(p), f(q), r))
+
+pub opaque objectPathSet.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O, y: O): IsSet(Path(O, x, y)) =
+    let f = idToIso(C, x, y) in
+    injectiveSet[Path(O, x, y), Iso(C, x, y)](f, isoSet(C, x, y), biInjective(f, U(x, y)))
+
+// Any construction on paths taking reflexivity to the identity agrees
+// with idToIso. Contract the path together with its moving endpoint.
+pub opaque idToIsoUnique.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    x: O,
+    f: Pi(y: O, Path(O, x, y) -> Iso(C, x, y)),
+    base: Path(Iso(C, x, x), f(x, refl), isoIdentity(C, x)),
+    y: O,
+    p: Path(O, x, y)
+): Path(Iso(C, x, y), idToIso(C, x, y, p), f(y, p)) =
+    transport(
+        path j => Path(
+            Iso(C, x, p(j)),
+            idToIso(C, x, p(j), path i => p(i & j)),
+            f(p(j), path i => p(i & j))
+        ),
+        concat(idToIsoRefl(C, x), f(x, refl), sym(base))
+    )
+
+private opaque transferLaws.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    E: Pi(x: O, Pi(y: O, BiEquiv(Path(O, x, y), Iso(C, x, y)))),
+    unit: Pi(x: O, Path(Iso(C, x, x), fst(E(x, x))(refl), isoIdentity(C, x))),
+    x: O,
+    y: O
+): Sigma(left: Pi(p: Path(O, x, y), Path(Path(O, x, y), fst(snd(snd(E(x, y))))(idToIso(C, x, y, p)), p)), Pi(d: Iso(C, x, y), Path(Iso(C, x, y), idToIso(C, x, y, fst(snd(snd(E(x, y))))(d)), d))) =
+    let same_ = idToIsoUnique(C, x, λ z => fst(E(x, z)), unit(x), y) in
+    let back = fst(snd(snd(E(x, y)))) in
+    (
+        λ p => concat(path i => back(same_(p, i)), p, inverseLeft(fst(E(x, y)), snd(E(x, y)), p)),
+        λ d => concat(same_(back(d)), d, snd(snd(snd(E(x, y))))(d))
+    )
+
+// Transfer a concrete path characterization to the canonical map.
+// Retain the supplied inverse so that its action on carriers computes.
+pub def univalentBy.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    E: Pi(x: O, Pi(y: O, BiEquiv(Path(O, x, y), Iso(C, x, y)))),
+    unit: Pi(x: O, Path(Iso(C, x, x), fst(E(x, x))(refl), isoIdentity(C, x)))
+): IsUnivalent(C) =
+    let laws = transferLaws(C, E, unit) in
+    let back = λ x: O => λ y: O => fst(snd(snd(E(x, y)))) in
+    λ x => λ y => ((back(x, y), fst(laws(x, y))), (back(x, y), snd(laws(x, y))))
+
+// Inverting the arrow offsets reversal of its endpoints in Cᵒᵖ.
+pub def oppositeIsos.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O): BiEquiv(Iso(C, x, y), Iso(opCategory(C), x, y)) =
+    let D = opCategory(C) in
+    let f = λ d: Iso(C, x, y) => isoOpposite(C, y, x, inverseIso(C, x, y, d)) in
+    let g = λ e: Iso(D, x, y) => isoOpposite(D, y, x, inverseIso(D, x, y, e)) in
+    equiv_[Iso(C, x, y), Iso(D, x, y)](
+        f,
+        g,
+        λ d => catIsoExt(C, x, y, g(f(d)), d, refl),
+        λ e => catIsoExt(D, x, y, f(g(e)), e, refl)
+    )
+
+pub def oppositeUnivalent.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C)): IsUnivalent(opCategory(C)) =
+    let D = opCategory(C) in
+    let E = λ x: O => λ y: O => composeEquiv[Path(O, x, y), Iso(C, x, y), Iso(D, x, y)](categoryUnivalence(C, U, x, y), oppositeIsos(C, x, y)) in
+    univalentBy(
+        D,
+        E,
+        λ x => catIsoExt(
+            D,
+            x,
+            x,
+            fst(E(x, x))(refl),
+            isoIdentity(D, x),
+            path i => isoBackward(C, x, x, idToIsoRefl(C, x, i))
+        )
+    )

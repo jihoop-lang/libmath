@@ -1,0 +1,198 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, Cosets, coset, cosetGroup }
+import "../algebra/descent.jhl" { preservesOn }
+import "../algebra/group.jhl" { AbelianGroup, Group, groupSet, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, Preserves, idHom }
+import "../algebra/groupkernel.jhl" { Kernel, fromKernel, intoKernel, kernelNormal }
+import "../algebra/hom.jhl" { GroupIso, makeGroupIso }
+import "../algebra/image.jhl" { InImage, imageSubgroup }
+import "../algebra/subgroup.jhl" { Normal, Subtype, abelianNormal, difference, subgroupOn }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { Quotient, classOf, classOnto, quotExt, quotProp, quotRec, quotientSet, relate }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc, truncRec }
+
+// A -> B -> C with zero composite. Only the group in the middle
+// needs to be abelian to take the group of cycles modulo boundaries.
+pub def ChainAt[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C)): Type =
+    Sigma(f: GroupHom(A, B, F, fst(G)), Sigma(g: GroupHom(B, C, fst(G), H), Pi(x: A, Path(C, fst(g)(fst(f)(x)), unit(H)))))
+
+pub def Cycles[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Type =
+    Subtype(B, Kernel[B, C](fst(G), H, fst(snd(d))))
+
+pub def cycleGroup[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Group(Cycles[A, B, C](F, G, H, d)) =
+    let g = fst(snd(d)) in
+    subgroupOn(fst(G), Kernel[B, C](fst(G), H, g), fst(kernelNormal[B, C](fst(G), H, g)))
+
+pub def asCycle[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H), x: A): Cycles[A, B, C](F, G, H, d) =
+    (fst(fst(d))(x), snd(snd(d))(x))
+
+pub def Boundary[A: Type, B: Type, C: Type](
+    F: Group(A),
+    G: AbelianGroup(B),
+    H: Group(C),
+    d: ChainAt[A, B, C](F, G, H),
+    x: Cycles[A, B, C](F, G, H, d)
+): Type =
+    InImage[A, B](fst(fst(d)), fst(x))
+
+pub opaque boundaryNormal[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Normal(
+    Cycles[A, B, C](F, G, H, d),
+    cycleGroup[A, B, C](F, G, H, d),
+    Boundary[A, B, C](F, G, H, d)
+) =
+    let S = imageSubgroup[A, B](F, fst(G), fst(d)) in
+    let N = abelianNormal(G, InImage[A, B](fst(fst(d))), S) in
+    (
+        (
+            λ x => fst(S)(fst(x)),
+            (
+                fst(snd(S)),
+                (
+                    λ x => λ y => fst(snd(snd(S)))(fst(x))(fst(y)),
+                    λ x => snd(snd(snd(S)))(fst(x))
+                )
+            )
+        ),
+        λ x => λ y => snd(N)(fst(x))(fst(y))
+    )
+
+pub def Homology[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Type =
+    Cosets(cycleGroup[A, B, C](F, G, H, d), Boundary[A, B, C](F, G, H, d))
+
+pub def homologyClass[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Cycles[A, B, C](F, G, H, d) -> Homology[A, B, C](F, G, H, d) =
+    coset(cycleGroup[A, B, C](F, G, H, d), Boundary[A, B, C](F, G, H, d))
+
+// Only the projection law is needed to use addition on the quotient.
+// Keep the proof of the group laws out of computations with classes.
+pub opaque homologyStructure[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Sigma(K: Group(Homology[A, B, C](F, G, H, d)), Preserves(
+    Cycles[A, B, C](F, G, H, d),
+    Homology[A, B, C](F, G, H, d),
+    cycleGroup[A, B, C](F, G, H, d),
+    K,
+    homologyClass[A, B, C](F, G, H, d)
+)) =
+    (
+        cosetGroup(
+            cycleGroup[A, B, C](F, G, H, d),
+            Boundary[A, B, C](F, G, H, d),
+            boundaryNormal[A, B, C](F, G, H, d)
+        ),
+        λ x => λ y => refl
+    )
+
+pub def homologyGroup[A: Type, B: Type, C: Type](F: Group(A), G: AbelianGroup(B), H: Group(C), d: ChainAt[A, B, C](F, G, H)): Group(Homology[A, B, C](F, G, H, d)) =
+    fst(homologyStructure[A, B, C](F, G, H, d))
+
+// A split quotient map on the middle group computes homology when
+// its kernel is exactly the incoming image and every element is a cycle.
+pub def splitHomology[A: Type, B: Type, C: Type, D: Type](
+    F: Group(A),
+    G: AbelianGroup(B),
+    H: Group(C),
+    d: ChainAt[A, B, C](F, G, H),
+    L: Group(D),
+    h: GroupHom(B, D, fst(G), L),
+    right: Pi(b: B, Path(C, fst(fst(snd(d)))(b), unit(H))),
+    kill: Pi(a: A, Path(D, fst(h)(fst(fst(d))(a)), unit(L))),
+    lift: Pi(b: B, Path(D, fst(h)(b), unit(L)) -> FiberOf(A, B, fst(fst(d)), b)),
+    split: Pi(y: D, FiberOf(B, D, fst(h), y))
+): GroupIso(Homology[A, B, C](F, G, H, d), D, homologyGroup[A, B, C](F, G, H, d), L) =
+    let Z = Cycles[A, B, C](F, G, H, d) in
+    let K = cycleGroup[A, B, C](F, G, H, d) in
+    let P = Boundary[A, B, C](F, G, H, d) in
+    let R = CosetRel(K, P) in
+    let f = fst(fst(d)) in
+    let g = fst(h) in
+    let respects = λ x: Z => λ y: Z => let a = fst(x) in
+        let b = fst(y) in
+        let t = difference(fst(G), a, b) in
+        truncRec[FiberOf(A, B, f, t), Path(D, g(a), g(b))](
+            λ u => fromKernel[B, D](
+                fst(G),
+                L,
+                h,
+                a,
+                b,
+                concat(path i => g(snd(u)(rev(i))), unit(L), kill(fst(u)))
+            ),
+            groupSet(L, g(a), g(b))
+        ) in
+    let Q = Homology[A, B, C](F, G, H, d) in
+    let U = homologyGroup[A, B, C](F, G, H, d) in
+    let put = homologyClass[A, B, C](F, G, H, d) in
+    let get = quotRec[Z, D](R, groupSet(L), λ z => g(fst(z)), respects) in
+    let representative: D -> Z = λ y => (fst(split(y)), right(fst(split(y)))) in
+    let section = λ y: D => put(representative(y)) in
+    let add = snd(homologyStructure[A, B, C](F, G, H, d)) in
+    let law = preservesOn[Z, Q, D](
+            put,
+            classOnto(Z, R),
+            U,
+            L,
+            get,
+            λ x => λ y => concat(
+                path i => get(add(x, y, rev(i))),
+                mul(L, g(fst(x)), g(fst(y))),
+                snd(h)(fst(x))(fst(y))
+            )
+        ) in
+    let back = quotExt[Z, Q](
+            R,
+            quotientSet(Z, R),
+            λ x => section(get(x)),
+            λ x => x,
+            λ z => let y = g(fst(z)) in
+            let x = representative(y) in
+            let t = difference(fst(G), fst(x), fst(z)) in
+            let inKernel = intoKernel[B, D](fst(G), L, h, fst(x), fst(z), snd(split(y))) in
+            relate(Z, R, x, z, inc(FiberOf(A, B, f, t), lift(t, inKernel)))
+        ) in
+    makeGroupIso[Q, D](U, L, (get, law), section, λ x => path i => back(i, x), λ y => snd(split(y)))
+
+// For two zero differentials take the identity as quotient map.
+pub def zeroDifferentials[A: Type, B: Type, C: Type](
+    F: Group(A),
+    G: AbelianGroup(B),
+    H: Group(C),
+    d: ChainAt[A, B, C](F, G, H),
+    left: Pi(a: A, Path(B, fst(fst(d))(a), unit(fst(G)))),
+    right: Pi(b: B, Path(C, fst(fst(snd(d)))(b), unit(H)))
+): GroupIso(Homology[A, B, C](F, G, H, d), B, homologyGroup[A, B, C](F, G, H, d), fst(G)) =
+    splitHomology[A, B, C, B](
+        F,
+        G,
+        H,
+        d,
+        fst(G),
+        idHom(fst(G)),
+        right,
+        left,
+        λ b => λ p => (unit(F), concat(left(unit(F)), b, sym(p))),
+        λ b => (b, refl)
+    )
+
+// Exactness makes every class equal to the class of zero. The
+// boundary witness is needed for the difference of two cycles.
+pub opaque exactHomology[A: Type, B: Type, C: Type](
+    F: Group(A),
+    G: AbelianGroup(B),
+    H: Group(C),
+    d: ChainAt[A, B, C](F, G, H),
+    lift: Pi(z: Cycles[A, B, C](F, G, H, d), FiberOf(A, B, fst(fst(d)), fst(z)))
+): IsContr(Homology[A, B, C](F, G, H, d)) =
+    let Z = Cycles[A, B, C](F, G, H, d) in
+    let K = cycleGroup[A, B, C](F, G, H, d) in
+    let R = CosetRel(K, Boundary[A, B, C](F, G, H, d)) in
+    let c = classOf(Z, R, unit(K)) in
+    (
+        c,
+        quotProp[Z](
+            R,
+            λ x => Path(Quotient(Z, R), c, x),
+            quotientSet(Z, R, c),
+            λ z => let a = difference(K, unit(K), z) in
+            relate(Z, R, unit(K), z, inc(FiberOf(A, B, fst(fst(d)), fst(a)), lift(a)))
+        )
+    )

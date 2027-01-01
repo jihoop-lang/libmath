@@ -1,0 +1,169 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, down, intInd, intZero, up }
+import "../data/nat.jhl" { suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "additivemaps.jhl" { sumHom }
+import "group.jhl" {
+    AbelianGroup,
+    Group,
+    inverse,
+    mul,
+    mulAssoc,
+    mulUnit,
+    undoInvRight,
+    undoRight,
+    unit,
+    unitMul
+}
+import "grouphom.jhl" { GroupHom, composeHom, homExt, homInverse, homUnit }
+import "intgroup.jhl" { addDown, addUp, integerGroup }
+
+pub def intOne(): Int = Above(suc(zero))
+
+pub def intTwo(): Int = Above(suc(suc(zero)))
+
+// Negative exponents multiply by the inverse. The result computes
+// by induction from zero without requiring the group to commute.
+pub def intPower.{u = 0}[A: Type(u)](G: Group(A), x: A, n: Int): A =
+    intInd.{u}(
+        λ jhl_unused782 => A,
+        unit(G),
+        λ z => λ a => mul(G, a, x),
+        λ z => λ a => mul(G, a, inverse(G, x)),
+        n
+    )
+
+pub lemma intPowerOne.{u = 0}[A: Type(u)](G: Group(A), x: A): Path(A, intPower(G, x, intOne), x) =
+    unitMul(G, x)
+
+pub opaque intPowerUp.{u = 0}[A: Type(u)](G: Group(A), x: A, n: Int): Path(A, intPower(G, x, up(n)), mul(G, intPower(G, x, n), x)) =
+    match n {
+        Above(_) => refl,
+        Below(k) => match k {
+                zero => sym(undoInvRight(G, x, unit(G))),
+                suc(m) => sym(undoInvRight(G, x, intPower(G, x, Below(m))))
+            }
+    }
+
+pub opaque intPowerDown.{u = 0}[A: Type(u)](G: Group(A), x: A, n: Int): Path(A, intPower(G, x, down(n)), mul(G, intPower(G, x, n), inverse(G, x))) =
+    match n {
+        Above(k) => match k {
+                zero => refl,
+                suc(m) => sym(undoRight(G, x, intPower(G, x, Above(m))))
+            },
+        Below(_) => refl
+    }
+
+pub opaque intPowerAdd.{u = 0}[A: Type(u)](G: Group(A), x: A, m: Int, n: Int): Path(A, intPower(G, x, addInt(m, n)), mul(G, intPower(G, x, m), intPower(G, x, n))) =
+    let f = intPower(G, x) in
+    let P = λ z: Int => Path(A, f(addInt(m, z)), mul(G, f(m), f(z))) in
+    let step = λ d: Int -> Int => λ a: A => λ shift: Pi(z: Int, Path(Int, addInt(m, d(z)), d(addInt(m, z)))) => λ grow: Pi(z: Int, Path(A, f(d(z)), mul(G, f(z), a))) => λ z: Int => λ p: P(z) => path i => hcomp(
+            A,
+            mul(G, p(i), a),
+            rev(i),
+            path j => concat(
+                path t => f(shift(z, t)),
+                mul(G, f(addInt(m, z)), a),
+                grow(addInt(m, z)),
+                rev(j)
+            ),
+            i,
+            path j => concat(
+                mulAssoc(G, f(m), f(z), a),
+                mul(G, f(m), f(d(z))),
+                path t => mul(G, f(m), grow(z, rev(t))),
+                j
+            )
+        ) in
+    intInd.{u}(
+        P,
+        sym(mulUnit(G, f(m))),
+        step(up, x, addUp(m), intPowerUp(G, x)),
+        step(down, inverse(G, x), addDown(m), intPowerDown(G, x)),
+        n
+    )
+
+pub def intPowerHom.{u = 0}[A: Type(u)](G: Group(A), x: A): GroupHom(Int, A, integerGroup, G) =
+    (intPower(G, x), intPowerAdd(G, x))
+
+// Two homomorphisms from the integers that agree at one agree at
+// every integer. Use the inverse law at minus one for the down step.
+pub opaque integerHomExt.{u = 0}[A: Type(u)](
+    G: Group(A),
+    f: GroupHom(Int, A, integerGroup, G),
+    g: GroupHom(Int, A, integerGroup, G),
+    one: Path(A, fst(f)(intOne), fst(g)(intOne))
+): Pi(z: Int, Path(A, fst(f)(z), fst(g)(z))) =
+    let P = λ z: Int => Path(A, fst(f)(z), fst(g)(z)) in
+    let step = λ n: Int => λ q: P(n) => λ z: Int => λ p: P(z) => path i => hcomp(
+            A,
+            mul(G, p(i), q(i)),
+            rev(i),
+            path j => snd(f)(z)(n)(rev(j)),
+            i,
+            path j => snd(g)(z)(n)(rev(j))
+        ) in
+    let minus = path i => hcomp(
+            A,
+            inverse(G, one(i)),
+            rev(i),
+            path j => homInverse[Int, A](integerGroup, G, f, intOne, rev(j)),
+            i,
+            path j => homInverse[Int, A](integerGroup, G, g, intOne, rev(j))
+        ) in
+    intInd.{u}(
+        P,
+        concat(
+            homUnit[Int, A](integerGroup, G, f),
+            fst(g)(intZero),
+            sym(homUnit[Int, A](integerGroup, G, g))
+        ),
+        step(intOne, one),
+        step(Below(zero), minus)
+    )
+
+pub def integerUniversal.{u = 0}[A: Type(u)](G: Group(A)): BiEquiv(GroupHom(Int, A, integerGroup, G), A) =
+    let read = λ h: GroupHom(Int, A, integerGroup, G) => fst(h)(intOne) in
+    equiv_[GroupHom(Int, A, integerGroup, G), A](
+        read,
+        intPowerHom(G),
+        λ h => homExt[Int, A](
+            integerGroup,
+            G,
+            intPowerHom(G, read(h)),
+            h,
+            integerHomExt(G, intPowerHom(G, read(h)), h, intPowerOne(G, read(h)))
+        ),
+        intPowerOne(G)
+    )
+
+pub opaque homIntPower.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), h: GroupHom(A, B, G, H), x: A, n: Int): Path(B, fst(h)(intPower(G, x, n)), intPower(H, fst(h)(x), n)) =
+    integerHomExt(
+        H,
+        composeHom[Int, A, B](integerGroup, G, H, intPowerHom(G, x), h),
+        intPowerHom(H, fst(h)(x)),
+        concat(
+            path i => fst(h)(intPowerOne(G, x, i)),
+            intPower(H, fst(h)(x), intOne),
+            sym(intPowerOne(H, fst(h)(x)))
+        ),
+        n
+    )
+
+// In an abelian group, powering by a fixed integer is a homomorphism.
+pub def intTimesHom.{u = 0}[A: Type(u)](D: AbelianGroup(A), n: Int): GroupHom(A, A, fst(D), fst(D)) =
+    let G = fst(D) in
+    (
+        λ x => intPower(G, x, n),
+        λ x => λ y => integerHomExt(
+            G,
+            intPowerHom(G, mul(G, x, y)),
+            sumHom[Int, A](integerGroup, D, intPowerHom(G, x), intPowerHom(G, y)),
+            concat(
+                intPowerOne(G, mul(G, x, y)),
+                mul(G, intPower(G, x, intOne), intPower(G, y, intOne)),
+                path i => mul(G, intPowerOne(G, x, rev(i)), intPowerOne(G, y, rev(i)))
+            ),
+            n
+        )
+    )

@@ -1,0 +1,146 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/presheaf.jhl" { Presheaf }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../geometry/gluing.jhl" { CompatibleSections, LocalSections, glueRestricts, glueSections, glueUnique }
+import "../geometry/presheaf.jhl" { openCategory, sectionPresheaf }
+import "../geometry/sheaf.jhl" { Sheaf, sectionExt }
+import "../geometry/space.jhl" { Open, OpenCover, Space, SubOpen, intersectOpen }
+
+pub def OpenPresheaf(T: Space): Type(2) = Presheaf.{1, 1, 1}(openCategory(T))
+
+// Write the larger open first, as in restrictSection.
+pub def restrictOpen(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    V: Open(T),
+    j: SubOpen(T, V, U),
+    s: fst(P)(U)
+): fst(P)(V) =
+    fst(snd(snd(P)))(V)(U)(j)(s)
+
+pub def OpenFamily(T: Space, P: OpenPresheaf(T), I_: Type, V: I_ -> Open(T)): Type(1) =
+    Pi(i: I_, fst(P)(V(i)))
+
+// Agreement on each pairwise intersection, stated entirely in
+// terms of restrictions. A presheaf need not supply pointwise values.
+pub def CompatibleOnOpens(T: Space, P: OpenPresheaf(T), I_: Type, V: I_ -> Open(T), a: OpenFamily(T, P, I_, V)): Type(1) =
+    Pi(i: I_, Pi(j: I_, let W = intersectOpen(T, V(i), V(j)) in
+    Path(
+        fst(P)(W),
+        restrictOpen(T, P, V(i), W, λ x => λ u => fst(u), a(i)),
+        restrictOpen(T, P, V(j), W, λ x => λ u => snd(u), a(j))
+    )))
+
+pub def GluesOnOpens(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, P, I_, V),
+    s: fst(P)(U)
+): Type(1) =
+    Pi(i: I_, Path(fst(P)(V(i)), restrictOpen(T, P, U, V(i), fst(c)(i), s), a(i)))
+
+pub def GluingOnOpens(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, P, I_, V)
+): Type(1) =
+    Sigma(s: fst(P)(U), GluesOnOpens(T, P, U, I_, V, c, a, s))
+
+pub def IsSheafOnOpens(T: Space, P: OpenPresheaf(T)): Type(1) =
+    Pi(U: Open(T), Pi(I_: Type, Pi(V: I_ -> Open(T), Pi(c: OpenCover(T, U, I_, V), Pi(a: OpenFamily(T, P, I_, V), CompatibleOnOpens(T, P, I_, V, a) -> IsContr(GluingOnOpens(T, P, U, I_, V, c, a)))))))
+
+pub opaque gluesOnOpensProp(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, P, I_, V),
+    s: fst(P)(U)
+): IsProp(GluesOnOpens(T, P, U, I_, V, c, a, s)) =
+    λ p => λ q => path k => λ i => fst(snd(P))(V(i))(restrictOpen(T, P, U, V(i), fst(c)(i), s))(a(i))(p(i))(q(i))(k)
+
+// A constructor for sheaf proofs given a glued section, its restrictions
+// and uniqueness of the underlying section.
+pub def gluingOnOpensContr(
+    T: Space,
+    P: OpenPresheaf(T),
+    U: Open(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    c: OpenCover(T, U, I_, V),
+    a: OpenFamily(T, P, I_, V),
+    s: fst(P)(U),
+    r: GluesOnOpens(T, P, U, I_, V, c, a, s),
+    h: Pi(t: fst(P)(U), GluesOnOpens(T, P, U, I_, V, c, a, t) -> Path(fst(P)(U), s, t))
+): IsContr(GluingOnOpens(T, P, U, I_, V, c, a)) =
+    (
+        (s, r),
+        λ b => subtypePath.{1, 1}[fst(P)(U)](
+            GluesOnOpens(T, P, U, I_, V, c, a),
+            gluesOnOpensProp(T, P, U, I_, V, c, a),
+            (s, r),
+            b,
+            h(fst(b), snd(b))
+        )
+    )
+
+// For sheaves presented by stalks and generators, compatibility of
+// restrictions is equivalent to the usual equality at each point.
+pub def sectionCompatibility(
+    T: Space,
+    H: Sheaf(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    a: LocalSections(T, H, I_, V),
+    h: CompatibleOnOpens(T, sectionPresheaf(T, H), I_, V, a)
+): CompatibleSections(T, H, I_, V, a) =
+    λ i => λ j => λ x => λ u => λ v => path k => fst(h(i, j, k))(x)((u, v))
+
+pub opaque compatibilityOnOpens(
+    T: Space,
+    H: Sheaf(T),
+    I_: Type,
+    V: I_ -> Open(T),
+    a: LocalSections(T, H, I_, V),
+    h: CompatibleSections(T, H, I_, V, a)
+): CompatibleOnOpens(T, sectionPresheaf(T, H), I_, V, a) =
+    let P = sectionPresheaf(T, H) in
+    λ i => λ j => let W = intersectOpen(T, V(i), V(j)) in
+    sectionExt(
+        T,
+        H,
+        W,
+        restrictOpen(T, P, V(i), W, λ x => λ u => fst(u), a(i)),
+        restrictOpen(T, P, V(j), W, λ x => λ u => snd(u), a(j)),
+        λ x => λ u => h(i, j, x, fst(u), snd(u))
+    )
+
+pub def sectionPresheafSheaf(T: Space, H: Sheaf(T)): IsSheafOnOpens(T, sectionPresheaf(T, H)) =
+    λ U => λ I_ => λ V => λ c => λ a => λ h => let b = sectionCompatibility(T, H, I_, V, a, h) in
+    let s = glueSections(T, H, U, I_, V, c, a, b) in
+    let r = glueRestricts(T, H, U, I_, V, c, a, b) in
+    gluingOnOpensContr(
+        T,
+        sectionPresheaf(T, H),
+        U,
+        I_,
+        V,
+        c,
+        a,
+        s,
+        r,
+        λ t => glueUnique(T, H, U, I_, V, c, a, s, t, r)
+    )

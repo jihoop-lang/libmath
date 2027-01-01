@@ -1,0 +1,139 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, invMul, mul, mulUnit }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive }
+import "../algebra/ringhom.jhl" { addHom }
+import "../algebra/subgroup.jhl" { difference, mulDifference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "based.jhl" { BasedFunction, basedCycle }
+import "cycles.jhl" { BoundsDifference, PiCycle, piClass, piRec, piRelate }
+import "identities.jhl" { endSlot }
+import "moore.jhl" { MooreChains }
+import "pi.jhl" { SimplicialPi, simplicialPiGroup }
+import "sethomotopy.jhl" { SimplicialFunction }
+import "simplex.jhl" { SimplexOp, degeneracyOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act }
+pub import "facesection.jhl" { finalRepeat, finalRepeatCuts }
+
+// For a simplex t and a normalized chain z, f(t+z)-f(t) has zero early
+// faces even when f is not additive. Compute all its faces uniformly.
+pub def translateChain[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T),
+    n: Nat,
+    t: X(n),
+    z: X(n)
+): Y(n) =
+    difference(
+        additive(fst(fst(T)(n))),
+        fst(f)(n)(t),
+        fst(f)(n)(mul(additive(fst(fst(S)(n))), t, z))
+    )
+
+pub opaque translateFace[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T),
+    n: Nat,
+    d: SimplexOp(suc(n), n),
+    t: X(suc(n)),
+    z: X(suc(n))
+): Path(
+    Y(n),
+    fst(act[Y](T, suc(n), n, d))(translateChain[X, Y](S, T, f, suc(n), t, z)),
+    translateChain[X, Y](S, T, f, n, fst(act[X](S, suc(n), n, d))(t), fst(act[X](S, suc(n), n, d))(z))
+) =
+    let k = suc(n) in
+    let h = addHom[X(k), X(n)](fst(S)(k), fst(S)(n), act[X](S, k, n, d)) in
+    let l = addHom[Y(k), Y(n)](fst(T)(k), fst(T)(n), act[Y](T, k, n, d)) in
+    let H = additive(fst(fst(T)(n))) in
+    let a = mul(additive(fst(fst(S)(k))), t, z) in
+    let r = snd(f)(k)(n)(d) in
+    let p = mapDifference[Y(k), Y(n)](additive(fst(fst(T)(k))), H, l, fst(f)(k)(t), fst(f)(k)(a)) in
+    path i => hcomp(
+        Y(n),
+        difference(H, r(t, i), r(a, i)),
+        rev(i),
+        path j => p(rev(j)),
+        i,
+        path j => difference(H, r(t, i1), fst(f)(n)(snd(h)(t)(z)(j)))
+    )
+
+pub def translatedMoore[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialFunction[X, Y](S, T),
+    n: Nat,
+    t: X(suc(n)),
+    z: MooreChains[X](S, suc(n))
+): MooreChains[Y](T, suc(n)) =
+    let G = additive(fst(fst(S)(n))) in
+    let H = additive(fst(fst(T)(n))) in
+    (
+        translateChain[X, Y](S, T, f, suc(n), t, fst(z)),
+        λ i => let d = faceOp(n, i) in
+        let a = fst(act[X](S, suc(n), n, d))(t) in
+        let u = fst(f)(n)(a) in
+        let p = translateFace[X, Y](S, T, f, n, d, t, fst(z)) in
+        let b = concat(path j => mul(G, a, snd(z)(i)(j)), a, mulUnit(G, a)) in
+        path j => hcomp(
+            Y(n),
+            difference(H, u, fst(f)(n)(b(j))),
+            rev(j),
+            path k => p(rev(k)),
+            j,
+            path k => invMul(H, u, k)
+        )
+    )
+
+pub opaque basedRelate[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: BasedFunction[X, Y](S, T),
+    n: Nat,
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    z: MooreChains[X](S, suc(n)),
+    e: BoundsDifference[X](S, n, x, y, z)
+): Path(
+    SimplicialPi[Y](T, n),
+    piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, x)),
+    piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, y))
+) =
+    let G = additive(fst(fst(S)(n))) in
+    let H = additive(fst(fst(T)(n))) in
+    let a = fst(fst(x)) in
+    let b = fst(fst(y)) in
+    let t = fst(act[X](S, n, suc(n), degeneracyOp(n, endSlot(n))))(a) in
+    let p = translateFace[X, Y](S, T, fst(f), n, finalOp(n), t, fst(z)) in
+    let q = finalRepeat[X](S, n, a) in
+    let h = fst(fst(f))(n) in
+    let w = translatedMoore[X, Y](S, T, fst(f), n, t, z) in
+    let c = basedCycle[X, Y](S, T, f, n) in
+    piRelate[Y](
+        T,
+        n,
+        c(x),
+        c(y),
+        w,
+        path i => hcomp(
+            Y(n),
+            translateChain[X, Y](S, T, fst(f), n, q(i), e(i)),
+            rev(i),
+            path j => p(rev(j)),
+            i,
+            path j => difference(H, h(a), h(mulDifference(G, a, b, j)))
+        )
+    )
+
+pub def basedPi[X: Nat -> Type, Y: Nat -> Type](S: SimplicialRing(X), T: SimplicialRing(Y), f: BasedFunction[X, Y](S, T), n: Nat): SimplicialPi[X](S, n) -> SimplicialPi[Y](T, n) =
+    let Q = SimplicialPi[Y](T, n) in
+    piRec[X, Q](
+        S,
+        n,
+        groupSet[Q](simplicialPiGroup[Y](T, n)),
+        λ x => piClass[Y](T, n, basedCycle[X, Y](S, T, f, n, x)),
+        basedRelate[X, Y](S, T, f, n)
+    )

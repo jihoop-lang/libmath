@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar, dualVariable }
+import "../algebra/group.jhl" { mulUnit, unitMul }
+import "../algebra/linear.jhl" { fromRegular }
+import "../algebra/module.jhl" { regularModule, scalar }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringOne, ringZero, times, timesOne, timesZero }
+import "../algebra/ringhom.jhl" { mapAdd }
+import "../foundations/cubical.jhl" { concat, sym }
+import "derivation.jhl" { Derivation }
+import "dualderivation.jhl" { dualDerivationFormula, dualSlope, slopeProduct }
+import "universal.jhl" { Factorization, IsUniversal, factorizationExt }
+
+// This sole hypothesis makes the relation 2ε dε = 0 automatic.
+pub def TwoIsZero[A: Type](C: CommRing(A)): Type =
+    let R = fst(C) in
+    Path(A, plus(R, ringOne(R), ringOne(R)), ringZero(R))
+
+pub def dualDifferential[A: Type](C: CommRing(A), h: TwoIsZero(C)): Derivation[A, Dual(A), Dual(A)](C, dualExtension(C), dualScalar(C), regularModule(dualExtension(C))) =
+    let B = dualExtension(C) in
+    let T = fst(B) in
+    let t = dualVariable(C) in
+    let z = ringZero(T) in
+    let vanish: Path(Dual(A), plus(T, t, t), z) = path i => (unitMul(additive(fst(C)), ringZero(fst(C)), i), h(i)) in
+    (
+        (
+            dualSlope(C),
+            λ x => λ y => mapAdd[A, Dual(A)](C, B, dualScalar(C), snd(x), snd(y))
+        ),
+        (
+            λ x => λ y => let u = fst(dualScalar(C))(times(fst(C), snd(x), snd(y))) in
+            let d = dualSlope(C, times(T, x, y)) in
+            let k = concat(path i => times(T, u, vanish(i)), z, timesZero(T, u)) in
+            sym(concat(
+                    slopeProduct(C, x, y),
+                    d,
+                    concat(path i => plus(T, d, k(i)), d, mulUnit(additive(T), d))
+                )),
+            λ a => refl
+        )
+    )
+
+// In characteristic two Ω¹(B/A) is free on dε, and evaluating the
+// unique factorization on 1 gives the chosen value of D(ε).
+pub def dualUniversal[A: Type](C: CommRing(A), h: TwoIsZero(C)): IsUniversal[A, Dual(A), Dual(A)](
+    C,
+    dualExtension(C),
+    dualScalar(C),
+    regularModule(dualExtension(C)),
+    dualDifferential(C, h)
+) =
+    let B = dualExtension(C) in
+    let U = regularModule(B) in
+    let t = dualVariable(C) in
+    let d = dualDifferential(C, h) in
+    λ M => λ V => λ e => let f = fromRegular[Dual(A), M](B, V, fst(fst(e))(t)) in
+    let u: Factorization[A, Dual(A), Dual(A), M](C, B, dualScalar(C), U, V, d, e) = (f, dualDerivationFormula[A, M](C, V, e)) in
+    let s = scalar[Dual(A), M](B, V) in
+    (
+        u,
+        λ v => factorizationExt[A, Dual(A), Dual(A), M](
+            C,
+            B,
+            dualScalar(C),
+            U,
+            V,
+            d,
+            e,
+            u,
+            v,
+            λ x => path i => hcomp(
+                M,
+                snd(fst(v))(x)(ringOne(fst(B)))(rev(i)),
+                rev(i),
+                path j => s(x, snd(v)(t)(j)),
+                i,
+                path j => fst(fst(fst(v)))(timesOne(fst(B), x, j))
+            )
+        )
+    )

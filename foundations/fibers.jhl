@@ -1,0 +1,61 @@
+// Converted to Jihoop Lambda by jhl port.
+import "contractible.jhl" { IsContr, contrProp }
+import "equivalence.jhl" { BiInv, biInjective, reverseEquiv }
+import "proposition.jhl" { IsProp, propEquiv }
+import "reindex.jhl" { equivFiberContr, isBiInvProp }
+import "sets.jhl" { propSet, subtypePath }
+import "surjection.jhl" { FiberOf }
+
+// A contraction makes every pair of points equal and all path
+// spaces propositions. Thus two contractions agree as dependent pairs.
+pub opaque isContrProp.{u = 0}(X: Type(u)): IsProp(IsContr(X)) =
+    let P = λ x: X => Pi(z: X, Path(X, x, z)) in
+    λ c => λ d => let s = propSet[X](contrProp[X](c)) in
+    subtypePath.{u, u}[X](
+        P,
+        λ x => λ p => λ q => path i => λ z => s(x, z, p(z), q(z), i),
+        c,
+        d,
+        snd(c)(fst(d))
+    )
+
+pub def contrAlong.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), c: IsContr(Y)): IsContr(X) =
+    let x = fst(snd(snd(e)))(fst(c)) in
+    (
+        x,
+        λ z => biInjective(fst(e), snd(e), x, z, contrProp[Y](c, fst(e)(x), fst(e)(z)))
+    )
+
+// A chosen center in every fiber gives the inverse. Project its
+// contraction to obtain the other inverse law.
+pub def biInvFromFibers.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, c: Pi(y: Y, IsContr(FiberOf(X, Y, f, y)))): BiInv(X, Y, f) =
+    let g = λ y: Y => fst(fst(c(y))) in
+    (
+        (g, λ x => path i => fst(snd(c(f(x)))((x, refl))(i))),
+        (g, λ y => snd(fst(c(y))))
+    )
+
+pub def fiberCriterion.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y): BiEquiv(BiInv(X, Y, f), Pi(y: Y, IsContr(FiberOf(X, Y, f, y)))) =
+    let U = BiInv(X, Y, f) in
+    let V = Pi(y: Y, IsContr(FiberOf(X, Y, f, y))) in
+    propEquiv[U, V](
+        isBiInvProp[X, Y](f),
+        λ c => λ d => path i => λ y => isContrProp(FiberOf(X, Y, f, y), c(y), d(y), i),
+        λ h => equivFiberContr[X, Y]((f, h)),
+        biInvFromFibers[X, Y](f)
+    )
+
+// For a connected codomain it suffices to compute one fiber, even
+// when the concrete model T lives in a different universe.
+pub opaque connectedFiberCriterion.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v), T: Type(w)](
+    f: X -> Y,
+    y: Y,
+    c: Pi(P: Y -> Type(max(u, v)), (Pi(z: Y, IsProp(P(z)))) -> P(y) -> Pi(z: Y, P(z))),
+    e: BiEquiv(FiberOf(X, Y, f, y), T)
+): BiEquiv(BiInv(X, Y, f), IsContr(T)) =
+    let U = BiInv(X, Y, f) in
+    let F = FiberOf(X, Y, f) in
+    let r = reverseEquiv[F(y), T](e) in
+    let get = λ h: U => contrAlong(r, equivFiberContr[X, Y]((f, h), y)) in
+    let put = λ d: IsContr(T) => biInvFromFibers[X, Y](f, c(λ z => IsContr(F(z)), λ z => isContrProp(F(z)), contrAlong(e, d))) in
+    propEquiv[U, IsContr(T)](isBiInvProp[X, Y](f), isContrProp(T), get, put)

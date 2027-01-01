@@ -1,0 +1,115 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, pathInd, toPathP }
+import "loopgroup.jhl" { concatRefl }
+
+// Following a composite path in a dependent family is the same as
+// following each piece, in traversal order.
+pub opaque transportAlongConcat.{u = 0, v = 0}[X: Type(u), x: X, y: X](F: X -> Type(v), a: F(x), p: Path(X, x, y), z: X, q: Path(X, y, z)): Path(
+    F(z),
+    transport(path i => F(concat(p, z, q, i)), a),
+    transport(path i => F(q(i)), transport(path i => F(p(i)), a))
+) =
+    let b = transport(path i => F(p(i)), a) in
+    pathInd.{u, v}(
+        X,
+        y,
+        λ t => λ r => Path(
+            F(t),
+            transport(path i => F(concat(p, t, r, i)), a),
+            transport(path i => F(r(i)), b)
+        ),
+        concat(
+            path i => transport(path j => F(concatRefl(p, i, j)), a),
+            transport(refl(F(y)), b),
+            path i => transp(refl(F(y)), rev(i), b)
+        ),
+        z,
+        q
+    )
+
+// Path induction only needs the decoder on the distinguished element.
+// Abstracting over the family keeps any extra structure out of transport.
+pub opaque decodeEncodeAt.{u = 0, v = 0}[X: Type(u)](
+    x: X,
+    F: X -> Type(v),
+    o: F(x),
+    d: Pi(y: X, F(y) -> Path(X, x, y)),
+    h: Path(Path(X, x, x), d(x, o), refl(x)),
+    y: X,
+    p: Path(X, x, y)
+): Path(Path(X, x, y), d(y, transport(path i => F(p(i)), o)), p) =
+    pathInd.{u, u}(
+        X,
+        x,
+        λ t => λ q => Path(Path(X, x, t), d(t, transport(path i => F(q(i)), o)), q),
+        concat(path k => d(x, transp(refl(F(x)), k, o)), refl(x), h),
+        y,
+        p
+    )
+
+// Lifting the decoded path contracts the total space to (x, o).
+pub lemma coverTotalContr.{u = 0, v = 0}[X: Type(u)](
+    x: X,
+    F: X -> Type(v),
+    o: F(x),
+    d: Pi(y: X, F(y) -> Path(X, x, y)),
+    h: Pi(y: X, Pi(a: F(y), Path(F(y), transport(path i => F(d(y, a, i)), o), a)))
+): IsContr(Sigma(y: X, F(y))) =
+    (
+        (x, o),
+        λ z => let p = d(fst(z), snd(z)) in
+        path i => (p(i), toPathP(path j => F(p(j)), o, snd(z), h(fst(z), snd(z)), i))
+    )
+
+// A fiber that detects paths from x to y also detects commutative
+// squares based on those paths. Read the two routes to the opposite
+// corner by transporting the same starting element.
+pub opaque coverSquare.{u = 0, v = 0}[X: Type(u)](
+    F: X -> Type(v),
+    x: X,
+    y: X,
+    a: F(x),
+    detect: Pi(p: Path(X, x, y), Pi(q: Path(X, x, y), Path(F(y), transport(path i => F(p(i)), a), transport(path i => F(q(i)), a)) -> Path(Path(X, x, y), p, q))),
+    bottom: Path(X, x, y),
+    z: X,
+    left: Path(X, x, z),
+    w: X,
+    right: Path(X, y, w),
+    top: Path(X, z, w),
+    h: Path(
+        F(w),
+        transport(path i => F(right(i)), transport(path i => F(bottom(i)), a)),
+        transport(path i => F(top(i)), transport(path i => F(left(i)), a))
+    )
+): PathP(path i => Path(X, left(i), right(i)), bottom, top) =
+    let b = transport(path i => F(bottom(i)), a) in
+    let C = λ jhl_2769_z: X => λ l: Path(X, x, jhl_2769_z) => λ jhl_2807_w: X => λ r: Path(X, y, jhl_2807_w) => Pi(t: Path(X, jhl_2769_z, jhl_2807_w), Path(
+            F(jhl_2807_w),
+            transport(path i => F(r(i)), b),
+            transport(path i => F(t(i)), transport(path i => F(l(i)), a))
+        ) -> PathP(path i => Path(X, l(i), r(i)), bottom, t)) in
+    let base: C(x, refl, y, refl) = λ t => λ k => detect(
+            bottom,
+            t,
+            path i => hcomp(
+                F(y),
+                k(i),
+                rev(i),
+                path j => transp(refl(F(y)), j, b),
+                i,
+                path j => transport(path r => F(t(r)), transp(refl(F(x)), j, a))
+            )
+        ) in
+    pathInd.{u, max(u, v)}(
+        X,
+        x,
+        λ jhl_3339_z => λ l => Pi(jhl_3355_w: X, Pi(r: Path(X, y, jhl_3355_w), C(jhl_3339_z, l, jhl_3355_w, r))),
+        λ jhl_3410_w => λ r => pathInd.{u, max(u, v)}(X, y, C(x, refl), base, jhl_3410_w, r),
+        z,
+        left,
+        w,
+        right,
+        top,
+        h
+    )

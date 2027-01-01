@@ -1,0 +1,252 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "linear.jhl" { composeLinear, linearExt }
+import "module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "moduleiso.jhl" { ModuleIso, forwardLinear, inverseLinear }
+import "ring.jhl" { CommRing }
+import "ringhom.jhl" { RingHom }
+import "scalars.jhl" {
+    IsScalarExtension,
+    extendLinear,
+    extendLinearBeta,
+    precomposeExtension,
+    scalarExtensionExt
+}
+
+// Transport the universal property along a linear isomorphism which
+// takes the chosen generators to the new generators.
+pub opaque scalarExtensionAlongIso[A: Type, B: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    U: Module(A, L, C),
+    V: Module(B, M, D),
+    W: Module(B, N, D),
+    i: LinearMap[A, L, M](C, U, restrictScalars[A, B, M](C, D, h, V)),
+    j: LinearMap[A, L, N](C, U, restrictScalars[A, B, N](C, D, h, W)),
+    u: IsScalarExtension[A, B, L, M](C, D, h, U, V, i),
+    e: ModuleIso[B, M, N](D, V, W),
+    p: Pi(x: L, Path(N, fst(fst(fst(e)))(fst(fst(i))(x)), fst(fst(j))(x)))
+): IsScalarExtension[A, B, L, N](C, D, h, U, W, j) =
+    let a = forwardLinear[B, M, N](D, V, W, e) in
+    let b = inverseLinear[B, M, N](D, V, W, e) in
+    let q = λ x: L => concat(
+            path t => fst(fst(b))(p(x, rev(t))),
+            fst(fst(i))(x),
+            fst(snd(snd(fst(e))))(fst(fst(i))(x))
+        ) in
+    λ P => λ T => let S = restrictScalars[A, B, P](C, D, h, T) in
+    let pre = precomposeExtension[A, B, L, N, P](C, D, h, U, W, j, T) in
+    let d = extendLinear[A, B, L, M, P](C, D, h, U, V, i, u, T) in
+    let beta = extendLinearBeta[A, B, L, M, P](C, D, h, U, V, i, u, T) in
+    let lift = λ k: LinearMap[A, L, P](C, U, S) => composeLinear[B, N, M, P](D, W, V, T, b, d(k)) in
+    (
+        (
+            lift,
+            λ g => let m = scalarExtensionExt[A, B, L, M, P](
+                    C,
+                    D,
+                    h,
+                    U,
+                    V,
+                    i,
+                    u,
+                    T,
+                    d(pre(g)),
+                    composeLinear[B, M, N, P](D, V, W, T, a, g),
+                    λ x => concat(
+                        beta(pre(g), x),
+                        fst(fst(g))(p(x, i0)),
+                        path t => fst(fst(g))(p(x, rev(t)))
+                    )
+                ) in
+            linearExt[B, N, P](
+                D,
+                W,
+                T,
+                lift(pre(g)),
+                g,
+                λ y => concat(
+                    path t => fst(fst(m(t)))(fst(fst(b))(y)),
+                    fst(fst(g))(y),
+                    path t => fst(fst(g))(snd(snd(snd(fst(e))))(y)(t))
+                )
+            )
+        ),
+        (
+            lift,
+            λ k => linearExt[A, L, P](
+                C,
+                U,
+                S,
+                pre(lift(k)),
+                k,
+                λ x => concat(path t => fst(fst(d(k)))(q(x, t)), fst(fst(k))(x), beta(k, x))
+            )
+        )
+    )
+
+// Suppose L → M and L → N are scalar extensions over A → B and
+// A → E. Every compatible map M → N over B → E is a scalar extension.
+// The two triangles only have to commute pointwise.
+pub opaque cancelScalarExtension[A: Type, B: Type, E: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    R: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, R),
+    l: RingHom(A, E, C, R),
+    p: Pi(x: A, Path(E, fst(k)(fst(h)(x)), fst(l)(x))),
+    U: Module(A, L, C),
+    V: Module(B, M, D),
+    W: Module(E, N, R),
+    i: LinearMap[A, L, M](C, U, restrictScalars[A, B, M](C, D, h, V)),
+    j: LinearMap[B, M, N](D, V, restrictScalars[B, E, N](D, R, k, W)),
+    b: LinearMap[A, L, N](C, U, restrictScalars[A, E, N](C, R, l, W)),
+    q: Pi(x: L, Path(N, fst(fst(j))(fst(fst(i))(x)), fst(fst(b))(x))),
+    u: IsScalarExtension[A, B, L, M](C, D, h, U, V, i),
+    v: IsScalarExtension[A, E, L, N](C, R, l, U, W, b)
+): IsScalarExtension[B, E, M, N](D, R, k, V, W, j) =
+    λ P => λ T => let S = restrictScalars[B, E, P](D, R, k, T) in
+    let F = restrictScalars[A, E, P](C, R, l, T) in
+    let pre = precomposeExtension[B, E, M, N, P](D, R, k, V, W, j, T) in
+    let d = extendLinear[A, E, L, N, P](C, R, l, U, W, b, v, T) in
+    let beta = extendLinearBeta[A, E, L, N, P](C, R, l, U, W, b, v, T) in
+    let a: LinearMap[B, M, P](D, V, S) -> LinearMap[A, L, P](C, U, F) = λ g => let c = precomposeExtension[A, B, L, M, P](C, D, h, U, V, i, S, g) in
+        (
+            fst(c),
+            λ x => λ y => concat(
+                snd(c)(x)(y),
+                scalar[A, P](C, F, x, fst(fst(c))(y)),
+                path t => scalar[E, P](R, T, p(x, t), fst(fst(c))(y))
+            )
+        ) in
+    let lift = λ g: LinearMap[B, M, P](D, V, S) => d(a(g)) in
+    (
+        (
+            lift,
+            λ w => scalarExtensionExt[A, E, L, N, P](
+                C,
+                R,
+                l,
+                U,
+                W,
+                b,
+                v,
+                T,
+                lift(pre(w)),
+                w,
+                λ x => concat(
+                    beta(a(pre(w)), x),
+                    fst(fst(w))(fst(fst(b))(x)),
+                    path t => fst(fst(w))(q(x, t))
+                )
+            )
+        ),
+        (
+            lift,
+            λ g => scalarExtensionExt[A, B, L, M, P](
+                C,
+                D,
+                h,
+                U,
+                V,
+                i,
+                u,
+                S,
+                pre(lift(g)),
+                g,
+                λ x => concat(
+                    path t => fst(fst(lift(g)))(q(x, t)),
+                    fst(fst(g))(fst(fst(i))(x)),
+                    beta(a(g), x)
+                )
+            )
+        )
+    )
+
+pub opaque composeScalarExtension[A: Type, B: Type, E: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    R: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, R),
+    l: RingHom(A, E, C, R),
+    p: Pi(x: A, Path(E, fst(k)(fst(h)(x)), fst(l)(x))),
+    U: Module(A, L, C),
+    V: Module(B, M, D),
+    W: Module(E, N, R),
+    i: LinearMap[A, L, M](C, U, restrictScalars[A, B, M](C, D, h, V)),
+    j: LinearMap[B, M, N](D, V, restrictScalars[B, E, N](D, R, k, W)),
+    b: LinearMap[A, L, N](C, U, restrictScalars[A, E, N](C, R, l, W)),
+    q: Pi(x: L, Path(N, fst(fst(j))(fst(fst(i))(x)), fst(fst(b))(x))),
+    u: IsScalarExtension[A, B, L, M](C, D, h, U, V, i),
+    v: IsScalarExtension[B, E, M, N](D, R, k, V, W, j)
+): IsScalarExtension[A, E, L, N](C, R, l, U, W, b) =
+    λ P => λ T => let S = restrictScalars[B, E, P](D, R, k, T) in
+    let F = restrictScalars[A, E, P](C, R, l, T) in
+    let H = restrictScalars[A, B, P](C, D, h, S) in
+    let pre = precomposeExtension[A, E, L, N, P](C, R, l, U, W, b, T) in
+    let r = precomposeExtension[B, E, M, N, P](D, R, k, V, W, j, T) in
+    let a: LinearMap[A, L, P](C, U, F) -> LinearMap[A, L, P](C, U, H) = λ g => (
+            fst(g),
+            λ x => λ y => concat(
+                snd(g)(x)(y),
+                scalar[A, P](C, H, x, fst(fst(g))(y)),
+                path t => scalar[E, P](R, T, p(x, rev(t)), fst(fst(g))(y))
+            )
+        ) in
+    let d = extendLinear[A, B, L, M, P](C, D, h, U, V, i, u, S) in
+    let c = extendLinear[B, E, M, N, P](D, R, k, V, W, j, v, T) in
+    let lift = λ g: LinearMap[A, L, P](C, U, F) => c(d(a(g))) in
+    let beta = λ g: LinearMap[A, L, P](C, U, F) => λ x: L => concat(
+            extendLinearBeta[B, E, M, N, P](D, R, k, V, W, j, v, T, d(a(g)), fst(fst(i))(x)),
+            fst(fst(g))(x),
+            extendLinearBeta[A, B, L, M, P](C, D, h, U, V, i, u, S, a(g), x)
+        ) in
+    (
+        (
+            lift,
+            λ w => let m = scalarExtensionExt[A, B, L, M, P](
+                    C,
+                    D,
+                    h,
+                    U,
+                    V,
+                    i,
+                    u,
+                    S,
+                    r(lift(pre(w))),
+                    r(w),
+                    λ x => concat(
+                        beta(pre(w), x),
+                        fst(fst(w))(q(x, i0)),
+                        path t => fst(fst(w))(q(x, rev(t)))
+                    )
+                ) in
+            scalarExtensionExt[B, E, M, N, P](
+                D,
+                R,
+                k,
+                V,
+                W,
+                j,
+                v,
+                T,
+                lift(pre(w)),
+                w,
+                λ y => path t => fst(fst(m(t)))(y)
+            )
+        ),
+        (
+            lift,
+            λ g => linearExt[A, L, P](
+                C,
+                U,
+                F,
+                pre(lift(g)),
+                g,
+                λ x => concat(path t => fst(fst(lift(g)))(q(x, rev(t))), fst(fst(g))(x), beta(g, x))
+            )
+        )
+    )

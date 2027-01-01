@@ -1,0 +1,105 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slots.jhl" { More, Slot, firstSlot, laterSlot }
+import "../data/slotsequiv.jhl" { moreEquiv }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+
+// The two alternatives record an affine value or the single point at
+// infinity. In particular, zero and infinity are different alternatives.
+pub def WithInfinity(A: Type): Type = More(A)
+
+pub def finiteValue[A: Type](a: A): WithInfinity(A) = laterSlot(A, a)
+
+pub def infiniteValue(A: Type): WithInfinity(A) = firstSlot(A)
+
+pub def withInfinity.{u = 0}[A: Type, Y: Type(u)](f: A -> Y, z: Y, x: WithInfinity(A)): Y =
+    match x {
+        laterSlot(a) => f(a),
+        firstSlot => z
+    }
+
+pub opaque withInfinityInjective.{u = 0}[A: Type, Y: Type(u)](
+    f: A -> Y,
+    z: Y,
+    inj: Injective.{0, u}(A, Y, f),
+    away: Pi(a: A, Path(Y, f(a), z) -> Empty)
+): Injective.{0, u}(WithInfinity(A), Y, withInfinity.{u}[A, Y](f, z)) =
+    λ x => λ y => match x {
+        laterSlot(a) => match y {
+                laterSlot(b) => λ p => path i => finiteValue(inj(a, b, p, i)),
+                firstSlot => λ p => absurd(
+                        Path(WithInfinity(A), finiteValue(a), infiniteValue(A)),
+                        away(a, p)
+                    )
+            },
+        firstSlot => match y {
+                laterSlot(b) => λ p => absurd(
+                        Path(WithInfinity(A), infiniteValue(A), finiteValue(b)),
+                        away(b, sym(p))
+                    ),
+                firstSlot => λ p => refl
+            }
+    }
+
+// The inverse can be defined from a mere cover. The image of the
+// first chart and g(z) are disjoint, so a fiber over y is a proposition.
+pub opaque infinityCoordinates.{u = 0}[A: Type, Y: Type(u)](
+    s: IsSet(Y),
+    f: A -> Y,
+    g: A -> Y,
+    z: A,
+    test: Pi(a: A, Decidable(Path(A, a, z))),
+    inj: Injective.{0, u}(A, Y, f),
+    apart: Pi(a: A, Path(Y, f(a), g(z)) -> Empty),
+    bridge: Pi(b: A, (Path(A, b, z) -> Empty) -> Sigma(a: A, Path(Y, f(a), g(b)))),
+    cover: Pi(y: Y, Pi(Q: Type(u), IsProp(Q) -> (Pi(a: A, Path(Y, f(a), y) -> Q)) -> (Pi(a: A, Path(Y, g(a), y) -> Q)) -> Q)),
+    y: Y
+): FiberOf.{0, u}(WithInfinity(A), Y, withInfinity.{u}[A, Y](f, g(z)), y) =
+    let h = withInfinity.{u}[A, Y](f, g(z)) in
+    let t = withInfinityInjective.{u}[A, Y](f, g(z), inj, apart) in
+    let Q = FiberOf.{0, u}(WithInfinity(A), Y, h, y) in
+    cover(
+        y,
+        Q,
+        fiberProp.{0, u}[WithInfinity(A), Y](h, s, t, y),
+        λ a => λ p => (finiteValue(a), p),
+        λ b => λ p => match test(b) {
+            proved(e) => (infiniteValue(A), concat(path i => g(e(rev(i))), y, p)),
+            refuted(n) => let w = bridge(b, n) in
+                (finiteValue(fst(w)), concat(snd(w), y, p))
+        }
+    )
+
+pub def withInfinityEquiv.{u = 0}[A: Type, Y: Type(u)](
+    s: IsSet(Y),
+    f: A -> Y,
+    g: A -> Y,
+    z: A,
+    test: Pi(a: A, Decidable(Path(A, a, z))),
+    inj: Injective.{0, u}(A, Y, f),
+    apart: Pi(a: A, Path(Y, f(a), g(z)) -> Empty),
+    bridge: Pi(b: A, (Path(A, b, z) -> Empty) -> Sigma(a: A, Path(Y, f(a), g(b)))),
+    cover: Pi(y: Y, Pi(Q: Type(u), IsProp(Q) -> (Pi(a: A, Path(Y, f(a), y) -> Q)) -> (Pi(a: A, Path(Y, g(a), y) -> Q)) -> Q))
+): BiEquiv(WithInfinity(A), Y) =
+    let h = withInfinity.{u}[A, Y](f, g(z)) in
+    let u = infinityCoordinates.{u}[A, Y](s, f, g, z, test, inj, apart, bridge, cover) in
+    let t = withInfinityInjective.{u}[A, Y](f, g(z), inj, apart) in
+    equiv_[WithInfinity(A), Y](h, λ y => fst(u(y)), λ x => t(fst(u(h(x))), x, snd(u(h(x)))), λ y => snd(u(y)))
+
+private opaque numberedInverse.{u = 0}[A: Type, Y: Type(u)](q: Nat, a: BiEquiv(Slot(q), A), points: BiEquiv(WithInfinity(A), Y)): BiInv.{0, u}(Slot(suc(q)), Y, λ i => fst(points)(fst(moreEquiv[Slot(q), A](a))(i))) =
+    let b = moreEquiv[Slot(q), A](a) in
+    composeBiInv.{0, 0, u}[Slot(suc(q)), WithInfinity(A), Y](fst(b), fst(points), snd(b), snd(points))
+
+// An enumeration of q affine values gives q + 1 positions, with
+// infinity first. The target may live in a larger universe.
+pub def numberProjectiveValues.{u = 0}[A: Type, Y: Type(u)](q: Nat, a: BiEquiv(Slot(q), A), points: BiEquiv(WithInfinity(A), Y)): BiEquiv(Slot(suc(q)), Y) =
+    (
+        λ i => fst(points)(fst(moreEquiv[Slot(q), A](a))(i)),
+        numberedInverse.{u}[A, Y](q, a, points)
+    )

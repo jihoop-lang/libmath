@@ -1,0 +1,124 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../foundations/unit.jhl" { star }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen, intoImage }
+import "../geometry/isomorphism.jhl" { IsLRIso, immersionInverseLR }
+import "../geometry/morphism.jhl" { Functions, Global, LRMorphism, globalExt, globalRing, pullGlobalHom, stalkMap }
+import "../geometry/restriction.jhl" { ambientOpen, ambientSection, factorImmersion, factorLR, openInclusion, openSubspace }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, structure }
+import "../geometry/sectionring.jhl" { sectionRing }
+import "../geometry/sheaf.jhl" { restrictSection, sectionExt }
+import "../geometry/space.jhl" { Open, SubOpen, whole }
+import "../geometry/subspace.jhl" { LandsIn }
+import "pull.jhl" { pullToGlobal }
+
+// Regard a global function on the open subspace as a function on U.
+pub def ambientGlobal(S: LocallyRingedSpace, U: Open(fst(S)), b: Global(openSubspace(S, U))): Functions(S, U) =
+    let T = fst(S) in
+    let H = fst(structure(S)) in
+    let V = whole(fst(openSubspace(S, U))) in
+    restrictSection(
+        T,
+        H,
+        ambientOpen(T, U, V),
+        U,
+        λ x => λ u => (u, star),
+        ambientSection(T, H, U, V, b)
+    )
+
+// If X → S identifies X with the open subspace U, the inverse on
+// functions is pullback along U → X followed by ambientGlobal.
+// Evaluating the two identities of the isomorphism on germs proves
+// the inverse laws without changing the definition of the forward map.
+pub def chartRingByFactor(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    m: LRMorphism(X, S),
+    U: Open(fst(S)),
+    t: LandsIn(fst(X), fst(S), U, fst(m)),
+    h: IsLRIso(X, openSubspace(S, U), factorLR(X, S, U, m, t))
+): RingEquiv(Functions(S, U), Global(X), sectionRing(fst(S), structure(S), U), globalRing(X)) =
+    let Y = openSubspace(S, U) in
+    let f = pullToGlobal(X, S, m, U, t) in
+    let g = λ b: Global(X) => ambientGlobal(S, U, fst(pullGlobalHom(Y, X, fst(h)))(b)) in
+    let l = fst(snd(h)) in
+    let r = snd(snd(h)) in
+    (
+        f,
+        (
+            (
+                g,
+                λ a => sectionExt(
+                    fst(S),
+                    fst(structure(S)),
+                    U,
+                    g(fst(f)(a)),
+                    a,
+                    λ y => λ u => path i => let z = fst(r(i))((y, u)) in
+                    fst(stalkMap(Y, Y, r(i), (y, u)))(fst(a)(fst(z))(snd(z)))
+                )
+            ),
+            (
+                g,
+                λ b => globalExt(
+                    X,
+                    fst(f)(g(b)),
+                    b,
+                    λ x => path i => fst(stalkMap(X, X, l(i), x))(fst(b)(fst(l(i))(x))(star))
+                )
+            )
+        )
+    )
+
+// For an open immersion the two inclusions of opens suffice. The
+// factored immersion is surjective because every point of U is in the image.
+pub def chartRingEquiv(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    j: OpenImmersion(X, S),
+    U: Open(fst(S)),
+    t: LandsIn(fst(X), fst(S), U, fst(fst(j))),
+    v: SubOpen(fst(S), U, imageOpen(X, S, j))
+): RingEquiv(Functions(S, U), Global(X), sectionRing(fst(S), structure(S), U), globalRing(X)) =
+    chartRingByFactor(
+        X,
+        S,
+        fst(j),
+        U,
+        t,
+        immersionInverseLR(
+            X,
+            openSubspace(S, U),
+            factorImmersion(X, S, U, j, t),
+            λ y => v(fst(y), snd(y))
+        )
+    )
+
+pub def imageRingEquiv(X: LocallyRingedSpace, S: LocallyRingedSpace, j: OpenImmersion(X, S)): RingEquiv(
+    Functions(S, imageOpen(X, S, j)),
+    Global(X),
+    sectionRing(fst(S), structure(S), imageOpen(X, S, j)),
+    globalRing(X)
+) =
+    chartRingEquiv(X, S, j, imageOpen(X, S, j), intoImage(X, S, j), λ x => λ u => u)
+
+// For the canonical inclusion the inverse computes directly on sections.
+pub def openSectionRingEquiv(S: LocallyRingedSpace, U: Open(fst(S))): RingEquiv(
+    Functions(S, U),
+    Global(openSubspace(S, U)),
+    sectionRing(fst(S), structure(S), U),
+    globalRing(openSubspace(S, U))
+) =
+    let X = openSubspace(S, U) in
+    let f = pullToGlobal(X, S, fst(openInclusion(S, U)), U, λ x => snd(x)) in
+    let g = ambientGlobal(S, U) in
+    (
+        f,
+        (
+            (
+                g,
+                λ a => sectionExt(fst(S), fst(structure(S)), U, g(fst(f)(a)), a, λ x => λ u => refl)
+            ),
+            (g, λ b => globalExt(X, fst(f)(g(b)), b, λ x => refl))
+        )
+    )

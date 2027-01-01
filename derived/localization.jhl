@@ -1,0 +1,150 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { Localization, localize }
+import "../algebra/localization.jhl" { localizationHom, localizationRing }
+import "../algebra/loclift.jhl" { localizationExt }
+import "../algebra/locmap.jhl" { mapLocalization, mapLocalized }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat, sym }
+import "simplex.jhl" { SimplexOp, simplexCompose, simplexId }
+import "simplicial.jhl" {
+    SimplexAction,
+    SimplicialHom,
+    SimplicialRing,
+    act,
+    actCompose,
+    actId,
+    makeSimplicialHom,
+    makeSimplicialRing
+}
+pub import "simplicialden.jhl" { SimplicialDen }
+
+pub def localFamily[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S), n: Nat): Type =
+    Localization(fst(S)(n), fst(D)(n))
+
+pub def localAction[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S)): SimplexAction[localFamily[X](S, D)](λ n => localizationRing(fst(S)(n), fst(D)(n))) =
+    λ n => λ m => λ r => mapLocalization[X(n), X(m)](fst(S)(n), fst(D)(n), fst(S)(m), fst(D)(m), act[X](S, n, m, r), snd(D)(n)(m)(r))
+
+pub opaque localActionBeta[X: Nat -> Type](
+    S: SimplicialRing(X),
+    D: SimplicialDen[X](S),
+    n: Nat,
+    m: Nat,
+    r: SimplexOp(n, m),
+    x: X(n)
+): Path(
+    localFamily[X](S, D, m),
+    fst(localAction[X](S, D, n, m, r))(localize(fst(S)(n), fst(D)(n), x)),
+    localize(fst(S)(m), fst(D)(m), fst(act[X](S, n, m, r))(x))
+) =
+    mapLocalized[X(n), X(m)](fst(S)(n), fst(D)(n), fst(S)(m), fst(D)(m), act[X](S, n, m, r), snd(D)(n)(m)(r), x)
+
+// To check the functor laws it suffices to check them on x/1.
+pub opaque localActionId[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S), n: Nat, x: localFamily[X](S, D, n)): Path(localFamily[X](S, D, n), fst(localAction[X](S, D, n, n, simplexId(n)))(x), x) =
+    let C = fst(S)(n) in
+    let d = fst(D)(n) in
+    let R = localizationRing(C, d) in
+    let r = simplexId(n) in
+    let f = localAction[X](S, D, n, n, r) in
+    let e = localizationExt[X(n), localFamily[X](S, D, n)](
+            C,
+            d,
+            R,
+            f,
+            idRingHom(R),
+            λ y => concat(
+                localActionBeta[X](S, D, n, n, r, y),
+                localize(C, d, y),
+                path i => localize(C, d, actId[X](S, n, y, i))
+            )
+        ) in
+    path i => fst(e(i))(x)
+
+pub opaque localActionCompose[X: Nat -> Type](
+    S: SimplicialRing(X),
+    D: SimplicialDen[X](S),
+    n: Nat,
+    m: Nat,
+    k: Nat,
+    r: SimplexOp(n, m),
+    s: SimplexOp(m, k),
+    x: localFamily[X](S, D, n)
+): Path(
+    localFamily[X](S, D, k),
+    fst(localAction[X](S, D, m, k, s))(fst(localAction[X](S, D, n, m, r))(x)),
+    fst(localAction[X](S, D, n, k, simplexCompose(n, m, k, r, s)))(x)
+) =
+    let L = localFamily[X](S, D) in
+    let C = fst(S) in
+    let d = fst(D) in
+    let R = λ i: Nat => localizationRing(C(i), d(i)) in
+    let j = localize(C(k), d(k)) in
+    let a = act[X](S) in
+    let f = localAction[X](S, D) in
+    let b = localActionBeta[X](S, D) in
+    let h = composeRingHom[L(n), L(m), L(k)](R(n), R(m), R(k), f(n, m, r), f(m, k, s)) in
+    let t = simplexCompose(n, m, k, r, s) in
+    let e = localizationExt[X(n), L(k)](
+            C(n),
+            d(n),
+            R(k),
+            h,
+            f(n, k, t),
+            λ y => let u = fst(a(n, m, r))(y) in
+            let l = concat(
+                    path i => fst(f(m, k, s))(b(n, m, r, y, i)),
+                    j(fst(a(m, k, s))(u)),
+                    b(m, k, s, u)
+                ) in
+            path i => hcomp(
+                L(k),
+                j(actCompose[X](S, n, m, k, r, s, y, i)),
+                rev(i),
+                path w => l(rev(w)),
+                i,
+                path w => b(n, k, t, y, rev(w))
+            )
+        ) in
+    path i => fst(e(i))(x)
+
+// Keep computation on simplices transparent. A change in the proof of the
+// functor laws need not unfold when checking a map between localizations.
+private opaque localFunctorLaws[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S)): let L = localFamily[X](S, D) in
+let R = λ n: Nat => localizationRing(fst(S)(n), fst(D)(n)) in
+let a = localAction[X](S, D) in
+Sigma(id: Pi(n: Nat, Path(RingHom(L(n), L(n), R(n), R(n)), a(n, n, simplexId(n)), idRingHom(R(n)))), Pi(n: Nat, Pi(m: Nat, Pi(k: Nat, Pi(r: SimplexOp(n, m), Pi(s: SimplexOp(m, k), Path(
+    RingHom(L(n), L(k), R(n), R(k)),
+    a(n, k, simplexCompose(n, m, k, r, s)),
+    composeRingHom[L(n), L(m), L(k)](R(n), R(m), R(k), a(n, m, r), a(m, k, s))
+))))))) =
+    snd(snd(makeSimplicialRing[localFamily[X](S, D)](
+                λ n => localizationRing(fst(S)(n), fst(D)(n)),
+                localAction[X](S, D),
+                localActionId[X](S, D),
+                localActionCompose[X](S, D)
+            )))
+
+pub def simplicialLocalization[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S)): SimplicialRing(localFamily[X](S, D)) =
+    (
+        λ n => localizationRing(fst(S)(n), fst(D)(n)),
+        (localAction[X](S, D), localFunctorLaws[X](S, D))
+    )
+
+private opaque localNaturalSquares[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S)): let L = localFamily[X](S, D) in
+let C = fst(S) in
+let R = λ n: Nat => localizationRing(C(n), fst(D)(n)) in
+let h = λ n: Nat => localizationHom(C(n), fst(D)(n)) in
+Pi(n: Nat, Pi(m: Nat, Pi(r: SimplexOp(n, m), Path(
+    RingHom(X(n), L(m), C(n), R(m)),
+    composeRingHom[X(n), L(n), L(m)](C(n), R(n), R(m), h(n), localAction[X](S, D, n, m, r)),
+    composeRingHom[X(n), X(m), L(m)](C(n), C(m), R(m), act[X](S, n, m, r), h(m))
+)))) =
+    snd(makeSimplicialHom[X, localFamily[X](S, D)](
+            S,
+            simplicialLocalization[X](S, D),
+            λ n => localizationHom(fst(S)(n), fst(D)(n)),
+            λ n => λ m => λ r => λ x => sym(localActionBeta[X](S, D, n, m, r, x))
+        ))
+
+pub def localizeSimplicialHom[X: Nat -> Type](S: SimplicialRing(X), D: SimplicialDen[X](S)): SimplicialHom[X, localFamily[X](S, D)](S, simplicialLocalization[X](S, D)) =
+    (λ n => localizationHom(fst(S)(n), fst(D)(n)), localNaturalSquares[X](S, D))

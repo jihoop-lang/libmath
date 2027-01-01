@@ -1,0 +1,168 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/decidable.jhl" { proved, refuted }
+import "../foundations/disjunction.jhl" { onLeft, onRight }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/unit.jhl" { One, star }
+import "arithmetic.jhl" { cardMul, oneObject, prodObject, sumObject }
+import "basic.jhl" { cardinality }
+import "bernstein.jhl" { ExcludedMiddle }
+import "embedding.jhl" { BoundedMap, increasingInjection }
+import "lex.jhl" { LexPairs, lexFirstBefore, lexOrder }
+import "order.jhl" { CardLE, cardLE }
+import "wellorder.jhl" {
+    Before,
+    PointsOf,
+    WellOrdered,
+    initialSegment,
+    orderConnected,
+    orderIrrefl,
+    orderTrans,
+    pullOrder
+}
+
+// Sort first by an upper bound for the coordinates (their maximum),
+// breaking ties lexicographically. Every prefix then sits inside a
+// square bounded in both coordinates.
+pub def PairBound(W: WellOrdered, p: LexPairs(W, W)): Type =
+    Sigma(m: PointsOf(W), Prod(Before(W, m, fst(p)) -> Empty, Before(W, m, snd(p)) -> Empty))
+
+pub opaque pairBound(em: ExcludedMiddle, W: WellOrdered, p: LexPairs(W, W)): PairBound(W, p) =
+    let x = fst(p) in
+    let y = snd(p) in
+    match em(Before(W, x, y), boolSet(fst(snd(W))(x)(y), true)) {
+        proved(r) => (
+                y,
+                (
+                    λ s => orderIrrefl(W, x, orderTrans(W, x, y, x, r, s)),
+                    orderIrrefl(W, y)
+                )
+            ),
+        refuted(n) => (x, (orderIrrefl(W, x), n))
+    }
+
+pub def pairKey(em: ExcludedMiddle, W: WellOrdered, p: LexPairs(W, W)): Prod(PointsOf(W), LexPairs(W, W)) =
+    (fst(pairBound(em, W, p)), p)
+
+pub def squareOrder(em: ExcludedMiddle, W: WellOrdered): WellOrdered =
+    let L = lexOrder(em, W, lexOrder(em, W, W)) in
+    let D = prodObject(fst(W), fst(W)) in
+    (
+        D,
+        pullOrder(em, L, fst(D), pairKey(em, W), λ p => λ q => λ r => path i => snd(r(i)))
+    )
+
+pub opaque pairBoundMono(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    p: LexPairs(W, W),
+    q: LexPairs(W, W),
+    r: Before(squareOrder(em, W), p, q)
+): Before(W, fst(pairBound(em, W, q)), fst(pairBound(em, W, p))) -> Empty =
+    let L = lexOrder(em, W, W) in
+    let key = pairKey(em, W) in
+    let O = lexOrder(em, W, L) in
+    λ s => orderIrrefl(
+        O,
+        key(p),
+        orderTrans(O, key(p), key(q), key(p), r, lexFirstBefore(em, W, L, key(q), key(p), s))
+    )
+
+pub opaque notBeforeTrans(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    x: PointsOf(W),
+    y: PointsOf(W),
+    z: PointsOf(W),
+    p: Before(W, x, y) -> Empty,
+    q: Before(W, y, z) -> Empty
+): Before(W, x, z) -> Empty =
+    match em(Before(W, y, x), boolSet(fst(snd(W))(y)(x), true)) {
+        proved(r) => λ s => q(orderTrans(W, y, x, z, r, s)),
+        refuted(n) => λ s => q(transport(path i => Before(W, orderConnected(W, x, y, p, n, i), z), s))
+    }
+
+// Encode any element at most b by the new point or a member of the
+// open initial segment. Retain a path that recovers the original point.
+pub def closedObject(em: ExcludedMiddle, W: WellOrdered, b: PointsOf(W)): SetObject =
+    sumObject(oneObject, fst(initialSegment(em, W, b)))
+
+pub def readClosed(em: ExcludedMiddle, W: WellOrdered, b: PointsOf(W), v: fst(closedObject(em, W, b))): PointsOf(W) =
+    match v {
+        onLeft(_) => b,
+        onRight(u) => fst(u)
+    }
+
+pub opaque putClosed(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    b: PointsOf(W),
+    x: PointsOf(W),
+    n: Before(W, b, x) -> Empty
+): FiberOf(fst(closedObject(em, W, b)), PointsOf(W), readClosed(em, W, b), x) =
+    let S = PointsOf(initialSegment(em, W, b)) in
+    match em(Before(W, x, b), boolSet(fst(snd(W))(x)(b), true)) {
+        proved(p) => (onRight(One, S, (x, p)), refl),
+        refuted(q) => (onLeft(One, S, star), orderConnected(W, b, x, n, q))
+    }
+
+pub opaque boundedSquare(
+    em: ExcludedMiddle,
+    W: WellOrdered,
+    U: WellOrdered,
+    t: BoundedMap(U, squareOrder(em, W))
+): Sigma(b: PointsOf(W), CardLE(
+    cardinality(fst(U)),
+    cardMul(cardinality(closedObject(em, W, b)), cardinality(closedObject(em, W, b)))
+)) =
+    let q = fst(t) in
+    let f = fst(snd(t)) in
+    let P = LexPairs(W, W) in
+    let key = pairBound(em, W) in
+    let b = fst(key(q)) in
+    let h = λ x: PointsOf(U) => pairBoundMono(em, W, fst(f)(x), q, snd(snd(t))(x)) in
+    let bound = λ x: PointsOf(U) => notBeforeTrans(em, W, b, fst(key(fst(f)(x)))) in
+    let left = λ x: PointsOf(U) => putClosed(
+            em,
+            W,
+            b,
+            fst(fst(f)(x)),
+            bound(x, fst(fst(f)(x)), h(x), fst(snd(key(fst(f)(x)))))
+        ) in
+    let right = λ x: PointsOf(U) => putClosed(
+            em,
+            W,
+            b,
+            snd(fst(f)(x)),
+            bound(x, snd(fst(f)(x)), h(x), snd(snd(key(fst(f)(x)))))
+        ) in
+    let S = closedObject(em, W, b) in
+    let put: PointsOf(U) -> Prod(fst(S), fst(S)) = λ x => (fst(left(x)), fst(right(x))) in
+    let get: Prod(fst(S), fst(S)) -> P = λ z => (readClosed(em, W, b, fst(z)), readClosed(em, W, b, snd(z))) in
+    let back: Pi(x: PointsOf(U), Path(P, get(put(x)), fst(f)(x))) = λ x => path i => (snd(left(x))(i), snd(right(x))(i)) in
+    let inj = snd(increasingInjection(U, squareOrder(em, W), f)) in
+    (
+        b,
+        cardLE(
+            fst(U),
+            prodObject(S, S),
+            (
+                put,
+                λ x => λ y => λ r => inj(
+                    x,
+                    y,
+                    path i => hcomp(
+                        P,
+                        get(r(i)),
+                        rev(i),
+                        path j => back(x, j),
+                        i,
+                        path j => back(y, j)
+                    )
+                )
+            )
+        )
+    )

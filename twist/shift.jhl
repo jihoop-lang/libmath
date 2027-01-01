@@ -1,0 +1,140 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulAssoc, unitMul }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/ring.jhl" { CommRing, additive, distribLeft, oneTimes, plus, ringOne, ringZero, times, timesAssoc }
+import "../algebra/ringhom.jhl" { mapZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../laurent/core.jhl" {
+    Laurent,
+    laurentInverse,
+    laurentLeft,
+    laurentRight,
+    laurentRing,
+    laurentScalar,
+    laurentT,
+    laurentU
+}
+import "../laurent/division.jhl" { polyCons, polyHead, polyTail }
+import "../laurent/expand.jhl" { expandRightChart }
+import "../laurent/parts.jhl" { laurentNegative }
+import "../laurent/shift.jhl" { laurentLeftCons }
+import "join.jhl" { joinLaurent, joinLaurentNegative }
+import "polynomial.jhl" { polyBlock, polyZeroBlock, reversePrefix }
+import "restriction.jhl" { twistRight }
+import "weight.jhl" { lowerWeight, lowerWeightStep, upperWeight, upperWeightStep }
+
+// With tu = 1, t(a + u(c + b)) = (c + ta) + b.
+private opaque distributeShift[W: Type](
+    C: CommRing(W),
+    t: W,
+    u: W,
+    e: Path(W, times(fst(C), t, u), ringOne(fst(C))),
+    a: W,
+    c: W,
+    b: W
+): let p = plus(fst(C)) in
+let m = times(fst(C)) in
+Path(W, m(t, p(a, m(u, p(c, b)))), p(p(c, m(t, a)), b)) =
+    let S = fst(C) in
+    let p = plus(S) in
+    let m = times(S) in
+    let x = m(t, a) in
+    let y = p(c, b) in
+    let undo = path i => hcomp(
+            W,
+            m(e(i), y),
+            rev(i),
+            path j => timesAssoc(S, t, u, y, j),
+            i,
+            path j => oneTimes(S, y, j)
+        ) in
+    let f = concat(distribLeft(S, t, a, m(u, y)), p(x, y), path i => p(x, undo(i))) in
+    let g = path i => hcomp(
+            W,
+            p(snd(fst(S))(x)(c)(i), b),
+            rev(i),
+            path j => mulAssoc(additive(S), x, c, b, j),
+            i,
+            path j => p(p(c, x), b)
+        ) in
+    concat(f, g(i1), g)
+
+// Multiplication by t moves one coefficient across the cut.
+pub opaque shiftJoin[R: Type](K: CommRing(R), x: Univariate(K), y: Univariate(K)): Path(
+    Laurent(K),
+    times(fst(laurentRing(K)), laurentT(K), joinLaurent(K, (x, y))),
+    joinLaurent(K, (polyCons(K, polyHead(K, y), x), polyTail(K, y)))
+) =
+    let C = laurentRing(K) in
+    let p = plus(fst(C)) in
+    let m = times(fst(C)) in
+    let t = laurentT(K) in
+    let u = laurentU(K) in
+    let a = fst(laurentLeft(K))(x) in
+    let c = polyHead(K, y) in
+    let b = laurentNegative(K, polyTail(K, y)) in
+    let h = distributeShift(C, t, u, laurentInverse(K), a, fst(laurentScalar(K))(c), b) in
+    path i => hcomp(
+        Laurent(K),
+        h(i),
+        rev(i),
+        path j => m(t, p(a, m(u, expandRightChart(K, y, rev(j))))),
+        i,
+        path j => p(laurentLeftCons(K, c, x, rev(j)), b)
+    )
+
+// For O(m−1) the first m coefficients of the right polynomial
+// cross the cut, in reverse order. The tail stays on the u side.
+pub opaque upperRestriction[R: Type](K: CommRing(R), m: Nat): Pi(y: Univariate(K), Path(
+    Laurent(K),
+    fst(twistRight(K, upperWeight(K, m)))(y),
+    joinLaurent(K, (reversePrefix(K, m, y), snd(polyBlock(K, m, y))))
+)) =
+    let a = times(fst(laurentRing(K))) in
+    match m {
+        zero => λ y => sym(joinLaurentNegative(K, y)),
+        suc(n) with (ih) => λ y => let t = laurentT(K) in
+            let r = fst(laurentRight(K))(y) in
+            let e = concat(
+                    path i => a(upperWeightStep(K, n, rev(i)), r),
+                    a(t, ih(y, i0)),
+                    timesAssoc(fst(laurentRing(K)), t, upperWeight(K, n), r)
+                ) in
+            let q = shiftJoin(K, reversePrefix(K, n, y), snd(polyBlock(K, n, y))) in
+            concat(e, q(i1), concat(path i => a(t, ih(y, i)), q(i1), q))
+    }
+
+private opaque rightZeroCons[R: Type](K: CommRing(R), y: Univariate(K)): Path(
+    Laurent(K),
+    fst(laurentRight(K))(polyCons(K, ringZero(fst(K)), y)),
+    laurentNegative(K, y)
+) =
+    let S = fst(laurentRing(K)) in
+    let p = mapZero[R, Laurent(K)](K, laurentRing(K), laurentScalar(K)) in
+    let z = laurentNegative(K, y) in
+    concat(path i => plus(S, p(i), z), z, unitMul(additive(S), z))
+
+// For O(−m−1) the right chart contributes only powers at most −m−1.
+pub opaque lowerRestriction[R: Type](K: CommRing(R), m: Nat): Pi(y: Univariate(K), Path(
+    Laurent(K),
+    fst(twistRight(K, lowerWeight(K, m)))(y),
+    laurentNegative(K, polyZeroBlock(K, m, y))
+)) =
+    let S = fst(laurentRing(K)) in
+    let a = times(S) in
+    match m {
+        zero => λ y => refl,
+        suc(n) with (ih) => λ y => let b = lowerWeight(K, n) in
+            let r = fst(laurentRight(K))(y) in
+            let e = path i => hcomp(
+                    Laurent(K),
+                    timesAssoc(S, b, laurentU(K), r, i),
+                    rev(i),
+                    path j => a(lowerWeightStep(K, n, rev(j)), r),
+                    i,
+                    path j => a(b, rightZeroCons(K, y, rev(j)))
+                ) in
+            let q = ih(polyCons(K, ringZero(fst(K)), y)) in
+            concat(e, q(i1), q)
+    }

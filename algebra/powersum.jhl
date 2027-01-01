@@ -1,0 +1,121 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, plusNat, plusSucRight, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "ideal.jhl" { Ideal }
+import "localring.jhl" { mulSwap }
+import "powers.jhl" { ringPower }
+import "ring.jhl" {
+    CommRing,
+    distribLeft,
+    distribRight,
+    oneTimes,
+    plus,
+    ringOne,
+    times,
+    timesAssoc,
+    timesOne
+}
+
+// Keep the multiplier r in the induction hypothesis. At a successor
+// step the two recursive calls use rx and ry. This avoids binomial
+// coefficients, division and any assumption on the characteristic.
+private def ScaledSum[A: Type](C: CommRing(A), P: A -> Type, x: A, y: A, n: Nat, m: Nat): Type =
+    let R = fst(C) in
+    Pi(r: A, P(times(R, r, ringPower(C, x, n))) -> P(times(R, r, ringPower(C, y, m))) -> P(times(R, r, ringPower(C, plus(R, x, y), plusNat(n, m)))))
+
+private opaque scaleOne[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    r: A,
+    a: A,
+    h: P(times(fst(C), r, ringOne(fst(C))))
+): P(times(fst(C), r, a)) =
+    transport(
+        path i => P(snd(C)(a)(r)(i)),
+        snd(I_)(a)(r)(transport(path i => P(timesOne(fst(C), r, i)), h))
+    )
+
+private opaque scaleOther[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    r: A,
+    a: A,
+    b: A,
+    h: P(times(fst(C), r, b))
+): P(times(fst(C), times(fst(C), r, a), b)) =
+    let R = fst(C) in
+    let e = concat(timesAssoc(R, r, a, b), times(R, a, times(R, r, b)), mulSwap(C, r, a, b)) in
+    transport(path i => P(e(rev(i))), snd(I_)(a)(times(R, r, b))(h))
+
+private opaque increaseLeft[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    x: A,
+    y: A,
+    n: Nat,
+    h: Pi(m: Nat, ScaledSum(C, P, x, y, n, m)),
+    m: Nat
+): ScaledSum(C, P, x, y, suc(n), m) =
+    let R = fst(C) in
+    let t = times(R) in
+    let s = plus(R, x, y) in
+    let X = ringPower(C, x, n) in
+    match m {
+        zero => λ r => λ p => λ q => scaleOne(C, P, I_, r, ringPower(C, s, plusNat(suc(n), zero)), q),
+        suc(k) with (ih) => λ r => λ p => λ q => let Y = ringPower(C, y, k) in
+            let a = h(
+                    suc(k),
+                    t(r, x),
+                    transport(path i => P(timesAssoc(R, r, x, X, rev(i))), p),
+                    scaleOther(C, P, I_, r, x, t(y, Y), q)
+                ) in
+            let b = ih(
+                    t(r, y),
+                    scaleOther(C, P, I_, r, y, t(x, X), p),
+                    transport(path i => P(timesAssoc(R, r, y, Y, rev(i))), q)
+                ) in
+            let z = ringPower(C, s, plusNat(n, suc(k))) in
+            let v = transport(
+                    path i => P(t(t(r, y), ringPower(C, s, plusSucRight(n, k, rev(i))))),
+                    b
+                ) in
+            let u = fst(snd(snd(fst(I_))))(t(t(r, x), z))(t(t(r, y), z))(a)(v) in
+            let w = transport(path i => P(distribRight(R, z, t(r, x), t(r, y), rev(i))), u) in
+            let d = transport(path i => P(t(distribLeft(R, r, x, y, rev(i)), z)), w) in
+            transport(path i => P(timesAssoc(R, r, s, z, i)), d)
+    }
+
+private opaque scaledSum[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), x: A, y: A, n: Nat): Pi(m: Nat, ScaledSum(C, P, x, y, n, m)) =
+    match n {
+        zero => λ m => λ r => λ p => λ q => scaleOne(C, P, I_, r, ringPower(C, plus(fst(C), x, y), m), p),
+        suc(k) with (h) => increaseLeft(C, P, I_, x, y, k, h)
+    }
+
+pub opaque sumPowerInIdeal[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    x: A,
+    y: A,
+    n: Nat,
+    m: Nat,
+    p: P(ringPower(C, x, n)),
+    q: P(ringPower(C, y, m))
+): P(ringPower(C, plus(fst(C), x, y), plusNat(n, m))) =
+    let R = fst(C) in
+    let h = scaledSum(
+            C,
+            P,
+            I_,
+            x,
+            y,
+            n,
+            m,
+            ringOne(R),
+            transport(path i => P(oneTimes(R, ringPower(C, x, n), rev(i))), p),
+            transport(path i => P(oneTimes(R, ringPower(C, y, m), rev(i))), q)
+        ) in
+    transport(path i => P(oneTimes(R, ringPower(C, plus(R, x, y), plusNat(n, m)), i)), h)

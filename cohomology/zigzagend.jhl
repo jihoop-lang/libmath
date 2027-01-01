@@ -1,0 +1,111 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homUnit }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/cubical.jhl" { concat, sym }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    classProjection,
+    cochainD,
+    cochainGroup,
+    cocycleExt,
+    cocycleGroup,
+    cohomologyGroup
+}
+import "morphism.jhl" { CochainMap }
+import "zigzag.jhl" { CochainKernel, Zigzag, zigzagGroup }
+
+// At the end of the zigzag b(dy) = d(dx) = 0. Lift dy through the
+// kernel inclusion j. Injectivity of j proves closedness and additivity.
+pub opaque zigzagEnd[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type](
+    F: Cochain(W),
+    D: Cochain(Y),
+    C: Cochain(X),
+    j: CochainMap[W, Y](F, D),
+    b: CochainMap[Y, X](D, C),
+    k: CochainKernel[W, Y, X](F, D, C, j, b),
+    n: Nat
+): let T = Zigzag[Y, X](D, C, b, n) in
+let m = suc(suc(n)) in
+Sigma(a: GroupHom(T, Cocycle[W](F, m), zigzagGroup[Y, X](D, C, b, n), cocycleGroup[W](F, m)), Pi(t: T, Path(Y(m), fst(fst(j)(m))(fst(fst(a)(t))), cochainD[Y](D, suc(n), snd(fst(t)))))) =
+    let T = Zigzag[Y, X](D, C, b, n) in
+    let r = suc(n) in
+    let m = suc(r) in
+    let l = suc(m) in
+    let i = λ p: Nat => fst(fst(j)(p)) in
+    let y = λ t: T => snd(fst(t)) in
+    let d = cochainD[Y](D) in
+    let lift = λ t: T => snd(snd(k(m)))(d(r, y(t)))(path u => hcomp(
+            X(m),
+            cochainD[X](C, r, snd(t)(rev(u))),
+            rev(u),
+            path v => snd(b)(r)(y(t))(rev(v)),
+            u,
+            path v => snd(snd(C))(n)(fst(fst(t)))(v)
+        )) in
+    let z = λ t: T => fst(lift(t)) in
+    let e = λ t: T => snd(lift(t)) in
+    let G = cochainGroup[W](F, l) in
+    let H = cochainGroup[Y](D, l) in
+    let a: T -> Cocycle[W](F, m) = λ t => let u = path p => hcomp(
+                Y(l),
+                d(m, e(t)(p)),
+                rev(p),
+                path q => snd(j)(m)(z(t))(rev(q)),
+                p,
+                path q => snd(snd(D))(r)(y(t))(q)
+            ) in
+        (
+            z(t),
+            fst(k(l))(cochainD[W](F, m, z(t)))(unit(G))(concat(u, i(l, unit(G)), sym(homUnit[W(l), Y(l)](G, H, fst(j)(l)))))
+        ) in
+    let add = mul[T](zigzagGroup[Y, X](D, C, b, n)) in
+    let sum = mul[Cocycle[W](F, m)](cocycleGroup[W](F, m)) in
+    let plus = mul[Y(m)](cochainGroup[Y](D, m)) in
+    let law = λ s: T => λ t: T => let x = a(add(s, t)) in
+        let w = sum(a(s), a(t)) in
+        let u = concat(
+                e(add(s, t)),
+                plus(d(r, y(s)), d(r, y(t))),
+                snd(fst(snd(D))(r))(y(s))(y(t))
+            ) in
+        cocycleExt[W](
+            F,
+            m,
+            x,
+            w,
+            fst(k(m))(fst(x))(fst(w))(path p => hcomp(
+                Y(m),
+                plus(e(s)(rev(p)), e(t)(rev(p))),
+                rev(p),
+                path q => u(rev(q)),
+                p,
+                path q => snd(fst(j)(m))(z(s))(z(t))(rev(q))
+            ))
+        ) in
+    ((a, law), e)
+
+pub def zigzagTarget[W: Nat -> Type, Y: Nat -> Type, X: Nat -> Type](
+    F: Cochain(W),
+    D: Cochain(Y),
+    C: Cochain(X),
+    j: CochainMap[W, Y](F, D),
+    b: CochainMap[Y, X](D, C),
+    k: CochainKernel[W, Y, X](F, D, C, j, b),
+    n: Nat
+): GroupHom(
+    Zigzag[Y, X](D, C, b, n),
+    Cohomology[W](F, suc(suc(n))),
+    zigzagGroup[Y, X](D, C, b, n),
+    cohomologyGroup[W](F, suc(suc(n)))
+) =
+    let m = suc(suc(n)) in
+    composeHom[Zigzag[Y, X](D, C, b, n), Cocycle[W](F, m), Cohomology[W](F, m)](
+        zigzagGroup[Y, X](D, C, b, n),
+        cocycleGroup[W](F, m),
+        cohomologyGroup[W](F, m),
+        fst(zigzagEnd[W, Y, X](F, D, C, j, b, k, n)),
+        classProjection[W](F, m)
+    )

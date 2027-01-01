@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath, subtypeSet }
+import "group.jhl" {
+    AbelianGroup,
+    Group,
+    cancelLeft,
+    groupSet,
+    invMul,
+    inverse,
+    mul,
+    mulAssoc,
+    mulInv,
+    mulUnit,
+    undoRight,
+    unit,
+    unitMul
+}
+import "grouphom.jhl" { GroupHom, Preserves }
+import "hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "operation.jhl" { Associative, BinOp }
+
+// A predicate describes a subgroup when membership is a proposition
+// containing the unit and closed under the two group operations.
+pub def Subgroup(A: Type, G: Group(A), P: A -> Type): Type =
+    Sigma(prop: Pi(x: A, IsProp(P(x))), Sigma(e: P(unit(G)), Sigma(op: Pi(x: A, Pi(y: A, P(x) -> P(y) -> P(mul(G, x, y)))), Pi(x: A, P(x) -> P(inverse(G, x))))))
+
+pub def Subtype(A: Type, P: A -> Type): Type = Sigma(x: A, P(x))
+
+// Compute the operations on a subtype componentwise. Keep the
+// subtype paths proving the laws out of successive kernel calculations.
+private def subgroupProduct[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): BinOp(Subtype(A, P)) =
+    λ x => λ y => (mul(G, fst(x), fst(y)), fst(snd(snd(S)))(fst(x))(fst(y))(snd(x))(snd(y)))
+
+private def subgroupUnit[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): Subtype(A, P) =
+    (unit(G), fst(snd(S)))
+
+private def subgroupInverse[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P), x: Subtype(A, P)): Subtype(A, P) =
+    (inverse(G, fst(x)), snd(snd(snd(S)))(fst(x))(snd(x)))
+
+private opaque subgroupLaws[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): let X = Subtype(A, P) in
+let op = subgroupProduct(G, P, S) in
+let e = subgroupUnit(G, P, S) in
+let inv = subgroupInverse(G, P, S) in
+Sigma(assoc: Sigma(s: IsSet(X), Associative(X, op)), Sigma(identity: Sigma(l: Pi(x: X, Path(X, op(e, x), x)), Pi(x: X, Path(X, op(x, e), x))), Sigma(l: Pi(x: X, Path(X, op(inv(x), x), e)), Pi(x: X, Path(X, op(x, inv(x)), e))))) =
+    let lift = subtypePath[A](P, fst(S)) in
+    let op = subgroupProduct(G, P, S) in
+    let e = subgroupUnit(G, P, S) in
+    let inv = subgroupInverse(G, P, S) in
+    (
+        (
+            subtypeSet(P, fst(S), groupSet(G)),
+            λ x => λ y => λ z => lift(op(op(x, y), z), op(x, op(y, z)), mulAssoc(G, fst(x), fst(y), fst(z)))
+        ),
+        (
+            (
+                λ x => lift(op(e, x), x, unitMul(G, fst(x))),
+                λ x => lift(op(x, e), x, mulUnit(G, fst(x)))
+            ),
+            (
+                λ x => lift(op(inv(x), x), e, invMul(G, fst(x))),
+                λ x => lift(op(x, inv(x)), e, mulInv(G, fst(x)))
+            )
+        )
+    )
+
+pub def subgroupOn[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): Group(Subtype(A, P)) =
+    let h = subgroupLaws(G, P, S) in
+    (
+        ((subgroupProduct(G, P, S), fst(h)), (subgroupUnit(G, P, S), fst(snd(h)))),
+        (subgroupInverse(G, P, S), snd(snd(h)))
+    )
+
+pub def inclusionHom[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): GroupHom(Subtype(A, P), A, subgroupOn(G, P, S), G) =
+    (λ x => fst(x), λ x => λ y => refl)
+
+// It suffices to check the product law after the inclusion.
+pub def subgroupIsoOfEquiv.{u = 0}[A: Type(u), B: Type](
+    G: Group(A),
+    H: Group(B),
+    P: B -> Type,
+    S: Subgroup(B, H, P),
+    e: BiEquiv(A, Subtype(B, P)),
+    h: Preserves(A, B, G, H, λ x => fst(fst(e)(x)))
+): GroupIso(A, Subtype(B, P), G, subgroupOn(H, P, S)) =
+    let K = subgroupOn(H, P, S) in
+    let f = fst(e) in
+    groupIsoOfEquiv[A, Subtype(B, P)](
+        G,
+        K,
+        e,
+        λ x => λ y => subtypePath[B](P, fst(S), f(mul(G, x, y)), mul(K, f(x), f(y)), h(x, y))
+    )
+
+pub def conjugate[A: Type](G: Group(A), g: A, x: A): A =
+    mul(G, mul(G, g, x), inverse(G, g))
+
+pub def Normal(A: Type, G: Group(A), P: A -> Type): Type =
+    Sigma(S: Subgroup(A, G, P), Pi(g: A, Pi(x: A, P(x) -> P(conjugate(G, g, x)))))
+
+pub opaque abelianNormal[A: Type](D: AbelianGroup(A), P: A -> Type, S: Subgroup(A, fst(D), P)): Normal(A, fst(D), P) =
+    let G = fst(D) in
+    let fixes = λ g: A => λ x: A => concat(path i => mul(G, snd(D)(g)(x)(i), inverse(G, g)), x, undoRight(G, g, x)) in
+    (S, λ g => λ x => λ h => transport(path i => P(fixes(g, x, rev(i))), h))
+
+// x * (x⁻¹ * y) = y. This characterizes the difference uniquely.
+pub def difference[A: Type](G: Group(A), x: A, y: A): A = mul(G, inverse(G, x), y)
+
+pub opaque mulDifference[A: Type](G: Group(A), x: A, y: A): Path(A, mul(G, x, difference(G, x, y)), y) =
+    path i => hcomp(
+        A,
+        mul(G, mulInv(G, x, i), y),
+        rev(i),
+        path j => mulAssoc(G, x, inverse(G, x), y, j),
+        i,
+        path j => unitMul(G, y, j)
+    )
+
+pub opaque differenceUnique[A: Type](G: Group(A), x: A, y: A, d: A, h: Path(A, mul(G, x, d), y)): Path(A, d, difference(G, x, y)) =
+    cancelLeft(
+        G,
+        x,
+        d,
+        difference(G, x, y),
+        concat(h, mul(G, x, difference(G, x, y)), sym(mulDifference(G, x, y)))
+    )

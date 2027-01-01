@@ -1,0 +1,178 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/effective.jhl" { EquivalenceRel, effective }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/quotient.jhl" { Quotient, classOf, classOnto, quotientSet, relate }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+import "../foundations/surjection.jhl" { Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "localring.jhl" { mulSwap }
+import "ring.jhl" { CommRing, oneTimes, ringOne, times, timesAssoc }
+
+// A multiplicative set may contain zero. In that case the resulting
+// localization is the zero ring.
+pub def Multiplicative[A: Type](C: CommRing(A), S: A -> Type): Type =
+    Sigma(prop: Pi(x: A, IsProp(S(x))), Sigma(one: S(ringOne(fst(C))), Pi(x: A, Pi(y: A, S(x) -> S(y) -> S(times(fst(C), x, y))))))
+
+pub def Denominators[A: Type](C: CommRing(A)): Type(1) =
+    Sigma(S: A -> Type, Multiplicative(C, S))
+
+pub def Den[A: Type](C: CommRing(A), S: Denominators(C)): Type = Sigma(s: A, fst(S)(s))
+
+pub def denOne[A: Type](C: CommRing(A), S: Denominators(C)): Den(C, S) =
+    (ringOne(fst(C)), fst(snd(snd(S))))
+
+pub def denMul[A: Type](C: CommRing(A), S: Denominators(C), s: Den(C, S), t: Den(C, S)): Den(C, S) =
+    (times(fst(C), fst(s), fst(t)), snd(snd(snd(S)))(fst(s))(fst(t))(snd(s))(snd(t)))
+
+pub def Fraction[A: Type](C: CommRing(A), S: Denominators(C)): Type = Prod(A, Den(C, S))
+
+pub opaque fractionPath[A: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    p: Fraction(C, S),
+    q: Fraction(C, S),
+    n: Path(A, fst(p), fst(q)),
+    d: Path(A, fst(snd(p)), fst(snd(q)))
+): Path(Fraction(C, S), p, q) =
+    path i => (n(i), subtypePath[A](fst(S), fst(snd(S)), snd(p), snd(q), d, i))
+
+// The relation uses a common expansion, so no cancellation assumption
+// on the denominators is needed. Two multiples may have different factors.
+pub def expandFrac[A: Type](C: CommRing(A), S: Denominators(C), t: Den(C, S), p: Fraction(C, S)): Fraction(C, S) =
+    (times(fst(C), fst(t), fst(p)), denMul(C, S, t, snd(p)))
+
+pub def Expansion[A: Type](C: CommRing(A), S: Denominators(C), p: Fraction(C, S), q: Fraction(C, S)): Type =
+    Sigma(u: Den(C, S), Sigma(v: Den(C, S), Path(Fraction(C, S), expandFrac(C, S, u, p), expandFrac(C, S, v, q))))
+
+pub def SameFrac[A: Type](C: CommRing(A), S: Denominators(C), p: Fraction(C, S), q: Fraction(C, S)): Type =
+    Trunc(Expansion(C, S, p, q))
+
+pub opaque expandOne[A: Type](C: CommRing(A), S: Denominators(C), p: Fraction(C, S)): Path(Fraction(C, S), expandFrac(C, S, denOne(C, S), p), p) =
+    fractionPath(
+        C,
+        S,
+        expandFrac(C, S, denOne(C, S), p),
+        p,
+        oneTimes(fst(C), fst(p)),
+        oneTimes(fst(C), fst(snd(p)))
+    )
+
+pub opaque expandTwice[A: Type](C: CommRing(A), S: Denominators(C), s: Den(C, S), t: Den(C, S), p: Fraction(C, S)): Path(
+    Fraction(C, S),
+    expandFrac(C, S, denMul(C, S, s, t), p),
+    expandFrac(C, S, s, expandFrac(C, S, t, p))
+) =
+    let e = expandFrac(C, S) in
+    let a = timesAssoc(fst(C), fst(s), fst(t)) in
+    fractionPath(C, S, e(denMul(C, S, s, t), p), e(s, e(t, p)), a(fst(p)), a(fst(snd(p))))
+
+pub opaque expandComm[A: Type](C: CommRing(A), S: Denominators(C), s: Den(C, S), t: Den(C, S), p: Fraction(C, S)): Path(
+    Fraction(C, S),
+    expandFrac(C, S, s, expandFrac(C, S, t, p)),
+    expandFrac(C, S, t, expandFrac(C, S, s, p))
+) =
+    let e = expandFrac(C, S) in
+    let a = mulSwap(C, fst(s), fst(t)) in
+    fractionPath(C, S, e(s, e(t, p)), e(t, e(s, p)), a(fst(p)), a(fst(snd(p))))
+
+pub opaque commonExpansion[A: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    p: Fraction(C, S),
+    q: Fraction(C, S),
+    r: Fraction(C, S),
+    x: Expansion(C, S, p, q),
+    y: Expansion(C, S, q, r)
+): Expansion(C, S, p, r) =
+    let u = fst(x) in
+    let v = fst(snd(x)) in
+    let s = fst(y) in
+    let t = fst(snd(y)) in
+    let F = Fraction(C, S) in
+    let e = expandFrac(C, S) in
+    let middle = path i => hcomp(
+            F,
+            expandComm(C, S, s, v, q, i),
+            rev(i),
+            path j => e(s, snd(snd(x))(rev(j))),
+            i,
+            path j => e(v, snd(snd(y))(j))
+        ) in
+    (
+        denMul(C, S, s, u),
+        (
+            denMul(C, S, v, t),
+            path i => hcomp(
+                F,
+                middle(i),
+                rev(i),
+                path j => expandTwice(C, S, s, u, p, rev(j)),
+                i,
+                path j => expandTwice(C, S, v, t, r, rev(j))
+            )
+        )
+    )
+
+pub opaque fractionEquivalence[A: Type](C: CommRing(A), S: Denominators(C)): EquivalenceRel(Fraction(C, S), SameFrac(C, S)) =
+    let E = Expansion(C, S) in
+    let R = SameFrac(C, S) in
+    let t = denOne(C, S) in
+    (
+        λ p => λ q => truncIsProp(E(p, q)),
+        (
+            λ p => inc(E(p, p), (t, (t, refl))),
+            (
+                λ p => λ q => truncRec[E(p, q), R(q, p)](
+                    λ x => inc(E(q, p), (fst(snd(x)), (fst(x), sym(snd(snd(x)))))),
+                    truncIsProp(E(q, p))
+                ),
+                λ p => λ q => λ r => λ h => λ k => truncRec[E(p, q), R(p, r)](
+                    λ x => truncRec[E(q, r), R(p, r)](
+                        λ y => inc(E(p, r), commonExpansion(C, S, p, q, r, x, y)),
+                        truncIsProp(E(p, r)),
+                        k
+                    ),
+                    truncIsProp(E(p, r)),
+                    h
+                )
+            )
+        )
+    )
+
+pub def Localization[A: Type](C: CommRing(A), S: Denominators(C)): Type =
+    Quotient(Fraction(C, S), SameFrac(C, S))
+
+pub def fraction[A: Type](C: CommRing(A), S: Denominators(C), p: Fraction(C, S)): Localization(C, S) =
+    classOf(Fraction(C, S), SameFrac(C, S), p)
+
+pub def localize[A: Type](C: CommRing(A), S: Denominators(C), x: A): Localization(C, S) =
+    fraction(C, S, (x, denOne(C, S)))
+
+pub opaque locSet[A: Type](C: CommRing(A), S: Denominators(C)): IsSet(Localization(C, S)) =
+    quotientSet(Fraction(C, S), SameFrac(C, S))
+
+pub opaque fractionOnto[A: Type](C: CommRing(A), S: Denominators(C)): Surjective(Fraction(C, S), Localization(C, S), fraction(C, S)) =
+    classOnto(Fraction(C, S), SameFrac(C, S))
+
+pub opaque expandEq[A: Type](C: CommRing(A), S: Denominators(C), t: Den(C, S), p: Fraction(C, S)): Path(Localization(C, S), fraction(C, S, expandFrac(C, S, t, p)), fraction(C, S, p)) =
+    let q = expandFrac(C, S, t, p) in
+    relate(
+        Fraction(C, S),
+        SameFrac(C, S),
+        q,
+        p,
+        inc(Expansion(C, S, q, p), (denOne(C, S), (t, expandOne(C, S, q))))
+    )
+
+// This direction is essential for recovering a neighborhood of
+// equality from equality in a stalk.
+pub opaque fractionEffective[A: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    p: Fraction(C, S),
+    q: Fraction(C, S),
+    h: Path(Localization(C, S), fraction(C, S, p), fraction(C, S, q))
+): SameFrac(C, S, p, q) =
+    effective[Fraction(C, S)](SameFrac(C, S), fractionEquivalence(C, S), p, q, h)

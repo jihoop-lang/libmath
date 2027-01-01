@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsUnit, unitProp }
+import "../algebra/ring.jhl" { ringOne, times }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/unit.jhl" { star }
+import "germs.jhl" { AgreeAt, sameGerm }
+import "morphism.jhl" { Global }
+import "ringsheaf.jhl" { LocallyRingedSpace, ringAt, sectionMul, sectionOne, stalkAt, structure }
+import "sheaf.jhl" { Represents, allGerms, domainOf, generatorSection, generators, restrictSection, valueAt }
+import "space.jhl" { Near, Open, Points, nearBoth, nearMap, whole }
+
+// Invertibility of a global section is open. Choose a local expression
+// for an inverse at x. The product and one agree at x, hence nearby.
+pub def InverseFormula(
+    X: LocallyRingedSpace,
+    a: Global(X),
+    g: generators(fst(X), fst(structure(X))),
+    x: Points(fst(X))
+): Type =
+    Sigma(t: fst(domainOf(fst(X), fst(structure(X)), g))(x), Path(
+        stalkAt(X, x),
+        times(
+            fst(ringAt(X, x)),
+            fst(a)(x)(star),
+            valueAt(fst(X), fst(structure(X)), g, x, t)
+        ),
+        ringOne(fst(ringAt(X, x)))
+    ))
+
+pub opaque localInverse(
+    X: LocallyRingedSpace,
+    a: Global(X),
+    x: Points(fst(X)),
+    u: IsUnit(ringAt(X, x), fst(a)(x)(star)),
+    Q: Type,
+    h: IsProp(Q),
+    k: Pi(g: generators(fst(X), fst(structure(X))), Near(fst(X), x, InverseFormula(X, a, g)) -> Q)
+): Q =
+    let T = fst(X) in
+    let O = structure(X) in
+    let H = fst(O) in
+    let W = Represents(T, fst(H), generators(T, H), domainOf(T, H), valueAt(T, H), x, fst(u)) in
+    truncRec[W, Q](
+        λ w => let g = fst(w) in
+        let t = fst(snd(w)) in
+        let U = domainOf(T, H, g) in
+        let b = restrictSection(T, H, whole(T), U, λ y => λ v => star, a) in
+        let c = sectionMul(T, O, U, b, generatorSection(T, H, g)) in
+        let d = sectionOne(T, O, U) in
+        let P = AgreeAt(T, H, U, U, c, d) in
+        let r = concat(
+                path i => times(fst(ringAt(X, x)), fst(a)(x)(star), snd(snd(w))(i)),
+                ringOne(fst(ringAt(X, x))),
+                snd(u)
+            ) in
+        let n = sameGerm(T, H, U, U, c, d, x, t, t, r) in
+        k(
+            g,
+            nearMap(
+                T,
+                x,
+                λ y => Prod(fst(U)(y), P(y)),
+                InverseFormula(X, a, g),
+                λ y => λ z => (fst(z), snd(z)(fst(z))(fst(z))),
+                nearBoth(T, x, fst(U), P, snd(snd(U))(x)(t), n)
+            )
+        ),
+        h,
+        allGerms(T, H, x, fst(u))
+    )
+
+pub def unitOpen(X: LocallyRingedSpace, a: Global(X)): Open(fst(X)) =
+    let T = fst(X) in
+    let H = fst(structure(X)) in
+    let U = λ x: Points(T) => IsUnit(ringAt(X, x), fst(a)(x)(star)) in
+    (
+        U,
+        (
+            λ x => unitProp(ringAt(X, x), fst(a)(x)(star)),
+            λ x => λ u => λ Q => λ h => λ k => localInverse(
+                X,
+                a,
+                x,
+                u,
+                Q,
+                h,
+                λ g => λ n => nearMap(
+                    T,
+                    x,
+                    InverseFormula(X, a, g),
+                    U,
+                    λ y => λ z => (valueAt(T, H, g, y, fst(z)), snd(z)),
+                    n,
+                    Q,
+                    h,
+                    k
+                )
+            )
+        )
+    )

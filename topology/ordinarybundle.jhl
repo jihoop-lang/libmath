@@ -1,0 +1,164 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intunits.jhl" { absInt, absMulInt }
+import "../data/integer.jhl" { Above, intZero }
+import "../data/nat.jhl" { Nat, timesNat, zero }
+import "../data/natset.jhl" { natSet }
+import "../foundations/component.jhl" { Mere, mereProp, mereSmall, merely }
+import "../foundations/cubical.jhl" { concat, concat3, equiv_, sym }
+import "../foundations/reflection.jhl" { componentEquality }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "bundlemark.jhl" { bundleMarkIndependent }
+pub import "bundlepaths.jhl" { UnmarkedCircleBundle, alignCircleBundles, forgetBundleMark }
+import "circle.jhl" { Circle_ }
+import "circlebundle.jhl" {
+    CircleBundle,
+    circleBundle,
+    circleBundleBeta,
+    circleBundleClass,
+    circleBundlePull,
+    circleBundleSection,
+    circleSectionZero
+}
+import "connected.jhl" { spherePathConnected }
+import "pointed.jhl" { PointedMap }
+import "sphere.jhl" { Sphere, pole }
+import "spherefamily.jhl" { pullSphereFamily }
+import "spheremaps.jhl" { sphereMapDegree }
+import "unmarked.jhl" { byFamilyMark, pullUnmarkedFamily, unmarkedPath, unmarkedUniversal, unmarkedValue }
+
+private def readMagnitude(F: UnmarkedCircleBundle): Sigma(n: Nat, Pi(p: Path(Type, fst(F)(pole), Circle_), Path(Nat, n, absInt(circleBundleClass((fst(F), p)))))) =
+    unmarkedValue[Sphere, Nat](
+        pole,
+        Circle_,
+        natSet,
+        λ v => absInt(circleBundleClass(v)),
+        bundleMarkIndependent,
+        F
+    )
+
+pub def bundleMagnitude(F: UnmarkedCircleBundle): Nat = fst(readMagnitude(F))
+
+pub lemma bundleMagnitudeAt(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle_)): Path(Nat, bundleMagnitude(F), absInt(circleBundleClass((fst(F), p)))) =
+    snd(readMagnitude(F))(p)
+
+pub def unmarkedBundle(n: Nat): UnmarkedCircleBundle =
+    forgetBundleMark(circleBundle(Above(n)))
+
+pub lemma bundleMagnitudeBeta(n: Nat): Path(Nat, bundleMagnitude(unmarkedBundle(n)), n) =
+    concat(
+        bundleMagnitudeAt(unmarkedBundle(n), refl),
+        n,
+        path i => absInt(circleBundleBeta(Above(n), i))
+    )
+
+// Once both markings are available, equality of magnitudes gives
+// an actual path of unmarked bundles. Forget the temporary marking.
+private opaque recoverBundle(F: UnmarkedCircleBundle, p: Path(Type, fst(F)(pole), Circle_)): Path(UnmarkedCircleBundle, unmarkedBundle(bundleMagnitude(F)), F) =
+    let v: CircleBundle = (fst(F), p) in
+    let n = bundleMagnitude(F) in
+    let q = concat(
+            path i => absInt(circleBundleBeta(Above(n), i)),
+            absInt(circleBundleClass(v)),
+            bundleMagnitudeAt(F, p)
+        ) in
+    let h = alignCircleBundles(circleBundle(Above(n)), v, q) in
+    unmarkedPath(pole, Circle_, unmarkedBundle(n), F, path i => fst(h(i)))
+
+pub lemma bundleMagnitudeEta(F: UnmarkedCircleBundle): Mere(Path(UnmarkedCircleBundle, unmarkedBundle(bundleMagnitude(F)), F)) =
+    let P = Path(UnmarkedCircleBundle, unmarkedBundle(bundleMagnitude(F)), F) in
+    byFamilyMark.{2}[Sphere, Mere(P)](pole, Circle_, F, mereProp(P), λ p => merely[P](recoverBundle(F, p)))
+
+pub def sameUnmarkedBundle(F: UnmarkedCircleBundle, G: UnmarkedCircleBundle): BiEquiv(
+    Path(Nat, bundleMagnitude(F), bundleMagnitude(G)),
+    Mere(Path(UnmarkedCircleBundle, F, G))
+) =
+    componentEquality[UnmarkedCircleBundle, Nat](bundleMagnitude, unmarkedBundle, bundleMagnitudeEta, natSet, F, G)
+
+pub def unmarkedBundleUniversal.{u = 0}[B: Type(u)](s: IsSet(B)): BiEquiv(Nat -> B, UnmarkedCircleBundle -> B) =
+    unmarkedUniversal.{u}[Sphere, Nat, B](
+        pole,
+        Circle_,
+        bundleMagnitude,
+        unmarkedBundle,
+        bundleMagnitudeBeta,
+        recoverBundle,
+        s
+    )
+
+// For an unmarked bundle existence of a section is a proposition. In
+// the reverse direction use the zero representative and its section.
+pub def unmarkedBundleSection(F: UnmarkedCircleBundle): BiEquiv(Trunc(Pi(z: Sphere, fst(F)(z))), Path(Nat, bundleMagnitude(F), zero)) =
+    let S = λ G: UnmarkedCircleBundle => Pi(z: Sphere, fst(G)(z)) in
+    let U = Trunc(S(F)) in
+    let P = Path(Nat, bundleMagnitude(F), zero) in
+    let s = truncIsProp(S(F)) in
+    let t = natSet(bundleMagnitude(F), zero) in
+    let get = truncRec[S(F), P](
+            λ f => byFamilyMark[Sphere, P](
+                pole,
+                Circle_,
+                F,
+                t,
+                λ p => concat(
+                    bundleMagnitudeAt(F, p),
+                    zero,
+                    path i => absInt(circleSectionZero((fst(F), p), f, i))
+                )
+            ),
+            t
+        ) in
+    let h = circleBundleSection(circleBundle(intZero), circleBundleBeta(intZero)) in
+    let put = λ p: P => mereSmall[Path(UnmarkedCircleBundle, unmarkedBundle(bundleMagnitude(F)), F), U](
+            bundleMagnitudeEta(F),
+            s,
+            λ q => inc(
+                S(F),
+                transport(
+                    path i => S(q(i)),
+                    transport(path i => S(unmarkedBundle(p(rev(i)))), h)
+                )
+            )
+        ) in
+    equiv_[U, P](get, put, λ x => s(put(get(x)), x), λ y => t(get(put(y)), y))
+
+pub def pullUnmarkedBundle(F: UnmarkedCircleBundle, g: Sphere -> Sphere): UnmarkedCircleBundle =
+    pullUnmarkedFamily(pole, pole, Circle_, F, g, spherePathConnected(g(pole)))
+
+// The degree acts by its absolute value, even if the map is not
+// pointed. The marking and the path at the pole are both temporary.
+pub opaque bundleMagnitudePull(F: UnmarkedCircleBundle, g: Sphere -> Sphere): Path(
+    Nat,
+    bundleMagnitude(pullUnmarkedBundle(F, g)),
+    timesNat(bundleMagnitude(F), absInt(sphereMapDegree(g)))
+) =
+    let G = pullUnmarkedBundle(F, g) in
+    let n = sphereMapDegree(g) in
+    let y = timesNat(bundleMagnitude(F), absInt(n)) in
+    let P = Path(Nat, bundleMagnitude(G), y) in
+    let s = natSet(bundleMagnitude(G), y) in
+    byFamilyMark[Sphere, P](
+        pole,
+        Circle_,
+        F,
+        s,
+        λ p => truncRec[Path(Sphere, pole, g(pole)), P](
+            λ q => let u: CircleBundle = (fst(F), p) in
+            let v: PointedMap(Sphere, pole, Sphere, pole) = (g, sym(q)) in
+            let r = snd(pullSphereFamily(Circle_, u, v)) in
+            let a = concat(
+                    bundleMagnitudeAt(G, r),
+                    absInt(circleBundlePull(u, v, i1)),
+                    path i => absInt(circleBundlePull(u, v, i))
+                ) in
+            concat3(
+                a,
+                timesNat(absInt(circleBundleClass(u)), absInt(n)),
+                absMulInt(circleBundleClass(u), n),
+                y,
+                path i => timesNat(bundleMagnitudeAt(F, p, rev(i)), absInt(n))
+            ),
+            s,
+            spherePathConnected(g(pole))
+        )
+    )

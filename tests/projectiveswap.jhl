@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, oneTimes, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/empty.jhl" { Empty }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/isomorphism.jhl" { LRIso }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR, idLR }
+import "../geometry/spectrum.jhl" { Spec }
+import "../gluing/exchange.jhl" { ChartExchange }
+import "../projective/affinepointsmap.jhl" { lineValueMap }
+import "../projective/marked.jhl" { projectiveMark, projectiveMarks }
+import "../projective/projection.jhl" { LineProjection, projectiveProjection }
+import "../projective/scheme.jhl" { affineLine, projectiveGlueDiagram, projectiveLeft, projectiveRight, projectiveScheme }
+import "../projective/swap.jhl" { projectiveSwap }
+import "../projective/swaplaws.jhl" { chartExchangeIso, projectiveSwapBase, projectiveSwapMarks, projectiveSwapNonidentity }
+import "../projective/swapvalues.jhl" { projectiveSwapReciprocal }
+
+// Assemble the involution and structure morphism on the actual P¹_K.
+private def exchange[R: Type](K: CommRing(R)): ChartExchange(fst(affineLine(K)), fst(projectiveScheme(K)), projectiveLeft(K), projectiveRight(K)) =
+    projectiveSwap(
+        K,
+        fst(projectiveScheme(K)),
+        projectiveLeft(K),
+        projectiveRight(K),
+        projectiveGlueDiagram(K)
+    )
+
+private def automorphism[R: Type](K: CommRing(R)): LRIso(fst(projectiveScheme(K)), fst(projectiveScheme(K))) =
+    chartExchangeIso(
+        fst(affineLine(K)),
+        fst(projectiveScheme(K)),
+        projectiveLeft(K),
+        projectiveRight(K),
+        exchange(K)
+    )
+
+private def projection[R: Type](K: CommRing(R)): LineProjection(K, fst(projectiveScheme(K)), projectiveLeft(K), projectiveRight(K)) =
+    projectiveProjection(
+        K,
+        fst(projectiveScheme(K)),
+        projectiveLeft(K),
+        projectiveRight(K),
+        projectiveGlueDiagram(K)
+    )
+
+private lemma involution[R: Type](K: CommRing(R)): let S = fst(projectiveScheme(K)) in
+let f = fst(automorphism(K)) in
+Path(LRMorphism(S, S), composeLR(S, S, S, f, f), idLR(S)) =
+    snd(snd(exchange(K)))
+
+private lemma preservesBase[R: Type](K: CommRing(R)): let S = fst(projectiveScheme(K)) in
+let B = affineSpace(K) in
+let p = fst(projection(K)) in
+Path(LRMorphism(S, B), composeLR(S, S, B, fst(automorphism(K)), p), p) =
+    projectiveSwapBase(
+        K,
+        fst(projectiveScheme(K)),
+        projectiveLeft(K),
+        projectiveRight(K),
+        fst(projectiveGlueDiagram(K)),
+        exchange(K),
+        projection(K)
+    )
+
+private lemma zeroToInfinity[R: Type](K: CommRing(R)): let S = fst(projectiveScheme(K)) in
+let B = affineSpace(K) in
+Path(
+    LRMorphism(B, S),
+    composeLR(B, S, S, projectiveMark(K, S, projectiveLeft(K)), fst(automorphism(K))),
+    projectiveMark(K, S, projectiveRight(K))
+) =
+    fst(projectiveSwapMarks(
+            K,
+            fst(projectiveScheme(K)),
+            projectiveLeft(K),
+            projectiveRight(K),
+            exchange(K)
+        ))
+
+private lemma infinityToZero[R: Type](K: CommRing(R)): let S = fst(projectiveScheme(K)) in
+let B = affineSpace(K) in
+Path(
+    LRMorphism(B, S),
+    composeLR(B, S, S, projectiveMark(K, S, projectiveRight(K)), fst(automorphism(K))),
+    projectiveMark(K, S, projectiveLeft(K))
+) =
+    snd(projectiveSwapMarks(
+            K,
+            fst(projectiveScheme(K)),
+            projectiveLeft(K),
+            projectiveRight(K),
+            exchange(K)
+        ))
+
+// The zero and infinity sections are distinct at every point of the base.
+private lemma nonidentity[R: Type](K: CommRing(R), p: Spec(K)): let S = fst(projectiveScheme(K)) in
+Path(LRMorphism(S, S), fst(automorphism(K)), idLR(S)) -> Empty =
+    let S = fst(projectiveScheme(K)) in
+    let l = projectiveLeft(K) in
+    let r = projectiveRight(K) in
+    projectiveSwapNonidentity(K, S, l, r, exchange(K), projectiveMarks(K, S, l, r, projectiveGlueDiagram(K)), p)
+
+private lemma reciprocal[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    a: A,
+    b: A,
+    e: Path(A, times(fst(C), a, b), ringOne(fst(C)))
+): let X = fst(affineLine(K)) in
+let S = fst(projectiveScheme(K)) in
+let W = affineSpace(C) in
+let v = λ x: A => composeLR(W, X, S, lineValueMap[R, A](K, C, h, x), fst(projectiveLeft(K))) in
+Path(LRMorphism(W, S), composeLR(W, S, S, v(a), fst(automorphism(K))), v(b)) =
+    projectiveSwapReciprocal[R, A](
+        K,
+        C,
+        h,
+        fst(projectiveScheme(K)),
+        projectiveLeft(K),
+        projectiveRight(K),
+        projectiveGlueDiagram(K),
+        exchange(K),
+        a,
+        b,
+        e
+    )
+
+// The common point with parameter 1 in either chart is fixed.
+private lemma fixesOne[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): let X = fst(affineLine(K)) in
+let S = fst(projectiveScheme(K)) in
+let W = affineSpace(C) in
+let a = lineValueMap[R, A](K, C, h, ringOne(fst(C))) in
+let v = composeLR(W, X, S, a, fst(projectiveLeft(K))) in
+Path(LRMorphism(W, S), composeLR(W, S, S, v, fst(automorphism(K))), v) =
+    let one = ringOne(fst(C)) in
+    reciprocal[R, A](K, C, h, one, one, oneTimes(fst(C), one))

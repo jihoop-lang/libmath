@@ -1,0 +1,172 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "group.jhl" { AbelianGroup, mul, mulAssoc, mulUnit, swapMiddle, unitMul }
+import "monoid.jhl" { Monoid, makeMonoid }
+import "operation.jhl" { Associative, Commutative }
+import "product.jhl" { prodAbelian }
+import "ring.jhl" {
+    CommRing,
+    LeftDistributive,
+    RightDistributive,
+    Ring,
+    additive,
+    distribLeft,
+    distribRight,
+    makeCommRing,
+    oneTimes,
+    plus,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    timesZero,
+    zeroTimes
+}
+import "ringhom.jhl" { RingHom, RingLaws, ringSet }
+
+// A[t]/(t²), with (a,b) representing a + bt. Iterating this
+// extension adds independent square-zero variables.
+pub def Dual(A: Type): Type = Prod(A, A)
+
+pub def dualProduct[A: Type](R: Ring(A), x: Dual(A), y: Dual(A)): Dual(A) =
+    let m = times(R) in
+    (m(fst(x), fst(y)), plus(R, m(fst(x), snd(y)), m(snd(x), fst(y))))
+
+pub opaque dualProductAssoc[A: Type](R: Ring(A)): Associative(Dual(A), dualProduct(R)) =
+    let m = times(R) in
+    let p = plus(R) in
+    λ x => λ y => λ z => let a = fst(x) in
+    let b = snd(x) in
+    let c = fst(y) in
+    let d = snd(y) in
+    let e = fst(z) in
+    let f = snd(z) in
+    let l = distribRight(R, e, m(a, d), m(b, c)) in
+    let r = distribLeft(R, a, m(c, f), m(d, e)) in
+    let assoc = mulAssoc(additive(R), m(m(a, c), f), m(m(a, d), e), m(m(b, c), e)) in
+    let move = path i => p(
+            p(timesAssoc(R, a, c, f, i), timesAssoc(R, a, d, e, i)),
+            timesAssoc(R, b, c, e, i)
+        ) in
+    path i => (
+        timesAssoc(R, a, c, e, i),
+        hcomp(
+            A,
+            concat(sym(assoc), move(i1), move, i),
+            rev(i),
+            path j => p(m(m(a, c), f), l(rev(j))),
+            i,
+            path j => p(r(rev(j)), m(b, m(c, e)))
+        )
+    )
+
+pub opaque dualProductComm[A: Type](C: CommRing(A)): Commutative(Dual(A), dualProduct(fst(C))) =
+    let R = fst(C) in
+    let m = times(R) in
+    let c = snd(C) in
+    λ x => λ y => path i => (
+        c(fst(x), fst(y), i),
+        concat(
+            snd(fst(R))(m(fst(x), snd(y)))(m(snd(x), fst(y))),
+            snd(dualProduct(R, y, x)),
+            path j => plus(R, c(snd(x), fst(y), j), c(fst(x), snd(y), j)),
+            i
+        )
+    )
+
+pub def dualSum[A: Type](R: Ring(A)): AbelianGroup(Dual(A)) =
+    prodAbelian[A, A](fst(R), fst(R))
+
+pub opaque dualProductDist[A: Type](R: Ring(A)): LeftDistributive(Dual(A), mul(fst(dualSum(R))), dualProduct(R)) =
+    let m = times(R) in
+    λ x => λ y => λ z => let a = fst(x) in
+    let b = snd(x) in
+    let p = distribLeft(R, a, snd(y), snd(z)) in
+    let q = distribLeft(R, b, fst(y), fst(z)) in
+    let s = swapMiddle(fst(R), m(a, snd(y)), m(a, snd(z)), m(b, fst(y)), m(b, fst(z))) in
+    path i => (
+        distribLeft(R, a, fst(y), fst(z), i),
+        concat(path j => plus(R, p(j), q(j)), s(i1), s, i)
+    )
+
+// Keep unit proofs separate from multiplication. Iterated extensions
+// can compute with pairs without unfolding proofs for every variable.
+pub def dualOne[A: Type](R: Ring(A)): Dual(A) = (ringOne(R), ringZero(R))
+
+pub opaque dualOneTimes[A: Type](R: Ring(A), x: Dual(A)): Path(Dual(A), dualProduct(R, dualOne(R), x), x) =
+    path i => (
+        oneTimes(R, fst(x), i),
+        concat(
+            path j => plus(R, oneTimes(R, snd(x), j), zeroTimes(R, fst(x), j)),
+            snd(x),
+            mulUnit(additive(R), snd(x)),
+            i
+        )
+    )
+
+pub opaque dualTimesOne[A: Type](C: CommRing(A), x: Dual(A)): Path(Dual(A), dualProduct(fst(C), x, dualOne(fst(C))), x) =
+    concat(dualProductComm(C, x, dualOne(fst(C))), x, dualOneTimes(fst(C), x))
+
+pub def dualMonoid[A: Type](C: CommRing(A)): Monoid(Dual(A)) =
+    let R = fst(C) in
+    makeMonoid[Dual(A)](
+        dualProduct(R),
+        prodSet[A, A](ringSet(C), ringSet(C)),
+        dualProductAssoc(R),
+        dualOne(R),
+        dualOneTimes(R),
+        dualTimesOne(C)
+    )
+
+pub opaque dualDistRight[A: Type](C: CommRing(A)): RightDistributive(Dual(A), mul(fst(dualSum(fst(C)))), dualProduct(fst(C))) =
+    let R = fst(C) in
+    distribRight(fst(makeCommRing[Dual(A)](dualSum(R), dualMonoid(C), dualProductComm(C), dualProductDist(R))))
+
+pub def dualExtension[A: Type](C: CommRing(A)): CommRing(Dual(A)) =
+    let R = fst(C) in
+    (
+        (dualSum(R), (dualMonoid(C), (dualProductDist(R), dualDistRight(C)))),
+        dualProductComm(C)
+    )
+
+pub opaque dualScalarLaws[A: Type](C: CommRing(A)): RingLaws[A, Dual(A)](C, dualExtension(C), λ a => (a, ringZero(fst(C)))) =
+    let R = fst(C) in
+    let z = ringZero(R) in
+    let plusZero = unitMul(additive(R), z) in
+    (
+        λ x => λ y => path i => (plus(R, x, y), plusZero(rev(i))),
+        (
+            λ x => λ y => path i => (
+                times(R, x, y),
+                concat(
+                    sym(plusZero),
+                    plus(R, times(R, x, z), times(R, z, y)),
+                    path j => plus(R, timesZero(R, x, rev(j)), zeroTimes(R, y, rev(j))),
+                    i
+                )
+            ),
+            refl
+        )
+    )
+
+pub def dualScalar[A: Type](C: CommRing(A)): RingHom(A, Dual(A), C, dualExtension(C)) =
+    (λ a => (a, ringZero(fst(C))), dualScalarLaws(C))
+
+pub def dualProjection[A: Type](C: CommRing(A)): RingHom(Dual(A), A, dualExtension(C), C) =
+    (λ x => fst(x), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub def dualVariable[A: Type](C: CommRing(A)): Dual(A) =
+    (ringZero(fst(C)), ringOne(fst(C)))
+
+pub opaque timesVariable[A: Type](C: CommRing(A), x: Dual(A)): Path(Dual(A), dualProduct(fst(C), dualVariable(C), x), (ringZero(fst(C)), fst(x))) =
+    let R = fst(C) in
+    path i => (
+        zeroTimes(R, fst(x), i),
+        concat(
+            path j => plus(R, zeroTimes(R, snd(x), j), oneTimes(R, fst(x), j)),
+            fst(x),
+            unitMul(additive(R), fst(x)),
+            i
+        )
+    )

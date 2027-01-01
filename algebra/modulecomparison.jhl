@@ -1,0 +1,211 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, plusNat }
+import "../data/nataddition.jhl" { plusNatComm }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { BiInv, biInjective }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "away.jhl" { mapPowerUnit, ringPower }
+import "localring.jhl" { IsUnit }
+import "ringhom.jhl" { RingHom }
+import "group.jhl" { groupSet }
+import "module.jhl" { LinearMap, Module, multiplyLinear, restrictScalars, scalar }
+import "modulepower.jhl" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects, raiseFraction, unitScalarInv }
+import "ring.jhl" { CommRing }
+
+pub def InvertsAction[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A): Type =
+    Pi(n: Nat, BiInv(M, M, scalar[A, M](C, V, ringPower(C, f, n))))
+
+pub def invertsActionOver[A: Type, B: Type, M: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    k: RingHom(A, B, C, D),
+    f: A,
+    u: IsUnit(D, fst(k)(f)),
+    V: Module(B, M, D)
+): InvertsAction[A, M](C, restrictScalars[A, B, M](C, D, k, V), f) =
+    λ n => unitScalarInv[B, M](D, V, fst(k)(ringPower(C, f, n)), mapPowerUnit[A, B](C, D, k, f, u, n))
+
+// If x and y agree after multiplication by a power, their images
+// agree in every module where that power acts invertibly.
+pub opaque cancelModulePower[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: A,
+    d: InvertsAction[A, N](C, W, f),
+    i: LinearMap[A, M, N](C, V, W),
+    x: M,
+    y: M,
+    p: ModuleEqual[A, M](C, V, f, x, y)
+): Path(N, fst(fst(i))(x), fst(fst(i))(y)) =
+    let a = ringPower(C, f, fst(p)) in
+    let g = fst(fst(i)) in
+    biInjective[N, N](
+        scalar[A, N](C, W, a),
+        d(fst(p)),
+        g(x),
+        g(y),
+        path t => hcomp(
+            N,
+            g(snd(p)(t)),
+            rev(t),
+            path j => snd(i)(a)(x)(j),
+            t,
+            path j => snd(i)(a)(y)(j)
+        )
+    )
+
+// Transfer reflection from M → P to N → P by clearing the same
+// power of f in both arguments. The final equalizing power may
+// belong to a different element t0.
+pub opaque fractionReflects[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    f: A,
+    t0: A,
+    i: LinearMap[A, M, N](C, V, W),
+    l: LinearMap[A, N, P](C, W, T),
+    d: InvertsAction[A, N](C, W, f),
+    c: PowerClears[A, M, N](C, W, f, fst(fst(i))),
+    r: PowerReflects[A, M, P](C, V, t0, λ x => fst(fst(l))(fst(fst(i))(x)))
+): PowerReflects[A, N, P](C, W, t0, fst(fst(l))) =
+    let F = ModuleFraction[A, M, N](C, W, f, fst(fst(i))) in
+    let s = scalar[A, N](C, W) in
+    let t = scalar[A, P](C, T) in
+    let g = fst(fst(i)) in
+    let h = fst(fst(l)) in
+    let pow = ringPower(C, f) in
+    let E = ModuleEqual[A, N](C, W, t0) in
+    λ y => λ z => λ e => let Q = Trunc(E(y, z)) in
+    let prop = truncIsProp(E(y, z)) in
+    truncRec[F(y), Q](
+        λ u => truncRec[F(z), Q](
+            λ v => let n = fst(u) in
+            let m = fst(v) in
+            let b = plusNat(n, m) in
+            let a = pow(b) in
+            let x = fst(snd(u)) in
+            let w = fst(snd(v)) in
+            let X = scalar[A, M](C, V, pow(m), x) in
+            let Y = scalar[A, M](C, V, pow(n), w) in
+            let p = concat(
+                    path j => s(pow(plusNatComm(n, m, j)), y),
+                    g(X),
+                    raiseFraction[A, M, N](C, V, W, f, i, y, m, n, x, snd(snd(u)))
+                ) in
+            let q = raiseFraction[A, M, N](C, V, W, f, i, z, n, m, w, snd(snd(v))) in
+            let k = path j => hcomp(
+                    P,
+                    t(a, e(j)),
+                    rev(j),
+                    path o => snd(l)(a)(y)(rev(o)),
+                    j,
+                    path o => snd(l)(a)(z)(rev(o))
+                ) in
+            let eq = path j => hcomp(P, k(j), rev(j), path o => h(p(o)), j, path o => h(q(o))) in
+            truncRec[ModuleEqual[A, M](C, V, t0, X, Y), Q](
+                λ jhl_3799_t => let c0 = ringPower(C, t0, fst(jhl_3799_t)) in
+                let line = path j => hcomp(
+                        N,
+                        g(snd(jhl_3799_t)(j)),
+                        rev(j),
+                        path o => snd(i)(c0)(X)(o),
+                        j,
+                        path o => snd(i)(c0)(Y)(o)
+                    ) in
+                let uv = path j => hcomp(
+                        N,
+                        line(j),
+                        rev(j),
+                        path o => s(c0, p(rev(o))),
+                        j,
+                        path o => s(c0, q(rev(o)))
+                    ) in
+                let comm = snd(multiplyLinear[A, N](C, W, c0))(a) in
+                inc(
+                    E(y, z),
+                    (
+                        fst(jhl_3799_t),
+                        biInjective[N, N](
+                            s(a),
+                            d(b),
+                            s(c0, y),
+                            s(c0, z),
+                            path j => hcomp(
+                                N,
+                                uv(j),
+                                rev(j),
+                                path o => comm(y, o),
+                                j,
+                                path o => comm(z, o)
+                            )
+                        )
+                    )
+                ),
+                prop,
+                r(X, Y, eq)
+            ),
+            prop,
+            c(z)
+        ),
+        prop,
+        c(y)
+    )
+
+// For the same denominator the equalizing power cancels.
+pub opaque comparisonInjective[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    f: A,
+    i: LinearMap[A, M, N](C, V, W),
+    l: LinearMap[A, N, P](C, W, T),
+    d: InvertsAction[A, N](C, W, f),
+    c: PowerClears[A, M, N](C, W, f, fst(fst(i))),
+    r: PowerReflects[A, M, P](C, V, f, λ x => fst(fst(l))(fst(fst(i))(x)))
+): Injective(N, P, fst(fst(l))) =
+    let q = fractionReflects[A, M, N, P](C, V, W, T, f, f, i, l, d, c, r) in
+    λ y => λ z => λ e => truncRec[ModuleEqual[A, N](C, W, f, y, z), Path(N, y, z)](
+        λ p => biInjective[N, N](scalar[A, N](C, W, ringPower(C, f, fst(p))), d(fst(p)), y, z, snd(p)),
+        groupSet(fst(fst(W)), y, z),
+        q(y, z, e)
+    )
+
+pub opaque moduleComparison[A: Type, M: Type, N: Type, P: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    T: Module(A, P, C),
+    f: A,
+    i: LinearMap[A, M, N](C, V, W),
+    l: LinearMap[A, N, P](C, W, T),
+    d: InvertsAction[A, N](C, W, f),
+    e: InvertsAction[A, P](C, T, f),
+    c: PowerClears[A, M, N](C, W, f, fst(fst(i))),
+    b: PowerClears[A, M, P](C, T, f, λ x => fst(fst(l))(fst(fst(i))(x))),
+    r: PowerReflects[A, M, P](C, V, f, λ x => fst(fst(l))(fst(fst(i))(x)))
+): BiInv(N, P, fst(fst(l))) =
+    let g = fst(fst(i)) in
+    let h = fst(fst(l)) in
+    let t = scalar[A, P](C, T) in
+    let inj = comparisonInjective[A, M, N, P](C, V, W, T, f, i, l, d, c, r) in
+    let F = ModuleFraction[A, M, P](C, T, f, λ x => h(g(x))) in
+    let pre = λ y: P => truncRec[F(y), FiberOf(N, P, h, y)](
+            λ v => let n = fst(v) in
+            let a = ringPower(C, f, n) in
+            let x = g(fst(snd(v))) in
+            let z = fst(snd(d(n)))(x) in
+            let p = concat(sym(snd(l)(a)(z)), h(x), path j => h(snd(snd(d(n)))(x)(j))) in
+            (
+                z,
+                biInjective[P, P](t(a), e(n), h(z), y, concat(p, t(a, y), sym(snd(snd(v)))))
+            ),
+            fiberProp[N, P](h, groupSet(fst(fst(T))), inj, y),
+            b(y)
+        ) in
+    let back = λ y: P => fst(pre(y)) in
+    ((back, λ x => inj(back(h(x)), x, snd(pre(h(x))))), (back, λ y => snd(pre(y))))

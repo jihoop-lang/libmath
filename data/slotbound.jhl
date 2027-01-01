@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "nat.jhl" { Nat, plusNat, suc, zero }
+import "nataddition.jhl" { plusNatComm }
+import "slots.jhl" { Slot, firstSlot, laterSlot }
+
+// A commutative operation and a seed suffice to combine finitely many
+// witnesses of upward-closed conditions. Neither associativity nor a
+// choice of individual witnesses is required.
+pub def SlotWitness(A: Type, n: Nat, P: Slot(n) -> A -> Type): Type =
+    Sigma(m: A, Pi(i: Slot(n), P(i, m)))
+
+pub opaque commonSlotWitness(
+    A: Type,
+    base: A,
+    combine: A -> A -> A,
+    comm: Pi(a: A, Pi(b: A, Path(A, combine(a, b), combine(b, a)))),
+    n: Nat
+): Pi(P: Slot(n) -> A -> Type, (Pi(i: Slot(n), Pi(m: A, Pi(k: A, P(i, m) -> P(i, combine(k, m)))))) -> (Pi(i: Slot(n), Trunc(Sigma(m: A, P(i, m))))) -> Trunc(SlotWitness(A, n, P))) =
+    match n {
+        zero => λ P => λ up => λ h => inc(SlotWitness(A, zero, P), (base, λ i => match i {})),
+        suc(l) with (ih) => λ P => λ up => λ h => let a = firstSlot(Slot(l)) in
+            let b = laterSlot(Slot(l)) in
+            let Q = λ i: Slot(l) => P(b(i)) in
+            let B = SlotWitness(A, suc(l), P) in
+            let s = truncIsProp(B) in
+            let w = ih(Q, λ i => up(b(i)), λ i => h(b(i))) in
+            truncRec[Sigma(m: A, P(a, m)), Trunc(B)](
+                λ u => truncRec[SlotWitness(A, l, Q), Trunc(B)](
+                    λ v => let m = fst(u) in
+                    let k = fst(v) in
+                    inc(
+                        B,
+                        (
+                            combine(m, k),
+                            λ i => match i {
+                                firstSlot => transport(path t => P(a, comm(k, m, t)), up(a, m, k, snd(u))),
+                                laterSlot(j) => up(b(j), k, m, snd(v)(j))
+                            }
+                        )
+                    ),
+                    s,
+                    w
+                ),
+                s,
+                h(a)
+            )
+    }
+
+// Simultaneously satisfy finitely many upward-closed conditions.
+// The sum bounds both witnesses. No countable choice or decidable
+// membership is used, even when n is a variable.
+pub def SlotBound(n: Nat, P: Slot(n) -> Nat -> Type): Type =
+    Sigma(m: Nat, Pi(i: Slot(n), P(i, m)))
+
+pub opaque uniformSlotBound(n: Nat): Pi(P: Slot(n) -> Nat -> Type, (Pi(i: Slot(n), Pi(m: Nat, Pi(k: Nat, P(i, m) -> P(i, plusNat(k, m)))))) -> (Pi(i: Slot(n), Trunc(Sigma(m: Nat, P(i, m))))) -> Trunc(SlotBound(n, P))) =
+    commonSlotWitness(Nat, zero, plusNat, plusNatComm, n)

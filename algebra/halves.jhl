@@ -1,0 +1,169 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, down, downUp, intInd, intZero, up, upDown }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { boolSet, subtypePath }
+import "f2.jhl" { xorSelf }
+import "intgroup.jhl" { addDown, addUp, downAdd, upAdd }
+import "parity.jhl" { oddAdd, oddDown, oddInt, oddUp }
+
+// Signed Euclidean division by two. The remainder is zero or one
+// even for negative dividends, so -3 has quotient -2 and remainder 1.
+pub def doubleInt(x: Int): Int = addInt(x, x)
+
+pub def rebuild(k: Int, bit: Bool): Int =
+    if bit { up(doubleInt(k)) } else { doubleInt(k) }
+
+pub opaque doubleUp(k: Int): Path(Int, doubleInt(up(k)), up(up(doubleInt(k)))) =
+    concat(upAdd(k, up(k)), up(up(doubleInt(k))), path i => up(addUp(k, k, i)))
+
+pub opaque doubleDown(k: Int): Path(Int, doubleInt(down(k)), down(down(doubleInt(k)))) =
+    concat(downAdd(k, down(k)), down(down(doubleInt(k))), path i => down(addDown(k, k, i)))
+
+pub def halfNext(k: Int, bit: Bool): Int = if bit { up(k) } else { k }
+
+pub def halfPrev(k: Int, bit: Bool): Int = if bit { k } else { down(k) }
+
+pub opaque rebuildNext(k: Int, bit: Bool): Path(Int, rebuild(halfNext(k, bit), not(bit)), up(rebuild(k, bit))) =
+    if bit { doubleUp(k) } else { refl }
+
+pub opaque rebuildPrev(k: Int, bit: Bool): Path(Int, rebuild(halfPrev(k, bit), not(bit)), down(rebuild(k, bit))) =
+    if bit { sym(downUp(doubleInt(k))) } else { concat(path i => up(doubleDown(k, i)), down(doubleInt(k)), upDown(down(doubleInt(k)))) }
+
+pub def DivisionByTwo(x: Int): Type = Sigma(k: Int, Path(Int, rebuild(k, oddInt(x)), x))
+
+pub def divideStep(
+    step: Int -> Int,
+    shift: Int -> Bool -> Int,
+    flip: Pi(x: Int, Path(Bool, oddInt(step(x)), not(oddInt(x)))),
+    move: Pi(k: Int, Pi(b: Bool, Path(Int, rebuild(shift(k, b), not(b)), step(rebuild(k, b))))),
+    x: Int,
+    t: DivisionByTwo(x)
+): DivisionByTwo(step(x)) =
+    let k = shift(fst(t), oddInt(x)) in
+    (
+        k,
+        path i => hcomp(
+            Int,
+            move(fst(t), oddInt(x), i),
+            rev(i),
+            path j => rebuild(k, flip(x, rev(j))),
+            i,
+            path j => step(snd(t)(j))
+        )
+    )
+
+pub def divideByTwo(x: Int): DivisionByTwo(x) =
+    intInd(
+        DivisionByTwo,
+        (intZero, refl),
+        divideStep(up, halfNext, oddUp, rebuildNext),
+        divideStep(down, halfPrev, oddDown, rebuildPrev),
+        x
+    )
+
+pub def halfInt(x: Int): Int = fst(divideByTwo(x))
+
+pub def Even(x: Int): Type = Path(Bool, oddInt(x), false)
+
+pub def IsDouble(x: Int): Type = Sigma(k: Int, Path(Int, doubleInt(k), x))
+
+pub def evenHalf(x: Int, p: Even(x)): IsDouble(x) =
+    (
+        halfInt(x),
+        concat(path i => rebuild(halfInt(x), p(rev(i))), x, snd(divideByTwo(x)))
+    )
+
+pub lemma doubleEven(k: Int): Even(doubleInt(k)) =
+    concat(oddAdd(k, k), false, xorSelf(oddInt(k)))
+
+pub lemma isDoubleEven(x: Int, t: IsDouble(x)): Even(x) =
+    concat(path i => oddInt(snd(t)(rev(i))), false, doubleEven(fst(t)))
+
+// The two signed branches of intInd compute in opposite directions.
+// Crossing zero and stepping back both restore the previous quotient.
+pub opaque undoPrev(k: Int, b: Bool): Path(Int, k, halfNext(halfPrev(k, b), not(b))) =
+    if b { refl } else { sym(upDown(k)) }
+
+pub opaque undoNext(k: Int, b: Bool): Path(Int, k, halfPrev(halfNext(k, b), not(b))) =
+    if b { sym(downUp(k)) } else { refl }
+
+pub opaque halfUp(x: Int): Path(Int, halfInt(up(x)), halfNext(halfInt(x), oddInt(x))) =
+    match x {
+        Above(_) => refl,
+        Below(n) => match n {
+                zero => refl,
+                suc(m) => undoPrev(halfInt(Below(m)), oddInt(Below(m)))
+            }
+    }
+
+pub opaque halfDown(x: Int): Path(Int, halfInt(down(x)), halfPrev(halfInt(x), oddInt(x))) =
+    match x {
+        Above(n) => match n {
+                zero => refl,
+                suc(m) => undoNext(halfInt(Above(m)), oddInt(Above(m)))
+            },
+        Below(_) => refl
+    }
+
+pub opaque twoSteps(
+    step: Int -> Int,
+    shift: Int -> Bool -> Int,
+    flip: Pi(x: Int, Path(Bool, oddInt(step(x)), not(oddInt(x)))),
+    move: Pi(x: Int, Path(Int, halfInt(step(x)), shift(halfInt(x), oddInt(x)))),
+    two: Pi(x: Int, Pi(b: Bool, Path(Int, shift(shift(x, b), not(b)), step(x)))),
+    z: Int
+): Path(Int, halfInt(step(step(z))), step(halfInt(z))) =
+    path i => hcomp(
+        Int,
+        shift(move(z, i), flip(z, i)),
+        rev(i),
+        path j => move(step(z), rev(j)),
+        i,
+        path j => two(halfInt(z), oddInt(z), j)
+    )
+
+pub opaque halfDouble(k: Int): Path(Int, halfInt(doubleInt(k)), k) =
+    let pos = twoSteps(up, halfNext, oddUp, halfUp, λ x => λ b => if b { refl } else { refl }) in
+    let neg = twoSteps(down, halfPrev, oddDown, halfDown, λ x => λ b => if b { refl } else { refl }) in
+    intInd(
+        λ n => Path(Int, halfInt(doubleInt(n)), n),
+        refl,
+        λ x => λ p => path i => hcomp(
+            Int,
+            pos(doubleInt(x), i),
+            rev(i),
+            path j => halfInt(doubleUp(x, rev(j))),
+            i,
+            path j => up(p(j))
+        ),
+        λ x => λ p => path i => hcomp(
+            Int,
+            neg(doubleInt(x), i),
+            rev(i),
+            path j => halfInt(doubleDown(x, rev(j))),
+            i,
+            path j => down(p(j))
+        ),
+        k
+    )
+
+pub opaque isDoubleProp(x: Int): IsProp(IsDouble(x)) =
+    let unique = λ u: IsDouble(x) => concat(sym(halfDouble(fst(u))), halfInt(x), path i => halfInt(snd(u)(i))) in
+    λ u => λ v => subtypePath[Int](
+        λ k => Path(Int, doubleInt(k), x),
+        λ k => intSet(doubleInt(k), x),
+        u,
+        v,
+        concat(unique(u), fst(v), sym(unique(v)))
+    )
+
+pub lemma evenEquiv(x: Int): BiEquiv(Even(x), IsDouble(x)) =
+    equiv_[Even(x), IsDouble(x)](
+        evenHalf(x),
+        isDoubleEven(x),
+        λ p => boolSet(oddInt(x), false, isDoubleEven(x, evenHalf(x, p)), p),
+        λ t => isDoubleProp(x, evenHalf(x, isDoubleEven(x, t)), t)
+    )

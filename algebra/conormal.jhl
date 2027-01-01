@@ -1,0 +1,102 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { Injective, bySurjection }
+pub import "conormalbase.jhl" *
+import "group.jhl" { groupSet, unit }
+import "hom.jhl" { isoInjective }
+import "ideal.jhl" { Ideal }
+import "idealproduct.jhl" { IdealSquare }
+import "module.jhl" { LinearMap, Module, restrictScalars }
+import "moduleiso.jhl" { ModuleIso }
+import "quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "reduction.jhl" { annihilatedReduction, reductionMap, reductionUniversal }
+import "residueaction.jhl" { AnnihilatedBy, residueModule }
+import "ring.jhl" { CommRing, ringZero, times }
+import "scalars.jhl" { precomposeExtension }
+import "subgroup.jhl" { Subtype }
+import "submodule.jhl" { idealModule }
+
+pub def conormalEquiv[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): BiEquiv(
+    LinearMap[QuotRing(C, P), Conormal(C, P, I_), M](quotientRing(C, P, I_), conormalModule(C, P, I_), W),
+    LinearMap[A, Subtype(A, P), M](
+        C,
+        idealModule(C, P, I_),
+        restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+) =
+    let L = Subtype(A, P) in
+    let V = idealModule(C, P, I_) in
+    (
+        precomposeExtension[A, QuotRing(C, P), L, Conormal(C, P, I_), M](
+            C,
+            quotientRing(C, P, I_),
+            residueHom(C, P, I_),
+            V,
+            conormalModule(C, P, I_),
+            reductionMap[A, L](C, V, P, I_),
+            W
+        ),
+        reductionUniversal[A, L](C, V, P, I_, M, W)
+    )
+
+pub def SquareZeroIdeal[A: Type](C: CommRing(A), P: A -> Type): Type =
+    Pi(a: A, Pi(b: A, P(a) -> P(b) -> Path(A, times(fst(C), a, b), ringZero(fst(C)))))
+
+pub opaque squareZeroAction[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), h: SquareZeroIdeal(C, P)): AnnihilatedBy[A, Subtype(A, P)](C, idealModule(C, P, I_), P) =
+    let G = fst(fst(idealModule(C, P, I_))) in
+    λ a => λ u => λ x => subtypePath[A](
+        P,
+        fst(fst(I_)),
+        (times(fst(C), a, fst(x)), snd(I_)(a)(fst(x))(snd(x))),
+        unit(G),
+        h(a, fst(x), u, snd(x))
+    )
+
+// When I² = 0 the projection identifies I itself with I/I².
+pub def squareZeroConormalIso[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), h: SquareZeroIdeal(C, P)): ModuleIso[QuotRing(C, P), Subtype(A, P), Conormal(C, P, I_)](
+    quotientRing(C, P, I_),
+    residueModule[A, Subtype(A, P)](C, idealModule(C, P, I_), P, I_, squareZeroAction(C, P, I_, h)),
+    conormalModule(C, P, I_)
+) =
+    annihilatedReduction[A, Subtype(A, P)](C, idealModule(C, P, I_), P, I_, squareZeroAction(C, P, I_, h))
+
+pub opaque squareZeroConormal[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), h: SquareZeroIdeal(C, P)): Injective(Subtype(A, P), Conormal(C, P, I_), conormalClass(C, P, I_)) =
+    let G = fst(fst(idealModule(C, P, I_))) in
+    let H = fst(fst(conormalModule(C, P, I_))) in
+    isoInjective[Subtype(A, P), Conormal(C, P, I_), G, H](fst(squareZeroConormalIso(C, P, I_, h)))
+
+pub opaque idempotentConormal[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: Pi(a: A, P(a) -> IdealSquare(C, P, a))
+): IsContr(Conormal(C, P, I_)) =
+    let N = Conormal(C, P, I_) in
+    let G = fst(fst(conormalModule(C, P, I_))) in
+    let z = unit(G) in
+    (
+        z,
+        bySurjection(
+            conormalClass(C, P, I_),
+            conormalOnto(C, P, I_),
+            λ x => Path(N, z, x),
+            λ x => groupSet(G, z, x),
+            λ x => path i => fst(snd(snd(conormalKernel(C, P, I_, x))))(h(fst(x), snd(x)))(rev(i))
+        )
+    )
+
+pub opaque vanishingConormal[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    h: IsContr(Conormal(C, P, I_)),
+    a: A,
+    u: P(a)
+): IdealSquare(C, P, a) =
+    fst(conormalKernel(C, P, I_, (a, u)))(contrProp[Conormal(C, P, I_)](h, conormalClass(C, P, I_, (a, u)), unit(fst(fst(conormalModule(C, P, I_))))))

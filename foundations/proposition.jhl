@@ -1,0 +1,36 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat3, equiv_, sym, toPathP }
+
+pub def IsProp.{u = 0}(A: Type(u)): Type(u) = Pi(x: A, Pi(y: A, Path(A, x, y)))
+
+// Maps in both directions suffice for an equivalence of propositions.
+pub def propEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v)](s: IsProp(A), t: IsProp(B), f: A -> B, g: B -> A): BiEquiv(A, B) =
+    equiv_[A, B](f, g, λ x => s(g(f(x)), x), λ y => t(f(g(y)), y))
+
+// The retraction transfers propositionality across universe levels.
+pub opaque propOfEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v)](e: BiEquiv(A, B), h: IsProp(A)): IsProp(B) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    let p = snd(snd(snd(e))) in
+    λ x => λ y => concat3(sym(p(x)), f(g(y)), path i => f(h(g(x), g(y), i)), y, p(y))
+
+// A proposition P can be raised to the common universe of X and P
+// by taking functions from X -> X. Evaluation at the identity lowers
+// the result without assuming propositional resizing.
+pub def mereElim.{u = 0, v = 0}[X: Type(u), P: Type(v)](t: Pi(Q: Type(max(u, v)), IsProp(Q) -> (X -> Q) -> Q), h: IsProp(P), f: X -> P): P =
+    t(
+        (X -> X) -> P,
+        λ a => λ b => path i => λ e => h(a(e), b(e), i),
+        λ x => λ e => f(x),
+        λ x => x
+    )
+
+// Extensionality for subtypes uses the endpoints of this path. Keeping
+// the transport opaque avoids expanding the entire predicate at every use.
+pub opaque propLine.{u = 0}[X: Type(u), Y: Type(u)](p: Path(Type(u), X, Y), x: X, y: Y, h: IsProp(Y)): PathP(p, x, y) =
+    toPathP(p, x, y, h(transport(p, x), y))
+
+// Dependent path cases of induction into propositions need only
+// the endpoint values, even when the family lives in a larger universe.
+pub opaque propAlong.{u = 0, v = 0}[X: Type(u), a: X, b: X](p: Path(X, a, b), P: X -> Type(v), h: Pi(t: X, IsProp(P(t))), x: P(a), y: P(b)): PathP(path i => P(p(i)), x, y) =
+    propLine(path i => P(p(i)), x, y, h(b))

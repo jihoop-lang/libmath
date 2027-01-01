@@ -1,0 +1,122 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { invMul }
+import "../algebra/hom.jhl" { GroupIso, idIso, inversionIso }
+import "../algebra/intgroup.jhl" { integerAbelian, integerGroup, negInt }
+import "../cech/total.jhl" { CechTotalTerms, cechTotal }
+import "../cech/totaliso.jhl" { cechTotalIso }
+import "../cech/totallaws.jhl" { cechTotalMapCompose, cechTotalMapId, composeRestrictionSquare }
+import "../cech/totalmap.jhl" { cechTotalMap }
+import "../cohomology/complex.jhl" { Cochain, cochainGroup, cohomologyClass, degreeZeroIso, zeroHom }
+import "../cohomology/isomorphism.jhl" { CochainIso, cohomologyIso, forwardCochain, inverseCochain }
+import "../cohomology/morphism.jhl" { CochainMap, composeCochain, idCochain }
+import "../cohomology/twoterm.jhl" { TwoTerm, twoTerm }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/unit.jhl" { star }
+
+// Negate degree zero and leave all positive degrees fixed. The
+// restrictions on the two charts are both identity maps.
+private def X(): Nat -> Type = TwoTerm(Int, Int)
+
+private def C(): Cochain(X) =
+    twoTerm[Int, Int](integerAbelian, integerAbelian, zeroHom[Int, Int](integerGroup, integerGroup))
+
+private def change(n: Nat): GroupIso(X(n), X(n), cochainGroup[X](C, n), cochainGroup[X](C, n)) =
+    match n {
+        zero => inversionIso[Int](integerAbelian),
+        suc(k) => idIso[X(suc(k))](cochainGroup[X](C, suc(k)))
+    }
+
+private def u(): CochainIso[X, X](C, C) =
+    (
+        change,
+        λ n => match n {
+            zero => λ x => refl,
+            suc(_) => λ x => refl
+        }
+    )
+
+private def m(): CochainMap[X, X](C, C) = forwardCochain[X, X](C, C, u)
+
+private def f(): CochainMap[X, X](C, C) = idCochain[X](C)
+
+private def T(): Nat -> Type = CechTotalTerms(X, X, X)
+
+private def D(): Cochain(T) = cechTotal[X, X, X](C, C, C, f, f)
+
+private def h(): CochainIso[T, T](D, D) =
+    cechTotalIso[X, X, X, X, X, X](C, C, C, f, f, C, C, C, f, f, u, u, u, λ n => λ x => refl, λ n => λ y => refl)
+
+private lemma forward_(): Path(
+    CochainMap[T, T](D, D),
+    forwardCochain[T, T](D, D, h),
+    cechTotalMap[X, X, X, X, X, X](C, C, C, f, f, C, C, C, f, f, m, m, m, λ n => λ x => refl, λ n => λ y => refl)
+) =
+    refl
+
+private lemma identity(): Path(
+    CochainMap[T, T](D, D),
+    cechTotalMap[X, X, X, X, X, X](C, C, C, f, f, C, C, C, f, f, f, f, f, λ n => λ x => refl, λ n => λ y => refl),
+    idCochain[T](D)
+) =
+    cechTotalMapId[X, X, X](C, C, C, f, f)
+
+private lemma twice(): let a = composeCochain[X, X, X](C, C, C, m, m) in
+let p = composeRestrictionSquare[X, X, X, X, X, X](C, C, f, C, C, f, C, C, f, m, m, m, m, λ n => λ x => refl, λ n => λ x => refl) in
+let g = forwardCochain[T, T](D, D, h) in
+Path(
+    CochainMap[T, T](D, D),
+    cechTotalMap[X, X, X, X, X, X](C, C, C, f, f, C, C, C, f, f, a, a, a, p, p),
+    composeCochain[T, T, T](D, D, D, g, g)
+) =
+    cechTotalMapCompose[X, X, X, X, X, X, X, X, X](
+        C,
+        C,
+        C,
+        f,
+        f,
+        C,
+        C,
+        C,
+        f,
+        f,
+        C,
+        C,
+        C,
+        f,
+        f,
+        m,
+        m,
+        m,
+        λ n => λ x => refl,
+        λ n => λ y => refl,
+        m,
+        m,
+        m,
+        λ n => λ x => refl,
+        λ n => λ y => refl
+    )
+
+// The sign change acts on the two charts in total degree zero,
+// only on the overlap in degree one, and nowhere in degree two.
+private def one(): Nat = suc(zero)
+
+private def two(): Nat = suc(one)
+
+private lemma functions(x: Int, y: Int): Path(T(zero), fst(fst(fst(h)(zero)))((x, y)), (negInt(x), negInt(y))) =
+    refl
+
+private lemma overlap(x: Int, y: Int, z: Int): Path(T(one), fst(fst(fst(h)(one)))(((x, y), z)), ((x, y), negInt(z))) =
+    refl
+
+private lemma backward_(x: Int, y: Int, z: Int): Path(T(one), fst(fst(inverseCochain[T, T](D, D, h))(one))(((x, y), z)), ((x, y), negInt(z))) =
+    refl
+
+private lemma top(z: Int): Path(T(two), fst(fst(fst(h)(two)))(((star, star), z)), ((star, star), z)) =
+    refl
+
+// On H⁰ the isomorphism sends a matching pair (x,x) to (−x,−x).
+private lemma onClasses(x: Int): let z = cohomologyClass[T](D, zero, ((x, x), path i => ((intZero, intZero), invMul(integerGroup, x, i)))) in
+let y = fst(fst(cohomologyIso[T, T](D, D, h, zero)))(z) in
+Path(T(zero), fst(fst(fst(degreeZeroIso[T](D)))(y)), (negInt(x), negInt(x))) =
+    refl

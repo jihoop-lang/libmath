@@ -1,0 +1,111 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2CommRing }
+import "../algebra/ideal.jhl" { Ideal, ringKernel, ringKernelIdeal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../closed/immersion.jhl" { closedImmersionInjective, imageClosed, quotientImmersion }
+import "../closed/mono.jhl" { closedImmersionMono }
+import "../closed/points.jhl" { pointToLocus, quotientPoint, quotientPointBase, residueVanishes }
+import "../closed/topology.jhl" { Homeomorphism, locusSpace, quotientSpecHomeomorphism }
+import "../foundations/disjunction.jhl" { orRec }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/surjection.jhl" { Surjective }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/spectrum.jhl" { Spec, basicOne, basicProp, basicSum, specMap }
+import "../geometry/stalk.jhl" { Stalk }
+import "../geometry/stalkmap.jhl" { sendGerm }
+import "../geometry/twopoints.jhl" { F2Pair, coordinateHom, idempotent, onSide, sameSide, twoPoint, twoRing }
+import "../geometry/zariski.jhl" { vanishingLocus, zariski }
+
+// All three comparisons refer to the actual map induced by A → A/I.
+private lemma image[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), p: Spec(C)): let X = affineSpace(quotientRing(C, P, I_)) in
+Path(
+    Type,
+    fst(imageClosed(X, affineSpace(C), quotientImmersion(C, P, I_)))(p),
+    vanishingLocus(C, P, p)
+) =
+    refl
+
+private def topology[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Homeomorphism(zariski(quotientRing(C, P, I_)), locusSpace(C, P)) =
+    quotientSpecHomeomorphism(C, P, I_)
+
+private lemma germs[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), q: Spec(quotientRing(C, P, I_))): let B = QuotRing(C, P) in
+let D = quotientRing(C, P, I_) in
+let h = residueHom(C, P, I_) in
+Surjective(Stalk(C, specMap[A, B](C, D, h, q)), Stalk(D, q), sendGerm[A, B](C, D, h, q)) =
+    snd(snd(quotientImmersion(C, P, I_)))(q)
+
+private lemma cancel[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: LocallyRingedSpace,
+    f: LRMorphism(W, affineSpace(quotientRing(C, P, I_))),
+    g: LRMorphism(W, affineSpace(quotientRing(C, P, I_))),
+    t: let D = quotientRing(C, P, I_) in
+    let j = affineMap[A, QuotRing(C, P)](C, D, residueHom(C, P, I_)) in
+    let k = composeLR(W, affineSpace(D), affineSpace(C)) in
+    Path(LRMorphism(W, affineSpace(C)), k(f, j), k(g, j))
+): Path(LRMorphism(W, affineSpace(quotientRing(C, P, I_))), f, g) =
+    closedImmersionMono(
+        W,
+        affineSpace(quotientRing(C, P, I_)),
+        affineSpace(C),
+        quotientImmersion(C, P, I_),
+        f,
+        g,
+        t
+    )
+
+// Killing the second component of F₂ × F₂ selects precisely the left point.
+private def P(): F2Pair -> Type =
+    ringKernel[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(false))
+
+private def I_(): Ideal(twoRing, P) =
+    ringKernelIdeal[F2Pair, Bool](twoRing, f2CommRing, coordinateHom(false))
+
+private def D(): CommRing(QuotRing(twoRing, P)) = quotientRing(twoRing, P, I_)
+
+private lemma left(): vanishingLocus(twoRing, P, twoPoint(false)) =
+    λ x => λ t => λ u => u(t)
+
+private lemma excludeRight(): vanishingLocus(twoRing, P, twoPoint(true)) -> Empty =
+    λ t => t(idempotent(true), refl, sameSide(true))
+
+private def lifted(): Spec(D) = quotientPoint(twoRing, P, I_, twoPoint(false), left)
+
+private lemma denominator(): fst(lifted)(residue(twoRing, P, idempotent(false))) =
+    sameSide(false)
+
+private lemma excluded(): fst(lifted)(residue(twoRing, P, idempotent(true))) -> Empty =
+    λ u => left(idempotent(true), refl, u)
+
+private lemma onlyPoint(q: Spec(D)): Path(Spec(D), lifted, q) =
+    let p = fst(pointToLocus(twoRing, P, I_, q)) in
+    let a = idempotent(false) in
+    let b = idempotent(true) in
+    let u = orRec[fst(p)(a), fst(p)(b), fst(p)(a)](
+            basicProp(twoRing, a, p),
+            λ w => w,
+            λ w => absurd(fst(p)(a), residueVanishes(twoRing, P, I_, q, b, refl, w)),
+            basicSum(twoRing, p, a, b, basicOne(twoRing, p))
+        ) in
+    let e = path i => hcomp(
+            Spec(twoRing),
+            onSide(p, false, u, i),
+            rev(i),
+            path j => quotientPointBase(twoRing, P, I_, twoPoint(false), left, rev(j)),
+            i,
+            path j => p
+        ) in
+    closedImmersionInjective(
+        affineSpace(D),
+        affineSpace(twoRing),
+        quotientImmersion(twoRing, P, I_),
+        lifted,
+        q,
+        e
+    )

@@ -1,0 +1,97 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../algebra/halves.jhl" { Even, doubleInt, evenHalf, isDoubleEven }
+import "../algebra/hom.jhl" { GroupIso, composeIso, groupIsoOfEquiv }
+import "../algebra/intgroup.jhl" { integerGroup }
+import "../algebra/parity.jhl" { oddInt }
+import "../data/integer.jhl" { Int, addInt }
+import "../data/intset.jhl" { intSet }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhl" { pathEquiv }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/sets.jhl" { IsSet, boolSet, injectiveSet, sigmaPathExtAt }
+import "../foundations/settrunc.jhl" { setTruncProp, untruncate }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+import "circle.jhl" { Circle_, base }
+import "fundamental.jhl" { Pi1, forgetTruncation, fundamentalGroup, mapLoopConcat, pi1Map }
+import "loopgroup.jhl" { loopGroup }
+import "pi1.jhl" { loopsSet }
+import "sheetcircle.jhl" { SheetTotal, readSheet, redPoint, sheetCircle, traverseSheet }
+import "sheetdegree.jhl" { SheetLoops, projectSheet, sheetDoubleWinding, sheetProjection, sheetWinding }
+import "sheets.jhl" { Sheet, sheetPath }
+import "winding.jhl" { Loops, circleLoops, turns, winding, windingConcat }
+
+// Two lifts with the same projection coincide since the sheets form a set.
+pub opaque projectSheetInjective(): Injective(SheetLoops, Loops, projectSheet) =
+    let h = transport(path i => IsSet(sheetPath(base, rev(i))), boolSet) in
+    sigmaPathExtAt[Circle_](Sheet, redPoint, redPoint, h)
+
+// An even winding number supplies an actual lift. Traverse both
+// tracks half as many times, also for negative winding numbers.
+pub def sheetLiftEven(p: Loops): BiEquiv(FiberOf(SheetLoops, Loops, projectSheet, p), Even(winding(p))) =
+    let n = winding(p) in
+    let T = FiberOf(SheetLoops, Loops, projectSheet, p) in
+    let f = λ u: T => isDoubleEven(
+            n,
+            (
+                sheetWinding(fst(u)),
+                concat(sym(sheetProjection(fst(u))), n, path i => winding(snd(u)(i)))
+            )
+        ) in
+    let g: Even(n) -> T = λ h => let d = evenHalf(n, h) in
+        let q = path i => traverseSheet(turns(fst(d), i)) in
+        (
+            q,
+            biInjective(
+                winding,
+                snd(circleLoops),
+                projectSheet(q),
+                p,
+                concat(sheetDoubleWinding(fst(d)), n, snd(d))
+            )
+        ) in
+    propEquiv[T, Even(n)](
+        fiberProp(projectSheet, loopsSet, projectSheetInjective, p),
+        boolSet(oddInt(n), false),
+        f,
+        g
+    )
+
+pub def sheetLoopsSet(): IsSet(SheetLoops) =
+    injectiveSet(projectSheet, loopsSet, projectSheetInjective)
+
+pub def sheetLoopGroup(): Group(SheetLoops) =
+    loopGroup(SheetTotal, redPoint, sheetLoopsSet)
+
+pub def sheetLoopIso(): GroupIso(SheetLoops, Int, sheetLoopGroup, integerGroup) =
+    let e = pathEquiv(reverseEquiv(sheetCircle), redPoint, redPoint) in
+    let w = composeEquiv[SheetLoops, Loops, Int](e, circleLoops) in
+    groupIsoOfEquiv[SheetLoops, Int](
+        sheetLoopGroup,
+        integerGroup,
+        w,
+        λ p => λ q => concat(
+            path i => winding(mapLoopConcat(readSheet, redPoint, p, q, i)),
+            addInt(sheetWinding(p), sheetWinding(q)),
+            windingConcat(fst(e)(p), fst(e)(q))
+        )
+    )
+
+pub def sheetPi1Iso(): GroupIso(Pi1(SheetTotal, redPoint), Int, fundamentalGroup(SheetTotal, redPoint), integerGroup) =
+    composeIso[Pi1(SheetTotal, redPoint), SheetLoops, Int](
+        fundamentalGroup(SheetTotal, redPoint),
+        sheetLoopGroup,
+        integerGroup,
+        forgetTruncation(SheetTotal, redPoint, sheetLoopsSet),
+        sheetLoopIso
+    )
+
+pub lemma sheetPi1Projection(u: Pi1(SheetTotal, redPoint)): Path(
+    Int,
+    winding(untruncate[Loops](loopsSet, pi1Map[SheetTotal, Circle_](λ t => fst(t), redPoint, u))),
+    doubleInt(fst(fst(sheetPi1Iso))(u))
+) =
+    let f = λ v: Pi1(SheetTotal, redPoint) => winding(untruncate[Loops](loopsSet, pi1Map[SheetTotal, Circle_](λ t => fst(t), redPoint, v))) in
+    let g = λ v: Pi1(SheetTotal, redPoint) => doubleInt(fst(fst(sheetPi1Iso))(v)) in
+    setTruncProp[SheetLoops](λ v => Path(Int, f(v), g(v)), λ v => intSet(f(v), g(v)), sheetProjection, u)

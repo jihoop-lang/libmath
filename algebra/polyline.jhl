@@ -1,0 +1,44 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "polyinduction.jhl" { polyExt }
+import "polynomial.jhl" { Polynomial, polyEvalHom, polyRing, polyScalar, polyVar }
+import "polyuniversal.jhl" { AlgebraHom, algebraHomExt, polyMap }
+import "ring.jhl" { CommRing }
+import "ringhom.jhl" { RingHom, idRingHom }
+
+// R[t] and its single generator.
+pub def Univariate[R: Type](K: CommRing(R)): Type = Polynomial(R, K, One)
+
+pub def polyT[R: Type](K: CommRing(R)): Univariate(K) = polyVar(R, K, One, star)
+
+pub def evalAt[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A): RingHom(Univariate(K), A, polyRing(K, One), C) =
+    polyEvalHom[R, A](K, One, C, h, λ x => a)
+
+// R-algebra maps from the coordinate ring of the affine line to A
+// are in bijection with elements of A.
+pub def affineLinePoints[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): BiEquiv(AlgebraHom[R, Univariate(K), A](K, polyRing(K, One), C, polyScalar(K, One), h), A) =
+    let B = polyRing(K, One) in
+    let j = polyScalar(K, One) in
+    let T = AlgebraHom[R, Univariate(K), A](K, B, C, j, h) in
+    let get = λ f: T => fst(fst(f))(polyT(K)) in
+    let put = λ a: A => polyMap[R, A](K, One, C, h, λ x => a) in
+    equiv_[T, A](
+        get,
+        put,
+        λ f => let g = put(get(f)) in
+        let p = polyExt[R, A](
+                K,
+                One,
+                C,
+                fst(g),
+                fst(f),
+                λ r => sym(snd(f)(r)),
+                λ x => path i => fst(fst(f))(polyVar(R, K, One, onePath(x, i)))
+            ) in
+        algebraHomExt[R, Univariate(K), A](K, B, C, j, h, g, f, λ t => path i => fst(p(i))(t)),
+        λ a => refl
+    )
+
+pub def polyValue[R: Type](K: CommRing(R), a: R): Univariate(K) -> R =
+    fst(evalAt[R, R](K, K, idRingHom(K), a))

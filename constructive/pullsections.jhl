@@ -1,0 +1,214 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "basis.jhl" { ZIncl }
+import "basissheaf.jhl" { BasisRestriction, BasisSheaf }
+import "images.jhl" { ImageSections, zFromImages, zImageExt }
+import "maps.jhl" { zBasicImage, zPull, zPullIn }
+import "opens.jhl" { BelowOpen, ZOpen, zProp }
+import "sections.jhl" { ZSection, zSectionRestrict }
+
+// The computation rule on D(h(f)) characterizes the map on every open.
+pub def SectionPull[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: B -> Type,
+    s: BasisRestriction(D, G),
+    m: Pi(a: A, F(a) -> G(fst(h)(a))),
+    U: ZOpen(C)
+): Type =
+    let X = ZSection(C, F, r, U) in
+    let Y = ZSection(D, G, s, zPull[A, B](C, D, h, U)) in
+    Sigma(k: X -> Y, Pi(x: X, Pi(a: A, Pi(p: fst(U)(a), Path(
+        G(fst(h)(a)),
+        fst(k(x))(fst(h)(a))(zPullIn[A, B](C, D, h, U, a, p)),
+        m(a, fst(x)(a)(p))
+    )))))
+
+pub opaque zSectionPull[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: B -> Type,
+    s: BasisRestriction(D, G),
+    S: BasisSheaf(D, G, s),
+    m: Pi(a: A, F(a) -> G(fst(h)(a))),
+    n: Pi(a: A, Pi(b: A, Pi(j: ZIncl(C, b, a), Pi(k: ZIncl(D, fst(h)(b), fst(h)(a)), Pi(x: F(a), Path(G(fst(h)(b)), s(fst(h)(a), fst(h)(b), k, m(a, x)), m(b, r(a, b, j, x)))))))),
+    U: ZOpen(C)
+): SectionPull[A, B](C, D, h, F, r, G, s, m, U) =
+    let X = ZSection(C, F, r, U) in
+    let t: X -> ImageSections[A, B](C, D, h, G, s, U) = λ x => (
+            λ a => λ p => m(a, fst(x)(a)(p)),
+            λ a => λ b => λ p => λ q => λ j => concat(
+                n(a, b, j, zBasicImage[A, B](C, D, h, a, b, j), fst(x)(a)(p)),
+                m(b, fst(x)(b)(q)),
+                path i => m(b, snd(x)(a)(b)(p)(q)(j)(i))
+            )
+        ) in
+    let e = λ x: X => zFromImages[A, B](C, D, h, G, s, S, U, t(x)) in
+    (λ x => fst(e(x)), λ x => snd(e(x)))
+
+pub opaque zSectionPullNatural[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: B -> Type,
+    s: BasisRestriction(D, G),
+    S: BasisSheaf(D, G, s),
+    m: Pi(a: A, F(a) -> G(fst(h)(a))),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    j: BelowOpen(C, V, U),
+    k: BelowOpen(D, zPull[A, B](C, D, h, V), zPull[A, B](C, D, h, U)),
+    l: SectionPull[A, B](C, D, h, F, r, G, s, m, U),
+    t: SectionPull[A, B](C, D, h, F, r, G, s, m, V),
+    x: ZSection(C, F, r, U)
+): let P = zPull[A, B](C, D, h) in
+Path(
+    ZSection(D, G, s, P(V)),
+    zSectionRestrict(D, G, s, P(U), P(V), k, fst(l)(x)),
+    fst(t)(zSectionRestrict(C, F, r, U, V, j, x))
+) =
+    let P = zPull[A, B](C, D, h) in
+    let y = zSectionRestrict(C, F, r, U, V, j, x) in
+    let z = zSectionRestrict(D, G, s, P(U), P(V), k, fst(l)(x)) in
+    zImageExt[A, B](
+        C,
+        D,
+        h,
+        G,
+        s,
+        S,
+        V,
+        z,
+        fst(t)(y),
+        λ a => λ p => let b = fst(h)(a) in
+        let w = zProp(
+                D,
+                P(U),
+                b,
+                zPullIn[A, B](C, D, h, U, a, j(a, p)),
+                k(b, zPullIn[A, B](C, D, h, V, a, p))
+            ) in
+        path i => hcomp(
+            G(b),
+            snd(l)(x)(a)(j(a, p))(i),
+            rev(i),
+            path v => fst(fst(l)(x))(b)(w(v)),
+            i,
+            path v => snd(t)(y)(a)(p)(rev(v))
+        )
+    )
+
+pub opaque zSectionPullId[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    m: Pi(a: A, F(a) -> F(a)),
+    e: Pi(a: A, Pi(x: F(a), Path(F(a), m(a, x), x))),
+    U: ZOpen(C),
+    j: BelowOpen(C, zPull[A, A](C, C, idRingHom(C), U), U),
+    l: SectionPull[A, A](C, C, idRingHom(C), F, r, F, r, m, U),
+    x: ZSection(C, F, r, U)
+): let P = zPull[A, A](C, C, idRingHom(C), U) in
+Path(ZSection(C, F, r, P), fst(l)(x), zSectionRestrict(C, F, r, U, P, j, x)) =
+    let h = idRingHom(C) in
+    let P = zPull[A, A](C, C, h, U) in
+    zImageExt[A, A](
+        C,
+        C,
+        h,
+        F,
+        r,
+        S,
+        U,
+        fst(l)(x),
+        zSectionRestrict(C, F, r, U, P, j, x),
+        λ a => λ p => let q = j(a, zPullIn[A, A](C, C, h, U, a, p)) in
+        path i => hcomp(
+            F(a),
+            e(a, fst(x)(a)(p), i),
+            rev(i),
+            path v => snd(l)(x)(a)(p)(rev(v)),
+            i,
+            path v => fst(x)(a)(zProp(C, U, a, p, q, v))
+        )
+    )
+
+pub opaque zSectionPullCompose[A: Type, B: Type, E: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    R: CommRing(E),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, E, D, R),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    G: B -> Type,
+    s: BasisRestriction(D, G),
+    H: E -> Type,
+    t: BasisRestriction(R, H),
+    S: BasisSheaf(R, H, t),
+    m: Pi(a: A, F(a) -> G(fst(h)(a))),
+    n: Pi(b: B, G(b) -> H(fst(k)(b))),
+    l: Pi(a: A, F(a) -> H(fst(k)(fst(h)(a)))),
+    e: Pi(a: A, Pi(x: F(a), Path(H(fst(k)(fst(h)(a))), n(fst(h)(a), m(a, x)), l(a, x)))),
+    U: ZOpen(C),
+    j: BelowOpen(
+        R,
+        zPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), U),
+        zPull[B, E](D, R, k, zPull[A, B](C, D, h, U))
+    ),
+    a: SectionPull[A, B](C, D, h, F, r, G, s, m, U),
+    b: SectionPull[B, E](D, R, k, G, s, H, t, n, zPull[A, B](C, D, h, U)),
+    c: SectionPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), F, r, H, t, l, U),
+    x: ZSection(C, F, r, U)
+): let V = zPull[B, E](D, R, k, zPull[A, B](C, D, h, U)) in
+let W = zPull[A, E](C, R, composeRingHom[A, B, E](C, D, R, h, k), U) in
+Path(ZSection(R, H, t, W), zSectionRestrict(R, H, t, V, W, j, fst(b)(fst(a)(x))), fst(c)(x)) =
+    let g = composeRingHom[A, B, E](C, D, R, h, k) in
+    let P = zPull[A, B](C, D, h, U) in
+    let V = zPull[B, E](D, R, k, P) in
+    let W = zPull[A, E](C, R, g, U) in
+    let y = fst(a)(x) in
+    let z = fst(b)(y) in
+    zImageExt[A, E](
+        C,
+        R,
+        g,
+        H,
+        t,
+        S,
+        U,
+        zSectionRestrict(R, H, t, V, W, j, z),
+        fst(c)(x),
+        λ f => λ p => let d = fst(h)(f) in
+        let v = fst(k)(d) in
+        let q = zPullIn[A, B](C, D, h, U, f, p) in
+        let i = j(v, zPullIn[A, E](C, R, g, U, f, p)) in
+        let w = zProp(R, V, v, zPullIn[B, E](D, R, k, P, d, q), i) in
+        let first = path u => hcomp(
+                H(v),
+                snd(b)(y)(d)(q)(u),
+                rev(u),
+                path o => fst(z)(v)(w(o)),
+                u,
+                path o => n(d, snd(a)(x)(f)(p)(o))
+            ) in
+        path u => hcomp(
+            H(v),
+            e(f, fst(x)(f)(p), u),
+            rev(u),
+            path o => first(rev(o)),
+            u,
+            path o => snd(c)(x)(f)(p)(rev(o))
+        )
+    )

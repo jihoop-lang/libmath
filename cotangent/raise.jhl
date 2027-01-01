@@ -1,0 +1,126 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/splitkernel.jhl" { differenceFromZero }
+import "../algebra/subgroup.jhl" { mulDifference }
+import "../differential/point.jhl" { IsAugmentation }
+import "../differential/pointcotangent.jhl" { TangentDerivation }
+import "../differential/polyderivation.jhl" { polyDerivationExt }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" {
+    AlgMap,
+    RAlgebra,
+    algBase,
+    algCompose,
+    algRing,
+    bracket,
+    evaluateFree,
+    extendFreeExt,
+    freeOn
+}
+import "basis.jhl" { liftFormBasis }
+import "difference.jhl" { differenceOfLifts }
+import "forms.jhl" { readAt }
+import "relations.jhl" {
+    CotangentRelations,
+    EdgeAugmentation,
+    EdgeForms,
+    edgeAlgebra,
+    edgeFormsModule,
+    evaluateEdge,
+    groundAlgebra,
+    liftVertex,
+    rebracketEdge
+}
+
+// Assign d[x] the value δ(lift(x)) on the free basis in degree one.
+pub def tangentEdges[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    h: RingHom(fst(A), R, algRing(K, A), K),
+    W: Module(fst(A), M, algRing(K, A)),
+    d: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W)
+): LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W) =
+    liftFormBasis[R, M](
+        K,
+        A,
+        fst(freeOn(K, A)),
+        u,
+        W,
+        λ x => fst(fst(d))(fst(fst(liftVertex(K, A, h)))(x))
+    )
+
+pub opaque tangentEdgeLaws[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u),
+    h: RingHom(fst(A), R, algRing(K, A), K),
+    s: IsAugmentation[fst(A), R](algRing(K, A), K, h, algBase(K, A)),
+    W: Module(fst(A), M, algRing(K, A)),
+    d: TangentDerivation[fst(A), R, M](algRing(K, A), K, h, algBase(K, A), W)
+): CotangentRelations(K, A, u, h, M, W, tangentEdges[R, M](K, A, u, h, W, d)) =
+    let C = algRing(K, A) in
+    let P = freeOn(K, A) in
+    let Q = edgeAlgebra(K, A) in
+    let R0 = groundAlgebra(K) in
+    let G = fst(fst(W)) in
+    let eps = fst(fst(evaluateFree(K, A))) in
+    let delta = fst(fst(d)) in
+    let t = liftVertex(K, A, h) in
+    let l = algCompose(K, Q, P, R0, evaluateEdge(K, A), t) in
+    let r = algCompose(K, Q, P, R0, rebracketEdge(K, A), t) in
+    let apply = λ B: RAlgebra(K) => λ a: AlgMap(K, B, R0) => algCompose(K, B, R0, A, a, (algBase(K, A), λ z => refl)) in
+    let eval = extendFreeExt(K, A, A, apply(P, t), evaluateFree(K, A), s) in
+    let p = extendFreeExt(
+            K,
+            P,
+            A,
+            apply(Q, l),
+            u,
+            λ x => concat(path i => fst(fst(eval(i)))(x), fst(fst(u))(bracket(K, P, x)), sym(aug(x)))
+        ) in
+    let q = extendFreeExt(
+            K,
+            P,
+            A,
+            apply(Q, r),
+            u,
+            λ x => concat(s(eps(x)), fst(fst(u))(bracket(K, P, x)), sym(aug(x)))
+        ) in
+    let e = differenceOfLifts[R, M](
+            K,
+            A,
+            Q,
+            u,
+            h,
+            l,
+            r,
+            λ w => path i => fst(fst(p(i)))(w),
+            λ w => path i => fst(fst(q(i)))(w),
+            W,
+            d
+        ) in
+    let D = readAt[R, M](K, A, Q, u, W, tangentEdges[R, M](K, A, u, h, W, d)) in
+    let V = restrictScalars[fst(Q), fst(A), M](algRing(K, Q), C, fst(u), W) in
+    let k = polyDerivationExt[R, M](
+            K,
+            fst(P),
+            V,
+            e,
+            D,
+            λ x => differenceFromZero(G, delta(fst(h)(eps(x))), delta(fst(fst(t))(x)), snd(snd(d))(eps(x)))
+        ) in
+    (
+        λ w => let x = delta(fst(fst(r))(w)) in
+        let y = delta(fst(fst(l))(w)) in
+        concat(
+            sym(mulDifference(G, x, y)),
+            mul(G, x, fst(fst(D))(w)),
+            path i => mul(G, x, fst(fst(k(i)))(w))
+        ),
+        snd(snd(d))
+    )

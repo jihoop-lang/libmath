@@ -1,0 +1,55 @@
+// Converted to Jihoop Lambda by jhl port.
+pub import "../algebra/powers.jhl" { mapRingPower }
+import "../affine/radical.jhl" { IdealConditions }
+import "../algebra/localring.jhl" { IsUnit, mulSwap }
+import "../algebra/ring.jhl" { CommRing, oneTimes, times, timesAssoc }
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul, mapZero }
+import "../foundations/cubical.jhl" { concat }
+
+// Contraction works for section-valued predicates as well as small ideals.
+pub opaque contractIdeal.{u = 0}[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    P: B -> Type(u),
+    I_: IdealConditions.{u}(D, P)
+): IdealConditions.{u}(C, λ a => P(fst(h)(a))) =
+    let f = fst(h) in
+    (
+        λ a => fst(I_)(f(a)),
+        (
+            transport(path i => P(mapZero[A, B](C, D, h, rev(i))), fst(snd(I_))),
+            (
+                λ a => λ b => λ x => λ y => transport(
+                    path i => P(mapAdd[A, B](C, D, h, a, b, rev(i))),
+                    fst(snd(snd(I_)))(f(a))(f(b))(x)(y)
+                ),
+                λ a => λ b => λ y => transport(
+                    path i => P(mapMul[A, B](C, D, h, a, b, rev(i))),
+                    snd(snd(snd(I_)))(f(a))(f(b))(y)
+                )
+            )
+        )
+    )
+
+pub opaque dropUnitFactor.{u = 0}[A: Type](
+    C: CommRing(A),
+    P: A -> Type(u),
+    I_: IdealConditions.{u}(C, P),
+    a: A,
+    u: IsUnit(C, a),
+    b: A,
+    t: P(times(fst(C), a, b))
+): P(b) =
+    let R = fst(C) in
+    let m = times(R) in
+    let e = path i => hcomp(
+            A,
+            m(snd(u)(i), b),
+            rev(i),
+            path j => timesAssoc(R, a, fst(u), b, j),
+            i,
+            path j => oneTimes(R, b, j)
+        ) in
+    let q = concat(mulSwap(C, fst(u), a, b), b, e) in
+    transport(path i => P(q(i)), snd(snd(snd(I_)))(fst(u))(m(a, b))(t))

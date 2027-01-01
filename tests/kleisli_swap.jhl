@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category.jhl" *
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { boolSet }
+
+private def bit(): SetObject = (Bool, boolSet)
+
+private def M(): Monad(allSets) = stateMonad(bit)
+
+private def K(): Category.{1, 0}(SetObject) = kleisli(allSets, M)
+
+private def exchange(): Hom(K, bit, bit) = λ x => λ old => (x, old)
+
+// Exchanging the result and the state twice restores both.
+private def swap(): Iso(K, bit, bit) = (exchange, (exchange, (refl, refl)))
+
+// Every pure lift preserves the incoming state. Exchange writes the
+// input, so it cannot come from an isomorphism of the carrier.
+private lemma impure(): KleisliIsoLifts(allSets, M) -> Empty =
+    λ lifts => let p = snd(snd(lifts(bit, bit)))(swap) in
+    boolApart(false, path i => fst(fst(p(i))(true)(false)))
+
+private lemma notUnivalent(): IsUnivalent(K) -> Empty =
+    λ U => impure(fst(kleisliUnivalenceCriterion(allSets, M, allSetsUnivalent))(U))
+
+// In the univalent category of algebras the image of swap gives a
+// genuine loop of the free algebra.
+private def E(): Category.{1, 0}(MonadAlgebra(allSets, M)) = eilenbergMoore(allSets, M)
+
+private def X(): MonadAlgebra(allSets, M) = freeMonadAlgebra(allSets, M, bit)
+
+private def d(): Iso(E, X, X) =
+    mapIso.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](K, E, freeAlgebraEmbedding(allSets, M), bit, bit, swap)
+
+private def Computation(): Type = Bool -> Prod(Bool, Bool)
+
+private def loop(): Path(Type, Computation, Computation) =
+    path i => fst(fst(algebraIsoPath(allSets, M, allSetsUnivalent, X, X, d, i)))
+
+private lemma transportSwap(h: Computation): Path(Computation, transport(loop, h), λ w => (snd(h(w)), fst(h(w)))) =
+    setAlgebraTransport(M, X, X, d, h)
+
+private lemma moves(): Path(Path(Type, Computation, Computation), loop, refl) -> Empty =
+    let h: Computation = λ w => (false, true) in
+    λ p => boolApart(
+        true,
+        path i => hcomp(
+            Bool,
+            fst(transport(p(i), h)(false)),
+            rev(i),
+            path j => fst(transportSwap(h, j, false)),
+            i,
+            path j => fst(transp(path jhl_unused2098 => Computation, j, h)(false))
+        )
+    )

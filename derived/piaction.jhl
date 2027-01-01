@@ -1,0 +1,181 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { composeHom }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive, leftScale, rightScale, ringZero, times, timesZero }
+import "../algebra/ringhom.jhl" { addHom, idRingHom, mapMul }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../foundations/sets.jhl" { arrowSet }
+import "../foundations/unit.jhl" { star }
+import "cycles.jhl" { BoundsDifference, PiCycle, piClass, piExt, piRec, piRelate, simplicialPiSet }
+import "maps.jhl" { extendScalars, vertexInDegree }
+import "moore.jhl" { InMoore, MooreChains, lastMap, mooreD, mooreExt, mooreGroup }
+import "pi.jhl" { SimplicialPi, mooreOut }
+import "prism.jhl" { prismBoundary, prismChain }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act, constantFamily, constantRing, simplicialNatural }
+
+// Multiplication by any simplex preserves the kernels of the faces.
+pub opaque scaleKernel[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    r: SimplexOp(suc(n), n),
+    a: X(suc(n)),
+    x: X(suc(n)),
+    p: Path(X(n), fst(act[X](S, suc(n), n, r))(x), ringZero(fst(fst(S)(n))))
+): Path(
+    X(n),
+    fst(act[X](S, suc(n), n, r))(times(fst(fst(S)(suc(n))), a, x)),
+    ringZero(fst(fst(S)(n)))
+) =
+    let C = fst(S)(n) in
+    let h = act[X](S, suc(n), n, r) in
+    path t => hcomp(
+        X(n),
+        times(fst(C), fst(h)(a), p(t)),
+        rev(t),
+        path j => mapMul[X(suc(n)), X(n)](fst(S)(suc(n)), C, h, a, x, rev(j)),
+        t,
+        path j => timesZero(fst(C), fst(h)(a), j)
+    )
+
+pub opaque scaleNormalized[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Pi(a: X(n), Pi(x: MooreChains[X](S, n), InMoore[X](S, n, times(fst(fst(S)(n)), a, fst(x))))) =
+    match n {
+        zero => λ a => λ x => star,
+        suc(k) => λ a => λ x => λ i => scaleKernel[X](S, k, faceOp(k, i), a, fst(x), snd(x)(i))
+    }
+
+pub def scaleChain[X: Nat -> Type](S: SimplicialRing(X), n: Nat, a: X(n), x: MooreChains[X](S, n)): MooreChains[X](S, n) =
+    (times(fst(fst(S)(n)), a, fst(x)), scaleNormalized[X](S, n, a, x))
+
+pub opaque scaleClosed[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Pi(a: X(n), Pi(x: PiCycle[X](S, n), Path(
+    MooreChains[X](S, predNat(n)),
+    mooreOut[X](S, n, scaleChain[X](S, n, a, fst(x))),
+    unit[MooreChains[X](S, predNat(n))](fst(mooreGroup[X](S, predNat(n))))
+))) =
+    match n {
+        zero => λ a => λ x => refl,
+        suc(k) => λ a => λ x => mooreExt[X](
+                S,
+                k,
+                mooreD[X](S, k, scaleChain[X](S, suc(k), a, fst(x))),
+                unit[MooreChains[X](S, k)](fst(mooreGroup[X](S, k))),
+                scaleKernel[X](S, k, finalOp(k), a, fst(fst(x)), path i => fst(snd(x)(i)))
+            )
+    }
+
+pub def scaleCycle[X: Nat -> Type](S: SimplicialRing(X), n: Nat, a: X(n), x: PiCycle[X](S, n)): PiCycle[X](S, n) =
+    (scaleChain[X](S, n, a, fst(x)), scaleClosed[X](S, n, a, x))
+
+// A vertex acts on homology via its constant simplex in each degree.
+// Multiplication by it commutes with the differential.
+pub opaque scaleBoundary[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    a: X(zero),
+    x: PiCycle[X](S, n),
+    y: PiCycle[X](S, n),
+    z: MooreChains[X](S, suc(n)),
+    e: BoundsDifference[X](S, n, x, y, z)
+): BoundsDifference[X](
+    S,
+    n,
+    scaleCycle[X](S, n, fst(vertexInDegree[X](S, n))(a), x),
+    scaleCycle[X](S, n, fst(vertexInDegree[X](S, n))(a), y),
+    scaleChain[X](S, suc(n), fst(vertexInDegree[X](S, suc(n)))(a), z)
+) =
+    let C = fst(S)(zero) in
+    let D = fst(S)(n) in
+    let G = additive(fst(D)) in
+    let f = extendScalars[X(zero), X](C, S, idRingHom(C)) in
+    let p = simplicialNatural[constantFamily(X(zero)), X](constantRing(C), S, f, suc(n), n, finalOp(n), a) in
+    let q = mapMul[X(suc(n)), X(n)](
+            fst(S)(suc(n)),
+            D,
+            lastMap[X](S, n),
+            fst(vertexInDegree[X](S, suc(n)))(a),
+            fst(z)
+        ) in
+    let h = leftScale(fst(D), fst(vertexInDegree[X](S, n))(a)) in
+    path i => hcomp(
+        X(n),
+        times(fst(D), p(rev(i)), e(i)),
+        rev(i),
+        path j => q(rev(j)),
+        i,
+        path j => mapDifference[X(n), X(n)](G, G, h, fst(fst(x)), fst(fst(y)), j)
+    )
+
+pub def vertexAction[X: Nat -> Type](S: SimplicialRing(X), n: Nat, a: X(zero)): SimplicialPi[X](S, n) -> SimplicialPi[X](S, n) =
+    let Q = SimplicialPi[X](S, n) in
+    let h = scaleCycle[X](S, n, fst(vertexInDegree[X](S, n))(a)) in
+    piRec[X, Q](
+        S,
+        n,
+        simplicialPiSet[X](S, n),
+        λ x => piClass[X](S, n, h(x)),
+        λ x => λ y => λ z => λ e => piRelate[X](
+            S,
+            n,
+            h(x),
+            h(y),
+            scaleChain[X](S, suc(n), fst(vertexInDegree[X](S, suc(n)))(a), z),
+            scaleBoundary[X](S, n, a, x, y, z, e)
+        )
+    )
+
+// If b-a bounds an edge z, the prism of z with a cycle x witnesses
+// equality of a*x and b*x in the quotient.
+pub opaque vertexActionPath[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    a: PiCycle[X](S, zero),
+    b: PiCycle[X](S, zero),
+    z: MooreChains[X](S, suc(zero)),
+    p: BoundsDifference[X](S, zero, a, b, z)
+): Path(
+    SimplicialPi[X](S, n) -> SimplicialPi[X](S, n),
+    vertexAction[X](S, n, fst(fst(a))),
+    vertexAction[X](S, n, fst(fst(b)))
+) =
+    let Q = SimplicialPi[X](S, n) in
+    let C = fst(S)(zero) in
+    let D = fst(S)(n) in
+    let G = additive(fst(C)) in
+    let H = additive(fst(D)) in
+    let r = vertexInDegree[X](S, n) in
+    let u = fst(fst(a)) in
+    let v = fst(fst(b)) in
+    piExt[X, Q](
+        S,
+        n,
+        simplicialPiSet[X](S, n),
+        vertexAction[X](S, n, u),
+        vertexAction[X](S, n, v),
+        λ x => let h = composeHom[X(zero), X(n), X(n)](G, H, H, addHom[X(zero), X(n)](C, D, r), rightScale(fst(D), fst(fst(x)))) in
+        piRelate[X](
+            S,
+            n,
+            scaleCycle[X](S, n, fst(r)(u), x),
+            scaleCycle[X](S, n, fst(r)(v), x),
+            prismChain[X](S, n, z, x),
+            path i => hcomp(
+                X(n),
+                fst(h)(p(i)),
+                rev(i),
+                path j => prismBoundary[X](S, n, z, x, rev(j)),
+                i,
+                path j => mapDifference[X(zero), X(n)](G, H, h, u, v, j)
+            )
+        )
+    )
+
+pub def piAction[X: Nat -> Type](S: SimplicialRing(X), n: Nat): SimplicialPi[X](S, zero) -> SimplicialPi[X](S, n) -> SimplicialPi[X](S, n) =
+    let Q = SimplicialPi[X](S, n) in
+    piRec[X, Q -> Q](
+        S,
+        zero,
+        arrowSet[Q, Q](simplicialPiSet[X](S, n)),
+        λ a => vertexAction[X](S, n, fst(fst(a))),
+        vertexActionPath[X](S, n)
+    )

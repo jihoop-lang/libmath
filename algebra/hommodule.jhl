@@ -1,0 +1,120 @@
+// Converted to Jihoop Lambda by jhl port.
+import "abelianlaws.jhl" { abelianFromLaws }
+import "bilinear.jhl" { BilinearMap, bilinearLeft, linearLaws }
+import "group.jhl" { AbelianGroup, invMul, mul, mulAssoc, unitMul }
+import "linear.jhl" { composeLinear, linearExt, linearSet, zeroLinear }
+import "linearsum.jhl" { sumLinear }
+pub import "linearsum.jhl" { negateLinear }
+import "module.jhl" { LinearMap, Module, multiplyLinear, oneScalar, scalar, scalarAssoc }
+import "ring.jhl" { CommRing, plus, ringOne, times }
+
+pub def linearAbelian[A: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, M, C), V: Module(A, N, C)): AbelianGroup(LinearMap[A, M, N](C, U, V)) =
+    let H = LinearMap[A, M, N](C, U, V) in
+    let z = zeroLinear[A, M, N](C, U, V) in
+    let neg = negateLinear[A, M, N](C, U, V) in
+    let a = sumLinear[A, M, N](C, U, V) in
+    let e = linearExt[A, M, N](C, U, V) in
+    let G = fst(fst(V)) in
+    abelianFromLaws[H](
+        z,
+        neg,
+        a,
+        (
+            linearSet[A, M, N](C, U, V),
+            (
+                λ f => λ g => λ h => e(
+                    a(a(f, g), h),
+                    a(f, a(g, h)),
+                    λ x => mulAssoc(G, fst(fst(f))(x), fst(fst(g))(x), fst(fst(h))(x))
+                ),
+                (
+                    λ f => λ g => e(
+                        a(f, g),
+                        a(g, f),
+                        λ x => snd(fst(V))(fst(fst(f))(x))(fst(fst(g))(x))
+                    ),
+                    (
+                        λ f => e(a(z, f), f, λ x => unitMul(G, fst(fst(f))(x))),
+                        λ f => e(a(neg(f), f), z, λ x => invMul(G, fst(fst(f))(x)))
+                    )
+                )
+            )
+        )
+    )
+
+// The internal Hom of modules, with pointwise operations.
+pub def homModule[A: Type, M: Type, N: Type](C: CommRing(A), U: Module(A, M, C), V: Module(A, N, C)): Module(A, LinearMap[A, M, N](C, U, V), C) =
+    let H = LinearMap[A, M, N](C, U, V) in
+    let s = λ a: A => λ f: H => composeLinear[A, M, N, N](C, U, V, V, f, multiplyLinear[A, N](C, V, a)) in
+    let e = linearExt[A, M, N](C, U, V) in
+    let a = sumLinear[A, M, N](C, U, V) in
+    let b = snd(snd(V)) in
+    (
+        linearAbelian[A, M, N](C, U, V),
+        (
+            s,
+            (
+                λ r => λ f => λ g => e(
+                    s(r, a(f, g)),
+                    a(s(r, f), s(r, g)),
+                    λ x => fst(b)(r)(fst(fst(f))(x))(fst(fst(g))(x))
+                ),
+                (
+                    λ f => λ r => λ t => e(
+                        s(plus(fst(C), r, t), f),
+                        a(s(r, f), s(t, f)),
+                        λ x => fst(snd(b))(fst(fst(f))(x))(r)(t)
+                    ),
+                    (
+                        λ r => λ t => λ f => e(
+                            s(times(fst(C), r, t), f),
+                            s(r, s(t, f)),
+                            λ x => scalarAssoc[A, N](C, V, r, t, fst(fst(f))(x))
+                        ),
+                        λ f => e(
+                            s(ringOne(fst(C)), f),
+                            f,
+                            λ x => oneScalar[A, N](C, V, fst(fst(f))(x))
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+pub def curryLinear[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: BilinearMap[A, L, M, N](C, U, V, W)
+): LinearMap[A, L, LinearMap[A, M, N](C, V, W)](C, U, homModule[A, M, N](C, V, W)) =
+    let h = bilinearLeft[A, L, M, N](C, U, V, W, f) in
+    let e = linearExt[A, M, N](C, V, W) in
+    let g = snd(snd(f)) in
+    let a = sumLinear[A, M, N](C, V, W) in
+    let m = mul(fst(fst(U))) in
+    let s = fst(snd(homModule[A, M, N](C, V, W))) in
+    (
+        (h, λ x => λ y => e(h(m(x, y)), a(h(x), h(y)), λ z => fst(g(z))(x)(y))),
+        λ b => λ x => e(h(scalar[A, L](C, U, b, x)), s(b, h(x)), λ z => snd(g(z))(b)(x))
+    )
+
+pub def uncurryLinear[A: Type, L: Type, M: Type, N: Type](
+    C: CommRing(A),
+    U: Module(A, L, C),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: LinearMap[A, L, LinearMap[A, M, N](C, V, W)](C, U, homModule[A, M, N](C, V, W))
+): BilinearMap[A, L, M, N](C, U, V, W) =
+    let h = fst(fst(f)) in
+    (
+        λ x => fst(fst(h(x))),
+        (
+            λ x => linearLaws[A, M, N](C, V, W, h(x)),
+            λ z => (
+                λ x => λ y => path i => fst(fst(snd(fst(f))(x)(y)(i)))(z),
+                λ a => λ x => path i => fst(fst(snd(f)(a)(x)(i)))(z)
+            )
+        )
+    )

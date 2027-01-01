@@ -1,0 +1,84 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../data/slots.jhl" { Slot }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+
+// Finite joins include the empty join. Indexing them by slots lets
+// the universal property apply to lists with no duplicates removed.
+// The order relation stays small even on a large set of objects.
+pub def FiniteJoins.{u = 0}(L: Type(u)): Type(u) = Pi(n: Nat, (Slot(n) -> L) -> L)
+
+pub def LatticeOrder.{u = 0}(L: Type(u), r: L -> L -> Type): Type(u) =
+    Sigma(set: IsSet(L), Sigma(prop: Pi(x: L, Pi(y: L, IsProp(r(x, y)))), Sigma(id: Pi(x: L, r(x, x)), Sigma(transitive: Pi(x: L, Pi(y: L, Pi(z: L, r(x, y) -> r(y, z) -> r(x, z)))), Pi(x: L, Pi(y: L, r(x, y) -> r(y, x) -> Path(L, x, y)))))))
+
+pub def IsMeet.{u = 0}[L: Type(u)](r: L -> L -> Type, x: L, y: L, z: L): Type(u) =
+    Sigma(left: r(z, x), Sigma(right: r(z, y), Pi(t: L, r(t, x) -> r(t, y) -> r(t, z))))
+
+pub def IsJoin.{u = 0}[L: Type(u)](r: L -> L -> Type, n: Nat, f: Slot(n) -> L, z: L): Type(u) =
+    Sigma(upper: Pi(i: Slot(n), r(f(i), z)), Pi(t: L, (Pi(i: Slot(n), r(f(i), t))) -> r(z, t)))
+
+pub def DistributiveLaws.{u = 0}[L: Type(u)](r: L -> L -> Type, top: L, m: L -> L -> L, j: FiniteJoins(L)): Type(u) =
+    Sigma(order: LatticeOrder(L, r), Sigma(greatest: Pi(x: L, r(x, top)), Sigma(meet_: Pi(x: L, Pi(y: L, IsMeet(r, x, y, m(x, y)))), Sigma(join_: Pi(n: Nat, Pi(f: Slot(n) -> L, IsJoin(r, n, f, j(n, f)))), Pi(n: Nat, Pi(f: Slot(n) -> L, Pi(x: L, Path(L, m(j(n, f), x), j(n, λ i => m(f(i), x))))))))))
+
+pub def BoundedDistributive.{u = 0}(L: Type(u)): Type(max(1, u)) =
+    Sigma(r: L -> L -> Type, Sigma(top: L, Sigma(m: L -> L -> L, Sigma(j: FiniteJoins(L), DistributiveLaws(r, top, m, j)))))
+
+pub def latticeLe.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): L -> L -> Type = fst(D)
+
+pub def latticeTop.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): L = fst(snd(D))
+
+pub def latticeMeet.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): L -> L -> L =
+    fst(snd(snd(D)))
+
+pub def latticeJoin.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): FiniteJoins(L) =
+    fst(snd(snd(snd(D))))
+
+pub def latticeLaws.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): DistributiveLaws(latticeLe(D), latticeTop(D), latticeMeet(D), latticeJoin(D)) =
+    snd(snd(snd(snd(D))))
+
+pub def latticeOrder.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): LatticeOrder(L, latticeLe(D)) =
+    fst(latticeLaws(D))
+
+pub def latticeSet.{u = 0}[L: Type(u)](D: BoundedDistributive(L)): IsSet(L) =
+    fst(latticeOrder(D))
+
+pub def latticeProp.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L, y: L): IsProp(latticeLe(D, x, y)) =
+    fst(snd(latticeOrder(D)))(x)(y)
+
+pub def latticeRefl.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L): latticeLe(D, x, x) =
+    fst(snd(snd(latticeOrder(D))))(x)
+
+pub def latticeTrans.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L, y: L, z: L): latticeLe(D, x, y) -> latticeLe(D, y, z) -> latticeLe(D, x, z) =
+    fst(snd(snd(snd(latticeOrder(D)))))(x)(y)(z)
+
+pub def latticeExt.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L, y: L): latticeLe(D, x, y) -> latticeLe(D, y, x) -> Path(L, x, y) =
+    snd(snd(snd(snd(latticeOrder(D)))))(x)(y)
+
+pub def latticeGreatest.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L): latticeLe(D, x, latticeTop(D)) =
+    fst(snd(latticeLaws(D)))(x)
+
+pub def meetBounds.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L, y: L): IsMeet(latticeLe(D), x, y, latticeMeet(D, x, y)) =
+    fst(snd(snd(latticeLaws(D))))(x)(y)
+
+pub def joinBounds.{u = 0}[L: Type(u)](D: BoundedDistributive(L), n: Nat, f: Slot(n) -> L): IsJoin(latticeLe(D), n, f, latticeJoin(D, n, f)) =
+    fst(snd(snd(snd(latticeLaws(D)))))(n)(f)
+
+pub def meetDistributes.{u = 0}[L: Type(u)](D: BoundedDistributive(L), n: Nat, f: Slot(n) -> L, x: L): Path(
+    L,
+    latticeMeet(D, latticeJoin(D, n, f), x),
+    latticeJoin(D, n, λ i => latticeMeet(D, f(i), x))
+) =
+    snd(snd(snd(snd(latticeLaws(D)))))(n)(f)(x)
+
+pub opaque meetSymmetry.{u = 0}[L: Type(u)](D: BoundedDistributive(L), x: L, y: L): Path(L, latticeMeet(D, x, y), latticeMeet(D, y, x)) =
+    let a = meetBounds(D, x, y) in
+    let b = meetBounds(D, y, x) in
+    let m = latticeMeet(D) in
+    latticeExt(
+        D,
+        m(x, y),
+        m(y, x),
+        snd(snd(b))(m(x, y))(fst(snd(a)))(fst(a)),
+        snd(snd(a))(m(y, x))(fst(snd(b)))(fst(b))
+    )

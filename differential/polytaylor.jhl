@@ -1,0 +1,51 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualProjection, dualScalar }
+import "../algebra/module.jhl" { regularModule, restrictScalars }
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt, polyValue }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, oneTimes, ringOne, times }
+import "../algebra/ringhom.jhl" { composeRingHom, idRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "dualorigin.jhl" { dualAtOrigin }
+import "polychain.jhl" { deriveEvaluation }
+import "formal.jhl" { differentiate }
+
+// Substitute a + bε in a polynomial over R and retain both coefficients.
+pub def polyJet[R: Type](K: CommRing(R), a: R, b: R): Univariate(K) -> Dual(R) =
+    fst(evalAt[R, Dual(R)](K, dualExtension(K), dualScalar(K), (a, b)))
+
+pub opaque polyJetValue[R: Type](K: CommRing(R), a: R, b: R, f: Univariate(K)): Path(R, fst(polyJet(K, a, b, f)), polyValue(K, a, f)) =
+    let B = dualExtension(K) in
+    let k = evalAt[R, Dual(R)](K, B, dualScalar(K), (a, b)) in
+    let g = composeRingHom[Univariate(K), Dual(R), R](polyRing(K, One), B, K, k, dualProjection(K)) in
+    let q = polyExt[R, R](K, One, K, g, evalAt[R, R](K, K, idRingHom(K), a), λ r => refl, λ x => refl) in
+    path i => fst(q(i))(f)
+
+// Taylor's formula to first order has no factorials to invert. Apply
+// the chain rule to the tangent derivation taking u + vε to v.
+pub opaque polyTaylor[R: Type](K: CommRing(R), a: R, b: R, f: Univariate(K)): Path(
+    Dual(R),
+    polyJet(K, a, b, f),
+    (polyValue(K, a, f), times(fst(K), b, polyValue(K, a, differentiate(K, f))))
+) =
+    let B = dualExtension(K) in
+    let V = restrictScalars[Dual(R), R, R](B, K, dualProjection(K), regularModule(K)) in
+    let p = deriveEvaluation[R, Dual(R), R](K, B, dualScalar(K), V, dualAtOrigin(K), (a, b), f) in
+    let q = polyJetValue(K, a, b, differentiate(K, f)) in
+    let r = concat(
+            p,
+            times(fst(K), b, q(i1)),
+            concat(
+                path i => times(fst(K), q(i), b),
+                times(fst(K), b, q(i1)),
+                snd(K)(q(i1))(b)
+            )
+        ) in
+    path i => (polyJetValue(K, a, b, f, i), r(i))
+
+// The derivative at a point is the ε-coordinate of f(a + ε).
+pub lemma polyJetDerivative[R: Type](K: CommRing(R), a: R, f: Univariate(K)): Path(R, snd(polyJet(K, a, ringOne(fst(K)), f)), polyValue(K, a, differentiate(K, f))) =
+    let b = polyValue(K, a, differentiate(K, f)) in
+    concat(path i => snd(polyTaylor(K, a, ringOne(fst(K)), f, i)), b, oneTimes(fst(K), b))

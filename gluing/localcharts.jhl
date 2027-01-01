@@ -1,0 +1,83 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen }
+import "../geometry/localspec.jhl" { wholeAtClosed }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR, inverseOpen }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/spectrum.jhl" { closedPoint }
+import "cover.jhl" { BinaryCover, chartEmbedding }
+import "localchartsfactor.jhl" { ImmersionLift, factorThroughImmersion, immersionLiftImage, immersionLiftProp }
+
+// If the closed point lands in an open chart then its preimage is
+// the whole local spectrum, so the entire morphism factors through it.
+pub opaque localChartLift[A: Type](
+    C: CommRing(A),
+    h: IsLocal(C),
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(affineSpace(C), S),
+    t: fst(imageOpen(X, S, l))(fst(m)(closedPoint(C, h)))
+): ImmersionLift(affineSpace(C), X, S, l, m) =
+    let W = affineSpace(C) in
+    let V = inverseOpen(W, S, m, imageOpen(X, S, l)) in
+    factorThroughImmersion(W, X, S, l, m, λ p => wholeAtClosed(C, h, V, t, p, star))
+
+pub def localChartEquiv[A: Type](
+    C: CommRing(A),
+    h: IsLocal(C),
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    m: LRMorphism(affineSpace(C), S)
+): BiEquiv(
+    ImmersionLift(affineSpace(C), X, S, l, m),
+    fst(imageOpen(X, S, l))(fst(m)(closedPoint(C, h)))
+) =
+    let W = affineSpace(C) in
+    let P = ImmersionLift(W, X, S, l, m) in
+    let U = imageOpen(X, S, l) in
+    let p = closedPoint(C, h) in
+    let f = λ a: P => immersionLiftImage(W, X, S, l, m, a, p) in
+    let g = localChartLift(C, h, X, S, l, m) in
+    equiv_[P, fst(U)(fst(m)(p))](
+        f,
+        g,
+        λ a => immersionLiftProp(W, X, S, l, m, g(f(a)), a),
+        λ t => fst(snd(U))(fst(m)(p))(f(g(t)))(t)
+    )
+
+// The cover provides only a truncated choice at the closed point.
+// Consequently one may eliminate into propositions of any universe
+// without selecting a preferred chart on the overlap.
+pub opaque byLocalCharts.{u = 0}[A: Type](
+    C: CommRing(A),
+    h: IsLocal(C),
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    top: BinaryCover(fst(S), X, Y, chartEmbedding(X, S, l), chartEmbedding(Y, S, r)),
+    m: LRMorphism(affineSpace(C), S),
+    Q: Type(u),
+    prop: IsProp(Q),
+    left: Pi(a: LRMorphism(affineSpace(C), X), Path(LRMorphism(affineSpace(C), S), composeLR(affineSpace(C), X, S, a, fst(l)), m) -> Q),
+    right: Pi(b: LRMorphism(affineSpace(C), Y), Path(LRMorphism(affineSpace(C), S), composeLR(affineSpace(C), Y, S, b, fst(r)), m) -> Q)
+): Q =
+    let s = fst(m)(closedPoint(C, h)) in
+    let D = Alternative(fst(imageOpen(X, S, l))(s), fst(imageOpen(Y, S, r))(s)) in
+    let cases: D -> Q = λ z => match z {
+            onLeft(t) => let a = localChartLift(C, h, X, S, l, m, t) in
+                left(fst(a), snd(a)),
+            onRight(t) => let b = localChartLift(C, h, Y, S, r, m, t) in
+                right(fst(b), snd(b))
+        } in
+    truncRec.{u}[D, Q](cases, prop, top(s))

@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/functions.jhl" { functionModule }
+import "../algebra/generatedideal.jhl" { GeneratedIdeal, generatedBy, generatedIdeal, liftGenerated }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/module.jhl" { LinearMap, Module, regularModule, restrictScalars, scalar }
+import "../algebra/polynomial.jhl" { Polynomial, polyEvalHom, polyRing, polyScalar, polyVar }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../differential/jacobian.jhl" { JacobianKernel, jacobianKernelModule, jacobianMap }
+import "../differential/jacobiankernel.jhl" { quotientJacobian }
+import "../differential/quotient.jhl" { ResidueDerivation }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+
+// The double point F₂[x,y]/(y,x²) at (0,0), with false = x and true = y.
+private def A(): Type = Polynomial(Bool, f2CommRing, Bool)
+
+private def C(): CommRing(A) = polyRing(f2CommRing, Bool)
+
+private def x(): A = polyVar(Bool, f2CommRing, Bool, false)
+
+private def y(): A = polyVar(Bool, f2CommRing, Bool, true)
+
+private def f(i: Bool): A = if i { times(fst(C), x, x) } else { y }
+
+private def P(): A -> Type = GeneratedIdeal(C, Bool, f)
+
+private def I_(): Ideal(C, P) = generatedIdeal(C, Bool, f)
+
+private def B(): Type = QuotRing(C, P)
+
+private def D(): CommRing(B) = quotientRing(C, P, I_)
+
+private def k(): RingHom(A, B, C, D) = residueHom(C, P, I_)
+
+private def h(): RingHom(A, Bool, C, f2CommRing) =
+    polyEvalHom[Bool, Bool](f2CommRing, Bool, f2CommRing, idRingHom(f2CommRing), λ i => false)
+
+private def point(): RingHom(B, Bool, D, f2CommRing) =
+    liftGenerated[A, Bool](
+        C,
+        f2CommRing,
+        P,
+        I_,
+        Bool,
+        f,
+        generatedBy(C, Bool, f),
+        h,
+        λ i => if i { refl } else { refl }
+    )
+
+private def W(): Module(B, Bool, D) =
+    restrictScalars[B, Bool, Bool](D, f2CommRing, point, regularModule(f2CommRing))
+
+private def V(): Module(A, Bool, C) = restrictScalars[A, B, Bool](C, D, k, W)
+
+private def U(): Module(B, Bool -> Bool, D) = functionModule[B, Bool](D, W, Bool)
+
+private def J(): LinearMap[B, Bool -> Bool, Bool -> Bool](D, U, U) =
+    jacobianMap[Bool, B, Bool](f2CommRing, Bool, D, k, W, Bool, f)
+
+private lemma firstRow(u: Bool -> Bool): Path(Bool, fst(fst(J))(u)(false), u(true)) = refl
+
+private lemma secondRow(u: Bool -> Bool): Path(Bool, fst(fst(J))(u)(true), false) = refl
+
+private def T(): Type =
+    ResidueDerivation[Bool, A, Bool](f2CommRing, C, polyScalar(f2CommRing, Bool), P, I_, W)
+
+private def L(): Type = JacobianKernel[Bool, Bool](f2CommRing, Bool, V, Bool, f)
+
+private def H(): Module(B, L, D) =
+    jacobianKernelModule[Bool, B, Bool](f2CommRing, Bool, D, k, W, Bool, f)
+
+private def tangent(): BiEquiv(T, L) =
+    quotientJacobian[Bool, Bool](f2CommRing, Bool, P, I_, Bool, f, generatedBy(C, Bool, f), W)
+
+// Every x-velocity extends, and no nonzero y-velocity does.
+private def u(v: Bool, i: Bool): Bool = if i { false } else { v }
+
+private lemma kernel(v: Bool, i: Bool): Path(Bool, fst(fst(J))(u(v))(i), false) =
+    if i { refl } else { refl }
+
+private def velocity(v: Bool): L = (u(v), path r => λ i => kernel(v, i, r))
+
+private def tangentAt(v: Bool): T = fst(snd(snd(tangent)))(velocity(v))
+
+private lemma freeX(v: Bool): Path(Bool, fst(fst(tangentAt(v)))(fst(k)(x)), v) = refl
+
+private lemma forcedY(t: T): Path(Bool, fst(fst(t))(fst(k)(y)), false) =
+    path i => snd(fst(tangent)(t))(i)(false)
+
+private lemma excludesY(t: T, p: Path(Bool, true, fst(fst(t))(fst(k)(y)))): Empty =
+    trueNonzero(concat(p, false, forcedY(t)))
+
+private lemma nilpotentActsTrivially(v: Bool): Path(Bool, fst(scalar[B, L](D, H, fst(k)(x), velocity(v)))(false), false) =
+    refl

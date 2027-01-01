@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, sym, ua_, uaLine }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { boolSet }
+import "circle.jhl" { Circle_, base, circleCover, loop }
+
+// An indexed higher inductive description of the double cover. Both
+// paths lie over loop, so their endpoints are in the fiber at base.
+pub hit Sheet: Circle_ -> Type {
+    red: Sheet(base)
+    blue: Sheet(base)
+    rise: PathP(path i => Sheet(loop(i)), red, blue)
+    fall: PathP(path i => Sheet(loop(i)), blue, red)
+}
+
+// A second description constructs a family by gluing Bool to itself.
+pub def flipColor(b: Bool): Bool = not(b)
+
+pub lemma flipColorTwice(b: Bool): Path(Bool, flipColor(flipColor(b)), b) =
+    if b { refl } else { refl }
+
+pub def colorSwap(): BiEquiv(Bool, Bool) =
+    equiv_(flipColor, flipColor, flipColorTwice, flipColorTwice)
+
+pub def Color(x: Circle_): Type = circleCover(colorSwap, x)
+
+pub def dye[x: Circle_](z: Sheet(x)): Color(x) =
+    match z {
+        red => true,
+        blue => false,
+        rise(i) => uaLine(colorSwap, true, i),
+        fall(i) => uaLine(colorSwap, false, i)
+    }
+
+pub def turnSheet(z: Sheet(base)): Sheet(base) = transport(path i => Sheet(loop(i)), z)
+
+pub lemma turnColor(z: Sheet(base)): Path(Bool, dye(turnSheet(z)), flipColor(dye(z))) =
+    refl
+
+// Construct the inverse along loop. The image in the target Bool picks
+// a track. At i0 use a path to reconcile the two ways to pick a point.
+pub def pickSheet(b: Bool): Sheet(base) = if b { red } else { blue }
+
+pub lemma pickStart(b: Bool): Path(Sheet(base), if not(b) { blue } else { red }, pickSheet(b)) =
+    if b { refl } else { refl }
+
+pub lemma pickLoop(): PathP(path i => Color(loop(i)) -> Sheet(loop(i)), pickSheet, pickSheet) =
+    path i => λ c => hcomp(
+        Sheet(loop(i)),
+        if biUnglue(i, Bool, Bool, colorSwap, c) { fall(i) } else { rise(i) },
+        rev(i),
+        path j => pickStart(c, j),
+        i,
+        path j => pickSheet(c)
+    )
+
+pub def undye(x: Circle_): Color(x) -> Sheet(x) =
+    match x {
+        base => pickSheet,
+        loop(i) => pickLoop(i)
+    }
+
+// On each track contract the correcting box to its generating path.
+pub lemma undyeDye[x: Circle_](z: Sheet(x)): Path(Sheet(x), undye(x, dye(z)), z) =
+    match z {
+        red => refl,
+        blue => refl,
+        rise(i) => path t => hcomp(
+                Sheet(loop(i)),
+                rise(i),
+                rev(i),
+                path j => red,
+                i,
+                path j => blue,
+                t,
+                path j => rise(i)
+            ),
+        fall(i) => path t => hcomp(
+                Sheet(loop(i)),
+                fall(i),
+                rev(i),
+                path j => blue,
+                i,
+                path j => red,
+                t,
+                path j => fall(i)
+            )
+    }
+
+pub def ColorRight(x: Circle_): Type =
+    Pi(c: Color(x), Path(Color(x), dye(undye(x, c)), c))
+
+pub lemma dyePick(b: Bool): Path(Bool, dye(pickSheet(b)), b) =
+    if b { refl } else { refl }
+
+pub lemma colorRightProp(): IsProp(ColorRight(base)) =
+    λ u => λ v => path i => λ b => boolSet(dye(pickSheet(b)), b, u(b), v(b), i)
+
+pub lemma dyeUndye(x: Circle_): ColorRight(x) =
+    match x {
+        base => dyePick,
+        loop(i) => propLine(path j => ColorRight(loop(j)), dyePick, dyePick, colorRightProp, i)
+    }
+
+pub def sheetEquiv(x: Circle_): BiEquiv(Sheet(x), Color(x)) =
+    equiv_[Sheet(x), Color(x)](λ z => dye(z), undye(x), λ z => undyeDye(z), dyeUndye(x))
+
+pub lemma sheetPath(x: Circle_): Path(Type, Sheet(x), Color(x)) = ua_(sheetEquiv(x))
+
+pub lemma turnRed(): Path(Sheet(base), turnSheet(red), blue) =
+    sym(undyeDye(turnSheet(red)))
+
+pub lemma turnBlue(): Path(Sheet(base), turnSheet(blue), red) =
+    sym(undyeDye(turnSheet(blue)))

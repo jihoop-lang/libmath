@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualeval.jhl" { dualDecompose }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar }
+import "../algebra/group.jhl" { mul, mulAssoc }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar, scalarAssoc }
+import "../algebra/ring.jhl" { CommRing, ringZero, times }
+import "../differential/derivation.jhl" { Derivation, pullDerivation }
+import "../differential/dualderivation.jhl" { dualDerivationFormula }
+import "../foundations/cubical.jhl" { concat }
+import "plane.jhl" { Plane, planeRing, planeScalar, planeX, planeY }
+
+// These formal coefficients make sense even if the partial derivatives
+// do not descend to the quotient as derivations with values in B.
+pub def planeSlopeX[A: Type](C: CommRing(A), z: Plane(A)): Plane(A) =
+    let e = ringZero(fst(C)) in
+    ((snd(fst(z)), e), (snd(snd(z)), e))
+
+pub def planeSlopeY[A: Type](C: CommRing(A), z: Plane(A)): Plane(A) =
+    fst(dualScalar(dualExtension(C)))(snd(z))
+
+// Write z = u + yv with u,v in A[x]/(x²). The product rule and the
+// expansion of du and dv give dz = (u' + yv') dx + v dy over any base.
+pub opaque planeExpansion[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(Plane(A), M, planeRing(C)),
+    d: Derivation[A, Plane(A), M](C, planeRing(C), planeScalar(C), V),
+    z: Plane(A)
+): Path(
+    M,
+    mul(
+        fst(fst(V)),
+        scalar[Plane(A), M](planeRing(C), V, planeSlopeX(C, z), fst(fst(d))(planeX(C))),
+        scalar[Plane(A), M](planeRing(C), V, planeSlopeY(C, z), fst(fst(d))(planeY(C)))
+    ),
+    fst(fst(d))(z)
+) =
+    let D = dualExtension(C) in
+    let B = planeRing(C) in
+    let G = fst(fst(V)) in
+    let f = fst(fst(d)) in
+    let t = scalar[Plane(A), M](B, V) in
+    let p = mul(G) in
+    let k = dualScalar(D) in
+    let W = restrictScalars[Dual(A), Plane(A), M](D, B, k, V) in
+    let e = pullDerivation[A, Dual(A), Plane(A), M](C, D, B, dualScalar(C), k, V, d) in
+    let q = dualDerivationFormula[A, M](C, W, e) in
+    let y = planeY(C) in
+    let dx = f(planeX(C)) in
+    let u = fst(k)(fst(z)) in
+    let v = fst(k)(snd(z)) in
+    let b = planeSlopeX(C, z) in
+    let a = fst(k)(fst(b)) in
+    let c = fst(k)(snd(b)) in
+    let s = path i => hcomp(
+            M,
+            fst(snd(snd(snd(V))))(dx)(a)(times(fst(B), y, c))(i),
+            rev(i),
+            path j => t(dualDecompose(D, b, j), dx),
+            i,
+            path j => p(t(a, dx), scalarAssoc[Plane(A), M](B, V, y, c, dx, j))
+        ) in
+    let l = path i => p(p(q(fst(z), i), t(y, q(snd(z), i))), t(v, f(y))) in
+    let r = path i => hcomp(
+            M,
+            snd(fst(d))(u)(times(fst(B), y, v))(rev(i)),
+            rev(i),
+            path j => p(f(u), fst(snd(d))(y)(v)(j)),
+            i,
+            path j => f(dualDecompose(D, z, j))
+        ) in
+    concat(
+        path i => p(s(i), t(v, f(y))),
+        f(z),
+        concat(l, f(z), concat(mulAssoc(G, f(u), t(y, f(v)), t(v, f(y))), f(z), r))
+    )
+
+// For uniqueness it suffices to know the images of x and y. Neither
+// their independence nor a characteristic assumption is needed here.
+pub opaque planeDerivationExt[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(Plane(A), M, planeRing(C)),
+    d: Derivation[A, Plane(A), M](C, planeRing(C), planeScalar(C), V),
+    e: Derivation[A, Plane(A), M](C, planeRing(C), planeScalar(C), V),
+    x: Path(M, fst(fst(d))(planeX(C)), fst(fst(e))(planeX(C))),
+    y: Path(M, fst(fst(d))(planeY(C)), fst(fst(e))(planeY(C))),
+    z: Plane(A)
+): Path(M, fst(fst(d))(z), fst(fst(e))(z)) =
+    let t = scalar[Plane(A), M](planeRing(C), V) in
+    let p = mul(fst(fst(V))) in
+    let a = planeSlopeX(C, z) in
+    let b = planeSlopeY(C, z) in
+    path i => hcomp(
+        M,
+        p(t(a, x(i)), t(b, y(i))),
+        rev(i),
+        path j => planeExpansion[A, M](C, V, d, z, j),
+        i,
+        path j => planeExpansion[A, M](C, V, e, z, j)
+    )

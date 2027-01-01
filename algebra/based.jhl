@@ -1,0 +1,170 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/sets.jhl" { arrowSet, subtypePath }
+import "group.jhl" {
+    AbelianGroup,
+    Group,
+    groupSet,
+    invMul,
+    inverse,
+    inverseProduct,
+    makeGroup,
+    mul,
+    mulAssoc,
+    mulInv,
+    mulUnit,
+    swapMiddle,
+    unit,
+    unitMul
+}
+import "grouphom.jhl" { GroupHom }
+import "groupkernel.jhl" { Kernel, kernelNormal, mapDifference }
+import "module.jhl" { LinearMap, Module, ModuleLaws, oneScalar, scalar, scalarAssoc, scalarHom, scalarZero }
+import "monoid.jhl" { makeMonoid }
+import "ring.jhl" { CommRing, plus, ringOne, times }
+import "subgroup.jhl" { difference, subgroupOn }
+
+// M-valued functions on a pointed set I, normalized to vanish at b.
+// No decidable equality on I is necessary.
+pub def BasedValues[M: Type](G: AbelianGroup(M), I_: Type, b: I_): Type =
+    Sigma(x: I_ -> M, Path(M, x(b), unit(fst(G))))
+
+pub opaque basedExt[M: Type](
+    G: AbelianGroup(M),
+    I_: Type,
+    b: I_,
+    x: BasedValues(G, I_, b),
+    y: BasedValues(G, I_, b),
+    p: Pi(i: I_, Path(M, fst(x)(i), fst(y)(i)))
+): Path(BasedValues(G, I_, b), x, y) =
+    let z = unit(fst(G)) in
+    subtypePath[I_ -> M](
+        λ f => Path(M, f(b), z),
+        λ f => groupSet(fst(G), f(b), z),
+        x,
+        y,
+        path j => λ i => p(i, j)
+    )
+
+pub def functionGroup[M: Type](G: Group(M), I_: Type): Group(I_ -> M) =
+    let H = makeMonoid[I_ -> M](
+            λ x => λ y => λ i => mul(G, x(i), y(i)),
+            arrowSet[I_, M](groupSet(G)),
+            λ x => λ y => λ z => path j => λ i => mulAssoc(G, x(i), y(i), z(i), j),
+            λ i => unit(G),
+            λ x => path j => λ i => unitMul(G, x(i), j),
+            λ x => path j => λ i => mulUnit(G, x(i), j)
+        ) in
+    makeGroup[I_ -> M](
+        H,
+        λ x => λ i => inverse(G, x(i)),
+        λ x => path j => λ i => invMul(G, x(i), j),
+        λ x => path j => λ i => mulInv(G, x(i), j)
+    )
+
+pub def basedGroup[M: Type](G: AbelianGroup(M), I_: Type, b: I_): AbelianGroup(BasedValues(G, I_, b)) =
+    let L = functionGroup(fst(G), I_) in
+    let h: GroupHom(I_ -> M, M, L, fst(G)) = (λ f => f(b), λ x => λ y => refl) in
+    let H = subgroupOn[I_ -> M](
+            L,
+            Kernel[I_ -> M, M](L, fst(G), h),
+            fst(kernelNormal[I_ -> M, M](L, fst(G), h))
+        ) in
+    let m = mul[BasedValues(G, I_, b)](H) in
+    (
+        H,
+        λ x => λ y => basedExt(G, I_, b, m(x, y), m(y, x), λ i => snd(G)(fst(x)(i))(fst(y)(i)))
+    )
+
+pub def basedScale[A: Type, M: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    I_: Type,
+    b: I_,
+    a: A,
+    x: BasedValues(fst(V), I_, b)
+): BasedValues(fst(V), I_, b) =
+    let s = scalar[A, M](C, V, a) in
+    (
+        λ i => s(fst(x)(i)),
+        concat(path j => s(snd(x)(j)), unit(fst(fst(V))), scalarZero[A, M](C, V, a))
+    )
+
+pub opaque basedScaleLaws[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), I_: Type, b: I_): ModuleLaws[A, BasedValues(fst(V), I_, b)](C, basedGroup(fst(V), I_, b), basedScale[A, M](C, V, I_, b)) =
+    let ext = basedExt(fst(V), I_, b) in
+    let op = mul[BasedValues(fst(V), I_, b)](fst(basedGroup(fst(V), I_, b))) in
+    let s = basedScale[A, M](C, V, I_, b) in
+    let h = snd(snd(V)) in
+    (
+        λ a => λ x => λ y => ext(s(a, op(x, y)), op(s(a, x), s(a, y)), λ i => fst(h)(a)(fst(x)(i))(fst(y)(i))),
+        (
+            λ x => λ a => λ c => ext(
+                s(plus(fst(C), a, c), x),
+                op(s(a, x), s(c, x)),
+                λ i => fst(snd(h))(fst(x)(i))(a)(c)
+            ),
+            (
+                λ a => λ c => λ x => ext(
+                    s(times(fst(C), a, c), x),
+                    s(a, s(c, x)),
+                    λ i => scalarAssoc[A, M](C, V, a, c, fst(x)(i))
+                ),
+                λ x => ext(s(ringOne(fst(C)), x), x, λ i => oneScalar[A, M](C, V, fst(x)(i)))
+            )
+        )
+    )
+
+pub def basedModule[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), I_: Type, b: I_): Module(A, BasedValues(fst(V), I_, b), C) =
+    (
+        basedGroup(fst(V), I_, b),
+        (basedScale[A, M](C, V, I_, b), basedScaleLaws[A, M](C, V, I_, b))
+    )
+
+// A reindexing need not preserve the basepoint. Subtract the value
+// at the new basepoint after precomposition.
+pub def rebase[M: Type](
+    G: AbelianGroup(M),
+    I_: Type,
+    b: I_,
+    J: Type,
+    c: J,
+    f: J -> I_,
+    x: BasedValues(G, I_, b)
+): BasedValues(G, J, c) =
+    let h = λ j: J => fst(x)(f(j)) in
+    (λ j => difference(fst(G), h(c), h(j)), invMul(fst(G), h(c)))
+
+pub opaque differenceAdd[M: Type](G: AbelianGroup(M), a: M, b: M, x: M, y: M): Path(
+    M,
+    difference(fst(G), mul(fst(G), a, b), mul(fst(G), x, y)),
+    mul(fst(G), difference(fst(G), a, x), difference(fst(G), b, y))
+) =
+    let H = fst(G) in
+    let p = mul(H) in
+    let r = inverse(H) in
+    let e = swapMiddle(G, r(a), r(b), x, y) in
+    let inv = concat(inverseProduct(H, a, b), p(r(a), r(b)), snd(G)(r(b))(r(a))) in
+    concat(path i => p(inv(i), p(x, y)), e(i1), e)
+
+pub def rebaseLinear[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), I_: Type, b: I_, J: Type, c: J, f: J -> I_): LinearMap[A, BasedValues(fst(V), I_, b), BasedValues(fst(V), J, c)](C, basedModule[A, M](C, V, I_, b), basedModule[A, M](C, V, J, c)) =
+    let G = fst(V) in
+    let h = rebase(G, I_, b, J, c, f) in
+    let ext = basedExt(G, J, c) in
+    let p = mul[BasedValues(G, I_, b)](fst(basedGroup(G, I_, b))) in
+    let q = mul[BasedValues(G, J, c)](fst(basedGroup(G, J, c))) in
+    let s = basedScale[A, M](C, V) in
+    (
+        (
+            h,
+            λ x => λ y => ext(
+                h(p(x, y)),
+                q(h(x), h(y)),
+                λ j => differenceAdd(G, fst(x)(f(c)), fst(y)(f(c)), fst(x)(f(j)), fst(y)(f(j)))
+            )
+        ),
+        λ a => λ x => ext(
+            h(s(I_, b, a, x)),
+            s(J, c, a, h(x)),
+            λ j => sym(mapDifference[M, M](fst(G), fst(G), scalarHom[A, M](C, V, a), fst(x)(f(c)), fst(x)(f(j))))
+        )
+    )

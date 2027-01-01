@@ -1,0 +1,88 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { cancelLeft, invMul, inverse, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, homUnit }
+import "../data/nat.jhl" { Nat, plusNat, plusSucRight, suc }
+import "../foundations/cubical.jhl" { concat }
+import "complex.jhl" { Cochain, Cocycle, cochainD, cochainGroup }
+pub import "cupdata.jhl" *
+import "sign.jhl" { signHom }
+
+// Multiplication by a fixed x on the left, using additivity in y.
+pub def cupLeftAction[X: Nat -> Type](C: Cochain(X), r: CupAction[X](C), add: CupAdd[X](C, r), p: Nat, q: Nat, x: X(p)): GroupHom(X(q), X(plusNat(p, q)), cochainGroup[X](C, q), cochainGroup[X](C, plusNat(p, q))) =
+    (λ y => fst(r(q, y, p))(x), add(p, q, x))
+
+// Right multiplication by a closed element commutes with d. Transport
+// the equation (-1)^p x dy = 0 along the degree path in Leibniz.
+pub opaque cupDLeft[X: Nat -> Type](
+    C: Cochain(X),
+    r: CupAction[X](C),
+    add: CupAdd[X](C, r),
+    rule: CupRule[X](C, r),
+    p: Nat,
+    q: Nat,
+    x: X(p),
+    y: Cocycle[X](C, q)
+): Path(
+    X(suc(plusNat(p, q))),
+    cochainD[X](C, plusNat(p, q), fst(r(q, fst(y), p))(x)),
+    fst(r(q, fst(y), suc(p)))(cochainD[X](C, p, x))
+) =
+    let G = cochainGroup[X](C) in
+    let m = plusNat(p, suc(q)) in
+    let n = suc(plusNat(p, q)) in
+    let t = cupLeftAction[X](C, r, add, p, suc(q), x) in
+    let u = concat(
+            path i => fst(t)(snd(y)(i)),
+            unit(G(m)),
+            homUnit[X(suc(q)), X(m)](G(suc(q)), G(m), t)
+        ) in
+    let s = signHom[X(m)](fst(C)(m), p) in
+    let v = concat(path i => fst(s)(u(i)), unit(G(m)), homUnit[X(m), X(m)](G(m), G(m), s)) in
+    let l = plusSucRight(p, q) in
+    let w = rule(q, fst(y), p, x) in
+    let a = transport(path i => Path(X(l(i)), w(i), unit(G(l(i)))), v) in
+    let b = fst(r(q, fst(y), suc(p)))(cochainD[X](C, p, x)) in
+    let c = cochainD[X](C, plusNat(p, q), fst(r(q, fst(y), p))(x)) in
+    cancelLeft(
+        G(n),
+        inverse(G(n), b),
+        c,
+        b,
+        concat(a, mul(G(n), inverse(G(n), b), b), path i => invMul(G(n), b, rev(i)))
+    )
+
+pub opaque cupClosed[X: Nat -> Type](
+    C: Cochain(X),
+    r: CupAction[X](C),
+    add: CupAdd[X](C, r),
+    rule: CupRule[X](C, r),
+    p: Nat,
+    q: Nat,
+    x: Cocycle[X](C, p),
+    y: Cocycle[X](C, q)
+): Path(
+    X(suc(plusNat(p, q))),
+    cochainD[X](C, plusNat(p, q), fst(r(q, fst(y), p))(fst(x))),
+    unit(cochainGroup[X](C, suc(plusNat(p, q))))
+) =
+    let G = cochainGroup[X](C) in
+    let n = suc(plusNat(p, q)) in
+    let t = r(q, fst(y), suc(p)) in
+    let w = concat(
+            path i => fst(t)(snd(x)(i)),
+            unit(G(n)),
+            homUnit[X(suc(p)), X(n)](G(suc(p)), G(n), t)
+        ) in
+    concat(cupDLeft[X](C, r, add, rule, p, q, fst(x), y), unit(G(n)), w)
+
+pub def cupCocycle[X: Nat -> Type](
+    C: Cochain(X),
+    r: CupAction[X](C),
+    add: CupAdd[X](C, r),
+    rule: CupRule[X](C, r),
+    p: Nat,
+    q: Nat,
+    x: Cocycle[X](C, p),
+    y: Cocycle[X](C, q)
+): Cocycle[X](C, plusNat(p, q)) =
+    (fst(r(q, fst(y), p))(fst(x)), cupClosed[X](C, r, add, rule, p, q, x, y))

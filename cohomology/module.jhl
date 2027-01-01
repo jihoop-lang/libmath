@@ -1,0 +1,141 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, mul }
+import "../algebra/module.jhl" { LinearMap, Module, ModuleLaws, oneScalar, scalar, scalarAssoc, scalarHom }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, times }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/cubical.jhl" { concat, sym }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    classProjection,
+    cochainD,
+    cocycleExt,
+    cocycleGroup,
+    cohomologyAbelian,
+    cohomologyClass,
+    cohomologyExt,
+    cohomologyGroup
+}
+import "maps.jhl" { CochainMap, cocycleHom, mapCohomology }
+
+// Extra structure on the given complex. Keeping its original additive
+// groups makes the resulting cohomology groups unchanged by construction.
+pub def CochainModule[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X)): Type =
+    Sigma(s: Pi(n: Nat, R -> X(n) -> X(n)), Sigma(laws: Pi(n: Nat, ModuleLaws[R, X(n)](K, fst(C)(n), s(n))), Pi(n: Nat, Pi(a: R, Pi(x: X(n), Path(X(suc(n)), cochainD[X](C, n, s(n, a, x)), s(suc(n), a, cochainD[X](C, n, x))))))))
+
+pub def cochainModule[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): Module(R, X(n), K) =
+    (fst(C)(n), (fst(V)(n), fst(snd(V))(n)))
+
+pub def cochainDLinear[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): LinearMap[R, X(n), X(suc(n))](K, cochainModule[R, X](K, C, V, n), cochainModule[R, X](K, C, V, suc(n))) =
+    (fst(snd(C))(n), snd(snd(V))(n))
+
+// Scalar multiplication itself is a cochain endomorphism. Its induced
+// map on classes handles independence of the choice of representative.
+pub def scaleCochain[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), a: R): CochainMap[X, X](C, C) =
+    (
+        λ n => scalarHom[R, X(n)](K, cochainModule[R, X](K, C, V, n), a),
+        λ n => λ x => sym(snd(snd(V))(n)(a)(x))
+    )
+
+pub def cocycleModule[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): Module(R, Cocycle[X](C, n), K) =
+    let Z = Cocycle[X](C, n) in
+    let m = mul[Z](cocycleGroup[X](C, n)) in
+    let U = cochainModule[R, X](K, C, V, n) in
+    let p = cocycleExt[X](C, n) in
+    let G: AbelianGroup(Z) = (
+            cocycleGroup[X](C, n),
+            λ x => λ y => p(m(x, y), m(y, x), snd(fst(C)(n))(fst(x))(fst(y)))
+        ) in
+    let f = λ a: R => cocycleHom[X, X](C, C, scaleCochain[R, X](K, C, V, a), n) in
+    let s = λ a: R => fst(f(a)) in
+    (
+        G,
+        (
+            s,
+            (
+                λ a => snd(f(a)),
+                (
+                    λ x => λ a => λ b => p(
+                        s(plus(fst(K), a, b), x),
+                        m(s(a, x), s(b, x)),
+                        fst(snd(snd(snd(U))))(fst(x))(a)(b)
+                    ),
+                    (
+                        λ a => λ b => λ x => p(
+                            s(times(fst(K), a, b), x),
+                            s(a, s(b, x)),
+                            scalarAssoc[R, X(n)](K, U, a, b, fst(x))
+                        ),
+                        λ x => p(s(ringOne(fst(K)), x), x, oneScalar[R, X(n)](K, U, fst(x)))
+                    )
+                )
+            )
+        )
+    )
+
+pub def cohomologyScale[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat, a: R): Cohomology[X](C, n) -> Cohomology[X](C, n) =
+    fst(mapCohomology[X, X](C, C, scaleCochain[R, X](K, C, V, a), n))
+
+private opaque cohomologyModuleLaws[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): ModuleLaws[R, Cohomology[X](C, n)](K, cohomologyAbelian[X](C, n), cohomologyScale[R, X](K, C, V, n)) =
+    let Z = Cocycle[X](C, n) in
+    let Q = Cohomology[X](C, n) in
+    let U = cocycleModule[R, X](K, C, V, n) in
+    let G = cohomologyGroup[X](C, n) in
+    let m = mul[Q](G) in
+    let p = classProjection[X](C, n) in
+    let t = scalar[R, Z](K, U) in
+    let s = cohomologyScale[R, X](K, C, V, n) in
+    let ext = cohomologyExt[X, Q](C, n, groupSet[Q](G)) in
+    (
+        λ a => snd(mapCohomology[X, X](C, C, scaleCochain[R, X](K, C, V, a), n)),
+        (
+            λ x => λ a => λ b => let e = ext(
+                    s(plus(fst(K), a, b)),
+                    λ y => m(s(a, y), s(b, y)),
+                    λ z => concat(
+                        path i => fst(p)(fst(snd(snd(snd(U))))(z)(a)(b)(i)),
+                        m(fst(p)(t(a, z)), fst(p)(t(b, z))),
+                        snd(p)(t(a, z))(t(b, z))
+                    )
+                ) in
+            path i => e(i, x),
+            (
+                λ a => λ b => let e = ext(
+                        s(times(fst(K), a, b)),
+                        λ y => s(a, s(b, y)),
+                        λ z => path i => fst(p)(scalarAssoc[R, Z](K, U, a, b, z, i))
+                    ) in
+                λ x => path i => e(i, x),
+                λ x => let e = ext(
+                        s(ringOne(fst(K))),
+                        λ y => y,
+                        λ z => path i => fst(p)(oneScalar[R, Z](K, U, z, i))
+                    ) in
+                path i => e(i, x)
+            )
+        )
+    )
+
+pub def cohomologyModule[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): Module(R, Cohomology[X](C, n), K) =
+    (
+        cohomologyAbelian[X](C, n),
+        (cohomologyScale[R, X](K, C, V, n), cohomologyModuleLaws[R, X](K, C, V, n))
+    )
+
+pub lemma cohomologyScaleClass[R: Type, X: Nat -> Type](
+    K: CommRing(R),
+    C: Cochain(X),
+    V: CochainModule[R, X](K, C),
+    n: Nat,
+    a: R,
+    x: Cocycle[X](C, n)
+): Path(
+    Cohomology[X](C, n),
+    cohomologyScale[R, X](K, C, V, n, a, cohomologyClass[X](C, n, x)),
+    cohomologyClass[X](C, n, scalar[R, Cocycle[X](C, n)](K, cocycleModule[R, X](K, C, V, n), a, x))
+) =
+    refl
+
+pub def classLinear[R: Type, X: Nat -> Type](K: CommRing(R), C: Cochain(X), V: CochainModule[R, X](K, C), n: Nat): LinearMap[R, Cocycle[X](C, n), Cohomology[X](C, n)](K, cocycleModule[R, X](K, C, V, n), cohomologyModule[R, X](K, C, V, n)) =
+    (classProjection[X](C, n), λ a => λ x => refl)

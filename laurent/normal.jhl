@@ -1,0 +1,167 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/awayinduction.jhl" { awayPowerInd, awayRegularInjective }
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/localring.jhl" { cancelUnit }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, ringZero, times }
+import "../algebra/ringhom.jhl" { ringSet }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+import "../foundations/unit.jhl" { One }
+import "core.jhl" { Laurent, laurentInverse, laurentLeft, laurentRing, laurentT, laurentU }
+import "division.jhl" { polyCons, polyHead, polyHeadCons, polyShiftInjective, polyTail, polyTailCons }
+import "divisioninduction.jhl" { polyHornerInd }
+import "parts.jhl" { LaurentParts, laurentCombine, partsGroup }
+import "shift.jhl" {
+    combineForward,
+    combineLeft,
+    combineNonnegative,
+    partsBackward,
+    partsForwardBack,
+    partsForwardInjective
+}
+
+// No assumption on the coefficients is needed to embed R[t] in R[t,1/t].
+pub opaque laurentLeftInjective[R: Type](K: CommRing(R)): Injective(Univariate(K), Laurent(K), fst(laurentLeft(K))) =
+    awayRegularInjective(polyRing(K, One), polyT(K), polyShiftInjective(K))
+
+// Hold the two negative tails fixed and compare arbitrary constant and
+// positive coefficients. Multiplying both presentations by t shortens
+// each negative tail by one coefficient.
+private def UniqueAt[R: Type](K: CommRing(R), y: Univariate(K), v: Univariate(K)): Type =
+    let P = Univariate(K) in
+    let f = laurentCombine(K) in
+    Pi(c: R, Pi(x: P, Pi(d: R, Pi(u: P, Path(Laurent(K), f((c, (x, y))), f((d, (u, v)))) -> Path(LaurentParts(K), (c, (x, y)), (d, (u, v)))))))
+
+private opaque uniqueProp[R: Type](K: CommRing(R), y: Univariate(K), v: Univariate(K)): IsProp(UniqueAt(K, y, v)) =
+    λ a => λ b => path i => λ c => λ x => λ d => λ u => λ e => groupSet(partsGroup(K), (c, (x, y)), (d, (u, v)), a(c, x, d, u, e), b(c, x, d, u, e), i)
+
+private opaque uniqueBase[R: Type](K: CommRing(R)): UniqueAt(K, ringZero(fst(polyRing(K, One))), ringZero(fst(polyRing(K, One)))) =
+    let P = Univariate(K) in
+    let z = ringZero(fst(polyRing(K, One))) in
+    λ c => λ x => λ d => λ u => λ e => let q = path i => hcomp(
+            Laurent(K),
+            e(i),
+            rev(i),
+            path j => combineNonnegative(K, c, x, j),
+            i,
+            path j => combineNonnegative(K, d, u, j)
+        ) in
+    let p = laurentLeftInjective(K, polyCons(K, c, x), polyCons(K, d, u), q) in
+    path i => (
+        hcomp(
+            R,
+            polyHead(K, p(i)),
+            rev(i),
+            path j => polyHeadCons(K, c, x, j),
+            i,
+            path j => polyHeadCons(K, d, u, j)
+        ),
+        (
+            hcomp(
+                P,
+                polyTail(K, p(i)),
+                rev(i),
+                path j => polyTailCons(K, c, x, j),
+                i,
+                path j => polyTailCons(K, d, u, j)
+            ),
+            z
+        )
+    )
+
+private opaque uniqueStep[R: Type](
+    K: CommRing(R),
+    y: Univariate(K),
+    v: Univariate(K),
+    h: UniqueAt(K, polyTail(K, y), polyTail(K, v))
+): UniqueAt(K, y, v) =
+    let L = Laurent(K) in
+    let m = times(fst(laurentRing(K)), laurentT(K)) in
+    λ c => λ x => λ d => λ u => λ e => let z: LaurentParts(K) = (c, (x, y)) in
+    let w: LaurentParts(K) = (d, (u, v)) in
+    let q = path i => hcomp(
+            L,
+            m(e(i)),
+            rev(i),
+            path j => combineForward(K, z, rev(j)),
+            i,
+            path j => combineForward(K, w, rev(j))
+        ) in
+    partsForwardInjective(
+        K,
+        z,
+        w,
+        h(polyHead(K, y), polyCons(K, c, x), polyHead(K, v), polyCons(K, d, u), q)
+    )
+
+private opaque uniqueAll[R: Type](K: CommRing(R), y: Univariate(K), v: Univariate(K)): UniqueAt(K, y, v) =
+    let P = Univariate(K) in
+    let z = ringZero(fst(polyRing(K, One))) in
+    let empty_ = polyHornerInd[R](
+            K,
+            UniqueAt(K, z),
+            uniqueProp(K, z),
+            uniqueBase(K),
+            λ d => λ p => λ h => uniqueStep(
+                K,
+                z,
+                polyCons(K, d, p),
+                transport(path i => UniqueAt(K, z, polyTailCons(K, d, p, rev(i))), h)
+            )
+        ) in
+    let Q = λ p: P => Pi(q: P, UniqueAt(K, p, q)) in
+    polyHornerInd[R](
+        K,
+        Q,
+        λ p => λ a => λ b => path i => λ q => uniqueProp(K, p, q, a(q), b(q), i),
+        empty_,
+        λ c => λ p => λ h => λ q => let t = polyTail(K, q) in
+        uniqueStep(
+            K,
+            polyCons(K, c, p),
+            q,
+            transport(path i => UniqueAt(K, polyTailCons(K, c, p, rev(i)), t), h(t))
+        ),
+        y,
+        v
+    )
+
+pub opaque laurentCombineInjective[R: Type](K: CommRing(R)): Injective(LaurentParts(K), Laurent(K), laurentCombine(K)) =
+    λ z => λ w => uniqueAll(K, snd(snd(z)), snd(snd(w)), fst(z), fst(snd(z)), fst(w), fst(snd(w)))
+
+// The normal form is unique, so we may eliminate the truncated choice
+// of a numerator and a power of t directly into its fiber.
+pub opaque laurentNormal[R: Type](K: CommRing(R), b: Laurent(K)): FiberOf(LaurentParts(K), Laurent(K), laurentCombine(K), b) =
+    let P = Univariate(K) in
+    let C = polyRing(K, One) in
+    let D = laurentRing(K) in
+    let f = laurentCombine(K) in
+    let Q = FiberOf(LaurentParts(K), Laurent(K), f) in
+    let s = fiberProp(f, ringSet(D), laurentCombineInjective(K)) in
+    let z = ringZero(fst(C)) in
+    let t = laurentT(K) in
+    awayPowerInd[P](
+        C,
+        polyT(K),
+        Q,
+        s,
+        λ x => ((polyHead(K, x), (polyTail(K, x), z)), combineLeft(K, x)),
+        λ y => λ a => let w = fst(a) in
+        let x = partsBackward(K, w) in
+        let p = concat(sym(combineForward(K, x)), f(w), path i => f(partsForwardBack(K, w, i))) in
+        (
+            x,
+            cancelUnit(
+                D,
+                t,
+                (laurentU(K), laurentInverse(K)),
+                f(x),
+                y,
+                concat(p, times(fst(D), t, y), snd(a))
+            )
+        ),
+        b
+    )

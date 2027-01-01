@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, inverse, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homInverse, homUnit }
+import "../algebra/module.jhl" { oneScalar, scalar, scalarAssoc, scalarHom }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../differential/kahler.jhl" { Kahler, kahlerModule }
+import "../differential/represent.jhl" { formsInd }
+import "../foundations/cubical.jhl" { concat, sym }
+import "eliminate.jhl" { nextExt }
+import "forms.jhl" { Forms, formPair, formsModule, wedgeD }
+
+// To compare additive maps on Ω¹, strengthen the motive to compare
+// every scalar multiple. There is no assumption of A-linearity.
+pub opaque additiveFormExt[R: Type, A: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    G: AbelianGroup(N),
+    f: GroupHom(Kahler[R, A](K, C, h), N, fst(fst(kahlerModule[R, A](K, C, h))), fst(G)),
+    g: GroupHom(Kahler[R, A](K, C, h), N, fst(fst(kahlerModule[R, A](K, C, h))), fst(G)),
+    eq: Pi(a: A, Pi(b: A, Path(
+        N,
+        fst(f)(wedgeD[R, A](K, C, h, zero, a, b)),
+        fst(g)(wedgeD[R, A](K, C, h, zero, a, b))
+    ))),
+    t: Kahler[R, A](K, C, h)
+): Path(N, fst(f)(t), fst(g)(t)) =
+    let L = Kahler[R, A](K, C, h) in
+    let U = kahlerModule[R, A](K, C, h) in
+    let H = fst(fst(U)) in
+    let B = fst(G) in
+    let s = scalar[A, L](C, U) in
+    let u = λ a: A => composeHom[L, L, N](H, H, B, scalarHom[A, L](C, U, a), f) in
+    let v = λ a: A => composeHom[L, L, N](H, H, B, scalarHom[A, L](C, U, a), g) in
+    let P = λ x: L => Pi(a: A, Path(N, fst(f)(s(a, x)), fst(g)(s(a, x)))) in
+    let p = formsInd[R, A](
+            C,
+            fst(h),
+            P,
+            λ x => λ l => λ r => path i => λ a => groupSet(B, fst(f)(s(a, x)), fst(g)(s(a, x)), l(a), r(a), i),
+            eq,
+            λ a => concat(
+                homUnit[L, N](H, B, u(a)),
+                fst(v(a))(unit(H)),
+                sym(homUnit[L, N](H, B, v(a)))
+            ),
+            λ x => λ l => λ a => path i => hcomp(
+                N,
+                inverse(B, l(a, i)),
+                rev(i),
+                path k => homInverse[L, N](H, B, u(a), x, rev(k)),
+                i,
+                path k => homInverse[L, N](H, B, v(a), x, rev(k))
+            ),
+            λ x => λ y => λ l => λ r => λ a => path i => hcomp(
+                N,
+                mul(B, l(a, i), r(a, i)),
+                rev(i),
+                path k => snd(u(a))(x)(y)(rev(k)),
+                i,
+                path k => snd(v(a))(x)(y)(rev(k))
+            ),
+            λ b => λ x => λ l => λ a => path i => hcomp(
+                N,
+                l(times(fst(C), a, b), i),
+                rev(i),
+                path k => fst(f)(scalarAssoc[A, L](C, U, a, b, x, k)),
+                i,
+                path k => fst(g)(scalarAssoc[A, L](C, U, a, b, x, k))
+            ),
+            t,
+            ringOne(fst(C))
+        ) in
+    path i => hcomp(
+        N,
+        p(i),
+        rev(i),
+        path k => fst(f)(oneScalar[A, L](C, U, t, k)),
+        i,
+        path k => fst(g)(oneScalar[A, L](C, U, t, k))
+    )
+
+// In every positive degree the products da ∧ y generate additively.
+pub opaque formsHomExt[R: Type, A: Type, N: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), G: AbelianGroup(N), n: Nat): Pi(f: GroupHom(Forms[R, A](K, C, h, suc(n)), N, fst(fst(formsModule[R, A](K, C, h, suc(n)))), fst(G)), Pi(g: GroupHom(Forms[R, A](K, C, h, suc(n)), N, fst(fst(formsModule[R, A](K, C, h, suc(n)))), fst(G)), (Pi(a: A, Pi(x: Forms[R, A](K, C, h, n), Path(N, fst(f)(wedgeD[R, A](K, C, h, n, a, x)), fst(g)(wedgeD[R, A](K, C, h, n, a, x)))))) -> Pi(t: Forms[R, A](K, C, h, suc(n)), Path(N, fst(f)(t), fst(g)(t))))) =
+    match n {
+        zero => additiveFormExt[R, A, N](K, C, h, G),
+        suc(k) => nextExt[R, A, N](C, fst(h), formPair[R, A](K, C, h, k), G)
+    }

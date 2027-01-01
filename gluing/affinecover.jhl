@@ -1,0 +1,165 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/disjunction.jhl" { Or, orMap, orRec }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { OpenImmersion, fromImage, imageOpen }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/scheme.jhl" {
+    AffineChart,
+    AffineNeighborhood,
+    IsAffine,
+    LocallyAffine,
+    Scheme,
+    chartCompose,
+    chartOpen
+}
+import "../geometry/space.jhl" { OpenCover, Points, whole }
+import "cover.jhl" { BinaryCover, chartEmbedding }
+import "generators.jhl" { ChartCover }
+
+// A chart around the preimage of s gives a chart around s by composing
+// the two open immersions. Only membership needs transport.
+pub opaque chartMemberImage(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    j: OpenImmersion(X, S),
+    s: Points(fst(S)),
+    v: fst(imageOpen(X, S, j))(s),
+    c: AffineChart(X),
+    u: fst(chartOpen(X, c))(fst(fromImage(X, S, j, s, v)))
+): fst(chartOpen(S, chartCompose(X, S, j, c)))(s) =
+    let p = fromImage(X, S, j, s, v) in
+    let W = snd(fst(snd(j)))(chartOpen(X, c)) in
+    transport(path i => fst(fst(W))(snd(p)(i)), fst(snd(W))(fst(p))(u))
+
+private opaque affineAtImage(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    j: OpenImmersion(X, S),
+    h: LocallyAffine(X),
+    s: Points(fst(S)),
+    Q: Type,
+    t: IsProp(Q),
+    f: AffineNeighborhood(S, s) -> Q,
+    v: fst(imageOpen(X, S, j))(s)
+): Q =
+    h(
+        fst(fromImage(X, S, j, s, v)),
+        Q,
+        t,
+        λ w => f((
+                chartCompose(X, S, j, fst(w)),
+                chartMemberImage(X, S, j, s, v, fst(w), snd(w))
+            ))
+    )
+
+// Eliminate the cover and the local chart witnesses into the same small
+// proposition. This does not select an index at every point.
+pub opaque locallyAffineCover(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    top: BinaryCover(fst(S), X, Y, chartEmbedding(X, S, l), chartEmbedding(Y, S, r)),
+    h: LocallyAffine(X),
+    k: LocallyAffine(Y)
+): LocallyAffine(S) =
+    λ s => λ Q => λ t => λ f => orRec[fst(imageOpen(X, S, l))(s), fst(imageOpen(Y, S, r))(s), Q](
+        t,
+        affineAtImage(X, S, l, h, s, Q, t, f),
+        affineAtImage(Y, S, r, k, s, Q, t, f),
+        top(s)
+    )
+
+pub opaque locallyAffineOnCharts(
+    S: LocallyRingedSpace,
+    I_: Type,
+    X: I_ -> LocallyRingedSpace,
+    j: Pi(i: I_, OpenImmersion(X(i), S)),
+    top: ChartCover(fst(S), I_, X, λ i => chartEmbedding(X(i), S, j(i))),
+    h: Pi(i: I_, LocallyAffine(X(i)))
+): LocallyAffine(S) =
+    λ s => λ Q => λ t => λ f => truncRec[Sigma(i: I_, fst(imageOpen(X(i), S, j(i)))(s)), Q](
+        λ u => let i = fst(u) in
+        affineAtImage(X(i), S, j(i), h(i), s, Q, t, f, snd(u)),
+        t,
+        top(s)
+    )
+
+// Indexing the charts explicitly makes the underlying open cover usable
+// by the sheaf gluing theorem.
+pub def AffineCover(S: LocallyRingedSpace, I_: Type): Type(1) =
+    Sigma(c: I_ -> AffineChart(S), OpenCover(fst(S), whole(fst(S)), I_, λ i => chartOpen(S, c(i))))
+
+pub opaque locallyAffineFromCover(S: LocallyRingedSpace, I_: Type, a: AffineCover(S, I_)): LocallyAffine(S) =
+    λ s => λ Q => λ t => λ f => truncRec[Sigma(i: I_, fst(chartOpen(S, fst(a)(i)))(s)), Q](λ w => f((fst(a)(fst(w)), snd(w))), t, snd(snd(a))(s)(star))
+
+pub def twoChartCover(
+    S: LocallyRingedSpace,
+    l: AffineChart(S),
+    r: AffineChart(S),
+    top: Pi(s: Points(fst(S)), Or(fst(chartOpen(S, l))(s), fst(chartOpen(S, r))(s)))
+): AffineCover(S, Bool) =
+    let c = λ b: Bool => if b { r } else { l } in
+    (
+        c,
+        (
+            λ b => λ s => λ v => star,
+            λ s => λ v => let W = Sigma(b: Bool, fst(chartOpen(S, c(b)))(s)) in
+            orRec[fst(chartOpen(S, l))(s), fst(chartOpen(S, r))(s), Trunc(W)](
+                truncIsProp(W),
+                λ u => inc(W, (false, u)),
+                λ u => inc(W, (true, u)),
+                top(s)
+            )
+        )
+    )
+
+pub def binaryAffineCover(
+    X: Scheme,
+    Y: Scheme,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(fst(X), S),
+    r: OpenImmersion(fst(Y), S),
+    top: BinaryCover(fst(S), fst(X), fst(Y), chartEmbedding(fst(X), S, l), chartEmbedding(fst(Y), S, r)),
+    h: IsAffine(X),
+    k: IsAffine(Y)
+): AffineCover(S, Bool) =
+    let c = chartCompose(fst(X), S, l, fst(h)) in
+    let d = chartCompose(fst(Y), S, r, fst(k)) in
+    twoChartCover(
+        S,
+        c,
+        d,
+        λ s => orMap[
+            fst(imageOpen(fst(X), S, l))(s),
+            fst(imageOpen(fst(Y), S, r))(s),
+            fst(chartOpen(S, c))(s),
+            fst(chartOpen(S, d))(s)
+        ](
+            λ v => chartMemberImage(fst(X), S, l, s, v, fst(h), snd(h)(fst(fromImage(fst(X), S, l, s, v)))),
+            λ v => chartMemberImage(fst(Y), S, r, s, v, fst(k), snd(k)(fst(fromImage(fst(Y), S, r, s, v)))),
+            top(s)
+        )
+    )
+
+// For spectra the original immersions themselves are the two charts.
+pub def specAffineCover[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(affineSpace(C), S),
+    r: OpenImmersion(affineSpace(D), S),
+    top: BinaryCover(
+        fst(S),
+        affineSpace(C),
+        affineSpace(D),
+        chartEmbedding(affineSpace(C), S, l),
+        chartEmbedding(affineSpace(D), S, r)
+    )
+): AffineCover(S, Bool) =
+    twoChartCover(S, (A, (C, l)), (B, (D, r)), top)

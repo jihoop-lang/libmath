@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/localring.jhl" { IsLocal, IsUnit }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/decidable.jhl" { Decidable }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/over.jhl" { MapOver, mapOverSet }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/spectrum.jhl" { closedPoint }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../gluing/localcharts.jhl" { localChartLift }
+import "localvalues.jhl" { LocalValues, fromLocalValues, localValuesEquiv }
+import "valuecover.jhl" { ChartParameters, chartValue, chartValueInjective, chartValueLift, chartValuesCover }
+import "valuepoint.jhl" { insideFirst, outsideFirst }
+
+// Membership in the overlap at the closed point decides whether the
+// whole map from Spec(C) factors through the first chart.
+private opaque localChartInverse[A: Type](
+    C: CommRing(A),
+    c: IsLocal(C),
+    test: Pi(a: A, Decidable(IsUnit(C, a))),
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, X),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(X, S),
+    d: GlueDiagram(Z, X, X, j, k, S, l, r),
+    B: LocallyRingedSpace,
+    h: LRMorphism(affineSpace(C), B),
+    q: LRMorphism(X, B),
+    p: LRMorphism(S, B),
+    e: Path(LRMorphism(X, B), composeLR(X, S, B, fst(l), p), q),
+    t: Path(LRMorphism(X, B), composeLR(X, S, B, fst(r), p), q),
+    u: ChartParameters(A, affineSpace(C), X, B, h, q),
+    unit: Pi(b: A, fst(imageOpen(Z, X, k))(fst(fst(u)(b))(closedPoint(C, c))) -> IsUnit(C, b)),
+    inside: Pi(b: A, IsUnit(C, b) -> fst(imageOpen(Z, X, k))(fst(fst(u)(b))(closedPoint(C, c))))
+): BiInv(
+    LocalValues(C),
+    MapOver(affineSpace(C), S, B, h, p),
+    fromLocalValues.{1}[A, MapOver(affineSpace(C), S, B, h, p)](
+        C,
+        chartValue[A](affineSpace(C), X, S, B, h, q, p, u, l, e),
+        chartValue[A](affineSpace(C), X, S, B, h, q, p, u, r, t)
+    )
+) =
+    let W = affineSpace(C) in
+    let Y = MapOver(W, S, B, h, p) in
+    let f = chartValue[A](W, X, S, B, h, q, p, u, l, e) in
+    let g = chartValue[A](W, X, S, B, h, q, p, u, r, t) in
+    let inj = chartValueInjective[A](W, X, S, B, h, q, p, u) in
+    snd(localValuesEquiv.{1}[A, Y](
+            C,
+            test,
+            mapOverSet(W, S, B, h, p),
+            f,
+            g,
+            inj(l, e),
+            inj(r, t),
+            λ a => λ b => λ n => λ v => outsideFirst(
+                W,
+                Z,
+                X,
+                j,
+                k,
+                S,
+                l,
+                r,
+                d,
+                closedPoint(C, c),
+                fst(u)(b),
+                λ w => n(unit(b, w)),
+                fst(u)(a),
+                path i => fst(v(i))
+            ),
+            λ b => λ z => let x = fst(fst(u)(b))(closedPoint(C, c)) in
+            let v = insideFirst(Z, X, j, k, S, l, r, d, x, inside(b, z)) in
+            let w = localChartLift[A](C, c, X, S, l, fst(g(b)), v) in
+            chartValueLift[A](W, X, S, B, h, q, p, u, l, e, g(b), fst(w), snd(w)),
+            chartValuesCover[A, A](C, c, X, S, B, h, q, p, u, l, r, fst(d), e, t)
+        ))
+
+// The forward map computes on both alternatives. Keep the inverse
+// proof opaque when specializing to geometric charts.
+pub def localChartPointEquiv[A: Type](
+    C: CommRing(A),
+    c: IsLocal(C),
+    test: Pi(a: A, Decidable(IsUnit(C, a))),
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, X),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(X, S),
+    d: GlueDiagram(Z, X, X, j, k, S, l, r),
+    B: LocallyRingedSpace,
+    h: LRMorphism(affineSpace(C), B),
+    q: LRMorphism(X, B),
+    p: LRMorphism(S, B),
+    e: Path(LRMorphism(X, B), composeLR(X, S, B, fst(l), p), q),
+    t: Path(LRMorphism(X, B), composeLR(X, S, B, fst(r), p), q),
+    u: ChartParameters(A, affineSpace(C), X, B, h, q),
+    unit: Pi(b: A, fst(imageOpen(Z, X, k))(fst(fst(u)(b))(closedPoint(C, c))) -> IsUnit(C, b)),
+    inside: Pi(b: A, IsUnit(C, b) -> fst(imageOpen(Z, X, k))(fst(fst(u)(b))(closedPoint(C, c))))
+): BiEquiv(LocalValues(C), MapOver(affineSpace(C), S, B, h, p)) =
+    let v = chartValue[A](affineSpace(C), X, S, B, h, q, p, u) in
+    (
+        fromLocalValues.{1}[A, MapOver(affineSpace(C), S, B, h, p)](C, v(l, e), v(r, t)),
+        localChartInverse[A](C, c, test, Z, X, j, k, S, l, r, d, B, h, q, p, e, t, u, unit, inside)
+    )

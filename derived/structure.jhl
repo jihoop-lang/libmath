@@ -1,0 +1,213 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { F2, f2Add, f2CommRing, f2Inverse }
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/localization.jhl" { localizationHom }
+import "../algebra/loclift.jhl" { Inverts, locLiftBeta, undoFraction, undoLocalization }
+import "../algebra/ring.jhl" { CommRing, plus, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom, ringHomExt, ringSet }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { onePath, star }
+import "../geometry/affine.jhl" { structureRingSheaf }
+import "../geometry/fieldspec.jhl" { fieldPoints }
+import "../geometry/ringsheaf.jhl" { RingSections, sectionAdd, sectionMul, sectionOne }
+import "../geometry/sheaf.jhl" { Formula, Regular, Section, generatorSection, sectionExt }
+import "../geometry/space.jhl" { Open, Points, Space, nearMap, whole }
+import "../geometry/spectrum.jhl" { Spec, basicOne, basicZero, pointDen }
+import "../geometry/stalk.jhl" { Stalk, stalkRing }
+import "../geometry/structure.jhl" { structureSheaf }
+import "../geometry/zariski.jhl" { zariski }
+import "bar.jhl" { simplicialBar }
+import "components.jhl" { ComponentsRing }
+import "componentsheaf.jhl" { ComponentsSheaf }
+import "operators.jhl" { zeroRoot }
+import "pi.jhl" { SimplicialPi, simplicialPiGroup }
+import "point.jhl" { pointHomotopy }
+import "power.jhl" { Bar, barRing }
+import "sheaf.jhl" {
+    Fibers,
+    SimplicialSheaf,
+    constantDiagram,
+    degreeSheaf,
+    diagramAt,
+    locallyConstant,
+    onSections
+}
+import "simplex.jhl" { SimplexOp }
+import "simplicial.jhl" { act }
+import "truncation.jhl" { derivedPoint, facesAgree }
+
+// On the self-intersection the two faces already agree. Any
+// isomorphism out of the vertices therefore presents the components.
+pub opaque vertexIso[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    k: RingHom(B, A, D, C),
+    left: Pi(a: A, Path(A, fst(k)(fst(h)(a)), a)),
+    right: Pi(b: B, Path(B, fst(h)(fst(k)(b)), b))
+): ComponentsRing[Bar(A), B](simplicialBar(C, zeroRoot(C)), D, h) =
+    (
+        λ x => path i => fst(h)(facesAgree(C, x, i)),
+        λ E => λ L => λ f => λ p => let l = composeRingHom[B, A, E](D, C, L, k, f) in
+        (
+            l,
+            (
+                λ x => path i => fst(f)(left(x, i)),
+                λ g => λ q => ringHomExt[B, E](
+                    D,
+                    L,
+                    g,
+                    l,
+                    λ b => concat(path i => fst(g)(right(b, rev(i))), fst(l)(b), q(fst(k)(b)))
+                )
+            )
+        )
+    )
+
+// A locally constant coefficient b has the local formula b/1.
+pub opaque localizeRegular[A: Type](
+    C: CommRing(A),
+    U: Open(zariski(C)),
+    a: Section(zariski(C), locallyConstant(zariski(C), A, ringSet(C)), U)
+): Regular(
+    zariski(C),
+    structureSheaf(C),
+    U,
+    λ p => λ u => localize(C, pointDen(C, p), fst(a)(p)(u))
+) =
+    let T = zariski(C) in
+    let H = locallyConstant(T, A, ringSet(C)) in
+    let b = λ p: Spec(C) => λ u: fst(U)(p) => localize(C, pointDen(C, p), fst(a)(p)(u)) in
+    λ p => λ u => λ Q => λ s => λ k => snd(a)(p)(u)(Q)(s)(λ g => λ w => let t: Prod(A, A) = (g, ringOne(fst(C))) in
+    k(
+        t,
+        nearMap(
+            T,
+            p,
+            Formula(T, H, U, fst(a), g),
+            Formula(T, structureSheaf(C), U, b, t),
+            λ q => λ r => (
+                basicOne(C, q),
+                λ v => path i => localize(C, pointDen(C, q), snd(r)(v)(i))
+            ),
+            w
+        )
+    ))
+
+pub def pointSpace(): Space = zariski(f2CommRing)
+
+pub def derivedStructure(): SimplicialSheaf(pointSpace) =
+    constantDiagram[fst(derivedPoint)](pointSpace, snd(derivedPoint))
+
+pub lemma structureComponents(): ComponentsSheaf(pointSpace, derivedStructure, structureRingSheaf(f2CommRing)) =
+    let C = f2CommRing in
+    (
+        λ p => localizationHom(C, pointDen(C, p)),
+        (
+            localizeRegular(C),
+            λ p => let S = pointDen(C, p) in
+            let u: Inverts[Bool, Bool](C, S, C, idRingHom(C)) = λ t => f2Inverse(
+                    fst(t),
+                    λ e => basicZero(C, p, transport(path i => fst(p)(e(i)), snd(t)))
+                ) in
+            vertexIso[Bool, Stalk(C, p)](
+                C,
+                stalkRing(C, p),
+                localizationHom(C, S),
+                undoLocalization(C, S, u),
+                locLiftBeta[Bool, Bool](C, S, C, idRingHom(C), u),
+                undoFraction(C, S, u)
+            )
+        )
+    )
+
+// The simplicial ring at every point has the previously computed
+// homotopy groups. This statement uses the stalks of the sheaf itself.
+pub lemma stalkHomotopy(p: Points(pointSpace), n: Nat): GroupIso(
+    SimplicialPi[Fibers(pointSpace, fst(derivedStructure), p)](diagramAt(pointSpace, derivedStructure, p), n),
+    Bool,
+    simplicialPiGroup[Fibers(pointSpace, fst(derivedStructure), p)](diagramAt(pointSpace, derivedStructure, p), n),
+    fst(f2Add)
+) =
+    pointHomotopy(n)
+
+// Evaluation at the unique point recovers the whole diagram on
+// global sections. The inverse sends a coefficient to its constant section.
+pub def globalDegree(n: Nat): Type(1) =
+    RingSections(pointSpace, degreeSheaf(pointSpace, derivedStructure, n), whole(pointSpace))
+
+pub def evaluatePoint(p: Points(pointSpace), n: Nat, s: globalDegree(n)): Bar(Bool, n) =
+    fst(s)(p)(star)
+
+pub def globalCoefficient(n: Nat, x: Bar(Bool, n)): globalDegree(n) =
+    generatorSection(pointSpace, fst(derivedStructure)(n), x)
+
+pub lemma globalDiagram(p: Points(pointSpace), n: Nat): BiEquiv(Bar(Bool, n), globalDegree(n)) =
+    let H = fst(derivedStructure)(n) in
+    let g = evaluatePoint(p, n) in
+    (
+        globalCoefficient(n),
+        (
+            (g, λ x => refl),
+            (
+                g,
+                λ s => sectionExt(
+                    pointSpace,
+                    H,
+                    whole(pointSpace),
+                    globalCoefficient(n, g(s)),
+                    s,
+                    λ q => λ u => path i => fst(s)(fieldPoints(F2, p, q, i))(onePath(u, i))
+                )
+            )
+        )
+    )
+
+pub lemma evaluateOperator(p: Points(pointSpace), n: Nat, m: Nat, f: SimplexOp(n, m), a: globalDegree(n)): Path(
+    Bar(Bool, m),
+    evaluatePoint(p, m, onSections(pointSpace, derivedStructure, n, m, f, whole(pointSpace), a)),
+    fst(act[fst(derivedPoint)](snd(derivedPoint), n, m, f))(evaluatePoint(p, n, a))
+) =
+    refl
+
+pub opaque evaluateLaws(p: Points(pointSpace), n: Nat): Sigma(add: Pi(x: globalDegree(n), Pi(y: globalDegree(n), Path(
+    Bar(Bool, n),
+    evaluatePoint(
+        p,
+        n,
+        sectionAdd(
+            pointSpace,
+            degreeSheaf(pointSpace, derivedStructure, n),
+            whole(pointSpace),
+            x,
+            y
+        )
+    ),
+    plus(fst(barRing(f2CommRing, n)), evaluatePoint(p, n, x), evaluatePoint(p, n, y))
+))), Sigma(mult: Pi(x: globalDegree(n), Pi(y: globalDegree(n), Path(
+    Bar(Bool, n),
+    evaluatePoint(
+        p,
+        n,
+        sectionMul(
+            pointSpace,
+            degreeSheaf(pointSpace, derivedStructure, n),
+            whole(pointSpace),
+            x,
+            y
+        )
+    ),
+    times(fst(barRing(f2CommRing, n)), evaluatePoint(p, n, x), evaluatePoint(p, n, y))
+))), Path(
+    Bar(Bool, n),
+    evaluatePoint(
+        p,
+        n,
+        sectionOne(pointSpace, degreeSheaf(pointSpace, derivedStructure, n), whole(pointSpace))
+    ),
+    ringOne(fst(barRing(f2CommRing, n)))
+))) =
+    (λ x => λ y => refl, (λ x => λ y => refl, refl))

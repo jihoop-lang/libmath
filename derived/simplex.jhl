@@ -1,0 +1,269 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { Category, makeCategory }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { More, Slot, firstSlot, laterSlot, moreSet, slotSet }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, absurd }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, boolSet, injectiveSet, subtypePath, subtypeSet }
+import "interval.jhl" {
+    Cut,
+    CutMap,
+    advanceCuts,
+    dropFirst,
+    earlyFace,
+    highCut,
+    insideCut,
+    lastFace,
+    lowCut,
+    onCuts,
+    onSameCuts,
+    repeatVertex,
+    sameCuts,
+    shiftCut,
+    thenCuts
+}
+
+// The interval presentation of Δᵒᵖ. Its object n is the ordered
+// sequence of cuts 0 < 1 < ... < n < n+1. The two outer values
+// are fixed by onCuts, so only the internal ones need an order test.
+pub def slotLe(n: Nat): Slot(n) -> Slot(n) -> Bool =
+    match n {
+        zero => λ x => match x {},
+        suc(k) with (le) => λ x => λ y => match x {
+                firstSlot => true,
+                laterSlot(i) => match y {
+                        firstSlot => false,
+                        laterSlot(j) => le(i, j)
+                    }
+            }
+    }
+
+pub opaque slotLeRefl(n: Nat): Pi(i: Slot(n), Path(Bool, slotLe(n, i, i), true)) =
+    match n {
+        zero => λ i => match i {},
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => refl,
+                laterSlot(l) => ih(l)
+            }
+    }
+
+pub def cutLe(n: Nat, x: Cut(Slot(n)), y: Cut(Slot(n))): Bool =
+    match x {
+        lowCut => true,
+        highCut => match y {
+                lowCut => false,
+                highCut => true,
+                insideCut(_) => false
+            },
+        insideCut(i) => match y {
+                lowCut => false,
+                highCut => true,
+                insideCut(j) => slotLe(n, i, j)
+            }
+    }
+
+pub def OrderedCuts(n: Nat, m: Nat, f: CutMap(n, m)): Type =
+    Pi(i: Slot(n), Pi(j: Slot(n), Path(Bool, slotLe(n, i, j), true) -> Path(Bool, cutLe(m, f(i), f(j)), true)))
+
+pub def SimplexOp(n: Nat, m: Nat): Type = Sigma(f: CutMap(n, m), OrderedCuts(n, m, f))
+
+pub opaque orderedProp(n: Nat, m: Nat, f: CutMap(n, m)): IsProp(OrderedCuts(n, m, f)) =
+    λ p => λ q => path t => λ i => λ j => λ e => boolSet(cutLe(m, f(i), f(j)), true, p(i, j, e), q(i, j, e), t)
+
+pub opaque noSlotOrder(x: Bool, p: Path(Bool, false, true)): Path(Bool, x, true) =
+    absurd(Path(Bool, x, true), boolApart(false, p))
+
+pub opaque belowHigh(n: Nat, u: Cut(Slot(n))): Path(Bool, cutLe(n, u, highCut(Slot(n))), true) =
+    match u {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(_) => refl
+    }
+
+pub opaque orderedEndpoints(n: Nat, m: Nat, f: SimplexOp(n, m), x: Cut(Slot(n)), y: Cut(Slot(n))): Path(Bool, cutLe(n, x, y), true) -> Path(Bool, cutLe(m, onCuts(n, m, fst(f), x), onCuts(n, m, fst(f), y)), true) =
+    match x {
+        lowCut => λ p => refl,
+        highCut => match y {
+                lowCut => λ p => p,
+                highCut => λ p => refl,
+                insideCut(j) => noSlotOrder(cutLe(m, highCut(Slot(m)), fst(f)(j)))
+            },
+        insideCut(i) => match y {
+                lowCut => noSlotOrder(cutLe(m, fst(f)(i), lowCut(Slot(m)))),
+                highCut => λ p => belowHigh(m, fst(f)(i)),
+                insideCut(j) => snd(f)(i)(j)
+            }
+    }
+
+pub def simplexId(n: Nat): SimplexOp(n, n) = (sameCuts(n), λ i => λ j => λ p => p)
+
+pub def simplexCompose(n: Nat, m: Nat, k: Nat, f: SimplexOp(n, m), g: SimplexOp(m, k)): SimplexOp(n, k) =
+    (
+        thenCuts(n, m, k, fst(f), fst(g)),
+        λ i => λ j => λ e => orderedEndpoints(m, k, g, fst(f)(i), fst(f)(j), snd(f)(i)(j)(e))
+    )
+
+pub opaque dropOrdered(n: Nat): OrderedCuts(suc(n), n, dropFirst(n)) =
+    λ i => λ j => match i {
+        firstSlot => λ p => refl,
+        laterSlot(x) => match j {
+                firstSlot => λ p => p,
+                laterSlot(y) => λ p => p
+            }
+    }
+
+pub opaque firstBelow(n: Nat, u: Cut(Slot(n))): Path(Bool, cutLe(suc(n), insideCut(Slot(suc(n)), firstSlot(Slot(n))), shiftCut(n, u)), true) =
+    match u {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(_) => refl
+    }
+
+pub opaque shiftOrdered(n: Nat, x: Cut(Slot(n)), y: Cut(Slot(n))): Path(Bool, cutLe(n, x, y), true) -> Path(Bool, cutLe(suc(n), shiftCut(n, x), shiftCut(n, y)), true) =
+    match x {
+        lowCut => λ p => firstBelow(n, y),
+        highCut => match y {
+                lowCut => λ p => p,
+                highCut => λ p => p,
+                insideCut(_) => λ p => p
+            },
+        insideCut(_) => match y {
+                lowCut => λ p => p,
+                highCut => λ p => p,
+                insideCut(_) => λ p => p
+            }
+    }
+
+pub opaque advanceOrdered(n: Nat, m: Nat, f: CutMap(n, m), h: OrderedCuts(n, m, f)): OrderedCuts(suc(n), suc(m), advanceCuts(n, m, f)) =
+    λ i => λ j => match i {
+        firstSlot => λ p => match j {
+                firstSlot => refl,
+                laterSlot(y) => firstBelow(m, f(y))
+            },
+        laterSlot(x) => match j {
+                firstSlot => noSlotOrder(cutLe(
+                            suc(m),
+                            shiftCut(m, f(x)),
+                            insideCut(Slot(suc(m)), firstSlot(Slot(m)))
+                        )),
+                laterSlot(y) => λ p => shiftOrdered(m, f(x), f(y), h(x, y, p))
+            }
+    }
+
+pub opaque earlyOrdered(n: Nat): Pi(i: Slot(suc(n)), OrderedCuts(suc(n), n, earlyFace(n, i))) =
+    match n {
+        zero => λ i => dropOrdered(zero),
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => dropOrdered(suc(k)),
+                laterSlot(j) => advanceOrdered(suc(k), k, earlyFace(k, j), ih(j))
+            }
+    }
+
+pub opaque lastOrdered(n: Nat): OrderedCuts(suc(n), n, lastFace(n)) =
+    match n {
+        zero => λ i => λ j => λ p => refl,
+        suc(k) with (ih) => advanceOrdered(suc(k), k, lastFace(k), ih)
+    }
+
+pub opaque repeatOrdered(n: Nat): Pi(i: Slot(suc(n)), OrderedCuts(n, suc(n), repeatVertex(n, i))) =
+    match n {
+        zero => λ i => λ j => match j {},
+        suc(k) with (ih) => λ i => match i {
+                firstSlot => λ x => λ y => λ p => p,
+                laterSlot(j) => advanceOrdered(k, suc(k), repeatVertex(k, j), ih(j))
+            }
+    }
+
+pub def faceOp(n: Nat, i: Slot(suc(n))): SimplexOp(suc(n), n) =
+    (earlyFace(n, i), earlyOrdered(n, i))
+
+pub def initialFaceOp(): SimplexOp(suc(zero), zero) = faceOp(zero, firstSlot(Empty))
+
+pub def finalOp(n: Nat): SimplexOp(suc(n), n) = (lastFace(n), lastOrdered(n))
+
+pub def degeneracyOp(n: Nat, i: Slot(suc(n))): SimplexOp(n, suc(n)) =
+    (repeatVertex(n, i), repeatOrdered(n, i))
+
+pub opaque cutSet(n: Nat): IsSet(Cut(Slot(n))) =
+    let S = Slot(n) in
+    let put: Cut(S) -> More(More(S)) = λ u => match u {
+            lowCut => firstSlot(More(S)),
+            highCut => laterSlot(More(S), firstSlot(S)),
+            insideCut(i) => laterSlot(More(S), laterSlot(S, i))
+        } in
+    let get: More(More(S)) -> Cut(S) = λ i => match i {
+            firstSlot => lowCut(S),
+            laterSlot(j) => match j {
+                    firstSlot => highCut(S),
+                    laterSlot(x) => insideCut(S, x)
+                }
+        } in
+    let back: Pi(x: Cut(S), Path(Cut(S), get(put(x)), x)) = λ x => match x {
+            lowCut => refl,
+            highCut => refl,
+            insideCut(_) => refl
+        } in
+    injectiveSet[Cut(S), More(More(S))](
+        put,
+        moreSet(More(S), moreSet(S, slotSet(n))),
+        λ x => λ y => λ p => path i => hcomp(Cut(S), get(p(i)), rev(i), path j => back(x, j), i, path j => back(y, j))
+    )
+
+pub opaque simplexExt(
+    n: Nat,
+    m: Nat,
+    f: SimplexOp(n, m),
+    g: SimplexOp(n, m),
+    e: Pi(i: Slot(n), Path(Cut(Slot(m)), fst(f)(i), fst(g)(i)))
+): Path(SimplexOp(n, m), f, g) =
+    subtypePath[CutMap(n, m)](OrderedCuts(n, m), orderedProp(n, m), f, g, path j => λ i => e(i, j))
+
+// There is just one operator from degree zero to each degree.
+pub def degenerateOp(n: Nat): SimplexOp(zero, n) =
+    (λ i => match i {}, λ i => match i {})
+
+pub opaque degenerateUnique(n: Nat, f: SimplexOp(zero, n), g: SimplexOp(zero, n)): Path(SimplexOp(zero, n), f, g) =
+    simplexExt(zero, n, f, g, λ i => match i {})
+
+pub lemma onThenCuts(n: Nat, m: Nat, k: Nat, f: CutMap(n, m), g: CutMap(m, k), u: Cut(Slot(n))): Path(
+    Cut(Slot(k)),
+    onCuts(m, k, g, onCuts(n, m, f, u)),
+    onCuts(n, k, thenCuts(n, m, k, f, g), u)
+) =
+    match u {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(_) => refl
+    }
+
+pub def simplexOpposite(): Category(Nat) =
+    makeCategory[Nat](
+        SimplexOp,
+        simplexId,
+        simplexCompose,
+        λ n => λ m => subtypeSet[CutMap(n, m)](
+            OrderedCuts(n, m),
+            orderedProp(n, m),
+            arrowSet[Slot(n), Cut(Slot(m))](cutSet(m))
+        ),
+        (
+            λ n => λ m => λ f => simplexExt(n, m, simplexCompose(n, n, m, simplexId(n), f), f, λ i => refl),
+            (
+                λ n => λ m => λ f => simplexExt(
+                    n,
+                    m,
+                    simplexCompose(n, m, m, f, simplexId(m)),
+                    f,
+                    λ i => onSameCuts(m, fst(f)(i))
+                ),
+                λ n => λ m => λ k => λ l => λ f => λ g => λ h => simplexExt(
+                    n,
+                    l,
+                    simplexCompose(n, k, l, simplexCompose(n, m, k, f, g), h),
+                    simplexCompose(n, m, l, f, simplexCompose(m, k, l, g, h)),
+                    λ i => onThenCuts(m, k, l, fst(g), fst(h), fst(f)(i))
+                )
+            )
+        )
+    )

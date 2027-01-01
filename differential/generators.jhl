@@ -1,0 +1,126 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/generatedideal.jhl" { GeneratesIdeal }
+import "../algebra/group.jhl" { groupSet, mul, unit, unitMul }
+import "../algebra/groupkernel.jhl" { kernelNormal }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar, scalarZero }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/residueaction.jhl" { residueActsZero }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/sets.jhl" { subtypePath }
+import "quotient.jhl" { DerivationMod, KillsIdeal, ResidueDerivation, quotientDerivations }
+
+// For a derivation d with values in an A/I-module the intersection
+// of I with the additive kernel of d is an ideal. This allows testing
+// d(I) = 0 directly on generators of I.
+pub opaque derivationKernelIdeal[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W)
+): Ideal(C, λ a => Sigma(p: P(a), Path(M, fst(fst(d))(a), unit(fst(fst(W)))))) =
+    let G = fst(fst(W)) in
+    let z = unit(G) in
+    let f = fst(fst(d)) in
+    let T = fst(kernelNormal[A, M](additive(fst(C)), G, fst(d))) in
+    let S = fst(I_) in
+    let B = QuotRing(C, P) in
+    let V = restrictScalars[A, B, M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W) in
+    let s = scalar[A, M](C, V) in
+    (
+        (
+            λ x => λ u => λ v => path i => (fst(S)(x)(fst(u))(fst(v))(i), fst(T)(x)(snd(u))(snd(v))(i)),
+            (
+                (fst(snd(S)), fst(snd(T))),
+                (
+                    λ x => λ y => λ u => λ v => (
+                        fst(snd(snd(S)))(x)(y)(fst(u))(fst(v)),
+                        fst(snd(snd(T)))(x)(y)(snd(u))(snd(v))
+                    ),
+                    λ x => λ u => (snd(snd(snd(S)))(x)(fst(u)), snd(snd(snd(T)))(x)(snd(u)))
+                )
+            )
+        ),
+        λ a => λ x => λ u => let l = concat(path i => s(a, snd(u)(i)), z, scalarZero[A, M](C, V, a)) in
+        let r = residueActsZero[A, M](C, P, I_, W, x, fst(u), f(a)) in
+        (
+            snd(I_)(a)(x)(fst(u)),
+            concat(
+                fst(snd(d))(a)(x),
+                z,
+                concat(path i => mul(G, l(i), r(i)), z, unitMul(G, z))
+            )
+        )
+    )
+
+pub opaque derivationKillsGenerators[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    J: Type,
+    f: J -> A,
+    gen: GeneratesIdeal(C, P, J, f),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    d: DerivationMod[R, A, M](K, C, h, P, I_, W),
+    kills: Pi(j: J, Path(M, fst(fst(d))(f(j)), unit(fst(fst(W)))))
+): KillsIdeal[R, A, M](K, C, h, P, I_, W, d) =
+    let Q = λ a: A => Sigma(p: P(a), Path(M, fst(fst(d))(a), unit(fst(fst(W))))) in
+    let p = snd(gen)(Q)(derivationKernelIdeal[R, A, M](K, C, h, P, I_, W, d))(λ j => (fst(gen)(j), kills(j))) in
+    λ x => λ u => snd(p(x, u))
+
+// The inverse evaluates d on representatives. The family of
+// equations need not be finite or independent.
+pub def generatorDerivations[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    J: Type,
+    f: J -> A,
+    gen: GeneratesIdeal(C, P, J, f),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_))
+): BiEquiv(
+    ResidueDerivation[R, A, M](K, C, h, P, I_, W),
+    Sigma(d: DerivationMod[R, A, M](K, C, h, P, I_, W), Pi(j: J, Path(M, fst(fst(d))(f(j)), unit(fst(fst(W))))))
+) =
+    let L = ResidueDerivation[R, A, M](K, C, h, P, I_, W) in
+    let D = DerivationMod[R, A, M](K, C, h, P, I_, W) in
+    let G = fst(fst(W)) in
+    let H = KillsIdeal[R, A, M](K, C, h, P, I_, W) in
+    let T = λ d: D => Pi(j: J, Path(M, fst(fst(d))(f(j)), unit(G))) in
+    let X = Sigma(d: D, H(d)) in
+    let Y = Sigma(d: D, T(d)) in
+    let get: X -> Y = λ x => (fst(x), λ j => snd(x)(f(j))(fst(gen)(j))) in
+    let put: Y -> X = λ y => (
+            fst(y),
+            derivationKillsGenerators[R, A, M](K, C, h, P, I_, J, f, gen, W, fst(y), snd(y))
+        ) in
+    let e = quotientDerivations[R, A, M](K, C, h, P, I_, W) in
+    let u = equiv_[X, Y](
+            get,
+            put,
+            λ x => subtypePath[D](
+                H,
+                λ d => λ p => λ q => path i => λ b => λ v => groupSet(G, fst(fst(d))(b), unit(G), p(b, v), q(b, v), i),
+                put(get(x)),
+                x,
+                refl
+            ),
+            λ y => subtypePath[D](
+                T,
+                λ d => λ p => λ q => path i => λ j => groupSet(G, fst(fst(d))(f(j)), unit(G), p(j), q(j), i),
+                get(put(y)),
+                y,
+                refl
+            )
+        ) in
+    (λ d => get(fst(e)(d)), composeBiInv[L, X, Y](fst(e), get, snd(e), snd(u)))

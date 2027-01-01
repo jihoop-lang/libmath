@@ -1,0 +1,135 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv }
+import "../foundations/homotopy.jhl" { equivGroupoid }
+import "../foundations/pathequiv.jhl" { IsGroupoid, groupoidAlong, isGroupoidProp, pathEquiv }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, isSetProp }
+import "../foundations/univalence.jhl" { univalence }
+import "evaluation.jhl" { evaluationPaths }
+import "fundamental.jhl" { mapLoopConcat }
+import "higher.jhl" { DoubleLoop, higherLoopsContr, iteratedLoops }
+import "loopgroup.jhl" { loopGroup }
+import "pointed.jhl" { PointedMap }
+import "universecenter.jhl" { UniverseSquares, universeSquareGroup }
+import "unmarked.jhl" { UnmarkedFamily, byFamilyMark, unmarkedBasePaths }
+
+pub opaque fiberGroupoid[X: Type](a: X, A: Type, h: IsGroupoid(A), F: UnmarkedFamily(X, a, A)): IsGroupoid(fst(F)(a)) =
+    byFamilyMark[X, IsGroupoid(fst(F)(a))](
+        a,
+        A,
+        F,
+        isGroupoidProp(fst(F)(a)),
+        λ p => transport(path i => IsGroupoid(p(rev(i))), h)
+    )
+
+// The fiber must merely admit a marking. Use it to establish
+// discreteness of the corresponding space of pointed maps.
+private opaque markingsSet[X: Type](a: X, A: Type, s: IsSet(PointedMap.{0, 1}(X, a, Type, A)), F: UnmarkedFamily(X, a, A)): IsSet(PointedMap.{0, 1}(X, a, Type, fst(F)(a))) =
+    let P = λ B: Type => PointedMap.{0, 1}(X, a, Type, B) in
+    byFamilyMark.{1}[X, IsSet(P(fst(F)(a)))](
+        a,
+        A,
+        F,
+        isSetProp(P(fst(F)(a))),
+        λ p => transport(path i => IsSet(P(p(rev(i)))), s)
+    )
+
+pub def familyHigherPaths[X: Type](
+    a: X,
+    A: Type,
+    s: IsSet(PointedMap.{0, 1}(X, a, Type, A)),
+    F: UnmarkedFamily(X, a, A),
+    G: UnmarkedFamily(X, a, A),
+    p: Path(UnmarkedFamily(X, a, A), F, G),
+    q: Path(UnmarkedFamily(X, a, A), F, G)
+): BiEquiv(
+    Path(Path(UnmarkedFamily(X, a, A), F, G), p, q),
+    Path(Path(Type, fst(F)(a), fst(G)(a)), path i => fst(p(i))(a), path i => fst(q(i))(a))
+) =
+    let e = unmarkedBasePaths(a, A, F, G) in
+    let U = Path(Path(UnmarkedFamily(X, a, A), F, G), p, q) in
+    let V = Path(Path(X -> Type, fst(F), fst(G)), fst(e)(p), fst(e)(q)) in
+    let W = Path(
+            Path(Type, fst(F)(a), fst(G)(a)),
+            path i => fst(p(i))(a),
+            path i => fst(q(i))(a)
+        ) in
+    composeEquiv[U, V, W](
+        pathEquiv(e, p, q),
+        evaluationPaths.{0, 1}[X, Type](a, fst(F), fst(G), markingsSet(a, A, s, G), fst(e)(p), fst(e)(q))
+    )
+
+pub opaque familyPathGroupoid[X: Type](
+    a: X,
+    A: Type,
+    h: IsGroupoid(A),
+    s: IsSet(PointedMap.{0, 1}(X, a, Type, A)),
+    F: UnmarkedFamily(X, a, A),
+    G: UnmarkedFamily(X, a, A)
+): IsGroupoid(Path(UnmarkedFamily(X, a, A), F, G)) =
+    let B = fst(F)(a) in
+    let C = fst(G)(a) in
+    let g = groupoidAlong(univalence(B, C), equivGroupoid(B, C, fiberGroupoid(a, A, h, G))) in
+    λ p => λ q => let e = familyHigherPaths(a, A, s, F, G, p, q) in
+    let U = Path(Path(UnmarkedFamily(X, a, A), F, G), p, q) in
+    let V = Path(Path(Type, B, C), path i => fst(p(i))(a), path i => fst(q(i))(a)) in
+    injectiveSet[U, V](
+        fst(e),
+        g(path i => fst(p(i))(a), path i => fst(q(i))(a)),
+        biInjective(fst(e), snd(e))
+    )
+
+pub def familySquares[X: Type](a: X, A: Type, s: IsSet(PointedMap.{0, 1}(X, a, Type, A)), F: UnmarkedFamily(X, a, A)): BiEquiv(DoubleLoop(UnmarkedFamily(X, a, A), F), UniverseSquares(fst(F)(a))) =
+    familyHigherPaths(a, A, s, F, F, refl, refl)
+
+pub def familySquareGroup[X: Type](
+    a: X,
+    A: Type,
+    h: IsGroupoid(A),
+    s: IsSet(PointedMap.{0, 1}(X, a, Type, A)),
+    F: UnmarkedFamily(X, a, A)
+): Group(DoubleLoop(UnmarkedFamily(X, a, A), F)) =
+    loopGroup(
+        Path(UnmarkedFamily(X, a, A), F, F),
+        refl,
+        familyPathGroupoid(a, A, h, s, F, F, refl, refl)
+    )
+
+pub def familySquareIso[X: Type](
+    a: X,
+    A: Type,
+    h: IsGroupoid(A),
+    s: IsSet(PointedMap.{0, 1}(X, a, Type, A)),
+    F: UnmarkedFamily(X, a, A)
+): GroupIso(
+    DoubleLoop(UnmarkedFamily(X, a, A), F),
+    UniverseSquares(fst(F)(a)),
+    familySquareGroup(a, A, h, s, F),
+    universeSquareGroup(fst(F)(a), fiberGroupoid(a, A, h, F))
+) =
+    let U = UnmarkedFamily(X, a, A) in
+    let f = λ p: Path(U, F, F) => path i => fst(p(i))(a) in
+    groupIsoOfEquiv[DoubleLoop(U, F), UniverseSquares(fst(F)(a))](
+        familySquareGroup(a, A, h, s, F),
+        universeSquareGroup(fst(F)(a), fiberGroupoid(a, A, h, F)),
+        familySquares(a, A, s, F),
+        mapLoopConcat(f, refl(F))
+    )
+
+pub lemma familyHigherContr[X: Type](
+    a: X,
+    A: Type,
+    h: IsGroupoid(A),
+    s: IsSet(PointedMap.{0, 1}(X, a, Type, A)),
+    F: UnmarkedFamily(X, a, A),
+    n: Nat
+): IsContr(fst(iteratedLoops.{1}(UnmarkedFamily(X, a, A), F, suc(suc(suc(n)))))) =
+    higherLoopsContr(
+        Path(UnmarkedFamily(X, a, A), F, F),
+        refl,
+        familyPathGroupoid(a, A, h, s, F, F, refl, refl),
+        n
+    )

@@ -1,0 +1,129 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/conjugacy.jhl" { ConjugateHom }
+import "../algebra/group.jhl" { Group, cancelRight, groupSet, mul }
+import "../algebra/grouphom.jhl" { homExt }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { inverseAlong }
+import "../foundations/settrunc.jhl" { setTruncExt }
+import "fundamental.jhl" { Pi1, fundamentalGroup }
+import "monodromy.jhl" {
+    BasedConnected,
+    LoopRepresentation,
+    composeActions,
+    diffAct,
+    diffUnique,
+    liftOrigin,
+    monodromy,
+    moveAction,
+    readMonodromy,
+    torsorDiff,
+    torsorFiber
+}
+import "representation.jhl" { familyFromRep, markedFromRep, monodromyEquiv, monodromyFamily }
+import "torsor.jhl" { K1, torsorAct }
+
+// If d takes the old mark u to v, transportation takes d.u to d
+// acting on the transported point. Compare these two paths in the
+// fiber to compute the new monodromy.
+private opaque changeLoop[X: Type, A: Type](
+    a: X,
+    G: Group(A),
+    F: X -> K1(A, G),
+    u: torsorFiber(G, F, a),
+    v: torsorFiber(G, F, a),
+    d: A,
+    k: Path(torsorFiber(G, F, a), torsorAct(G, F(a), d, u), v),
+    p: Path(X, a, a)
+): Path(A, mul(G, readMonodromy(G, F, a, v, p), d), mul(G, d, readMonodromy(G, F, a, u, p))) =
+    let T = F(a) in
+    let x = liftOrigin(G, F, a, u, a, p) in
+    let y = liftOrigin(G, F, a, v, a, p) in
+    let h = readMonodromy(G, F, a, u, p) in
+    let g = readMonodromy(G, F, a, v, p) in
+    let l = composeActions(G, T, u, v, y, g, d, diffAct(G, T, v, y), k) in
+    let r = composeActions(
+            G,
+            T,
+            u,
+            x,
+            y,
+            d,
+            h,
+            moveAction(G, F, a, u, v, d, k, a, p),
+            diffAct(G, T, u, x)
+        ) in
+    concat(
+        sym(diffUnique(G, T, u, y, mul(G, g, d), l)),
+        mul(G, d, h),
+        diffUnique(G, T, u, y, mul(G, d, h), r)
+    )
+
+pub opaque changeMark[X: Type, A: Type](
+    a: X,
+    G: Group(A),
+    F: X -> K1(A, G),
+    u: torsorFiber(G, F, a),
+    v: torsorFiber(G, F, a),
+    d: A,
+    k: Path(torsorFiber(G, F, a), torsorAct(G, F(a), d, u), v),
+    z: Pi1(X, a)
+): Path(
+    A,
+    mul(G, fst(monodromy(a, G, (F, v)))(z), d),
+    mul(G, d, fst(monodromy(a, G, (F, u)))(z))
+) =
+    let h = monodromy(a, G, (F, u)) in
+    let g = monodromy(a, G, (F, v)) in
+    let p = setTruncExt[Path(X, a, a), A](
+            groupSet(G),
+            λ t => mul(G, fst(g)(t), d),
+            λ t => mul(G, d, fst(h)(t)),
+            changeLoop(a, G, F, u, v, d, k)
+        ) in
+    path i => p(i, z)
+
+pub def conjugateMarks[X: Type, A: Type](a: X, G: Group(A), F: X -> K1(A, G), u: torsorFiber(G, F, a), v: torsorFiber(G, F, a)): ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G, monodromy(a, G, (F, v)), monodromy(a, G, (F, u))) =
+    let d = torsorDiff(G, F(a), u, v) in
+    (d, changeMark(a, G, F, u, v, d, diffAct(G, F(a), u, v)))
+
+// Conversely, a single conjugator specifies how to change the mark
+// of the family reconstructed from g so that its monodromy is h.
+pub opaque conjugateFamilies[X: Type, A: Type](
+    a: X,
+    G: Group(A),
+    c: BasedConnected(X, a),
+    h: LoopRepresentation(X, a, A, G),
+    g: LoopRepresentation(X, a, A, G),
+    r: ConjugateHom[Pi1(X, a), A](fundamentalGroup(X, a), G, h, g)
+): Path(X -> K1(A, G), familyFromRep(a, G, c, h), familyFromRep(a, G, c, g)) =
+    let d = fst(r) in
+    let M = markedFromRep(a, G, c, g) in
+    let F = fst(M) in
+    let u = snd(M) in
+    let v = torsorAct(G, F(a), d, u) in
+    let h2 = monodromy(a, G, (F, v)) in
+    let p = homExt[Pi1(X, a), A](
+            fundamentalGroup(X, a),
+            G,
+            h,
+            h2,
+            λ z => cancelRight(
+                G,
+                d,
+                fst(h)(z),
+                fst(h2)(z),
+                concat(
+                    snd(r)(z),
+                    mul(G, fst(h2)(z), d),
+                    path i => hcomp(
+                        A,
+                        mul(G, d, fst(monodromyFamily(a, G, c, g, rev(i)))(z)),
+                        rev(i),
+                        path j => mul(G, d, fst(g)(z)),
+                        i,
+                        path j => changeMark(a, G, F, u, v, d, refl, z, rev(j))
+                    )
+                )
+            )
+        ) in
+    path i => fst(inverseAlong(monodromyEquiv(a, G, c), (F, v), h, p, i))

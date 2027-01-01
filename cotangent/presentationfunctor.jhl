@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/linearkernel.jhl" { intoLinearKernel, linearKernelInclusion }
+import "../algebra/module.jhl" { LinearMap }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { bySurjection }
+import "../resolution/algebra.jhl" { RAlgebra, algRing }
+import "maps.jhl" { mapFormsAt }
+import "presentation.jhl" {
+    AlgebraPresentation,
+    PresentationConormal,
+    PresentationMap,
+    presentationConormalModule,
+    presentationProjection
+}
+import "presentationkernel.jhl" {
+    ClosedRelation,
+    PresentationForms,
+    PresentationKernel,
+    closedClass,
+    closedClassOnto,
+    presentationD,
+    presentationFormsModule,
+    presentationKernelExt,
+    presentationKernelModule
+}
+import "presentationmap.jhl" { conormalPush, mapRelation }
+
+// Map the representative first. Its differential is the image of the
+// original differential in the new module of forms.
+pub def mapClosedRelation[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A),
+    f: PresentationMap(K, A, P, Q),
+    r: ClosedRelation(K, A, P)
+): ClosedRelation(K, A, Q) =
+    let F = mapFormsAt(
+            K,
+            A,
+            fst(P),
+            fst(Q),
+            presentationProjection(K, A, P),
+            presentationProjection(K, A, Q),
+            fst(f),
+            snd(f)
+        ) in
+    let G = fst(fst(presentationFormsModule(K, A, P))) in
+    let H = fst(fst(presentationFormsModule(K, A, Q))) in
+    (
+        mapRelation(K, A, P, Q, f, fst(r)),
+        concat(
+            path i => fst(fst(F))(snd(r)(i)),
+            unit(H),
+            homUnit[PresentationForms(K, A, P), PresentationForms(K, A, Q)](G, H, fst(F))
+        )
+    )
+
+// A map of presentations induces a linear map on the kernels of
+// their conormal differentials. Record the computation on closed relations.
+pub opaque presentationKernelMap[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    P: AlgebraPresentation(K, A),
+    Q: AlgebraPresentation(K, A),
+    f: PresentationMap(K, A, P, Q)
+): let H = PresentationKernel(K, A, P) in
+let L = PresentationKernel(K, A, Q) in
+Sigma(g: LinearMap[fst(A), H, L](algRing(K, A), presentationKernelModule(K, A, P), presentationKernelModule(K, A, Q)), Pi(r: ClosedRelation(K, A, P), Path(
+    L,
+    fst(fst(g))(closedClass(K, A, P, r)),
+    closedClass(K, A, Q, mapClosedRelation(K, A, P, Q, f, r))
+))) =
+    let C = algRing(K, A) in
+    let H = PresentationKernel(K, A, P) in
+    let I_ = PresentationConormal(K, A, P) in
+    let J = PresentationConormal(K, A, Q) in
+    let F = PresentationForms(K, A, P) in
+    let E = PresentationForms(K, A, Q) in
+    let T = presentationKernelModule(K, A, P) in
+    let V = presentationConormalModule(K, A, P) in
+    let W = presentationConormalModule(K, A, Q) in
+    let U = presentationFormsModule(K, A, Q) in
+    let g = conormalPush(K, A, P, Q, f) in
+    let a = linearKernelInclusion[fst(A), I_, F](C, V, presentationFormsModule(K, A, P), presentationD(K, A, P)) in
+    let h = composeLinear[fst(A), H, I_, J](C, T, V, W, a, fst(g)) in
+    let d = presentationD(K, A, Q) in
+    let y = λ x: H => fst(fst(d))(fst(fst(h))(x)) in
+    let z = unit(fst(fst(U))) in
+    let k = mapClosedRelation(K, A, P, Q, f) in
+    let p = bySurjection[ClosedRelation(K, A, P), H](
+            closedClass(K, A, P),
+            closedClassOnto(K, A, P),
+            λ x => Path(E, y(x), z),
+            λ x => groupSet(fst(fst(U)), y(x), z),
+            λ r => concat(
+                path i => fst(fst(d))(snd(g)(fst(r))(i)),
+                z,
+                snd(closedClass(K, A, Q, k(r)))
+            )
+        ) in
+    let b = intoLinearKernel[fst(A), H, J, E](C, T, W, U, h, d, p) in
+    (
+        b,
+        λ r => presentationKernelExt(
+            K,
+            A,
+            Q,
+            fst(fst(b))(closedClass(K, A, P, r)),
+            closedClass(K, A, Q, k(r)),
+            snd(g)(fst(r))
+        )
+    )

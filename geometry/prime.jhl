@@ -1,0 +1,239 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { Denominators }
+import "../algebra/ideal.jhl" { Ideal, PrimeIdeal }
+import "../algebra/ring.jhl" { CommRing, negTimes, oneTimes, plus, ringNeg, ringOne, ringZero, times }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/decidable.jhl" { Decidable, decideNegation, decisionProp, proved, refuted }
+import "../foundations/disjunction.jhl" { Or, orLeft, orProp, orRec, orRight }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/empty.jhl" { Empty, absurd, emptyProp, negationProp }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { isPropProp }
+import "spectrum.jhl" {
+    PrimeFilter,
+    Spec,
+    basicFactors,
+    basicOne,
+    basicProduct,
+    basicSum,
+    basicZero,
+    filterProp,
+    pairProp
+}
+
+// No decision procedure is needed to localize away from a prime ideal.
+pub def outsidePrime[A: Type](C: CommRing(A), P: A -> Type, p: PrimeIdeal(C, P)): Denominators(C) =
+    (
+        λ x => P(x) -> Empty,
+        (
+            λ x => negationProp(P(x)),
+            (
+                fst(snd(p)),
+                λ x => λ y => λ u => λ v => λ t => orRec[P(x), P(y), Empty](emptyProp, u, v, snd(snd(p))(x)(y)(t))
+            )
+        )
+    )
+
+pub opaque outsideFactors[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    x: A,
+    y: A,
+    h: P(times(fst(C), x, y)) -> Empty
+): Prod(P(x) -> Empty, P(y) -> Empty) =
+    (
+        λ u => h(transport(path i => P(snd(C)(y)(x)(i)), snd(I_)(y)(x)(u))),
+        λ v => h(snd(I_)(x)(y)(v))
+    )
+
+// Deciding the first summand suffices for this implication. Without it,
+// excluding simultaneous membership does not give a positive disjunction.
+pub lemma outsideSum[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    x: A,
+    y: A,
+    h: P(plus(fst(C), x, y)) -> Empty,
+    d: Decidable(P(x))
+): Or(P(x) -> Empty, P(y) -> Empty) =
+    match d {
+        proved(u) => orRight[P(x) -> Empty, P(y) -> Empty](λ v => h(fst(snd(snd(fst(I_))))(x)(y)(u)(v))),
+        refuted(n) => orLeft[P(x) -> Empty, P(y) -> Empty](n)
+    }
+
+pub def primePoint[A: Type](C: CommRing(A), P: A -> Type, p: PrimeIdeal(C, P), d: Pi(x: A, Decidable(P(x)))): Spec(C) =
+    let M = outsidePrime(C, P, p) in
+    (
+        fst(M),
+        (
+            snd(M),
+            (
+                λ h => h(fst(snd(fst(fst(p))))),
+                (
+                    outsideFactors(C, P, fst(p)),
+                    λ x => λ y => λ h => outsideSum(C, P, fst(p), x, y, h, d(x))
+                )
+            )
+        )
+    )
+
+pub def vanishes[A: Type](C: CommRing(A), p: Spec(C), f: A): Type = fst(p)(f) -> Empty
+
+pub opaque vanishingIdeal[A: Type](C: CommRing(A), p: Spec(C)): Ideal(C, vanishes(C, p)) =
+    let R = fst(C) in
+    let S = fst(p) in
+    let absorbs = λ a: A => λ x: A => λ h: S(x) -> Empty => λ t: S(times(R, a, x)) => h(snd(basicFactors(C, p, a, x, t))) in
+    let neg = λ x: A => concat(
+            negTimes(R, ringOne(R), x),
+            ringNeg(R, x),
+            path i => ringNeg(R, oneTimes(R, x, i))
+        ) in
+    (
+        (
+            λ x => negationProp(S(x)),
+            (
+                basicZero(C, p),
+                (
+                    λ x => λ y => λ u => λ v => λ t => orRec[S(x), S(y), Empty](emptyProp, u, v, basicSum(C, p, x, y, t)),
+                    λ x => λ h => λ t => absorbs(
+                        ringNeg(R, ringOne(R)),
+                        x,
+                        h,
+                        transport(path i => S(neg(x, rev(i))), t)
+                    )
+                )
+            )
+        ),
+        absorbs
+    )
+
+pub opaque vanishingPrime[A: Type](C: CommRing(A), p: Spec(C), d: Pi(x: A, Decidable(fst(p)(x)))): PrimeIdeal(C, vanishes(C, p)) =
+    let V = vanishes(C, p) in
+    (
+        vanishingIdeal(C, p),
+        (
+            λ n => n(basicOne(C, p)),
+            λ x => λ y => λ h => match d(x) {
+                proved(u) => orRight[V(x), V(y)](λ v => h(basicProduct(C, p, x, y, u, v))),
+                refuted(n) => orLeft[V(x), V(y)](n)
+            }
+        )
+    )
+
+pub opaque doubleNegation[P: Type](h: IsProp(P), d: Decidable(P)): Path(Type, (P -> Empty) -> Empty, P) =
+    let get: ((P -> Empty) -> Empty) -> P = λ n => match d {
+            proved(u) => u,
+            refuted(k) => absurd(P, n(k))
+        } in
+    path i => fst(propExt(
+            ((P -> Empty) -> Empty, negationProp(P -> Empty)),
+            (P, h),
+            get,
+            λ u => λ k => k(u),
+            i
+        ))
+
+pub lemma primePointVanishes[A: Type](C: CommRing(A), P: A -> Type, p: PrimeIdeal(C, P), d: Pi(x: A, Decidable(P(x))), x: A): Path(Type, vanishes(C, primePoint(C, P, p, d), x), P(x)) =
+    doubleNegation(fst(fst(fst(p)))(x), d(x))
+
+// Complementation in both directions, restricted to points and
+// ideals for which the respective membership predicates are decidable.
+pub def Decides[A: Type](P: A -> Type): Type = Pi(x: A, Decidable(P(x)))
+
+pub def DecidablePrimes[A: Type](C: CommRing(A)): Type(1) =
+    Sigma(P: A -> Type, Prod(PrimeIdeal(C, P), Decides(P)))
+
+pub def DecidablePoints[A: Type](C: CommRing(A)): Type(1) =
+    Sigma(S: A -> Type, Prod(PrimeFilter(C, S), Decides(S)))
+
+pub opaque primeProp[A: Type](C: CommRing(A), P: A -> Type): IsProp(PrimeIdeal(C, P)) =
+    let R = fst(C) in
+    λ u => λ v => let l = fst(fst(u)) in
+    let r = fst(fst(v)) in
+    let h = fst(l) in
+    path i => (
+        (
+            (
+                λ x => isPropProp(P(x), h(x), fst(r)(x), i),
+                (
+                    h(ringZero(R), fst(snd(l)), fst(snd(r)), i),
+                    (
+                        λ x => λ y => λ a => λ b => h(
+                            plus(R, x, y),
+                            fst(snd(snd(l)))(x)(y)(a)(b),
+                            fst(snd(snd(r)))(x)(y)(a)(b),
+                            i
+                        ),
+                        λ x => λ a => h(
+                            ringNeg(R, x),
+                            snd(snd(snd(l)))(x)(a),
+                            snd(snd(snd(r)))(x)(a),
+                            i
+                        )
+                    )
+                )
+            ),
+            λ x => λ y => λ a => h(times(R, x, y), snd(fst(u))(x)(y)(a), snd(fst(v))(x)(y)(a), i)
+        ),
+        (
+            negationProp(P(ringOne(R)), fst(snd(u)), fst(snd(v)), i),
+            λ x => λ y => λ t => orProp(P(x), P(y), snd(snd(u))(x)(y)(t), snd(snd(v))(x)(y)(t), i)
+        )
+    )
+
+pub def decidedPoint[A: Type](C: CommRing(A), p: DecidablePrimes(C)): DecidablePoints(C) =
+    let d = snd(snd(p)) in
+    let q = primePoint(C, fst(p), fst(snd(p)), d) in
+    (fst(q), (snd(q), λ a => decideNegation(d(a))))
+
+pub def decidedPrime[A: Type](C: CommRing(A), q: DecidablePoints(C)): DecidablePrimes(C) =
+    let p: Spec(C) = (fst(q), fst(snd(q))) in
+    let d = snd(snd(q)) in
+    (vanishes(C, p), (vanishingPrime(C, p, d), λ a => decideNegation(d(a))))
+
+pub lemma primeCorrespondence[A: Type](C: CommRing(A)): BiEquiv(DecidablePrimes(C), DecidablePoints(C)) =
+    let f = decidedPoint(C) in
+    let g = decidedPrime(C) in
+    let prop = λ P: A -> Type => λ h: Pi(x: A, IsProp(P(x))) => λ a: Decides(P) => λ b: Decides(P) => path i => λ x: A => decisionProp(h(x), a(x), b(x), i) in
+    (
+        f,
+        (
+            (
+                g,
+                λ p => let P = fst(p) in
+                let r = fst(snd(p)) in
+                let s = pairProp[PrimeIdeal(C, P), Decides(P)](primeProp(C, P), prop(P, fst(fst(fst(r))))) in
+                let e = primePointVanishes(C, P, r, snd(snd(p))) in
+                path i => (
+                    λ x => e(x, i),
+                    propLine(
+                        path j => Prod(PrimeIdeal(C, λ x => e(x, j)), Decides(λ x: A => e(x, j))),
+                        snd(g(f(p))),
+                        snd(p),
+                        s,
+                        i
+                    )
+                )
+            ),
+            (
+                g,
+                λ q => let S = fst(q) in
+                let r = fst(snd(q)) in
+                let s = pairProp[PrimeFilter(C, S), Decides(S)](filterProp(C, S), prop(S, fst(fst(r)))) in
+                let e = λ x: A => doubleNegation(fst(fst(r))(x), snd(snd(q))(x)) in
+                path i => (
+                    λ x => e(x, i),
+                    propLine(
+                        path j => Prod(PrimeFilter(C, λ x => e(x, j)), Decides(λ x: A => e(x, j))),
+                        snd(f(g(q))),
+                        snd(q),
+                        s,
+                        i
+                    )
+                )
+            )
+        )
+    )

@@ -1,0 +1,150 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, invMul, inverse, mul, unit }
+import "../algebra/localring.jhl" { IsLocalMap }
+import "../algebra/module.jhl" { Module, oneScalar, restrictScalars, scalar, scalarAssoc }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom, mapAdd, mapMul, mapOne, ringHomExt, ringSet }
+import "../algebra/trivialextension.jhl" { splitExtension, splitProjection }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { subtypePath }
+import "derivation.jhl" { Derivation, derivationExt, deriveOne }
+
+// Units in B ⊕ M are detected on B. For ab = 1 the inverse of (a,x)
+// is (b,b·(-(b·x))). Keep this formula visible on fractions.
+pub def splitProjectionLocal[B: Type, M: Type](D: CommRing(B), W: Module(B, M, D)): IsLocalMap[Prod(B, M), B](splitExtension[B, M](D, W), D, splitProjection[B, M](D, W)) =
+    let s = scalar[B, M](D, W) in
+    let G = fst(fst(W)) in
+    λ z => λ u => let a = fst(z) in
+    let b = fst(u) in
+    let y = s(b, snd(z)) in
+    let v = inverse(G, y) in
+    let undo = path i => hcomp(
+            M,
+            s(snd(u)(i), v),
+            rev(i),
+            path j => scalarAssoc[B, M](D, W, a, b, v, j),
+            i,
+            path j => oneScalar[B, M](D, W, v, j)
+        ) in
+    (
+        (b, s(b, v)),
+        path i => (snd(u)(i), concat(path j => mul(G, undo(j), y), unit(G), invMul(G, y), i))
+    )
+
+// A lift A -> B ⊕ M of k must agree with the zero section on R.
+// Only the M-coordinate needs an extra condition there.
+pub def SplitLift[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D)
+): Type =
+    Sigma(t: RingHom(A, Prod(B, M), C, splitExtension[B, M](D, W)), Sigma(over: Pi(x: A, Path(B, fst(fst(t)(x)), fst(k)(x))), Pi(r: R, Path(M, snd(fst(t)(fst(h)(r))), unit(fst(fst(W)))))))
+
+pub def derivationLift[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    d: Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W))
+): SplitLift[R, A, B, M](K, C, D, h, k, W) =
+    let V = restrictScalars[A, B, M](C, D, k, W) in
+    let t: RingHom(A, Prod(B, M), C, splitExtension[B, M](D, W)) = (
+            λ x => (fst(k)(x), fst(fst(d))(x)),
+            (
+                λ x => λ y => path i => (mapAdd[A, B](C, D, k, x, y, i), snd(fst(d))(x)(y)(i)),
+                (
+                    λ x => λ y => path i => (mapMul[A, B](C, D, k, x, y, i), fst(snd(d))(x)(y)(i)),
+                    path i => (mapOne[A, B](C, D, k, i), deriveOne[R, A, M](K, C, h, V, d, i))
+                )
+            )
+        ) in
+    (t, (λ x => refl, snd(snd(d))))
+
+pub def liftDerivation[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    w: SplitLift[R, A, B, M](K, C, D, h, k, W)
+): Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W)) =
+    let E = splitExtension[B, M](D, W) in
+    let t = fst(w) in
+    let p = fst(snd(w)) in
+    let s = scalar[B, M](D, W) in
+    let f = λ x: A => snd(fst(t)(x)) in
+    (
+        (f, λ x => λ y => path i => snd(mapAdd[A, Prod(B, M)](C, E, t, x, y, i))),
+        (
+            λ x => λ y => let move = path i => mul(fst(fst(W)), s(p(x, i), f(y)), s(p(y, i), f(x))) in
+            concat(path i => snd(mapMul[A, Prod(B, M)](C, E, t, x, y, i)), move(i1), move),
+            snd(snd(w))
+        )
+    )
+
+pub opaque splitLiftExt[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D),
+    u: SplitLift[R, A, B, M](K, C, D, h, k, W),
+    v: SplitLift[R, A, B, M](K, C, D, h, k, W),
+    e: Pi(x: A, Path(M, snd(fst(fst(u))(x)), snd(fst(fst(v))(x))))
+): Path(SplitLift[R, A, B, M](K, C, D, h, k, W), u, v) =
+    let E = splitExtension[B, M](D, W) in
+    let T = RingHom(A, Prod(B, M), C, E) in
+    let G = fst(fst(W)) in
+    let P = λ t: T => Sigma(over: Pi(x: A, Path(B, fst(fst(t)(x)), fst(k)(x))), Pi(r: R, Path(M, snd(fst(t)(fst(h)(r))), unit(G)))) in
+    let q = ringHomExt[A, Prod(B, M)](
+            C,
+            E,
+            fst(u),
+            fst(v),
+            λ x => let a = fst(snd(u))(x) in
+            let b = fst(snd(v))(x) in
+            path i => (concat(a, b(i0), sym(b), i), e(x, i))
+        ) in
+    subtypePath[T](
+        P,
+        λ t => λ a => λ b => path i => (
+            λ x => ringSet(D, fst(fst(t)(x)), fst(k)(x), fst(a)(x), fst(b)(x), i),
+            λ r => groupSet(G, snd(fst(t)(fst(h)(r))), unit(G), snd(a)(r), snd(b)(r), i)
+        ),
+        u,
+        v,
+        q
+    )
+
+pub def derivationLifts[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    W: Module(B, M, D)
+): BiEquiv(
+    Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W)),
+    SplitLift[R, A, B, M](K, C, D, h, k, W)
+) =
+    let V = restrictScalars[A, B, M](C, D, k, W) in
+    let f = derivationLift[R, A, B, M](K, C, D, h, k, W) in
+    let g = liftDerivation[R, A, B, M](K, C, D, h, k, W) in
+    equiv_(
+        f,
+        g,
+        λ d => derivationExt[R, A, M](K, C, h, V, g(f(d)), d, λ x => refl),
+        λ t => splitLiftExt[R, A, B, M](K, C, D, h, k, W, f(g(t)), t, λ x => refl)
+    )
+
+// Taking k = id gives R-algebra sections of the projection A ⊕ M -> A.
+pub def derivationSections[R: Type, A: Type, M: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), V: Module(A, M, C)): BiEquiv(Derivation[R, A, M](K, C, h, V), SplitLift[R, A, A, M](K, C, C, h, idRingHom(C), V)) =
+    derivationLifts[R, A, A, M](K, C, C, h, idRingHom(C), V)

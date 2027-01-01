@@ -1,0 +1,47 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/radical.jhl" { IdealConditions, RadicalDetection }
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/ring.jhl" { CommRing, negTimes, oneTimes, plus, ringNeg, ringOne, ringZero, times }
+import "../cardinal/bernstein.jhl" { ExcludedMiddle }
+import "../cardinal/wellorder.jhl" { WellOrder }
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/resizing.jhl" { PropositionalResizing }
+import "../foundations/truncation.jhl" { truncRec }
+import "separation.jhl" { MeetsOnBasic, radicalFromPoints }
+
+// Ideals used to compare sections involve equations in Type1.
+// Resize their membership propositions before applying the small
+// separation theorem. Negation follows from multiplication by -1.
+pub opaque smallIdeal[A: Type](
+    C: CommRing(A),
+    resize: PropositionalResizing,
+    P: A -> Type(1),
+    I_: IdealConditions.{1}(C, P)
+): Sigma(Q: A -> Type, Sigma(J: Ideal(C, Q), Sigma(down: Pi(x: A, P(x) -> Q(x)), Pi(x: A, Q(x) -> P(x))))) =
+    let R = fst(C) in
+    let e = λ a: A => resize(P(a), fst(I_)(a)) in
+    let Q = λ a: A => fst(fst(e(a))) in
+    let d = λ a: A => fst(snd(e(a))) in
+    let u = λ a: A => snd(snd(e(a))) in
+    let z = d(ringZero(R), fst(snd(I_))) in
+    let add = λ x: A => λ y: A => λ p: Q(x) => λ q: Q(y) => d(plus(R, x, y), fst(snd(snd(I_)))(x)(y)(u(x, p))(u(y, q))) in
+    let mul = λ x: A => λ y: A => λ q: Q(y) => d(times(R, x, y), snd(snd(snd(I_)))(x)(y)(u(y, q))) in
+    let neg = λ x: A => λ p: Q(x) => let h = concat(
+                negTimes(R, ringOne(R), x),
+                ringNeg(R, x),
+                path i => ringNeg(R, oneTimes(R, x, i))
+            ) in
+        transport(path i => Q(h(i)), mul(ringNeg(R, ringOne(R)), x, p)) in
+    let J: Ideal(C, Q) = ((λ a => snd(fst(e(a))), (z, (add, neg))), mul) in
+    (Q, (J, (d, u)))
+
+pub opaque orderedRadicalDetection[A: Type](C: CommRing(A), em: ExcludedMiddle, w: WellOrder(A), resize: PropositionalResizing): RadicalDetection(C) =
+    λ P => λ I_ => λ f => λ hit => λ T => λ s => λ k => let a = smallIdeal(C, resize, P, I_) in
+    let Q = fst(a) in
+    let down = fst(snd(snd(a))) in
+    let up = snd(snd(snd(a))) in
+    let h: MeetsOnBasic(C, Q, f) = λ p => λ v => λ L => λ r => λ g => hit(p, v, L, r, λ x => λ t => λ b => g(x, t, down(x, b))) in
+    let y = radicalFromPoints(C, em, w, Q, fst(snd(a)), f, h) in
+    truncRec.{1}[Sigma(n: Nat, Q(ringPower(C, f, n))), T](λ z => k(fst(z), up(ringPower(C, f, fst(z)), snd(z))), s, y)

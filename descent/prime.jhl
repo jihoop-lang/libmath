@@ -1,0 +1,87 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { powerAdd, ringPower }
+import "../algebra/ideal.jhl" { Ideal, PrimeIdeal }
+import "../algebra/ideallaws.jhl" { colonIdeal }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../cardinal/bernstein.jhl" { ExcludedMiddle }
+import "../data/nat.jhl" { Nat, plusNat, zero }
+import "../foundations/decidable.jhl" { proved, refuted }
+import "../foundations/disjunction.jhl" { orLeft, orRight }
+import "../foundations/empty.jhl" { Empty }
+
+// The powers include f^0 = 1, so a power-free ideal is proper.
+pub def PowerFree[A: Type](C: CommRing(A), P: A -> Type, f: A): Type =
+    Pi(n: Nat, P(ringPower(C, f, n)) -> Empty)
+
+pub def MaximalPowerFree[A: Type](C: CommRing(A), P: A -> Type, f: A): Type(1) =
+    Pi(Q: A -> Type, Ideal(C, Q) -> PowerFree(C, Q, f) -> (Pi(a: A, P(a) -> Q(a))) -> Pi(a: A, Q(a) -> P(a)))
+
+// If (P : y) avoids the powers, maximality forces it to equal P.
+private opaque cancelByColon[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    f: A,
+    I_: Ideal(C, P),
+    m: MaximalPowerFree(C, P, f),
+    y: A,
+    free: PowerFree(C, λ a => P(times(fst(C), a, y)), f)
+): Pi(x: A, P(times(fst(C), x, y)) -> P(x)) =
+    m(
+        λ a => P(times(fst(C), a, y)),
+        colonIdeal(C, P, I_, y),
+        free,
+        λ a => λ t => transport(path i => P(snd(C)(y)(a)(i)), snd(I_)(y)(a)(t))
+    )
+
+// First cancel powers of f, using f^k f^n = f^(k+n). If y is
+// outside P, this shows no power of f can belong to (P : y).
+pub opaque maximalPowerFreeCancel[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    f: A,
+    I_: Ideal(C, P),
+    h: PowerFree(C, P, f),
+    m: MaximalPowerFree(C, P, f),
+    y: A,
+    outside: P(y) -> Empty
+): Pi(x: A, P(times(fst(C), x, y)) -> P(x)) =
+    cancelByColon(
+        C,
+        P,
+        f,
+        I_,
+        m,
+        y,
+        λ n => λ t => let b = ringPower(C, f, n) in
+        let back = cancelByColon(
+                C,
+                P,
+                f,
+                I_,
+                m,
+                b,
+                λ k => λ u => h(plusNat(k, n), transport(path i => P(powerAdd(C, f, k, n, rev(i))), u))
+            ) in
+        outside(back(y, transport(path i => P(snd(C)(b)(y)(i)), t)))
+    )
+
+// Excluded middle is needed only for the final positive disjunction.
+pub opaque maximalPowerFreePrime[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    f: A,
+    I_: Ideal(C, P),
+    h: PowerFree(C, P, f),
+    m: MaximalPowerFree(C, P, f),
+    em: ExcludedMiddle
+): PrimeIdeal(C, P) =
+    (
+        I_,
+        (
+            h(zero),
+            λ x => λ y => λ t => match em(P(y), fst(fst(I_))(y)) {
+                proved(v) => orRight[P(x), P(y)](v),
+                refuted(no) => orLeft[P(x), P(y)](maximalPowerFreeCancel(C, P, f, I_, h, m, y, no, x, t))
+            }
+        )
+    )

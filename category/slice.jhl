@@ -1,0 +1,84 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, homSet, idThen }
+import "functor.jhl" { Functor, joinFunctorLaw }
+import "structured.jhl" { structuredOver }
+
+// An object over b is an arrow into b. A morphism between two
+// such objects is required to commute with these structure maps.
+pub def SliceObject.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O): Type(max(o, h)) =
+    Sigma(x: O, Hom(C, x, b))
+
+private def OverCondition.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    b: O,
+    x: SliceObject(C, b),
+    y: SliceObject(C, b),
+    f: Hom(C, fst(x), fst(y))
+): Type(h) =
+    Path(Hom(C, fst(x), b), compose(C, fst(x), fst(y), b, f, snd(y)), snd(x))
+
+private opaque overConditionProp.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    b: O,
+    x: SliceObject(C, b),
+    y: SliceObject(C, b),
+    f: Hom(C, fst(x), fst(y))
+): IsProp(OverCondition(C, b, x, y, f)) =
+    homSet(C, fst(x), b, compose(C, fst(x), fst(y), b, f, snd(y)), snd(x))
+
+pub def SliceMap.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b)): Type(h) =
+    Sigma(f: Hom(C, fst(x), fst(y)), OverCondition(C, b, x, y, f))
+
+pub opaque sliceMapExt.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    b: O,
+    x: SliceObject(C, b),
+    y: SliceObject(C, b),
+    f: SliceMap(C, b, x, y),
+    g: SliceMap(C, b, x, y),
+    p: Path(Hom(C, fst(x), fst(y)), fst(f), fst(g))
+): Path(SliceMap(C, b, x, y), f, g) =
+    subtypePath.{h, h}[Hom(C, fst(x), fst(y))](OverCondition(C, b, x, y), overConditionProp(C, b, x, y), f, g, p)
+
+pub def sliceId.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O, x: SliceObject(C, b)): SliceMap(C, b, x, x) =
+    (catId(C, fst(x)), idThen(C, fst(x), b, snd(x)))
+
+pub def sliceCompose.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    b: O,
+    x: SliceObject(C, b),
+    y: SliceObject(C, b),
+    z: SliceObject(C, b),
+    f: SliceMap(C, b, x, y),
+    g: SliceMap(C, b, y, z)
+): SliceMap(C, b, x, z) =
+    let a = catAssoc(C, fst(x), fst(y), fst(z), b, fst(f), fst(g), snd(z)) in
+    let t = path i => compose(C, fst(x), fst(y), b, fst(f), snd(g)(i)) in
+    (
+        compose(C, fst(x), fst(y), fst(z), fst(f), fst(g)),
+        joinFunctorLaw(a, snd(x), joinFunctorLaw(t, snd(x), snd(f)))
+    )
+
+pub def sliceCategory.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O): Category.{max(o, h), h}(SliceObject(C, b)) =
+    structuredOver.{o, h, max(o, h)}[O, SliceObject(C, b)](
+        C,
+        λ x => fst(x),
+        OverCondition(C, b),
+        overConditionProp(C, b),
+        λ x => snd(sliceId(C, b, x)),
+        λ x => λ y => λ z => λ f => λ g => snd(sliceCompose(C, b, x, y, z, f, g))
+    )
+
+pub opaque sliceMapSet.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O, x: SliceObject(C, b), y: SliceObject(C, b)): IsSet(SliceMap(C, b, x, y)) =
+    homSet(sliceCategory(C, b), x, y)
+
+pub def sliceForget.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), b: O): Functor.{max(o, h), h, o, h}[SliceObject(C, b), O](sliceCategory(C, b), C) =
+    (
+        λ x => fst(x),
+        (
+            λ x => λ y => λ f => fst(f),
+            (λ x => refl, λ x => λ y => λ z => λ f => λ g => refl)
+        )
+    )

@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, xor2 }
+import "../algebra/group.jhl" { AbelianGroup, inverse }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/intpower.jhl" { intPower }
+import "../algebra/intunits.jhl" { powerSignedOne }
+import "../foundations/cubical.jhl" { concat, concat3, idEquiv, pathToEquiv, ua_ }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/univalence.jhl" { uaId, uaRight }
+import "h2degree.jhl" { sphereH2Degree }
+import "k2.jhl" { K2 }
+import "ordinaryh2.jhl" { sphereH2Class }
+import "sphere.jhl" { Sphere }
+import "sphereorientation.jhl" {
+    orientationBeta,
+    reflectSphere,
+    reversesSphere,
+    reversesSphereCompose,
+    sphereDegreeSign,
+    sphereOrientations,
+    sphereReflection
+}
+import "universegroup.jhl" {
+    UniversePi1,
+    universeClass,
+    universeClassConcat,
+    universeGroup,
+    universeGroupIso,
+    universeInvariants
+}
+
+// The group law really is composition of equivalences, induced
+// by concatenation of loops in the universe.
+pub def sphereAutIso(): GroupIso(UniversePi1(Sphere), Bool, universeGroup(Sphere), fst(f2Add)) =
+    universeGroupIso[Bool](Sphere, fst(f2Add), sphereOrientations, reversesSphereCompose)
+
+pub def sphereLoopSign(p: Path(Type, Sphere, Sphere)): Bool =
+    reversesSphere(pathToEquiv(p))
+
+pub lemma sphereLoopSignConcat(p: Path(Type, Sphere, Sphere), q: Path(Type, Sphere, Sphere)): Path(Bool, sphereLoopSign(concat(p, Sphere, q)), xor2(sphereLoopSign(p), sphereLoopSign(q))) =
+    concat(
+        path i => fst(sphereOrientations)(universeClassConcat(Sphere, p, q, i)),
+        xor2(sphereLoopSign(p), sphereLoopSign(q)),
+        snd(fst(sphereAutIso))(universeClass(Sphere, p))(universeClass(Sphere, q))
+    )
+
+pub def sphereLoopUniversal.{v = 0}[B: Type(v)](s: IsSet(B)): BiEquiv(Bool -> B, Path(Type, Sphere, Sphere) -> B) =
+    universeInvariants.{v}[Bool, B](Sphere, sphereOrientations, s)
+
+pub lemma sphereLoopUniversalBeta.{v = 0}[B: Type(v)](s: IsSet(B), k: Bool -> B, p: Path(Type, Sphere, Sphere)): Path(B, fst(sphereLoopUniversal.{v}[B](s))(k)(p), k(sphereLoopSign(p))) =
+    refl
+
+// Reversing orientation acts by the group inverse on H².
+pub lemma sphereH2Orientation[A: Type](D: AbelianGroup(A), f: Sphere -> K2(A, D), e: BiEquiv(Sphere, Sphere)): Path(
+    A,
+    sphereH2Class(D, λ x => f(fst(e)(x))),
+    if reversesSphere(e) { inverse(fst(D), sphereH2Class(D, f)) } else { sphereH2Class(D, f) }
+) =
+    let a = sphereH2Class(D, f) in
+    let r = reversesSphere(e) in
+    let p = powerSignedOne(fst(D), a, r) in
+    concat3(
+        sphereH2Degree(D, f, fst(e)),
+        p(i0),
+        path i => intPower(fst(D), a, sphereDegreeSign(e, i)),
+        p(i1),
+        p
+    )
+
+pub lemma sphereLoopSignUa(e: BiEquiv(Sphere, Sphere)): Path(Bool, sphereLoopSign(ua_(e)), reversesSphere(e)) =
+    path i => reversesSphere(uaRight(e, i))
+
+pub lemma sphereLoopSignRefl(): Path(Bool, sphereLoopSign(refl), false) =
+    concat3(
+        path i => sphereLoopSign(uaId(Sphere, rev(i))),
+        reversesSphere(idEquiv(Sphere)),
+        sphereLoopSignUa(idEquiv(Sphere)),
+        false,
+        orientationBeta(false)
+    )
+
+pub lemma sphereLoopSignReflection(): Path(Bool, sphereLoopSign(ua_(sphereReflection)), true) =
+    concat(sphereLoopSignUa(sphereReflection), true, orientationBeta(true))
+
+pub lemma sphereH2Reflection[A: Type](D: AbelianGroup(A), f: Sphere -> K2(A, D)): Path(A, sphereH2Class(D, λ x => f(reflectSphere(x))), inverse(fst(D), sphereH2Class(D, f))) =
+    let a = sphereH2Class(D, f) in
+    concat(
+        sphereH2Orientation(D, f, sphereReflection),
+        inverse(fst(D), a),
+        path i => if orientationBeta(true, i) { inverse(fst(D), a) } else { a }
+    )

@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { ringPower }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/global.jhl" { globalCoordinates }
+import "../geometry/morphism.jhl" { Global, globalRing }
+import "../geometry/spectrum.jhl" { Spec, basicProduct }
+import "../geometry/structure.jhl" { globalElement }
+import "denominator.jhl" { DenominatorOf, clearMultiple, denominatorIdeal, numeratorAtOne }
+pub import "equalizer.jhl" { globalElementInjective }
+import "numerator.jhl" { byNumerator }
+pub import "radical.jhl" { RadicalDetection }
+import "radical.jhl" { MeetsIdeal, detectOne }
+import "scalars.jhl" { basicPower }
+import "sectionpower.jhl" { bySectionPower, globalScale }
+
+// A local formula r·s = x on D(r) extends after multiplication by
+// r^n. Thus r^(n+1) is a denominator for s on the entire spectrum,
+// and it still belongs to the original prime filter.
+pub opaque globalDenominatorsMeet[A: Type](C: CommRing(A), h: RadicalDetection(C), s: Global(affineSpace(C)), p: Spec(C)): MeetsIdeal.{1}(
+    C,
+    DenominatorOf.{1}[A, Global(affineSpace(C))](C, globalRing(affineSpace(C)), globalCoordinates(C), s),
+    p
+) =
+    let B = Global(affineSpace(C)) in
+    let D = globalRing(affineSpace(C)) in
+    let j = globalCoordinates(C) in
+    λ Q => λ u => λ k => byNumerator(
+        C,
+        s,
+        p,
+        Q,
+        u,
+        λ r => λ v => λ x => λ a => bySectionPower(
+            C,
+            h,
+            globalScale(C, r, s),
+            globalElement(C, x),
+            r,
+            a,
+            Q,
+            u,
+            λ n => λ e => let t = ringPower(C, r, n) in
+            k(
+                times(fst(C), t, r),
+                basicProduct(C, p, t, r, basicPower(C, p, r, v, n), v),
+                clearMultiple.{1}[A, B](C, D, j, s, t, r, x, e)
+            )
+        )
+    )
+
+// Detection at 1 now gives a global numerator. It is unique by
+// injectivity, so this constructs a genuine inverse without choice.
+pub opaque globalNumerator[A: Type](C: CommRing(A), h: RadicalDetection(C), s: Global(affineSpace(C))): FiberOf(A, Global(affineSpace(C)), globalElement(C), s) =
+    let B = Global(affineSpace(C)) in
+    let D = globalRing(affineSpace(C)) in
+    let j = globalCoordinates(C) in
+    let P = DenominatorOf.{1}[A, B](C, D, j, s) in
+    let I_ = denominatorIdeal.{1}[A, B](C, D, j, globalElementInjective(C, h), s) in
+    numeratorAtOne.{1}[A, B](C, D, j, s, detectOne(C, h, P, I_, globalDenominatorsMeet(C, h, s)))
+
+pub def affineGlobalSections[A: Type](C: CommRing(A), h: RadicalDetection(C)): BiInv(A, Global(affineSpace(C)), globalElement(C)) =
+    let j = globalElement(C) in
+    let read = λ s: Global(affineSpace(C)) => fst(globalNumerator(C, h, s)) in
+    (
+        (
+            read,
+            λ a => globalElementInjective(C, h, read(j(a)), a, snd(globalNumerator(C, h, j(a))))
+        ),
+        (read, λ s => snd(globalNumerator(C, h, s)))
+    )
+
+pub def affineGlobalEquiv[A: Type](C: CommRing(A), h: RadicalDetection(C)): BiEquiv(A, Global(affineSpace(C))) =
+    (globalElement(C), affineGlobalSections(C, h))
+
+// The forward homomorphism is the canonical map a ↦ a/1.
+pub def affineCoordinateRingEquiv[A: Type](C: CommRing(A), h: RadicalDetection(C)): RingEquiv(A, Global(affineSpace(C)), C, globalRing(affineSpace(C))) =
+    (globalCoordinates(C), affineGlobalSections(C, h))

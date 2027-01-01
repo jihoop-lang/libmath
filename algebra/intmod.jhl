@@ -1,0 +1,129 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int, addInt, intZero }
+import "../data/intset.jhl" { intSet }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, concat3, idEquiv, sym }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/quotient.jhl" { classOnto, quotMapEquiv, quotientSet, quotientTrivial }
+import "../foundations/sets.jhl" { IsSet, boolSet }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncRec }
+import "cosets.jhl" { CosetRel, Cosets, coset, cosetPath }
+import "f2.jhl" { f2Add }
+import "group.jhl" { AbelianGroup, Group, mul, mulUnit }
+import "grouphom.jhl" { GroupHom }
+import "halves.jhl" { Even, evenHalf, isDoubleEven }
+import "hom.jhl" { GroupIso, groupIsoOfEquiv, isoEquiv, reverseIso }
+import "image.jhl" { InImage }
+import "integerring.jhl" { integerRing, mulInt, mulIntComm, oneMulInt, twoMulInt }
+import "intgroup.jhl" { integerGroup }
+import "intpower.jhl" { intOne, intTwo }
+import "modtwo.jhl" { ModTwo, modTwoGroup, modTwoIso }
+import "multiples.jhl" { principalIdeal }
+import "parity.jhl" { oddInt }
+import "principalquotient.jhl" { principalQuotientRing }
+import "ring.jhl" { CommRing, additive }
+import "subgroup.jhl" { difference, differenceUnique, mulDifference }
+
+// The additive cosets of the image of multiplication by n. This
+// carrier is definitionally the principal quotient of the integer ring.
+pub def IntMod(n: Int): Type = Cosets(integerGroup, InImage[Int, Int](mulInt(n)))
+
+pub def intMod(n: Int, m: Int): IntMod(n) =
+    coset(integerGroup, InImage[Int, Int](mulInt(n)), m)
+
+pub def intModSet(n: Int): IsSet(IntMod(n)) =
+    quotientSet(Int, CosetRel(integerGroup, InImage[Int, Int](mulInt(n))))
+
+pub def intModOnto(n: Int): Surjective(Int, IntMod(n), intMod(n)) =
+    classOnto(Int, CosetRel(integerGroup, InImage[Int, Int](mulInt(n))))
+
+pub def intModPath(n: Int, x: Int, y: Int): BiEquiv(
+    Path(IntMod(n), intMod(n, x), intMod(n, y)),
+    Trunc(FiberOf(Int, Int, mulInt(n), difference(integerGroup, x, y)))
+) =
+    let S = fst(principalIdeal(integerRing, n)) in
+    cosetPath(integerGroup, InImage[Int, Int](mulInt(n)), S, x, y)
+
+pub def intModRing(n: Int): CommRing(IntMod(n)) = principalQuotientRing(integerRing, n)
+
+pub def intModGroup(n: Int): Group(IntMod(n)) = additive(fst(intModRing(n)))
+
+pub def intModAbelian(n: Int): AbelianGroup(IntMod(n)) = fst(fst(intModRing(n)))
+
+pub def intModHom(n: Int): GroupHom(Int, IntMod(n), integerGroup, intModGroup(n)) =
+    (intMod(n), λ x => λ y => refl)
+
+pub lemma intModAdd(n: Int, x: Int, y: Int): Path(IntMod(n), mul(intModGroup(n), intMod(n, x), intMod(n, y)), intMod(n, addInt(x, y))) =
+    refl
+
+// Moving by any signed multiple of n leaves a residue unchanged.
+pub lemma intModShift(n: Int, x: Int, k: Int): Path(IntMod(n), intMod(n, x), intMod(n, addInt(x, mulInt(n, k)))) =
+    let y = addInt(x, mulInt(n, k)) in
+    let d = difference(integerGroup, x, y) in
+    let p = differenceUnique(integerGroup, x, y, mulInt(n, k), refl) in
+    fst(snd(snd(intModPath(n, x, y))))(inc(FiberOf(Int, Int, mulInt(n), d), (k, p)))
+
+// At modulus zero only equal integers are related.
+pub def intModZero(): BiEquiv(IntMod(intZero), Int) =
+    let R = CosetRel(integerGroup, InImage[Int, Int](mulInt(intZero))) in
+    quotientTrivial[Int](
+        R,
+        intSet,
+        λ x => λ y => let d = difference(integerGroup, x, y) in
+        truncRec[FiberOf(Int, Int, mulInt(intZero), d), Path(Int, x, y)](
+            λ t => let p = concat(sym(mulIntComm(intZero, fst(t))), d, snd(t)) in
+            concat3(
+                sym(mulUnit(integerGroup, x)),
+                addInt(x, d),
+                path i => addInt(x, p(i)),
+                y,
+                mulDifference(integerGroup, x, y)
+            ),
+            intSet(x, y)
+        )
+    )
+
+// The section is the quotient map, which adds representatives by
+// computation. Reversing this isomorphism recovers the integer label.
+pub def intModZeroIso(): GroupIso(IntMod(intZero), Int, intModGroup(intZero), integerGroup) =
+    let G = intModGroup(intZero) in
+    let u = groupIsoOfEquiv[Int, IntMod(intZero)](integerGroup, G, reverseEquiv(intModZero), λ x => λ y => refl) in
+    reverseIso[Int, IntMod(intZero)](integerGroup, G, u)
+
+pub def intModOne(): IsContr(IntMod(intOne)) =
+    let T = IntMod(intOne) in
+    let k = intMod(intOne) in
+    let x = k(intZero) in
+    let P = λ z: T => Path(T, x, z) in
+    (
+        x,
+        bySurjection(
+            k,
+            intModOnto(intOne),
+            P,
+            intModSet(intOne, x),
+            λ y => let d = difference(integerGroup, intZero, y) in
+            fst(snd(snd(intModPath(intOne, intZero, y))))(inc(FiberOf(Int, Int, mulInt(intOne), d), (d, oneMulInt(d))))
+        )
+    )
+
+// Relate the general modulus-two quotient to the parity algorithm.
+pub def intModTwo(): BiEquiv(IntMod(intTwo), Bool) =
+    let R = CosetRel(integerGroup, InImage[Int, Int](mulInt(intTwo))) in
+    let S = CosetRel(integerGroup, Even) in
+    let U = λ d: Int => FiberOf(Int, Int, mulInt(intTwo), d) in
+    let get = λ d: Int => truncRec[U(d), Even(d)](
+            λ t => isDoubleEven(d, (fst(t), concat(sym(twoMulInt(fst(t))), d, snd(t)))),
+            boolSet(oddInt(d), false)
+        ) in
+    let put = λ d: Int => λ w: Even(d) => let t = evenHalf(d, w) in
+        inc(U(d), (fst(t), concat(twoMulInt(fst(t)), d, snd(t)))) in
+    let e = quotMapEquiv[Int, Int](
+            R,
+            S,
+            idEquiv(Int),
+            λ x => λ y => get(difference(integerGroup, x, y)),
+            λ x => λ y => put(difference(integerGroup, x, y))
+        ) in
+    composeEquiv[IntMod(intTwo), ModTwo, Bool](e, isoEquiv[ModTwo, Bool, modTwoGroup, fst(f2Add)](modTwoIso))

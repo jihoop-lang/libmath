@@ -1,0 +1,65 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unitMul }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringZero, timesZero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentLeft, laurentRight, laurentRing, laurentScalar, laurentT }
+import "../laurent/division.jhl" { polyExpansionEquiv, polyHead, polyTail }
+import "../laurent/expand.jhl" { expandRightChart }
+import "../laurent/normal.jhl" { laurentCombineInjective }
+import "../laurent/parts.jhl" { LaurentParts, laurentCombine, laurentNegative }
+import "../laurent/shift.jhl" { combineLeft }
+
+pub opaque combineRight[R: Type](K: CommRing(R), y: Univariate(K)): Path(
+    Laurent(K),
+    laurentCombine(K, (polyHead(K, y), (ringZero(fst(polyRing(K, One))), polyTail(K, y)))),
+    fst(laurentRight(K))(y)
+) =
+    let S = fst(laurentRing(K)) in
+    let n = laurentNegative(K, polyTail(K, y)) in
+    let t = concat(path i => plus(S, timesZero(S, laurentT(K), i), n), n, unitMul(additive(S), n)) in
+    concat(
+        path i => plus(S, fst(laurentScalar(K))(polyHead(K, y)), t(i)),
+        fst(laurentRight(K))(y),
+        sym(expandRightChart(K, y))
+    )
+
+// f(t) = g(t⁻¹) implies that their two tails vanish and the constant
+// terms coincide. This is a statement in the actual localization.
+pub opaque matchingPolynomialValues[R: Type](
+    K: CommRing(R),
+    x: Univariate(K),
+    y: Univariate(K),
+    e: Path(Laurent(K), fst(laurentLeft(K))(x), fst(laurentRight(K))(y))
+): let P = Univariate(K) in
+let p = fst(polyScalar(K, One))(polyHead(K, x)) in
+Sigma(left: Path(P, p, x), Path(P, p, y)) =
+    let P = Univariate(K) in
+    let c = polyHead(K, x) in
+    let p = fst(polyScalar(K, One))(c) in
+    let zero = ringZero(fst(polyRing(K, One))) in
+    let u: LaurentParts(K) = (c, (polyTail(K, x), zero)) in
+    let v: LaurentParts(K) = (polyHead(K, y), (zero, polyTail(K, y))) in
+    let t = laurentCombineInjective(
+            K,
+            u,
+            v,
+            path i => hcomp(
+                Laurent(K),
+                e(i),
+                rev(i),
+                path j => combineLeft(K, x, rev(j)),
+                i,
+                path j => combineRight(K, y, rev(j))
+            )
+        ) in
+    let w = polyExpansionEquiv(K) in
+    let inj = biInjective[P, Prod(R, P)](fst(w), snd(w)) in
+    (
+        inj(p, x, path i => (c, fst(snd(t(rev(i)))))),
+        inj(p, y, path i => (fst(t(i)), snd(snd(t(i)))))
+    )

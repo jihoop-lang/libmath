@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom }
+import "../algebra/group.jhl" { AbelianGroup, inverse, inverseInverse }
+import "../algebra/grouphom.jhl" { GroupHom, homInverse, idHom }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+
+// The additive automorphism x ↦ (-1)^n x, defined without a choice
+// of coefficient ring or an assumption on the characteristic.
+pub def signHom[M: Type](G: AbelianGroup(M), n: Nat): GroupHom(M, M, fst(G), fst(G)) =
+    match n {
+        zero => idHom(fst(G)),
+        suc(_) with (f) => negateHom[M, M](fst(G), G, f)
+    }
+
+pub def degreeSign[M: Type](G: AbelianGroup(M), n: Nat): M -> M = fst(signHom[M](G, n))
+
+pub opaque signNatural[M: Type, N: Type](
+    G: AbelianGroup(M),
+    H: AbelianGroup(N),
+    f: GroupHom(M, N, fst(G), fst(H)),
+    n: Nat,
+    x: M
+): Path(N, fst(f)(degreeSign[M](G, n, x)), degreeSign[N](H, n, fst(f)(x))) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => concat(
+                homInverse[M, N](fst(G), fst(H), f, degreeSign[M](G, k, x)),
+                degreeSign[N](H, suc(k), fst(f)(x)),
+                path i => inverse[N](fst(H), ih(i))
+            )
+    }
+
+pub opaque signInvolution[M: Type](G: AbelianGroup(M), n: Nat, x: M): Path(M, degreeSign[M](G, n, degreeSign[M](G, n, x)), x) =
+    let s = degreeSign[M](G) in
+    let neg = inverse[M](fst(G)) in
+    match n {
+        zero => refl,
+        suc(k) with (ih) => let h = homInverse[M, M](fst(G), fst(G), signHom[M](G, k), s(k, x)) in
+            path i => hcomp(
+                M,
+                inverseInverse[M](fst(G), s(k, s(k, x)), i),
+                rev(i),
+                path j => neg(h(rev(j))),
+                i,
+                path j => ih(j)
+            )
+    }
+
+pub opaque signPlus[M: Type](G: AbelianGroup(M), m: Nat, n: Nat, x: M): Path(M, degreeSign[M](G, plusNat(m, n), x), degreeSign[M](G, m, degreeSign[M](G, n, x))) =
+    match m {
+        zero => refl,
+        suc(_) with (ih) => path i => inverse[M](fst(G), ih(i))
+    }
+
+// Two successive appearances of the same sign cancel.
+pub opaque signCancel[M: Type](G: AbelianGroup(M), m: Nat, n: Nat, x: M): Path(M, degreeSign[M](G, plusNat(m, n), degreeSign[M](G, m, x)), degreeSign[M](G, n, x)) =
+    let s = degreeSign[M](G) in
+    let u = s(n, x) in
+    path i => hcomp(
+        M,
+        s(m, signNatural[M, M](G, G, signHom[M](G, n), m, x, i)),
+        rev(i),
+        path j => signPlus[M](G, m, n, s(m, x), rev(j)),
+        i,
+        path j => signInvolution[M](G, m, u, j)
+    )

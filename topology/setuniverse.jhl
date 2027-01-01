@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, makeGroup }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { idEquiv }
+import "../foundations/effective.jhl" { setPathSet }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv, inverseLeft, reverseEquiv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, subtypeSet }
+import "../foundations/settrunc.jhl" { setTruncEquiv }
+import "../foundations/univalence.jhl" { equivExt, univalence }
+import "higher.jhl" { higherLoopsContr, iteratedLoops }
+import "loopgroup.jhl" { loopGroup }
+import "universegroup.jhl" { UniversePi1, pathToEquivConcat, universeGroup, universeGroupIso }
+
+pub opaque equivalencesIntoSet.{u = 0, v = 0}(X: Type(u), Y: Type(v), s: IsSet(Y)): IsSet(BiEquiv(X, Y)) =
+    subtypeSet.{max(u, v), max(u, v)}[X -> Y](BiInv(X, Y), λ f => isBiInvProp[X, Y](f), arrowSet[X, Y](s))
+
+pub def permutationGroup.{u = 0}(X: Type(u), s: IsSet(X)): Group(BiEquiv(X, X)) =
+    let E = BiEquiv(X, X) in
+    let compose = λ e: E => λ f: E => composeEquiv[X, X, X](e, f) in
+    let back = λ e: E => reverseEquiv[X, X](e) in
+    let id = idEquiv(X) in
+    let M = makeMonoid[E](
+            compose,
+            equivalencesIntoSet(X, X, s),
+            λ e => λ f => λ g => equivExt(compose(compose(e, f), g), compose(e, compose(f, g)), λ x => refl),
+            id,
+            λ e => equivExt(compose(id, e), e, λ x => refl),
+            λ e => equivExt(compose(e, id), e, λ x => refl)
+        ) in
+    makeGroup(
+        M,
+        back,
+        λ e => equivExt(compose(back(e), e), id, snd(snd(snd(e)))),
+        λ e => equivExt(compose(e, back(e)), id, inverseLeft(fst(e), snd(e)))
+    )
+
+pub def universeLoopGroup.{u = 0}(X: Type(u), s: IsSet(X)): Group(Path(Type(u), X, X)) =
+    loopGroup.{u + 1}(Type(u), X, setPathSet(X, X, s))
+
+// Concatenation applies the first permutation first.
+pub def universeLoopIso.{u = 0}(X: Type(u), s: IsSet(X)): GroupIso(Path(Type(u), X, X), BiEquiv(X, X), universeLoopGroup(X, s), permutationGroup(X, s)) =
+    groupIsoOfEquiv[Path(Type(u), X, X), BiEquiv(X, X)](
+        universeLoopGroup(X, s),
+        permutationGroup(X, s),
+        univalence(X, X),
+        λ p => λ q => pathToEquivConcat(p, q)
+    )
+
+pub def setUniverseIso(X: Type, s: IsSet(X)): GroupIso(UniversePi1(X), BiEquiv(X, X), universeGroup(X), permutationGroup(X, s)) =
+    universeGroupIso[BiEquiv(X, X)](
+        X,
+        permutationGroup(X, s),
+        setTruncEquiv[BiEquiv(X, X)](equivalencesIntoSet(X, X, s)),
+        λ p => λ q => refl
+    )
+
+pub lemma setUniverseHigher.{u = 0}(X: Type(u), s: IsSet(X), n: Nat): IsContr(fst(iteratedLoops.{u + 1}(Type(u), X, suc(suc(n))))) =
+    higherLoopsContr.{u + 1}(Type(u), X, setPathSet(X, X, s), n)

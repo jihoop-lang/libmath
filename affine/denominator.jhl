@@ -1,0 +1,109 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" {
+    CommRing,
+    distribRight,
+    oneTimes,
+    plus,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    zeroTimes
+}
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul, mapOne, mapZero, ringSet }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/surjection.jhl" { FiberOf, Injective, fiberProp }
+import "radical.jhl" { IdealConditions }
+
+// In an extension A → B, elements a of A with a·s in the image
+// form an ideal. An injective map makes the numerator unique, so
+// membership can remember that numerator without any truncation.
+pub def DenominatorOf.{u = 0}[A: Type, B: Type(u)](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), s: B, a: A): Type(u) =
+    FiberOf(A, B, fst(h), times(fst(D), fst(h)(a), s))
+
+private opaque scaleSum.{u = 0}[A: Type, B: Type(u)](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), s: B, a: A, b: A): let m = λ x: A => times(fst(D), fst(h)(x), s) in
+Path(B, m(plus(fst(C), a, b)), plus(fst(D), m(a), m(b))) =
+    let R = fst(D) in
+    let m = λ x: A => times(R, fst(h)(x), s) in
+    concat(
+        path i => times(R, mapAdd[A, B](C, D, h, a, b, i), s),
+        plus(R, m(a), m(b)),
+        distribRight(R, s, fst(h)(a), fst(h)(b))
+    )
+
+private opaque scaleProduct.{u = 0}[A: Type, B: Type(u)](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), s: B, a: A, b: A): let m = times(fst(D)) in
+Path(B, m(fst(h)(times(fst(C), a, b)), s), m(fst(h)(a), m(fst(h)(b), s))) =
+    let m = times(fst(D)) in
+    concat(
+        path i => m(mapMul[A, B](C, D, h, a, b, i), s),
+        m(fst(h)(a), m(fst(h)(b), s)),
+        timesAssoc(fst(D), fst(h)(a), fst(h)(b), s)
+    )
+
+// If u·(a·s) = u·x in the extension, then ua is a denominator
+// with numerator ux. No inverse for u is required.
+pub opaque clearMultiple.{u = 0}[A: Type, B: Type(u)](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    s: B,
+    u: A,
+    a: A,
+    x: A,
+    e: let m = times(fst(D), fst(h)(u)) in
+    Path(B, m(times(fst(D), fst(h)(a), s)), m(fst(h)(x)))
+): DenominatorOf.{u}[A, B](C, D, h, s, times(fst(C), u, a)) =
+    (
+        times(fst(C), u, x),
+        path i => hcomp(
+            B,
+            e(rev(i)),
+            rev(i),
+            path j => mapMul[A, B](C, D, h, u, x, rev(j)),
+            i,
+            path j => scaleProduct.{u}[A, B](C, D, h, s, u, a, rev(j))
+        )
+    )
+
+pub opaque denominatorIdeal.{u = 0}[A: Type, B: Type(u)](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    inj: Injective(A, B, fst(h)),
+    s: B
+): IdealConditions.{u}(C, DenominatorOf.{u}[A, B](C, D, h, s)) =
+    let R = fst(D) in
+    let m = times(R) in
+    let z = ringZero(fst(C)) in
+    let q = mapZero[A, B](C, D, h) in
+    let p = concat(path i => m(q(i), s), ringZero(R), zeroTimes(R, s)) in
+    (
+        λ a => fiberProp[A, B](fst(h), ringSet(D), inj, m(fst(h)(a), s)),
+        (
+            (z, concat(q, m(fst(h)(z), s), sym(p))),
+            (
+                λ a => λ b => λ x => λ y => (
+                    plus(fst(C), fst(x), fst(y)),
+                    path i => hcomp(
+                        B,
+                        plus(R, snd(x)(i), snd(y)(i)),
+                        rev(i),
+                        path j => mapAdd[A, B](C, D, h, fst(x), fst(y), rev(j)),
+                        i,
+                        path j => scaleSum.{u}[A, B](C, D, h, s, a, b, rev(j))
+                    )
+                ),
+                λ a => λ b => λ y => clearMultiple.{u}[A, B](C, D, h, s, a, b, fst(y), path i => m(fst(h)(a), snd(y)(rev(i))))
+            )
+        )
+    )
+
+pub opaque numeratorAtOne.{u = 0}[A: Type, B: Type(u)](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    s: B,
+    p: DenominatorOf.{u}[A, B](C, D, h, s, ringOne(fst(C)))
+): FiberOf(A, B, fst(h), s) =
+    let e = concat(path i => times(fst(D), mapOne[A, B](C, D, h, i), s), s, oneTimes(fst(D), s)) in
+    (fst(p), concat(snd(p), s, e))

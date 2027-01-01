@@ -1,0 +1,48 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/effective.jhl" { Props, propExt, propsSet }
+import "../foundations/proposition.jhl" { IsProp, propLine }
+import "../foundations/sets.jhl" { IsSet, arrowSet, sigmaSet, subtypePath }
+import "../foundations/unit.jhl" { One, star }
+
+// A possible point of X whose domain of definition is a small
+// proposition. No decision about membership in the domain is needed.
+pub def PartialPoint(X: Type(1)): Type(1) = Sigma(D: Props, fst(D) -> X)
+
+pub def Defined[X: Type(1)](p: PartialPoint(X)): Type = fst(fst(p))
+
+pub def knownPoint[X: Type(1)](x: X): PartialPoint(X) =
+    ((One, contrProp[One](oneContr)), λ a => x)
+
+pub opaque partialPointSet[X: Type(1)](h: IsSet(X)): IsSet(PartialPoint(X)) =
+    sigmaSet.{1, 1}[Props](λ D => fst(D) -> X, propsSet, λ D => arrowSet.{0, 1}[fst(D), X](h))
+
+// Once its domain is inhabited, the partial point is total.
+pub opaque partialKnown[X: Type(1)](p: PartialPoint(X), u: Defined[X](p), x: X, e: Path(X, snd(p)(u), x)): Path(PartialPoint(X), p, knownPoint[X](x)) =
+    let q = knownPoint[X](x) in
+    let d = propExt(fst(p), fst(q), λ a => star, λ a => u) in
+    let l: Path(PartialPoint(X), p, (fst(p), λ a => snd(p)(u))) = path i => (fst(p), λ a => snd(p)(snd(fst(p))(a)(u)(i))) in
+    concat(l, q, path i => (d(i), λ a => e(i)))
+
+pub opaque knownInjective[X: Type(1)](x: X, y: X, e: Path(PartialPoint(X), knownPoint[X](x), knownPoint[X](y))): Path(X, x, y) =
+    let u = propLine(path i => Defined[X](e(i)), star, star, contrProp[One](oneContr)) in
+    path i => snd(e(i))(u(i))
+
+// Restrict a partial point to points satisfying a small predicate.
+pub def PartialMember[X: Type(1)](P: X -> Type, p: PartialPoint(X)): Type =
+    Sigma(u: Defined[X](p), P(snd(p)(u)))
+
+pub opaque partialMemberProp[X: Type(1)](P: X -> Type, h: Pi(x: X, IsProp(P(x))), p: PartialPoint(X)): IsProp(PartialMember[X](P, p)) =
+    λ a => λ b => subtypePath[Defined[X](p)](λ u => P(snd(p)(u)), λ u => h(snd(p)(u)), a, b, snd(fst(p))(fst(a))(fst(b)))
+
+// A chart remembers exactly the points at which its partial inverse
+// is defined. The support need not be decidable.
+pub def PointChart[A: Type(1), X: Type(1)](f: A -> X, p: X -> PartialPoint(A)): Type(1) =
+    Sigma(inj: Pi(a: A, Pi(b: A, Path(X, f(a), f(b)) -> Path(A, a, b))), Sigma(live: Pi(a: A, Defined[A](p(f(a)))), Pi(s: X, Pi(u: Defined[A](p(s)), Path(X, f(snd(p(s))(u)), s)))))
+
+// Detect a point of the domain from a path to a total coordinate.
+pub opaque definedByPath[X: Type(1)](p: PartialPoint(X), x: X, e: Path(PartialPoint(X), p, knownPoint[X](x))): Sigma(u: Defined[X](p), Path(X, snd(p)(u), x)) =
+    let u = transport(path i => Defined[X](e(rev(i))), star) in
+    let a = propLine(path i => Defined[X](e(i)), u, star, contrProp[One](oneContr)) in
+    (u, path i => snd(e(i))(a(i)))

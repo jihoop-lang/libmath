@@ -1,0 +1,56 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom }
+import "../algebra/group.jhl" { AbelianGroup, inverse, inverseInverse, unit }
+import "../algebra/grouphom.jhl" { GroupHom, homInverse, homUnit }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+import "cochain.jhl" { Cochain, cochainD, cochainGroup, zeroHom }
+import "twoterm.jhl" { oneAbelian }
+
+// The cohomological shift X[-1] puts Xⁿ in degree n+1 and negates d.
+// Extending by zero in degree zero keeps the result nonnegative.
+pub def RightShiftTerms(X: Nat -> Type, n: Nat): Type =
+    match n {
+        zero => One,
+        suc(k) => X(k)
+    }
+
+pub def rightShiftGroup[X: Nat -> Type](C: Cochain(X), n: Nat): AbelianGroup(RightShiftTerms(X, n)) =
+    match n {
+        zero => oneAbelian,
+        suc(k) => fst(C)(k)
+    }
+
+pub def rightShiftD[X: Nat -> Type](C: Cochain(X), n: Nat): GroupHom(
+    RightShiftTerms(X, n),
+    RightShiftTerms(X, suc(n)),
+    fst(rightShiftGroup[X](C, n)),
+    fst(rightShiftGroup[X](C, suc(n)))
+) =
+    match n {
+        zero => zeroHom[One, X(zero)](fst(oneAbelian), cochainGroup[X](C, zero)),
+        suc(k) => negateHom[X(k), X(suc(k))](cochainGroup[X](C, k), fst(C)(suc(k)), fst(snd(C))(k))
+    }
+
+pub opaque rightShiftSquared[X: Nat -> Type](C: Cochain(X), n: Nat): Pi(x: RightShiftTerms(X, n), Path(
+    X(suc(n)),
+    fst(rightShiftD[X](C, suc(n)))(fst(rightShiftD[X](C, n))(x)),
+    unit(cochainGroup[X](C, suc(n)))
+)) =
+    let G = cochainGroup[X](C) in
+    match n {
+        zero => λ x => homUnit[X(zero), X(suc(zero))](G(zero), G(suc(zero)), rightShiftD[X](C, suc(zero))),
+        suc(k) => λ x => let m = suc(suc(k)) in
+            let y = cochainD[X](C, k, x) in
+            let z = cochainD[X](C, suc(k), y) in
+            let p = homInverse[X(suc(k)), X(m)](G(suc(k)), G(m), fst(snd(C))(suc(k)), y) in
+            concat(
+                path i => inverse(G(m), p(i)),
+                unit(G(m)),
+                concat(inverseInverse(G(m), z), unit(G(m)), snd(snd(C))(k)(x))
+            )
+    }
+
+pub def rightShift[X: Nat -> Type](C: Cochain(X)): Cochain(RightShiftTerms(X)) =
+    (rightShiftGroup[X](C), (rightShiftD[X](C), rightShiftSquared[X](C)))

@@ -1,0 +1,94 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualProjection, dualScalar, dualVariable }
+import "../algebra/module.jhl" { scalar }
+import "../algebra/ring.jhl" { CommRing, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../derham/forms.jhl" { Forms, formsModule, wedgeD }
+import "../derham/pullback.jhl" { pullForms, pullFormsLinear, pullWedgeD }
+import "../derham/pullcompose.jhl" { pullFormsCompose, pullFormsId }
+import "../derham/pullwedge.jhl" { pullWedge }
+import "../derham/wedge.jhl" { wedge }
+import "../differential/kahler.jhl" { dBase, differential, formZero }
+
+private module Pull[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+) {
+    private def b(): RingHom(R, B, K, D) = composeRingHom[R, A, B](K, C, D, h, k)
+
+    private def X(): Nat -> Type = Forms[R, A](K, C, h)
+
+    private def Y(): Nat -> Type = Forms[R, B](K, D, b)
+
+    private def p(n: Nat): X(n) -> Y(n) = pullForms[R, A, B](K, C, D, h, k, n)
+
+    private lemma zeroDegree(a: A): Path(B, p(zero, a), fst(k)(a)) = refl
+
+    private lemma oneDegree(a: A): Path(
+        Y(suc(zero)),
+        p(suc(zero), differential(R, A, C, fst(h), a)),
+        differential(R, B, D, fst(b), fst(k)(a))
+    ) =
+        refl
+
+    private lemma twoDegree(a: A, c: A): Path(
+        Y(suc(suc(zero))),
+        p(
+            suc(suc(zero)),
+            wedgeD[R, A](K, C, h, suc(zero), a, differential(R, A, C, fst(h), c))
+        ),
+        wedgeD[R, B](K, D, b, suc(zero), fst(k)(a), differential(R, B, D, fst(b), fst(k)(c)))
+    ) =
+        refl
+
+    private lemma coefficient(n: Nat, a: A, x: X(n)): Path(
+        Y(n),
+        p(n, scalar[A, X(n)](C, formsModule[R, A](K, C, h, n), a, x)),
+        scalar[B, Y(n)](D, formsModule[R, B](K, D, b, n), fst(k)(a), p(n, x))
+    ) =
+        snd(pullFormsLinear[R, A, B](K, C, D, h, k, n))(a)(x)
+
+    private lemma product(n: Nat, a: A, x: X(n)): Path(
+        Y(suc(n)),
+        p(suc(n), wedgeD[R, A](K, C, h, n, a, x)),
+        wedgeD[R, B](K, D, b, n, fst(k)(a), p(n, x))
+    ) =
+        pullWedgeD[R, A, B](K, C, D, h, k, n, a, x)
+
+    private lemma pullProduct(m: Nat, n: Nat, x: X(m), y: X(n)): Path(
+        Y(plusNat(m, n)),
+        p(plusNat(m, n), wedge[R, A](K, C, h, m, n, x, y)),
+        wedge[R, B](K, D, b, m, n, p(m, x), p(n, y))
+    ) =
+        pullWedge[R, A, B](K, C, D, h, k, n, y, m, x)
+
+    private lemma identity(n: Nat, x: X(n)): Path(X(n), pullForms[R, A, A](K, C, C, h, idRingHom(C), n, x), x) =
+        pullFormsId[R, A](K, C, h, n, x)
+
+    private lemma compose[E: Type](F: CommRing(E), l: RingHom(B, E, D, F), n: Nat, x: X(n)): Path(
+        Forms[R, E](K, F, composeRingHom[R, B, E](K, D, F, b, l), n),
+        pullForms[R, A, E](K, C, F, h, composeRingHom[A, B, E](C, D, F, k, l), n, x),
+        pullForms[R, B, E](K, D, F, b, l, n, p(n, x))
+    ) =
+        pullFormsCompose[R, A, B, E](K, C, D, F, h, k, l, n, x)
+}
+
+// Restriction to the zero section of Spec A[ε]/(ε²) kills dε.
+private lemma zeroSection[A: Type](C: CommRing(A)): Path(
+    Forms[A, A](C, C, idRingHom(C), suc(zero)),
+    pullForms[A, Dual(A), A](
+        C,
+        dualExtension(C),
+        C,
+        dualScalar(C),
+        dualProjection(C),
+        suc(zero),
+        differential(A, Dual(A), dualExtension(C), fst(dualScalar(C)), dualVariable(C))
+    ),
+    formZero(A, A, C, fst(idRingHom(C)))
+) =
+    dBase(A, A, C, fst(idRingHom(C)), ringZero(fst(C)))

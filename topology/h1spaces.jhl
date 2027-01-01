@@ -1,0 +1,159 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/characters.jhl" { evaluateHom, homGroup, homPreIso, zeroHom }
+import "../algebra/group.jhl" { AbelianGroup, Group, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homExt, homUnit }
+import "../algebra/hom.jhl" { GroupIso, composeIso, groupIsoOfEquiv, isoInjective, makeGroupIso }
+import "../algebra/product.jhl" { prodGroup }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "abelianization.jhl" { attachSquare, degreesLift, descendDegrees, factorDegrees, liftDegrees }
+import "circle.jhl" { Circle_, base }
+import "circlecharacter.jhl" { circleGenerator, circleUniversal }
+import "connected.jhl" {
+    circleConnected,
+    complexPathConnected,
+    eightConnected,
+    spherePathConnected,
+    torusConnected
+}
+import "eight.jhl" { crossing }
+import "eightgroup.jhl" { EightPi1, eightGroup, eightUniversal }
+import "fundamental.jhl" { Pi1, fundamentalGroup, pi1Hom }
+import "h1.jhl" { H1, h1Group, pullH1 }
+import "presentation.jhl" { ComplexPi1, complexGroup, groupPoint }
+import "presentationcover.jhl" { complexPi1Iso }
+import "sphere.jhl" { Sphere, pole }
+import "spheregroup.jhl" { sphereConnected, trivialGroup, trivialIso }
+import "torus.jhl" { Torus, origin }
+import "torusgroup.jhl" { Lattice, latticeGroup }
+import "torusproduct.jhl" { torusFundamental }
+
+// Evaluation on one turn. The inverse is the monodromy of turnFamily.
+pub def circleH1Iso[A: Type](D: AbelianGroup(A)): GroupIso(H1(base, circleConnected, D), A, h1Group(base, circleConnected, D), fst(D)) =
+    groupIsoOfEquiv[H1(base, circleConnected, D), A](
+        h1Group(base, circleConnected, D),
+        fst(D),
+        circleUniversal(fst(D)),
+        snd(evaluateHom[Pi1(Circle_, base), A](fundamentalGroup(Circle_, base), D, circleGenerator))
+    )
+
+pub def complexH1Iso[A: Type, B: Type](G: Group(A), D: AbelianGroup(B)): GroupIso(
+    GroupHom(A, B, G, fst(D)),
+    H1(groupPoint(A, G), complexPathConnected(G), D),
+    homGroup[A, B](G, D),
+    h1Group(groupPoint(A, G), complexPathConnected(G), D)
+) =
+    homPreIso[ComplexPi1(G), A, B](complexGroup(G), G, D, complexPi1Iso(G))
+
+// The 2-sphere has only one loop class. Evaluating any homomorphism
+// at that class therefore gives the unit of the coefficient group.
+pub def sphereH1Contr[A: Type](D: AbelianGroup(A)): IsContr(H1(pole, spherePathConnected, D)) =
+    let L = Pi1(Sphere, pole) in
+    let G = fundamentalGroup(Sphere, pole) in
+    let H = fst(D) in
+    let z = zeroHom[L, A](G, H) in
+    (
+        z,
+        λ h => homExt[L, A](
+            G,
+            H,
+            z,
+            h,
+            λ t => concat(
+                sym(homUnit[L, A](G, H, h)),
+                fst(h)(t),
+                path i => fst(h)(contrProp[L](sphereConnected(pole), unit(G), t, i))
+            )
+        )
+    )
+
+pub def sphereH1Iso[A: Type](D: AbelianGroup(A)): GroupIso(
+    H1(pole, spherePathConnected, D),
+    One,
+    h1Group(pole, spherePathConnected, D),
+    trivialGroup
+) =
+    trivialIso(h1Group(pole, spherePathConnected, D), sphereH1Contr(D))
+
+pub def eightH1Iso[A: Type](D: AbelianGroup(A)): GroupIso(
+    H1(crossing, eightConnected, D),
+    Prod(A, A),
+    h1Group(crossing, eightConnected, D),
+    prodGroup(fst(D), fst(D))
+) =
+    groupIsoOfEquiv[H1(crossing, eightConnected, D), Prod(A, A)](
+        h1Group(crossing, eightConnected, D),
+        prodGroup(fst(D), fst(D)),
+        eightUniversal(fst(D)),
+        λ f => λ g => refl
+    )
+
+// Choose a word for the two winding numbers. Abelianness is used in
+// descendDegrees to make evaluation independent of the order of the letters.
+pub def extendSquare[A: Type](D: AbelianGroup(A), h: H1(crossing, eightConnected, D)): H1(origin, torusConnected, D) =
+    composeHom[Pi1(Torus, origin), Lattice, A](
+        fundamentalGroup(Torus, origin),
+        latticeGroup,
+        fst(D),
+        fst(torusFundamental),
+        descendDegrees(D, h)
+    )
+
+private opaque extendRestrict[A: Type](D: AbelianGroup(A), h: H1(origin, torusConnected, D)): Path(
+    H1(origin, torusConnected, D),
+    extendSquare(D, fst(pullH1(attachSquare, crossing, eightConnected, torusConnected, D))(h)),
+    h
+) =
+    let L = Pi1(Torus, origin) in
+    let G = fundamentalGroup(Torus, origin) in
+    let w = fst(fst(torusFundamental)) in
+    let u = fst(pi1Hom(attachSquare, crossing)) in
+    let q = fst(pullH1(attachSquare, crossing, eightConnected, torusConnected, D))(h) in
+    homExt[L, A](
+        G,
+        fst(D),
+        extendSquare(D, q),
+        h,
+        λ z => path i => fst(h)(isoInjective[L, Lattice, G, latticeGroup](torusFundamental, u(liftDegrees(w(z))), z, degreesLift(w(z)), i))
+    )
+
+private opaque restrictExtend[A: Type](D: AbelianGroup(A), h: H1(crossing, eightConnected, D)): Path(
+    H1(crossing, eightConnected, D),
+    fst(pullH1(attachSquare, crossing, eightConnected, torusConnected, D))(extendSquare(D, h)),
+    h
+) =
+    let q = fst(pullH1(attachSquare, crossing, eightConnected, torusConnected, D))(extendSquare(D, h)) in
+    homExt[EightPi1, A](eightGroup, fst(D), q, h, λ z => path i => fst(factorDegrees(D, h, i))(z))
+
+// Attaching the commuting square changes the fundamental group but
+// induces an isomorphism on H^1 for every abelian coefficient group.
+pub def attachH1Iso[A: Type](D: AbelianGroup(A)): GroupIso(
+    H1(origin, torusConnected, D),
+    H1(crossing, eightConnected, D),
+    h1Group(origin, torusConnected, D),
+    h1Group(crossing, eightConnected, D)
+) =
+    makeGroupIso[H1(origin, torusConnected, D), H1(crossing, eightConnected, D)](
+        h1Group(origin, torusConnected, D),
+        h1Group(crossing, eightConnected, D),
+        pullH1(attachSquare, crossing, eightConnected, torusConnected, D),
+        extendSquare(D),
+        extendRestrict(D),
+        restrictExtend(D)
+    )
+
+pub def torusH1Iso[A: Type](D: AbelianGroup(A)): GroupIso(
+    H1(origin, torusConnected, D),
+    Prod(A, A),
+    h1Group(origin, torusConnected, D),
+    prodGroup(fst(D), fst(D))
+) =
+    composeIso[H1(origin, torusConnected, D), H1(crossing, eightConnected, D), Prod(A, A)](
+        h1Group(origin, torusConnected, D),
+        h1Group(crossing, eightConnected, D),
+        prodGroup(fst(D), fst(D)),
+        attachH1Iso(D),
+        eightH1Iso(D)
+    )

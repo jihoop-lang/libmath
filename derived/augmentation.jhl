@@ -1,0 +1,184 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualeval.jhl" { dualExt }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualProjection, dualScalar, dualVariable }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/ring.jhl" { CommRing, additive, ringZero }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom, mapAdd, mapZero, ringHomExt }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/unit.jhl" { star }
+import "bar.jhl" { barChangeHom, selfIntersection }
+import "components.jhl" { ComponentsRing, EqualizesFaces }
+import "exact.jhl" { oneSided }
+import "homology.jhl" { splitHomology }
+import "interval.jhl" { Cut, CutMap, dropFirst, highCut, insideCut, lastFace, lowCut }
+import "moore.jhl" { MooreChains, lastMap, mooreD, mooreExt, mooreGroup }
+import "normal.jhl" { topChain }
+import "operators.jhl" { barMap, cutElement, substScalar, substVariable, zeroRoot }
+import "pi.jhl" { IdentifiesPiZero, mooreWindow }
+import "power.jhl" { Bar, barEval, barEvalScalar, barEvalVariable, barExt, barRing }
+import "resolution.jhl" { augmentationExact, augmentationSplit, epsilonRoot }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, constantFamily, constantRing, makeSimplicialHom }
+
+// The augmentation P -> A sets ε and every internal variable to zero.
+pub def augment[A: Type](C: CommRing(A), n: Nat): RingHom(Bar(Dual(A), n), A, barRing(dualExtension(C), n), C) =
+    barEval[Dual(A), A](dualExtension(C), C, dualProjection(C), n, λ i => zeroRoot(C))
+
+pub opaque augmentCut[A: Type](C: CommRing(A), n: Nat, u: Cut(Slot(n))): Path(
+    A,
+    fst(augment(C, n))(cutElement(dualExtension(C), dualVariable(C), n, u)),
+    ringZero(fst(C))
+) =
+    let R = dualExtension(C) in
+    let h = dualProjection(C) in
+    match u {
+        lowCut => mapZero[Bar(Dual(A), n), A](barRing(R, n), C, augment(C, n)),
+        highCut => barEvalScalar[Dual(A), A](R, C, h, n, λ i => zeroRoot(C), dualVariable(C)),
+        insideCut(j) => barEvalVariable[Dual(A), A](R, C, h, n, λ i => zeroRoot(C), j)
+    }
+
+pub opaque augmentNatural[A: Type](C: CommRing(A), n: Nat, m: Nat, f: CutMap(n, m), x: Bar(Dual(A), n)): Path(
+    A,
+    fst(augment(C, m))(fst(barMap(dualExtension(C), epsilonRoot(C), n, m, f))(x)),
+    fst(augment(C, n))(x)
+) =
+    let R = dualExtension(C) in
+    let e = epsilonRoot(C) in
+    let h = dualProjection(C) in
+    let p = barMap(R, e, n, m, f) in
+    let b = augment(C, m) in
+    let g = composeRingHom[Bar(Dual(A), n), Bar(Dual(A), m), A](barRing(R, n), barRing(R, m), C, p, b) in
+    let k = barEvalScalar[Dual(A), A](R, C, h) in
+    let l = barEvalVariable[Dual(A), A](R, C, h) in
+    barExt[Dual(A), A](
+        R,
+        C,
+        n,
+        g,
+        augment(C, n),
+        λ a => path i => hcomp(
+            A,
+            k(m, λ j => zeroRoot(C), a, i),
+            rev(i),
+            path t => fst(b)(substScalar[Dual(A), Dual(A)](R, R, idRingHom(R), e, n, m, f, a, rev(t))),
+            i,
+            path t => k(n, λ j => zeroRoot(C), a, rev(t))
+        ),
+        λ j => path i => hcomp(
+            A,
+            augmentCut(C, m, f(j), i),
+            rev(i),
+            path t => fst(b)(substVariable[Dual(A), Dual(A)](R, R, idRingHom(R), e, n, m, f, j, rev(t))),
+            i,
+            path t => l(n, λ s => zeroRoot(C), j, rev(t))
+        ),
+        x
+    )
+
+pub def augmentation[A: Type](C: CommRing(A)): SimplicialHom[Bar(Dual(A)), constantFamily(A)](oneSided(C), constantRing(C)) =
+    makeSimplicialHom[Bar(Dual(A)), constantFamily(A)](
+        oneSided(C),
+        constantRing(C),
+        augment(C),
+        λ n => λ m => λ u => augmentNatural(C, n, m, fst(u))
+    )
+
+// The coequalizer of the two faces of P_1 is R -> A. Evaluating
+// both faces at t1 forces any equalizing map to kill ε.
+pub opaque killsEpsilon[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    k: RingHom(Dual(A), B, dualExtension(C), D),
+    p: EqualizesFaces[Bar(Dual(A)), B](oneSided(C), D, k)
+): Path(B, fst(k)(ringZero(fst(dualExtension(C)))), fst(k)(dualVariable(C))) =
+    let R = dualExtension(C) in
+    let e = epsilonRoot(C) in
+    let t = dualVariable(R) in
+    let j = firstSlot(Empty) in
+    let v = substVariable[Dual(A), Dual(A)](R, R, idRingHom(R), e, suc(zero), zero) in
+    path i => hcomp(
+        B,
+        p(t, i),
+        rev(i),
+        path r => fst(k)(v(dropFirst(zero), j, r)),
+        i,
+        path r => fst(k)(v(lastFace(zero), j, r))
+    )
+
+pub opaque resolutionComponents[A: Type](C: CommRing(A)): ComponentsRing[Bar(Dual(A)), A](oneSided(C), C, dualProjection(C)) =
+    let R = dualExtension(C) in
+    let h = dualProjection(C) in
+    let v = augmentNatural(C, suc(zero), zero) in
+    (
+        λ x => concat(v(dropFirst(zero), x), v(lastFace(zero), x, i0), sym(v(lastFace(zero), x))),
+        λ B => λ D => λ k => λ p => let l = composeRingHom[A, Dual(A), B](C, R, D, dualScalar(C), k) in
+        let u = composeRingHom[Dual(A), A, B](R, C, D, h, l) in
+        (
+            l,
+            (
+                dualExt[A, B](C, D, u, k, λ a => refl, killsEpsilon[A, B](C, D, k, p)),
+                λ g => λ q => ringHomExt[A, B](C, D, g, l, λ a => q(fst(dualScalar(C))(a)))
+            )
+        )
+    )
+
+// This is the base change P -> P ⊗_R A as a simplicial ring map.
+pub def pullResolution[A: Type](C: CommRing(A)): SimplicialHom[Bar(Dual(A)), Bar(A)](oneSided(C), snd(selfIntersection(C))) =
+    barChangeHom[Dual(A), A](dualExtension(C), C, dualProjection(C), epsilonRoot(C), zeroRoot(C), refl)
+
+// Relate the ring coequalizer to the quotient used in SimplicialPi.
+// On a class represented by x, the isomorphism reads h(x).
+pub def componentIso[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    eq: EqualizesFaces[X, A](S, C, h),
+    lift: Pi(x: X(zero), Path(A, fst(h)(x), ringZero(fst(C))) -> Sigma(y: MooreChains[X](S, suc(zero)), Path(X(zero), fst(lastMap[X](S, zero))(fst(y)), x))),
+    split: Pi(a: A, FiberOf(X(zero), A, fst(h), a))
+): IdentifiesPiZero[X, A](S, C, h) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    let D = fst(S)(zero) in
+    let L = additive(fst(C)) in
+    let r: GroupHom(M(zero), A, fst(G(zero)), L) = (
+            λ x => fst(h)(fst(x)),
+            λ x => λ y => mapAdd[X(zero), A](D, C, h, fst(x), fst(y))
+        ) in
+    let kill = λ x: M(suc(zero)) => path i => hcomp(
+            A,
+            fst(h)(snd(x)(firstSlot(Empty))(i)),
+            rev(i),
+            path j => eq(fst(x), j),
+            i,
+            path j => mapZero[X(zero), A](D, C, h, j)
+        ) in
+    let g = splitHomology[M(suc(zero)), M(zero), M(zero), A](
+            fst(G(suc(zero))),
+            G(zero),
+            fst(G(zero)),
+            mooreWindow[X](S, zero),
+            L,
+            r,
+            λ x => refl,
+            kill,
+            λ x => λ p => let t = lift(fst(x), p) in
+            (fst(t), mooreExt[X](S, zero, mooreD[X](S, zero, fst(t)), x, snd(t))),
+            λ a => ((fst(split(a)), star), snd(split(a)))
+        ) in
+    (g, λ x => refl)
+
+pub opaque resolutionPiZero[A: Type](C: CommRing(A)): IdentifiesPiZero[Bar(Dual(A)), A](oneSided(C), C, dualProjection(C)) =
+    let R = dualExtension(C) in
+    let e = epsilonRoot(C) in
+    componentIso[Bar(Dual(A)), A](
+        oneSided(C),
+        C,
+        dualProjection(C),
+        fst(resolutionComponents(C)),
+        λ x => λ p => let t = augmentationExact(C, x, p) in
+        (topChain(R, e, suc(zero), fst(t)), snd(t)),
+        λ a => (fst(dualScalar(C))(a), augmentationSplit(C, a))
+    )

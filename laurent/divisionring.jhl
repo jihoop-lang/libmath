@@ -1,0 +1,290 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/commlaws.jhl" { ringFromLaws }
+import "../algebra/group.jhl" { groupSet, invMul, mulAssoc, mulUnit, swapMiddle, unitMul }
+import "../algebra/localring.jhl" { mulSwap }
+import "../algebra/operation.jhl" { Associative, BinOp, Commutative }
+import "../algebra/product.jhl" { prodAbelian }
+import "../algebra/ring.jhl" {
+    CommRing,
+    LeftDistributive,
+    additive,
+    distribLeft,
+    distribRight,
+    oneTimes,
+    plus,
+    ringNeg,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    timesZero,
+    zeroTimes
+}
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul, mapOne }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+
+// Record a constant and a remainder divided by t, without assuming
+// that multiplication by t is injective. The second component of a
+// product is a·y + x·(b + t·y). This gives a ring on R × A for any
+// R-algebra A and any t in A.
+pub def divisionValue[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A, u: Prod(R, A)): A =
+    plus(fst(C), fst(h)(fst(u)), times(fst(C), t, snd(u)))
+
+pub def divisionProduct[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): BinOp(Prod(R, A)) =
+    let m = times(fst(C)) in
+    λ u => λ v => (
+        times(fst(K), fst(u), fst(v)),
+        plus(
+            fst(C),
+            m(fst(h)(fst(u)), snd(v)),
+            m(snd(u), divisionValue[R, A](K, C, h, t, v))
+        )
+    )
+
+private opaque valueAdd[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    t: A,
+    u: Prod(R, A),
+    v: Prod(R, A)
+): Path(
+    A,
+    divisionValue[R, A](K, C, h, t, (plus(fst(K), fst(u), fst(v)), plus(fst(C), snd(u), snd(v)))),
+    plus(fst(C), divisionValue[R, A](K, C, h, t, u), divisionValue[R, A](K, C, h, t, v))
+) =
+    let S = fst(C) in
+    let m = times(S, t) in
+    let e = swapMiddle(fst(S), fst(h)(fst(u)), fst(h)(fst(v)), m(snd(u)), m(snd(v))) in
+    concat(
+        path i => plus(
+            S,
+            mapAdd[R, A](K, C, h, fst(u), fst(v), i),
+            distribLeft(S, t, snd(u), snd(v), i)
+        ),
+        e(i1),
+        e
+    )
+
+private opaque valueMul[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    t: A,
+    u: Prod(R, A),
+    v: Prod(R, A)
+): Path(
+    A,
+    divisionValue[R, A](K, C, h, t, divisionProduct[R, A](K, C, h, t, u, v)),
+    times(fst(C), divisionValue[R, A](K, C, h, t, u), divisionValue[R, A](K, C, h, t, v))
+) =
+    let S = fst(C) in
+    let m = times(S) in
+    let p = plus(S) in
+    let a = fst(h)(fst(u)) in
+    let b = fst(h)(fst(v)) in
+    let x = snd(u) in
+    let y = snd(v) in
+    let B = divisionValue[R, A](K, C, h, t, v) in
+    let first = path i => p(
+            mapMul[R, A](K, C, h, fst(u), fst(v), i),
+            distribLeft(S, t, m(a, y), m(x, B), i)
+        ) in
+    let second = path i => p(m(a, b), p(mulSwap(C, t, a, y, i), timesAssoc(S, t, x, B, rev(i)))) in
+    let third = sym(mulAssoc(additive(S), m(a, b), m(a, m(t, y)), m(m(t, x), B))) in
+    let last = path i => p(distribLeft(S, a, b, m(t, y), rev(i)), m(m(t, x), B)) in
+    concat(
+        concat(first, second(i1), second),
+        m(p(a, m(t, x)), B),
+        concat(
+            third,
+            m(p(a, m(t, x)), B),
+            concat(last, m(p(a, m(t, x)), B), sym(distribRight(S, B, a, m(t, x))))
+        )
+    )
+
+private opaque productAssoc[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): Associative(Prod(R, A), divisionProduct[R, A](K, C, h, t)) =
+    let S = fst(C) in
+    let m = times(S) in
+    let p = plus(S) in
+    let f = divisionValue[R, A](K, C, h, t) in
+    λ u => λ v => λ w => let a = fst(h)(fst(u)) in
+    let b = fst(h)(fst(v)) in
+    let x = snd(u) in
+    let y = snd(v) in
+    let z = snd(w) in
+    let B = f(v) in
+    let D = f(w) in
+    let l = path i => p(
+            concat(
+                path j => m(mapMul[R, A](K, C, h, fst(u), fst(v), j), z),
+                m(a, m(b, z)),
+                timesAssoc(S, a, b, z),
+                i
+            ),
+            distribRight(S, D, m(a, y), m(x, B), i)
+        ) in
+    let r = path i => p(
+            distribLeft(S, a, m(b, z), m(y, D), i),
+            m(x, valueMul[R, A](K, C, h, t, v, w, i))
+        ) in
+    let j = path i => p(m(a, m(b, z)), p(timesAssoc(S, a, y, D, i), timesAssoc(S, x, B, D, i))) in
+    let q = sym(mulAssoc(additive(S), m(a, m(b, z)), m(a, m(y, D)), m(x, m(B, D)))) in
+    path i => (
+        timesAssoc(fst(K), fst(u), fst(v), fst(w), i),
+        hcomp(A, concat(j, r(i1), q, i), rev(i), path k => l(rev(k)), i, path k => r(rev(k)))
+    )
+
+private opaque productComm[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): Commutative(Prod(R, A), divisionProduct[R, A](K, C, h, t)) =
+    let S = fst(C) in
+    let G = additive(S) in
+    let m = times(S) in
+    let p = plus(S) in
+    let reduce = λ a: A => λ b: A => λ x: A => λ y: A => let u = m(a, y) in
+        let l = path i => p(u, distribLeft(S, x, b, m(t, y), i)) in
+        let r = path i => p(u, p(snd(C)(x)(b)(i), mulSwap(C, x, t, y, i))) in
+        let e = sym(mulAssoc(G, u, m(b, x), m(t, m(x, y)))) in
+        concat(l, e(i1), concat(r, e(i1), e)) in
+    λ u => λ v => let a = fst(h)(fst(u)) in
+    let b = fst(h)(fst(v)) in
+    let x = snd(u) in
+    let y = snd(v) in
+    path i => (
+        snd(K)(fst(u))(fst(v))(i),
+        hcomp(
+            A,
+            p(snd(fst(S))(m(a, y))(m(b, x))(i), m(t, snd(C)(x)(y)(i))),
+            rev(i),
+            path j => reduce(a, b, x, y, rev(j)),
+            i,
+            path j => reduce(b, a, y, x, rev(j))
+        )
+    )
+
+private opaque productOne[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A, v: Prod(R, A)): Path(
+    Prod(R, A),
+    divisionProduct[R, A](K, C, h, t, (ringOne(fst(K)), ringZero(fst(C))), v),
+    v
+) =
+    let S = fst(C) in
+    let y = snd(v) in
+    let a = concat(path i => times(S, mapOne[R, A](K, C, h, i), y), y, oneTimes(S, y)) in
+    let b = zeroTimes(S, divisionValue[R, A](K, C, h, t, v)) in
+    path i => (
+        oneTimes(fst(K), fst(v), i),
+        concat(path j => plus(S, a(j), b(j)), y, mulUnit(additive(S), y), i)
+    )
+
+private opaque productDistrib[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): LeftDistributive(
+    Prod(R, A),
+    λ u => λ v => (plus(fst(K), fst(u), fst(v)), plus(fst(C), snd(u), snd(v))),
+    divisionProduct[R, A](K, C, h, t)
+) =
+    let S = fst(C) in
+    let m = times(S) in
+    let p = plus(S) in
+    let f = divisionValue[R, A](K, C, h, t) in
+    λ u => λ v => λ w => let a = fst(h)(fst(u)) in
+    let x = snd(u) in
+    let l = distribLeft(S, a, snd(v), snd(w)) in
+    let r = concat(
+            path i => m(x, valueAdd[R, A](K, C, h, t, v, w, i)),
+            p(m(x, f(v)), m(x, f(w))),
+            distribLeft(S, x, f(v), f(w))
+        ) in
+    let q = swapMiddle(fst(S), m(a, snd(v)), m(a, snd(w)), m(x, f(v)), m(x, f(w))) in
+    path i => (
+        distribLeft(fst(K), fst(u), fst(v), fst(w), i),
+        concat(path j => p(l(j), r(j)), q(i1), q, i)
+    )
+
+pub def divisionPairRing[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): CommRing(Prod(R, A)) =
+    let D = prodAbelian[R, A](fst(fst(K)), fst(fst(C))) in
+    let G = fst(D) in
+    let a: BinOp(Prod(R, A)) = λ u: Prod(R, A) => λ v: Prod(R, A) => (plus(fst(K), fst(u), fst(v)), plus(fst(C), snd(u), snd(v))) in
+    ringFromLaws[Prod(R, A)](
+        (ringZero(fst(K)), ringZero(fst(C))),
+        (ringOne(fst(K)), ringZero(fst(C))),
+        λ u => (ringNeg(fst(K), fst(u)), ringNeg(fst(C), snd(u))),
+        a,
+        divisionProduct[R, A](K, C, h, t),
+        (
+            groupSet(G),
+            (
+                mulAssoc(G),
+                (
+                    snd(D),
+                    (
+                        unitMul(G),
+                        (
+                            invMul(G),
+                            (
+                                productAssoc[R, A](K, C, h, t),
+                                (
+                                    productComm[R, A](K, C, h, t),
+                                    (
+                                        productOne[R, A](K, C, h, t),
+                                        productDistrib[R, A](K, C, h, t)
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+pub def divisionConstant[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): RingHom(R, Prod(R, A), K, divisionPairRing[R, A](K, C, h, t)) =
+    let S = fst(C) in
+    let z = ringZero(S) in
+    let c: R -> Prod(R, A) = λ a => (a, z) in
+    let p = sym(unitMul(additive(S), z)) in
+    (
+        c,
+        (
+            λ a => λ b => path i => (plus(fst(K), a, b), p(i)),
+            (
+                λ a => λ b => let l = timesZero(S, fst(h)(a)) in
+                let r = zeroTimes(S, divisionValue[R, A](K, C, h, t, c(b))) in
+                path i => (
+                    times(fst(K), a, b),
+                    concat(
+                        p,
+                        plus(S, l(i0), r(i0)),
+                        path j => plus(S, l(rev(j)), r(rev(j))),
+                        i
+                    )
+                ),
+                refl
+            )
+        )
+    )
+
+pub def divisionProject[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): RingHom(Prod(R, A), R, divisionPairRing[R, A](K, C, h, t), K) =
+    (λ u => fst(u), (λ u => λ v => refl, (λ u => λ v => refl, refl)))
+
+pub opaque divisionValueConstant[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A, a: R): Path(A, divisionValue[R, A](K, C, h, t, (a, ringZero(fst(C)))), fst(h)(a)) =
+    let S = fst(C) in
+    concat(
+        path i => plus(S, fst(h)(a), timesZero(S, t, i)),
+        fst(h)(a),
+        mulUnit(additive(S), fst(h)(a))
+    )
+
+pub def divisionEvaluate[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): RingHom(Prod(R, A), A, divisionPairRing[R, A](K, C, h, t), C) =
+    (
+        divisionValue[R, A](K, C, h, t),
+        (
+            valueAdd[R, A](K, C, h, t),
+            (
+                valueMul[R, A](K, C, h, t),
+                concat(
+                    divisionValueConstant[R, A](K, C, h, t, ringOne(fst(K))),
+                    ringOne(fst(C)),
+                    mapOne[R, A](K, C, h)
+                )
+            )
+        )
+    )

@@ -1,0 +1,188 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "commlaws.jhl" { RingEvidence, ringEvidence, ringFromEvidence }
+import "group.jhl" { groupSet, inverse, mul, mulAssoc, mulUnit, swapMiddle, unit, unitMul }
+import "grouphom.jhl" { homUnit }
+import "module.jhl" {
+    LinearMap,
+    Module,
+    multiplyLinear,
+    oneScalar,
+    scalar,
+    scalarAssoc,
+    scalarZero,
+    zeroScalar
+}
+import "monoid.jhl" { makeMonoid }
+import "operation.jhl" { Associative, BinOp, Commutative }
+import "product.jhl" { prodAbelian }
+import "ring.jhl" {
+    CommRing,
+    LeftDistributive,
+    distribLeft,
+    makeCommRing,
+    oneTimes,
+    plus,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    zeroTimes
+}
+import "ringhom.jhl" { RingHom, ringSet }
+
+// The split square-zero extension A ⊕ M with
+// (a,x)(b,y) = (ab, ay + bx). This also works when M has no product.
+pub def splitProduct[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): BinOp(Prod(A, M)) =
+    let s = scalar[A, M](C, V) in
+    λ x => λ y => (
+        times(fst(C), fst(x), fst(y)),
+        mul(fst(fst(V)), s(fst(x), snd(y)), s(fst(y), snd(x)))
+    )
+
+pub opaque splitProductAssoc[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): Associative(Prod(A, M), splitProduct[A, M](C, V)) =
+    let s = scalar[A, M](C, V) in
+    let G = fst(fst(V)) in
+    let p = mul(G) in
+    let a = scalarAssoc[A, M](C, V) in
+    let d = fst(snd(snd(V))) in
+    λ x => λ y => λ z => let b = fst(x) in
+    let c = fst(y) in
+    let e = fst(z) in
+    let u = snd(x) in
+    let v = snd(y) in
+    let w = snd(z) in
+    let t = snd(multiplyLinear[A, M](C, V, e)) in
+    let l = path i => p(a(b, c, w, i), d(e, s(b, v), s(c, u), i)) in
+    let mid = path i => p(s(b, s(c, w)), p(t(b, v, i), t(c, u, i))) in
+    let r = path i => p(d(b, s(c, w), s(e, v), i), a(c, e, u, i)) in
+    let m = concat(mid, r(i1), sym(mulAssoc(G, s(b, s(c, w)), s(b, s(e, v)), s(c, s(e, u))))) in
+    path i => (
+        timesAssoc(fst(C), b, c, e, i),
+        hcomp(M, m(i), rev(i), path j => l(rev(j)), i, path j => r(rev(j)))
+    )
+
+pub opaque splitProductDist[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): LeftDistributive(Prod(A, M), mul(fst(prodAbelian[A, M](fst(fst(C)), fst(V)))), splitProduct[A, M](C, V)) =
+    let s = scalar[A, M](C, V) in
+    let G = fst(V) in
+    let p = mul(fst(G)) in
+    let d = snd(snd(V)) in
+    λ x => λ y => λ z => let a = fst(d)(fst(x))(snd(y))(snd(z)) in
+    let b = fst(snd(d))(snd(x))(fst(y))(fst(z)) in
+    let e = swapMiddle(G, s(fst(x), snd(y)), s(fst(x), snd(z)), s(fst(y), snd(x)), s(fst(z), snd(x))) in
+    path i => (
+        distribLeft(fst(C), fst(x), fst(y), fst(z), i),
+        concat(path j => p(a(j), b(j)), e(i1), e, i)
+    )
+
+// Keep the ring operations transparent. Seal the proofs as a group
+// so applying Spec to the homotopy ring need not expand these laws.
+pub opaque splitEvidence[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): RingEvidence(
+    Prod(A, M),
+    mul(fst(prodAbelian[A, M](fst(fst(C)), fst(V)))),
+    splitProduct[A, M](C, V),
+    (ringZero(fst(C)), unit(fst(fst(V)))),
+    (ringOne(fst(C)), unit(fst(fst(V)))),
+    inverse(fst(prodAbelian[A, M](fst(fst(C)), fst(V))))
+) =
+    let R = fst(C) in
+    let G = fst(fst(V)) in
+    let s = scalar[A, M](C, V) in
+    let m = splitProduct[A, M](C, V) in
+    let e: Prod(A, M) = (ringOne(R), unit(G)) in
+    let c: Commutative(Prod(A, M), m) = λ x => λ y => path i => (
+            snd(C)(fst(x))(fst(y))(i),
+            snd(fst(V))(s(fst(x), snd(y)))(s(fst(y), snd(x)))(i)
+        ) in
+    let l: Pi(x: Prod(A, M), Path(Prod(A, M), m(e, x), x)) = λ x => path i => (
+            oneTimes(R, fst(x), i),
+            concat(
+                path j => mul(G, oneScalar[A, M](C, V, snd(x), j), scalarZero[A, M](C, V, fst(x), j)),
+                snd(x),
+                mulUnit(G, snd(x)),
+                i
+            )
+        ) in
+    let N = makeMonoid[Prod(A, M)](
+            m,
+            prodSet[A, M](ringSet(C), groupSet(G)),
+            splitProductAssoc[A, M](C, V),
+            e,
+            l,
+            λ x => concat(c(x, e), x, l(x))
+        ) in
+    ringEvidence[Prod(A, M)](makeCommRing[Prod(A, M)](prodAbelian[A, M](fst(R), fst(V)), N, c, splitProductDist[A, M](C, V)))
+
+pub def splitExtension[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): CommRing(Prod(A, M)) =
+    let G = fst(prodAbelian[A, M](fst(fst(C)), fst(V))) in
+    ringFromEvidence[Prod(A, M)](
+        unit(G),
+        (ringOne(fst(C)), unit(fst(fst(V)))),
+        inverse(G),
+        mul(G),
+        splitProduct[A, M](C, V),
+        splitEvidence[A, M](C, V)
+    )
+
+pub def splitProjection[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): RingHom(Prod(A, M), A, splitExtension[A, M](C, V), C) =
+    (λ x => fst(x), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub def splitSection[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C)): RingHom(A, Prod(A, M), C, splitExtension[A, M](C, V)) =
+    let R = fst(C) in
+    let G = fst(fst(V)) in
+    let z = unit(G) in
+    let e = sym(unitMul(G, z)) in
+    let h = scalarZero[A, M](C, V) in
+    (
+        λ a => (a, z),
+        (
+            λ a => λ b => path i => (plus(R, a, b), e(i)),
+            (
+                λ a => λ b => path i => (
+                    times(R, a, b),
+                    concat(
+                        e,
+                        mul(G, h(a, i0), h(b, i0)),
+                        path j => mul(G, h(a, rev(j)), h(b, rev(j))),
+                        i
+                    )
+                ),
+                refl
+            )
+        )
+    )
+
+pub lemma splitSquareZero[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), x: M, y: M): Path(
+    Prod(A, M),
+    splitProduct[A, M](C, V, (ringZero(fst(C)), x), (ringZero(fst(C)), y)),
+    ringZero(fst(splitExtension[A, M](C, V)))
+) =
+    let G = fst(fst(V)) in
+    let z = ringZero(fst(C)) in
+    let h = zeroScalar[A, M](C, V) in
+    path i => (
+        zeroTimes(fst(C), z, i),
+        concat(path j => mul(G, h(y, j), h(x, j)), unit(G), unitMul(G, unit(G)), i)
+    )
+
+pub def splitMap[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), W: Module(A, N, C), f: LinearMap[A, M, N](C, V, W)): RingHom(Prod(A, M), Prod(A, N), splitExtension[A, M](C, V), splitExtension[A, N](C, W)) =
+    let g = fst(f) in
+    let s = scalar[A, M](C, V) in
+    let p = mul(fst(fst(W))) in
+    (
+        λ x => (fst(x), fst(g)(snd(x))),
+        (
+            λ x => λ y => path i => (plus(fst(C), fst(x), fst(y)), snd(g)(snd(x))(snd(y))(i)),
+            (
+                λ x => λ y => let a = snd(f)(fst(x))(snd(y)) in
+                let b = snd(f)(fst(y))(snd(x)) in
+                let e = snd(g)(s(fst(x), snd(y)))(s(fst(y), snd(x))) in
+                path i => (
+                    times(fst(C), fst(x), fst(y)),
+                    concat(e, p(a(i1), b(i1)), path j => p(a(j), b(j)), i)
+                ),
+                path i => (ringOne(fst(C)), homUnit[M, N](fst(fst(V)), fst(fst(W)), g, i))
+            )
+        )
+    )

@@ -1,0 +1,69 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mulUnit, unit, unitMul }
+import "../algebra/grouphom.jhl" { GroupHom, homExt }
+import "../algebra/hom.jhl" { precomposeGroupIso }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "connected.jhl" { complexPathConnected }
+import "delooping.jhl" { classifyComplex, kLoopAction }
+import "monodromy.jhl" { LoopRepresentation, MarkedTorsors, diffUnique, monodromy, torsorDiff }
+import "pointed.jhl" { PointedMap, classifyPointed }
+import "presentation.jhl" { ComplexPi1, GroupComplex, complexClass, complexGroup, groupPoint }
+import "presentationcover.jhl" { complexPi1Iso }
+import "torsor.jhl" { K1, kBase, kLoop, torsorSet }
+
+pub opaque readTranslation[A: Type](G: Group(A), x: A): Path(
+    A,
+    torsorDiff(G, kBase(G), unit(G), transport(path i => torsorSet(G, kLoop(G, x, i)), unit(G))),
+    x
+) =
+    let v = transport(path i => torsorSet(G, kLoop(G, x, i)), unit(G)) in
+    diffUnique(
+        G,
+        kBase(G),
+        unit(G),
+        v,
+        x,
+        concat(mulUnit(G, x), v, sym(concat(kLoopAction(G, unit(G), x), x, unitMul(G, x))))
+    )
+
+// The canonical marking at the unit reads a generator as itself.
+pub def regularMarked[A: Type](G: Group(A)): MarkedTorsors(GroupComplex(A, G), groupPoint(A, G), A, G) =
+    (classifyComplex(G), unit(G))
+
+pub opaque regularLoop[A: Type](G: Group(A), x: A): Path(A, fst(monodromy(groupPoint(A, G), G, regularMarked(G)))(complexClass(G, x)), x) =
+    readTranslation(G, x)
+
+// The two computations of the fundamental group coincide, including
+// their multiplication laws.
+pub opaque regularMonodromy[A: Type](G: Group(A)): Path(
+    LoopRepresentation(GroupComplex(A, G), groupPoint(A, G), A, G),
+    monodromy(groupPoint(A, G), G, regularMarked(G)),
+    fst(complexPi1Iso(G))
+) =
+    let e = complexPi1Iso(G) in
+    let h = monodromy(groupPoint(A, G), G, regularMarked(G)) in
+    homExt[ComplexPi1(G), A](
+        complexGroup(G),
+        G,
+        h,
+        fst(e),
+        λ z => concat(
+            path i => fst(h)(fst(snd(snd(e)))(z)(rev(i))),
+            fst(fst(e))(z),
+            regularLoop(G, fst(fst(e))(z))
+        )
+    )
+
+pub def classifyPresentation[A: Type, B: Type](G: Group(A), H: Group(B)): BiEquiv(
+    PointedMap.{0, 1}(GroupComplex(A, G), groupPoint(A, G), K1(B, H), kBase(H)),
+    GroupHom(A, B, G, H)
+) =
+    let X = GroupComplex(A, G) in
+    let a = groupPoint(A, G) in
+    let e = precomposeGroupIso[ComplexPi1(G), A, B](complexGroup(G), G, H, complexPi1Iso(G)) in
+    composeEquiv[
+        PointedMap.{0, 1}(X, a, K1(B, H), kBase(H)),
+        LoopRepresentation(X, a, B, H),
+        GroupHom(A, B, G, H)
+    ](classifyPointed(a, H, complexPathConnected(G)), reverseEquiv(e))

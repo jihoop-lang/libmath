@@ -1,0 +1,102 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../affine/maps.jhl" { affineMapsEquiv, readAffineMap }
+import "../affine/mapsfunctor.jhl" { recoveredSpecFullyFaithful }
+import "../affine/mapsiso.jhl" { affineIsoEquiv, affineMapIso, affineMapIsoCriterion, affineMapReflectsIso }
+import "../affine/mapsrecovery.jhl" { affineMapsFromRadical }
+import "../affine/recovery.jhl" { RadicalDetection }
+import "../affine/twoautomorphisms.jhl" { twoPointAction, twoPointPermutation, twoRecovered }
+import "../algebra/f2.jhl" { trueNonzero }
+import "../algebra/f2pair.jhl" { exchangeFactors, flipPair }
+import "../algebra/localring.jhl" { IsLocal, IsUnit }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../category/isomorphism.jhl" { catIsoExt }
+import "../foundations/disjunction.jhl" { orRec }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/equivalence.jhl" { BiInv, biInjective }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/isomorphism.jhl" { IsSchemeIso, SchemeIso }
+import "../geometry/morphism.jhl" { LRMorphism }
+import "../geometry/schemecategory.jhl" { schemeCategory }
+import "../geometry/twopoints.jhl" { F2Pair, idempotent, twoPoint, twoRing, twoSpec }
+import "../geometry/twosections.jhl" { twoGlobalRecovery, twoScheme }
+
+// The orthogonal idempotents add to one but neither is a unit.
+private lemma productNotLocal(c: IsLocal(twoRing)): Empty =
+    let x = idempotent(false) in
+    let y = idempotent(true) in
+    orRec[IsUnit(twoRing, x), IsUnit(twoRing, y), Empty](
+        emptyProp,
+        λ t => trueNonzero(path i => snd(snd(t)(rev(i)))),
+        λ t => trueNonzero(path i => fst(snd(t)(rev(i)))),
+        snd(c)(x)(y)(((true, true), refl))
+    )
+
+private lemma productFullyFaithful(): BiInv(
+    RingHom(F2Pair, F2Pair, twoRing, twoRing),
+    LRMorphism(affineSpace(twoRing), affineSpace(twoRing)),
+    affineMap[F2Pair, F2Pair](twoRing, twoRing)
+) =
+    recoveredSpecFullyFaithful(twoRecovered, twoRecovered)
+
+private lemma arbitraryTarget[B: Type](D: CommRing(B)): BiEquiv(RingHom(B, F2Pair, D, twoRing), LRMorphism(affineSpace(twoRing), affineSpace(D))) =
+    affineMapsEquiv[B, F2Pair](D, twoRing, twoGlobalRecovery)
+
+private lemma fromDetection[A: Type](C: CommRing(A), h: RadicalDetection(C)): BiEquiv(RingHom(F2Pair, A, twoRing, C), LRMorphism(affineSpace(C), affineSpace(twoRing))) =
+    affineMapsFromRadical[F2Pair, A](twoRing, C, h)
+
+private def productIsos(): BiEquiv(RingEquiv(F2Pair, F2Pair, twoRing, twoRing), SchemeIso(twoScheme, twoScheme)) =
+    affineIsoEquiv[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery)
+
+private def exchangePoints(): SchemeIso(twoScheme, twoScheme) =
+    affineMapIso[F2Pair, F2Pair](twoRing, twoRing, exchangeFactors)
+
+// The original ring equivalence construction agrees with the
+// isomorphism recovered by full faithfulness, including both inverses.
+private lemma exchangeAgreement(): Path(SchemeIso(twoScheme, twoScheme), exchangePoints, twoPointPermutation(true)) =
+    catIsoExt(
+        schemeCategory,
+        twoScheme,
+        twoScheme,
+        exchangePoints,
+        twoPointPermutation(true),
+        refl
+    )
+
+private lemma exchangeOnPoints(b: Bool): Path(twoSpec, twoPoint(not(b)), fst(fst(exchangePoints))(twoPoint(b))) =
+    twoPointAction(true, b)
+
+// Inverting the correspondence recovers the transposition, including
+// its inverse and the ring laws.
+private lemma exchangeRecovered(): Path(
+    RingEquiv(F2Pair, F2Pair, twoRing, twoRing),
+    fst(fst(snd(productIsos)))(exchangePoints),
+    exchangeFactors
+) =
+    snd(fst(snd(productIsos)))(exchangeFactors)
+
+private lemma recoveredCoordinates(x: F2Pair): Path(
+    F2Pair,
+    fst(readAffineMap[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, fst(exchangePoints)))(x),
+    flipPair(x)
+) =
+    path i => fst(fst(exchangeRecovered(i)))(x)
+
+private lemma exchangeIsIso(): IsSchemeIso(
+    twoScheme,
+    twoScheme,
+    affineMap[F2Pair, F2Pair](twoRing, twoRing, fst(exchangeFactors))
+) =
+    fst(affineMapIsoCriterion[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery, fst(exchangeFactors)))(snd(exchangeFactors))
+
+// Copying just the first component kills the second idempotent. Its
+// spectrum endomorphism therefore cannot have a two-sided inverse.
+private def copyFirst(): RingHom(F2Pair, F2Pair, twoRing, twoRing) =
+    (λ x => (fst(x), fst(x)), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+private lemma copyNotIso(t: IsSchemeIso(twoScheme, twoScheme, affineMap[F2Pair, F2Pair](twoRing, twoRing, copyFirst))): Empty =
+    let b = affineMapReflectsIso[F2Pair, F2Pair](twoRing, twoRing, twoGlobalRecovery, twoGlobalRecovery, copyFirst, t) in
+    let e = biInjective[F2Pair, F2Pair](fst(copyFirst), b, idempotent(true), (false, false), refl) in
+    trueNonzero(path i => snd(e(i)))

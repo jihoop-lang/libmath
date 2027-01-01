@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/conormalbase.jhl" { Conormal, conormalClass, conormalModule }
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/group.jhl" { mul }
+import "../algebra/ideal.jhl" { ringKernel, ringKernelIdeal }
+import "../algebra/module.jhl" { Module, restrictScalars }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/quotient.jhl" { relate }
+import "derivation.jhl" { Derivation }
+import "point.jhl" {
+    IsAugmentation,
+    PointIdeal,
+    pointOffset,
+    pointOffsetAdd,
+    pointOffsetBase,
+    pointOffsetIdeal,
+    pointOffsetProduct
+}
+
+// I/I² for the kernel of p, with its A-action through A → B → B/I.
+pub def PointCotangent[A: Type, B: Type](C: CommRing(A), D: CommRing(B), p: RingHom(B, A, D, C)): Type =
+    Conormal(D, ringKernel[B, A](D, C, p), ringKernelIdeal[B, A](D, C, p))
+
+pub def pointCotangentClass[A: Type, B: Type](C: CommRing(A), D: CommRing(B), p: RingHom(B, A, D, C)): PointIdeal[A, B](C, D, p) -> PointCotangent[A, B](C, D, p) =
+    conormalClass(D, ringKernel[B, A](D, C, p), ringKernelIdeal[B, A](D, C, p))
+
+pub def pointCotangentModule[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), p: RingHom(B, A, D, C)): Module(A, PointCotangent[A, B](C, D, p), C) =
+    let P = ringKernel[B, A](D, C, p) in
+    let I_ = ringKernelIdeal[B, A](D, C, p) in
+    let Q = QuotRing(D, P) in
+    let E = quotientRing(D, P, I_) in
+    let j = composeRingHom[A, B, Q](C, D, E, h, residueHom(D, P, I_)) in
+    restrictScalars[A, Q, PointCotangent[A, B](C, D, p)](C, E, j, conormalModule(D, P, I_))
+
+// The B-action on M goes through the point p.
+pub def TangentDerivation[A: Type, B: Type, M: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: RingHom(B, A, D, C),
+    V: Module(A, M, C)
+): Type =
+    Derivation[A, B, M](C, D, h, restrictScalars[B, A, M](D, C, p, V))
+
+// The universal tangent derivation sends z to [z - h(p(z))]. In the
+// product rule, y and h(p(y)) act identically since their difference
+// lies in I and hence annihilates I/I².
+pub def pointDifferential[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: RingHom(B, A, D, C),
+    s: IsAugmentation[A, B](C, D, h, p)
+): TangentDerivation[A, B, PointCotangent[A, B](C, D, p)](C, D, h, p, pointCotangentModule[A, B](C, D, h, p)) =
+    let P = ringKernel[B, A](D, C, p) in
+    let I_ = ringKernelIdeal[B, A](D, C, p) in
+    let V = conormalModule(D, P, I_) in
+    let t = fst(snd(V)) in
+    let a = mul(fst(fst(V))) in
+    let q = conormalClass(D, P, I_) in
+    let r = pointOffset[A, B](C, D, h, p, s) in
+    let u = λ x: B => fst(h)(fst(p)(x)) in
+    let e = λ x: B => relate(B, CosetRel(additive(fst(D)), P), u(x), x, snd(r(x))) in
+    let d = λ x: B => q(r(x)) in
+    (
+        (d, λ x => λ y => path i => q(pointOffsetAdd[A, B](C, D, h, p, s, x, y, i))),
+        (
+            λ x => λ y => let b = path i => a(t(e(x, i0), d(y)), t(e(y, rev(i)), d(x))) in
+            concat(path i => q(pointOffsetProduct[A, B](C, D, h, p, s, x, y, i)), b(i1), b),
+            λ jhl_3185_a => path i => q(pointOffsetBase[A, B](C, D, h, p, s, jhl_3185_a, i))
+        )
+    )
+
+// On every function already vanishing at the point, δ is the quotient map.
+pub opaque pointDifferentialClass[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: RingHom(B, A, D, C),
+    s: IsAugmentation[A, B](C, D, h, p),
+    x: PointIdeal[A, B](C, D, p)
+): Path(
+    PointCotangent[A, B](C, D, p),
+    fst(fst(pointDifferential[A, B](C, D, h, p, s)))(fst(x)),
+    pointCotangentClass[A, B](C, D, p, x)
+) =
+    path i => pointCotangentClass[A, B](C, D, p, pointOffsetIdeal[A, B](C, D, h, p, s, x, i))

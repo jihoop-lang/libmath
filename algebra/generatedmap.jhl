@@ -1,0 +1,139 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "algebramodule.jhl" { algebraModule, algebraProduct }
+import "bilinear.jhl" { BilinearMap, bilinearLeft, bilinearRight }
+import "generatedring.jhl" {
+    LinearGenerators,
+    ProductOnGenerators,
+    generatedRing,
+    generatedScalars,
+    scalarProductLaw
+}
+import "linear.jhl" { composeLinear }
+import "module.jhl" { LinearMap, Module }
+import "ring.jhl" { CommRing, ringOne, times, timesOne }
+import "ringhom.jhl" { RingHom, addHom, mapMul, mapOne }
+
+// If a linear map agrees on the generators with a ring homomorphism,
+// bilinearity propagates the multiplication law to the whole algebra.
+pub opaque generatedMultiplicative[A: Type, B: Type, X: Type, Y: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p),
+    F: CommRing(Y),
+    u: RingHom(A, Y, C, F),
+    v: RingHom(B, Y, D, F),
+    f: LinearMap[B, X, Y](D, W, algebraModule[B, Y](D, F, v)),
+    a: Pi(b: A, Path(Y, fst(fst(f))(i(b)), fst(u)(b)))
+): Pi(x: X, Pi(y: X, Path(Y, fst(fst(f))(fst(p)(x)(y)), times(fst(F), fst(fst(f))(x), fst(fst(f))(y))))) =
+    let V = algebraModule[B, Y](D, F, v) in
+    let t = algebraProduct[B, Y](D, F, v) in
+    let h = fst(fst(f)) in
+    let r = bilinearRight[B, X, X, X](D, W, W, W, p) in
+    let l = bilinearLeft[B, X, X, X](D, W, W, W, p) in
+    let R = bilinearRight[B, Y, Y, Y](D, V, V, V, t) in
+    let L = bilinearLeft[B, Y, Y, Y](D, V, V, V, t) in
+    let pre = λ g: LinearMap[B, X, X](D, W, W) => composeLinear[B, X, X, Y](D, W, W, V, g, f) in
+    let post = composeLinear[B, X, Y, Y](D, W, V, V, f) in
+    let E = e(Y, V) in
+    λ x => λ y => E(
+        pre(r(y)),
+        post(R(h(y))),
+        λ b => E(
+            pre(l(i(b))),
+            post(L(h(i(b)))),
+            λ c => let k = times(fst(C), b, c) in
+            let d = concat(path j => h(q(b, c, j)), fst(u)(k), a(k)) in
+            path j => hcomp(
+                Y,
+                mapMul[A, Y](C, F, u, b, c, j),
+                rev(j),
+                path z => d(rev(z)),
+                j,
+                path z => times(fst(F), a(b, rev(z)), a(c, rev(z)))
+            ),
+            y
+        ),
+        x
+    )
+
+pub def generatedFactor[A: Type, B: Type, X: Type, Y: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p),
+    F: CommRing(Y),
+    u: RingHom(A, Y, C, F),
+    v: RingHom(B, Y, D, F),
+    f: LinearMap[B, X, Y](D, W, algebraModule[B, Y](D, F, v)),
+    a: Pi(b: A, Path(Y, fst(fst(f))(i(b)), fst(u)(b)))
+): RingHom(X, Y, generatedRing[A, B, X](C, D, W, i, e, p, q), F) =
+    (
+        fst(fst(f)),
+        (
+            snd(fst(f)),
+            (
+                generatedMultiplicative[A, B, X, Y](C, D, W, i, e, p, q, F, u, v, f, a),
+                concat(a(ringOne(fst(C))), ringOne(fst(F)), mapOne[A, Y](C, F, u))
+            )
+        )
+    )
+
+pub opaque generatedFactorScalars[A: Type, B: Type, X: Type, Y: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p),
+    F: CommRing(Y),
+    u: RingHom(A, Y, C, F),
+    v: RingHom(B, Y, D, F),
+    f: LinearMap[B, X, Y](D, W, algebraModule[B, Y](D, F, v)),
+    a: Pi(b: A, Path(Y, fst(fst(f))(i(b)), fst(u)(b))),
+    b: B
+): Path(Y, fst(fst(f))(fst(generatedScalars[A, B, X](C, D, W, i, e, p, q))(b)), fst(v)(b)) =
+    let h = concat(a(ringOne(fst(C))), ringOne(fst(F)), mapOne[A, Y](C, F, u)) in
+    path j => hcomp(
+        Y,
+        times(fst(F), fst(v)(b), h(j)),
+        rev(j),
+        path z => snd(f)(b)(i(ringOne(fst(C))))(rev(z)),
+        j,
+        path z => timesOne(fst(F), fst(v)(b), z)
+    )
+
+pub def generatedLinear[A: Type, B: Type, X: Type, Y: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    W: Module(B, X, D),
+    i: A -> X,
+    e: LinearGenerators[B, A, X](D, W, i),
+    p: BilinearMap[B, X, X, X](D, W, W, W),
+    q: ProductOnGenerators[A, B, X](C, D, W, i, p),
+    F: CommRing(Y),
+    v: RingHom(B, Y, D, F),
+    g: RingHom(X, Y, generatedRing[A, B, X](C, D, W, i, e, p, q), F),
+    h: Pi(b: B, Path(Y, fst(g)(fst(generatedScalars[A, B, X](C, D, W, i, e, p, q))(b)), fst(v)(b)))
+): LinearMap[B, X, Y](D, W, algebraModule[B, Y](D, F, v)) =
+    let E = generatedRing[A, B, X](C, D, W, i, e, p, q) in
+    let s = fst(generatedScalars[A, B, X](C, D, W, i, e, p, q)) in
+    (
+        addHom[X, Y](E, F, g),
+        λ b => λ x => path j => hcomp(
+            Y,
+            mapMul[X, Y](E, F, g, s(b), x, j),
+            rev(j),
+            path z => fst(g)(scalarProductLaw[A, B, X](C, D, W, i, e, p, q, b, x, z)),
+            j,
+            path z => times(fst(F), h(b, z), fst(g)(x))
+        )
+    )

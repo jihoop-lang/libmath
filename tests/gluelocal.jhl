@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualLocal, dualRing }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/f2.jhl" { f2CommRing }
+import "../algebra/localring.jhl" { IsLocal }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/disjunction.jhl" { orMap }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/immersion.jhl" { imageOpen }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/spectrum.jhl" { Spec, basicOne, basicSum, closedPoint }
+import "../geometry/twocharts.jhl" { pointImmersion }
+import "../geometry/twopoints.jhl" { chooseSide, idempotent, sideOf, sideUnique, twoRing }
+import "../gluing/cover.jhl" { BinaryCover, chartEmbedding }
+import "../gluing/localcharts.jhl" { byLocalCharts, localChartEquiv }
+import "../gluing/localchartsfactor.jhl" { ImmersionLift, immersionLiftImage, immersionLiftProp }
+
+// The two components of Spec(F₂ × F₂) form a disjoint open cover.
+private def X(): LocallyRingedSpace = affineSpace(f2CommRing)
+
+private def S(): LocallyRingedSpace = affineSpace(twoRing)
+
+private opaque cover(): BinaryCover(
+    fst(S),
+    X,
+    X,
+    chartEmbedding(X, S, pointImmersion(false)),
+    chartEmbedding(X, S, pointImmersion(true))
+) =
+    λ p => orMap[
+        fst(p)(idempotent(false)),
+        fst(p)(idempotent(true)),
+        fst(imageOpen(X, S, pointImmersion(false)))(p),
+        fst(imageOpen(X, S, pointImmersion(true)))(p)
+    ](
+        λ a => (star, a),
+        λ b => (star, b),
+        basicSum(twoRing, p, idempotent(false), idempotent(true), basicOne(twoRing, p))
+    )
+
+// Disjointness makes the choice of chart and the entire lift unique.
+private def Choice[A: Type](C: CommRing(A), m: LRMorphism(affineSpace(C), S)): Type(1) =
+    Sigma(b: Bool, ImmersionLift(affineSpace(C), X, S, pointImmersion(b), m))
+
+private opaque uniqueChoice[A: Type](C: CommRing(A), h: IsLocal(C), m: LRMorphism(affineSpace(C), S)): IsProp(Choice(C, m)) =
+    let W = affineSpace(C) in
+    let p = closedPoint(C, h) in
+    let t = λ a: Choice(C, m) => snd(immersionLiftImage(W, X, S, pointImmersion(fst(a)), m, snd(a), p)) in
+    λ a => λ b => subtypePath.{0, 1}[Bool](
+        λ i => ImmersionLift(W, X, S, pointImmersion(i), m),
+        λ i => immersionLiftProp(W, X, S, pointImmersion(i), m),
+        a,
+        b,
+        sideUnique(fst(m)(p), fst(a), fst(b), t(a), t(b))
+    )
+
+private opaque chooseChart[A: Type](C: CommRing(A), h: IsLocal(C), m: LRMorphism(affineSpace(C), S)): Choice(C, m) =
+    byLocalCharts.{1}[A](
+        C,
+        h,
+        X,
+        X,
+        S,
+        pointImmersion(false),
+        pointImmersion(true),
+        cover,
+        m,
+        Choice(C, m),
+        uniqueChoice(C, h, m),
+        λ a => λ e => (false, (a, e)),
+        λ b => λ e => (true, (b, e))
+    )
+
+private lemma sameComponent[A: Type](C: CommRing(A), h: IsLocal(C), m: LRMorphism(affineSpace(C), S), p: Spec(C)): Path(Bool, sideOf(fst(m)(p)), fst(chooseChart(C, h, m))) =
+    let a = chooseChart(C, h, m) in
+    let t = immersionLiftImage(affineSpace(C), X, S, pointImmersion(fst(a)), m, snd(a), p) in
+    sideUnique(fst(m)(p), sideOf(fst(m)(p)), fst(a), snd(chooseSide(fst(m)(p))), snd(t))
+
+// A morphism to the disjoint union is equivalent to a component
+// label and a morphism to the copy of Spec(F₂) with that label.
+private def Components[A: Type](C: CommRing(A)): Type(1) =
+    Prod(Bool, LRMorphism(affineSpace(C), X))
+
+private def joinChart[A: Type](C: CommRing(A), z: Components(C)): LRMorphism(affineSpace(C), S) =
+    composeLR(affineSpace(C), X, S, snd(z), fst(pointImmersion(fst(z))))
+
+private def readChart[A: Type](C: CommRing(A), h: IsLocal(C), m: LRMorphism(affineSpace(C), S)): Components(C) =
+    let a = chooseChart(C, h, m) in
+    (fst(a), fst(snd(a)))
+
+private opaque readJoin[A: Type](C: CommRing(A), h: IsLocal(C), z: Components(C)): Path(Components(C), readChart(C, h, joinChart(C, z)), z) =
+    let m = joinChart(C, z) in
+    let p = uniqueChoice(C, h, m, chooseChart(C, h, m), (fst(z), (snd(z), refl))) in
+    path i => (fst(p(i)), fst(snd(p(i))))
+
+private def localComponents[A: Type](C: CommRing(A), h: IsLocal(C)): BiEquiv(LRMorphism(affineSpace(C), S), Components(C)) =
+    equiv_[LRMorphism(affineSpace(C), S), Components(C)](
+        readChart(C, h),
+        joinChart(C),
+        λ m => snd(snd(chooseChart(C, h, m))),
+        readJoin(C, h)
+    )
+
+// In particular both maps from the nonreduced dual point recover
+// their own component and their original map to Spec(F₂).
+private opaque structureMap(): LRMorphism(affineSpace(dualRing), X) =
+    affineMap[Bool, DualF2](f2CommRing, dualRing, dualScalar(f2CommRing))
+
+private lemma dualComponent(b: Bool): Path(
+    Components(dualRing),
+    readChart(dualRing, dualLocal, joinChart(dualRing, (b, structureMap))),
+    (b, structureMap)
+) =
+    snd(snd(snd(localComponents(dualRing, dualLocal))))((b, structureMap))
+
+private lemma closedCriterion(b: Bool, m: LRMorphism(affineSpace(dualRing), S)): BiEquiv(
+    ImmersionLift(affineSpace(dualRing), X, S, pointImmersion(b), m),
+    fst(imageOpen(X, S, pointImmersion(b)))(fst(m)(closedPoint(dualRing, dualLocal)))
+) =
+    localChartEquiv(dualRing, dualLocal, X, S, pointImmersion(b), m)

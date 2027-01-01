@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_ }
+import "equivalence.jhl" { inverseLeft }
+import "proposition.jhl" { propEquiv }
+import "sets.jhl" { IsSet, arrowSet, sigmaSet }
+import "settrunc.jhl" { SetTrunc, inc0, setTruncExt, setTruncInd, setTruncMap, setTruncProp, truncIsSet }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncMap, truncRec }
+
+private def totalClass[X: Type, Y: Type](
+    P: SetTrunc(Y) -> Type,
+    s: Pi(z: SetTrunc(Y), IsSet(P(z))),
+    e: BiEquiv(X, Sigma(y: Y, P(inc0(Y, y)))),
+    u: SetTrunc(X)
+): Sigma(z: SetTrunc(Y), P(z)) =
+    let project = setTruncMap[X, Y](λ x => fst(fst(e)(x))) in
+    let data = setTruncInd[X](λ z => P(project(z)), λ z => s(project(z)), λ x => snd(fst(e)(x))) in
+    (project(u), data(u))
+
+private def liftClass[X: Type, Y: Type](
+    P: SetTrunc(Y) -> Type,
+    e: BiEquiv(X, Sigma(y: Y, P(inc0(Y, y)))),
+    v: Sigma(z: SetTrunc(Y), P(z))
+): SetTrunc(X) =
+    let U = SetTrunc(X) in
+    let g = fst(snd(snd(e))) in
+    setTruncInd[Y](
+        λ z => P(z) -> U,
+        λ z => arrowSet[P(z), U](truncIsSet(X)),
+        λ y => λ p => inc0(X, g((y, p))),
+        fst(v),
+        snd(v)
+    )
+
+private opaque totalLeft[X: Type, Y: Type](
+    P: SetTrunc(Y) -> Type,
+    s: Pi(z: SetTrunc(Y), IsSet(P(z))),
+    e: BiEquiv(X, Sigma(y: Y, P(inc0(Y, y)))),
+    u: SetTrunc(X)
+): Path(SetTrunc(X), liftClass[X, Y](P, e, totalClass[X, Y](P, s, e, u)), u) =
+    let f = λ z: SetTrunc(X) => liftClass[X, Y](P, e, totalClass[X, Y](P, s, e, z)) in
+    path i => setTruncExt[X, SetTrunc(X)](
+        truncIsSet(X),
+        f,
+        λ z => z,
+        λ x => path j => inc0(X, inverseLeft(fst(e), snd(e), x, j)),
+        i,
+        u
+    )
+
+private opaque totalRight[X: Type, Y: Type](
+    P: SetTrunc(Y) -> Type,
+    s: Pi(z: SetTrunc(Y), IsSet(P(z))),
+    e: BiEquiv(X, Sigma(y: Y, P(inc0(Y, y)))),
+    v: Sigma(z: SetTrunc(Y), P(z))
+): Path(Sigma(z: SetTrunc(Y), P(z)), totalClass[X, Y](P, s, e, liftClass[X, Y](P, e, v)), v) =
+    let V = Sigma(z: SetTrunc(Y), P(z)) in
+    let t = sigmaSet[SetTrunc(Y)](P, truncIsSet(Y), s) in
+    let r = snd(snd(snd(e))) in
+    let f = λ w: V => totalClass[X, Y](P, s, e, liftClass[X, Y](P, e, w)) in
+    setTruncProp[Y](
+        λ z => Pi(p: P(z), Path(V, f((z, p)), (z, p))),
+        λ z => λ h => λ k => path i => λ p => t(f((z, p)), (z, p), h(p), k(p), i),
+        λ y => λ p => path i => (inc0(Y, fst(r((y, p), i))), snd(r((y, p), i))),
+        fst(v),
+        snd(v)
+    )
+
+// When a lift of y is specified by data in the set P([y]),
+// classes of lifts are classes of points together with those data.
+// The first projection is definitionally the induced map on classes.
+pub def setTruncTotal[X: Type, Y: Type](
+    P: SetTrunc(Y) -> Type,
+    s: Pi(z: SetTrunc(Y), IsSet(P(z))),
+    e: BiEquiv(X, Sigma(y: Y, P(inc0(Y, y))))
+): BiEquiv(SetTrunc(X), Sigma(z: SetTrunc(Y), P(z))) =
+    equiv_[SetTrunc(X), Sigma(z: SetTrunc(Y), P(z))](
+        totalClass[X, Y](P, s, e),
+        liftClass[X, Y](P, e),
+        totalLeft[X, Y](P, s, e),
+        totalRight[X, Y](P, s, e)
+    )
+
+pub def truncByClasses[X: Type, Y: Type](e: BiEquiv(SetTrunc(X), Y)): BiEquiv(Trunc(X), Trunc(Y)) =
+    let f = λ x: X => fst(e)(inc0(X, x)) in
+    let g = setTruncProp[X](λ y => Trunc(X), λ y => truncIsProp(X), inc(X)) in
+    propEquiv[Trunc(X), Trunc(Y)](
+        truncIsProp(X),
+        truncIsProp(Y),
+        truncMap[X, Y](f),
+        truncRec[Y, Trunc(X)](λ y => g(fst(snd(snd(e)))(y)), truncIsProp(X))
+    )

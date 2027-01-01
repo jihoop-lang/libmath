@@ -1,0 +1,150 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intmod.jhl" { intMod }
+import "../data/integer.jhl" { Int, intZero }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/reindex.jhl" { fiberwisePi, postcomposeEquiv, precomposeEquiv }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc }
+import "circle.jhl" { Circle_, base }
+import "circlelift.jhl" { LiftDegree }
+import "circlemaps.jhl" { circleDegreeMap }
+import "cycliccover.jhl" { CyclicCover, cyclicFibers }
+import "cyclicmaps.jhl" { CyclicMap, cyclicMapExt, cyclicOffset, cyclicProjectionMap }
+import "fibercosets.jhl" { turnsAtBaseZero }
+import "loopgroup.jhl" { concatRefl }
+import "overmaps.jhl" { composeMapsOver, fiberMaps, mapOverAt }
+import "powerlift.jhl" { PowerLift, factorPower }
+
+// Change the source and target coordinates of the actual fiber map.
+// This comparison uses the full homotopy of a lift at every point.
+pub def powerLiftMaps(m: Int, n: Int, h: Path(Int, m, intZero) -> Empty, k: Path(Int, n, intZero) -> Empty): BiEquiv(PowerLift(m, n), CyclicMap(m, n)) =
+    let f = circleDegreeMap(m) in
+    let g = circleDegreeMap(n) in
+    let F = FiberOf(Circle_, Circle_, f) in
+    let G = FiberOf(Circle_, Circle_, g) in
+    let A = CyclicCover(m) in
+    let B = CyclicCover(n) in
+    let P = λ t: Circle_ => F(t) -> G(t) in
+    let Q = λ t: Circle_ => A(t) -> B(t) in
+    let e = λ t: Circle_ => composeEquiv[P(t), A(t) -> G(t), Q(t)](
+            precomposeEquiv[A(t), F(t)](cyclicFibers(m, h, t), G(t)),
+            postcomposeEquiv[G(t), B(t)](reverseEquiv[B(t), G(t)](cyclicFibers(n, k, t)), A(t))
+        ) in
+    composeEquiv[PowerLift(m, n), Pi(t: Circle_, P(t)), CyclicMap(m, n)](fiberMaps[Circle_, Circle_, Circle_](f, g), fiberwisePi[Circle_](P, Q, e))
+
+pub opaque powerLiftMapsAt(
+    m: Int,
+    n: Int,
+    h: Path(Int, m, intZero) -> Empty,
+    k: Path(Int, n, intZero) -> Empty,
+    u: PowerLift(m, n),
+    t: Circle_,
+    x: CyclicCover(m, t)
+): Path(
+    FiberOf(Circle_, Circle_, circleDegreeMap(n), t),
+    fst(cyclicFibers(n, k, t))(fst(powerLiftMaps(m, n, h, k))(u)(t)(x)),
+    fst(fiberMaps[Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n)))(u)(t)(fst(cyclicFibers(m, h, t))(x))
+) =
+    let a = fst(fiberMaps[Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n))) in
+    snd(snd(snd(cyclicFibers(n, k, t))))(a(u, t, fst(cyclicFibers(m, h, t))(x)))
+
+pub opaque powerLiftOffset(
+    m: Int,
+    n: Int,
+    h: Path(Int, m, intZero) -> Empty,
+    k: Path(Int, n, intZero) -> Empty,
+    u: PowerLift(m, n)
+): Path(
+    FiberOf(Circle_, Circle_, circleDegreeMap(n), base),
+    fst(cyclicFibers(n, k, base))(cyclicOffset(m, n, fst(powerLiftMaps(m, n, h, k))(u))),
+    mapOverAt[Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n), u, base)
+) =
+    let f = circleDegreeMap(m) in
+    let g = circleDegreeMap(n) in
+    let a = fst(fiberMaps[Circle_, Circle_, Circle_](f, g))(u)(base) in
+    let b = mapOverAt[Circle_, Circle_, Circle_](f, g, u, base) in
+    concat3(
+        powerLiftMapsAt(m, n, h, k, u, base, intMod(m, intZero)),
+        a((base, refl)),
+        path i => a((base, turnsAtBaseZero(i))),
+        b,
+        path i => (fst(b), concatRefl(snd(b), i))
+    )
+
+// The standard factor sends each residue modulo m to its reduction
+// modulo n, including when one of the signed degrees is negative.
+pub opaque factorPowerReduction(
+    m: Int,
+    n: Int,
+    h: Path(Int, m, intZero) -> Empty,
+    k: Path(Int, n, intZero) -> Empty,
+    q: LiftDegree(m, n)
+): Path(
+    CyclicMap(m, n),
+    fst(powerLiftMaps(m, n, h, k))(factorPower(m, n, fst(q), snd(q))),
+    cyclicProjectionMap(m, n, inc(LiftDegree(m, n), q))
+) =
+    let u = factorPower(m, n, fst(q), snd(q)) in
+    let a = fst(powerLiftMaps(m, n, h, k))(u) in
+    let b = cyclicProjectionMap(m, n, inc(LiftDegree(m, n), q)) in
+    let e = cyclicFibers(n, k, base) in
+    cyclicMapExt(
+        m,
+        n,
+        a,
+        b,
+        biInjective(
+            fst(e),
+            snd(e),
+            cyclicOffset(m, n, a),
+            cyclicOffset(m, n, b),
+            concat(
+                powerLiftOffset(m, n, h, k, u),
+                fst(e)(cyclicOffset(m, n, b)),
+                path i => (base, turnsAtBaseZero(rev(i)))
+            )
+        )
+    )
+
+// Passing to cyclic coordinates preserves composition of actual lifts.
+pub opaque powerLiftMapsCompose(
+    m: Int,
+    n: Int,
+    r: Int,
+    h: Path(Int, m, intZero) -> Empty,
+    k: Path(Int, n, intZero) -> Empty,
+    l: Path(Int, r, intZero) -> Empty,
+    u: PowerLift(m, n),
+    v: PowerLift(n, r)
+): Path(
+    CyclicMap(m, r),
+    fst(powerLiftMaps(m, r, h, l))(composeMapsOver[Circle_, Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n), circleDegreeMap(r), u, v)),
+    λ t => λ x => fst(powerLiftMaps(n, r, k, l))(v)(t)(fst(powerLiftMaps(m, n, h, k))(u)(t)(x))
+) =
+    let f = circleDegreeMap(m) in
+    let g = circleDegreeMap(n) in
+    let j = circleDegreeMap(r) in
+    let w = composeMapsOver[Circle_, Circle_, Circle_, Circle_](f, g, j, u, v) in
+    let a = fst(powerLiftMaps(m, n, h, k))(u) in
+    let b = fst(powerLiftMaps(n, r, k, l))(v) in
+    let c = fst(powerLiftMaps(m, r, h, l))(w) in
+    let x = cyclicOffset(m, n, a) in
+    let y = b(base, x) in
+    let d = fst(fiberMaps[Circle_, Circle_, Circle_](g, j))(v)(base) in
+    let e = cyclicFibers(r, l, base) in
+    let p = concat3(
+            powerLiftOffset(m, r, h, l, w),
+            d(fst(cyclicFibers(n, k, base))(x)),
+            path i => d(powerLiftOffset(m, n, h, k, u, rev(i))),
+            fst(e)(y),
+            sym(powerLiftMapsAt(n, r, k, l, v, base, x))
+        ) in
+    cyclicMapExt(
+        m,
+        r,
+        c,
+        λ t => λ z => b(t, a(t, z)),
+        biInjective(fst(e), snd(e), cyclicOffset(m, r, c), y, p)
+    )

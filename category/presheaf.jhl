@@ -1,0 +1,259 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, arrowSet, piSet, subtypeSet }
+import "category.jhl" {
+    Category,
+    Hom,
+    SetObject,
+    allSets,
+    catId,
+    compose,
+    makeCategory,
+    opCategory,
+    setCategory
+}
+import "functor.jhl" { Functor, Transformation, mapArrow, mapCompose, mapId, transformationExt }
+
+// A presheaf is a contravariant functor to sets. For f : x -> y,
+// restriction takes a section at y to one at x.
+pub def Restriction.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: O -> Type(v)): Type(max(max(o, h), v)) =
+    Pi(x: O, Pi(y: O, Hom(C, x, y) -> P(y) -> P(x)))
+
+pub def Presheaf.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O)): Type(max(max(o, h), v + 1)) =
+    Sigma(P: O -> Type(v), Sigma(sets: Pi(x: O, IsSet(P(x))), Sigma(r: Restriction.{o, h, v}(C, P), Sigma(id: Pi(x: O, Pi(u: P(x), Path(P(x), r(x, x, catId(C, x), u), u))), Pi(x: O, Pi(y: O, Pi(z: O, Pi(f: Hom(C, x, y), Pi(g: Hom(C, y, z), Pi(u: P(z), Path(P(x), r(x, z, compose(C, x, y, z, f, g), u), r(x, y, f, r(y, z, g, u)))))))))))))
+
+pub def sections.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C)): O -> Type(v) =
+    fst(P)
+
+pub lemma sectionSet.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), x: O): IsSet(sections.{o, h, v}(C, P, x)) =
+    fst(snd(P))(x)
+
+pub def restrict.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C)): Restriction.{o, h, v}(C, sections.{o, h, v}(C, P)) =
+    fst(snd(snd(P)))
+
+pub lemma restrictId.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), x: O, u: sections.{o, h, v}(C, P, x)): Path(sections.{o, h, v}(C, P, x), restrict.{o, h, v}(C, P, x, x, catId(C, x), u), u) =
+    fst(snd(snd(snd(P))))(x)(u)
+
+pub lemma restrictCompose.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    x: O,
+    y: O,
+    z: O,
+    f: Hom(C, x, y),
+    g: Hom(C, y, z),
+    u: sections.{o, h, v}(C, P, z)
+): Path(
+    sections.{o, h, v}(C, P, x),
+    restrict.{o, h, v}(C, P, x, z, compose(C, x, y, z, f, g), u),
+    restrict.{o, h, v}(C, P, x, y, f, restrict.{o, h, v}(C, P, y, z, g, u))
+) =
+    snd(snd(snd(snd(P))))(x)(y)(z)(f)(g)(u)
+
+// Regard P as a functor from the opposite category to the family
+// of its own sets of sections. On objects it keeps the same index.
+pub def presheafFunctor.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C)): Functor.{o, h, o, v}[O, O](
+    opCategory(C),
+    setCategory.{o, v}(sections.{o, h, v}(C, P), sectionSet.{o, h, v}(C, P))
+) =
+    (
+        λ x => x,
+        (
+            λ x => λ y => restrict.{o, h, v}(C, P, y, x),
+            (
+                λ x => path i => λ u => restrictId.{o, h, v}(C, P, x, u, i),
+                λ x => λ y => λ z => λ f => λ g => path i => λ u => restrictCompose.{o, h, v}(C, P, z, y, x, g, f, u, i)
+            )
+        )
+    )
+
+// Changing the target from the indexed sets to all sets changes only
+// the object map. Arrows and their proofs are shared with presheafFunctor.
+pub def setValued.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C)): Functor.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}) =
+    (
+        λ x => (sections.{o, h, v}(C, P, x), sectionSet.{o, h, v}(C, P, x)),
+        snd(presheafFunctor.{o, h, v}(C, P))
+    )
+
+pub def fromSetFunctor.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    F: Functor.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
+): Presheaf.{o, h, v}(C) =
+    let D = opCategory(C) in
+    let r = mapArrow.{o, h, v + 1, v}[O, SetObject.{v}](D, allSets.{v}, F) in
+    let id = mapId.{o, h, v + 1, v}[O, SetObject.{v}](D, allSets.{v}, F) in
+    let law = mapCompose.{o, h, v + 1, v}[O, SetObject.{v}](D, allSets.{v}, F) in
+    (
+        λ x => fst(fst(F)(x)),
+        (
+            λ x => snd(fst(F)(x)),
+            (
+                λ x => λ y => r(y, x),
+                (
+                    λ x => λ u => path i => id(x, i, u),
+                    λ x => λ y => λ z => λ f => λ g => λ u => path i => law(z, y, x, g, f, i, u)
+                )
+            )
+        )
+    )
+
+pub lemma presheafEquiv.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O)): BiEquiv(
+    Presheaf.{o, h, v}(C),
+    Functor.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v})
+) =
+    equiv_(setValued.{o, h, v}(C), fromSetFunctor.{o, h, v}(C), λ P => refl, λ F => refl)
+
+pub def Components.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C)): Type(max(o, v)) =
+    Pi(x: O, sections.{o, h, v}(C, P, x) -> sections.{o, h, v}(C, Q, x))
+
+pub def Naturality.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    t: Components.{o, h, v}(C, P, Q)
+): Type(max(max(o, h), v)) =
+    Pi(x: O, Pi(y: O, Pi(f: Hom(C, x, y), Pi(u: sections.{o, h, v}(C, P, y), Path(
+        sections.{o, h, v}(C, Q, x),
+        restrict.{o, h, v}(C, Q, x, y, f, t(y, u)),
+        t(x, restrict.{o, h, v}(C, P, x, y, f, u))
+    )))))
+
+pub def NatTrans.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C)): Type(max(max(o, h), v)) =
+    Sigma(t: Components.{o, h, v}(C, P, Q), Naturality.{o, h, v}(C, P, Q, t))
+
+// A pointwise naturality proof and a path between functions are the
+// same square with the section and the dimension abstracted in reverse order.
+pub def asTransformation.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    t: NatTrans.{o, h, v}(C, P, Q)
+): Transformation.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}, setValued.{o, h, v}(C, P), setValued.{o, h, v}(C, Q)) =
+    (fst(t), λ y => λ x => λ f => path i => λ u => snd(t)(x)(y)(f)(u)(i))
+
+pub def asNatTrans.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    t: Transformation.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}, setValued.{o, h, v}(C, P), setValued.{o, h, v}(C, Q))
+): NatTrans.{o, h, v}(C, P, Q) =
+    (fst(t), λ x => λ y => λ f => λ u => path i => snd(t)(y)(x)(f)(i)(u))
+
+pub lemma natTransEquiv.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C)): BiEquiv(
+    NatTrans.{o, h, v}(C, P, Q),
+    Transformation.{o, h, v + 1, v}[O, SetObject.{v}](opCategory(C), allSets.{v}, setValued.{o, h, v}(C, P), setValued.{o, h, v}(C, Q))
+) =
+    equiv_(
+        asTransformation.{o, h, v}(C, P, Q),
+        asNatTrans.{o, h, v}(C, P, Q),
+        λ t => refl,
+        λ t => refl
+    )
+
+pub opaque naturalityProp.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    t: Components.{o, h, v}(C, P, Q)
+): IsProp(Naturality.{o, h, v}(C, P, Q, t)) =
+    let r = restrict.{o, h, v}(C) in
+    λ p => λ q => path i => λ x => λ y => λ f => λ u => sectionSet.{o, h, v}(
+        C,
+        Q,
+        x,
+        r(Q, x, y, f, t(y, u)),
+        t(x, r(P, x, y, f, u)),
+        p(x, y, f, u),
+        q(x, y, f, u),
+        i
+    )
+
+// Pointwise equality suffices even though a transformation includes a proof.
+pub opaque natExt.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    s: NatTrans.{o, h, v}(C, P, Q),
+    t: NatTrans.{o, h, v}(C, P, Q),
+    eq: Pi(x: O, Pi(u: sections.{o, h, v}(C, P, x), Path(sections.{o, h, v}(C, Q, x), fst(s)(x)(u), fst(t)(x)(u))))
+): Path(NatTrans.{o, h, v}(C, P, Q), s, t) =
+    let F = setValued.{o, h, v}(C) in
+    let to = asTransformation.{o, h, v}(C, P, Q) in
+    let e = transformationExt.{o, h, v + 1, v}[O, SetObject.{v}](
+            opCategory(C),
+            allSets.{v},
+            F(P),
+            F(Q),
+            to(s),
+            to(t),
+            λ x => path i => λ u => eq(x, u, i)
+        ) in
+    path i => asNatTrans.{o, h, v}(C, P, Q, e(i))
+
+pub def idNat.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C)): NatTrans.{o, h, v}(C, P, P) =
+    (λ x => λ u => u, λ x => λ y => λ f => λ u => refl)
+
+pub opaque composeNatural.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    R: Presheaf.{o, h, v}(C),
+    s: NatTrans.{o, h, v}(C, P, Q),
+    t: NatTrans.{o, h, v}(C, Q, R)
+): Naturality.{o, h, v}(C, P, R, λ x => λ u => fst(t)(x)(fst(s)(x)(u))) =
+    λ x => λ y => λ f => λ u => concat(
+        snd(t)(x)(y)(f)(fst(s)(y)(u)),
+        fst(t)(x)(fst(s)(x)(restrict.{o, h, v}(C, P, x, y, f, u))),
+        path i => fst(t)(x)(snd(s)(x)(y)(f)(u)(i))
+    )
+
+pub def composeNat.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    P: Presheaf.{o, h, v}(C),
+    Q: Presheaf.{o, h, v}(C),
+    R: Presheaf.{o, h, v}(C),
+    s: NatTrans.{o, h, v}(C, P, Q),
+    t: NatTrans.{o, h, v}(C, Q, R)
+): NatTrans.{o, h, v}(C, P, R) =
+    (
+        λ x => λ u => fst(t)(x)(fst(s)(x)(u)),
+        composeNatural.{o, h, v}(C, P, Q, R, s, t)
+    )
+
+pub opaque natTransSet.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: Presheaf.{o, h, v}(C), Q: Presheaf.{o, h, v}(C)): IsSet(NatTrans.{o, h, v}(C, P, Q)) =
+    let S = sections.{o, h, v}(C) in
+    let sets = piSet.{o, v}[O](
+            λ x => S(P, x) -> S(Q, x),
+            λ x => arrowSet[S(P, x), S(Q, x)](sectionSet.{o, h, v}(C, Q, x))
+        ) in
+    subtypeSet.{max(o, v), max(max(o, h), v)}[Components.{o, h, v}(C, P, Q)](Naturality.{o, h, v}(C, P, Q), naturalityProp.{o, h, v}(C, P, Q), sets)
+
+// An indexed family gives a full subcategory. Taking the identity
+// family includes every presheaf with values at the given level.
+pub def presheafCategory.{o = 0, h = 0, v = 0, i = 0}[O: Type(o), I_: Type(i)](C: Category.{o, h}(O), P: I_ -> Presheaf.{o, h, v}(C)): Category.{i, max(max(o, h), v)}(I_) =
+    let id = λ x: I_ => idNat.{o, h, v}(C, P(x)) in
+    let c = λ x: I_ => λ y: I_ => λ z: I_ => composeNat.{o, h, v}(C, P(x), P(y), P(z)) in
+    let ext = λ x: I_ => λ y: I_ => natExt.{o, h, v}(C, P(x), P(y)) in
+    makeCategory.{i, max(max(o, h), v)}[I_](
+        λ x => λ y => NatTrans.{o, h, v}(C, P(x), P(y)),
+        id,
+        c,
+        λ x => λ y => natTransSet.{o, h, v}(C, P(x), P(y)),
+        (
+            λ x => λ y => λ f => ext(x, y, c(x, x, y, id(x), f), f, λ a => λ u => refl),
+            (
+                λ x => λ y => λ f => ext(x, y, c(x, y, y, f, id(y)), f, λ a => λ u => refl),
+                λ w => λ x => λ y => λ z => λ f => λ g => λ h => ext(
+                    w,
+                    z,
+                    c(w, y, z, c(w, x, y, f, g), h),
+                    c(w, x, z, f, c(x, y, z, g, h)),
+                    λ a => λ u => refl
+                )
+            )
+        )
+    )
+
+pub def allPresheaves.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O)): Category.{max(max(o, h), v + 1), max(max(o, h), v)}(Presheaf.{o, h, v}(C)) =
+    presheafCategory.{o, h, v, max(max(o, h), v + 1)}[O, Presheaf.{o, h, v}(C)](C, λ P => P)

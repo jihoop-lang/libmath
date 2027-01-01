@@ -1,0 +1,71 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, pathToEquiv, ua_, uaBeta }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/pathover.jhl" { pathOverEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma, reindexSigma }
+import "../foundations/totalspace.jhl" { projectionFiber }
+import "../foundations/univalence.jhl" { univalence }
+import "circle.jhl" { Circle_, base, circleCover, circleInd_, loop }
+import "pointed.jhl" { PointedMap }
+
+pub def CircleData.{u = 0}(P: Circle_ -> Type(u)): Type(u) =
+    Sigma(x: P(base), PathP(path i => P(loop(i)), x, x))
+
+// A section is its value at base and a lift of the generating loop.
+pub def circleSections.{u = 0}(P: Circle_ -> Type(u)): BiEquiv(CircleData.{u}(P), Pi(x: Circle_, P(x))) =
+    let S = Pi(x: Circle_, P(x)) in
+    let build = λ d: CircleData.{u}(P) => circleInd_.{u}(P, fst(d), snd(d)) in
+    let read: S -> CircleData.{u}(P) = λ f => (f(base), path i => f(loop(i))) in
+    let eta = λ f: S => path i => λ x: Circle_ => circleInd_.{u}(λ t => Path(P(t), build(read(f), t), f(t)), refl, path j => refl, x, i) in
+    equiv_[CircleData.{u}(P), S](build, read, λ d => refl, eta)
+
+// A section is a point together with an actual equality after one
+// turn. Retaining the equality also handles fibers with higher paths.
+pub def circleTransportSections.{u = 0}(P: Circle_ -> Type(u)): BiEquiv(
+    Pi(x: Circle_, P(x)),
+    Sigma(r: P(base), Path(P(base), transport(path i => P(loop(i)), r), r))
+) =
+    let D = CircleData.{u}(P) in
+    let S = Pi(x: Circle_, P(x)) in
+    let F = λ r: P(base) => PathP(path i => P(loop(i)), r, r) in
+    let G = λ r: P(base) => Path(P(base), transport(path i => P(loop(i)), r), r) in
+    composeEquiv[S, D, Sigma(r: P(base), G(r))](
+        reverseEquiv[D, S](circleSections.{u}(P)),
+        fiberwiseSigma.{u, u, u}[P(base)](F, G, λ r => pathOverEquiv(path i => P(loop(i)), r, r))
+    )
+
+pub def freeLoops.{u = 0}(Y: Type(u)): BiEquiv(Sigma(y: Y, Path(Y, y, y)), Circle_ -> Y) =
+    circleSections.{u}(λ t => Y)
+
+pub def pointedCircleEquiv.{u = 0}[Y: Type(u)](b: Y): BiEquiv(Path(Y, b, b), PointedMap.{0, u}(Circle_, base, Y, b)) =
+    let T = Sigma(y: Y, Path(Y, y, y)) in
+    let F = Sigma(t: T, Path(Y, fst(t), b)) in
+    let M = PointedMap.{0, u}(Circle_, base, Y, b) in
+    let fix = reverseEquiv[F, Path(Y, b, b)](projectionFiber.{u, u}[Y](λ y => Path(Y, y, y), b)) in
+    let lift = reindexSigma.{u, u, u}[T, Circle_ -> Y](freeLoops(Y), λ f => Path(Y, f(base), b)) in
+    composeEquiv[Path(Y, b, b), F, M](fix, lift)
+
+// Mark a family by identifying its fiber at base with X. Univalence
+// then identifies all marked families with self-equivalences of X.
+pub def CircleFamily.{u = 0}(X: Type(u)): Type(u + 1) =
+    PointedMap.{0, u + 1}(Circle_, base, Type(u), X)
+
+pub def circleFamilies.{u = 0}(X: Type(u)): BiEquiv(BiEquiv(X, X), CircleFamily(X)) =
+    let U = Path(Type(u), X, X) in
+    composeEquiv[BiEquiv(X, X), U, CircleFamily(X)](
+        reverseEquiv[U, BiEquiv(X, X)](univalence(X, X)),
+        pointedCircleEquiv.{u + 1}[Type(u)](X)
+    )
+
+pub lemma circleFamiliesBeta.{u = 0}[X: Type(u)](e: BiEquiv(X, X), x: X): Path(X, transport(path i => fst(fst(circleFamilies(X))(e))(loop(i)), x), fst(e)(x)) =
+    uaBeta(e, x)
+
+// A lift around the circle returns to its starting point exactly
+// when the chosen element is fixed by the monodromy.
+pub def circleFixedPoints.{u = 0}[X: Type(u)](e: BiEquiv(X, X)): BiEquiv(Pi(t: Circle_, circleCover(e, t)), Sigma(x: X, Path(X, fst(e)(x), x))) =
+    let P = circleCover(e) in
+    let U = Pi(t: Circle_, P(t)) in
+    let F = λ x: X => Path(X, transport(ua_(e), x), x) in
+    let G = λ x: X => Path(X, fst(e)(x), x) in
+    let d = λ x: X => pathToEquiv(path i => Path(X, uaBeta(e, x, i), x)) in
+    composeEquiv[U, Sigma(x: X, F(x)), Sigma(x: X, G(x))](circleTransportSections.{u}(P), fiberwiseSigma.{u, u, u}[X](F, G, d))

@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, concat3, sym, transportBack, transportMap }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "contractiblecover.jhl" { representedFamily, universalFamilyPaths }
+import "cover.jhl" { transportAlongConcat }
+
+// A deck transformation is a loop of the family. Its action on a
+// fiber commutes with lifting a path from one fiber to another.
+pub def DeckLoops.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v)): Type(max(u, v + 1)) =
+    Path(X -> Type(v), F, F)
+
+pub def deckAt.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), p: DeckLoops.{u, v}[X](F), a: X, x: F(a)): F(a) =
+    transport(path i => p(i, a), x)
+
+pub lemma deckAtRefl.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), a: X, x: F(a)): Path(F(a), deckAt.{u, v}[X](F, refl(F), a, x), x) =
+    path i => transp(refl(F(a)), i, x)
+
+pub lemma deckAtConcat.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), p: DeckLoops.{u, v}[X](F), q: DeckLoops.{u, v}[X](F), a: X, x: F(a)): Path(
+    F(a),
+    deckAt.{u, v}[X](F, concat(p, F, q), a, x),
+    deckAt.{u, v}[X](F, q, a, deckAt.{u, v}[X](F, p, a, x))
+) =
+    transportAlongConcat.{max(u, v + 1), v}[X -> Type(v), F, F](λ P => P(a), x, p, F, q)
+
+pub lemma deckAtInverse.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), p: DeckLoops.{u, v}[X](F), a: X, x: F(a)): Path(F(a), deckAt.{u, v}[X](F, sym(p), a, deckAt.{u, v}[X](F, p, a, x)), x) =
+    transportBack(path i => p(i, a), x)
+
+pub lemma deckAtAlong.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), p: DeckLoops.{u, v}[X](F), a: X, b: X, r: Path(X, a, b), x: F(a)): Path(
+    F(b),
+    deckAt.{u, v}[X](F, p, b, transport(path i => F(r(i)), x)),
+    transport(path i => F(r(i)), deckAt.{u, v}[X](F, p, a, x))
+) =
+    sym(transportMap.{u, v, v}[X](F, F, deckAt.{u, v}[X](F, p), a, b, r, x))
+
+pub def loopTransport.{u = 0, v = 0}[X: Type(u)](a: X, F: X -> Type(v), z: F(a), r: Path(X, a, a)): F(a) =
+    transport(path i => F(r(i)), z)
+
+// At the marked sheet, decode a transformation as a loop in the base.
+// No truncation hypothesis is needed for the equivalence.
+pub def universalDeckLoops.{u = 0, v = 0}[X: Type(u)](a: X, F: X -> Type(v), z: F(a), c: IsContr(Sigma(x: X, F(x)))): BiEquiv(DeckLoops.{u, v}[X](F), Path(X, a, a)) =
+    let L = Path(X, a, a) in
+    let e = representedFamily.{u, v}[X](a, F, z, c, a) in
+    composeEquiv[DeckLoops.{u, v}[X](F), F(a), L](universalFamilyPaths.{u, v}[X](a, F, z, c, F, c), reverseEquiv[L, F(a)](e))
+
+// If s encodes the action of p at z, then p acts by prefixing s.
+// This argument applies to any family whenever such an s is given.
+pub lemma deckPrefix.{u = 0, v = 0}[X: Type(u)](
+    a: X,
+    F: X -> Type(v),
+    z: F(a),
+    p: DeckLoops.{u, v}[X](F),
+    s: Path(X, a, a),
+    h: Path(F(a), loopTransport.{u, v}[X](a, F, z, s), deckAt.{u, v}[X](F, p, a, z)),
+    r: Path(X, a, a)
+): Path(
+    F(a),
+    deckAt.{u, v}[X](F, p, a, loopTransport.{u, v}[X](a, F, z, r)),
+    loopTransport.{u, v}[X](a, F, z, concat(s, a, r))
+) =
+    let E = loopTransport.{u, v}[X](a, F, z) in
+    concat3(
+        deckAtAlong.{u, v}[X](F, p, a, a, r, z),
+        loopTransport.{u, v}[X](a, F, E(s), r),
+        path i => loopTransport.{u, v}[X](a, F, h(rev(i)), r),
+        E(concat(s, a, r)),
+        sym(transportAlongConcat.{u, v}[X, a, a](F, z, s, a, r))
+    )
+
+pub lemma deckComposition.{u = 0, v = 0}[X: Type(u)](
+    a: X,
+    F: X -> Type(v),
+    z: F(a),
+    p: DeckLoops.{u, v}[X](F),
+    q: DeckLoops.{u, v}[X](F),
+    r: Path(X, a, a),
+    s: Path(X, a, a),
+    h: Path(F(a), loopTransport.{u, v}[X](a, F, z, r), deckAt.{u, v}[X](F, p, a, z)),
+    k: Path(F(a), loopTransport.{u, v}[X](a, F, z, s), deckAt.{u, v}[X](F, q, a, z))
+): Path(
+    F(a),
+    deckAt.{u, v}[X](F, concat(p, F, q), a, z),
+    loopTransport.{u, v}[X](a, F, z, concat(s, a, r))
+) =
+    let E = loopTransport.{u, v}[X](a, F, z) in
+    let f = deckAt.{u, v}[X](F, q, a) in
+    concat3(
+        deckAtConcat.{u, v}[X](F, p, q, a, z),
+        f(E(r)),
+        path i => f(h(rev(i))),
+        E(concat(s, a, r)),
+        deckPrefix.{u, v}[X](a, F, z, q, s, k, r)
+    )
+
+// Traversal p then q prefixes q's loop to p's loop.
+pub lemma universalDeckConcat.{u = 0, v = 0}[X: Type(u)](
+    a: X,
+    F: X -> Type(v),
+    z: F(a),
+    c: IsContr(Sigma(x: X, F(x))),
+    p: DeckLoops.{u, v}[X](F),
+    q: DeckLoops.{u, v}[X](F)
+): Path(
+    Path(X, a, a),
+    fst(universalDeckLoops.{u, v}[X](a, F, z, c))(concat(p, F, q)),
+    concat(
+        fst(universalDeckLoops.{u, v}[X](a, F, z, c))(q),
+        a,
+        fst(universalDeckLoops.{u, v}[X](a, F, z, c))(p)
+    )
+) =
+    let e = representedFamily.{u, v}[X](a, F, z, c, a) in
+    let read = fst(universalDeckLoops.{u, v}[X](a, F, z, c)) in
+    let h = λ k: DeckLoops.{u, v}[X](F) => snd(snd(snd(e)))(deckAt.{u, v}[X](F, k, a, z)) in
+    let r = read(p) in
+    let s = read(q) in
+    biInjective(
+        fst(e),
+        snd(e),
+        read(concat(p, F, q)),
+        concat(s, a, r),
+        concat(
+            h(concat(p, F, q)),
+            fst(e)(concat(s, a, r)),
+            deckComposition.{u, v}[X](a, F, z, p, q, r, s, h(p), h(q))
+        )
+    )

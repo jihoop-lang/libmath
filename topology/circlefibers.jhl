@@ -1,0 +1,169 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intpower.jhl" { intTwo }
+import "../algebra/intunits.jhl" { absInt }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/natset.jhl" { natSet }
+import "../foundations/cubical.jhl" { concat, concat3, pathToEquiv, sym, ua_ }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty, absurd, emptyProp }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/maps.jhl" { EquivOver, fiberClassification, fiberTotal }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncMap, truncRec }
+import "circle.jhl" { Circle_, base }
+import "circlemaps.jhl" { circleDegreeMap, circleDegreeMapBeta, circleMapClasses, circleMapDegree }
+import "circleorientation.jhl" { circleDegreeLaws }
+import "circleuniversal.jhl" { CircleFamily }
+import "connected.jhl" { byConnected, circleConnected }
+import "degreefibers.jhl" { overMagnitude, sameCircleFibers }
+import "doublecover.jhl" { doubleCoverCode, doubleCoverCodeEta, doubleCoverTrivial, doubleCovers }
+import "doublingcover.jhl" { DoublingFiber, doublingCode, doublingCover, doublingSheet }
+import "monodromy.jhl" { BasedConnected }
+import "ordinarycover.jhl" { DoubleCover, coverCode, coverCodeAt, coverSection }
+import "sheets.jhl" { Sheet, sheetEquiv }
+
+// A connected space cannot split over two labels. The opposite
+// label to the one at a has a preimage, but no path to it.
+private opaque noSplit[X: Type](a: X, c: BasedConnected(X, a), e: BiEquiv(X, Sigma(t: Circle_, Bool))): Empty =
+    let read = λ x: X => snd(fst(e)(x)) in
+    let b = read(a) in
+    let z: Sigma(t: Circle_, Bool) = (base, not(b)) in
+    let x = fst(snd(snd(e)))(z) in
+    let p = snd(snd(snd(e)))(z) in
+    truncRec[Path(X, a, x), Empty](
+        λ q => boolApart(b, concat(path i => read(q(i)), not(b), path i => snd(p(i)))),
+        emptyProp,
+        c(x)
+    )
+
+private opaque mustSwap(b: Bool): (Path(Bool, b, false) -> Empty) -> Path(Bool, b, true) =
+    if b { λ h => refl } else { λ h => absurd(Path(Bool, false, true), h(refl)) }
+
+// The base fiber of a map from a connected type determines the
+// double cover. Trivial monodromy would split its total space.
+pub opaque connectedDoubleCode[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    f: X -> Circle_,
+    e: BiEquiv(FiberOf(X, Circle_, f, base), Bool)
+): Path(Bool, doubleCoverCode((FiberOf(X, Circle_, f), ua_(e))), true) =
+    let F: CircleFamily(Bool) = (FiberOf(X, Circle_, f), ua_(e)) in
+    let D = fst(doubleCovers) in
+    let b = doubleCoverCode(F) in
+    mustSwap(
+        b,
+        λ p => let q = concat3(
+                sym(doubleCoverCodeEta(F)),
+                D(false),
+                path i => D(p(i)),
+                (λ t => Bool, refl),
+                doubleCoverTrivial
+            ) in
+        let U = path i => Sigma(t: Circle_, fst(q(i))(t)) in
+        noSplit[X](a, c, transport(path i => BiEquiv(X, U(i)), fiberTotal(f)))
+    )
+
+// For a specified marking the classification gives an actual
+// equivalence of domains and a homotopy over the circle.
+pub opaque connectedDoubling[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    f: X -> Circle_,
+    e: BiEquiv(FiberOf(X, Circle_, f, base), Bool)
+): EquivOver[X, Circle_, Circle_](f, circleDegreeMap(intTwo)) =
+    let F: CircleFamily(Bool) = (FiberOf(X, Circle_, f), ua_(e)) in
+    let D = fst(doubleCovers) in
+    let p = concat(
+            connectedDoubleCode(a, c, f, e),
+            doubleCoverCode(doublingCover),
+            sym(doublingCode)
+        ) in
+    let q = concat3(
+            sym(doubleCoverCodeEta(F)),
+            D(doubleCoverCode(doublingCover)),
+            path i => D(p(i)),
+            doublingCover,
+            doubleCoverCodeEta(doublingCover)
+        ) in
+    let get = fiberClassification[X, Circle_, Circle_](f, circleDegreeMap(intTwo)) in
+    fst(snd(snd(get)))(λ t => pathToEquiv(path i => fst(q(i))(t)))
+
+// If the absolute degree is two the entire family is merely
+// equivalent to the indexed two-sheet cover, at every point at once.
+pub opaque degreeTwoSheets(f: Circle_ -> Circle_, h: Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero)))): Trunc(Pi(t: Circle_, BiEquiv(FiberOf(Circle_, Circle_, f, t), Sheet(t)))) =
+    let F = FiberOf(Circle_, Circle_, f) in
+    let P = Pi(t: Circle_, BiEquiv(F(t), DoublingFiber(t))) in
+    let Q = Pi(t: Circle_, BiEquiv(F(t), Sheet(t))) in
+    let two = circleDegreeMap(intTwo) in
+    let p = concat(
+            h,
+            absInt(circleMapDegree(two)),
+            path i => absInt(circleDegreeMapBeta(intTwo, rev(i)))
+        ) in
+    truncMap[P, Q](
+        λ e => λ t => composeEquiv[F(t), DoublingFiber(t), Sheet(t)](e(t), doublingSheet(t)),
+        fst(sameCircleFibers(f, two))(p)
+    )
+
+// Conversely only the fiber at a single point has to be tested.
+// Its marking supplies a comparison with doubling over the circle.
+pub def degreeTwoCriterion(f: Circle_ -> Circle_, t: Circle_): BiEquiv(
+    Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero))),
+    Trunc(BiEquiv(FiberOf(Circle_, Circle_, f, t), Bool))
+) =
+    let F = FiberOf(Circle_, Circle_, f) in
+    let m = absInt(circleMapDegree(f)) in
+    let n = suc(suc(zero)) in
+    let Q = Path(Nat, m, n) in
+    let P = λ x: Circle_ => BiEquiv(F(x), Bool) in
+    let U = Pi(x: Circle_, BiEquiv(F(x), Sheet(x))) in
+    let get = λ h: Q => truncRec[Path(Circle_, base, t), Trunc(P(t))](
+            λ p => truncMap[U, P(t)](
+                λ e => transport(
+                    path i => P(p(i)),
+                    composeEquiv[F(base), Sheet(base), Bool](e(base), sheetEquiv(base))
+                ),
+                degreeTwoSheets(f, h)
+            ),
+            truncIsProp(P(t)),
+            circleConnected(t)
+        ) in
+    let at_ = λ e: P(base) => concat(
+            overMagnitude[Circle_](
+                circleMapClasses,
+                circleDegreeLaws,
+                f,
+                circleDegreeMap(intTwo),
+                connectedDoubling(base, circleConnected, f, e)
+            ),
+            n,
+            path i => absInt(circleDegreeMapBeta(intTwo, i))
+        ) in
+    let put = truncRec[P(t), Q](
+            λ e => byConnected[Circle_, Q](base, circleConnected, P, t, e, natSet(m, n), at_),
+            natSet(m, n)
+        ) in
+    propEquiv[Q, Trunc(P(t))](natSet(m, n), truncIsProp(P(t)), get, put)
+
+pub def degreeTwoCover(f: Circle_ -> Circle_, h: Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero)))): DoubleCover =
+    (FiberOf(Circle_, Circle_, f), fst(degreeTwoCriterion(f, base))(h))
+
+pub opaque degreeTwoCode(f: Circle_ -> Circle_, h: Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero)))): Path(Bool, coverCode(degreeTwoCover(f, h)), true) =
+    let C = degreeTwoCover(f, h) in
+    truncRec[BiEquiv(fst(C)(base), Bool), Path(Bool, coverCode(C), true)](
+        λ e => concat(coverCodeAt(C, ua_(e)), true, connectedDoubleCode(base, circleConnected, f, e)),
+        boolSet(coverCode(C), true),
+        snd(C)
+    )
+
+pub lemma degreeTwoNoSection(
+    f: Circle_ -> Circle_,
+    h: Path(Nat, absInt(circleMapDegree(f)), suc(suc(zero))),
+    g: Circle_ -> Circle_,
+    r: Pi(x: Circle_, Path(Circle_, f(g(x)), x))
+): Empty =
+    let C = degreeTwoCover(f, h) in
+    let s = inc(Pi(x: Circle_, fst(C)(x)), λ x => (g(x), r(x))) in
+    boolApart(true, concat(sym(degreeTwoCode(f, h)), false, fst(coverSection(C))(s)))

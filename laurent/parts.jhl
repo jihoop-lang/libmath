@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { swapMiddle }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times }
+import "../algebra/ringhom.jhl" { mapAdd, mapMul }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One }
+pub import "coefficients.jhl" { LaurentParts, partsGroup }
+import "core.jhl" { Laurent, laurentLeft, laurentRight, laurentRing, laurentScalar, laurentT, laurentU }
+import "logchart.jhl" { chartLogForm }
+
+pub def laurentPositive[R: Type](K: CommRing(R), x: Univariate(K)): Laurent(K) =
+    times(fst(laurentRing(K)), laurentT(K), fst(laurentLeft(K))(x))
+
+pub def laurentNegative[R: Type](K: CommRing(R), y: Univariate(K)): Laurent(K) =
+    times(fst(laurentRing(K)), laurentU(K), fst(laurentRight(K))(y))
+
+pub opaque laurentLeftShift[R: Type](K: CommRing(R), x: Univariate(K)): Path(
+    Laurent(K),
+    fst(laurentLeft(K))(times(fst(polyRing(K, One)), polyT(K), x)),
+    laurentPositive(K, x)
+) =
+    mapMul[Univariate(K), Laurent(K)](polyRing(K, One), laurentRing(K), laurentLeft(K), polyT(K), x)
+
+pub lemma laurentRightShift[R: Type](K: CommRing(R), y: Univariate(K)): Path(
+    Laurent(K),
+    fst(laurentRight(K))(times(fst(polyRing(K, One)), polyT(K), y)),
+    laurentNegative(K, y)
+) =
+    refl
+
+pub def laurentPositiveHom[R: Type](K: CommRing(R)): GroupHom(
+    Univariate(K),
+    Laurent(K),
+    additive(fst(polyRing(K, One))),
+    additive(fst(laurentRing(K)))
+) =
+    chartLogForm[R, Laurent(K)](K, laurentRing(K), laurentLeft(K))
+
+pub def laurentNegativeHom[R: Type](K: CommRing(R)): GroupHom(
+    Univariate(K),
+    Laurent(K),
+    additive(fst(polyRing(K, One))),
+    additive(fst(laurentRing(K)))
+) =
+    chartLogForm[R, Laurent(K)](K, laurentRing(K), laurentRight(K))
+
+pub def laurentCombine[R: Type](K: CommRing(R), z: LaurentParts(K)): Laurent(K) =
+    let a = plus(fst(laurentRing(K))) in
+    a(
+        fst(laurentScalar(K))(fst(z)),
+        a(laurentPositive(K, fst(snd(z))), laurentNegative(K, snd(snd(z))))
+    )
+
+pub opaque laurentCombineAdd[R: Type](K: CommRing(R), z: LaurentParts(K), w: LaurentParts(K)): Path(
+    Laurent(K),
+    laurentCombine(
+        K,
+        (
+            plus(fst(K), fst(z), fst(w)),
+            (
+                plus(fst(polyRing(K, One)), fst(snd(z)), fst(snd(w))),
+                plus(fst(polyRing(K, One)), snd(snd(z)), snd(snd(w)))
+            )
+        )
+    ),
+    plus(fst(laurentRing(K)), laurentCombine(K, z), laurentCombine(K, w))
+) =
+    let S = fst(laurentRing(K)) in
+    let a = plus(S) in
+    let p = mapAdd[R, Laurent(K)](K, laurentRing(K), laurentScalar(K), fst(z), fst(w)) in
+    let x = snd(laurentPositiveHom(K))(fst(snd(z)))(fst(snd(w))) in
+    let y = snd(laurentNegativeHom(K))(snd(snd(z)))(snd(snd(w))) in
+    let u = fst(laurentScalar(K)) in
+    let v = laurentPositive(K) in
+    let t = laurentNegative(K) in
+    let q = swapMiddle(fst(S), v(fst(snd(z))), v(fst(snd(w))), t(snd(snd(z))), t(snd(snd(w)))) in
+    let r = swapMiddle(
+            fst(S),
+            u(fst(z)),
+            u(fst(w)),
+            a(v(fst(snd(z))), t(snd(snd(z)))),
+            a(v(fst(snd(w))), t(snd(snd(w))))
+        ) in
+    concat(path i => a(p(i), concat(path j => a(x(j), y(j)), q(i1), q, i)), r(i1), r)
+
+pub def laurentCombineHom[R: Type](K: CommRing(R)): GroupHom(LaurentParts(K), Laurent(K), partsGroup(K), additive(fst(laurentRing(K)))) =
+    (laurentCombine(K), laurentCombineAdd(K))

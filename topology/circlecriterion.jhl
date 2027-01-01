@@ -1,0 +1,152 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intdomain.jhl" { decideIntZero, mulIntCriterion, mulIntInjective }
+import "../algebra/integerring.jhl" { mulInt }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/intset.jhl" { intOneNotZero }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { Decidable, decideNegation, mapDecision }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/equivalence.jhl" { biInjective, reverseEquiv }
+import "../foundations/fiberpaths.jhl" { fiberSquare }
+import "../foundations/maps.jhl" { EquivOver }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, isSetProp }
+import "../foundations/surjection.jhl" { FiberOf, Injective }
+import "circle.jhl" { Circle_, base, loop }
+import "circlecenter.jhl" { circleGroupoid }
+import "circledegree.jhl" { circleMapDegreeCompose }
+import "circlemaps.jhl" { circleDegreeMap, circleDegreeMapBeta, circleMapDegree, windingAt }
+import "circleover.jhl" { nonzeroCircleDeck, zeroCircleSymmetries }
+import "connected.jhl" { circleConnected, connectedPropAt }
+import "fiberloops.jhl" { fiberSetByLoops, injectiveFromFiber }
+import "fundamental.jhl" { mapLoop }
+import "winding.jhl" { Loops, circleLoops, decodeEncode, turns, winding }
+
+// Circle maps need not fix base. Winding in the target is measured
+// at f(base), so no basepoint path is required.
+pub lemma windingMapTurns(f: Circle_ -> Circle_, n: Int): Path(
+    Int,
+    fst(windingAt(f(base)))(mapLoop(f, base, turns(n))),
+    mulInt(circleMapDegree(f), n)
+) =
+    concat(
+        circleMapDegreeCompose(f, circleDegreeMap(n)),
+        mulInt(circleMapDegree(f), n),
+        path i => mulInt(circleMapDegree(f), circleDegreeMapBeta(n, i))
+    )
+
+pub opaque windingMapLoop(f: Circle_ -> Circle_, p: Loops): Path(
+    Int,
+    fst(windingAt(f(base)))(mapLoop(f, base, p)),
+    mulInt(circleMapDegree(f), winding(p))
+) =
+    let d = decodeEncode(base, p) in
+    concat(
+        path i => fst(windingAt(f(base)))(mapLoop(f, base, d(rev(i)))),
+        mulInt(circleMapDegree(f), winding(p)),
+        windingMapTurns(f, winding(p))
+    )
+
+// Lifting q to a closed loop is equivalent to solving one integer
+// equation. At degree zero this retains the whole space of solutions.
+pub def circleLoopLifts(f: Circle_ -> Circle_, q: Path(Circle_, f(base), f(base))): BiEquiv(
+    FiberOf(Loops, Path(Circle_, f(base), f(base)), mapLoop(f, base), q),
+    FiberOf(Int, Int, mulInt(circleMapDegree(f)), fst(windingAt(f(base)))(q))
+) =
+    let B = Path(Circle_, f(base), f(base)) in
+    fiberSquare[Loops, B, Int, Int](
+        mapLoop(f, base),
+        mulInt(circleMapDegree(f)),
+        circleLoops,
+        windingAt(f(base)),
+        windingMapLoop(f),
+        q
+    )
+
+pub opaque circleLoopInjective(f: Circle_ -> Circle_, h: Path(Int, circleMapDegree(f), intZero) -> Empty): Injective(Loops, Path(Circle_, f(base), f(base)), mapLoop(f, base)) =
+    let w = fst(windingAt(f(base))) in
+    let m = mulInt(circleMapDegree(f)) in
+    let a = windingMapLoop(f) in
+    let get = mulIntInjective(circleMapDegree(f), h) in
+    λ p => λ q => λ r => biInjective(
+        winding,
+        snd(circleLoops),
+        p,
+        q,
+        get(
+            winding(p),
+            winding(q),
+            concat3(sym(a(p)), w(mapLoop(f, base, q)), path i => w(r(i)), m(winding(q)), a(q))
+        )
+    )
+
+pub opaque nonzeroFromLoops(
+    f: Circle_ -> Circle_,
+    h: Injective(Loops, Path(Circle_, f(base), f(base)), mapLoop(f, base))
+): Path(Int, circleMapDegree(f), intZero) -> Empty =
+    let e = windingAt(f(base)) in
+    let k = λ n: Int => mapLoop(f, base, turns(n)) in
+    let m = mulInt(circleMapDegree(f)) in
+    let a = windingMapTurns(f) in
+    let inj: Injective(Int, Int, m) = λ x => λ y => λ p => let q = concat3(a(x), m(y), p, fst(e)(k(y)), sym(a(y))) in
+        let r = h(turns(x), turns(y), biInjective(fst(e), snd(e), k(x), k(y), q)) in
+        biInjective(turns, snd(reverseEquiv[Loops, Int](circleLoops)), x, y, r) in
+    fst(snd(snd(mulIntCriterion(circleMapDegree(f)))))(inj)
+
+// One fiber detects sethood of all the others. At degree zero the
+// generator and the constant loop have the same image.
+pub def circleFiberSet(f: Circle_ -> Circle_, h: Path(Int, circleMapDegree(f), intZero) -> Empty, t: Circle_): IsSet(FiberOf(Circle_, Circle_, f, t)) =
+    let F = FiberOf(Circle_, Circle_, f) in
+    let s = fiberSetByLoops(
+            f,
+            base,
+            circleConnected,
+            circleGroupoid(f(base), f(base)),
+            circleLoopInjective(f, h)
+        ) in
+    connectedPropAt[Circle_](base, circleConnected, λ x => IsSet(F(x)), λ x => isSetProp(F(x)), f(base), s, t)
+
+pub def circleFiberCriterion(f: Circle_ -> Circle_, t: Circle_): BiEquiv(
+    Path(Int, circleMapDegree(f), intZero) -> Empty,
+    IsSet(FiberOf(Circle_, Circle_, f, t))
+) =
+    let P = Path(Int, circleMapDegree(f), intZero) in
+    let F = FiberOf(Circle_, Circle_, f) in
+    let pull = connectedPropAt[Circle_](base, circleConnected, λ x => IsSet(F(x)), λ x => isSetProp(F(x)), t) in
+    propEquiv[P -> Empty, IsSet(F(t))](
+        negationProp(P),
+        isSetProp(F(t)),
+        λ h => circleFiberSet(f, h, t),
+        λ s => nonzeroFromLoops(f, injectiveFromFiber(f, base, pull(s, f(base))))
+    )
+
+pub def decideCircleFiberAtDegree(f: Circle_ -> Circle_, t: Circle_, n: Int, p: Path(Int, circleMapDegree(f), n)): Decidable(IsSet(FiberOf(Circle_, Circle_, f, t))) =
+    let T = IsSet(FiberOf(Circle_, Circle_, f, t)) in
+    let e = circleFiberCriterion(f, t) in
+    let Q = path i => Path(Int, p(i), intZero) -> Empty in
+    mapDecision[Path(Int, n, intZero) -> Empty, T](
+        λ h => fst(e)(transport(path i => Q(rev(i)), h)),
+        λ h => transport(Q, fst(snd(snd(e)))(h)),
+        decideNegation(decideIntZero(n))
+    )
+
+pub lemma circleNotSet(s: IsSet(Circle_)): Empty =
+    intOneNotZero(path i => winding(s(base, base, loop, refl, i)))
+
+// The symmetry space over the circle detects exactly the same
+// condition. In degree zero it still contains a copy of the circle.
+pub def circleDeckCriterion(f: Circle_ -> Circle_): BiEquiv(
+    Path(Int, circleMapDegree(f), intZero) -> Empty,
+    IsSet(EquivOver[Circle_, Circle_, Circle_](f, f))
+) =
+    let U = EquivOver[Circle_, Circle_, Circle_](f, f) in
+    let V = Prod(Prod(Circle_, Int), Bool) in
+    let P = Path(Int, circleMapDegree(f), intZero) in
+    let get = λ h: P -> Empty => let e = nonzeroCircleDeck(f, h) in
+        injectiveSet(fst(e), circleFiberSet(f, h, f(base)), biInjective(fst(e), snd(e))) in
+    let put = λ s: IsSet(U) => λ p: P => let e = reverseEquiv[U, V](zeroCircleSymmetries(f, p)) in
+        let t = injectiveSet(fst(e), s, biInjective(fst(e), snd(e))) in
+        let k: Circle_ -> V = λ x => ((x, intZero), false) in
+        circleNotSet(injectiveSet[Circle_, V](k, t, λ x => λ y => λ q => path i => fst(fst(q(i))))) in
+    propEquiv[P -> Empty, IsSet(U)](negationProp(P), isSetProp(U), get, put)

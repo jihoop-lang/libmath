@@ -1,0 +1,58 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { localize }
+import "../algebra/loclift.jhl" { locLiftBeta }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { composeRingHom }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/unit.jhl" { star }
+import "affine.jhl" { affineSpace }
+import "affineext.jhl" { affineExt }
+import "coordinatepull.jhl" { coordinateLawsAt, coordinateLocal, coordinateRegular, coordinateValue }
+import "coordinates.jhl" { Coordinates, coordinateContinuous, coordinatePoint, coordinatesExt, evaluateAt }
+import "global.jhl" { globalCoordinates }
+import "morphism.jhl" { Global, LRMorphism, globalRing, pullGlobalHom }
+import "ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt }
+import "space.jhl" { Points }
+import "spectrum.jhl" { pointDen }
+
+// Maps into an affine scheme are classified by homomorphisms from
+// the coordinate ring to the global sections of the source.
+pub def fromCoordinates[A: Type](C: CommRing(A), X: LocallyRingedSpace, f: Coordinates(C, X)): LRMorphism(X, affineSpace(C)) =
+    (
+        coordinatePoint(C, X, f),
+        (
+            coordinateContinuous(C, X, f),
+            (
+                λ x => (coordinateValue(C, X, f, x), coordinateLawsAt(C, X, f, x)),
+                (coordinateLocal(C, X, f), coordinateRegular(C, X, f))
+            )
+        )
+    )
+
+pub def toCoordinates[A: Type](C: CommRing(A), X: LocallyRingedSpace, m: LRMorphism(X, affineSpace(C))): Coordinates(C, X) =
+    let Y = affineSpace(C) in
+    composeRingHom[A, Global(Y), Global(X)](C, globalRing(Y), globalRing(X), globalCoordinates(C), pullGlobalHom(X, Y, m))
+
+pub opaque coordinateBeta[A: Type](C: CommRing(A), X: LocallyRingedSpace, f: Coordinates(C, X), x: Points(fst(X)), a: A): Path(
+    stalkAt(X, x),
+    coordinateValue(C, X, f, x, localize(C, pointDen(C, coordinatePoint(C, X, f, x)), a)),
+    fst(fst(f)(a))(x)(star)
+) =
+    locLiftBeta[A, stalkAt(X, x)](
+        C,
+        pointDen(C, coordinatePoint(C, X, f, x)),
+        ringAt(X, x),
+        evaluateAt(C, X, f, x),
+        λ t => snd(t),
+        a
+    )
+
+pub lemma affineUniversal[A: Type](C: CommRing(A), X: LocallyRingedSpace): BiEquiv(LRMorphism(X, affineSpace(C)), Coordinates(C, X)) =
+    let get = toCoordinates(C, X) in
+    let put = fromCoordinates(C, X) in
+    equiv_(
+        get,
+        put,
+        λ m => affineExt(C, X, put(get(m)), m, coordinateBeta(C, X, get(m))),
+        λ f => coordinatesExt(C, X, get(put(f)), f, coordinateBeta(C, X, f))
+    )

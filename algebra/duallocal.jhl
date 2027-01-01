@@ -1,0 +1,41 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/disjunction.jhl" { orMap }
+import "dualextension.jhl" { Dual, dualExtension, dualProjection }
+import "group.jhl" { invMul }
+import "localring.jhl" { IsLocal, IsLocalMap, IsUnit, mapUnit, unitProp }
+import "ring.jhl" { CommRing, additive, oneTimes, plus, ringNeg, ringZero, times, timesAssoc }
+
+// For a + bε, take the inverse c − c(bc)ε where ac = 1.
+pub def dualProjectionLocal[A: Type](C: CommRing(A)): IsLocalMap[Dual(A), A](dualExtension(C), C, dualProjection(C)) =
+    let R = fst(C) in
+    let m = times(R) in
+    λ x => λ u => let c = fst(u) in
+    let v = m(snd(x), c) in
+    let z = ringNeg(R, v) in
+    let r = m(c, z) in
+    let e = concat(
+            sym(timesAssoc(R, fst(x), c, z)),
+            z,
+            concat(path i => m(snd(u)(i), z), z, oneTimes(R, z))
+        ) in
+    let p = concat(path i => plus(R, e(i), v), ringZero(R), invMul(additive(R), v)) in
+    ((c, r), path i => (snd(u)(i), p(i)))
+
+pub def dualUnitCriterion[A: Type](C: CommRing(A), x: Dual(A)): BiEquiv(IsUnit(dualExtension(C), x), IsUnit(C, fst(x))) =
+    let D = dualExtension(C) in
+    let f = mapUnit[Dual(A), A](D, C, dualProjection(C), x) in
+    let g = dualProjectionLocal(C, x) in
+    equiv_(f, g, λ u => unitProp(D, x, g(f(u)), u), λ u => unitProp(C, fst(x), f(g(u)), u))
+
+pub def dualExtensionLocal[A: Type](C: CommRing(A), c: IsLocal(C)): IsLocal(dualExtension(C)) =
+    let D = dualExtension(C) in
+    let v = dualProjectionLocal(C) in
+    (
+        λ e => fst(c)(path i => fst(e(i))),
+        λ x => λ y => λ u => orMap[IsUnit(C, fst(x)), IsUnit(C, fst(y)), IsUnit(D, x), IsUnit(D, y)](
+            v(x),
+            v(y),
+            snd(c)(fst(x))(fst(y))(fst(dualUnitCriterion(C, plus(fst(D), x, y)))(u))
+        )
+    )

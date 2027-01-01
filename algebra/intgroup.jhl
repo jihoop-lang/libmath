@@ -1,0 +1,143 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, addNat, down, downUp, intInd, intZero, subNat, up, upDown }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "group.jhl" { AbelianGroup, Group, makeGroup }
+import "monoid.jhl" { makeMonoid }
+
+pub lemma addUp(x: Int, y: Int): Path(Int, addInt(x, up(y)), up(addInt(x, y))) =
+    match y {
+        Above(_) => refl,
+        Below(n) => match n {
+                zero => sym(upDown(x)),
+                suc(k) => sym(upDown(subNat(x, suc(k))))
+            }
+    }
+
+pub lemma addDown(x: Int, y: Int): Path(Int, addInt(x, down(y)), down(addInt(x, y))) =
+    match y {
+        Above(n) => match n {
+                zero => refl,
+                suc(k) => sym(downUp(addNat(x, k)))
+            },
+        Below(_) => refl
+    }
+
+// Every map commuting with both steps is a translation. Apply the
+// statement first to addition by x, then to the two steps themselves.
+pub def Commutes(f: Int -> Int, step: Int -> Int): Type =
+    Pi(z: Int, Path(Int, f(step(z)), step(f(z))))
+
+pub lemma translateAdd(f: Int -> Int, h: Commutes(f, up), x: Int, n: Nat): Path(Int, addNat(f(x), n), f(addNat(x, n))) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => concat(path i => up(ih(i)), f(addNat(x, suc(k))), sym(h(addNat(x, k))))
+    }
+
+pub lemma translateSub(f: Int -> Int, h: Commutes(f, down), x: Int, n: Nat): Path(Int, subNat(f(x), n), f(subNat(x, n))) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => concat(path i => down(ih(i)), f(subNat(x, suc(k))), sym(h(subNat(x, k))))
+    }
+
+pub lemma translateInt(f: Int -> Int, pos: Commutes(f, up), neg: Commutes(f, down), x: Int, y: Int): Path(Int, addInt(f(x), y), f(addInt(x, y))) =
+    match y {
+        Above(n) => translateAdd(f, pos, x, n),
+        Below(n) => translateSub(f, neg, x, suc(n))
+    }
+
+pub lemma addAssoc(x: Int, y: Int, z: Int): Path(Int, addInt(addInt(x, y), z), addInt(x, addInt(y, z))) =
+    translateInt(addInt(x), addUp(x), addDown(x), y, z)
+
+pub lemma stepsCommute(z: Int): Path(Int, up(down(z)), down(up(z))) =
+    concat(upDown(z), down(up(z)), sym(downUp(z)))
+
+pub lemma upAdd(x: Int, y: Int): Path(Int, addInt(up(x), y), up(addInt(x, y))) =
+    translateInt(up, λ z => refl, stepsCommute, x, y)
+
+pub lemma downAdd(x: Int, y: Int): Path(Int, addInt(down(x), y), down(addInt(x, y))) =
+    translateInt(down, λ z => sym(stepsCommute(z)), λ z => refl, x, y)
+
+pub lemma zeroAdd(x: Int): Path(Int, addInt(intZero, x), x) =
+    intInd(
+        λ z => Path(Int, addInt(intZero, z), z),
+        refl,
+        λ z => λ p => concat(addUp(intZero, z), up(z), path i => up(p(i))),
+        λ z => λ p => concat(addDown(intZero, z), down(z), path i => down(p(i))),
+        x
+    )
+
+pub lemma addComm(x: Int, y: Int): Path(Int, addInt(x, y), addInt(y, x)) =
+    intInd(
+        λ z => Path(Int, addInt(x, z), addInt(z, x)),
+        sym(zeroAdd(x)),
+        λ z => λ p => path i => hcomp(
+            Int,
+            up(p(i)),
+            rev(i),
+            path j => addUp(x, z, rev(j)),
+            i,
+            path j => upAdd(z, x, rev(j))
+        ),
+        λ z => λ p => path i => hcomp(
+            Int,
+            down(p(i)),
+            rev(i),
+            path j => addDown(x, z, rev(j)),
+            i,
+            path j => downAdd(z, x, rev(j))
+        ),
+        y
+    )
+
+pub def negInt(x: Int): Int =
+    match x {
+        Above(n) => subNat(intZero, n),
+        Below(n) => Above(suc(n))
+    }
+
+pub lemma cancelPositive(n: Nat): Path(Int, addNat(subNat(intZero, n), n), intZero) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => path i => hcomp(
+                Int,
+                up(down(ih(i))),
+                rev(i),
+                path j => up(downAdd(subNat(intZero, k), Above(k), rev(j))),
+                i,
+                path j => upDown(intZero, j)
+            )
+    }
+
+pub lemma cancelNegative(n: Nat): Path(Int, subNat(Above(n), n), intZero) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => path i => hcomp(
+                Int,
+                down(up(ih(i))),
+                rev(i),
+                path j => down(translateSub(up, stepsCommute, Above(k), k, rev(j))),
+                i,
+                path j => downUp(intZero, j)
+            )
+    }
+
+pub lemma negAdd(x: Int): Path(Int, addInt(negInt(x), x), intZero) =
+    match x {
+        Above(n) => cancelPositive(n),
+        Below(n) => cancelNegative(suc(n))
+    }
+
+pub lemma addNeg(x: Int): Path(Int, addInt(x, negInt(x)), intZero) =
+    concat(addComm(x, negInt(x)), intZero, negAdd(x))
+
+pub def integerGroup(): Group(Int) =
+    makeGroup(
+        makeMonoid(addInt, intSet, addAssoc, intZero, zeroAdd, λ x => refl),
+        negInt,
+        negAdd,
+        addNeg
+    )
+
+pub def integerAbelian(): AbelianGroup(Int) = (integerGroup, addComm)

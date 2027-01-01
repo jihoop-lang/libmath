@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom }
+import "../algebra/group.jhl" { inverse, inverseUnit, unitMul }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homUnit }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/product.jhl" { prodGroup }
+import "../algebra/ring.jhl" { CommRing, additive, leftScale, plus, ringZero, times }
+import "../cech/twoterm.jhl" { TwoRestriction }
+import "../cohomology/cochain.jhl" { zeroHom }
+import "../cohomology/product.jhl" { productMapHom }
+import "../cohomology/twotermmap.jhl" { twoTermMap }
+import "../differential/formal.jhl" { differentiate, polyDerivative }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One }
+import "../laurent/coefficients.jhl" { LaurentParts, partsAbelian, partsGroup }
+import "../laurent/division.jhl" { polyExpansion, polyHead, polyTail }
+import "coefficients.jhl" { leftFormParts, leftFunctionParts, rightFormParts, rightFunctionParts }
+
+// D₊x = d(t·x)/dt, the coefficient after removing one factor of t.
+pub def shiftedDerivative[R: Type](K: CommRing(R)): GroupHom(
+    Univariate(K),
+    Univariate(K),
+    additive(fst(polyRing(K, One))),
+    additive(fst(polyRing(K, One)))
+) =
+    let P = Univariate(K) in
+    let A = fst(polyRing(K, One)) in
+    let G = additive(A) in
+    composeHom[P, P, P](G, G, G, leftScale(A, polyT(K)), fst(polyDerivative(K)))
+
+// d(c + t·x + u·y) = (0, D₊x, −D₊y) dlog t. The constant term
+// vanishes in every characteristic.
+pub def partsDerivative[R: Type](K: CommRing(R)): GroupHom(LaurentParts(K), LaurentParts(K), partsGroup(K), partsGroup(K)) =
+    let P = Univariate(K) in
+    let G = fst(fst(polyRing(K, One))) in
+    let H = additive(fst(K)) in
+    let d = shiftedDerivative(K) in
+    let m = productMapHom[P, P, P, P](fst(G), fst(G), fst(G), fst(G), d, negateHom[P, P](fst(G), G, d)) in
+    productMapHom[R, Prod(P, P), R, Prod(P, P)](
+        H,
+        prodGroup[P, P](fst(G), fst(G)),
+        H,
+        prodGroup[P, P](fst(G), fst(G)),
+        zeroHom[R, R](H, H),
+        m
+    )
+
+pub opaque shiftedTail[R: Type](K: CommRing(R), x: Univariate(K)): Path(Univariate(K), differentiate(K, x), fst(shiftedDerivative(K))(polyTail(K, x))) =
+    let A = fst(polyRing(K, One)) in
+    let d = polyDerivative(K) in
+    let c = polyHead(K, x) in
+    let y = times(A, polyT(K), polyTail(K, x)) in
+    let f = fst(fst(d)) in
+    let p = snd(fst(d))(fst(polyScalar(K, One))(c))(y) in
+    let q = concat(path i => plus(A, snd(snd(d))(c)(i), f(y)), f(y), unitMul(additive(A), f(y))) in
+    path i => hcomp(
+        Univariate(K),
+        p(i),
+        rev(i),
+        path j => f(polyExpansion(K, x, j)),
+        i,
+        path j => q(j)
+    )
+
+pub def PartsRestriction[R: Type](K: CommRing(R)): Type =
+    TwoRestriction[Univariate(K), LaurentParts(K)](
+        fst(fst(polyRing(K, One))),
+        partsAbelian(K),
+        fst(polyDerivative(K)),
+        partsDerivative(K)
+    )
+
+pub def partsLeftMap[R: Type](K: CommRing(R)): PartsRestriction(K) =
+    let P = Univariate(K) in
+    let W = LaurentParts(K) in
+    let G = fst(fst(polyRing(K, One))) in
+    let H = partsAbelian(K) in
+    let u = homUnit[P, P](fst(G), fst(G), shiftedDerivative(K)) in
+    let v = concat(
+            path i => inverse(fst(G), u(i)),
+            ringZero(fst(polyRing(K, One))),
+            inverseUnit(fst(G))
+        ) in
+    twoTermMap[P, P, W, W](
+        G,
+        G,
+        H,
+        H,
+        fst(polyDerivative(K)),
+        partsDerivative(K),
+        leftFunctionParts(K),
+        leftFormParts(K),
+        λ x => path i => (ringZero(fst(K)), (shiftedTail(K, x, i), v(rev(i))))
+    )
+
+pub def partsRightMap[R: Type](K: CommRing(R)): PartsRestriction(K) =
+    let P = Univariate(K) in
+    let W = LaurentParts(K) in
+    let G = fst(fst(polyRing(K, One))) in
+    let H = partsAbelian(K) in
+    let u = homUnit[P, P](fst(G), fst(G), shiftedDerivative(K)) in
+    twoTermMap[P, P, W, W](
+        G,
+        G,
+        H,
+        H,
+        fst(polyDerivative(K)),
+        partsDerivative(K),
+        rightFunctionParts(K),
+        rightFormParts(K),
+        λ x => path i => (ringZero(fst(K)), (u(rev(i)), inverse(fst(G), shiftedTail(K, x, i))))
+    )

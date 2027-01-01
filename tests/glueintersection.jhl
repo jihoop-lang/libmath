@@ -1,0 +1,153 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../foundations/cubical.jhl" { sym }
+import "../geometry/immersion.jhl" { OpenImmersion, imageOpen }
+import "../geometry/isomorphism.jhl" { SchemeIso }
+import "../geometry/openscheme.jhl" { intoOpen, openFactorization, openMorphism, openScheme }
+import "../geometry/scheme.jhl" {
+    Scheme,
+    SchemeMorphism,
+    composeScheme,
+    idScheme,
+    idThenScheme,
+    schemePoints,
+    schemeSpace
+}
+import "../geometry/space.jhl" { Open, intersectOpen }
+import "../geometry/twocharts.jhl" { pointImmersion }
+import "../geometry/twosections.jhl" { fieldScheme, twoScheme }
+import "../gluing/diagram.jhl" { GlueDiagram }
+import "../gluing/intersection.jhl" { intersectionIso, landsInIntersection }
+import "../gluing/intersectionmono.jhl" { immersionMono }
+import "../gluing/intersectionpullback.jhl" { IntersectionMaps, intersectionLift, intersectionProjections, intersectionUniversal }
+import "../gluing/scheme.jhl" { SchemeGluing, glueSchemes }
+
+// Glue two copies of Spec(F₂ × F₂) along the first component.
+private opaque component(): Sigma(A: Scheme, Sigma(B: Scheme, OpenImmersion(fst(A), fst(B)))) =
+    (fieldScheme, (twoScheme, pointImmersion(false)))
+
+private def Z(): Scheme = fst(component)
+
+private def X(): Scheme = fst(snd(component))
+
+private def j(): OpenImmersion(fst(Z), fst(X)) = snd(snd(component))
+
+private opaque glued(): SchemeGluing(Z, X, X, j, j) = glueSchemes(Z, X, X, j, j)
+
+private def S(): Scheme = fst(glued)
+
+private def l(): OpenImmersion(fst(X), fst(S)) = fst(snd(glued))
+
+private def r(): OpenImmersion(fst(X), fst(S)) = fst(snd(snd(glued)))
+
+private def d(): GlueDiagram(fst(Z), fst(X), fst(X), j, j, fst(S), l, r) =
+    snd(snd(snd(glued)))
+
+// Specify the open by hand so the test depends on both chart images.
+private def U(): Open(schemeSpace(S)) =
+    intersectOpen(schemeSpace(S), imageOpen(fst(X), fst(S), l), imageOpen(fst(X), fst(S), r))
+
+private def B(): Scheme = openScheme(S, U)
+
+private def comparison(): SchemeIso(Z, B) = intersectionIso(Z, X, X, j, j, S, l, r, d)
+
+// The forward map is the common composite factored through U.
+private lemma forward_(): Path(
+    SchemeMorphism(Z, B),
+    fst(comparison),
+    intoOpen(
+        Z,
+        S,
+        U,
+        composeScheme(Z, X, S, fst(j), fst(l)),
+        landsInIntersection(fst(Z), fst(X), fst(X), fst(S), l, r, fst(j), fst(j), fst(snd(d)))
+    )
+) =
+    refl
+
+private lemma overPoint(z: schemePoints(Z)): Path(
+    schemePoints(S),
+    fst(openMorphism(S, U))(fst(fst(comparison))(z)),
+    fst(fst(l))(fst(fst(j))(z))
+) =
+    refl
+
+private lemma overRight(): Path(
+    SchemeMorphism(Z, S),
+    composeScheme(Z, B, S, fst(comparison), openMorphism(S, U)),
+    composeScheme(Z, X, S, fst(j), fst(r))
+) =
+    let p = openFactorization(
+            Z,
+            S,
+            U,
+            composeScheme(Z, X, S, fst(j), fst(l)),
+            landsInIntersection(fst(Z), fst(X), fst(X), fst(S), l, r, fst(j), fst(j), fst(snd(d)))
+        ) in
+    joinFunctorLaw(p, composeScheme(Z, X, S, fst(j), fst(r)), fst(snd(d)))
+
+private lemma alongZ(): Path(
+    SchemeMorphism(Z, Z),
+    composeScheme(Z, B, Z, fst(comparison), fst(snd(comparison))),
+    idScheme(Z)
+) =
+    fst(snd(snd(comparison)))
+
+private lemma alongIntersection(): Path(
+    SchemeMorphism(B, B),
+    composeScheme(B, Z, B, fst(snd(comparison)), fst(comparison)),
+    idScheme(B)
+) =
+    snd(snd(snd(comparison)))
+
+// Exercise the pullback property for arbitrary test schemes on the
+// concrete gluing, including the equality witness in a compatible pair.
+private def P(W: Scheme): Type(1) = IntersectionMaps(fst(W), fst(X), fst(X), fst(S), l, r)
+
+private def pullback(W: Scheme): BiEquiv(SchemeMorphism(W, Z), P(W)) =
+    intersectionUniversal(fst(W), fst(Z), fst(X), fst(X), j, j, fst(S), l, r, d)
+
+private def project(W: Scheme, h: SchemeMorphism(W, Z)): P(W) =
+    intersectionProjections(fst(W), fst(Z), fst(X), fst(X), j, j, fst(S), l, r, d, h)
+
+private def lift(W: Scheme, a: P(W)): SchemeMorphism(W, Z) =
+    fst(intersectionLift(
+            fst(W),
+            fst(Z),
+            fst(X),
+            fst(X),
+            j,
+            j,
+            fst(S),
+            l,
+            r,
+            d,
+            fst(fst(a)),
+            snd(fst(a)),
+            snd(a)
+        ))
+
+private lemma recover(W: Scheme, h: SchemeMorphism(W, Z)): Path(SchemeMorphism(W, Z), lift(W, project(W, h)), h) =
+    snd(fst(snd(pullback(W))))(h)
+
+private lemma restricts(W: Scheme, a: P(W)): Path(P(W), project(W, lift(W, a)), a) =
+    snd(snd(snd(pullback(W))))(a)
+
+// Lifting the original span must give the identity of the common scheme.
+private def original(): P(Z) = ((fst(j), fst(j)), fst(snd(d)))
+
+private lemma liftOriginal(): Path(SchemeMorphism(Z, Z), lift(Z, original), idScheme(Z)) =
+    let p = path i => fst(fst(restricts(Z, original, i))) in
+    immersionMono(
+        fst(Z),
+        fst(Z),
+        fst(X),
+        j,
+        lift(Z, original),
+        idScheme(Z),
+        joinFunctorLaw(
+            p,
+            composeScheme(Z, Z, X, idScheme(Z), fst(j)),
+            sym(idThenScheme(Z, X, fst(j)))
+        )
+    )

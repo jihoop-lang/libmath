@@ -1,0 +1,181 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { IsAway, WrittenFraction }
+import "../algebra/awayunit.jhl" { unitFromRadical }
+import "../algebra/localring.jhl" { IsUnit }
+import "../algebra/radical.jhl" { radicalIncludes }
+import "../algebra/reducedring.jhl" { noNilpotentUnit }
+import "../algebra/ring.jhl" { CommRing, oneTimes, ringZero, times, timesAssoc }
+import "../algebra/ringhom.jhl" { RingHom, mapMul }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { truncRec }
+import "basis.jhl" { zBasic, zGenerator }
+import "detection.jhl" { zDetect }
+import "frame.jhl" { zMultiple }
+import "maps.jhl" { zContract, zPull, zPullIn, zPullLeast }
+import "opens.jhl" { BelowOpen, ZOpen, belowProp, zBottom, zExt, zIdeal, zMeet, zProp }
+
+pub def ZInterval[A: Type](C: CommRing(A), U: ZOpen(C)): Type(1) =
+    Sigma(V: ZOpen(C), BelowOpen(C, V, U))
+
+pub opaque zCancelUnit[A: Type](
+    C: CommRing(A),
+    U: ZOpen(C),
+    a: A,
+    u: IsUnit(C, a),
+    b: A,
+    h: fst(U)(times(fst(C), a, b))
+): fst(U)(b) =
+    let R = fst(C) in
+    let e = concat(snd(C)(fst(u))(a), snd(u)(i1), snd(u)) in
+    let p = path i => hcomp(
+            A,
+            times(R, e(i), b),
+            rev(i),
+            path j => timesAssoc(R, fst(u), a, b, j),
+            i,
+            path j => oneTimes(R, b, j)
+        ) in
+    transport(path i => fst(U)(p(i)), snd(zIdeal(C, U))(fst(u))(times(R, a, b))(h))
+
+// The open of the original frame represented by V in A[1/f].
+pub def zInside[A: Type, B: Type](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D), f: A, V: ZOpen(D)): ZOpen(C) =
+    zMeet(C, zBasic(C, f), zContract[A, B](C, D, h, V))
+
+// If x is already supported in D(f), inverting x in any test
+// ring also inverts f. The test therefore factors through A[1/f].
+pub opaque zInsidePull[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    H: IsAway[A, B](C, D, h, f),
+    U: ZOpen(C)
+): Path(
+    ZOpen(C),
+    zInside[A, B](C, D, h, f, zPull[A, B](C, D, h, U)),
+    zMeet(C, zBasic(C, f), U)
+) =
+    let V = zPull[A, B](C, D, h, U) in
+    let W = zInside[A, B](C, D, h, f, V) in
+    zExt(
+        C,
+        W,
+        zMeet(C, zBasic(C, f), U),
+        λ x => λ w => (
+            fst(w),
+            zDetect(
+                C,
+                U,
+                x,
+                λ E => λ R => λ k => λ u => λ t => let a = unitFromRadical[A, E](C, R, k, f, x, u, fst(w)) in
+                let b = snd(snd(H))(E)(R)(k)(a) in
+                let e = transport(path i => IsUnit(R, snd(b)(x)(rev(i))), u) in
+                let test = zContract[B, E](D, R, fst(b), zBottom(R)) in
+                let inc = zPullLeast[A, B](
+                        C,
+                        D,
+                        h,
+                        U,
+                        test,
+                        λ y => λ p => transport(
+                            path i => fst(zBottom(R))(snd(b)(y)(rev(i))),
+                            radicalIncludes(
+                                R,
+                                λ jhl_2643_a => Path(E, jhl_2643_a, ringZero(fst(R))),
+                                fst(k)(y),
+                                t(y, p)
+                            )
+                        )
+                    ) in
+                noNilpotentUnit(R, fst(fst(b))(fst(h)(x)), e, inc(fst(h)(x), snd(w)))
+            )
+        ),
+        λ x => λ p => (fst(p), zPullIn[A, B](C, D, h, U, x, snd(p)))
+    )
+
+pub opaque zPullInside[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    H: IsAway[A, B](C, D, h, f),
+    V: ZOpen(D)
+): Path(ZOpen(D), zPull[A, B](C, D, h, zInside[A, B](C, D, h, f, V)), V) =
+    let U = zInside[A, B](C, D, h, f, V) in
+    let W = zPull[A, B](C, D, h, U) in
+    let m = times(fst(D)) in
+    zExt(
+        D,
+        W,
+        V,
+        zPullLeast[A, B](C, D, h, U, V, λ x => λ p => snd(p)),
+        λ y => λ p => truncRec[WrittenFraction[A, B](C, D, h, y), fst(W)(y)](
+            λ w => let a = fst(w) in
+            let s = fst(snd(w)) in
+            let v = fst(snd(snd(w))) in
+            let q = snd(snd(snd(w))) in
+            let b = times(fst(C), f, a) in
+            let e = concat(
+                    mapMul(C, D, h, f, a),
+                    m(fst(h)(f), m(fst(h)(s), y)),
+                    path i => m(fst(h)(f), q(rev(i)))
+                ) in
+            let t = snd(zIdeal(D, V))(fst(h)(f))(m(fst(h)(s), y))(snd(zIdeal(D, V))(fst(h)(s))(y)(p)) in
+            let u: fst(U)(b) = (
+                    zMultiple(C, zBasic(C, f), f, a, zGenerator(C, f)),
+                    transport(path i => fst(V)(e(rev(i))), t)
+                ) in
+            zCancelUnit(
+                D,
+                W,
+                fst(h)(s),
+                v,
+                y,
+                zCancelUnit(
+                    D,
+                    W,
+                    fst(h)(f),
+                    fst(H),
+                    m(fst(h)(s), y),
+                    transport(path i => fst(W)(e(i)), zPullIn[A, B](C, D, h, U, b, u))
+                )
+            ),
+            zProp(D, W, y),
+            fst(snd(H))(y)
+        )
+    )
+
+pub def zAwayInterval[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    f: A,
+    H: IsAway[A, B](C, D, h, f)
+): BiEquiv(ZOpen(D), ZInterval(C, zBasic(C, f))) =
+    let T = zBasic(C, f) in
+    let I_ = ZInterval(C, T) in
+    let a: ZOpen(D) -> I_ = λ V => (zInside[A, B](C, D, h, f, V), λ x => λ p => fst(p)) in
+    let b = λ p: I_ => zPull[A, B](C, D, h, fst(p)) in
+    equiv_.{1, 1}[ZOpen(D), I_](
+        a,
+        b,
+        zPullInside[A, B](C, D, h, f, H),
+        λ p => subtypePath.{1, 0}[ZOpen(C)](
+            λ U => BelowOpen(C, U, T),
+            λ U => belowProp(C, U, T),
+            a(b(p)),
+            p,
+            concat(
+                zInsidePull[A, B](C, D, h, f, H, fst(p)),
+                fst(p),
+                zExt(
+                    C,
+                    zMeet(C, T, fst(p)),
+                    fst(p),
+                    λ x => λ u => snd(u),
+                    λ x => λ u => (snd(p)(x)(u), u)
+                )
+            )
+        )
+    )

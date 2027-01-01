@@ -1,0 +1,297 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/module.jhl" { scalar }
+import "../algebra/ring.jhl" { timesOne }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/sets.jhl" { subtypePath }
+import "../geometry/ringsheaf.jhl" { RingSections, RingSheaf, sectionMul, sectionOne }
+import "../geometry/sectionring.jhl" { restrictRingMap, sectionRing }
+import "../geometry/sheaf.jhl" { restrictSection }
+import "../geometry/space.jhl" { Open, Space, SubOpen }
+import "line.jhl" { LineFrame }
+import "module.jhl" { ModuleSections, SheafOfModules, moduleAtOpen, moduleRestrict }
+
+pub def moduleScale(T: Space, O: RingSheaf(T), L: SheafOfModules(T, O), U: Open(T)): RingSections(T, O, U) -> ModuleSections(T, O, L, U) -> ModuleSections(T, O, L, U) =
+    scalar[RingSections(T, O, U), ModuleSections(T, O, L, U)](sectionRing(T, O, U), moduleAtOpen(T, O, L, U))
+
+// Convert between sections and their coefficients in a frame.
+pub def frameRead(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    s: ModuleSections(T, O, L, U)
+): RingSections(T, O, U) =
+    fst(fst(fst(fst(d)(U)(u))))(s)
+
+pub def frameWrite(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    a: RingSections(T, O, U)
+): ModuleSections(T, O, L, U) =
+    fst(fst(snd(fst(fst(d)(U)(u)))))(a)
+
+pub lemma frameReadWrite(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    a: RingSections(T, O, U)
+): Path(
+    RingSections(T, O, U),
+    frameRead(T, O, L, V, d, U, u, frameWrite(T, O, L, V, d, U, u, a)),
+    a
+) =
+    snd(snd(snd(fst(fst(d)(U)(u)))))(a)
+
+pub lemma frameWriteRead(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    s: ModuleSections(T, O, L, U)
+): Path(
+    ModuleSections(T, O, L, U),
+    frameWrite(T, O, L, V, d, U, u, frameRead(T, O, L, V, d, U, u, s)),
+    s
+) =
+    fst(snd(snd(fst(fst(d)(U)(u)))))(s)
+
+pub opaque frameReadInjective(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    s: ModuleSections(T, O, L, U),
+    t: ModuleSections(T, O, L, U),
+    p: Path(
+        RingSections(T, O, U),
+        frameRead(T, O, L, V, d, U, u, s),
+        frameRead(T, O, L, V, d, U, u, t)
+    )
+): Path(ModuleSections(T, O, L, U), s, t) =
+    path i => hcomp(
+        ModuleSections(T, O, L, U),
+        frameWrite(T, O, L, V, d, U, u, p(i)),
+        rev(i),
+        path k => frameWriteRead(T, O, L, V, d, U, u, s, k),
+        i,
+        path k => frameWriteRead(T, O, L, V, d, U, u, t, k)
+    )
+
+pub lemma frameReadScale(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    a: RingSections(T, O, U),
+    s: ModuleSections(T, O, L, U)
+): let read = frameRead(T, O, L, V, d, U, u) in
+Path(
+    RingSections(T, O, U),
+    read(moduleScale(T, O, L, U, a, s)),
+    sectionMul(T, O, U, a, read(s))
+) =
+    snd(fst(d)(U)(u))(a)(s)
+
+pub lemma frameReadRestrict(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    W: Open(T),
+    u: SubOpen(T, U, V),
+    w: SubOpen(T, W, V),
+    j: SubOpen(T, W, U),
+    s: ModuleSections(T, O, L, U)
+): Path(
+    RingSections(T, O, W),
+    restrictSection(T, fst(O), U, W, j, frameRead(T, O, L, V, d, U, u, s)),
+    frameRead(T, O, L, V, d, W, w, moduleRestrict(T, O, L, U, W, j, s))
+) =
+    snd(d)(U)(W)(u)(w)(j)(s)
+
+// The inverse trivialization also commutes with every restriction.
+pub opaque frameWriteRestrict(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    W: Open(T),
+    u: SubOpen(T, U, V),
+    w: SubOpen(T, W, V),
+    j: SubOpen(T, W, U),
+    a: RingSections(T, O, U)
+): Path(
+    ModuleSections(T, O, L, W),
+    moduleRestrict(T, O, L, U, W, j, frameWrite(T, O, L, V, d, U, u, a)),
+    frameWrite(T, O, L, V, d, W, w, restrictSection(T, fst(O), U, W, j, a))
+) =
+    let r = restrictSection(T, fst(O), U, W, j) in
+    let s = frameWrite(T, O, L, V, d, U, u, a) in
+    frameReadInjective(
+        T,
+        O,
+        L,
+        V,
+        d,
+        W,
+        w,
+        moduleRestrict(T, O, L, U, W, j, s),
+        frameWrite(T, O, L, V, d, W, w, r(a)),
+        path i => hcomp(
+            RingSections(T, O, W),
+            r(frameReadWrite(T, O, L, V, d, U, u, a, i)),
+            rev(i),
+            path k => frameReadRestrict(T, O, L, V, d, U, W, u, w, j, s, k),
+            i,
+            path k => frameReadWrite(T, O, L, V, d, W, w, r(a), rev(k))
+        )
+    )
+
+pub def frameVector(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V)
+): ModuleSections(T, O, L, U) =
+    frameWrite(T, O, L, V, d, U, u, sectionOne(T, O, U))
+
+pub opaque frameVectorRestrict(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    W: Open(T),
+    u: SubOpen(T, U, V),
+    w: SubOpen(T, W, V),
+    j: SubOpen(T, W, U)
+): Path(
+    ModuleSections(T, O, L, W),
+    moduleRestrict(T, O, L, U, W, j, frameVector(T, O, L, V, d, U, u)),
+    frameVector(T, O, L, V, d, W, w)
+) =
+    concat(
+        frameWriteRestrict(T, O, L, V, d, U, W, u, w, j, sectionOne(T, O, U)),
+        frameVector(T, O, L, V, d, W, w),
+        path i => frameWrite(T, O, L, V, d, W, w, snd(snd(restrictRingMap(T, O, U, W, j)))(i))
+    )
+
+// Multiplying the frame vector by a produces a section with coefficient a.
+pub opaque frameReadMultiple(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    a: RingSections(T, O, U)
+): Path(
+    RingSections(T, O, U),
+    frameRead(T, O, L, V, d, U, u, moduleScale(T, O, L, U, a, frameVector(T, O, L, V, d, U, u))),
+    a
+) =
+    let e = frameVector(T, O, L, V, d, U, u) in
+    let p = frameReadWrite(T, O, L, V, d, U, u, sectionOne(T, O, U)) in
+    path i => hcomp(
+        RingSections(T, O, U),
+        sectionMul(T, O, U, a, p(i)),
+        rev(i),
+        path k => frameReadScale(T, O, L, V, d, U, u, a, e, rev(k)),
+        i,
+        path k => timesOne(fst(sectionRing(T, O, U)), a, k)
+    )
+
+pub opaque frameExpansion(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    s: ModuleSections(T, O, L, U)
+): Path(
+    ModuleSections(T, O, L, U),
+    moduleScale(T, O, L, U, frameRead(T, O, L, V, d, U, u, s), frameVector(T, O, L, V, d, U, u)),
+    s
+) =
+    let a = frameRead(T, O, L, V, d, U, u, s) in
+    frameReadInjective(
+        T,
+        O,
+        L,
+        V,
+        d,
+        U,
+        u,
+        moduleScale(T, O, L, U, a, frameVector(T, O, L, V, d, U, u)),
+        s,
+        frameReadMultiple(T, O, L, V, d, U, u, a)
+    )
+
+// Existence and uniqueness of the scalar expansion on any subopen.
+pub def frameBasis(
+    T: Space,
+    O: RingSheaf(T),
+    L: SheafOfModules(T, O),
+    V: Open(T),
+    d: LineFrame(T, O, L, V),
+    U: Open(T),
+    u: SubOpen(T, U, V),
+    s: ModuleSections(T, O, L, U)
+): IsContr(Sigma(a: RingSections(T, O, U), Path(
+        ModuleSections(T, O, L, U),
+        moduleScale(T, O, L, U, a, frameVector(T, O, L, V, d, U, u)),
+        s
+    ))) =
+    let R = RingSections(T, O, U) in
+    let M = ModuleSections(T, O, L, U) in
+    let read = frameRead(T, O, L, V, d, U, u) in
+    let mult = λ a: R => moduleScale(T, O, L, U, a, frameVector(T, O, L, V, d, U, u)) in
+    let P = λ a: R => Path(M, mult(a), s) in
+    let c: Sigma(a: R, P(a)) = (read(s), frameExpansion(T, O, L, V, d, U, u, s)) in
+    (
+        c,
+        λ t => subtypePath.{1, 1}[R](
+            P,
+            λ a => fst(snd(fst(L)))(U)(mult(a))(s),
+            c,
+            t,
+            concat(
+                path i => read(snd(t)(rev(i))),
+                fst(t),
+                frameReadMultiple(T, O, L, V, d, U, u, fst(t))
+            )
+        )
+    )

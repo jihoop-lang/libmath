@@ -1,0 +1,92 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { Surjective, bySurjection }
+import "conormalbase.jhl" { conormalLift }
+import "group.jhl" { groupSet, mul }
+import "ideal.jhl" { ringKernel, ringKernelIdeal }
+import "kernelconormal.jhl" {
+    KernelConormal,
+    KernelElement,
+    kernelClass,
+    kernelClassOnto,
+    kernelConormalData,
+    kernelConormalModule,
+    kernelIdealModule
+}
+import "linear.jhl" { linearExt }
+import "module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "quotring.jhl" { QuotRing, quotientRing }
+import "ring.jhl" { CommRing }
+import "ringfirst.jhl" { kernelFactor, kernelInverse, ringFirstIso }
+import "ringhom.jhl" { RingHom }
+import "semilinear.jhl" { LinearOver }
+
+// An R-linear map I → M with action through p descends to an A-linear
+// map I/I² → M. Evaluation on the class of a kernel element computes.
+pub def kernelConormalLift[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    p: RingHom(R, A, K, C),
+    s: Surjective(R, A, fst(p)),
+    W: Module(A, M, C),
+    f: LinearOver[R, A, KernelElement[R, A](K, C, p), M](K, C, p, kernelIdealModule[R, A](K, C, p), W)
+): LinearMap[A, KernelConormal[R, A](K, C, p), M](C, kernelConormalModule[R, A](K, C, p, s), W) =
+    let I_ = ringKernel[R, A](K, C, p) in
+    let i = ringKernelIdeal[R, A](K, C, p) in
+    let Q = QuotRing(K, I_) in
+    let D = quotientRing(K, I_, i) in
+    let V = restrictScalars[Q, A, M](D, C, kernelFactor[R, A](K, C, p), W) in
+    let g = conormalLift[R, M](K, I_, i, V, f) in
+    let k = fst(kernelInverse[R, A](K, C, p, s)) in
+    let t = scalar[A, M](C, W) in
+    let r = snd(snd(ringFirstIso[R, A](K, C, p, s))) in
+    let e = snd(kernelConormalData[R, A](K, C, p, s)) in
+    let J = KernelConormal[R, A](K, C, p) in
+    let u = fst(fst(g)) in
+    (
+        (
+            u,
+            λ x => λ y => concat(
+                path j => u(mul(fst(fst(e(j))), x, y)),
+                mul(fst(fst(W)), u(x), u(y)),
+                snd(fst(g))(x)(y)
+            )
+        ),
+        λ a => λ x => path j => hcomp(
+            M,
+            snd(g)(k(a))(x)(j),
+            rev(j),
+            path l => u(scalar[A, J](C, e(rev(l)), a, x)),
+            j,
+            path l => t(r(a, l), u(x))
+        )
+    )
+
+pub opaque kernelClassExt[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    p: RingHom(R, A, K, C),
+    s: Surjective(R, A, fst(p)),
+    W: Module(A, M, C)
+): let J = KernelConormal[R, A](K, C, p) in
+let V = kernelConormalModule[R, A](K, C, p, s) in
+let L = LinearMap[A, J, M](C, V, W) in
+let q = kernelClass[R, A](K, C, p) in
+Pi(f: L, Pi(g: L, (Pi(x: KernelElement[R, A](K, C, p), Path(M, fst(fst(f))(q(x)), fst(fst(g))(q(x))))) -> Path(L, f, g))) =
+    let I_ = KernelElement[R, A](K, C, p) in
+    let J = KernelConormal[R, A](K, C, p) in
+    let V = kernelConormalModule[R, A](K, C, p, s) in
+    λ f => λ g => λ e => linearExt[A, J, M](
+        C,
+        V,
+        W,
+        f,
+        g,
+        bySurjection[I_, J](
+            kernelClass[R, A](K, C, p),
+            kernelClassOnto[R, A](K, C, p),
+            λ y => Path(M, fst(fst(f))(y), fst(fst(g))(y)),
+            λ y => groupSet(fst(fst(W)), fst(fst(f))(y), fst(fst(g))(y)),
+            e
+        )
+    )

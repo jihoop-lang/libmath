@@ -1,0 +1,137 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "group.jhl" { groupSet, mul, unit }
+import "grouphom.jhl" { homUnit }
+import "ideal.jhl" { Ideal }
+import "module.jhl" { LinearMap, Module, scalar, scalarAssoc, zeroScalar }
+import "ring.jhl" { CommRing, negTimes, oneTimes, plus, ringNeg, ringOne, ringZero, times }
+
+// Closure under multiplication by -1 supplies additive inverses.
+pub def idealFromClosure[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    prop: Pi(a: A, IsProp(P(a))),
+    z: P(ringZero(fst(C))),
+    add: Pi(a: A, Pi(b: A, P(a) -> P(b) -> P(plus(fst(C), a, b)))),
+    scale: Pi(a: A, Pi(b: A, P(b) -> P(times(fst(C), a, b))))
+): Ideal(C, P) =
+    let R = fst(C) in
+    let neg = λ a: A => λ h: P(a) => transport(
+            path i => P(ringNeg(R, oneTimes(R, a, i))),
+            transport(
+                path i => P(negTimes(R, ringOne(R), a, i)),
+                scale(ringNeg(R, ringOne(R)), a, h)
+            )
+        ) in
+    ((prop, (z, (add, neg))), scale)
+
+pub opaque moduleEqualizingIdeal[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), x: M, y: M): Ideal(C, λ a => Path(M, scalar[A, M](C, V, a, x), scalar[A, M](C, V, a, y))) =
+    let G = fst(fst(V)) in
+    let s = scalar[A, M](C, V) in
+    let t = fst(snd(snd(snd(V)))) in
+    let k = scalarAssoc[A, M](C, V) in
+    idealFromClosure(
+        C,
+        λ a => Path(M, s(a, x), s(a, y)),
+        λ a => groupSet(G, s(a, x), s(a, y)),
+        concat(
+            zeroScalar[A, M](C, V, x),
+            s(ringZero(fst(C)), y),
+            sym(zeroScalar[A, M](C, V, y))
+        ),
+        λ a => λ b => λ p => λ q => path i => hcomp(
+            M,
+            mul(G, p(i), q(i)),
+            rev(i),
+            path j => t(x, a, b, rev(j)),
+            i,
+            path j => t(y, a, b, rev(j))
+        ),
+        λ a => λ b => λ p => path i => hcomp(
+            M,
+            s(a, p(i)),
+            rev(i),
+            path j => k(a, b, x, rev(j)),
+            i,
+            path j => k(a, b, y, rev(j))
+        )
+    )
+
+// A common lift of a family of sections after multiplication by a.
+pub def ScaledLift[A: Type, M: Type, J: Type, T: J -> Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Pi(i: J, Module(A, T(i), C)),
+    r: Pi(i: J, LinearMap[A, M, T(i)](C, V, W(i))),
+    y: Pi(i: J, T(i)),
+    a: A
+): Type =
+    Sigma(x: M, Pi(i: J, Path(T(i), fst(fst(r(i)))(x), scalar[A, T(i)](C, W(i), a, y(i)))))
+
+pub opaque extensionIdeal[A: Type, M: Type, J: Type, T: J -> Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Pi(i: J, Module(A, T(i), C)),
+    r: Pi(i: J, LinearMap[A, M, T(i)](C, V, W(i))),
+    y: Pi(i: J, T(i))
+): Ideal(C, λ a => Trunc(ScaledLift[A, M, J, T](C, V, W, r, y, a))) =
+    let R = fst(C) in
+    let G = fst(fst(V)) in
+    let H = λ i: J => fst(fst(W(i))) in
+    let F = ScaledLift[A, M, J, T](C, V, W, r, y) in
+    let P = λ a: A => Trunc(F(a)) in
+    let z = inc(
+            F(ringZero(R)),
+            (
+                unit(G),
+                λ i => concat(
+                    homUnit[M, T(i)](G, H(i), fst(r(i))),
+                    scalar[A, T(i)](C, W(i), ringZero(R), y(i)),
+                    sym(zeroScalar[A, T(i)](C, W(i), y(i)))
+                )
+            )
+        ) in
+    let add = λ a: A => λ b: A => λ p: P(a) => λ q: P(b) => let c = plus(R, a, b) in
+        let h = truncIsProp(F(c)) in
+        truncRec[F(a), P(c)](
+            λ u => truncRec[F(b), P(c)](
+                λ v => inc(
+                    F(c),
+                    (
+                        mul(G, fst(u), fst(v)),
+                        λ i => path t => hcomp(
+                            T(i),
+                            mul(H(i), snd(u)(i)(t), snd(v)(i)(t)),
+                            rev(t),
+                            path j => snd(fst(r(i)))(fst(u))(fst(v))(rev(j)),
+                            t,
+                            path j => fst(snd(snd(snd(W(i)))))(y(i))(a)(b)(rev(j))
+                        )
+                    )
+                ),
+                h,
+                q
+            ),
+            h,
+            p
+        ) in
+    let scale = λ a: A => λ b: A => truncRec[F(b), P(times(R, a, b))](
+            λ u => inc(
+                F(times(R, a, b)),
+                (
+                    scalar[A, M](C, V, a, fst(u)),
+                    λ i => path t => hcomp(
+                        T(i),
+                        scalar[A, T(i)](C, W(i), a, snd(u)(i)(t)),
+                        rev(t),
+                        path j => snd(r(i))(a)(fst(u))(rev(j)),
+                        t,
+                        path j => scalarAssoc[A, T(i)](C, W(i), a, b, y(i), rev(j))
+                    )
+                )
+            ),
+            truncIsProp(F(times(R, a, b)))
+        ) in
+    idealFromClosure(C, P, λ a => truncIsProp(F(a)), z, add, scale)

@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueHom }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { truncRec }
+import "../geometry/space.jhl" { Continuous, Space, continuousOnBasis, nearPatch, preOpen }
+import "../geometry/spectrum.jhl" { specMap }
+import "../geometry/zariski.jhl" { closedLocus, complementV, distinguished, vanishingLocus, zariski }
+import "points.jhl" { pointFromLocus, pointToLocus, quotientSpecEquiv, residueVanishes }
+import "subspace.jhl" { ClosedInjection, ClosedSubset, closedSubspace, closedTrace }
+pub import "subspace.jhl" { Homeomorphism }
+
+pub def locusClosed[A: Type](C: CommRing(A), P: A -> Type): ClosedSubset(zariski(C)) =
+    (vanishingLocus(C, P), (complementV(C, P), closedLocus(C, P)))
+
+pub def locusSpace[A: Type](C: CommRing(A), P: A -> Type): Space =
+    closedSubspace(zariski(C), locusClosed(C, P))
+
+// The inverse image of the trace of D(a) is D([a]).
+pub opaque pointToLocusContinuous[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Continuous(zariski(quotientRing(C, P, I_)), locusSpace(C, P), pointToLocus(C, P, I_)) =
+    let T = zariski(quotientRing(C, P, I_)) in
+    continuousOnBasis(
+        T,
+        locusSpace(C, P),
+        pointToLocus(C, P, I_),
+        λ q => λ a => nearPatch(T, q, residue(C, P, a))
+    )
+
+// Conversely every basic D(b) on the quotient is of that form. Use
+// a representative of b only inside the proposition defining Near.
+pub opaque pointFromLocusContinuous[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Continuous(locusSpace(C, P), zariski(quotientRing(C, P, I_)), pointFromLocus(C, P, I_)) =
+    let T = zariski(quotientRing(C, P, I_)) in
+    let r = pointFromLocus(C, P, I_) in
+    let onto = classOnto(A, CosetRel(additive(fst(C)), P)) in
+    continuousOnBasis(
+        locusSpace(C, P),
+        T,
+        r,
+        λ p => λ b => λ u => λ Q => λ prop => λ k => truncRec[FiberOf(A, QuotRing(C, P), residue(C, P), b), Q](
+            λ w => let e = snd(w) in
+            let v = transport(path i => fst(r(p))(e(rev(i))), u) in
+            k(fst(w), v, λ y => λ t => transport(path i => fst(r(y))(e(i)), t)),
+            prop,
+            onto(b)
+        )
+    )
+
+pub lemma quotientBasicTrace[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), a: A): let D = quotientRing(C, P, I_) in
+let T = locusSpace(C, P) in
+let U = preOpen(
+        T,
+        zariski(D),
+        pointFromLocus(C, P, I_),
+        pointFromLocusContinuous(C, P, I_),
+        distinguished(D, residue(C, P, a))
+    ) in
+let V = closedTrace(zariski(C), locusClosed(C, P), distinguished(C, a)) in
+Path(fst(T) -> Type, fst(U), fst(V)) =
+    refl
+
+pub def quotientSpecHomeomorphism[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Homeomorphism(zariski(quotientRing(C, P, I_)), locusSpace(C, P)) =
+    (
+        quotientSpecEquiv(C, P, I_),
+        (pointToLocusContinuous(C, P, I_), pointFromLocusContinuous(C, P, I_))
+    )
+
+pub def quotientClosedInjection[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): let D = quotientRing(C, P, I_) in
+ClosedInjection(zariski(D), zariski(C), specMap[A, QuotRing(C, P)](C, D, residueHom(C, P, I_))) =
+    (
+        locusClosed(C, P),
+        (
+            residueVanishes(C, P, I_),
+            (snd(quotientSpecEquiv(C, P, I_)), pointFromLocusContinuous(C, P, I_))
+        )
+    )

@@ -1,0 +1,68 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/module.jhl" { Module, regularModule, restrictScalars, scalar }
+import "../algebra/polyline.jhl" { Univariate, evalAt }
+import "../algebra/polynomial.jhl" { Polynomial, polyEvalHom, polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, times }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/unit.jhl" { One }
+import "derivation.jhl" { Derivation, pullDerivation }
+import "polyderivation.jhl" { polyDerivationExt, polyDerive }
+import "formal.jhl" { differentiate, polyDerivative, polyDerivativeFormula }
+
+// Differentiate a polynomial after assigning values a(x) to the variables.
+// Equivalently differentiate it with variable increments d(a(x)), using
+// the evaluation homomorphism to let the polynomial ring act on M.
+pub opaque polyChainRule[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    V: Module(A, M, C),
+    d: Derivation[R, A, M](K, C, h, V),
+    a: X -> A,
+    f: Polynomial(R, K, X)
+): let k = polyEvalHom[R, A](K, X, C, h, a) in
+let W = restrictScalars[Polynomial(R, K, X), A, M](polyRing(K, X), C, k, V) in
+let u = fst(fst(d)) in
+Path(M, u(fst(k)(f)), fst(fst(polyDerive[R, M](K, X, W, λ x => u(a(x)))))(f)) =
+    let P = Polynomial(R, K, X) in
+    let B = polyRing(K, X) in
+    let k = polyEvalHom[R, A](K, X, C, h, a) in
+    let W = restrictScalars[P, A, M](B, C, k, V) in
+    let e = pullDerivation[R, P, A, M](K, B, C, polyScalar(K, X), k, V, d) in
+    let g = polyDerive[R, M](K, X, W, λ x => fst(fst(d))(a(x))) in
+    let p = polyDerivationExt[R, M](K, X, W, e, g, λ x => refl) in
+    path i => fst(fst(p(i)))(f)
+
+// For one variable and any R-algebra A, d(f(a)) = f'(a) · d(a).
+pub opaque deriveEvaluation[R: Type, A: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    V: Module(A, M, C),
+    d: Derivation[R, A, M](K, C, h, V),
+    a: A,
+    f: Univariate(K)
+): Path(
+    M,
+    fst(fst(d))(fst(evalAt[R, A](K, C, h, a))(f)),
+    scalar[A, M](C, V, fst(evalAt[R, A](K, C, h, a))(differentiate(K, f)), fst(fst(d))(a))
+) =
+    let B = polyRing(K, One) in
+    let k = evalAt[R, A](K, C, h, a) in
+    let W = restrictScalars[Univariate(K), A, M](B, C, k, V) in
+    let e = pullDerivation[R, Univariate(K), A, M](K, B, C, polyScalar(K, One), k, V, d) in
+    sym(polyDerivativeFormula[R, M](K, W, e, f))
+
+// The usual formal chain rule in R[t].
+pub lemma derivativeCompose[R: Type](K: CommRing(R), f: Univariate(K), g: Univariate(K)): let B = polyRing(K, One) in
+let at_ = fst(evalAt[R, Univariate(K)](K, B, polyScalar(K, One), g)) in
+Path(
+    Univariate(K),
+    differentiate(K, at_(f)),
+    times(fst(B), at_(differentiate(K, f)), differentiate(K, g))
+) =
+    let P = Univariate(K) in
+    let B = polyRing(K, One) in
+    deriveEvaluation[R, P, P](K, B, polyScalar(K, One), regularModule(B), polyDerivative(K), g, f)

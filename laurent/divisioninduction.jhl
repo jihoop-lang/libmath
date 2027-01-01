@@ -1,0 +1,251 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulUnit, unitMul }
+import "../algebra/localring.jhl" { mulSwap }
+import "../algebra/polyinduction.jhl" { polyInd }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar, polyVar }
+import "../algebra/ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    distribRight,
+    negTimes,
+    oneTimes,
+    plus,
+    ringNeg,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc,
+    timesOne,
+    timesZero,
+    zeroTimes
+}
+import "../algebra/ringhom.jhl" { mapMul, mapNeg }
+import "../data/list.jhl" { List_, cons_, nil_ }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { One, onePath }
+import "division.jhl" { polyCons, polyConsAdd, polyExpansion, polyHead, polyTail, polyTailCons }
+
+// Horner evaluation, starting with the constant coefficient. Trailing
+// zeros are allowed, so coefficients need no decidable equality.
+pub def polyOfCoeffs[R: Type](K: CommRing(R), xs: List_(R)): Univariate(K) =
+    match xs {
+        nil_ => ringZero(fst(polyRing(K, One))),
+        cons_(c, _) with (p) => polyCons(K, c, p)
+    }
+
+private def Display[R: Type](K: CommRing(R), p: Univariate(K)): Type =
+    Trunc(FiberOf(List_(R), Univariate(K), polyOfCoeffs(K), p))
+
+private opaque displayProp[R: Type](K: CommRing(R), p: Univariate(K)): IsProp(Display(K, p)) =
+    truncIsProp(FiberOf(List_(R), Univariate(K), polyOfCoeffs(K), p))
+
+private opaque displayPath[R: Type](
+    K: CommRing(R),
+    p: Univariate(K),
+    q: Univariate(K),
+    e: Path(Univariate(K), p, q),
+    u: Display(K, p)
+): Display(K, q) =
+    transport(path i => Display(K, e(i)), u)
+
+private def displayZero[R: Type](K: CommRing(R)): Display(K, ringZero(fst(polyRing(K, One)))) =
+    inc(
+        FiberOf(List_(R), Univariate(K), polyOfCoeffs(K), ringZero(fst(polyRing(K, One)))),
+        (nil_(R), refl)
+    )
+
+private opaque displayCons[R: Type](K: CommRing(R), c: R, p: Univariate(K), u: Display(K, p)): Display(K, polyCons(K, c, p)) =
+    let H = FiberOf(List_(R), Univariate(K), polyOfCoeffs(K)) in
+    let q = polyCons(K, c, p) in
+    truncRec[H(p), Display(K, q)](
+        λ s => inc(H(q), (cons_(R, c, fst(s)), path i => polyCons(K, c, snd(s)(i)))),
+        displayProp(K, q),
+        u
+    )
+
+private opaque displayInd.{u = 0}[R: Type](
+    K: CommRing(R),
+    Q: Univariate(K) -> Type(u),
+    prop: Pi(p: Univariate(K), IsProp(Q(p))),
+    start: Q(ringZero(fst(polyRing(K, One)))),
+    step: Pi(c: R, Pi(p: Univariate(K), Q(p) -> Q(polyCons(K, c, p)))),
+    p: Univariate(K),
+    d: Display(K, p)
+): Q(p) =
+    let at_ = polyOfCoeffs(K) in
+    let onList = λ xs: List_(R) => match xs return { List_(ys) => Q(at_(ys)) } {
+            nil_ => start,
+            cons_(c, ys) with (q) => step(c, at_(ys), q)
+        } in
+    truncRec.{u}[FiberOf(List_(R), Univariate(K), at_, p), Q(p)](λ x => transport(path i => Q(snd(x)(i)), onList(fst(x))), prop(p), d)
+
+private opaque displayTail[R: Type](K: CommRing(R), p: Univariate(K), u: Display(K, p)): Display(K, polyTail(K, p)) =
+    let Q = λ x: Univariate(K) => Prod(Display(K, x), Display(K, polyTail(K, x))) in
+    snd(displayInd[R](
+            K,
+            Q,
+            λ x => λ a => λ b => path i => (
+                displayProp(K, x, fst(a), fst(b), i),
+                displayProp(K, polyTail(K, x), snd(a), snd(b), i)
+            ),
+            (displayZero(K), displayZero(K)),
+            λ c => λ x => λ h => (
+                displayCons(K, c, x, fst(h)),
+                displayPath(
+                    K,
+                    x,
+                    polyTail(K, polyCons(K, c, x)),
+                    sym(polyTailCons(K, c, x)),
+                    fst(h)
+                )
+            ),
+            p,
+            u
+        ))
+
+private opaque displayAdd[R: Type](K: CommRing(R), p: Univariate(K), q: Univariate(K), u: Display(K, p), v: Display(K, q)): Display(K, plus(fst(polyRing(K, One)), p, q)) =
+    let P = Univariate(K) in
+    let S = fst(polyRing(K, One)) in
+    let a = plus(S) in
+    let Q = λ x: P => Pi(y: P, Display(K, y) -> Display(K, a(x, y))) in
+    displayInd[R](
+        K,
+        Q,
+        λ x => λ f => λ g => path i => λ y => λ d => displayProp(K, a(x, y), f(y, d), g(y, d), i),
+        λ y => λ d => displayPath(K, y, a(ringZero(S), y), sym(unitMul(additive(S), y)), d),
+        λ c => λ x => λ h => λ y => λ d => let b = polyHead(K, y) in
+        let z = polyTail(K, y) in
+        let l = polyConsAdd(K, c, b, x, z) in
+        let r = path i => a(polyCons(K, c, x), polyExpansion(K, y, i)) in
+        displayPath(
+            K,
+            l(i0),
+            r(i1),
+            concat(l, r(i1), r),
+            displayCons(K, plus(fst(K), c, b), a(x, z), h(z, displayTail(K, y, d)))
+        ),
+        p,
+        u,
+        q,
+        v
+    )
+
+private opaque displayConst[R: Type](K: CommRing(R), c: R): Display(K, fst(polyScalar(K, One))(c)) =
+    let S = fst(polyRing(K, One)) in
+    let x = fst(polyScalar(K, One))(c) in
+    let z = ringZero(S) in
+    let e = concat(path i => plus(S, x, timesZero(S, polyT(K), i)), x, mulUnit(additive(S), x)) in
+    displayPath(K, polyCons(K, c, z), x, e, displayCons(K, c, z, displayZero(K)))
+
+private opaque displayShift[R: Type](K: CommRing(R), p: Univariate(K), u: Display(K, p)): Display(K, times(fst(polyRing(K, One)), polyT(K), p)) =
+    let S = fst(polyRing(K, One)) in
+    let z = ringZero(fst(K)) in
+    let x = times(S, polyT(K), p) in
+    displayPath(K, polyCons(K, z, p), x, unitMul(additive(S), x), displayCons(K, z, p, u))
+
+private opaque displayScale[R: Type](K: CommRing(R), c: R, p: Univariate(K), u: Display(K, p)): Display(K, times(fst(polyRing(K, One)), fst(polyScalar(K, One))(c), p)) =
+    let P = Univariate(K) in
+    let C = polyRing(K, One) in
+    let S = fst(C) in
+    let m = times(S) in
+    let h = polyScalar(K, One) in
+    let a = fst(h)(c) in
+    let t = polyT(K) in
+    let z = ringZero(S) in
+    displayInd[R](
+        K,
+        λ q => Display(K, m(a, q)),
+        λ q => displayProp(K, m(a, q)),
+        displayPath(K, z, m(a, z), sym(timesZero(S, a)), displayZero(K)),
+        λ d => λ q => λ v => let e = path i => plus(S, mapMul[R, P](K, C, h, c, d, i), mulSwap(C, t, a, q, i)) in
+        let r = sym(distribLeft(S, a, fst(h)(d), m(t, q))) in
+        displayPath(
+            K,
+            e(i0),
+            r(i1),
+            concat(e, r(i1), r),
+            displayCons(K, times(fst(K), c, d), m(a, q), v)
+        ),
+        p,
+        u
+    )
+
+private opaque displayNeg[R: Type](K: CommRing(R), p: Univariate(K), u: Display(K, p)): Display(K, ringNeg(fst(polyRing(K, One)), p)) =
+    let C = polyRing(K, One) in
+    let S = fst(C) in
+    let h = polyScalar(K, One) in
+    let e = ringOne(fst(K)) in
+    let l = path i => times(S, mapNeg[R, Univariate(K)](K, C, h, e, i), p) in
+    let r = concat(
+            negTimes(S, ringOne(S), p),
+            ringNeg(S, p),
+            path i => ringNeg(S, oneTimes(S, p, i))
+        ) in
+    displayPath(K, l(i0), r(i1), concat(l, r(i1), r), displayScale(K, ringNeg(fst(K), e), p, u))
+
+private opaque displayMul[R: Type](K: CommRing(R), p: Univariate(K), q: Univariate(K), u: Display(K, p), v: Display(K, q)): Display(K, times(fst(polyRing(K, One)), p, q)) =
+    let S = fst(polyRing(K, One)) in
+    let m = times(S) in
+    let z = ringZero(S) in
+    let t = polyT(K) in
+    displayInd[R](
+        K,
+        λ x => Display(K, m(x, q)),
+        λ x => displayProp(K, m(x, q)),
+        displayPath(K, z, m(z, q), sym(zeroTimes(S, q)), displayZero(K)),
+        λ c => λ x => λ d => let a = fst(polyScalar(K, One))(c) in
+        let l = distribRight(S, q, a, m(t, x)) in
+        let r = path i => plus(S, m(a, q), timesAssoc(S, t, x, q, i)) in
+        let w = displayAdd(
+                K,
+                m(a, q),
+                m(t, m(x, q)),
+                displayScale(K, c, q, v),
+                displayShift(K, m(x, q), d)
+            ) in
+        displayPath(K, r(i1), l(i0), sym(concat(l, r(i1), r)), w),
+        p,
+        u
+    )
+
+// Every polynomial has a finite expansion. Only existence is asserted,
+// so there is no need to choose a degree when high coefficients vanish.
+pub opaque polyOfCoeffsOnto[R: Type](K: CommRing(R)): Surjective(List_(R), Univariate(K), polyOfCoeffs(K)) =
+    let S = fst(polyRing(K, One)) in
+    let e = ringOne(S) in
+    let t = polyT(K) in
+    let v = displayPath(
+            K,
+            times(S, t, e),
+            t,
+            timesOne(S, t),
+            displayShift(K, e, displayConst(K, ringOne(fst(K))))
+        ) in
+    polyInd[R](
+        K,
+        One,
+        Display(K),
+        displayProp(K),
+        displayConst(K),
+        λ x => displayPath(K, t, polyVar(R, K, One, x), path i => polyVar(R, K, One, onePath(x, i)), v),
+        displayNeg(K),
+        displayAdd(K),
+        displayMul(K)
+    )
+
+// Induction from zero by adjoining one coefficient at a time.
+pub opaque polyHornerInd.{u = 0}[R: Type](
+    K: CommRing(R),
+    Q: Univariate(K) -> Type(u),
+    prop: Pi(p: Univariate(K), IsProp(Q(p))),
+    start: Q(ringZero(fst(polyRing(K, One)))),
+    step: Pi(c: R, Pi(p: Univariate(K), Q(p) -> Q(polyCons(K, c, p)))),
+    p: Univariate(K)
+): Q(p) =
+    displayInd.{u}[R](K, Q, prop, start, step, p, polyOfCoeffsOnto(K, p))

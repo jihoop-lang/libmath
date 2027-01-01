@@ -1,0 +1,200 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, isPropProp, sigmaSet, subtypePath }
+import "../geometry/space.jhl" { Points, Space }
+import "span.jhl" { Embedding }
+import "spatialcover.jhl" { OpenPairCover, byOpenPair, openPairExt }
+
+// A possible value at s agrees with every presentation in either chart.
+private def AgreesAt.{u = 0}[A: Type(u)](
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    f: Points(U) -> A,
+    g: Points(V) -> A,
+    s: Points(S),
+    a: A
+): Type(max(1, u)) =
+    Prod(
+        Pi(x: Points(U), Path(Points(S), fst(l)(x), s) -> Path(A, a, f(x))),
+        Pi(y: Points(V), Path(Points(S), fst(r)(y), s) -> Path(A, a, g(y)))
+    )
+
+private opaque agreesAtProp.{u = 0}[A: Type(u)](
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    h: IsSet(A),
+    f: Points(U) -> A,
+    g: Points(V) -> A,
+    s: Points(S),
+    a: A
+): IsProp(AgreesAt.{u}[A](U, V, S, l, r, f, g, s, a)) =
+    λ p => λ q => path i => (
+        λ x => λ e => h(a, f(x), fst(p)(x)(e), fst(q)(x)(e), i),
+        λ y => λ e => h(a, g(y), snd(p)(y)(e), snd(q)(y)(e), i)
+    )
+
+// A mere cover suffices because any two possible values agree.
+private opaque valueUnique.{u = 0}[A: Type(u)](
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    c: OpenPairCover(U, V, S, l, r),
+    h: IsSet(A),
+    f: Points(U) -> A,
+    g: Points(V) -> A,
+    s: Points(S)
+): IsProp(Sigma(a: A, AgreesAt.{u}[A](U, V, S, l, r, f, g, s, a))) =
+    let F = AgreesAt.{u}[A](U, V, S, l, r, f, g) in
+    let H = agreesAtProp.{u}[A](U, V, S, l, r, h, f, g) in
+    let P = λ t: Points(S) => Sigma(a: A, F(t, a)) in
+    byOpenPair.{max(1, u)}(
+        U,
+        V,
+        S,
+        l,
+        r,
+        c,
+        λ t => IsProp(P(t)),
+        λ t => isPropProp(P(t)),
+        λ x => λ a => λ b => subtypePath.{u, max(1, u)}[A](
+            F(fst(l)(x)),
+            H(fst(l)(x)),
+            a,
+            b,
+            concat(fst(snd(a))(x)(refl), fst(b), sym(fst(snd(b))(x)(refl)))
+        ),
+        λ y => λ a => λ b => subtypePath.{u, max(1, u)}[A](
+            F(fst(r)(y)),
+            H(fst(r)(y)),
+            a,
+            b,
+            concat(snd(snd(a))(y)(refl), fst(b), sym(snd(snd(b))(y)(refl)))
+        ),
+        s
+    )
+
+// Glue functions to any set when they agree at every common image.
+// Each output value includes the two chart equations.
+pub opaque gluePairValues.{u = 0}[A: Type(u)](
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    c: OpenPairCover(U, V, S, l, r),
+    h: IsSet(A),
+    f: Points(U) -> A,
+    g: Points(V) -> A,
+    agree: Pi(x: Points(U), Pi(y: Points(V), Path(Points(S), fst(l)(x), fst(r)(y)) -> Path(A, f(x), g(y))))
+): Sigma(a: Points(S) -> A, Sigma(left: Pi(x: Points(U), Path(A, a(fst(l)(x)), f(x))), Pi(y: Points(V), Path(A, a(fst(r)(y)), g(y))))) =
+    let P = λ s: Points(S) => Sigma(a: A, AgreesAt.{u}[A](U, V, S, l, r, f, g, s, a)) in
+    let v = byOpenPair.{max(1, u)}(
+            U,
+            V,
+            S,
+            l,
+            r,
+            c,
+            P,
+            valueUnique.{u}[A](U, V, S, l, r, c, h, f, g),
+            λ x => (
+                f(x),
+                (
+                    λ t => λ e => path i => f(fst(snd(snd(l)))(t)(x)(e)(rev(i))),
+                    λ y => λ e => agree(x, y, sym(e))
+                )
+            ),
+            λ y => (
+                g(y),
+                (
+                    λ x => λ e => sym(agree(x, y, e)),
+                    λ t => λ e => path i => g(fst(snd(snd(r)))(t)(y)(e)(rev(i)))
+                )
+            )
+        ) in
+    (
+        λ s => fst(v(s)),
+        (
+            λ x => fst(snd(v(fst(l)(x))))(x)(refl),
+            λ y => snd(snd(v(fst(r)(y))))(y)(refl)
+        )
+    )
+
+// If a total-space value is equal to (s,x), its second coordinate
+// transports to x along any path to s, since the base is a set.
+private opaque recoverFiber.{u = 0}(
+    S: Space,
+    P: Points(S) -> Type(u),
+    v: Sigma(t: Points(S), P(t)),
+    s: Points(S),
+    x: P(s),
+    p: Path(Points(S), fst(v), s),
+    e: Path(Sigma(t: Points(S), P(t)), v, (s, x))
+): Path(P(s), transport(path i => P(p(i)), snd(v)), x) =
+    let r = fst(snd(S))(fst(v))(s)(p)(path i => fst(e(i))) in
+    let q = path i => transp(path j => P(fst(e(i | j))), i, snd(e(i))) in
+    concat(path i => transport(path j => P(r(i, j)), snd(v)), x, q)
+
+// Glue dependent functions into a family of sets. First glue the two
+// graphs, then use the chart equations to identify the first projection
+// with the identity. The result is a section of P on all of S.
+pub opaque glueFamily.{u = 0}(
+    U: Space,
+    V: Space,
+    S: Space,
+    l: Embedding(U, S),
+    r: Embedding(V, S),
+    top: OpenPairCover(U, V, S, l, r),
+    P: Points(S) -> Type(u),
+    set: Pi(s: Points(S), IsSet(P(s))),
+    f: Pi(x: Points(U), P(fst(l)(x))),
+    g: Pi(y: Points(V), P(fst(r)(y))),
+    h: Pi(x: Points(U), Pi(y: Points(V), Pi(p: Path(Points(S), fst(l)(x), fst(r)(y)), PathP(path i => P(p(i)), f(x), g(y)))))
+): Sigma(d: Pi(s: Points(S), P(s)), Sigma(left: Pi(x: Points(U), Path(P(fst(l)(x)), d(fst(l)(x)), f(x))), Pi(y: Points(V), Path(P(fst(r)(y)), d(fst(r)(y)), g(y))))) =
+    let X = Points(S) in
+    let A = Sigma(t: X, P(t)) in
+    let a = gluePairValues.{max(1, u)}[A](
+            U,
+            V,
+            S,
+            l,
+            r,
+            top,
+            sigmaSet.{1, u}[X](P, fst(snd(S)), set),
+            λ x => (fst(l)(x), f(x)),
+            λ y => (fst(r)(y), g(y)),
+            λ x => λ y => λ p => path i => (p(i), h(x, y, p, i))
+        ) in
+    let v = fst(a) in
+    let left = fst(snd(a)) in
+    let right = snd(snd(a)) in
+    let b = openPairExt.{1}[X](
+            U,
+            V,
+            S,
+            l,
+            r,
+            top,
+            fst(snd(S)),
+            λ s => fst(v(s)),
+            λ s => s,
+            λ x => path i => fst(left(x, i)),
+            λ y => path i => fst(right(y, i))
+        ) in
+    (
+        λ s => transport(path i => P(b(s, i)), snd(v(s))),
+        (
+            λ x => recoverFiber.{u}(S, P, v(fst(l)(x)), fst(l)(x), f(x), b(fst(l)(x)), left(x)),
+            λ y => recoverFiber.{u}(S, P, v(fst(r)(y)), fst(r)(y), g(y), b(fst(r)(y)), right(y))
+        )
+    )

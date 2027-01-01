@@ -1,0 +1,86 @@
+// Converted to Jihoop Lambda by jhl port.
+pub import "../data/nat.jhl" { plusSucRight, plusZeroRight }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/product.jhl" { Prod }
+
+// Enumerate diagonals in the order (0,0), (0,1), (1,0), (0,2), ...
+// The rank starts at the triangular number of the diagonal.
+pub def triangular(n: Nat): Nat =
+    match n {
+        zero => zero,
+        suc(k) with (t) => plusNat(suc(k), t)
+    }
+
+pub def pairNat(x: Nat, y: Nat): Nat = plusNat(x, triangular(plusNat(x, y)))
+
+pub def nextPair(x: Nat, y: Nat): Prod(Nat, Nat) =
+    match y {
+        zero => (zero, suc(x)),
+        suc(k) => (suc(x), k)
+    }
+
+pub def unpairNat(n: Nat): Prod(Nat, Nat) =
+    match n {
+        zero => (zero, zero),
+        suc(_) with (p) => nextPair(fst(p), snd(p))
+    }
+
+pub opaque pairNext(x: Nat, y: Nat): Path(Nat, pairNat(fst(nextPair(x, y)), snd(nextPair(x, y))), suc(pairNat(x, y))) =
+    match y {
+        zero => path i => suc(plusNat(x, triangular(plusZeroRight(x, rev(i))))),
+        suc(k) => path i => suc(plusNat(x, triangular(plusSucRight(x, k, rev(i)))))
+    }
+
+pub lemma pairUnpair(n: Nat): Path(Nat, pairNat(fst(unpairNat(n)), snd(unpairNat(n))), n) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => concat(
+                pairNext(fst(unpairNat(k)), snd(unpairNat(k))),
+                suc(k),
+                path i => suc(ih(i))
+            )
+    }
+
+// Starting at the left edge of diagonal x+y, take x steps.
+pub opaque walkDiagonal(x: Nat): Pi(y: Nat, Pi(t: Nat, Path(Prod(Nat, Nat), unpairNat(t), (zero, plusNat(x, y))) -> Path(Prod(Nat, Nat), unpairNat(plusNat(x, t)), (x, y)))) =
+    match x {
+        zero => λ y => λ t => λ p => p,
+        suc(k) with (ih) => λ y => λ t => λ p => let r = ih(
+                    suc(y),
+                    t,
+                    concat(
+                        p,
+                        (zero, plusNat(k, suc(y))),
+                        path i => (zero, plusSucRight(k, y, rev(i)))
+                    )
+                ) in
+            path i => nextPair(fst(r(i)), snd(r(i)))
+    }
+
+pub opaque diagonalStart(n: Nat): Path(Prod(Nat, Nat), unpairNat(triangular(n)), (zero, n)) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => let r = walkDiagonal(
+                    k,
+                    zero,
+                    triangular(k),
+                    concat(
+                        ih,
+                        (zero, plusNat(k, zero)),
+                        path i => (zero, plusZeroRight(k, rev(i)))
+                    )
+                ) in
+            path i => nextPair(fst(r(i)), snd(r(i)))
+    }
+
+pub lemma unpairPair(x: Nat, y: Nat): Path(Prod(Nat, Nat), unpairNat(pairNat(x, y)), (x, y)) =
+    walkDiagonal(x, y, triangular(plusNat(x, y)), diagonalStart(plusNat(x, y)))
+
+pub def cantorPairing(): BiEquiv(Prod(Nat, Nat), Nat) =
+    equiv_[Prod(Nat, Nat), Nat](
+        λ p => pairNat(fst(p), snd(p)),
+        unpairNat,
+        λ p => unpairPair(fst(p), snd(p)),
+        pairUnpair
+    )

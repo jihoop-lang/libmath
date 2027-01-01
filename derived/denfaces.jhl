@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { denMul, denOne }
+import "../algebra/locden.jhl" { LocalizedEqual }
+import "../algebra/ring.jhl" { ringZero, times, timesAssoc, timesZero }
+import "../algebra/ringhom.jhl" { mapMul, mapZero }
+import "../data/nat.jhl" { Nat, suc }
+import "../data/slotbound.jhl" { commonSlotWitness }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "closedat.jhl" { KilledFace }
+import "simplicialden.jhl" { DegreeDen, DegreeDenFractions, SimplicialDen, actDen }
+import "piaction.jhl" { scaleKernel }
+import "simplex.jhl" { SimplexOp }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, act, simplicialNatural }
+
+pub def denTimes[X: Nat -> Type](
+    S: SimplicialRing(X),
+    D: SimplicialDen[X](S),
+    n: Nat,
+    x: X(n),
+    t: DegreeDen[X](S, D, n)
+): X(n) =
+    times(fst(fst(S)(n)), fst(t), x)
+
+pub def FaceSection[X: Nat -> Type](S: SimplicialRing(X), n: Nat, r: SimplexOp(suc(n), n)): Type =
+    Sigma(s: SimplexOp(n, suc(n)), Pi(a: X(n), Path(X(n), fst(act[X](S, suc(n), n, r))(fst(act[X](S, n, suc(n), s))(a)), a)))
+
+// An equation on d_i x is detected in degree n. Pull its witness
+// back along the splitting degeneracy so that it can multiply x.
+private opaque clearDenFace[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat,
+    x: X(suc(n)),
+    r: SimplexOp(suc(n), n),
+    s: FaceSection[X](S, n, r),
+    p: KilledFace[Y](T, n, fst(fst(h)(suc(n)))(x), r)
+): Trunc(Sigma(t: DegreeDen[X](S, D, suc(n)), KilledFace[X](S, n, denTimes[X](S, D, suc(n), x, t), r))) =
+    let C = fst(S)(n) in
+    let z = ringZero(fst(C)) in
+    let a = act[X](S, suc(n), n, r) in
+    let y = fst(a)(x) in
+    let e = path i => hcomp(
+            Y(n),
+            p(i),
+            rev(i),
+            path j => simplicialNatural[X, Y](S, T, h, suc(n), n, r, x, rev(j)),
+            i,
+            path j => mapZero[X(n), Y(n)](C, fst(T)(n), fst(h)(n), rev(j))
+        ) in
+    let P = Sigma(t: DegreeDen[X](S, D, suc(n)), KilledFace[X](S, n, denTimes[X](S, D, suc(n), x, t), r)) in
+    truncRec[LocalizedEqual(C, fst(D)(n), y, z), Trunc(P)](
+        λ w => let b = fst(fst(w)) in
+        let t = actDen[X](S, D, n, suc(n), fst(s), fst(w)) in
+        let q = concat(
+                mapMul[X(suc(n)), X(n)](fst(S)(suc(n)), C, a, fst(t), x),
+                times(fst(C), b, y),
+                path i => times(fst(C), snd(s)(b)(i), y)
+            ) in
+        inc(
+            P,
+            (
+                t,
+                path i => hcomp(
+                    X(n),
+                    snd(w)(i),
+                    rev(i),
+                    path j => q(rev(j)),
+                    i,
+                    path j => timesZero(fst(C), b, j)
+                )
+            )
+        ),
+        truncIsProp(P),
+        snd(d(n))(y)(z)(e)
+    )
+
+pub opaque clearDenFaces[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat,
+    x: X(suc(n)),
+    l: Nat,
+    r: Slot(l) -> SimplexOp(suc(n), n),
+    s: Pi(i: Slot(l), FaceSection[X](S, n, r(i))),
+    p: Pi(i: Slot(l), KilledFace[Y](T, n, fst(fst(h)(suc(n)))(x), r(i)))
+): Trunc(Sigma(t: DegreeDen[X](S, D, suc(n)), Pi(i: Slot(l), KilledFace[X](S, n, denTimes[X](S, D, suc(n), x, t), r(i))))) =
+    let C = fst(S)(suc(n)) in
+    let U = fst(D)(suc(n)) in
+    let m = denMul(C, U) in
+    let b = denTimes[X](S, D, suc(n), x) in
+    commonSlotWitness(
+        DegreeDen[X](S, D, suc(n)),
+        denOne(C, U),
+        m,
+        λ t => λ u => subtypePath[X(suc(n))](fst(U), fst(snd(U)), m(t, u), m(u, t), snd(C)(fst(t))(fst(u))),
+        l,
+        λ i => λ t => KilledFace[X](S, n, b(t), r(i)),
+        λ i => λ t => λ u => λ q => transport(
+            path j => KilledFace[X](S, n, timesAssoc(fst(C), fst(u), fst(t), x, rev(j)), r(i)),
+            scaleKernel[X](S, n, r(i), fst(u), b(t), q)
+        ),
+        λ i => clearDenFace[X, Y](S, T, h, D, d, n, x, r(i), s(i), p(i))
+    )

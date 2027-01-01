@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/distributive.jhl" {
+    BoundedDistributive,
+    latticeGreatest,
+    latticeLe,
+    latticeMeet,
+    latticeProp,
+    latticeRefl,
+    latticeTop,
+    latticeTrans,
+    meetBounds
+}
+import "../algebra/powers.jhl" { ringPower }
+import "../algebra/ring.jhl" { CommRing, negTimes, oneTimes, plus, ringNeg, ringOne, ringZero, times }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/truncation.jhl" { truncRec }
+import "basis.jhl" { zBasic, zGenerator, zSum, zZero }
+import "frame.jhl" { zProduct }
+import "lattice.jhl" { ZLattice, zRealize, zRealizeInjective }
+import "latticeops.jhl" { zD, zInf, zLattice, zRealizeD, zRealizeInf }
+import "opens.jhl" { ZOpen, zLeast, zMeet }
+
+// Express d(x+y) ≤ d(x) ∨ d(y) by testing every common upper bound.
+// This also works for large target lattices with a small order.
+pub def SupportLaws.{u = 0}[A: Type, L: Type(u)](C: CommRing(A), D: BoundedDistributive(L), d: A -> L): Type(u) =
+    let r = latticeLe(D) in
+    let R = fst(C) in
+    Sigma(empty_: Pi(t: L, r(d(ringZero(R)), t)), Sigma(full: Path(L, d(ringOne(R)), latticeTop(D)), Sigma(product: Pi(x: A, Pi(y: A, Path(L, d(times(R, x, y)), latticeMeet(D, d(x), d(y))))), Pi(x: A, Pi(y: A, Pi(t: L, r(d(x), t) -> r(d(y), t) -> r(d(plus(R, x, y)), t)))))))
+
+pub def supportPower.{u = 0}[A: Type, L: Type(u)](
+    C: CommRing(A),
+    D: BoundedDistributive(L),
+    d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d),
+    x: A,
+    n: Nat
+): latticeLe(D, d(x), d(ringPower(C, x, n))) =
+    let P = latticeLe(D, d(x)) in
+    let p = latticeRefl(D, d(x)) in
+    match n {
+        zero => transport(path i => P(fst(snd(h))(rev(i))), latticeGreatest(D, d(x))),
+        suc(k) with (ih) => let y = ringPower(C, x, k) in
+            transport(
+                path i => P(fst(snd(snd(h)))(x)(y)(rev(i))),
+                snd(snd(meetBounds(D, d(x), d(y))))(d(x))(p)(ih)
+            )
+    }
+
+// Sublevel predicates of a support are radical ideals. It follows
+// that every algebraic cover is respected by every support.
+pub def supportOpen.{u = 0}[A: Type, L: Type(u)](
+    C: CommRing(A),
+    D: BoundedDistributive(L),
+    d: A -> L,
+    h: SupportLaws.{u}[A, L](C, D, d),
+    t: L
+): ZOpen(C) =
+    let R = fst(C) in
+    let P = λ x: A => latticeLe(D, d(x), t) in
+    let prop = λ x: A => latticeProp(D, d(x), t) in
+    let scale = λ a: A => λ x: A => λ v: P(x) => transport(
+            path i => latticeLe(D, fst(snd(snd(h)))(a)(x)(rev(i)), t),
+            latticeTrans(
+                D,
+                latticeMeet(D, d(a), d(x)),
+                d(x),
+                t,
+                fst(snd(meetBounds(D, d(a), d(x)))),
+                v
+            )
+        ) in
+    let neg = λ x: A => λ v: P(x) => let e = concat(
+                negTimes(R, ringOne(R), x),
+                ringNeg(R, x),
+                path i => ringNeg(R, oneTimes(R, x, i))
+            ) in
+        transport(path i => P(e(i)), scale(ringNeg(R, ringOne(R)), x, v)) in
+    (
+        P,
+        (
+            (
+                (prop, (fst(h)(t), (λ x => λ y => snd(snd(snd(h)))(x)(y)(t), neg))),
+                scale
+            ),
+            λ x => truncRec[Sigma(n: Nat, P(ringPower(C, x, n))), P(x)](
+                λ w => latticeTrans(
+                    D,
+                    d(x),
+                    d(ringPower(C, x, fst(w))),
+                    t,
+                    supportPower.{u}[A, L](C, D, d, h, x, fst(w)),
+                    snd(w)
+                ),
+                prop(x)
+            )
+        )
+    )
+
+pub opaque zDSupport[A: Type](C: CommRing(A)): SupportLaws[A, ZLattice(C)](C, zLattice(C), zD(C)) =
+    let F = zRealize(C) in
+    let R = fst(C) in
+    let d = zD(C) in
+    let z = ringZero(R) in
+    (
+        λ a => λ x => λ p => zLeast(
+            C,
+            F(a),
+            x,
+            transport(
+                path i => fst(zZero(C, i))(x),
+                transport(path i => fst(zRealizeD(C, z, i))(x), p)
+            )
+        ),
+        (
+            refl,
+            (
+                λ x => λ y => zRealizeInjective(
+                    C,
+                    d(times(R, x, y)),
+                    zInf(C, d(x), d(y)),
+                    path i => hcomp(
+                        ZOpen(C),
+                        zProduct(C, x, y, i),
+                        rev(i),
+                        path j => zRealizeD(C, times(R, x, y), rev(j)),
+                        i,
+                        path j => concat(
+                            zRealizeInf(C, d(x), d(y)),
+                            zMeet(C, zBasic(C, x), zBasic(C, y)),
+                            path t => zMeet(C, zRealizeD(C, x, t), zRealizeD(C, y, t)),
+                            rev(j)
+                        )
+                    )
+                ),
+                λ x => λ y => λ a => λ h => λ k => λ b => λ p => zSum(
+                    C,
+                    x,
+                    y,
+                    F(a),
+                    h(
+                        x,
+                        transport(path i => fst(zRealizeD(C, x, rev(i)))(x), zGenerator(C, x))
+                    ),
+                    k(
+                        y,
+                        transport(path i => fst(zRealizeD(C, y, rev(i)))(y), zGenerator(C, y))
+                    ),
+                    b,
+                    transport(path i => fst(zRealizeD(C, plus(R, x, y), i))(b), p)
+                )
+            )
+        )
+    )

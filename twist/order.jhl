@@ -1,0 +1,38 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../derived/identities.jhl" { endSlot, keepSlot }
+import "block.jhl" { blockCut }
+
+// Iterating tail n times after removing a head is the same as
+// taking the remainder after n+1 coefficients.
+private opaque tailAfterBlock[R: Type, P: Type](head: P -> R, tail_: P -> P, n: Nat): Pi(y: P, Path(
+    P,
+    snd(blockCut[R, P](head, tail_, suc(n), y)),
+    snd(blockCut[R, P](head, tail_, n, tail_(y)))
+)) =
+    match n {
+        zero => λ y => refl,
+        suc(k) with (ih) => λ y => path i => tail_(ih(y, i))
+    }
+
+pub opaque blockLast[R: Type, P: Type](head: P -> R, tail_: P -> P, n: Nat): Pi(y: P, Path(R, fst(blockCut[R, P](head, tail_, suc(n), y))(endSlot(n)), head(y))) =
+    match n {
+        zero => λ y => refl,
+        suc(k) with (ih) => ih
+    }
+
+// In the reversed order the last slot is the constant coefficient.
+// Discarding it gives exactly the block of the divided difference.
+pub opaque blockBeforeLast[R: Type, P: Type](head: P -> R, tail_: P -> P, n: Nat): Pi(y: P, Pi(i: Slot(n), Path(
+    R,
+    fst(blockCut[R, P](head, tail_, suc(n), y))(keepSlot(n, i)),
+    fst(blockCut[R, P](head, tail_, n, tail_(y)))(i)
+))) =
+    match n {
+        zero => λ y => λ i => match i {},
+        suc(k) with (ih) => λ y => λ i => match i {
+                firstSlot => path j => head(tailAfterBlock[R, P](head, tail_, k, y, j)),
+                laterSlot(l) => ih(y, l)
+            }
+    }

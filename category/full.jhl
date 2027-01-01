@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { idEquiv }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath, subtypePathEquiv }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, homSet, idThen, makeCategory, thenId }
+import "functor.jhl" { FullyFaithful, Functor }
+import "isomorphism.jhl" { Iso }
+import "univalent.jhl" { IsUnivalent, categoryUnivalence, idToIso, idToIsoRefl, isoToPath, univalentBy }
+
+// Keep every arrow between the selected objects. No closure witnesses
+// are needed for identities or composition.
+pub def fullSubcategory.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: O -> Type(v)): Category.{max(o, v), h}(Sigma(x: O, P(x))) =
+    makeCategory.{max(o, v), h}[Sigma(x: O, P(x))](
+        λ x => λ y => Hom(C, fst(x), fst(y)),
+        λ x => catId(C, fst(x)),
+        λ x => λ y => λ z => compose(C, fst(x), fst(y), fst(z)),
+        λ x => λ y => homSet(C, fst(x), fst(y)),
+        (
+            λ x => λ y => idThen(C, fst(x), fst(y)),
+            (
+                λ x => λ y => thenId(C, fst(x), fst(y)),
+                λ w => λ x => λ y => λ z => catAssoc(C, fst(w), fst(x), fst(y), fst(z))
+            )
+        )
+    )
+
+pub def fullInclusion.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: O -> Type(v)): Functor.{max(o, v), h, o, h}[Sigma(x: O, P(x)), O](fullSubcategory.{o, h, v}[O](C, P), C) =
+    (
+        λ x => fst(x),
+        (
+            λ x => λ y => λ f => f,
+            (λ x => refl, λ x => λ y => λ z => λ f => λ g => refl)
+        )
+    )
+
+pub lemma fullInclusionFullyFaithful.{o = 0, h = 0, v = 0}[O: Type(o)](C: Category.{o, h}(O), P: O -> Type(v)): FullyFaithful.{max(o, v), h, o, h}[Sigma(x: O, P(x)), O](fullSubcategory.{o, h, v}[O](C, P), C, fullInclusion.{o, h, v}[O](C, P)) =
+    λ x => λ y => snd(idEquiv(Hom(C, fst(x), fst(y))))
+
+private def restrictedPath.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    U: IsUnivalent(C),
+    P: O -> Type(v),
+    prop: Pi(x: O, IsProp(P(x))),
+    x: Sigma(a: O, P(a)),
+    y: Sigma(a: O, P(a)),
+    d: Iso(C, fst(x), fst(y))
+): Path(Sigma(a: O, P(a)), x, y) =
+    subtypePath.{o, v}[O](P, prop, x, y, isoToPath(C, U, fst(x), fst(y), d))
+
+private opaque restrictedLaws.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    U: IsUnivalent(C),
+    P: O -> Type(v),
+    prop: Pi(x: O, IsProp(P(x))),
+    x: Sigma(a: O, P(a)),
+    y: Sigma(a: O, P(a))
+): Sigma(left: Pi(p: Path(Sigma(a: O, P(a)), x, y), Path(
+    Path(Sigma(a: O, P(a)), x, y),
+    restrictedPath.{o, h, v}[O](C, U, P, prop, x, y, idToIso(fullSubcategory.{o, h, v}[O](C, P), x, y, p)),
+    p
+)), Pi(d: Iso(C, fst(x), fst(y)), Path(
+    Iso(C, fst(x), fst(y)),
+    idToIso(
+        fullSubcategory.{o, h, v}[O](C, P),
+        x,
+        y,
+        restrictedPath.{o, h, v}[O](C, U, P, prop, x, y, d)
+    ),
+    d
+))) =
+    let A = Sigma(a: O, P(a)) in
+    let D = fullSubcategory.{o, h, v}[O](C, P) in
+    let E = λ z: A => λ w: A => composeEquiv[Path(A, z, w), Path(O, fst(z), fst(w)), Iso(D, z, w)](
+            subtypePathEquiv.{o, v}[O](P, prop, z, w),
+            categoryUnivalence(C, U, fst(z), fst(w))
+        ) in
+    let b = univalentBy(D, E, λ z => idToIsoRefl(C, fst(z)), x, y) in
+    (snd(fst(b)), snd(snd(b)))
+
+// If membership is a property, projecting a path forgets only proof
+// data. The inverse still computes on the underlying object.
+pub def fullSubcategoryUnivalent.{o = 0, h = 0, v = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    U: IsUnivalent(C),
+    P: O -> Type(v),
+    prop: Pi(x: O, IsProp(P(x)))
+): IsUnivalent(fullSubcategory.{o, h, v}[O](C, P)) =
+    let back = restrictedPath.{o, h, v}[O](C, U, P, prop) in
+    let laws = restrictedLaws.{o, h, v}[O](C, U, P, prop) in
+    λ x => λ y => ((back(x, y), fst(laws(x, y))), (back(x, y), snd(laws(x, y))))

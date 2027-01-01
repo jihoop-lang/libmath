@@ -1,0 +1,136 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { backTransport, backwards, concat, equiv_, fromPathP, pathToEquiv, sym, toPathP, ua_ }
+import "equivalence.jhl" { BiInv, biInjective, composeEquiv }
+import "pathequiv.jhl" { IsGroupoid }
+import "product.jhl" { Prod }
+import "proposition.jhl" { propLine }
+import "reindex.jhl" { isBiInvProp }
+import "sets.jhl" { injectiveSet, piSet, subtypePathEquiv }
+import "univalence.jhl" { uaEta, uaRight }
+
+// Exchange the path coordinate with the argument of a dependent function.
+pub def functionPaths.{u = 0, v = 0}[X: Type(u)](P: X -> Type(v), f: Pi(x: X, P(x)), g: Pi(x: X, P(x))): BiEquiv(Path(Pi(x: X, P(x)), f, g), Pi(x: X, Path(P(x), f(x), g(x)))) =
+    let D = Path(Pi(x: X, P(x)), f, g) in
+    let H = Pi(x: X, Path(P(x), f(x), g(x))) in
+    equiv_[D, H](
+        λ p => λ x => path i => p(i, x),
+        λ h => path i => λ x => h(x, i),
+        λ p => refl,
+        λ h => refl
+    )
+
+// An equivalence carries only propositional data beyond its map.
+// A path of equivalences is precisely a homotopy of their maps.
+pub def equivHomotopy.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), d: BiEquiv(X, Y)): BiEquiv(Path(BiEquiv(X, Y), e, d), Pi(x: X, Path(Y, fst(e)(x), fst(d)(x)))) =
+    let D = Path(BiEquiv(X, Y), e, d) in
+    let M = Path(X -> Y, fst(e), fst(d)) in
+    let H = Pi(x: X, Path(Y, fst(e)(x), fst(d)(x))) in
+    composeEquiv[D, M, H](
+        subtypePathEquiv.{max(u, v), max(u, v)}[X -> Y](BiInv(X, Y), λ f => isBiInvProp[X, Y](f), e, d),
+        functionPaths.{u, v}[X](λ x => Y, fst(e), fst(d))
+    )
+
+pub opaque equivGroupoid.{u = 0, v = 0}(X: Type(u), Y: Type(v), s: IsGroupoid(Y)): IsGroupoid(BiEquiv(X, Y)) =
+    λ e => λ d => let P = λ x: X => Path(Y, fst(e)(x), fst(d)(x)) in
+    let h = equivHomotopy(e, d) in
+    injectiveSet[Path(BiEquiv(X, Y), e, d), Pi(x: X, P(x))](
+        fst(h),
+        piSet.{u, v}[X](P, λ x => s(fst(e)(x), fst(d)(x))),
+        biInjective(fst(h), snd(h))
+    )
+
+// Change the forward map along a homotopy while keeping both inverse
+// functions unchanged. Only the proofs of the two laws are sealed.
+private opaque homotopicSection.{u = 0, v = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    g: X -> Y,
+    p: Pi(x: X, Path(Y, f(x), g(x))),
+    l: Y -> X,
+    q: Pi(x: X, Path(X, l(f(x)), x)),
+    x: X
+): Path(X, l(g(x)), x) =
+    concat(path i => l(p(x, rev(i))), x, q(x))
+
+private opaque homotopicRetraction.{u = 0, v = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    g: X -> Y,
+    p: Pi(x: X, Path(Y, f(x), g(x))),
+    r: Y -> X,
+    q: Pi(y: Y, Path(Y, f(r(y)), y)),
+    y: Y
+): Path(Y, g(r(y)), y) =
+    concat(sym(p(r(y))), y, q(y))
+
+pub def homotopicEquiv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](e: BiEquiv(X, Y), g: X -> Y, p: Pi(x: X, Path(Y, fst(e)(x), g(x)))): BiEquiv(X, Y) =
+    let l = fst(snd(e)) in
+    let r = snd(snd(e)) in
+    (
+        g,
+        (
+            (fst(l), homotopicSection[X, Y](fst(e), g, p, fst(l), snd(l))),
+            (fst(r), homotopicRetraction[X, Y](fst(e), g, p, fst(r), snd(r)))
+        )
+    )
+
+// Transfer both inverse laws along a homotopy without unfolding the
+// particular equivalence at each use.
+pub opaque homotopyBiInv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, g: X -> Y, p: Pi(x: X, Path(Y, f(x), g(x))), h: BiInv(X, Y, f)): BiInv(X, Y, g) =
+    snd(homotopicEquiv[X, Y]((f, h), g, p))
+
+pub def productPaths.{u = 0, v = 0}[A: Type(u), B: Type(v)](x: Prod(A, B), y: Prod(A, B)): BiEquiv(Path(Prod(A, B), x, y), Prod(Path(A, fst(x), fst(y)), Path(B, snd(x), snd(y)))) =
+    let P = Path(Prod(A, B), x, y) in
+    let Q = Prod(Path(A, fst(x), fst(y)), Path(B, snd(x), snd(y))) in
+    equiv_[P, Q](
+        λ p => (path i => fst(p(i)), path i => snd(p(i))),
+        λ t => path i => (fst(t)(i), snd(t)(i)),
+        λ p => refl,
+        λ t => refl
+    )
+
+// Univalence at each point identifies paths of families with
+// fiberwise equivalences, in independent base and fiber universes.
+pub def familyUnivalence.{u = 0, v = 0}[X: Type(u)](F: X -> Type(v), G: X -> Type(v)): BiEquiv(Path(X -> Type(v), F, G), Pi(x: X, BiEquiv(F(x), G(x)))) =
+    let U = Path(X -> Type(v), F, G) in
+    let V = Pi(x: X, BiEquiv(F(x), G(x))) in
+    equiv_[U, V](
+        λ p => λ x => pathToEquiv(path i => p(i, x)),
+        λ e => path i => λ x => ua_(e(x), i),
+        λ p => path j => path i => λ x => uaEta(path t => p(t, x), j, i),
+        λ e => path i => λ x => uaRight(e(x), i)
+    )
+
+// Two maps extend across type lines if they commute with transport.
+// First compare them on transported inputs and then on every input.
+pub opaque functionLine.{u = 0, v = 0}[A: Type(u), B: Type(u), C: Type(v), D: Type(v)](
+    p: Path(Type(u), A, B),
+    q: Path(Type(v), C, D),
+    f: A -> C,
+    g: B -> D,
+    h: Pi(x: A, Path(D, transport(q, f(x)), g(transport(p, x))))
+): PathP(path i => p(i) -> q(i), f, g) =
+    let K = path i => p(i) -> q(i) in
+    let k = transport(K, f) in
+    let t = path i => transp(path j => K(i & j), rev(i), f) in
+    let r = λ x: A => fromPathP(
+            q,
+            f(x),
+            k(transport(p, x)),
+            path i => t(i, transp(path j => p(i & j), rev(i), x))
+        ) in
+    let point = λ y: B => let x = backwards(p, y) in
+        let a = backTransport(p, y) in
+        let b = concat(sym(r(x)), g(transport(p, x)), h(x)) in
+        path i => hcomp(D, b(i), rev(i), path j => k(a(j)), i, path j => g(a(j))) in
+    toPathP(K, f, g, path i => λ y => point(y, i))
+
+// For equivalences the proof of invertibility extends uniquely.
+pub opaque equivLine.{u = 0, v = 0}[A: Type(u), B: Type(u), C: Type(v), D: Type(v)](
+    p: Path(Type(u), A, B),
+    q: Path(Type(v), C, D),
+    e: BiEquiv(A, C),
+    d: BiEquiv(B, D),
+    h: Pi(x: A, Path(D, transport(q, fst(e)(x)), fst(d)(transport(p, x))))
+): PathP(path i => BiEquiv(p(i), q(i)), e, d) =
+    let f = functionLine.{u, v}[A, B, C, D](p, q, fst(e), fst(d), h) in
+    let b = propLine(path i => BiInv(p(i), q(i), f(i)), snd(e), snd(d), isBiInvProp[B, D](fst(d))) in
+    path i => (f(i), b(i))

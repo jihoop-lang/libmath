@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../foundations/cubical.jhl" { concat3 }
+import "../foundations/truncation.jhl" { truncRec }
+import "connected.jhl" { byConnected }
+import "h1.jhl" { H1, h1Group }
+import "h1coefficients.jhl" { changeH1Coefficients, pullH1Coefficients }
+import "h1pullback.jhl" { pullPeriods, pullPeriodsBased }
+import "kmap.jhl" { kMap, kMapPoint }
+import "kmonodromy.jhl" { monodromyMap }
+import "monodromy.jhl" { BasedConnected, monodromy, torsorFiber }
+import "ordinaryh1.jhl" { periods, periodsMark }
+import "torsor.jhl" { K1, torsorInhabited }
+
+// Extension along k represents the change of coefficients on H^1.
+pub opaque periodsMap[X: Type, A: Type, B: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    D: AbelianGroup(A),
+    E: AbelianGroup(B),
+    k: GroupHom(A, B, fst(D), fst(E)),
+    F: X -> K1(A, fst(D))
+): Path(
+    H1(a, c, E),
+    periods(a, c, E, λ x => kMap(fst(D), fst(E), k, F(x))),
+    fst(changeH1Coefficients(a, c, D, E, k))(periods(a, c, D, F))
+) =
+    let G = fst(D) in
+    let H = fst(E) in
+    let p = fst(changeH1Coefficients(a, c, D, E, k)) in
+    let L = λ x: X => kMap(G, H, k, F(x)) in
+    let source = periods(a, c, E, L) in
+    let target = p(periods(a, c, D, F)) in
+    truncRec[torsorFiber(G, F, a), Path(H1(a, c, E), source, target)](
+        λ u => concat3(
+            periodsMark(a, c, E, L, kMapPoint(G, H, k, F(a), u)),
+            p(monodromy(a, G, (F, u))),
+            monodromyMap(a, G, H, k, (F, u)),
+            target,
+            path i => p(periodsMark(a, c, D, F, u, rev(i)))
+        ),
+        groupSet(h1Group(a, c, E), source, target),
+        torsorInhabited(G, F(a))
+    )
+
+// Coefficient changes commute with every pullback, including
+// those along maps that move the basepoint.
+pub opaque pullOrdinaryCoefficients[X: Type, Y: Type, A: Type, B: Type](
+    f: X -> Y,
+    a: X,
+    b: Y,
+    c: BasedConnected(X, a),
+    d: BasedConnected(Y, b),
+    D: AbelianGroup(A),
+    E: AbelianGroup(B),
+    k: GroupHom(A, B, fst(D), fst(E)),
+    h: H1(b, d, D)
+): Path(
+    H1(a, c, E),
+    fst(changeH1Coefficients(a, c, D, E, k))(pullPeriods(f, a, b, c, d, D, h)),
+    pullPeriods(f, a, b, c, d, E, fst(changeH1Coefficients(b, d, D, E, k))(h))
+) =
+    let p = fst(changeH1Coefficients(a, c, D, E, k)) in
+    let q = λ y: Y => λ t: BasedConnected(Y, y) => fst(changeH1Coefficients(y, t, D, E, k)) in
+    let P = λ y: Y => Pi(t: BasedConnected(Y, y), Pi(z: H1(y, t, D), Path(
+            H1(a, c, E),
+            p(pullPeriods(f, a, y, c, t, D, z)),
+            pullPeriods(f, a, y, c, t, E, q(y, t, z))
+        ))) in
+    let base: P(f(a)) = λ t => λ z => path i => hcomp(
+            H1(a, c, E),
+            fst(pullH1Coefficients(f, a, c, t, D, E, k, i))(z),
+            rev(i),
+            path j => p(pullPeriodsBased(f, a, c, t, D, z, rev(j))),
+            i,
+            path j => pullPeriodsBased(f, a, c, t, E, q(f(a), t, z), rev(j))
+        ) in
+    let x = p(pullPeriods(f, a, b, c, d, D, h)) in
+    let y = pullPeriods(f, a, b, c, d, E, q(b, d, h)) in
+    byConnected[Y, Path(H1(a, c, E), x, y)](b, d, P, f(a), base, groupSet(h1Group(a, c, E), x, y), λ t => t(d, h))

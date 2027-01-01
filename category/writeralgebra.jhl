@@ -1,0 +1,32 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/monoid.jhl" { Monoid, identity, identityLeft, monoidSet, product, productAssoc }
+import "../data/nat.jhl" { zero }
+import "../foundations/sets.jhl" { IsSet }
+import "eilenbergmoore.jhl" { MonadAlgebra }
+import "writer.jhl" { writerCategory, writerMonad }
+
+// On the original carrier, a Writer algebra is an action of the log
+// monoid. The outer log acts on the result of applying the inner log.
+pub def writerActionAlgebra[W: Type, A: Type](
+    L: Monoid(W),
+    s: IsSet(A),
+    act: W -> A -> A,
+    unit: Pi(x: A, Path(A, act(identity(L), x), x)),
+    law: Pi(u: W, Pi(v: W, Pi(x: A, Path(A, act(product(L, u, v), x), act(u, act(v, x))))))
+): MonadAlgebra(writerCategory[W, A](L, s), writerMonad[W, A](L, s)) =
+    (
+        zero,
+        (
+            λ p => act(fst(p), snd(p)),
+            (
+                path i => λ x => unit(x, i),
+                path i => λ p => law(fst(p), fst(snd(p)), snd(snd(p)), i)
+            )
+        )
+    )
+
+pub def writerDiscard[W: Type, A: Type](L: Monoid(W), s: IsSet(A)): MonadAlgebra(writerCategory[W, A](L, s), writerMonad[W, A](L, s)) =
+    writerActionAlgebra[W, A](L, s, λ u => λ x => x, λ x => refl, λ u => λ v => λ x => refl)
+
+pub def writerRegular[W: Type](L: Monoid(W)): MonadAlgebra(writerCategory[W, W](L, monoidSet(L)), writerMonad[W, W](L, monoidSet(L))) =
+    writerActionAlgebra[W, W](L, monoidSet(L), product(L), identityLeft(L), productAssoc(L))

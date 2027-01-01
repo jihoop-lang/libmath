@@ -1,0 +1,44 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc, truncIsProp, truncRec }
+import "ideal.jhl" { Ideal }
+import "image.jhl" { InImage, imageSubgroup }
+import "module.jhl" { multiplyLinear, regularModule }
+import "ring.jhl" { CommRing, additive, leftScale, ringOne, times, timesOne }
+
+// Membership remembers only that a factor exists. This works for zero
+// divisors, where a chosen quotient would not in general be unique.
+pub def Multiples[A: Type](C: CommRing(A), a: A, x: A): Type =
+    InImage[A, A](times(fst(C), a), x)
+
+pub def principalGenerator[A: Type](C: CommRing(A), a: A): Multiples(C, a, a) =
+    inc(FiberOf(A, A, times(fst(C), a), a), (ringOne(fst(C)), timesOne(fst(C), a)))
+
+pub opaque principalIdeal[A: Type](C: CommRing(A), a: A): Ideal(C, Multiples(C, a)) =
+    let G = additive(fst(C)) in
+    let m = times(fst(C)) in
+    let F = FiberOf(A, A, m(a)) in
+    let linear = snd(multiplyLinear[A, A](C, regularModule(C), a)) in
+    (
+        imageSubgroup[A, A](G, G, leftScale(fst(C), a)),
+        λ r => λ x => truncRec[F(x), Multiples(C, a, m(r, x))](
+            λ t => inc(
+                F(m(r, x)),
+                (
+                    m(r, fst(t)),
+                    concat(linear(r, fst(t)), m(r, x), path i => m(r, snd(t)(i)))
+                )
+            ),
+            truncIsProp(F(m(r, x)))
+        )
+    )
+
+pub opaque principalLeast[A: Type](C: CommRing(A), a: A, P: A -> Type, I_: Ideal(C, P), h: P(a), x: A): Multiples(C, a, x) -> P(x) =
+    truncRec[FiberOf(A, A, times(fst(C), a), x), P(x)](
+        λ t => transport(
+            path i => P(snd(t)(i)),
+            transport(path i => P(snd(C)(fst(t))(a)(i)), snd(I_)(fst(t))(a)(h))
+        ),
+        fst(fst(I_))(x)
+    )

@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { IsAway, awayExt, localizationAway }
+import "../algebra/awayiso.jhl" { awayAlongIso }
+import "../algebra/localring.jhl" { IsUnit, mapUnit, unitProp }
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar, polyVar }
+import "../algebra/ring.jhl" { CommRing, ringOne }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, idRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/unit.jhl" { One, onePath }
+import "core.jhl" { Laurent, laurentInverse, laurentLeft, laurentRight, laurentRing, laurentT, laurentU }
+
+pub def laurentUUnit[R: Type](K: CommRing(R)): IsUnit(laurentRing(K), laurentU(K)) =
+    let C = laurentRing(K) in
+    (
+        laurentT(K),
+        concat(snd(C)(laurentU(K))(laurentT(K)), ringOne(fst(C)), laurentInverse(K))
+    )
+
+// Extend t ↦ u to the punctured line, since u is a unit there.
+private def invertCoordinate[R: Type](K: CommRing(R)): let L = Laurent(K) in
+let C = laurentRing(K) in
+Sigma(f: RingHom(L, L, C, C), Pi(p: Univariate(K), Path(L, fst(f)(fst(laurentLeft(K))(p)), fst(laurentRight(K))(p)))) =
+    snd(snd(localizationAway(polyRing(K, One), polyT(K))))(Laurent(K))(laurentRing(K))(laurentRight(K))(laurentUUnit(K))
+
+pub def laurentInversion[R: Type](K: CommRing(R)): RingHom(Laurent(K), Laurent(K), laurentRing(K), laurentRing(K)) =
+    fst(invertCoordinate(K))
+
+pub lemma invertLeft[R: Type](K: CommRing(R), p: Univariate(K)): Path(Laurent(K), fst(laurentInversion(K))(fst(laurentLeft(K))(p)), fst(laurentRight(K))(p)) =
+    snd(invertCoordinate(K))(p)
+
+// The image of u under inversion is the unique inverse of u.
+pub opaque invertU[R: Type](K: CommRing(R)): Path(Laurent(K), fst(laurentInversion(K))(laurentU(K)), laurentT(K)) =
+    let L = Laurent(K) in
+    let C = laurentRing(K) in
+    let p = invertLeft(K, polyT(K)) in
+    let w = mapUnit[L, L](C, C, laurentInversion(K), laurentT(K), (laurentU(K), laurentInverse(K))) in
+    let u = transp(path i => IsUnit(C, p(i)), i0, w) in
+    path i => hcomp(
+        L,
+        fst(transp(path j => IsUnit(C, p(i & j)), rev(i), w)),
+        rev(i),
+        path k => fst(w),
+        i,
+        path k => fst(unitProp(C, laurentU(K), u, laurentUUnit(K), k))
+    )
+
+pub opaque invertRight[R: Type](K: CommRing(R), p: Univariate(K)): Path(Laurent(K), fst(laurentInversion(K))(fst(laurentRight(K))(p)), fst(laurentLeft(K))(p)) =
+    let A = polyRing(K, One) in
+    let C = laurentRing(K) in
+    let L = Laurent(K) in
+    let f = composeRingHom[Univariate(K), L, L](A, C, C, laurentRight(K), laurentInversion(K)) in
+    let q = polyExt[R, L](
+            K,
+            One,
+            C,
+            f,
+            laurentLeft(K),
+            λ r => invertLeft(K, fst(polyScalar(K, One))(r)),
+            λ x => concat(
+                invertU(K),
+                fst(laurentLeft(K))(polyVar(R, K, One, x)),
+                path i => fst(laurentLeft(K))(polyVar(R, K, One, onePath(x, i)))
+            )
+        ) in
+    path i => fst(q(i))(p)
+
+pub opaque invertTwice[R: Type](K: CommRing(R), x: Laurent(K)): Path(Laurent(K), fst(laurentInversion(K))(fst(laurentInversion(K))(x)), x) =
+    let P = Univariate(K) in
+    let L = Laurent(K) in
+    let C = laurentRing(K) in
+    let A = polyRing(K, One) in
+    let f = laurentInversion(K) in
+    let q = awayExt[P, L, L](
+            A,
+            C,
+            C,
+            laurentLeft(K),
+            polyT(K),
+            localizationAway(A, polyT(K)),
+            composeRingHom[L, L, L](C, C, C, f, f),
+            idRingHom(C),
+            λ p => concat(
+                path i => fst(f)(invertLeft(K, p, i)),
+                fst(laurentLeft(K))(p),
+                invertRight(K, p)
+            )
+        ) in
+    path i => fst(q(i))(x)
+
+// Both restrictions to the overlap are principal localizations.
+pub opaque laurentRightAway[R: Type](K: CommRing(R)): IsAway[Univariate(K), Laurent(K)](polyRing(K, One), laurentRing(K), laurentRight(K), polyT(K)) =
+    let C = laurentRing(K) in
+    let A = polyRing(K, One) in
+    let f = laurentInversion(K) in
+    awayAlongIso[Univariate(K), Laurent(K), Laurent(K)](
+        A,
+        C,
+        C,
+        laurentLeft(K),
+        laurentRight(K),
+        polyT(K),
+        localizationAway(A, polyT(K)),
+        f,
+        f,
+        invertLeft(K),
+        invertRight(K),
+        invertTwice(K)
+    )

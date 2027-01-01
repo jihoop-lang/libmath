@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, piSet }
+import "category.jhl" { Category, Hom, catAssoc, compose, homSet, idThen, makeCategory, thenId }
+import "functor.jhl" { Functor, Transformation, idTransformation, joinFunctorLaw, mapArrow, transformationExt }
+
+pub opaque transformationSet.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D)
+): IsSet(Transformation.{a, u, b, v}[A, B](C, D, F, G)) =
+    let T = Transformation.{a, u, b, v}[A, B](C, D, F, G) in
+    let H = λ x: A => Hom(D, fst(F)(x), fst(G)(x)) in
+    let s = piSet.{a, v}[A](H, λ x => homSet(D, fst(F)(x), fst(G)(x))) in
+    injectiveSet[T, Pi(x: A, H(x))](
+        λ t => fst(t),
+        s,
+        λ t => λ k => λ p => transformationExt.{a, u, b, v}[A, B](C, D, F, G, t, k, λ x => path i => p(i, x))
+    )
+
+// Paste two naturality squares. The middle seam is the associator
+// for the route that visits the shared vertical edge g.
+private opaque pasteSquares.{b = 0, v = 0}[B: Type(b)](
+    D: Category.{b, v}(B),
+    x: B,
+    y: B,
+    z: B,
+    p: B,
+    q: B,
+    r: B,
+    f: Hom(D, x, p),
+    g: Hom(D, y, q),
+    h: Hom(D, z, r),
+    s: Hom(D, x, y),
+    t: Hom(D, p, q),
+    k: Hom(D, y, z),
+    l: Hom(D, q, r),
+    first: Path(Hom(D, x, q), compose(D, x, y, q, s, g), compose(D, x, p, q, f, t)),
+    second: Path(Hom(D, y, r), compose(D, y, z, r, k, h), compose(D, y, q, r, g, l))
+): Path(
+    Hom(D, x, r),
+    compose(D, x, z, r, compose(D, x, y, z, s, k), h),
+    compose(D, x, p, r, f, compose(D, p, q, r, t, l))
+) =
+    let c = compose(D) in
+    path i => hcomp(
+        Hom(D, x, r),
+        catAssoc(D, x, y, q, r, s, g, l, rev(i)),
+        rev(i),
+        path j => joinFunctorLaw(
+            path a => c(x, y, r, s, second(rev(a))),
+            c(x, z, r, c(x, y, z, s, k), h),
+            sym(catAssoc(D, x, y, z, r, s, k, h)),
+            j
+        ),
+        i,
+        path j => joinFunctorLaw(
+            path a => c(x, q, r, first(a), l),
+            c(x, p, r, f, c(p, q, r, t, l)),
+            catAssoc(D, x, p, q, r, f, t, l),
+            j
+        )
+    )
+
+pub def composeTransformation.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    G: Functor.{a, u, b, v}[A, B](C, D),
+    H: Functor.{a, u, b, v}[A, B](C, D),
+    s: Transformation.{a, u, b, v}[A, B](C, D, F, G),
+    t: Transformation.{a, u, b, v}[A, B](C, D, G, H)
+): Transformation.{a, u, b, v}[A, B](C, D, F, H) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let r = fst(H) in
+    let m = mapArrow.{a, u, b, v}[A, B](C, D) in
+    (
+        λ x => compose(D, p(x), q(x), r(x), fst(s)(x), fst(t)(x)),
+        λ x => λ y => λ f => pasteSquares(
+            D,
+            p(x),
+            q(x),
+            r(x),
+            p(y),
+            q(y),
+            r(y),
+            m(F, x, y, f),
+            m(G, x, y, f),
+            m(H, x, y, f),
+            fst(s)(x),
+            fst(s)(y),
+            fst(t)(x),
+            fst(t)(y),
+            snd(s)(x)(y)(f),
+            snd(t)(x)(y)(f)
+        )
+    )
+
+pub def functorCategory.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B)): Category.{max(max(max(a, u), b), v), max(max(a, u), v)}(Functor.{a, u, b, v}[A, B](C, D)) =
+    let T = Transformation.{a, u, b, v}[A, B](C, D) in
+    let ext = transformationExt.{a, u, b, v}[A, B](C, D) in
+    let c = composeTransformation.{a, u, b, v}[A, B](C, D) in
+    let id = idTransformation.{a, u, b, v}[A, B](C, D) in
+    makeCategory.{max(max(max(a, u), b), v), max(max(a, u), v)}[Functor.{a, u, b, v}[A, B](C, D)](
+        T,
+        id,
+        c,
+        transformationSet.{a, u, b, v}[A, B](C, D),
+        (
+            λ F => λ G => λ s => ext(
+                F,
+                G,
+                c(F, F, G, id(F), s),
+                s,
+                λ x => idThen(D, fst(F)(x), fst(G)(x), fst(s)(x))
+            ),
+            (
+                λ F => λ G => λ s => ext(
+                    F,
+                    G,
+                    c(F, G, G, s, id(G)),
+                    s,
+                    λ x => thenId(D, fst(F)(x), fst(G)(x), fst(s)(x))
+                ),
+                λ F => λ G => λ H => λ K => λ s => λ t => λ k => ext(
+                    F,
+                    K,
+                    c(F, H, K, c(F, G, H, s, t), k),
+                    c(F, G, K, s, c(G, H, K, t, k)),
+                    λ x => catAssoc(
+                        D,
+                        fst(F)(x),
+                        fst(G)(x),
+                        fst(H)(x),
+                        fst(K)(x),
+                        fst(s)(x),
+                        fst(t)(x),
+                        fst(k)(x)
+                    )
+                )
+            )
+        )
+    )
+
+pub def evaluationFunctor.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](C: Category.{a, u}(A), D: Category.{b, v}(B), x: A): Functor.{max(max(max(a, u), b), v), max(max(a, u), v), b, v}[Functor.{a, u, b, v}[A, B](C, D), B](functorCategory.{a, u, b, v}[A, B](C, D), D) =
+    (
+        λ F => fst(F)(x),
+        (
+            λ F => λ G => λ t => fst(t)(x),
+            (λ F => refl, λ F => λ G => λ H => λ s => λ t => refl)
+        )
+    )

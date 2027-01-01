@@ -1,0 +1,63 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, intZero }
+import "../data/intset.jhl" { intOneNotZero, intSet }
+import "../data/nat.jhl" { Nat, suc, timesNat, zero }
+import "../data/natorder.jhl" { decideNat, isZeroNat }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/decidable.jhl" { Decidable, boolApart, decideNegation, mapDecision, verdict, verdictFalse }
+import "../foundations/empty.jhl" { Empty, absurd, negationProp }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/surjection.jhl" { Injective, injectiveProp }
+import "groupkernel.jhl" { injectiveByKernel }
+import "integerring.jhl" { mulInt }
+import "intgroup.jhl" { integerGroup }
+import "intpower.jhl" { intOne, intPowerHom, intPowerOne }
+import "intunits.jhl" { absInt, absMulInt }
+
+// The product of two successors is a successor by computation.
+private opaque positiveFactor(m: Nat): Pi(n: Nat, (Path(Nat, m, zero) -> Empty) -> Path(Nat, timesNat(m, n), zero) -> Path(Nat, n, zero)) =
+    match m {
+        zero => λ n => λ no => λ p => absurd(Path(Nat, n, zero), no(refl)),
+        suc(_) => λ n => match n {
+                zero => λ no => λ p => refl,
+                suc(k) => λ no => λ p => absurd(
+                        Path(Nat, suc(k), zero),
+                        boolApart(false, path i => isZeroNat(p(i)))
+                    )
+            }
+    }
+
+pub lemma absZeroInt(n: Int): Path(Nat, absInt(n), zero) -> Path(Int, n, intZero) =
+    match n {
+        Above(k) => λ p => path i => Above(p(i)),
+        Below(k) => λ p => absurd(Path(Int, Below(k), intZero), boolApart(false, path i => isZeroNat(p(i))))
+    }
+
+pub def decideIntZero(n: Int): Decidable(Path(Int, n, intZero)) =
+    mapDecision[Path(Nat, absInt(n), zero), Path(Int, n, intZero)](absZeroInt(n), λ p => path i => absInt(p(i)), decideNat(absInt(n), zero))
+
+// A concrete nonzero divisor needs only its computed verdict.
+pub def nonzeroInt(n: Int, p: Path(Bool, verdict(decideIntZero(n)), false)): Path(Int, n, intZero) -> Empty =
+    verdictFalse(decideIntZero(n), p)
+
+pub opaque mulIntZero(n: Int, h: Path(Int, n, intZero) -> Empty, m: Int, p: Path(Int, mulInt(n, m), intZero)): Path(Int, m, intZero) =
+    let q = concat(sym(absMulInt(n, m)), zero, path i => absInt(p(i))) in
+    absZeroInt(m, positiveFactor(absInt(n), absInt(m), λ e => h(absZeroInt(n, e)), q))
+
+// Apply the kernel criterion to multiplication as an additive homomorphism.
+pub def mulIntInjective(n: Int, h: Path(Int, n, intZero) -> Empty): Injective(Int, Int, mulInt(n)) =
+    injectiveByKernel[Int, Int](integerGroup, integerGroup, intPowerHom(integerGroup, n), mulIntZero(n, h))
+
+pub def mulIntCriterion(n: Int): BiEquiv(Path(Int, n, intZero) -> Empty, Injective(Int, Int, mulInt(n))) =
+    let P = Path(Int, n, intZero) -> Empty in
+    let Q = Injective(Int, Int, mulInt(n)) in
+    propEquiv[P, Q](
+        negationProp(Path(Int, n, intZero)),
+        injectiveProp(mulInt(n), intSet),
+        mulIntInjective(n),
+        λ u => λ p => intOneNotZero(u(intOne, intZero, concat(intPowerOne(integerGroup, n), intZero, p)))
+    )
+
+pub def decideMulIntInjective(n: Int): Decidable(Injective(Int, Int, mulInt(n))) =
+    let e = mulIntCriterion(n) in
+    mapDecision[Path(Int, n, intZero) -> Empty, Injective(Int, Int, mulInt(n))](fst(e), fst(snd(snd(e))), decideNegation(decideIntZero(n)))

@@ -1,0 +1,161 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet }
+import "../algebra/hom.jhl" { isoEquiv }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom, ringSet }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { BiInv, biInjective }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/twoofthree.jhl" { cancelSecond }
+import "basis.jhl" { FiniteBasis }
+import "components.jhl" { ComponentsRing, constantComponents }
+import "pi.jhl" { SimplicialPi, constantHigher, simplicialPiGroup }
+import "pimap.jhl" { WeakEquivalence, mapPi, mapVertex }
+import "pizero.jhl" { componentsIdentify, piZeroComponents, piZeroRing }
+import "reflection.jhl" { truncationHom }
+import "resolved.jhl" { FreeResolutionOn }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, constantFamily, constantRing }
+import "vertices.jhl" { vertexExt }
+import "weak.jhl" { weakEquivalenceProp }
+
+pub def DiscreteRing[X: Nat -> Type](S: SimplicialRing(X)): Type =
+    Pi(n: Nat, IsContr(SimplicialPi[X](S, suc(n))))
+
+pub opaque discreteRingProp[X: Nat -> Type](S: SimplicialRing(X)): IsProp(DiscreteRing[X](S)) =
+    λ u => λ v => path i => λ n => let Q = SimplicialPi[X](S, suc(n)) in
+    let set = groupSet[Q](simplicialPiGroup[X](S, suc(n))) in
+    subtypePath[Q](
+        λ x => Pi(y: Q, Path(Q, x, y)),
+        λ x => λ p => λ q => path j => λ y => set(x, y, p(y), q(y), j),
+        u(n),
+        v(n),
+        snd(u(n))(fst(v(n))),
+        i
+    )
+
+// If both component rings are presented by C compatibly with f,
+// compare the induced group isomorphisms on vertex classes.
+pub opaque sameComponentsMap[X: Nat -> Type, Y: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialHom[X, Y](S, T),
+    C: CommRing(A),
+    r: RingHom(X(zero), A, fst(S)(zero), C),
+    p: ComponentsRing[X, A](S, C, r),
+    s: RingHom(Y(zero), A, fst(T)(zero), C),
+    q: ComponentsRing[Y, A](T, C, s),
+    square: Pi(x: X(zero), Path(A, fst(r)(x), fst(s)(fst(fst(f)(zero))(x))))
+): BiInv(SimplicialPi[X](S, zero), SimplicialPi[Y](T, zero), fst(mapPi[X, Y](S, T, f, zero))) =
+    let P = SimplicialPi[X](S, zero) in
+    let Q = SimplicialPi[Y](T, zero) in
+    let h = fst(mapPi[X, Y](S, T, f, zero)) in
+    let a = componentsIdentify[X, A](S, C, r, p) in
+    let b = componentsIdentify[Y, A](T, C, s, q) in
+    let u = isoEquiv[P, A, simplicialPiGroup[X](S, zero), additive(fst(C))](fst(a)) in
+    let v = isoEquiv[Q, A, simplicialPiGroup[Y](T, zero), additive(fst(C))](fst(b)) in
+    let e = vertexExt[X, A](
+            S,
+            ringSet(C),
+            fst(u),
+            λ x => fst(v)(h(x)),
+            λ x => let t = mapVertex[X, Y](S, T, f, x) in
+            let y = fst(fst(f)(zero))(x) in
+            path i => hcomp(
+                A,
+                square(x, i),
+                rev(i),
+                path j => snd(a)(x)(rev(j)),
+                i,
+                path j => concat(path k => fst(v)(t(k)), fst(s)(y), snd(b)(y), rev(j))
+            )
+        ) in
+    cancelSecond[P, Q, A](h, fst(v), fst(u), e, snd(v), snd(u))
+
+pub opaque discreteWeak[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C)),
+    p: ComponentsRing[X, A](S, C, fst(f)(zero)),
+    d: DiscreteRing[X](S)
+): WeakEquivalence[X, constantFamily(A)](S, constantRing(C), f) =
+    λ n => match n {
+        zero => sameComponentsMap[X, constantFamily(A), A](
+                S,
+                constantRing(C),
+                f,
+                C,
+                fst(f)(zero),
+                p,
+                idRingHom(C),
+                constantComponents(C),
+                λ x => refl
+            ),
+        suc(k) => let Y = constantFamily(A) in
+            let T = constantRing(C) in
+            let Q = SimplicialPi[Y](T, suc(k)) in
+            let h = fst(mapPi[X, Y](S, T, f, suc(k))) in
+            let back = λ y: Q => fst(d(k)) in
+            (
+                (back, snd(d(k))),
+                (back, contrProp[Q](constantHigher(C, k), h(fst(d(k)))))
+            )
+    }
+
+pub opaque weakToDiscrete[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialHom[X, Y](S, T),
+    w: WeakEquivalence[X, Y](S, T, f),
+    d: DiscreteRing[Y](T)
+): DiscreteRing[X](S) =
+    λ n => let P = SimplicialPi[X](S, suc(n)) in
+    let Q = SimplicialPi[Y](T, suc(n)) in
+    let h = fst(mapPi[X, Y](S, T, f, suc(n))) in
+    let x = fst(fst(w(suc(n))))(fst(d(n))) in
+    (x, λ y => biInjective[P, Q](h, w(suc(n)), x, y, contrProp[Q](d(n), h(x), h(y))))
+
+pub opaque weakFromDiscrete[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    f: SimplicialHom[X, Y](S, T),
+    w: WeakEquivalence[X, Y](S, T, f),
+    d: DiscreteRing[X](S)
+): DiscreteRing[Y](T) =
+    λ n => let h = fst(mapPi[X, Y](S, T, f, suc(n))) in
+    let r = snd(w(suc(n))) in
+    (h(fst(d(n))), λ y => concat(path i => h(snd(d(n))(fst(r)(y))(i)), y, snd(r)(y)))
+
+// The universal map S -> const π₀(S) is a weak equivalence exactly
+// when S has no positive homotopy. Both conditions are propositions.
+pub lemma truncationCriterion[X: Nat -> Type](S: SimplicialRing(X)): BiEquiv(
+    DiscreteRing[X](S),
+    WeakEquivalence[X, constantFamily(SimplicialPi[X](S, zero))](S, constantRing(piZeroRing[X](S)), truncationHom[X](S))
+) =
+    let P = SimplicialPi[X](S, zero) in
+    let C = piZeroRing[X](S) in
+    let Y = constantFamily(P) in
+    let T = constantRing(C) in
+    let f = truncationHom[X](S) in
+    let to = discreteWeak[X, P](S, C, f, piZeroComponents[X](S)) in
+    let back = λ w: WeakEquivalence[X, Y](S, T, f) => weakToDiscrete[X, Y](S, T, f, w, constantHigher(C)) in
+    equiv_[DiscreteRing[X](S), WeakEquivalence[X, Y](S, T, f)](
+        to,
+        back,
+        λ d => discreteRingProp[X](S, back(to(d)), d),
+        λ w => weakEquivalenceProp[X, Y](S, T, f, to(back(w)), w)
+    )
+
+pub opaque resolutionWeak[R: Type, A: Type, P: Nat -> Type](
+    C: CommRing(R),
+    D: CommRing(A),
+    h: RingHom(R, A, C, D),
+    S: SimplicialRing(P),
+    c: SimplicialHom[constantFamily(R), P](constantRing(C), S),
+    a: SimplicialHom[P, constantFamily(A)](S, constantRing(D)),
+    I_: FiniteBasis,
+    q: FreeResolutionOn[R, A, P](C, D, h, S, c, a, I_)
+): WeakEquivalence[P, constantFamily(A)](S, constantRing(D), a) =
+    discreteWeak[P, A](S, D, a, fst(snd(snd(q))), snd(snd(snd(snd(q)))))

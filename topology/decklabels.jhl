@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/freegroup.jhl" { freeGroup, generatorA, generatorB, mulWord }
+import "../algebra/group.jhl" { Group }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfAntiEquiv, groupIsoOfEquiv }
+import "../algebra/intgroup.jhl" { addComm, integerGroup }
+import "../algebra/word.jhl" { Word, decideWord, emptyWord }
+import "../data/integer.jhl" { Int, addInt, intZero }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { verdictFalse }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { biInjective }
+import "circle.jhl" { base }
+import "contractiblecover.jhl" { universalFamilyPaths }
+import "deckgroup.jhl" { deckReverseProduct, deckTranslation, universalDeckGroup }
+import "eight.jhl" { crossing }
+import "eightcover.jhl" { EightCover, eightLoopsSet, universalCoverContr }
+import "eightgroup.jhl" { readLoopConcat }
+import "pi1.jhl" { loopsSet }
+import "universal.jhl" { circleCoverContr }
+import "universaldeck.jhl" { DeckLoops, deckAt }
+import "winding.jhl" { Cover, windingConcat }
+
+// Integer translations commute, so reading the image of zero already
+// preserves concatenation in traversal order.
+pub def IntegerDeck(): Type(1) = DeckLoops(Cover)
+
+pub def integerDeckGroup(): Group(IntegerDeck) =
+    universalDeckGroup(base, Cover, intZero, circleCoverContr, loopsSet)
+
+pub def integerDeckValue(p: IntegerDeck): Int = deckAt(Cover, p, base, intZero)
+
+pub lemma integerDeckAction(p: IntegerDeck, n: Int): Path(Int, deckAt(Cover, p, base, n), addInt(integerDeckValue(p), n)) =
+    deckTranslation(base, Cover, intZero, circleCoverContr, integerGroup, windingConcat, p, n)
+
+pub def integerDeckIso(): GroupIso(IntegerDeck, Int, integerDeckGroup, integerGroup) =
+    let e = universalFamilyPaths(base, Cover, intZero, circleCoverContr, Cover, circleCoverContr) in
+    groupIsoOfEquiv[IntegerDeck, Int](
+        integerDeckGroup,
+        integerGroup,
+        e,
+        λ p => λ q => concat(
+            deckReverseProduct(base, Cover, intZero, circleCoverContr, integerGroup, windingConcat, p, q),
+            addInt(integerDeckValue(p), integerDeckValue(q)),
+            addComm(integerDeckValue(q), integerDeckValue(p))
+        )
+    )
+
+pub def integerShift(n: Int): IntegerDeck = fst(fst(snd(integerDeckIso)))(n)
+
+pub lemma integerShiftAction(n: Int, x: Int): Path(Int, deckAt(Cover, integerShift(n), base, x), addInt(n, x)) =
+    let h = snd(snd(snd(integerDeckIso)))(n) in
+    concat(integerDeckAction(integerShift(n), x), addInt(n, x), path i => addInt(h(i), x))
+
+pub lemma integerShiftAdd(n: Int, m: Int): Path(
+    IntegerDeck,
+    integerShift(addInt(n, m)),
+    concat(integerShift(n), Cover, integerShift(m))
+) =
+    snd(fst(snd(integerDeckIso)))(n)(m)
+
+// At the crossing of the figure eight, monodromy appends a word.
+// A deck transformation commutes with that action by prefixing a word.
+pub def WordDeck(): Type(1) = DeckLoops(EightCover)
+
+pub def wordDeckGroup(): Group(WordDeck) =
+    universalDeckGroup(crossing, EightCover, emptyWord, universalCoverContr, eightLoopsSet)
+
+pub def wordDeckValue(p: WordDeck): Word = deckAt(EightCover, p, crossing, emptyWord)
+
+pub lemma wordDeckAction(p: WordDeck, w: Word): Path(Word, deckAt(EightCover, p, crossing, w), mulWord(wordDeckValue(p), w)) =
+    deckTranslation(
+        crossing,
+        EightCover,
+        emptyWord,
+        universalCoverContr,
+        freeGroup,
+        readLoopConcat,
+        p,
+        w
+    )
+
+pub def wordDeckLabels(): BiEquiv(WordDeck, Word) =
+    universalFamilyPaths(
+        crossing,
+        EightCover,
+        emptyWord,
+        universalCoverContr,
+        EightCover,
+        universalCoverContr
+    )
+
+pub lemma wordDeckProduct(p: WordDeck, q: WordDeck): Path(
+    Word,
+    wordDeckValue(concat(p, EightCover, q)),
+    mulWord(wordDeckValue(q), wordDeckValue(p))
+) =
+    deckReverseProduct(
+        crossing,
+        EightCover,
+        emptyWord,
+        universalCoverContr,
+        freeGroup,
+        readLoopConcat,
+        p,
+        q
+    )
+
+pub def wordDeckIso(): GroupIso(WordDeck, Word, wordDeckGroup, freeGroup) =
+    groupIsoOfAntiEquiv[WordDeck, Word](wordDeckGroup, freeGroup, wordDeckLabels, wordDeckProduct)
+
+pub def wordShift(w: Word): WordDeck = fst(snd(snd(wordDeckLabels)))(w)
+
+pub lemma wordShiftBeta(w: Word): Path(Word, wordDeckValue(wordShift(w)), w) =
+    snd(snd(snd(wordDeckLabels)))(w)
+
+pub lemma wordShiftAction(w: Word, x: Word): Path(Word, deckAt(EightCover, wordShift(w), crossing, x), mulWord(w, x)) =
+    concat(
+        wordDeckAction(wordShift(w), x),
+        mulWord(w, x),
+        path i => mulWord(wordShiftBeta(w, i), x)
+    )
+
+pub lemma wordShiftPair(x: Word, y: Word): Path(Word, wordDeckValue(concat(wordShift(x), EightCover, wordShift(y))), mulWord(y, x)) =
+    concat(
+        wordDeckProduct(wordShift(x), wordShift(y)),
+        mulWord(y, x),
+        path i => mulWord(wordShiftBeta(y, i), wordShiftBeta(x, i))
+    )
+
+pub lemma wordShiftConcat(x: Word, y: Word): Path(WordDeck, concat(wordShift(x), EightCover, wordShift(y)), wordShift(mulWord(y, x))) =
+    let k = wordShift(mulWord(y, x)) in
+    biInjective(
+        wordDeckValue,
+        snd(wordDeckLabels),
+        concat(wordShift(x), EightCover, wordShift(y)),
+        k,
+        concat(wordShiftPair(x, y), wordDeckValue(k), sym(wordShiftBeta(mulWord(y, x))))
+    )
+
+pub lemma wordDeckOrder(): Path(
+    WordDeck,
+    concat(wordShift(generatorA), EightCover, wordShift(generatorB)),
+    concat(wordShift(generatorB), EightCover, wordShift(generatorA))
+) -> Empty =
+    let a = generatorA in
+    let b = generatorB in
+    let different = verdictFalse(decideWord(mulWord(b, a), mulWord(a, b)), refl) in
+    λ h => different(concat3(
+            sym(wordShiftPair(a, b)),
+            wordDeckValue(h(i1)),
+            path i => wordDeckValue(h(i)),
+            mulWord(a, b),
+            wordShiftPair(b, a)
+        ))

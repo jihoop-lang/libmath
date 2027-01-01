@@ -1,0 +1,231 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, Cosets }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/intgroup.jhl" { addComm, integerGroup }
+import "../algebra/subgroup.jhl" { difference, differenceUnique, mulDifference }
+import "../data/integer.jhl" { Int, addInt, intZero }
+import "../data/intset.jhl" { intSet }
+import "../foundations/cubical.jhl" { concat, concat3, equiv_, idEquiv, sym }
+import "../foundations/effective.jhl" { quotientComponents }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, composeEquiv, inverseLeft }
+import "../foundations/fiberpaths.jhl" { fiberPaths, fiberSquare, moveFiber }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/settrunc.jhl" { SetTrunc }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, composeSurjective, sectionOnto }
+import "../foundations/truncation.jhl" { Trunc, truncEquiv }
+import "circle.jhl" { Circle_, base }
+import "circlemaps.jhl" { windingAt, windingAtBase }
+import "connected.jhl" { circleConnected, connectedPropAt, fiberInclusionOnto }
+import "fundamental.jhl" { mapLoop }
+import "monodromy.jhl" { BasedConnected }
+import "winding.jhl" { Loops, winding, windingConcat }
+
+pub def turnsAt(x: Circle_): Int -> Path(Circle_, x, x) = fst(snd(snd(windingAt(x))))
+
+pub lemma windingTurnsAt(x: Circle_, n: Int): Path(Int, fst(windingAt(x))(turnsAt(x, n)), n) =
+    snd(snd(snd(windingAt(x))))(n)
+
+pub opaque turnsAtBaseZero(): Path(Loops, turnsAt(base, intZero), refl(base)) =
+    let e = windingAt(base) in
+    biInjective[Loops, Int](
+        fst(e),
+        snd(e),
+        turnsAt(base, intZero),
+        refl(base),
+        concat(
+            windingTurnsAt(base, intZero),
+            fst(e)(refl(base)),
+            sym(windingAtBase(refl(base)))
+        )
+    )
+
+// Addition of winding numbers holds at every point, since it is
+// a proposition and holds at base.
+pub opaque windingAtConcat(x: Circle_, p: Path(Circle_, x, x), q: Path(Circle_, x, x)): Path(
+    Int,
+    fst(windingAt(x))(concat(p, x, q)),
+    addInt(fst(windingAt(x))(p), fst(windingAt(x))(q))
+) =
+    let L = λ y: Circle_ => Path(Circle_, y, y) in
+    let w = λ y: Circle_ => fst(windingAt(y)) in
+    let P = λ y: Circle_ => Pi(r: L(y), Pi(s: L(y), Path(Int, w(y, concat(r, y, s)), addInt(w(y, r), w(y, s))))) in
+    let b: P(base) = λ r => λ s => concat3(
+            windingAtBase(concat(r, base, s)),
+            addInt(winding(r), winding(s)),
+            windingConcat(r, s),
+            addInt(w(base, r), w(base, s)),
+            path i => addInt(windingAtBase(r, rev(i)), windingAtBase(s, rev(i)))
+        ) in
+    connectedPropAt[Circle_](
+        base,
+        circleConnected,
+        P,
+        λ y => λ a => λ c => path i => λ r => λ s => intSet(w(y, concat(r, y, s)), addInt(w(y, r), w(y, s)), a(r, s), c(r, s), i),
+        base,
+        b,
+        x,
+        p,
+        q
+    )
+
+pub def loopIndex[X: Type](f: X -> Circle_, a: X, r: Path(X, a, a)): Int =
+    fst(windingAt(f(a)))(mapLoop(f, a, r))
+
+pub def fiberEntry[X: Type](f: X -> Circle_, a: X, n: Int): FiberOf(X, Circle_, f, f(a)) =
+    (a, turnsAt(f(a), n))
+
+pub def fiberEntryOnto[X: Type](f: X -> Circle_, a: X, c: BasedConnected(X, a)): Surjective(Int, FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a)) =
+    let b = f(a) in
+    let L = Path(Circle_, b, b) in
+    let T = FiberOf(X, Circle_, f, b) in
+    let e = windingAt(b) in
+    let inv = inverseLeft(fst(e), snd(e)) in
+    composeSurjective[Int, L, T](
+        turnsAt(b),
+        λ q => (a, q),
+        sectionOnto(turnsAt(b), fst(e), inv),
+        fiberInclusionOnto(a, c, λ x => Path(Circle_, f(x), b))
+    )
+
+// Rewriting m + u = n as u = -m + n agrees with the left coset
+// convention used by the integer quotient.
+private def differenceFiber[L: Type](k: L -> Int, m: Int, n: Int): BiEquiv(
+    FiberOf(L, Int, λ r => addInt(m, k(r)), n),
+    FiberOf(L, Int, k, difference(integerGroup, m, n))
+) =
+    let d = difference(integerGroup, m, n) in
+    let P = λ r: L => Path(Int, addInt(m, k(r)), n) in
+    let Q = λ r: L => Path(Int, k(r), d) in
+    fiberwiseSigma[L](
+        P,
+        Q,
+        λ r => propEquiv[P(r), Q(r)](
+            intSet(addInt(m, k(r)), n),
+            intSet(k(r), d),
+            differenceUnique(integerGroup, m, n, k(r)),
+            λ h => concat(path i => addInt(m, h(i)), n, mulDifference(integerGroup, m, n))
+        )
+    )
+
+private opaque entryTriangle[X: Type](f: X -> Circle_, a: X, m: Int, r: Path(X, a, a)): Path(
+    Int,
+    fst(windingAt(f(a)))(concat(mapLoop(f, a, r), f(a), turnsAt(f(a), m))),
+    addInt(m, loopIndex(f, a, r))
+) =
+    let b = f(a) in
+    let k = loopIndex(f, a, r) in
+    concat3(
+        windingAtConcat(b, mapLoop(f, a, r), turnsAt(b, m)),
+        addInt(k, m),
+        path i => addInt(k, windingTurnsAt(b, m, i)),
+        addInt(m, k),
+        addComm(k, m)
+    )
+
+// A path between two entries is exactly a loop of the domain whose
+// image winds n - m times. Reverse the path first to put m on the
+// left of the triangle equation.
+private opaque entryData[X: Type](f: X -> Circle_, a: X, m: Int, n: Int): Sigma(w: Pi(p: Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)), Path(Int, loopIndex(f, a, path i => fst(p(rev(i)))), difference(integerGroup, m, n))), BiInv(
+    Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)),
+    FiberOf(Path(X, a, a), Int, loopIndex(f, a), difference(integerGroup, m, n)),
+    λ p => (path i => fst(p(rev(i))), w(p))
+)) =
+    let b = f(a) in
+    let F = FiberOf(X, Circle_, f, b) in
+    let L = Path(X, a, a) in
+    let K = Path(Circle_, b, b) in
+    let x = fiberEntry(f, a, m) in
+    let y = fiberEntry(f, a, n) in
+    let t = λ r: L => concat(mapLoop(f, a, r), b, turnsAt(b, m)) in
+    let k = loopIndex(f, a) in
+    let g = λ r: L => addInt(m, k(r)) in
+    let S = FiberOf(L, K, t, turnsAt(b, n)) in
+    let T = path i => FiberOf(L, Int, g, windingTurnsAt(b, n, i)) in
+    let V = FiberOf(L, Int, k, difference(integerGroup, m, n)) in
+    let rev_ = equiv_[Path(F, x, y), Path(F, y, x)](λ p => sym(p), λ p => sym(p), λ p => refl, λ p => refl) in
+    let one = composeEquiv[Path(F, x, y), Path(F, y, x), S](rev_, fiberPaths[X, Circle_](f, b, y, x)) in
+    let two = fiberSquare[L, K, L, Int](t, g, idEquiv(L), windingAt(b), entryTriangle(f, a, m), turnsAt(b, n)) in
+    let three = composeEquiv[T(i0), T(i1), V](
+            moveFiber(g, windingTurnsAt(b, n, i0), n, windingTurnsAt(b, n)),
+            differenceFiber[L](k, m, n)
+        ) in
+    let e = composeEquiv[Path(F, x, y), T(i0), V](composeEquiv[Path(F, x, y), S, T(i0)](one, two), three) in
+    (λ p => snd(fst(e)(p)), snd(e))
+
+// Keep the projected loop computational while sharing the proof of
+// its endpoint equation with both inverse laws.
+pub def fiberEntryPaths[X: Type](f: X -> Circle_, a: X, m: Int, n: Int): BiEquiv(
+    Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)),
+    FiberOf(Path(X, a, a), Int, loopIndex(f, a), difference(integerGroup, m, n))
+) =
+    let e = entryData(f, a, m, n) in
+    (λ p => (path i => fst(p(rev(i))), fst(e)(p)), snd(e))
+
+pub lemma fiberEntryPathsBeta[X: Type](
+    f: X -> Circle_,
+    a: X,
+    m: Int,
+    n: Int,
+    p: Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n))
+): Path(Path(X, a, a), fst(fst(fiberEntryPaths(f, a, m, n))(p)), path i => fst(p(rev(i)))) =
+    refl
+
+// Express the same equation in any coordinates on the loops of X.
+pub def fiberEntryEquation[X: Type, A: Type](
+    f: X -> Circle_,
+    a: X,
+    e: BiEquiv(Path(X, a, a), A),
+    k: A -> Int,
+    h: Pi(p: Path(X, a, a), Path(Int, loopIndex(f, a, p), k(fst(e)(p)))),
+    m: Int,
+    n: Int
+): BiEquiv(
+    Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)),
+    FiberOf(A, Int, k, difference(integerGroup, m, n))
+) =
+    let L = Path(X, a, a) in
+    let d = difference(integerGroup, m, n) in
+    let P = Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)) in
+    let Q = FiberOf(L, Int, loopIndex(f, a), d) in
+    let R = FiberOf(A, Int, k, d) in
+    composeEquiv[P, Q, R](
+        fiberEntryPaths(f, a, m, n),
+        fiberSquare[L, Int, A, Int](loopIndex(f, a), k, e, idEquiv(Int), h, d)
+    )
+
+private opaque entryRelation[X: Type, A: Type](
+    f: X -> Circle_,
+    a: X,
+    e: BiEquiv(Path(X, a, a), A),
+    k: A -> Int,
+    h: Pi(p: Path(X, a, a), Path(Int, loopIndex(f, a, p), k(fst(e)(p)))),
+    m: Int,
+    n: Int
+): BiEquiv(
+    Trunc(Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n))),
+    CosetRel(integerGroup, InImage[A, Int](k), m, n)
+) =
+    let P = Path(FiberOf(X, Circle_, f, f(a)), fiberEntry(f, a, m), fiberEntry(f, a, n)) in
+    let Q = FiberOf(A, Int, k, difference(integerGroup, m, n)) in
+    truncEquiv[P, Q](fiberEntryEquation[X, A](f, a, e, k, h, m, n))
+
+// Connectedness makes the integer labels surjective. Two labels meet
+// the same component exactly when their difference is an image winding.
+pub def fiberCosetsBy[X: Type, A: Type](
+    f: X -> Circle_,
+    a: X,
+    c: BasedConnected(X, a),
+    e: BiEquiv(Path(X, a, a), A),
+    k: A -> Int,
+    h: Pi(p: Path(X, a, a), Path(Int, loopIndex(f, a, p), k(fst(e)(p))))
+): BiEquiv(Cosets(integerGroup, InImage[A, Int](k)), SetTrunc(FiberOf(X, Circle_, f, f(a)))) =
+    let R = CosetRel(integerGroup, InImage[A, Int](k)) in
+    quotientComponents[Int, FiberOf(X, Circle_, f, f(a))](R, fiberEntry(f, a), fiberEntryOnto(f, a, c), entryRelation[X, A](f, a, e, k, h))
+
+pub def fiberCosets[X: Type](f: X -> Circle_, a: X, c: BasedConnected(X, a)): BiEquiv(
+    Cosets(integerGroup, InImage[Path(X, a, a), Int](loopIndex(f, a))),
+    SetTrunc(FiberOf(X, Circle_, f, f(a)))
+) =
+    let L = Path(X, a, a) in
+    fiberCosetsBy[X, L](f, a, c, idEquiv(L), loopIndex(f, a), λ p => refl)

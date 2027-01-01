@@ -1,0 +1,220 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/disjunction.jhl" { Or, orLeft, orProp, orRight }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, subtypePath, subtypeSet }
+import "../foundations/unit.jhl" { One, star }
+import "../geometry/space.jhl" { Points, Space }
+import "pointpartial.jhl" {
+    Defined,
+    PartialPoint,
+    PointChart,
+    definedByPath,
+    knownInjective,
+    knownPoint,
+    partialKnown,
+    partialPointSet
+}
+import "span.jhl" { Embedding, embedOpen, fromOpenImage, intoOpenImage }
+
+// Supply the coordinate in the other chart precisely on the overlap.
+private def across(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), x: Points(U)): PartialPoint(Points(V)) =
+    let O = embedOpen(T, U, j) in
+    ((fst(O)(x), fst(snd(O))(x)), λ u => fst(k)(fst(fromOpenImage(T, U, j, x, u))))
+
+private opaque acrossKnown(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), w: Points(T)): Path(
+    PartialPoint(Points(V)),
+    across(T, U, V, j, k, fst(j)(w)),
+    knownPoint[Points(V)](fst(k)(w))
+) =
+    let a = intoOpenImage(T, U, j, w) in
+    let b = fromOpenImage(T, U, j, fst(j)(w), a) in
+    let r = fst(snd(snd(j)))(fst(b))(w)(snd(b)) in
+    partialKnown[Points(V)](across(T, U, V, j, k, fst(j)(w)), a, fst(k)(w), path i => fst(k)(r(i)))
+
+private def Coordinates(U: Space, V: Space): Type(1) =
+    Prod(PartialPoint(Points(U)), PartialPoint(Points(V)))
+
+private opaque coordinatesSet(U: Space, V: Space): IsSet(Coordinates(U, V)) =
+    prodSet.{1, 1}[PartialPoint(Points(U)), PartialPoint(Points(V))](partialPointSet[Points(U)](fst(snd(U))), partialPointSet[Points(V)](fst(snd(V))))
+
+private def leftPair(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), x: Points(U)): Coordinates(U, V) =
+    (knownPoint[Points(U)](x), across(T, U, V, j, k, x))
+
+private def rightPair(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), y: Points(V)): Coordinates(U, V) =
+    (across(T, V, U, k, j, y), knownPoint[Points(V)](y))
+
+private opaque samePair(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), w: Points(T)): Path(
+    Coordinates(U, V),
+    leftPair(T, U, V, j, k, fst(j)(w)),
+    rightPair(T, U, V, j, k, fst(k)(w))
+) =
+    path i => (acrossKnown(T, V, U, k, j, w, rev(i)), acrossKnown(T, U, V, j, k, w, i))
+
+// At least one coordinate is defined. Every defined coordinate must
+// recover the whole pair, so the same point can have two names.
+private def Saturated(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    p: Coordinates(U, V)
+): Type(1) =
+    let A = Defined[Points(U)](fst(p)) in
+    let B = Defined[Points(V)](snd(p)) in
+    Sigma(cover: Or(A, B), Sigma(left: Pi(u: A, Path(Coordinates(U, V), leftPair(T, U, V, j, k, snd(fst(p))(u)), p)), Pi(v: B, Path(Coordinates(U, V), rightPair(T, U, V, j, k, snd(snd(p))(v)), p))))
+
+private opaque saturatedProp(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    p: Coordinates(U, V)
+): IsProp(Saturated(T, U, V, j, k, p)) =
+    let A = Defined[Points(U)](fst(p)) in
+    let B = Defined[Points(V)](snd(p)) in
+    let h = coordinatesSet(U, V) in
+    λ x => λ y => path i => (
+        orProp(A, B, fst(x), fst(y), i),
+        (
+            λ u => h(
+                leftPair(T, U, V, j, k, snd(fst(p))(u)),
+                p,
+                fst(snd(x))(u),
+                fst(snd(y))(u),
+                i
+            ),
+            λ v => h(
+                rightPair(T, U, V, j, k, snd(snd(p))(v)),
+                p,
+                snd(snd(x))(v),
+                snd(snd(y))(v),
+                i
+            )
+        )
+    )
+
+pub def GluedPoints(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V)): Type(1) =
+    Sigma(p: Coordinates(U, V), Saturated(T, U, V, j, k, p))
+
+pub opaque gluedPointsSet(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V)): IsSet(GluedPoints(T, U, V, j, k)) =
+    subtypeSet.{1, 1}[Coordinates(U, V)](Saturated(T, U, V, j, k), saturatedProp(T, U, V, j, k), coordinatesSet(U, V))
+
+private opaque pointPath(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    x: GluedPoints(T, U, V, j, k),
+    y: GluedPoints(T, U, V, j, k),
+    p: Path(Coordinates(U, V), fst(x), fst(y))
+): Path(GluedPoints(T, U, V, j, k), x, y) =
+    subtypePath.{1, 1}[Coordinates(U, V)](Saturated(T, U, V, j, k), saturatedProp(T, U, V, j, k), x, y, p)
+
+private opaque leftSaturated(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), x: Points(U)): Saturated(T, U, V, j, k, leftPair(T, U, V, j, k, x)) =
+    let l = leftPair(T, U, V, j, k) in
+    (
+        orLeft[One, fst(embedOpen(T, U, j))(x)](star),
+        (
+            λ a => refl,
+            λ b => let w = fromOpenImage(T, U, j, x, b) in
+            concat(sym(samePair(T, U, V, j, k, fst(w))), l(x), path i => l(snd(w)(i)))
+        )
+    )
+
+private opaque rightSaturated(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), y: Points(V)): Saturated(T, U, V, j, k, rightPair(T, U, V, j, k, y)) =
+    let r = rightPair(T, U, V, j, k) in
+    (
+        orRight[fst(embedOpen(T, V, k))(y), One](star),
+        (
+            λ a => let w = fromOpenImage(T, V, k, y, a) in
+            concat(samePair(T, U, V, j, k, fst(w)), r(y), path i => r(snd(w)(i))),
+            λ b => refl
+        )
+    )
+
+pub def leftPoint(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), x: Points(U)): GluedPoints(T, U, V, j, k) =
+    (leftPair(T, U, V, j, k, x), leftSaturated(T, U, V, j, k, x))
+
+pub def rightPoint(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), y: Points(V)): GluedPoints(T, U, V, j, k) =
+    (rightPair(T, U, V, j, k, y), rightSaturated(T, U, V, j, k, y))
+
+pub def partialLeft(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    s: GluedPoints(T, U, V, j, k)
+): PartialPoint(Points(U)) =
+    fst(fst(s))
+
+pub def partialRight(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    s: GluedPoints(T, U, V, j, k)
+): PartialPoint(Points(V)) =
+    snd(fst(s))
+
+pub opaque leftPointChart(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V)): PointChart[Points(U), GluedPoints(T, U, V, j, k)](leftPoint(T, U, V, j, k), partialLeft(T, U, V, j, k)) =
+    let l = leftPoint(T, U, V, j, k) in
+    (
+        λ x => λ y => λ e => knownInjective[Points(U)](x, y, path i => fst(fst(e(i)))),
+        (
+            λ x => star,
+            λ s => λ a => pointPath(T, U, V, j, k, l(snd(fst(fst(s)))(a)), s, fst(snd(snd(s)))(a))
+        )
+    )
+
+pub opaque rightPointChart(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V)): PointChart[Points(V), GluedPoints(T, U, V, j, k)](rightPoint(T, U, V, j, k), partialRight(T, U, V, j, k)) =
+    let r = rightPoint(T, U, V, j, k) in
+    (
+        λ x => λ y => λ e => knownInjective[Points(V)](x, y, path i => snd(fst(e(i)))),
+        (
+            λ y => star,
+            λ s => λ b => pointPath(T, U, V, j, k, r(snd(snd(fst(s)))(b)), s, snd(snd(snd(s)))(b))
+        )
+    )
+
+pub opaque pointBridge(T: Space, U: Space, V: Space, j: Embedding(T, U), k: Embedding(T, V), w: Points(T)): Path(
+    GluedPoints(T, U, V, j, k),
+    leftPoint(T, U, V, j, k, fst(j)(w)),
+    rightPoint(T, U, V, j, k, fst(k)(w))
+) =
+    pointPath(
+        T,
+        U,
+        V,
+        j,
+        k,
+        leftPoint(T, U, V, j, k, fst(j)(w)),
+        rightPoint(T, U, V, j, k, fst(k)(w)),
+        samePair(T, U, V, j, k, w)
+    )
+
+// A path between the two chart inclusions gives a genuine preimage
+// in T. Transport only the small support of the right coordinate.
+pub opaque pointOverlap(
+    T: Space,
+    U: Space,
+    V: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    x: Points(U),
+    y: Points(V),
+    e: Path(
+        GluedPoints(T, U, V, j, k),
+        leftPoint(T, U, V, j, k, x),
+        rightPoint(T, U, V, j, k, y)
+    )
+): Sigma(w: Points(T), Sigma(p: Path(Points(U), fst(j)(w), x), Path(Points(V), fst(k)(w), y))) =
+    let a = definedByPath[Points(V)](across(T, U, V, j, k, x), y, path i => snd(fst(e(i)))) in
+    let w = fromOpenImage(T, U, j, x, fst(a)) in
+    (fst(w), (snd(w), snd(a)))

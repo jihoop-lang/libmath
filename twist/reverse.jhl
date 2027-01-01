@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/hom.jhl" { makeGroupIso }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot, laterSlot }
+import "../derived/identities.jhl" { endSlot, keepSlot }
+import "../foundations/cubical.jhl" { concat }
+import "block.jhl" { CoefficientBlock, blockGroup }
+import "vectors.jhl" { blockModule }
+
+// Reverse the finite set of indices without using subtraction.
+pub def reverseSlot(m: Nat): Slot(m) -> Slot(m) =
+    match m {
+        zero => λ i => match i {},
+        suc(n) with (rev_) => λ i => match i {
+                firstSlot => endSlot(n),
+                laterSlot(j) => keepSlot(n, rev_(j))
+            }
+    }
+
+pub opaque reverseEnd(n: Nat): Path(Slot(suc(n)), reverseSlot(suc(n), endSlot(n)), firstSlot(Slot(n))) =
+    match n {
+        zero => refl,
+        suc(k) with (ih) => path i => keepSlot(suc(k), ih(i))
+    }
+
+pub opaque reverseKeep(n: Nat): Pi(j: Slot(n), Path(
+    Slot(suc(n)),
+    reverseSlot(suc(n), keepSlot(n, j)),
+    laterSlot(Slot(n), reverseSlot(n, j))
+)) =
+    match n {
+        zero => λ j => match j {},
+        suc(k) with (ih) => λ j => match j {
+                firstSlot => refl,
+                laterSlot(l) => path i => keepSlot(suc(k), ih(l, i))
+            }
+    }
+
+pub opaque reverseSlotTwice(m: Nat): Pi(j: Slot(m), Path(Slot(m), reverseSlot(m, reverseSlot(m, j)), j)) =
+    match m {
+        zero => λ j => match j {},
+        suc(n) with (ih) => λ j => match j {
+                firstSlot => reverseEnd(n),
+                laterSlot(k) => concat(
+                        reverseKeep(n, reverseSlot(n, k)),
+                        laterSlot(Slot(n), k),
+                        path i => laterSlot(Slot(n), ih(k, i))
+                    )
+            }
+    }
+
+pub def reverseBlock[R: Type](m: Nat, x: CoefficientBlock(R, m)): CoefficientBlock(R, m) =
+    λ i => x(reverseSlot(m, i))
+
+pub def reverseBlockIso[R: Type](K: CommRing(R), m: Nat): ModuleIso[R, CoefficientBlock(R, m), CoefficientBlock(R, m)](K, blockModule(K, m), blockModule(K, m)) =
+    let V = CoefficientBlock(R, m) in
+    let G = blockGroup(additive(fst(K)), m) in
+    let r = reverseBlock[R](m) in
+    let p = λ x: V => path i => λ j: Slot(m) => x(reverseSlotTwice(m, j, i)) in
+    (makeGroupIso[V, V](G, G, (r, λ x => λ y => refl), r, p, p), λ a => λ x => refl)

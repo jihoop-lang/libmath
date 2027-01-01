@@ -1,0 +1,45 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { inverseLeft }
+import "../foundations/unit.jhl" { star }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/morphism.jhl" { Global, LRMorphism, composeLR, globalExt, idLR, pullGlobalHom, stalkMap }
+import "../geometry/structure.jhl" { globalElement }
+import "maps.jhl" { RecoversGlobals, readAffineMap }
+
+// Reading coordinates turns composition into composition in the reverse
+// order. Evaluate the middle section once, before taking its pullback.
+pub opaque readAffineCompose[E: Type, B: Type, A: Type](
+    K: CommRing(E),
+    D: CommRing(B),
+    C: CommRing(A),
+    d: RecoversGlobals(D),
+    c: RecoversGlobals(C),
+    m: LRMorphism(affineSpace(C), affineSpace(D)),
+    n: LRMorphism(affineSpace(D), affineSpace(K)),
+    x: E
+): Path(
+    A,
+    fst(readAffineMap[E, A](K, C, c, composeLR(affineSpace(C), affineSpace(D), affineSpace(K), m, n)))(x),
+    fst(readAffineMap[B, A](D, C, c, m))(fst(readAffineMap[E, B](K, D, d, n))(x))
+) =
+    let X = affineSpace(C) in
+    let Y = affineSpace(D) in
+    let Z = affineSpace(K) in
+    let a = fst(pullGlobalHom(X, Z, composeLR(X, Y, Z, m, n)))(globalElement(K, x)) in
+    let b = fst(pullGlobalHom(Y, Z, n))(globalElement(K, x)) in
+    let q = snd(snd(d))(b) in
+    let e = globalExt(
+            X,
+            a,
+            fst(pullGlobalHom(X, Y, m))(globalElement(D, fst(snd(d))(b))),
+            λ p => path i => fst(stalkMap(X, Y, m, p))(fst(q(rev(i)))(fst(m)(p))(star))
+        ) in
+    path i => fst(snd(c))(e(i))
+
+pub opaque readAffineId[A: Type](C: CommRing(A), c: RecoversGlobals(C), a: A): Path(A, fst(readAffineMap[A, A](C, C, c, idLR(affineSpace(C))))(a), a) =
+    let X = affineSpace(C) in
+    let b = globalElement(C, a) in
+    let e = globalExt(X, fst(pullGlobalHom(X, X, idLR(X)))(b), b, λ p => refl) in
+    concat(path i => fst(snd(c))(e(i)), a, inverseLeft[A, Global(X)](globalElement(C), c, a))

@@ -1,0 +1,115 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/decidable.jhl" { verdict, verdictTrue }
+import "../foundations/effective.jhl" { Props, propExt, propsSet }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/quotient.jhl" { Quotient, classOf, classOnto, quotRec2, quotientSet }
+import "../foundations/surjection.jhl" { FiberOf, Injective, Surjective, fiberProp }
+import "bernstein.jhl" { ExcludedMiddle }
+import "embedding.jhl" { OrdLE, OrdLT, ordLE, ordLELT, ordLTLE, ordLTProp }
+import "order.jhl" { Injection }
+import "wellorder.jhl" {
+    Before,
+    BitSubset,
+    PointsOf,
+    WellOrder,
+    WellOrdered,
+    bitSubsetExt,
+    decidedYes,
+    pullOrder,
+    subsetObject
+}
+
+// A code is a well-order on a decidable subset of X. All data, laws
+// and maps between codes are small, including the Hartogs quotient.
+pub def OrderCode(X: SetObject): Type =
+    Sigma(test: fst(X) -> Bool, WellOrder(BitSubset[fst(X)](test)))
+
+pub def readOrder(X: SetObject, c: OrderCode(X)): WellOrdered =
+    (subsetObject(X, fst(c)), snd(c))
+
+pub def codeInjection(X: SetObject, c: OrderCode(X)): Injection(PointsOf(readOrder(X, c)), fst(X)) =
+    (λ z => fst(z), bitSubsetExt[fst(X)](fst(c)))
+
+// Mutual increasing maps identify exactly equal order types. The
+// order comparison theorem will turn incomparability under < into this pair.
+pub def SameOrder(U: WellOrdered, V: WellOrdered): Type = Prod(OrdLE(U, V), OrdLE(V, U))
+
+pub def codeEquiv(X: SetObject, c: OrderCode(X), d: OrderCode(X)): Type =
+    SameOrder(readOrder(X, c), readOrder(X, d))
+
+pub def Hartogs(X: SetObject): Type = Quotient(OrderCode(X), codeEquiv(X))
+
+pub def hartogsSet(X: SetObject): SetObject =
+    (Hartogs(X), quotientSet(OrderCode(X), codeEquiv(X)))
+
+pub def orderType(X: SetObject): OrderCode(X) -> Hartogs(X) =
+    classOf(OrderCode(X), codeEquiv(X))
+
+pub lemma orderTypeOnto(X: SetObject): Surjective(OrderCode(X), Hartogs(X), orderType(X)) =
+    classOnto(OrderCode(X), codeEquiv(X))
+
+pub def ordLTQuestion(U: WellOrdered, V: WellOrdered): Props =
+    (OrdLT(U, V), ordLTProp(U, V))
+
+// Strict comparison descends in each variable. On two representatives
+// the resulting proposition computes to the original bounded-map test.
+pub def hartogsRelation(X: SetObject): Hartogs(X) -> Hartogs(X) -> Props =
+    let W = readOrder(X) in
+    let R = λ c: OrderCode(X) => λ d: OrderCode(X) => ordLTQuestion(W(c), W(d)) in
+    quotRec2.{1}[OrderCode(X), Props](
+        codeEquiv(X),
+        propsSet,
+        R,
+        λ a => λ b => λ p => λ c => propExt(
+            R(a, c),
+            R(b, c),
+            ordLELT(W(b), W(a), W(c), snd(p)),
+            ordLELT(W(a), W(b), W(c), fst(p))
+        ),
+        λ c => λ a => λ b => λ p => propExt(
+            R(c, a),
+            R(c, b),
+            λ r => ordLTLE(W(c), W(a), W(b), r, fst(p)),
+            λ r => ordLTLE(W(c), W(b), W(a), r, snd(p))
+        )
+    )
+
+pub def HartogsLT(X: SetObject, a: Hartogs(X), b: Hartogs(X)): Type =
+    fst(hartogsRelation(X, a, b))
+
+pub lemma hartogsLTProp(X: SetObject, a: Hartogs(X), b: Hartogs(X)): IsProp(HartogsLT(X, a, b)) =
+    snd(hartogsRelation(X, a, b))
+
+// Reindex a well-order along an injection into X. Excluded middle
+// decides the image predicate, injectivity makes each fiber unique.
+pub opaque presentOrder(em: ExcludedMiddle, X: SetObject, W: WellOrdered, j: Injection(PointsOf(W), fst(X))): Sigma(c: OrderCode(X), SameOrder(W, readOrder(X, c))) =
+    let A = PointsOf(W) in
+    let B = fst(X) in
+    let F = FiberOf(A, B, fst(j)) in
+    let d = λ b: B => em(F(b), fiberProp[A, B](fst(j), snd(X), snd(j), b)) in
+    let test = λ b: B => verdict(d(b)) in
+    let S = BitSubset[B](test) in
+    let put: A -> S = λ a => (fst(j)(a), decidedYes[F(fst(j)(a))](d(fst(j)(a)), (a, refl))) in
+    let lift = λ x: S => verdictTrue(d(fst(x)), snd(x)) in
+    let get = λ x: S => fst(lift(x)) in
+    let back = λ a: A => snd(j)(get(put(a)))(a)(snd(lift(put(a)))) in
+    let forth = λ x: S => bitSubsetExt[B](test, put(get(x)), x, snd(lift(x))) in
+    let inj: Injective(S, A, get) = λ x => λ y => λ p => path i => hcomp(S, put(p(i)), rev(i), path k => forth(x, k), i, path k => forth(y, k)) in
+    let c: OrderCode(X) = (test, pullOrder(em, W, S, get, inj)) in
+    let V = readOrder(X, c) in
+    (
+        c,
+        (
+            ordLE(
+                W,
+                V,
+                (
+                    put,
+                    λ a => λ b => λ p => transport(path i => Before(W, back(a, rev(i)), back(b, rev(i))), p)
+                )
+            ),
+            ordLE(V, W, (get, λ a => λ b => λ p => p))
+        )
+    )

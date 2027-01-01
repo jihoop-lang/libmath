@@ -1,0 +1,156 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/integerring.jhl" { integerRing, mulInt }
+import "../algebra/intgroup.jhl" { integerGroup, negInt }
+import "../algebra/intsigns.jhl" { signFromMagnitude }
+import "../algebra/intunits.jhl" { absInt, absMulInt, powerSignedOne, signedOne, signedOneUnit, unitAbsInt }
+import "../algebra/localring.jhl" { IsUnit }
+import "../data/integer.jhl" { Int }
+import "../data/nat.jhl" { Nat, plusZeroRight, timesNat }
+import "../data/natorder.jhl" { decideNat }
+import "../data/natset.jhl" { natSet }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { Decidable, mapDecision }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/maps.jhl" { EquivOver, fiberClassification }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reflection.jhl" { classPath }
+import "../foundations/settrunc.jhl" { SetTrunc }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { Trunc, truncEquiv, truncIsProp, truncMap, truncRec }
+import "circle.jhl" { Circle_ }
+import "circlemaps.jhl" { circleMapClasses, circleMapDegree }
+import "circleorientation.jhl" { circleDegreeLaws }
+import "degree.jhl" { DegreeLaws, degreeBiInv, degreeOnto, degreeUnit, mapDegree }
+import "sphere.jhl" { Sphere }
+import "spheremaps.jhl" { sphereMapClasses, sphereMapDegree }
+import "sphereorientation.jhl" { sphereDegreeLaws }
+
+pub opaque degreePrecomposeSign[X: Type](
+    e: BiEquiv(SetTrunc(X -> X), Int),
+    d: DegreeLaws[X](e),
+    f: X -> X,
+    g: X -> X,
+    b: Bool,
+    p: Path(Int, mapDegree[X](e, g), signedOne(b))
+): Path(
+    Int,
+    mapDegree[X](e, λ x => f(g(x))),
+    if b { negInt(mapDegree[X](e, f)) } else { mapDegree[X](e, f) }
+) =
+    let m = mapDegree[X](e, f) in
+    concat3(
+        snd(d)(f)(g),
+        mulInt(m, signedOne(b)),
+        path i => mulInt(m, p(i)),
+        if b { negInt(m) } else { m },
+        powerSignedOne(integerGroup, m, b)
+    )
+
+// Changing the domain by an equivalence multiplies the degree by
+// a unit, so its magnitude is an invariant of the map over X.
+pub opaque overMagnitude[X: Type](
+    e: BiEquiv(SetTrunc(X -> X), Int),
+    d: DegreeLaws[X](e),
+    f: X -> X,
+    g: X -> X,
+    h: EquivOver[X, X, X](f, g)
+): Path(Nat, absInt(mapDegree[X](e, f)), absInt(mapDegree[X](e, g))) =
+    let deg = mapDegree[X](e) in
+    let k = fst(fst(h)) in
+    let p = concat(path i => deg(λ x => snd(h)(x)(i)), mulInt(deg(g), deg(k)), snd(d)(g)(k)) in
+    let q = unitAbsInt(deg(k), degreeUnit[X](e, d, k, snd(fst(h)))) in
+    let r = concat(
+            path i => absInt(p(i)),
+            timesNat(absInt(deg(g)), absInt(deg(k))),
+            absMulInt(deg(g), deg(k))
+        ) in
+    concat3(
+        r,
+        timesNat(absInt(deg(g)), q(i1)),
+        path i => timesNat(absInt(deg(g)), q(i)),
+        absInt(deg(g)),
+        plusZeroRight(absInt(deg(g)))
+    )
+
+// Conversely choose a sign sending the degree of g to that of f.
+// A representative k of this unit degree is an equivalence. Its
+// existence and the homotopy f ~ g k both stay under truncation.
+private opaque overAtMagnitude[X: Type](
+    e: BiEquiv(SetTrunc(X -> X), Int),
+    d: DegreeLaws[X](e),
+    f: X -> X,
+    g: X -> X,
+    p: Path(Nat, absInt(mapDegree[X](e, f)), absInt(mapDegree[X](e, g)))
+): Trunc(EquivOver[X, X, X](f, g)) =
+    let deg = mapDegree[X](e) in
+    let sign = signFromMagnitude(deg(g), deg(f), sym(p)) in
+    let b = fst(sign) in
+    let V = FiberOf(X -> X, Int, deg, signedOne(b)) in
+    let T = EquivOver[X, X, X](f, g) in
+    truncRec[V, Trunc(T)](
+        λ v => let k = fst(v) in
+        let u = transport(path i => IsUnit(integerRing, snd(v)(rev(i))), signedOneUnit(b)) in
+        let z = degreeBiInv[X](e, d, k, u) in
+        let r = degreePrecomposeSign[X](e, d, g, k, b, snd(v)) in
+        let a = concat(r, deg(f), snd(sign)) in
+        let w = λ x: X => g(k(x)) in
+        truncMap[Path(X -> X, f, w), T](
+            λ q => ((k, z), λ x => path i => q(i, x)),
+            fst(classPath[X -> X, Int](e, f, w))(sym(a))
+        ),
+        truncIsProp(T),
+        degreeOnto[X](e, signedOne(b))
+    )
+
+pub def sameMapsOver[X: Type](e: BiEquiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X, g: X -> X): BiEquiv(
+    Path(Nat, absInt(mapDegree[X](e, f)), absInt(mapDegree[X](e, g))),
+    Trunc(EquivOver[X, X, X](f, g))
+) =
+    let T = EquivOver[X, X, X](f, g) in
+    let m = absInt(mapDegree[X](e, f)) in
+    let n = absInt(mapDegree[X](e, g)) in
+    propEquiv[Path(Nat, m, n), Trunc(T)](
+        natSet(m, n),
+        truncIsProp(T),
+        overAtMagnitude[X](e, d, f, g),
+        truncRec[T, Path(Nat, m, n)](overMagnitude[X](e, d, f, g), natSet(m, n))
+    )
+
+// Truncate the whole family, retaining its coherence around loops.
+pub def sameMapFibers[X: Type](e: BiEquiv(SetTrunc(X -> X), Int), d: DegreeLaws[X](e), f: X -> X, g: X -> X): BiEquiv(
+    Path(Nat, absInt(mapDegree[X](e, f)), absInt(mapDegree[X](e, g))),
+    Trunc(Pi(x: X, BiEquiv(FiberOf(X, X, f, x), FiberOf(X, X, g, x))))
+) =
+    let U = EquivOver[X, X, X](f, g) in
+    let V = Pi(x: X, BiEquiv(FiberOf(X, X, f, x), FiberOf(X, X, g, x))) in
+    let P = Path(Nat, absInt(mapDegree[X](e, f)), absInt(mapDegree[X](e, g))) in
+    composeEquiv[P, Trunc(U), Trunc(V)](sameMapsOver[X](e, d, f, g), truncEquiv[U, V](fiberClassification[X, X, X](f, g)))
+
+pub def decideMapFibers[X: Type](
+    e: BiEquiv(SetTrunc(X -> X), Int),
+    d: DegreeLaws[X](e),
+    f: X -> X,
+    g: X -> X,
+    m: Int,
+    n: Int,
+    p: Path(Int, mapDegree[X](e, f), m),
+    q: Path(Int, mapDegree[X](e, g), n)
+): Decidable(Trunc(Pi(x: X, BiEquiv(FiberOf(X, X, f, x), FiberOf(X, X, g, x))))) =
+    let T = Trunc(Pi(x: X, BiEquiv(FiberOf(X, X, f, x), FiberOf(X, X, g, x)))) in
+    let a = transport(
+            path i => BiEquiv(Path(Nat, absInt(p(i)), absInt(q(i))), T),
+            sameMapFibers[X](e, d, f, g)
+        ) in
+    mapDecision[Path(Nat, absInt(m), absInt(n)), T](fst(a), fst(snd(snd(a))), decideNat(absInt(m), absInt(n)))
+
+pub def sameCircleFibers(f: Circle_ -> Circle_, g: Circle_ -> Circle_): BiEquiv(
+    Path(Nat, absInt(circleMapDegree(f)), absInt(circleMapDegree(g))),
+    Trunc(Pi(x: Circle_, BiEquiv(FiberOf(Circle_, Circle_, f, x), FiberOf(Circle_, Circle_, g, x))))
+) =
+    sameMapFibers[Circle_](circleMapClasses, circleDegreeLaws, f, g)
+
+pub def sameSphereFibers(f: Sphere -> Sphere, g: Sphere -> Sphere): BiEquiv(
+    Path(Nat, absInt(sphereMapDegree(f)), absInt(sphereMapDegree(g))),
+    Trunc(Pi(x: Sphere, BiEquiv(FiberOf(Sphere, Sphere, f, x), FiberOf(Sphere, Sphere, g, x))))
+) =
+    sameMapFibers[Sphere](sphereMapClasses, sphereDegreeLaws, f, g)

@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { awayRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/isomorphism.jhl" { IsSchemeIso }
+import "../geometry/morphism.jhl" { Functions, Global, globalExt }
+import "../geometry/openscheme.jhl" { openScheme, openSections, principalIso }
+import "../geometry/scheme.jhl" {
+    GlobalSections,
+    Scheme,
+    SchemeMorphism,
+    affineScheme,
+    composeScheme,
+    idScheme,
+    pullGlobal,
+    pullGlobalCompose,
+    schemeSpace
+}
+import "../geometry/space.jhl" { Open }
+import "../geometry/zariski.jhl" { distinguished }
+import "principalsections.jhl" { PrincipalSections }
+
+private opaque pullBackAgain(
+    X: Scheme,
+    Y: Scheme,
+    f: SchemeMorphism(X, Y),
+    g: SchemeMorphism(Y, X),
+    e: Path(SchemeMorphism(X, X), composeScheme(X, Y, X, f, g), idScheme(X)),
+    a: GlobalSections(X)
+): Path(GlobalSections(X), pullGlobal(X, Y, f, pullGlobal(Y, X, g, a)), a) =
+    let b = pullGlobal(X, X, idScheme(X), a) in
+    joinFunctorLaw(
+        sym(pullGlobalCompose(X, Y, X, f, g, a)),
+        a,
+        joinFunctorLaw(path i => pullGlobal(X, X, e(i), a), a, globalExt(fst(X), b, a, λ p => refl))
+    )
+
+// Pullback along an isomorphism identifies the global sections.
+pub opaque isoPullGlobal(X: Scheme, Y: Scheme, f: SchemeMorphism(X, Y), h: IsSchemeIso(X, Y, f)): BiInv(GlobalSections(Y), GlobalSections(X), pullGlobal(X, Y, f)) =
+    let g = fst(h) in
+    let back = pullGlobal(Y, X, g) in
+    (
+        (back, pullBackAgain(Y, X, g, f, snd(snd(h)))),
+        (back, pullBackAgain(X, Y, f, g, fst(snd(h))))
+    )
+
+// Restrict to an open subscheme and pull back to a chart presenting it.
+pub def openChartPull(
+    X: Scheme,
+    U: Open(schemeSpace(X)),
+    Y: Scheme,
+    m: SchemeMorphism(Y, openScheme(X, U)),
+    a: Functions(fst(X), U)
+): GlobalSections(Y) =
+    pullGlobal(Y, openScheme(X, U), m, fst(openSections(X, U))(a))
+
+pub opaque openChartBiInv(
+    X: Scheme,
+    U: Open(schemeSpace(X)),
+    Y: Scheme,
+    m: SchemeMorphism(Y, openScheme(X, U)),
+    h: IsSchemeIso(Y, openScheme(X, U), m)
+): BiInv(Functions(fst(X), U), GlobalSections(Y), openChartPull(X, U, Y, m)) =
+    let B = openScheme(X, U) in
+    let e = openSections(X, U) in
+    composeBiInv[Functions(fst(X), U), GlobalSections(B), GlobalSections(Y)](fst(e), pullGlobal(Y, B, m), snd(e), isoPullGlobal(Y, B, m, h))
+
+pub def principalPull[A: Type](C: CommRing(A), f: A): PrincipalSections(C, f) -> Global(affineSpace(awayRing(C, f))) =
+    openChartPull(
+        affineScheme(C),
+        distinguished(C, f),
+        affineScheme(awayRing(C, f)),
+        fst(principalIso(C, f))
+    )
+
+pub opaque principalPullBiInv[A: Type](C: CommRing(A), f: A): BiInv(PrincipalSections(C, f), Global(affineSpace(awayRing(C, f))), principalPull(C, f)) =
+    let e = principalIso(C, f) in
+    openChartBiInv(affineScheme(C), distinguished(C, f), affineScheme(awayRing(C, f)), fst(e), snd(e))

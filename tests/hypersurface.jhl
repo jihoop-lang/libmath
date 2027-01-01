@@ -1,0 +1,172 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2, dualResidue, dualRing }
+import "../algebra/dualextension.jhl" { dualScalar }
+import "../algebra/extension.jhl" { baseZero, extensionLift }
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/image.jhl" { InImage }
+import "../algebra/module.jhl" { Module, regularModule, restrictScalars }
+import "../algebra/polynomial.jhl" { Polynomial, polyEvalHom, polyRing, polyScalar, polyVar }
+import "../algebra/principalideal.jhl" { Multiples, principalIdeal }
+import "../algebra/principalquotient.jhl" {
+    PrincipalQuotient,
+    liftPrincipal,
+    principalComposite,
+    principalQuotientRing,
+    principalResidue
+}
+import "../algebra/rightexact.jhl" { Cokernel, cokernelMap }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../algebra/scalars.jhl" { ringLinear }
+import "../differential/derivation.jhl" { mapDerivation, pullDerivation }
+import "../differential/dualforms.jhl" { dualDifferential }
+import "../differential/extended.jhl" { ExtendedForms, extendedDifferential, extendedFormsMap, extendedFormsModule }
+import "../differential/hypersurface.jhl" {
+    HypersurfaceIso,
+    hypersurfaceExact,
+    hypersurfaceIso,
+    hypersurfaceRelation,
+    hypersurfaceRelationOne,
+    hypersurfaceZero
+}
+import "../differential/kahler.jhl" { Kahler, differential, formAdd, formScale, formZero, kahlerD, kahlerLift, kahlerModule }
+import "../differential/principal.jhl" { principalDerivations }
+import "../differential/quotient.jhl" { DerivationMod, ResidueDerivation }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+
+// A = F₂[x,y], B = A/(xy). Test the single relation and a
+// transverse displacement at the smooth point (1,0).
+private def A(): Type = Polynomial(Bool, f2CommRing, Bool)
+
+private def C(): CommRing(A) = polyRing(f2CommRing, Bool)
+
+private def h(): RingHom(Bool, A, f2CommRing, C) = polyScalar(f2CommRing, Bool)
+
+private def x(): A = polyVar(Bool, f2CommRing, Bool, false)
+
+private def y(): A = polyVar(Bool, f2CommRing, Bool, true)
+
+private def a(): A = times(fst(C), x, y)
+
+private def B(): Type = PrincipalQuotient(C, a)
+
+private def D(): CommRing(B) = principalQuotientRing(C, a)
+
+private def k(): RingHom(A, B, C, D) = principalResidue(C, a)
+
+private def j(): RingHom(Bool, B, f2CommRing, D) =
+    principalComposite[Bool, A](f2CommRing, C, h, a)
+
+private def Y(): Type = ExtendedForms[Bool, A, B](f2CommRing, C, D, h, k)
+
+private def Z(): Type = Kahler[Bool, B](f2CommRing, D, j)
+
+private def d(): A -> Y = extendedDifferential[Bool, A, B](f2CommRing, C, D, h, k)
+
+private def f(): B -> Y = fst(fst(hypersurfaceRelation[Bool, A](f2CommRing, C, h, a)))
+
+private def g(): Y -> Z = fst(fst(extendedFormsMap[Bool, A, B](f2CommRing, C, D, h, k)))
+
+private lemma relation(): Path(Z, g(d(a)), formZero(Bool, B, D, fst(j))) =
+    let p = hypersurfaceRelationOne[Bool, A](f2CommRing, C, h, a) in
+    concat(
+        path i => g(p(rev(i))),
+        formZero(Bool, B, D, fst(j)),
+        hypersurfaceZero[Bool, A](f2CommRing, C, h, a, ringOne(fst(D)))
+    )
+
+// In Ω¹(B/F₂) this is x·dy + y·dx = 0.
+private lemma jacobianRelation(): Path(
+    Z,
+    formAdd(
+        Bool,
+        B,
+        D,
+        fst(j),
+        formScale(Bool, B, D, fst(j), fst(k)(x), g(d(y))),
+        formScale(Bool, B, D, fst(j), fst(k)(y), g(d(x)))
+    ),
+    formZero(Bool, B, D, fst(j))
+) =
+    let p = fst(snd(kahlerD[Bool, B](f2CommRing, D, j)))(fst(k)(x))(fst(k)(y)) in
+    concat(sym(p), formZero(Bool, B, D, fst(j)), relation)
+
+private lemma generated(w: Y, p: Path(Z, g(w), formZero(Bool, B, D, fst(j)))): InImage[B, Y](f, w) =
+    fst(snd(hypersurfaceExact[Bool, A](f2CommRing, C, h, a))(w))(p)
+
+// A first-order displacement in y at (1,0) has d(xy) = 1. It
+// detects the relation before passing to the cokernel.
+private def transverse(): RingHom(A, DualF2, C, dualRing) =
+    polyEvalHom[Bool, DualF2](f2CommRing, Bool, dualRing, dualScalar(f2CommRing), λ i => (not(i), i))
+
+private def point(): RingHom(B, Bool, D, f2CommRing) =
+    liftPrincipal[A, Bool](
+        C,
+        a,
+        f2CommRing,
+        composeRingHom[A, DualF2, Bool](C, dualRing, f2CommRing, transverse, dualResidue),
+        refl
+    )
+
+private def W(): Module(B, Bool, D) =
+    restrictScalars[B, Bool, Bool](D, f2CommRing, point, regularModule(f2CommRing))
+
+private def t(): DerivationMod[Bool, A, Bool](f2CommRing, C, h, Multiples(C, a), principalIdeal(C, a), W) =
+    let U = restrictScalars[DualF2, Bool, Bool](dualRing, f2CommRing, dualResidue, regularModule(f2CommRing)) in
+    let r = mapDerivation[Bool, DualF2, DualF2, Bool](
+            f2CommRing,
+            dualRing,
+            dualScalar(f2CommRing),
+            regularModule(dualRing),
+            U,
+            ringLinear[DualF2, Bool](dualRing, f2CommRing, dualResidue),
+            dualDifferential(f2CommRing, refl)
+        ) in
+    pullDerivation[Bool, A, DualF2, Bool](f2CommRing, C, dualRing, h, transverse, U, r)
+
+private def read(): Y -> Bool =
+    let L = Kahler[Bool, A](f2CommRing, C, h) in
+    let l = kahlerLift[Bool, A, Bool](f2CommRing, C, h, restrictScalars[A, B, Bool](C, D, k, W), t) in
+    fst(fst(extensionLift[A, B, L, Bool](C, D, k, kahlerModule[Bool, A](f2CommRing, C, h), W, l)))
+
+private lemma detected(): Path(Bool, read(d(a)), true) = refl
+
+private lemma nonzero(p: Path(
+        Y,
+        d(a),
+        baseZero(
+            A,
+            B,
+            Kahler[Bool, A](f2CommRing, C, h),
+            C,
+            D,
+            k,
+            kahlerModule[Bool, A](f2CommRing, C, h)
+        )
+    )): Empty =
+    trueNonzero(path i => read(p(i)))
+
+private lemma cannotDescend(
+    e: ResidueDerivation[Bool, A, Bool](f2CommRing, C, h, Multiples(C, a), principalIdeal(C, a), W),
+    p: Pi(b: A, Path(Bool, fst(fst(t))(b), fst(fst(e))(fst(k)(b))))
+): Empty =
+    let e0 = principalDerivations[Bool, A, Bool](f2CommRing, C, h, a, W) in
+    trueNonzero(concat(p(a), false, snd(fst(e0)(e))))
+
+private def V(): Module(B, Y, D) = extendedFormsModule[Bool, A, B](f2CommRing, C, D, h, k)
+
+private def Q(): Type =
+    Cokernel[B, B, Y](D, regularModule(D), V, hypersurfaceRelation[Bool, A](f2CommRing, C, h, a))
+
+private def q(): Y -> Q =
+    fst(fst(cokernelMap[B, B, Y](D, regularModule(D), V, hypersurfaceRelation[Bool, A](f2CommRing, C, h, a))))
+
+private def iso(): HypersurfaceIso[Bool, A](f2CommRing, C, h, a) =
+    hypersurfaceIso[Bool, A](f2CommRing, C, h, a)
+
+private lemma forward_(b: A): Path(Z, fst(fst(fst(iso)))(q(d(b))), differential(Bool, B, D, fst(j), fst(k)(b))) =
+    refl
+
+private lemma backward_(b: A): Path(Q, fst(fst(snd(fst(iso))))(differential(Bool, B, D, fst(j), fst(k)(b))), q(d(b))) =
+    refl

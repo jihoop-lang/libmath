@@ -1,0 +1,65 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../algebra/subgroup.jhl" { differenceUnique }
+import "../cohomology/cupdata.jhl" { GradedAction, GradedAdd, GradedRule }
+import "../cohomology/generatedproduct.jhl" { generatedProduct }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../differential/kahler.jhl" { differential }
+import "differential.jhl" { exteriorD, exteriorHom, exteriorScale, exteriorWedgeD }
+import "forms.jhl" { Forms, formsModule, wedgeD, wedgeDLinear }
+import "gradedext.jhl" { formsHomExtP }
+import "wedge.jhl" { wedge, wedgePrepend, wedgeRight }
+
+pub opaque wedgeExact[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), q: Nat): Pi(a: A, Pi(y: Forms[R, A](K, C, h, q), Path(
+    Forms[R, A](K, C, h, suc(q)),
+    wedge[R, A](K, C, h, suc(zero), q, differential(R, A, C, fst(h), a), y),
+    wedgeD[R, A](K, C, h, q, a, y)
+))) =
+    λ a => λ y => refl
+
+pub def wedgeAction[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): GradedAction[Forms[R, A](K, C, h)](λ n => fst(formsModule[R, A](K, C, h, n))) =
+    λ q => λ y => λ p => fst(wedgeRight[R, A](K, C, h, p, q, y))
+
+// Right multiplication commutes with da ∧ (-). Thus the product
+// laws on zero-forms determine them in every degree.
+pub opaque exteriorProductLaws[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C)): let X = Forms[R, A](K, C, h) in
+let G = λ n: Nat => fst(formsModule[R, A](K, C, h, n)) in
+let r = wedgeAction[R, A](K, C, h) in
+Sigma(add: GradedAdd[X](G, r), GradedRule[X](G, exteriorHom[R, A](K, C, h), r)) =
+    let X = Forms[R, A](K, C, h) in
+    let G = λ n: Nat => fst(formsModule[R, A](K, C, h, n)) in
+    let t = λ a: A => λ p: Nat => fst(wedgeDLinear[R, A](K, C, h, p, a)) in
+    let w = wedge[R, A](K, C, h) in
+    let step = wedgePrepend[R, A](K, C, h) in
+    let d = exteriorD[R, A](K, C, h) in
+    generatedProduct[A, X](
+        G,
+        t,
+        formsHomExtP[R, A, X](K, C, h, G),
+        exteriorHom[R, A](K, C, h),
+        exteriorWedgeD[R, A](K, C, h),
+        wedgeAction[R, A](K, C, h),
+        λ q => λ y => λ p => λ a => λ x => step(p, q, a, x, y),
+        λ q => fst(snd(snd(formsModule[R, A](K, C, h, q)))),
+        λ q => λ y => λ a => let v = d(q, y) in
+        let H = fst(G(suc(q))) in
+        let z = w(zero, suc(q), a, v) in
+        let b = w(suc(zero), q, d(zero, a), y) in
+        let c = d(q, w(zero, q, a, y)) in
+        differenceUnique[X(suc(q))](
+            H,
+            b,
+            c,
+            z,
+            path i => hcomp(
+                X(suc(q)),
+                mul[X(suc(q))](H, wedgeExact[R, A](K, C, h, q, a, y, i), z),
+                rev(i),
+                path j => mul[X(suc(q))](H, b, z),
+                i,
+                path j => exteriorScale[R, A](K, C, h, q, a, y, rev(j))
+            )
+        )
+    )

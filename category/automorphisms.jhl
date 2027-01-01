@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, makeGroup }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "../algebra/monoid.jhl" { Monoid, makeMonoid }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../topology/loopgroup.jhl" { concatRefl, loopGroup }
+import "category.jhl" { Category, Hom, catAssoc, catId, compose, homSet, idThen, thenId }
+import "core.jhl" { coreCategory, coreFunctor, coreInverse }
+import "fullyfaithful.jhl" { fullyFaithfulIso }
+import "functor.jhl" { FullyFaithful, Functor, mapArrow, mapCompose }
+import "isomorphism.jhl" { Iso, inverseIso, isoCompose }
+import "univalent.jhl" {
+    IsUnivalent,
+    idToIso,
+    idToIsoRefl,
+    isoToPath,
+    isoToPathBeta,
+    isoToPathEta,
+    objectPathSet
+}
+
+// Both multiplication and concatenation follow the order of travel.
+pub def endomorphismMonoid.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O): Monoid(Hom(C, x, x)) =
+    makeMonoid[Hom(C, x, x)](
+        compose(C, x, x, x),
+        homSet(C, x, x),
+        catAssoc(C, x, x, x, x),
+        catId(C, x),
+        idThen(C, x, x),
+        thenId(C, x, x)
+    )
+
+pub def automorphismGroup.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O): Group(Iso(C, x, x)) =
+    let triangles = λ d: Iso(C, x, x) => snd(coreInverse(C, x, x, d)) in
+    makeGroup(
+        endomorphismMonoid(coreCategory(C), x),
+        inverseIso(C, x, x),
+        λ d => snd(triangles(d)),
+        λ d => fst(triangles(d))
+    )
+
+// Restrict the core functor to endomorphisms of the chosen object.
+pub def automorphismMap.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    x: A
+): GroupHom(
+    Iso(C, x, x),
+    Iso(D, fst(F)(x), fst(F)(x)),
+    automorphismGroup(C, x),
+    automorphismGroup(D, fst(F)(x))
+) =
+    let K = coreFunctor.{a, u, b, v}[A, B](C, D, F) in
+    (
+        mapArrow.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D), K, x, x),
+        mapCompose.{a, u, b, v}[A, B](coreCategory(C), coreCategory(D), K, x, x, x)
+    )
+
+pub def fullyFaithfulAut.{a = 0, u = 0, b = 0, v = 0}[A: Type(a), B: Type(b)](
+    C: Category.{a, u}(A),
+    D: Category.{b, v}(B),
+    F: Functor.{a, u, b, v}[A, B](C, D),
+    full: FullyFaithful.{a, u, b, v}[A, B](C, D, F),
+    x: A
+): GroupIso(
+    Iso(C, x, x),
+    Iso(D, fst(F)(x), fst(F)(x)),
+    automorphismGroup(C, x),
+    automorphismGroup(D, fst(F)(x))
+) =
+    let y = fst(F)(x) in
+    groupIsoOfEquiv[Iso(C, x, x), Iso(D, y, y)](
+        automorphismGroup(C, x),
+        automorphismGroup(D, y),
+        fullyFaithfulIso.{a, u, b, v}[A, B](C, D, F, full, x, x),
+        snd(automorphismMap.{a, u, b, v}[A, B](C, D, F, x))
+    )
+
+// Induct on the final path. At reflexivity, the two composites reduce
+// to the first isomorphism by the right unit laws for paths and arrows.
+pub lemma idToIsoConcat.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), x: O, y: O, z: O, p: Path(O, x, y), q: Path(O, y, z)): Path(
+    Iso(C, x, z),
+    idToIso(C, x, z, concat(p, z, q)),
+    isoCompose(C, x, y, z, idToIso(C, x, y, p), idToIso(C, y, z, q))
+) =
+    let d = idToIso(C, x, y, p) in
+    let goal = λ w: O => λ r: Path(O, y, w) => Path(
+            Iso(C, x, w),
+            idToIso(C, x, w, concat(p, w, r)),
+            isoCompose(C, x, y, w, d, idToIso(C, y, w, r))
+        ) in
+    transport(
+        path i => goal(q(i), path j => q(i & j)),
+        path i => hcomp(
+            Iso(C, x, y),
+            thenId(coreCategory(C), x, y, d, rev(i)),
+            rev(i),
+            path j => idToIso(C, x, y, concatRefl(p, rev(j))),
+            i,
+            path j => isoCompose(C, x, y, y, d, idToIsoRefl(C, y, rev(j)))
+        )
+    )
+
+// Apply the forward equivalence. The two edges of this square are
+// the triangle laws at the factors and at their composite.
+pub opaque isoToPathCompose.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    U: IsUnivalent(C),
+    x: O,
+    y: O,
+    z: O,
+    d: Iso(C, x, y),
+    e: Iso(C, y, z)
+): Path(
+    Path(O, x, z),
+    isoToPath(C, U, x, z, isoCompose(C, x, y, z, d, e)),
+    concat(isoToPath(C, U, x, y, d), z, isoToPath(C, U, y, z, e))
+) =
+    let c = isoCompose(C, x, y, z) in
+    let p = isoToPath(C, U, x, y, d) in
+    let q = isoToPath(C, U, y, z, e) in
+    let r = isoToPath(C, U, x, z, c(d, e)) in
+    let s = concat(p, z, q) in
+    let beta = isoToPathBeta(C, U) in
+    let right = path i => hcomp(
+            Iso(C, x, z),
+            idToIsoConcat(C, x, y, z, p, q, rev(i)),
+            rev(i),
+            path j => c(beta(x, y, d, j), beta(y, z, e, j)),
+            i,
+            path j => idToIso(C, x, z, s)
+        ) in
+    biInjective(
+        idToIso(C, x, z),
+        U(x, z),
+        r,
+        s,
+        concat(beta(x, z, c(d, e)), idToIso(C, x, z, s), right)
+    )
+
+pub def objectLoopGroup.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O): Group(Path(O, x, x)) =
+    loopGroup(O, x, objectPathSet(C, U, x, x))
+
+pub def objectLoopIso.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C), x: O): GroupIso(Path(O, x, x), Iso(C, x, x), objectLoopGroup(C, U, x), automorphismGroup(C, x)) =
+    (
+        (idToIso(C, x, x), idToIsoConcat(C, x, x, x)),
+        (
+            (isoToPath(C, U, x, x), isoToPathCompose(C, U, x, x, x)),
+            (isoToPathEta(C, U, x, x), isoToPathBeta(C, U, x, x))
+        )
+    )

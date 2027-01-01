@@ -1,0 +1,285 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, down, downUp, intInd, intZero, up, upDown }
+import "../data/intset.jhl" { intSet }
+import "../data/nat.jhl" { Nat, plusNat, suc, timesNat, zero }
+import "../data/natorder.jhl" {
+    NatBefore,
+    beforeSuccessor,
+    decideNat,
+    natLess,
+    natTrans,
+    nothingBeforeZero,
+    shortenBefore
+}
+import "../data/slotindex.jhl" { BoundedNat }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { proved, refuted }
+import "../foundations/empty.jhl" { Empty, absurd, negationProp }
+import "../foundations/proposition.jhl" { propEquiv, propLine }
+import "../foundations/sets.jhl" { boolSet, subtypePath }
+import "group.jhl" { cancelLeft }
+import "grouphom.jhl" { homInverse }
+import "intdomain.jhl" { absZeroInt }
+import "integerring.jhl" { mulInt }
+import "intgroup.jhl" { addAssoc, addComm, integerAbelian, integerGroup, negInt, upAdd, zeroAdd }
+import "intpower.jhl" { intPowerAdd, intPowerHom, intPowerUp, intTimesHom }
+import "intunits.jhl" { absInt, absMulInt, absNegInt }
+import "subgroup.jhl" { difference, differenceUnique, mulDifference }
+
+// The remainder is always nonnegative and strictly below the absolute
+// value of the divisor. Keeping the equation last lets both numbers compute.
+pub def IntDivision(d: Int, x: Int): Type =
+    Sigma(q: Int, Sigma(r: BoundedNat(absInt(d)), Path(Int, addInt(mulInt(d, q), Above(fst(r))), x)))
+
+// Increment the remainder, carrying into the quotient at the last index.
+private def carry(
+    n: Nat,
+    x: Int,
+    q: Int,
+    r: Nat,
+    b: NatBefore(r, suc(n)),
+    p: Path(Int, addInt(mulInt(Above(suc(n)), q), Above(r)), x)
+): IntDivision(Above(suc(n)), up(x)) =
+    let d = Above(suc(n)) in
+    let y = mulInt(d, q) in
+    let s = path i => up(p(i)) in
+    match decideNat(r, n) {
+        proved(e) => (
+                up(q),
+                (
+                    (zero, refl),
+                    concat3(
+                        intPowerUp(integerGroup, d, q),
+                        addInt(y, Above(suc(r))),
+                        path i => addInt(y, Above(suc(e(rev(i))))),
+                        up(x),
+                        s
+                    )
+                )
+            ),
+        refuted(no) => (q, ((suc(r), shortenBefore(r, n, b, no)), s))
+    }
+
+// Decrementing at zero borrows a full turn from the quotient.
+private def borrow(n: Nat, x: Int, q: Int, r: Nat): NatBefore(r, suc(n)) -> Path(Int, addInt(mulInt(Above(suc(n)), q), Above(r)), x) -> IntDivision(Above(suc(n)), down(x)) =
+    let d = Above(suc(n)) in
+    match r {
+        zero => λ b => λ p => let z = addInt(mulInt(d, down(q)), Above(n)) in
+            let s = concat3(
+                    sym(intPowerUp(integerGroup, d, down(q))),
+                    mulInt(d, q),
+                    path i => mulInt(d, upDown(q, i)),
+                    x,
+                    p
+                ) in
+            (
+                down(q),
+                (
+                    (n, beforeSuccessor(n)),
+                    concat(sym(downUp(z)), down(x), path i => down(s(i)))
+                )
+            ),
+        suc(t) => λ b => λ p => let z = addInt(mulInt(d, q), Above(t)) in
+            let v = natTrans(t, n, suc(n), b, beforeSuccessor(n)) in
+            (q, ((t, v), concat(sym(downUp(z)), down(x), path i => down(p(i)))))
+    }
+
+pub def dividePositive(n: Nat, x: Int): IntDivision(Above(suc(n)), x) =
+    intInd(
+        IntDivision(Above(suc(n))),
+        (intZero, ((zero, refl), refl)),
+        λ t => λ v => carry(n, t, fst(v), fst(fst(snd(v))), snd(fst(snd(v))), snd(snd(v))),
+        λ t => λ v => borrow(n, t, fst(v), fst(fst(snd(v))), snd(fst(snd(v))), snd(snd(v))),
+        x
+    )
+
+// Negating both factors preserves the product. Reuse the same
+// remainder when changing from a positive to a negative divisor.
+pub opaque mulIntNegPair(d: Int, q: Int): Path(Int, mulInt(d, negInt(q)), mulInt(negInt(d), q)) =
+    let G = integerGroup in
+    concat(
+        homInverse[Int, Int](G, G, intPowerHom(G, d), q),
+        mulInt(negInt(d), q),
+        sym(homInverse[Int, Int](G, G, intTimesHom(integerAbelian, q), d))
+    )
+
+pub def divideInt(d: Int): (Path(Int, d, intZero) -> Empty) -> Pi(x: Int, IntDivision(d, x)) =
+    match d {
+        Above(m) => match m {
+                zero => λ no => λ x => absurd(IntDivision(intZero, x), no(refl)),
+                suc(n) => λ no => dividePositive(n)
+            },
+        Below(n) => λ no => λ x => let v = dividePositive(n, x) in
+            let q = fst(v) in
+            let r = fst(snd(v)) in
+            let p = path i => addInt(mulIntNegPair(Below(n), q, i), Above(fst(r))) in
+            (negInt(q), (r, concat(p, x, snd(snd(v)))))
+    }
+
+pub def quotientInt(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int): Int =
+    fst(divideInt(d, h, x))
+
+pub def remainderInt(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int): Nat =
+    fst(fst(snd(divideInt(d, h, x))))
+
+pub lemma divideIntLaw(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int): Path(Int, addInt(mulInt(d, quotientInt(d, h, x)), Above(remainderInt(d, h, x))), x) =
+    snd(snd(divideInt(d, h, x)))
+
+pub lemma remainderBound(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int): NatBefore(remainderInt(d, h, x), absInt(d)) =
+    snd(fst(snd(divideInt(d, h, x))))
+
+// Any nonzero multiple of d has absolute value at least |d|.
+private opaque noSumBefore(n: Nat): Pi(m: Nat, NatBefore(plusNat(n, m), n) -> Empty) =
+    match n {
+        zero => nothingBeforeZero,
+        suc(_) with (ih) => ih
+    }
+
+private opaque smallProduct(n: Nat, m: Nat): NatBefore(timesNat(n, m), n) -> Path(Nat, m, zero) =
+    match m {
+        zero => λ h => refl,
+        suc(k) => λ h => absurd(Path(Nat, suc(k), zero), noSumBefore(n, timesNat(n, k), h))
+    }
+
+pub opaque smallIntFactor(
+    d: Int,
+    z: Int,
+    h: NatBefore(absInt(z), absInt(d)),
+    q: Int,
+    p: Path(Int, mulInt(d, q), z)
+): Path(Int, q, intZero) =
+    let n = absInt(d) in
+    let r = concat(path i => absInt(p(rev(i))), timesNat(n, absInt(q)), absMulInt(d, q)) in
+    absZeroInt(q, smallProduct(n, absInt(q), transport(path i => NatBefore(r(i), n), h)))
+
+// Removing one from both positive arguments preserves their difference.
+private opaque differenceStep(a: Nat, b: Nat): Path(
+    Int,
+    difference(integerGroup, Above(a), Above(b)),
+    difference(integerGroup, Above(suc(a)), Above(suc(b)))
+) =
+    let d = difference(integerGroup, Above(a), Above(b)) in
+    differenceUnique(
+        integerGroup,
+        Above(suc(a)),
+        Above(suc(b)),
+        d,
+        concat(
+            upAdd(Above(a), d),
+            Above(suc(b)),
+            path i => up(mulDifference(integerGroup, Above(a), Above(b), i))
+        )
+    )
+
+pub opaque differenceBound(n: Nat, a: Nat): Pi(b: Nat, NatBefore(a, n) -> NatBefore(b, n) -> NatBefore(absInt(difference(integerGroup, Above(a), Above(b))), n)) =
+    match a {
+        zero => λ b => λ p => λ q => transport(path i => NatBefore(absInt(zeroAdd(Above(b), rev(i))), n), q),
+        suc(x) with (ih) => λ b => match b {
+                zero => λ p => λ q => transport(path i => NatBefore(absNegInt(Above(suc(x)), rev(i)), n), p),
+                suc(y) => λ p => λ q => transport(
+                        path i => NatBefore(absInt(differenceStep(x, y, i)), n),
+                        ih(
+                            y,
+                            natTrans(x, suc(x), n, beforeSuccessor(x), p),
+                            natTrans(y, suc(y), n, beforeSuccessor(y), q)
+                        )
+                    )
+            }
+    }
+
+// Given d*a + r = d*b + s, the two remainders differ by d*(a-b).
+// Use distributivity over addition, then cancel d*b.
+private opaque remainderDifference(
+    d: Int,
+    a: Int,
+    b: Int,
+    r: Int,
+    s: Int,
+    p: Path(Int, addInt(mulInt(d, a), r), addInt(mulInt(d, b), s))
+): Path(Int, mulInt(d, difference(integerGroup, b, a)), difference(integerGroup, r, s)) =
+    let q = difference(integerGroup, b, a) in
+    let z = mulInt(d, q) in
+    let n = mulInt(d, b) in
+    let m = mulInt(d, a) in
+    let w = concat(
+            sym(intPowerAdd(integerGroup, d, b, q)),
+            m,
+            path i => mulInt(d, mulDifference(integerGroup, b, a, i))
+        ) in
+    let t = concat3(
+            path i => addInt(n, addComm(r, z, i)),
+            addInt(addInt(n, z), r),
+            sym(addAssoc(n, z, r)),
+            addInt(m, r),
+            path i => addInt(w(i), r)
+        ) in
+    let k = cancelLeft(integerGroup, n, addInt(r, z), s, concat(t, addInt(n, s), p)) in
+    differenceUnique(integerGroup, r, s, z, k)
+
+// The difference of the two bounded remainders has absolute value
+// below |d|, so the difference of the two quotients has to vanish.
+private opaque divisionQuotient(d: Int, x: Int, u: IntDivision(d, x), v: IntDivision(d, x)): Path(Int, fst(u), fst(v)) =
+    let a = fst(u) in
+    let b = fst(v) in
+    let r = fst(snd(u)) in
+    let s = fst(snd(v)) in
+    let e = concat(snd(snd(u)), addInt(mulInt(d, b), Above(fst(s))), sym(snd(snd(v)))) in
+    let p = remainderDifference(d, a, b, Above(fst(r)), Above(fst(s)), e) in
+    let h = differenceBound(absInt(d), fst(r), fst(s), snd(r), snd(s)) in
+    let t = smallIntFactor(
+            d,
+            difference(integerGroup, Above(fst(r)), Above(fst(s))),
+            h,
+            difference(integerGroup, b, a),
+            p
+        ) in
+    concat(sym(mulDifference(integerGroup, b, a)), b, path i => addInt(b, t(i)))
+
+// Once the quotients agree, cancel their common multiple of d.
+// The equation and bound are propositions, so the numbers determine
+// the entire record even before a nonzero divisor is supplied.
+pub opaque divisionProp(d: Int, x: Int, u: IntDivision(d, x), v: IntDivision(d, x)): Path(IntDivision(d, x), u, v) =
+    let r = Above(fst(fst(snd(u)))) in
+    let s = Above(fst(fst(snd(v)))) in
+    let m = mulInt(d, fst(u)) in
+    let n = mulInt(d, fst(v)) in
+    let q = divisionQuotient(d, x, u, v) in
+    let e = concat3(
+            snd(snd(u)),
+            addInt(n, s),
+            sym(snd(snd(v))),
+            addInt(m, s),
+            path i => addInt(mulInt(d, q(rev(i))), s)
+        ) in
+    let p = subtypePath[Nat](
+            λ y => NatBefore(y, absInt(d)),
+            λ y => boolSet(natLess(y, absInt(d)), true),
+            fst(snd(u)),
+            fst(snd(v)),
+            path i => absInt(cancelLeft(integerGroup, m, r, s, e, i))
+        ) in
+    let t = propLine(
+            path i => Path(Int, addInt(mulInt(d, q(i)), Above(fst(p(i)))), x),
+            snd(snd(u)),
+            snd(snd(v)),
+            intSet(addInt(n, s), x)
+        ) in
+    path i => (q(i), (p(i), t(i)))
+
+pub opaque divisionPath(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int, v: IntDivision(d, x)): Path(IntDivision(d, x), divideInt(d, h, x), v) =
+    divisionProp(d, x, divideInt(d, h, x), v)
+
+pub def divisionUnique(d: Int, h: Path(Int, d, intZero) -> Empty, x: Int): IsContr(IntDivision(d, x)) =
+    (divideInt(d, h, x), divisionPath(d, h, x))
+
+// The strict bound makes a division record impossible at d = 0.
+pub def divisionCriterion(d: Int, x: Int): BiEquiv(Path(Int, d, intZero) -> Empty, IntDivision(d, x)) =
+    let P = Path(Int, d, intZero) in
+    propEquiv[P -> Empty, IntDivision(d, x)](
+        negationProp(P),
+        divisionProp(d, x),
+        λ h => divideInt(d, h, x),
+        λ u => λ p => let r = fst(snd(u)) in
+        nothingBeforeZero(fst(r), transport(path i => NatBefore(fst(r), absInt(p(i))), snd(r)))
+    )

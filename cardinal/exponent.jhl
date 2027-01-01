@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/decidable.jhl" { Decidable, proved, refuted }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { FiberOf, fiberProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/unit.jhl" { One, star }
+import "arithmetic.jhl" { cardOne, cardPow, expObject }
+import "basic.jhl" { Cardinal, cardProp3 }
+import "bernstein.jhl" { ExcludedMiddle }
+import "monotone.jhl" { cardPowMonoBase }
+import "order.jhl" { CardLE, Injection, cardLE, cardLEProp, cardLETrans, embeds }
+
+// Extend a function along an injection by using a fixed value off the
+// image. Only membership in the image has to be decided.
+pub def extendValue[A: Type, C: Type, P: Type](f: A -> C, c: C, d: Decidable(P), get: P -> A): C =
+    match d {
+        proved(p) => f(get(p)),
+        refuted(_) => c
+    }
+
+pub opaque extendHit[A: Type, B: Type, C: Type](
+    j: Injection(A, B),
+    f: A -> C,
+    c: C,
+    a: A,
+    d: Decidable(FiberOf(A, B, fst(j), fst(j)(a)))
+): Path(C, extendValue[A, C, FiberOf(A, B, fst(j), fst(j)(a))](f, c, d, λ p => fst(p)), f(a)) =
+    match d {
+        proved(p) => path i => f(snd(j)(fst(p))(a)(snd(p))(i)),
+        refuted(no) => match no((a, refl)) {}
+    }
+
+pub def extendInjection[A: Type, B: Type, C: Type](em: ExcludedMiddle, s: IsSet(B), j: Injection(A, B), c: C): Injection(A -> C, B -> C) =
+    let F = FiberOf(A, B, fst(j)) in
+    let d = λ b: B => em(F(b), fiberProp[A, B](fst(j), s, snd(j), b)) in
+    let put = λ f: A -> C => λ b: B => extendValue[A, C, F(b)](f, c, d(b), λ p => fst(p)) in
+    let back = λ f: A -> C => λ a: A => extendHit[A, B, C](j, f, c, a, d(fst(j)(a))) in
+    (
+        put,
+        λ f => λ g => λ q => path i => λ a => hcomp(
+            C,
+            q(i, fst(j)(a)),
+            rev(i),
+            path k => back(f, a, k),
+            i,
+            path k => back(g, a, k)
+        )
+    )
+
+// The positive-base condition excludes the reversal 0^0 > 0^1.
+pub opaque cardPowMonoExponent(em: ExcludedMiddle, x: Cardinal, y: Cardinal, z: Cardinal): CardLE(cardOne, x) -> CardLE(y, z) -> CardLE(cardPow(x, y), cardPow(x, z)) =
+    let P = λ a: Cardinal => λ b: Cardinal => λ c: Cardinal => CardLE(cardOne, a) -> CardLE(b, c) -> CardLE(cardPow(a, b), cardPow(a, c)) in
+    cardProp3(
+        P,
+        λ a => λ b => λ c => λ u => λ v => path i => λ p => λ q => cardLEProp(cardPow(a, b), cardPow(a, c), u(p, q), v(p, q), i),
+        λ X => λ Y => λ Z => λ p => λ q => let D = embeds(expObject(X, Y), expObject(X, Z)) in
+        truncRec[Injection(One, fst(X)), fst(D)](
+            λ point => truncRec[Injection(fst(Y), fst(Z)), fst(D)](
+                λ j => cardLE(
+                    expObject(X, Y),
+                    expObject(X, Z),
+                    extendInjection[fst(Y), fst(Z), fst(X)](em, snd(Z), j, fst(point)(star))
+                ),
+                snd(D),
+                q
+            ),
+            snd(D),
+            p
+        ),
+        x,
+        y,
+        z
+    )
+
+pub lemma cardPowMono(
+    em: ExcludedMiddle,
+    x: Cardinal,
+    y: Cardinal,
+    a: Cardinal,
+    b: Cardinal,
+    pos: CardLE(cardOne, a),
+    p: CardLE(x, a),
+    q: CardLE(y, b)
+): CardLE(cardPow(x, y), cardPow(a, b)) =
+    cardLETrans(
+        cardPow(x, y),
+        cardPow(a, y),
+        cardPow(a, b),
+        cardPowMonoBase(x, a, y, p),
+        cardPowMonoExponent(em, a, y, b, pos, q)
+    )

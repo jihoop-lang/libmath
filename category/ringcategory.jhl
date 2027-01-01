@@ -1,0 +1,73 @@
+// Converted to Jihoop Lambda by jhl port.
+pub import "../algebra/ring.jhl" { RingObject }
+import "../algebra/ringhom.jhl" { RingLaws, composeRingHom, idRingHom, ringHomExt, ringLawsProp, ringSet }
+import "../foundations/cubical.jhl" { sym }
+import "category.jhl" { Category, Hom, catId, compose }
+import "functor.jhl" { ArrowMap, Functor, FunctorOn, Transformation, mapArrow }
+import "structured.jhl" { structuredCategory }
+
+pub def ringCategory.{u = 0}(): Category.{u + 1, u}(RingObject.{u}) =
+    structuredCategory.{u + 1, u}[RingObject.{u}](
+        λ x => fst(x),
+        λ x => ringSet(snd(x)),
+        λ x => λ y => RingLaws[fst(x), fst(y)](snd(x), snd(y)),
+        λ x => λ y => ringLawsProp[fst(x), fst(y)](snd(x), snd(y)),
+        λ x => snd(idRingHom(snd(x))),
+        λ x => λ y => λ z => λ f => λ g => snd(composeRingHom[fst(x), fst(y), fst(z)](snd(x), snd(y), snd(z), f, g))
+    )
+
+// Pointwise proofs suffice to build a functor into rings. The resulting
+// laws compare the entire homomorphisms, including their witnesses.
+pub def ringFunctorOn.{o = 0, h = 0, u = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    R: O -> RingObject.{u},
+    m: ArrowMap.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}, R),
+    id: Pi(x: O, Pi(a: fst(R(x)), Path(fst(R(x)), fst(m(x, x, catId(C, x)))(a), a))),
+    law: Pi(x: O, Pi(y: O, Pi(z: O, Pi(f: Hom(C, x, y), Pi(g: Hom(C, y, z), Pi(a: fst(R(x)), Path(
+        fst(R(z)),
+        fst(m(y, z, g))(fst(m(x, y, f))(a)),
+        fst(m(x, z, compose(C, x, y, z, f, g)))(a)
+    )))))))
+): FunctorOn.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}, R) =
+    let ext = λ x: O => λ y: O => ringHomExt[fst(R(x)), fst(R(y))](snd(R(x)), snd(R(y))) in
+    let c = compose(ringCategory.{u}) in
+    (
+        m,
+        (
+            λ x => ext(x, x, m(x, x, catId(C, x)), idRingHom(snd(R(x))), id(x)),
+            λ x => λ y => λ z => λ f => λ g => ext(
+                x,
+                z,
+                m(x, z, compose(C, x, y, z, f, g)),
+                c(R(x), R(y), R(z), m(x, y, f), m(y, z, g)),
+                λ a => sym(law(x, y, z, f, g, a))
+            )
+        )
+    )
+
+pub def ringTransformation.{o = 0, h = 0, u = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    F: Functor.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}),
+    G: Functor.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}),
+    t: Pi(x: O, Hom(ringCategory.{u}, fst(F)(x), fst(G)(x))),
+    square: Pi(x: O, Pi(y: O, Pi(f: Hom(C, x, y), Pi(a: fst(fst(F)(x)), Path(
+        fst(fst(G)(y)),
+        fst(t(y))(fst(fst(snd(F))(x)(y)(f))(a)),
+        fst(fst(snd(G))(x)(y)(f))(fst(t(x))(a))
+    )))))
+): Transformation.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}, F, G) =
+    let p = fst(F) in
+    let q = fst(G) in
+    let m = mapArrow.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}, F) in
+    let n = mapArrow.{o, h, u + 1, u}[O, RingObject.{u}](C, ringCategory.{u}, G) in
+    let c = compose(ringCategory.{u}) in
+    (
+        t,
+        λ x => λ y => λ f => ringHomExt[fst(p(x)), fst(q(y))](
+            snd(p(x)),
+            snd(q(y)),
+            c(p(x), q(x), q(y), t(x), n(x, y, f)),
+            c(p(x), p(y), q(y), m(x, y, f), t(y)),
+            λ a => sym(square(x, y, f, a))
+        )
+    )

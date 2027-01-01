@@ -1,0 +1,69 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/empty.jhl" { Empty }
+import "../geometry/immersion.jhl" { OpenImmersion, fromImage, imageOpen, intoImage }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "../geometry/space.jhl" { Points }
+import "../gluing/diagram.jhl" { GlueDiagram }
+
+// Each family of marked points misses the other chart. In particular
+// points in the two families are distinct, even at different indices.
+pub def MarksSeparated(
+    I_: Type(1),
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    u: I_ -> Points(fst(S)),
+    v: I_ -> Points(fst(S))
+): Type(1) =
+    Sigma(left: Pi(p: I_, fst(imageOpen(Y, S, r))(u(p)) -> Empty), Sigma(right: Pi(q: I_, fst(imageOpen(X, S, l))(v(q)) -> Empty), Pi(p: I_, Pi(q: I_, Path(Points(fst(S)), u(p), v(q)) -> Empty))))
+
+// Any equality of images in a gluing diagram comes from the specified
+// overlap. This turns exclusion from that overlap into exclusion from
+// the whole of the other chart.
+pub opaque marksOffOverlap(
+    I_: Type(1),
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    u: I_ -> Points(fst(X)),
+    v: I_ -> Points(fst(Y)),
+    a: Pi(p: I_, fst(imageOpen(Z, X, j))(u(p)) -> Empty),
+    b: Pi(q: I_, fst(imageOpen(Z, Y, k))(v(q)) -> Empty)
+): MarksSeparated(I_, X, Y, S, l, r, λ p => fst(fst(l))(u(p)), λ q => fst(fst(r))(v(q))) =
+    let left = λ p: I_ => λ t: fst(imageOpen(Y, S, r))(fst(fst(l))(u(p))) => let y = fromImage(Y, S, r, fst(fst(l))(u(p)), t) in
+        let w = snd(snd(d))(u(p))(fst(y))(sym(snd(y))) in
+        a(
+            p,
+            transport(
+                path i => fst(imageOpen(Z, X, j))(fst(snd(w))(i)),
+                intoImage(Z, X, j, fst(w))
+            )
+        ) in
+    let right = λ q: I_ => λ t: fst(imageOpen(X, S, l))(fst(fst(r))(v(q))) => let x = fromImage(X, S, l, fst(fst(r))(v(q)), t) in
+        let w = snd(snd(d))(fst(x))(v(q))(snd(x)) in
+        b(
+            q,
+            transport(
+                path i => fst(imageOpen(Z, Y, k))(snd(snd(w))(i)),
+                intoImage(Z, Y, k, fst(w))
+            )
+        ) in
+    (
+        left,
+        (
+            right,
+            λ p => λ q => λ e => left(
+                p,
+                transport(path i => fst(imageOpen(Y, S, r))(e(rev(i))), intoImage(Y, S, r, v(q)))
+            )
+        )
+    )

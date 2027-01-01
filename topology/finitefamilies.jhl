@@ -1,0 +1,105 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intmod.jhl" { intMod }
+import "../algebra/intunits.jhl" { absInt }
+import "../data/integer.jhl" { Above, intZero }
+import "../data/nat.jhl" { Nat, zero }
+import "../data/slots.jhl" { Slot }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/fibers.jhl" { isContrProp }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/settrunc.jhl" { SetTrunc }
+import "../foundations/truncation.jhl" { Trunc, truncIsProp }
+import "circle.jhl" { Circle_, base }
+import "connected.jhl" { componentsFromPaths, pathsFromComponents }
+import "contractiblecover.jhl" { representedBiInv }
+import "cycliccover.jhl" { CyclicCover }
+import "cyclicorbit.jhl" { CyclicTotal, cyclicConnected, cyclicOrigin }
+import "cyclicrecognition.jhl" { markedCyclicPaths }
+import "cyclicsize.jhl" { cyclicSize }
+import "finitecircle.jhl" { finiteCircleModel, finiteCirclePositive }
+
+// Keep both conditions propositional. In particular, a point of the
+// space includes no numbering of the sheets.
+pub def ConnectedSheets(n: Nat, P: Circle_ -> Type): Type =
+    Prod(Trunc(BiEquiv(Slot(n), P(base))), IsContr(SetTrunc(Sigma(t: Circle_, P(t)))))
+
+pub opaque connectedSheetsProp(n: Nat, P: Circle_ -> Type): IsProp(ConnectedSheets(n, P)) =
+    let E = BiEquiv(Slot(n), P(base)) in
+    let T = SetTrunc(Sigma(t: Circle_, P(t))) in
+    pairProp[Trunc(E), IsContr(T)](truncIsProp(E), isContrProp(T))
+
+pub def FiniteCircleCovers(n: Nat): Type(1) =
+    Sigma(P: Circle_ -> Type, ConnectedSheets(n, P))
+
+pub def MarkedFiniteCircleCovers(n: Nat): Type(1) =
+    Sigma(C: FiniteCircleCovers(n), fst(C)(base))
+
+private opaque standardCounted(n: Nat, h: Path(Nat, n, zero) -> Empty): ConnectedSheets(n, CyclicCover(Above(n))) =
+    let m = Above(n) in
+    let k = cyclicSize(m, λ p => h(path i => absInt(p(i))), base) in
+    let c = componentsFromPaths[CyclicTotal(m)](cyclicOrigin(m), cyclicConnected(m)) in
+    (k, c)
+
+pub def standardCircleCover(n: Nat, h: Path(Nat, n, zero) -> Empty): FiniteCircleCovers(n) =
+    (CyclicCover(Above(n)), standardCounted(n, h))
+
+pub def standardSheet(n: Nat, h: Path(Nat, n, zero) -> Empty): MarkedFiniteCircleCovers(n) =
+    (standardCircleCover(n, h), intMod(Above(n), intZero))
+
+// A chosen image of zero determines the path in the total space.
+// Projecting the path of pointed families retains its marked sheet.
+pub opaque contractFiniteCovers(n: Nat, h: Path(Nat, n, zero) -> Empty): IsContr(MarkedFiniteCircleCovers(n)) =
+    let d = standardSheet(n, h) in
+    let move: Pi(z: MarkedFiniteCircleCovers(n), Path(MarkedFiniteCircleCovers(n), d, z)) = λ z => let C = fst(z) in
+        let P = fst(C) in
+        let r = snd(z) in
+        let T = Sigma(t: Circle_, P(t)) in
+        let c = pathsFromComponents[T]((base, r), snd(snd(C))) in
+        let k = finiteCircleModel(n, P, fst(snd(C)), r, c) in
+        let e = markedCyclicPaths(Above(n), P, r) in
+        let q = fst(snd(snd(e)))(k) in
+        let p = subtypePath.{1, 0}[Circle_ -> Type](ConnectedSheets(n), connectedSheetsProp(n), fst(d), C, path i => fst(q(i))) in
+        path i => (p(i), snd(q(i))) in
+    (d, move)
+
+// At zero sheets there is no connected cover. At every positive
+// number the marked moduli space is contractible.
+pub def markedFiniteCovers(n: Nat): BiEquiv(MarkedFiniteCircleCovers(n), Path(Nat, n, zero) -> Empty) =
+    let A = MarkedFiniteCircleCovers(n) in
+    let B = Path(Nat, n, zero) -> Empty in
+    let f = λ u: A => finiteCirclePositive(n, fst(fst(u)), fst(snd(fst(u))), snd(snd(fst(u)))) in
+    propEquiv[A, B](
+        λ u => contrProp[A](contractFiniteCovers(n, f(u)), u),
+        negationProp(Path(Nat, n, zero)),
+        f,
+        standardSheet(n)
+    )
+
+// Forgetting the marking leaves one path for each possible image of zero.
+pub def finiteCoverPaths(n: Nat, h: Path(Nat, n, zero) -> Empty, C: FiniteCircleCovers(n)): BiEquiv(Path(FiniteCircleCovers(n), standardCircleCover(n, h), C), fst(C)(base)) =
+    let z = intMod(Above(n), intZero) in
+    (
+        λ p => transport(path i => fst(p(i))(base), z),
+        representedBiInv.{1, 0}[FiniteCircleCovers(n)](
+            standardCircleCover(n, h),
+            λ Z => fst(Z)(base),
+            z,
+            contractFiniteCovers(n, h),
+            C
+        )
+    )
+
+pub lemma finiteCoverTransport(
+    n: Nat,
+    h: Path(Nat, n, zero) -> Empty,
+    C: FiniteCircleCovers(n),
+    p: Path(FiniteCircleCovers(n), standardCircleCover(n, h), C)
+): Path(
+    fst(C)(base),
+    fst(finiteCoverPaths(n, h, C))(p),
+    transport(path i => fst(p(i))(base), intMod(Above(n), intZero))
+) =
+    refl

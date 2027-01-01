@@ -1,0 +1,104 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/awayfraction.jhl" { PowerEqual }
+import "../algebra/ring.jhl" { ringZero, timesZero }
+import "../algebra/ringhom.jhl" { mapZero }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "../data/slotbound.jhl" { uniformSlotBound }
+import "../data/slots.jhl" { Slot }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "locpower.jhl" { DegreeFractions, actPowerTimes, degreePower, powerTimes, powerTimesAdd }
+import "maps.jhl" { vertexInDegree }
+import "piaction.jhl" { scaleKernel }
+import "simplex.jhl" { SimplexOp }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing, act, simplicialNatural }
+pub import "closedat.jhl" { KilledFace }
+
+private def FaceBound[X: Nat -> Type](
+    S: SimplicialRing(X),
+    a: X(zero),
+    n: Nat,
+    x: X(suc(n)),
+    r: SimplexOp(suc(n), n),
+    k: Nat
+): Type =
+    KilledFace[X](S, n, powerTimes[X](S, a, suc(n), k, x), r)
+
+private opaque raiseFace[X: Nat -> Type](
+    S: SimplicialRing(X),
+    a: X(zero),
+    n: Nat,
+    x: X(suc(n)),
+    r: SimplexOp(suc(n), n),
+    k: Nat,
+    l: Nat,
+    u: FaceBound[X](S, a, n, x, r, k)
+): FaceBound[X](S, a, n, x, r, plusNat(l, k)) =
+    transport(
+        path i => KilledFace[X](S, n, powerTimesAdd[X](S, a, suc(n), l, k, x, rev(i)), r),
+        scaleKernel[X](S, n, r, degreePower[X](S, a, suc(n), l), powerTimes[X](S, a, suc(n), k, x), u)
+    )
+
+private opaque clearFace[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat,
+    x: X(suc(n)),
+    r: SimplexOp(suc(n), n),
+    p: KilledFace[Y](T, n, fst(fst(h)(suc(n)))(x), r)
+): Trunc(Sigma(k: Nat, FaceBound[X](S, a, n, x, r, k))) =
+    let C = fst(S)(n) in
+    let z = ringZero(fst(C)) in
+    let v = fst(vertexInDegree[X](S, n))(a) in
+    let y = fst(act[X](S, suc(n), n, r))(x) in
+    let b = fst(h)(n) in
+    let e = path i => hcomp(
+            Y(n),
+            p(i),
+            rev(i),
+            path j => simplicialNatural[X, Y](S, T, h, suc(n), n, r, x, rev(j)),
+            i,
+            path j => mapZero[X(n), Y(n)](C, fst(T)(n), b, rev(j))
+        ) in
+    let P = Sigma(k: Nat, FaceBound[X](S, a, n, x, r, k)) in
+    truncRec[PowerEqual(C, v, y, z), Trunc(P)](
+        λ w => inc(
+            P,
+            (
+                fst(w),
+                path i => hcomp(
+                    X(n),
+                    snd(w)(i),
+                    rev(i),
+                    path j => actPowerTimes[X](S, a, suc(n), n, r, fst(w), x, rev(j)),
+                    i,
+                    path j => timesZero(fst(C), degreePower[X](S, a, n, fst(w)), j)
+                )
+            )
+        ),
+        truncIsProp(P),
+        snd(d(n))(y)(z)(e)
+    )
+
+// Use the same exponent for the entire finite family. The family
+// may omit the last face (chains) or include it (cycles).
+pub opaque clearFaces[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    a: X(zero),
+    d: DegreeFractions[X, Y](S, T, h, a),
+    n: Nat,
+    x: X(suc(n)),
+    l: Nat,
+    r: Slot(l) -> SimplexOp(suc(n), n),
+    p: Pi(i: Slot(l), KilledFace[Y](T, n, fst(fst(h)(suc(n)))(x), r(i)))
+): Trunc(Sigma(k: Nat, Pi(i: Slot(l), KilledFace[X](S, n, powerTimes[X](S, a, suc(n), k, x), r(i))))) =
+    uniformSlotBound(
+        l,
+        λ i => FaceBound[X](S, a, n, x, r(i)),
+        λ i => raiseFace[X](S, a, n, x, r(i)),
+        λ i => clearFace[X, Y](S, T, h, a, d, n, x, r(i), p(i))
+    )

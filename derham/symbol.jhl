@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, unit }
+import "../algebra/module.jhl" { LinearMap, multiplyLinear }
+import "../algebra/ring.jhl" { CommRing, plus }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../differential/derivation.jhl" { Derivation, DerivationLaws, mapDerivation }
+import "../differential/kahler.jhl" { Kahler, kahlerD, kahlerLift, kahlerModule }
+import "forms.jhl" { Forms, firstSymbols, formPair, formsModule, wedgeD }
+import "step.jhl" { attachBase, attachProduct, attachSum }
+
+// For fixed y the function a ↦ da ∧ y is a derivation. Keep the
+// function visible even when the degree of y is a variable.
+pub opaque wedgeDAdd[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Pi(y: Forms[R, A](K, C, h, n), Pi(a: A, Pi(b: A, Path(
+    Forms[R, A](K, C, h, suc(n)),
+    wedgeD[R, A](K, C, h, n, plus(fst(C), a, b), y),
+    mul[Forms[R, A](K, C, h, suc(n))](
+        fst(fst(formsModule[R, A](K, C, h, suc(n)))),
+        wedgeD[R, A](K, C, h, n, a, y),
+        wedgeD[R, A](K, C, h, n, b, y)
+    )
+)))) =
+    match n {
+        zero => λ y => λ a => λ b => firstSymbols[R, A](K, C, h, a, b, y),
+        suc(k) => λ y => λ a => λ b => attachSum(R, A, C, fst(h), formPair[R, A](K, C, h, k), a, b, y)
+    }
+
+private opaque wedgeDLaws[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), n: Nat): Pi(y: Forms[R, A](K, C, h, n), DerivationLaws[R, A, Forms[R, A](K, C, h, suc(n))](
+    K,
+    C,
+    h,
+    formsModule[R, A](K, C, h, suc(n)),
+    (λ a => wedgeD[R, A](K, C, h, n, a, y), wedgeDAdd[R, A](K, C, h, n, y))
+)) =
+    match n {
+        zero => λ y => let L = Kahler[R, A](K, C, h) in
+            let U = kahlerModule[R, A](K, C, h) in
+            snd(mapDerivation[R, A, L, L](K, C, h, U, U, multiplyLinear[A, L](C, U, y), kahlerD[R, A](K, C, h))),
+        suc(k) => λ y => let S = formPair[R, A](K, C, h, k) in
+            (
+                λ a => λ b => attachProduct(R, A, C, fst(h), S, a, b, y),
+                λ r => attachBase(R, A, C, fst(h), S, r, y)
+            )
+    }
+
+pub def wedgeDerivation[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    n: Nat,
+    y: Forms[R, A](K, C, h, n)
+): Derivation[R, A, Forms[R, A](K, C, h, suc(n))](K, C, h, formsModule[R, A](K, C, h, suc(n))) =
+    (
+        (λ a => wedgeD[R, A](K, C, h, n, a, y), wedgeDAdd[R, A](K, C, h, n, y)),
+        wedgeDLaws[R, A](K, C, h, n, y)
+    )
+
+pub opaque wedgeDBase[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    n: Nat,
+    r: R,
+    y: Forms[R, A](K, C, h, n)
+): Path(
+    Forms[R, A](K, C, h, suc(n)),
+    wedgeD[R, A](K, C, h, n, fst(h)(r), y),
+    unit[Forms[R, A](K, C, h, suc(n))](fst(fst(formsModule[R, A](K, C, h, suc(n)))))
+) =
+    snd(snd(wedgeDerivation[R, A](K, C, h, n, y)))(r)
+
+pub def wedgeOneLinear[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    n: Nat,
+    y: Forms[R, A](K, C, h, n)
+): LinearMap[A, Kahler[R, A](K, C, h), Forms[R, A](K, C, h, suc(n))](C, kahlerModule[R, A](K, C, h), formsModule[R, A](K, C, h, suc(n))) =
+    kahlerLift[R, A, Forms[R, A](K, C, h, suc(n))](K, C, h, formsModule[R, A](K, C, h, suc(n)), wedgeDerivation[R, A](K, C, h, n, y))

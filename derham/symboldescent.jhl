@@ -1,0 +1,113 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/module.jhl" { Module, scalar }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { Surjective, byPairs, bySurjection }
+import "symbols.jhl" { SymbolLaws }
+
+private opaque onLifts[A: Type, B: Type, X: Type, Y: Type, N: Type](
+    u: A -> B,
+    v: X -> Y,
+    r: Surjective(A, B, u),
+    s: Surjective(X, Y, v),
+    G: AbelianGroup(N),
+    l: B -> B -> Y -> N,
+    t: B -> B -> Y -> N,
+    e: Pi(a: A, Pi(b: A, Pi(x: X, Path(N, l(u(a), u(b), v(x)), t(u(a), u(b), v(x))))))
+): Pi(a: B, Pi(b: B, Pi(y: Y, Path(N, l(a, b, y), t(a, b, y))))) =
+    let p = λ a: B => λ b: B => λ y: Y => Path(N, l(a, b, y), t(a, b, y)) in
+    let h = λ a: B => λ b: B => λ y: Y => groupSet(fst(G), l(a, b, y), t(a, b, y)) in
+    λ a => λ b => λ y => byPairs[A, B](
+        u,
+        r,
+        λ c => λ d => p(c, d, y),
+        λ c => λ d => h(c, d, y),
+        λ c => λ d => bySurjection[X, Y](v, s, p(u(c), u(d)), h(u(c), u(d)), e(c, d), y),
+        a,
+        b
+    )
+
+// A semilinear surjection in the second variable and a surjection of
+// coefficient algebras reflect the three symbol equations. This step
+// uses no choice of lifts and no presentation of either module.
+pub opaque descendSymbolLaws[R: Type, A: Type, B: Type, X: Type, Y: Type, N: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    j: R -> A,
+    k: R -> B,
+    h: RingHom(A, B, C, D),
+    over: Pi(r: R, Path(B, fst(h)(j(r)), k(r))),
+    r: Surjective(A, B, fst(h)),
+    V: Module(A, X, C),
+    W: Module(B, Y, D),
+    v: X -> Y,
+    s: Surjective(X, Y, v),
+    scale: Pi(a: A, Pi(x: X, Path(Y, v(scalar[A, X](C, V, a, x)), scalar[B, Y](D, W, fst(h)(a), v(x))))),
+    G: AbelianGroup(N),
+    f: A -> GroupHom(X, N, fst(fst(V)), fst(G)),
+    g: B -> GroupHom(Y, N, fst(fst(W)), fst(G)),
+    e: Pi(a: A, Pi(x: X, Path(N, fst(g(fst(h)(a)))(v(x)), fst(f(a))(x)))),
+    l: SymbolLaws[R, A, X, N](C, j, V, G, f)
+): SymbolLaws[R, B, Y, N](D, k, W, G, g) =
+    let m = mul(fst(G)) in
+    let z = unit(fst(G)) in
+    let u = fst(h) in
+    let t = λ b: B => fst(g(b)) in
+    let w = scalar[B, Y](D, W) in
+    let on = onLifts[A, B, X, Y, N](u, v, r, s, G) in
+    let lift = λ a: A => λ b: B => λ x: X => λ p: Path(B, u(a), b) => concat(path i => t(p(rev(i)), v(x)), fst(f(a))(x), e(a, x)) in
+    let scaled = λ a: A => λ b: A => λ x: X => concat(
+            path i => t(u(b), scale(a, x, rev(i))),
+            fst(f(b))(scalar[A, X](C, V, a, x)),
+            e(b, scalar[A, X](C, V, a, x))
+        ) in
+    (
+        on(
+            λ a => λ b => t(plus(fst(D), a, b)),
+            λ a => λ b => λ y => m(t(a, y), t(b, y)),
+            λ a => λ b => λ x => path i => hcomp(
+                N,
+                fst(l)(a)(b)(x)(i),
+                rev(i),
+                path d => lift(
+                    plus(fst(C), a, b),
+                    plus(fst(D), u(a), u(b)),
+                    x,
+                    mapAdd[A, B](C, D, h, a, b),
+                    rev(d)
+                ),
+                i,
+                path d => m(e(a, x, rev(d)), e(b, x, rev(d)))
+            )
+        ),
+        (
+            on(
+                λ a => λ b => t(times(fst(D), a, b)),
+                λ a => λ b => λ y => m(t(b, w(a, y)), t(a, w(b, y))),
+                λ a => λ b => λ x => path i => hcomp(
+                    N,
+                    fst(snd(l))(a)(b)(x)(i),
+                    rev(i),
+                    path d => lift(
+                        times(fst(C), a, b),
+                        times(fst(D), u(a), u(b)),
+                        x,
+                        mapMul[A, B](C, D, h, a, b),
+                        rev(d)
+                    ),
+                    i,
+                    path d => m(scaled(a, b, x, rev(d)), scaled(b, a, x, rev(d)))
+                )
+            ),
+            λ b => bySurjection[X, Y](
+                v,
+                s,
+                λ y => Path(N, t(k(b), y), z),
+                λ y => groupSet(fst(G), t(k(b), y), z),
+                λ x => concat(lift(j(b), k(b), x, over(b)), z, snd(snd(l))(b)(x))
+            )
+        )
+    )

@@ -1,0 +1,160 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, unit, unitMul }
+import "../algebra/grouphom.jhl" { Preserves }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/ring.jhl" { CommRing, additive }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/unit.jhl" { star }
+import "homology.jhl" { ChainAt, Homology, exactHomology, homologyClass, homologyGroup, zeroDifferentials }
+import "moore.jhl" { MooreChains, mooreAdd, mooreD, mooreExt, mooreGroup, mooreSquared }
+import "simplicial.jhl" { SimplicialRing, constantFamily, constantRing }
+
+// Use a zero outgoing map in degree zero, so the cycles there are
+// all zero-simplices. The image of the incoming map is unchanged.
+pub def mooreOut[X: Nat -> Type](S: SimplicialRing(X), n: Nat): MooreChains[X](S, n) -> MooreChains[X](S, predNat(n)) =
+    match n {
+        zero => λ x => unit(fst(mooreGroup[X](S, zero))),
+        suc(k) => mooreD[X](S, k)
+    }
+
+pub opaque mooreOutAdd[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Preserves(
+    MooreChains[X](S, n),
+    MooreChains[X](S, predNat(n)),
+    fst(mooreGroup[X](S, n)),
+    fst(mooreGroup[X](S, predNat(n))),
+    mooreOut[X](S, n)
+) =
+    match n {
+        zero => let G = fst(mooreGroup[X](S, zero)) in
+            λ x => λ y => sym(unitMul(G, unit(G))),
+        suc(k) => mooreAdd[X](S, k)
+    }
+
+pub opaque mooreOutIn[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Pi(x: MooreChains[X](S, suc(n)), Path(
+    MooreChains[X](S, predNat(n)),
+    mooreOut[X](S, n, mooreD[X](S, n, x)),
+    unit[MooreChains[X](S, predNat(n))](fst(mooreGroup[X](S, predNat(n))))
+)) =
+    match n {
+        zero => λ x => refl,
+        suc(k) => mooreSquared[X](S, k)
+    }
+
+pub def mooreWindow[X: Nat -> Type](S: SimplicialRing(X), n: Nat): ChainAt[MooreChains[X](S, suc(n)), MooreChains[X](S, n), MooreChains[X](S, predNat(n))](fst(mooreGroup[X](S, suc(n))), mooreGroup[X](S, n), fst(mooreGroup[X](S, predNat(n)))) =
+    (
+        (mooreD[X](S, n), mooreAdd[X](S, n)),
+        ((mooreOut[X](S, n), mooreOutAdd[X](S, n)), mooreOutIn[X](S, n))
+    )
+
+// Compute π_n of a simplicial commutative ring as the homology
+// of the normalized complex of its underlying additive groups.
+pub def SimplicialPi[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Type =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    Homology[M(suc(n)), M(n), M(predNat(n))](fst(G(suc(n))), G(n), fst(G(predNat(n))), mooreWindow[X](S, n))
+
+pub def simplicialPiGroup[X: Nat -> Type](S: SimplicialRing(X), n: Nat): Group(SimplicialPi[X](S, n)) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    homologyGroup[M(suc(n)), M(n), M(predNat(n))](fst(G(suc(n))), G(n), fst(G(predNat(n))), mooreWindow[X](S, n))
+
+pub def ZeroMooreD[X: Nat -> Type](S: SimplicialRing(X)): Type =
+    Pi(n: Nat, Pi(x: MooreChains[X](S, suc(n)), Path(
+        MooreChains[X](S, n),
+        mooreD[X](S, n, x),
+        unit[MooreChains[X](S, n)](fst(mooreGroup[X](S, n)))
+    )))
+
+pub opaque zeroMooreOut[X: Nat -> Type](S: SimplicialRing(X), p: ZeroMooreD[X](S), n: Nat): Pi(x: MooreChains[X](S, n), Path(
+    MooreChains[X](S, predNat(n)),
+    mooreOut[X](S, n, x),
+    unit[MooreChains[X](S, predNat(n))](fst(mooreGroup[X](S, predNat(n))))
+)) =
+    match n {
+        zero => λ x => refl,
+        suc(k) => p(k)
+    }
+
+pub def cyclesAreChains[X: Nat -> Type](S: SimplicialRing(X), p: ZeroMooreD[X](S), n: Nat): GroupIso(
+    SimplicialPi[X](S, n),
+    MooreChains[X](S, n),
+    simplicialPiGroup[X](S, n),
+    fst(mooreGroup[X](S, n))
+) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    zeroDifferentials[M(suc(n)), M(n), M(predNat(n))](
+        fst(G(suc(n))),
+        G(n),
+        fst(G(predNat(n))),
+        mooreWindow[X](S, n),
+        p(n),
+        zeroMooreOut[X](S, p, n)
+    )
+
+pub def chainClass[X: Nat -> Type](S: SimplicialRing(X), p: ZeroMooreD[X](S), n: Nat, x: MooreChains[X](S, n)): SimplicialPi[X](S, n) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    homologyClass[M(suc(n)), M(n), M(predNat(n))](
+        fst(G(suc(n))),
+        G(n),
+        fst(G(predNat(n))),
+        mooreWindow[X](S, n),
+        (x, zeroMooreOut[X](S, p, n, x))
+    )
+
+pub opaque exactPi[X: Nat -> Type](
+    S: SimplicialRing(X),
+    n: Nat,
+    lift: Pi(x: MooreChains[X](S, suc(n)), Path(
+        MooreChains[X](S, n),
+        mooreD[X](S, n, x),
+        unit[MooreChains[X](S, n)](fst(mooreGroup[X](S, n)))
+    ) -> FiberOf(MooreChains[X](S, suc(suc(n))), MooreChains[X](S, suc(n)), mooreD[X](S, suc(n)), x))
+): IsContr(SimplicialPi[X](S, suc(n))) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    exactHomology[M(suc(suc(n))), M(suc(n)), M(n)](
+        fst(G(suc(suc(n)))),
+        G(suc(n)),
+        fst(G(n)),
+        mooreWindow[X](S, suc(n)),
+        λ z => lift(fst(z), snd(z))
+    )
+
+// A vertex always defines a class in π₀.
+pub def vertexClass[X: Nat -> Type](S: SimplicialRing(X), x: X(zero)): SimplicialPi[X](S, zero) =
+    let M = MooreChains[X](S) in
+    let G = mooreGroup[X](S) in
+    homologyClass[M(suc(zero)), M(zero), M(zero)](
+        fst(G(suc(zero))),
+        G(zero),
+        fst(G(zero)),
+        mooreWindow[X](S, zero),
+        ((x, star), refl)
+    )
+
+pub def IdentifiesPiZero[X: Nat -> Type, A: Type](S: SimplicialRing(X), C: CommRing(A), h: RingHom(X(zero), A, fst(S)(zero), C)): Type =
+    Sigma(e: GroupIso(SimplicialPi[X](S, zero), A, simplicialPiGroup[X](S, zero), additive(fst(C))), Pi(x: X(zero), Path(A, fst(fst(e))(vertexClass[X](S, x)), fst(h)(x))))
+
+// Every positive-degree normalized chain in a constant simplicial
+// ring vanishes, since its first face is the identity.
+pub opaque constantHigher[A: Type](C: CommRing(A), n: Nat): IsContr(SimplicialPi[constantFamily(A)](constantRing(C), suc(n))) =
+    let S = constantRing(C) in
+    let G = λ k: Nat => fst(mooreGroup[constantFamily(A)](S, k)) in
+    let M = MooreChains[constantFamily(A)](S) in
+    let y = unit[M(suc(suc(n)))](G(suc(suc(n)))) in
+    let d = mooreD[constantFamily(A)](S, suc(n)) in
+    exactPi[constantFamily(A)](
+        S,
+        n,
+        λ x => λ p => (
+            y,
+            mooreExt[constantFamily(A)](S, suc(n), d(y), x, sym(snd(x)(firstSlot(Slot(n)))))
+        )
+    )

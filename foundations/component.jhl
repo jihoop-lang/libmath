@@ -1,0 +1,128 @@
+// Converted to Jihoop Lambda by jhl port.
+import "pathequiv.jhl" { IsGroupoid, groupoidAlong, isGroupoidProp }
+import "equivalence.jhl" { BiInv, composeBiInv }
+import "proposition.jhl" { IsProp, mereElim }
+import "sets.jhl" { subtypePath, subtypePathEquiv }
+
+// A large type may lack a small truncation. Record only its
+// elimination into propositions at the original universe level.
+// The witness itself lives one level higher.
+pub def Mere.{u = 0}(X: Type(u)): Type(u + 1) =
+    Pi(P: Type(u), IsProp(P) -> (X -> P) -> P)
+
+pub def merely.{u = 0}[X: Type(u)](x: X): Mere(X) = λ P => λ s => λ f => f(x)
+
+pub opaque mereProp.{u = 0}(X: Type(u)): IsProp(Mere(X)) =
+    λ p => λ q => path i => λ P => λ s => λ f => s(p(P, s, f), q(P, s, f), i)
+
+pub def Component.{u = 0}[X: Type(u)](x: X): Type(u + 1) =
+    Sigma(y: X, Mere(Path(X, x, y)))
+
+pub def componentBase.{u = 0}[X: Type(u)](x: X): Component(x) =
+    (x, merely[Path(X, x, x)](refl))
+
+pub def componentPaths.{u = 0}[X: Type(u)](x: X, y: Component(x), z: Component(x)): BiEquiv(Path(Component(x), y, z), Path(X, fst(y), fst(z))) =
+    subtypePathEquiv.{u, u + 1}[X](λ t => Mere(Path(X, x, t)), λ t => mereProp(Path(X, x, t)), y, z)
+
+pub def componentElim.{u = 0}[X: Type(u)](
+    x: X,
+    P: Component(x) -> Type(u),
+    s: Pi(y: Component(x), IsProp(P(y))),
+    d: P(componentBase(x)),
+    y: Component(x)
+): P(y) =
+    let lift = subtypePath.{u, u + 1}[X](
+            λ t => Mere(Path(X, x, t)),
+            λ t => mereProp(Path(X, x, t)),
+            componentBase(x),
+            y
+        ) in
+    snd(y)(P(y))(s(y))(λ p => transport(path i => P(lift(p, i)), d))
+
+// Transfer elimination into propositions along a pointed equivalence.
+pub opaque connectedAlong.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v)](
+    e: BiEquiv(X, Y),
+    x: X,
+    y: Y,
+    p: Path(Y, fst(e)(x), y),
+    connected: Pi(Q: Y -> Type(w), (Pi(z: Y, IsProp(Q(z)))) -> Q(y) -> Pi(z: Y, Q(z))),
+    P: X -> Type(w),
+    s: Pi(z: X, IsProp(P(z))),
+    d: P(x),
+    z: X
+): P(z) =
+    let g = fst(fst(snd(e))) in
+    let l = snd(fst(snd(e))) in
+    let b = transport(path i => P(l(x, rev(i))), d) in
+    let u = connected(
+            λ t => P(g(t)),
+            λ t => s(g(t)),
+            transport(path i => P(g(p(i))), b),
+            fst(e)(z)
+        ) in
+    transport(path i => P(l(z, i)), u)
+
+// It suffices to check the loops of the center. Eliminate the two
+// endpoints in turn, keeping each proposition in the original universe.
+pub opaque componentTwoType.{u = 0}[X: Type(u)](x: X, s: IsGroupoid(Path(X, x, x)), y: Component(x), z: Component(x)): IsGroupoid(Path(Component(x), y, z)) =
+    let t = componentElim(
+            x,
+            λ a => IsGroupoid(Path(X, x, fst(a))),
+            λ a => isGroupoidProp(Path(X, x, fst(a))),
+            s,
+            z
+        ) in
+    let h = componentElim(
+            x,
+            λ a => IsGroupoid(Path(X, fst(a), fst(z))),
+            λ a => isGroupoidProp(Path(X, fst(a), fst(z))),
+            t,
+            y
+        ) in
+    groupoidAlong(componentPaths(x, y, z), h)
+
+// Transfer a computation of the ambient loops. Expose the action
+// on loops independently of the two inverse proofs.
+pub opaque componentLoopBiInv.{u = 0, v = 0}[X: Type(u), Y: Type(v)](x: X, e: BiEquiv(Path(X, x, x), Y)): BiInv(
+    Path(Component(x), componentBase(x), componentBase(x)),
+    Y,
+    λ p => fst(e)(path i => fst(p(i)))
+) =
+    let L = Path(Component(x), componentBase(x), componentBase(x)) in
+    let c = componentPaths(x, componentBase(x), componentBase(x)) in
+    composeBiInv[L, Path(X, x, x), Y](fst(c), fst(e), snd(c), snd(e))
+
+// Specialize mere elimination to a small proposition.
+pub def mereSmall.{u = 0}[X: Type(u), P: Type](t: Mere(X), h: IsProp(P), f: X -> P): P =
+    mereElim.{u, 0}[X, P](t, h, f)
+
+// Path witnesses can be smaller than the space they connect.
+pub def PathWitnesses.{u = 0, v = 0}[Y: Type(v)](b: Y): Type(max(u + 1, v)) =
+    Pi(y: Y, Sigma(X: Type(u), Sigma(t: Mere(X), X -> Path(Y, y, b))))
+
+pub def componentWitnesses.{u = 0}[X: Type(u)](x: X): PathWitnesses.{u, u + 1}[Component(x)](componentBase(x)) =
+    λ y => (
+        Path(X, x, fst(y)),
+        (
+            snd(y),
+            λ p => path i => subtypePath.{u, u + 1}[X](
+                λ t => Mere(Path(X, x, t)),
+                λ t => mereProp(Path(X, x, t)),
+                componentBase(x),
+                y,
+                p,
+                rev(i)
+            )
+        )
+    )
+
+pub opaque componentWitnessesAt.{u = 0}[X: Type(u)](
+    x: X,
+    Y: Type(u + 1),
+    b: Y,
+    p: Path(Sigma(Z: Type(u + 1), Z), (Y, b), (Component(x), componentBase(x)))
+): PathWitnesses.{u, u + 1}[Y](b) =
+    transport(
+        path i => PathWitnesses.{u, u + 1}[fst(p(rev(i)))](snd(p(rev(i)))),
+        componentWitnesses(x)
+    )

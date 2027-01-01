@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, down, intInd, up }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "f2.jhl" { and2, f2Add, f2CommRing, xor2, xorZero }
+import "grouphom.jhl" { GroupHom }
+import "intgroup.jhl" { Commutes, addDown, addUp, integerGroup }
+import "integerring.jhl" { intCast, intCastMul, integerRing, mulInt }
+import "intpower.jhl" { integerHomExt, intPowerHom, intPowerOne }
+import "ringhom.jhl" { RingHom }
+
+// Signed reduction modulo two is a homomorphism to the additive group of F2.
+pub def oddNat(n: Nat): Bool =
+    match n {
+        zero => false,
+        suc(_) with (p) => not(p)
+    }
+
+pub def oddInt(z: Int): Bool =
+    match z {
+        Above(n) => oddNat(n),
+        Below(n) => not(oddNat(n))
+    }
+
+pub lemma twiceNot(x: Bool): Path(Bool, not(not(x)), x) = if x { refl } else { refl }
+
+pub lemma oddUp(z: Int): Path(Bool, oddInt(up(z)), not(oddInt(z))) =
+    match z {
+        Above(_) => refl,
+        Below(n) => match n {
+                zero => refl,
+                suc(k) => sym(twiceNot(not(oddNat(k))))
+            }
+    }
+
+pub lemma oddDown(z: Int): Path(Bool, oddInt(down(z)), not(oddInt(z))) =
+    match z {
+        Above(n) => match n {
+                zero => refl,
+                suc(k) => sym(twiceNot(oddNat(k)))
+            },
+        Below(_) => refl
+    }
+
+pub lemma xorNot(x: Bool, y: Bool): Path(Bool, xor2(x, not(y)), not(xor2(x, y))) =
+    if x { refl } else { refl }
+
+pub def OddAdd(x: Int, y: Int): Type =
+    Path(Bool, oddInt(addInt(x, y)), xor2(oddInt(x), oddInt(y)))
+
+pub lemma oddStep(
+    step: Int -> Int,
+    move: Pi(x: Int, Commutes(addInt(x), step)),
+    flip: Pi(z: Int, Path(Bool, oddInt(step(z)), not(oddInt(z)))),
+    x: Int,
+    y: Int,
+    p: OddAdd(x, y)
+): OddAdd(x, step(y)) =
+    let a = oddInt(x) in
+    let b = oddInt(y) in
+    path i => hcomp(
+        Bool,
+        not(p(i)),
+        rev(i),
+        path j => concat(
+            path k => oddInt(move(x, y, k)),
+            not(oddInt(addInt(x, y))),
+            flip(addInt(x, y)),
+            rev(j)
+        ),
+        i,
+        path j => concat(path k => xor2(a, flip(y, k)), not(xor2(a, b)), xorNot(a, b), rev(j))
+    )
+
+pub lemma oddAdd(x: Int, y: Int): OddAdd(x, y) =
+    intInd(
+        OddAdd(x),
+        sym(xorZero(oddInt(x))),
+        oddStep(up, addUp, oddUp, x),
+        oddStep(down, addDown, oddDown, x),
+        y
+    )
+
+pub def parityHom(): GroupHom(Int, Bool, integerGroup, fst(f2Add)) = (oddInt, oddAdd)
+
+// The existing signed parity algorithm agrees with the canonical
+// integer map to the field of two elements, hence preserves products.
+pub lemma intCastParity(n: Int): Path(Bool, intCast(f2CommRing, n), oddInt(n)) =
+    let G = fst(f2Add) in
+    integerHomExt(G, intPowerHom(G, true), parityHom, intPowerOne(G, true), n)
+
+pub opaque oddMul(m: Int, n: Int): Path(Bool, oddInt(mulInt(m, n)), and2(oddInt(m), oddInt(n))) =
+    path i => hcomp(
+        Bool,
+        intCastMul(f2CommRing, m, n, i),
+        rev(i),
+        path j => intCastParity(mulInt(m, n), j),
+        i,
+        path j => and2(intCastParity(m, j), intCastParity(n, j))
+    )
+
+pub def parityRingHom(): RingHom(Int, Bool, integerRing, f2CommRing) =
+    (oddInt, (oddAdd, (oddMul, refl)))

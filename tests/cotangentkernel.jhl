@@ -1,0 +1,78 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/linearkernel.jhl" { linearKernelExt }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/ring.jhl" { CommRing }
+import "../cotangent/complex.jhl" { CotangentH, CotangentLevels, cotangentDiagram, cotangentHModule }
+import "../cotangent/edgekernel.jhl" { cotangentEdgeKernel }
+import "../cotangent/faces.jhl" { standardEdgeAugmentation }
+import "../cotangent/polynomialconormal.jhl" { PolynomialConormal, polynomialConormalModule, relationClass }
+import "../cotangent/polynomialideal.jhl" { RelationIdeal }
+import "../cotangent/relationboundary.jhl" { RelationKernel, relationDifferential, relationKernelModule, relationOffsetD }
+import "../cotangent/relationcycle.jhl" { RelationClosed, relationCycle, relationSymbol }
+import "../cotangent/trianglepresentation.jhl" { trianglePresentation }
+import "../cotangent/triangleprojection.jhl" { triangleProjection, triangleProjectionBeta }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "../resolution/algebra.jhl" { RAlgebra, algRing }
+import "../resolution/augmentation.jhl" { polynomialAugment }
+import "../simplicial/loops.jhl" { ModuleLoops, moduleLoopClass }
+
+private def one(): Nat = suc(zero)
+
+// For every map R → A, with P = R[A] and J = ker(P → A),
+// H₁(L_{A/R}) ≅ ker(J/J² → A ⊗ Ω¹(P/R)). No section is assumed.
+pub opaque cotangentKernelComparison[R: Type](K: CommRing(R), A: RAlgebra(K)): let C = algRing(K, A) in
+let X = CotangentLevels(K, A) in
+let S = cotangentDiagram(K, A) in
+let q = triangleProjection(K, A, polynomialAugment(K, A, one)) in
+Sigma(e: ModuleIso[fst(A), CotangentH(K, A, one), RelationKernel(K, A)](C, cotangentHModule(K, A, one), relationKernelModule(K, A)), Pi(z: ModuleLoops[fst(A), X](C, S), Path(
+    PolynomialConormal(K, A),
+    fst(fst(fst(fst(e)))(moduleLoopClass[fst(A), X](C, S, z))),
+    fst(fst(q))(fst(fst(z)))
+))) =
+    let u = polynomialAugment(K, A, one) in
+    cotangentEdgeKernel[R, PolynomialConormal(K, A)](
+        K,
+        A,
+        polynomialConormalModule(K, A),
+        triangleProjection(K, A, u),
+        relationDifferential(K, A),
+        trianglePresentation(K, A, u, standardEdgeAugmentation(K, A)),
+        relationOffsetD(K, A)
+    )
+
+pub def cotangentKernel[R: Type](K: CommRing(R), A: RAlgebra(K)): ModuleIso[fst(A), CotangentH(K, A, one), RelationKernel(K, A)](algRing(K, A), cotangentHModule(K, A, one), relationKernelModule(K, A)) =
+    fst(cotangentKernelComparison(K, A))
+
+// Both coordinates of the image are fixed. The closedness proof may
+// be arbitrary since the vertex module is a set.
+pub opaque cotangentKernelOnRelation[R: Type](K: CommRing(R), A: RAlgebra(K), r: RelationIdeal(K, A), h: RelationClosed(K, A, r)): Path(
+    RelationKernel(K, A),
+    fst(fst(fst(cotangentKernel(K, A))))(relationSymbol(K, A, r, h)),
+    (relationClass(K, A, r), h)
+) =
+    let B = PolynomialConormal(K, A) in
+    let X = CotangentLevels(K, A, zero) in
+    let z = relationCycle(K, A, r, h) in
+    let x = fst(fst(fst(cotangentKernel(K, A))))(relationSymbol(K, A, r, h)) in
+    let p = snd(cotangentKernelComparison(K, A))(z) in
+    let q = triangleProjectionBeta(K, A, polynomialAugment(K, A, one), r) in
+    linearKernelExt[fst(A), B, X](
+        algRing(K, A),
+        polynomialConormalModule(K, A),
+        fst(cotangentDiagram(K, A))(zero),
+        relationDifferential(K, A),
+        x,
+        (relationClass(K, A, r), h),
+        concat(p, relationClass(K, A, r), q)
+    )
+
+pub opaque cotangentKernelInverse[R: Type](K: CommRing(R), A: RAlgebra(K), r: RelationIdeal(K, A), h: RelationClosed(K, A, r)): Path(
+    CotangentH(K, A, one),
+    fst(fst(snd(fst(cotangentKernel(K, A)))))((relationClass(K, A, r), h)),
+    relationSymbol(K, A, r, h)
+) =
+    let e = fst(cotangentKernel(K, A)) in
+    let x = relationSymbol(K, A, r, h) in
+    let k = cotangentKernelOnRelation(K, A, r, h) in
+    concat(path i => fst(fst(snd(e)))(k(rev(i))), x, fst(snd(snd(e)))(x))

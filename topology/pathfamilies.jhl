@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { equiv_, fromPathP, sym }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/fibers.jhl" { isContrProp }
+import "../foundations/pathequiv.jhl" { pathEquiv }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { subtypePath, subtypePathEquiv }
+import "../foundations/totalspace.jhl" { outgoingPathsContr }
+import "contractiblecover.jhl" { representedFamily, universalFamilyPaths, universalPointedPaths }
+import "cover.jhl" { coverTotalContr }
+
+// The total space contracts precisely when transport of the chosen
+// point identifies every fiber with the corresponding path space.
+pub def pathFamilyCriterion.{u = 0, v = 0}[X: Type(u)](a: X, F: X -> Type(v), z: F(a)): BiEquiv(
+    IsContr(Sigma(x: X, F(x))),
+    Pi(x: X, BiInv(Path(X, a, x), F(x), λ p => transport(path i => F(p(i)), z)))
+) =
+    let T = Sigma(x: X, F(x)) in
+    let e = λ x: X => λ p: Path(X, a, x) => transport(path i => F(p(i)), z) in
+    let D = Pi(x: X, BiInv(Path(X, a, x), F(x), e(x))) in
+    propEquiv[IsContr(T), D](
+        isContrProp(T),
+        λ f => λ g => path i => λ x => isBiInvProp.{u, v}[Path(X, a, x), F(x)](e(x), f(x), g(x), i),
+        λ c => λ x => snd(representedFamily.{u, v}[X](a, F, z, c, x)),
+        λ f => coverTotalContr.{u, v}[X](a, F, z, λ x => fst(snd(f(x))), λ x => snd(snd(f(x))))
+    )
+
+// A family of paths from a fixed source lies in the same universe
+// as the base. Its total space has center (a, refl).
+pub def PathFamilies.{u = 0}(X: Type(u)): Type(u + 1) =
+    Sigma(F: X -> Type(u), IsContr(Sigma(x: X, F(x))))
+
+pub def basedPathFamily.{u = 0}[X: Type(u)](a: X): PathFamilies(X) =
+    (λ x => Path(X, a, x), outgoingPathsContr[X](a))
+
+pub def familyCenter.{u = 0}[X: Type(u)](F: PathFamilies(X)): X = fst(fst(snd(F)))
+
+pub lemma pathFamilyEta.{u = 0}[X: Type(u)](F: PathFamilies(X)): Path(PathFamilies(X), basedPathFamily[X](familyCenter[X](F)), F) =
+    let a = familyCenter[X](F) in
+    let H = basedPathFamily[X](a) in
+    let b = snd(fst(snd(F))) in
+    let h = universalPointedPaths.{u, u}[X](a, fst(H), refl(a), snd(H), fst(F), b, snd(F)) in
+    let P = λ G: X -> Type(u) => IsContr(Sigma(x: X, G(x))) in
+    subtypePath.{u + 1, u}[X -> Type(u)](P, λ G => isContrProp(Sigma(x: X, G(x))), H, F, fst(fst(h)))
+
+// The inverse reads off the source. Thus distinct choices of
+// source retain the entire path space between them.
+pub def classifyPathFamilies.{u = 0}(X: Type(u)): BiEquiv(X, PathFamilies(X)) =
+    equiv_[X, PathFamilies(X)](
+        λ a => basedPathFamily[X](a),
+        λ F => familyCenter[X](F),
+        λ a => refl,
+        λ F => pathFamilyEta[X](F)
+    )
+
+// Evaluation at refl takes a path of families to a path from b to a.
+// Contravariance of the source accounts for this orientation.
+pub def pathFamilyPaths.{u = 0}[X: Type(u)](a: X, b: X): BiEquiv(Path(X -> Type(u), λ x => Path(X, a, x), λ x => Path(X, b, x)), Path(X, b, a)) =
+    let A = basedPathFamily[X](a) in
+    let B = basedPathFamily[X](b) in
+    universalFamilyPaths.{u, u}[X](a, fst(A), refl(a), snd(A), fst(B), snd(B))
+
+// Moving the source gives an embedding directly into the universe of
+// families. Forgetting the contraction does not change the path space.
+pub def pathFamilyEmbedding.{u = 0}[X: Type(u)](a: X, b: X): BiEquiv(Path(X, a, b), Path(X -> Type(u), λ x => Path(X, a, x), λ x => Path(X, b, x))) =
+    let A = basedPathFamily[X](a) in
+    let B = basedPathFamily[X](b) in
+    let H = Path(PathFamilies(X), A, B) in
+    let P = λ G: X -> Type(u) => IsContr(Sigma(x: X, G(x))) in
+    composeEquiv[Path(X, a, b), H, Path(X -> Type(u), fst(A), fst(B))](
+        pathEquiv.{u, u + 1}[X, PathFamilies(X)](classifyPathFamilies(X), a, b),
+        subtypePathEquiv.{u + 1, u}[X -> Type(u)](P, λ G => isContrProp(Sigma(x: X, G(x))), A, B)
+    )
+
+pub lemma pathFamilyReverse.{u = 0}[X: Type(u), a: X, b: X](p: Path(X, a, b)): Path(
+    Path(X, b, a),
+    fst(pathFamilyPaths[X](a, b))(fst(pathFamilyEmbedding[X](a, b))(p)),
+    sym(p)
+) =
+    fromPathP(path i => Path(X, p(i), a), refl(a), sym(p), path i => path j => p(i & rev(j)))

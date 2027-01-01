@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/groupkernel.jhl" { fromKernel }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue }
+import "../algebra/ring.jhl" { CommRing, additive, ringZero }
+import "../algebra/ringdescent.jhl" { ringLawsOn }
+import "../algebra/ringhom.jhl" { addHom, mapAdd, mapMul, mapOne, ringSet }
+import "../algebra/subgroup.jhl" { difference }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/quotient.jhl" { Respects, classOnto, quotRec }
+import "../foundations/unit.jhl" { star }
+import "../geometry/coordinates.jhl" { Coordinates, evaluateAt, makeCoordinates }
+import "../geometry/morphism.jhl" { Global, globalExt, globalRing }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, ringAt, stalkAt }
+
+// A coordinate system A → Γ(X) satisfies the equations in I when
+// each element of I maps to the zero section.
+pub def SatisfiesIdeal[A: Type](C: CommRing(A), P: A -> Type, X: LocallyRingedSpace, f: Coordinates(C, X)): Type(1) =
+    Pi(a: A, P(a) -> Path(Global(X), fst(f)(a), ringZero(fst(globalRing(X)))))
+
+pub opaque satisfiesIdealProp[A: Type](C: CommRing(A), P: A -> Type, X: LocallyRingedSpace, f: Coordinates(C, X)): IsProp(SatisfiesIdeal(C, P, X, f)) =
+    let R = globalRing(X) in
+    λ u => λ v => path i => λ a => λ t => ringSet(R, fst(f)(a), ringZero(fst(R)), u(a, t), v(a, t), i)
+
+private opaque respectsCosets[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    X: LocallyRingedSpace,
+    f: Coordinates(C, X),
+    e: SatisfiesIdeal(C, P, X, f)
+): Respects.{1}(A, Global(X), CosetRel(additive(fst(C)), P), fst(f)) =
+    let G = additive(fst(C)) in
+    λ a => λ b => λ t => globalExt(
+        X,
+        fst(f)(a),
+        fst(f)(b),
+        λ x => let D = ringAt(X, x) in
+        let h = evaluateAt(C, X, f, x) in
+        fromKernel[A, stalkAt(X, x)](
+            G,
+            additive(fst(D)),
+            addHom[A, stalkAt(X, x)](C, D, h),
+            a,
+            b,
+            path i => fst(e(difference(G, a, b), t, i))(x)(star)
+        )
+    )
+
+// Form the Γ(X)-valued quotient map in Type1. Its ring laws can be
+// verified in the small stalk rings by checking representatives.
+pub def quotientCoordinates[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    f: Coordinates(C, X),
+    e: SatisfiesIdeal(C, P, X, f)
+): Coordinates(quotientRing(C, P, I_), X) =
+    let R = CosetRel(additive(fst(C)), P) in
+    let g = quotRec.{1}[A, Global(X)](R, ringSet(globalRing(X)), fst(f), respectsCosets(C, P, X, f, e)) in
+    let D = quotientRing(C, P, I_) in
+    makeCoordinates(
+        D,
+        X,
+        g,
+        λ x => let B = stalkAt(X, x) in
+        let K = ringAt(X, x) in
+        let h = evaluateAt(C, X, f, x) in
+        ringLawsOn[A, QuotRing(C, P), B](
+            residue(C, P),
+            classOnto(A, R),
+            D,
+            K,
+            λ b => fst(g(b))(x)(star),
+            mapAdd[A, B](C, K, h),
+            mapMul[A, B](C, K, h),
+            mapOne[A, B](C, K, h)
+        )
+    )
+
+pub lemma quotientCoordinateBase[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    X: LocallyRingedSpace,
+    f: Coordinates(C, X),
+    e: SatisfiesIdeal(C, P, X, f),
+    a: A
+): Path(Global(X), fst(quotientCoordinates(C, P, I_, X, f, e))(residue(C, P, a)), fst(f)(a)) =
+    refl

@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/monoid.jhl" { Monoid, identity, identityLeft, identityRight, monoidSet, product, productAssoc }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/sets.jhl" { IsSet }
+import "category.jhl" { Category, setCategory }
+import "functor.jhl" { Transformation, composeFunctor, idFunctor }
+import "monad.jhl" { Endofunctor, Monad }
+
+// A, W x A, W x (W x A), ... form a small family of sets closed
+// under adding one log. Every function between two levels is an arrow.
+pub def Written(W: Type, A: Type, n: Nat): Type =
+    match n {
+        zero => A,
+        suc(_) with (rest) => Prod(W, rest)
+    }
+
+pub opaque writtenSet[W: Type, A: Type](M: Monoid(W), s: IsSet(A), n: Nat): IsSet(Written(W, A, n)) =
+    match n {
+        zero => s,
+        suc(k) with (ih) => prodSet[W, Written(W, A, k)](monoidSet(M), ih)
+    }
+
+pub def writerCategory[W: Type, A: Type](M: Monoid(W), s: IsSet(A)): Category(Nat) =
+    setCategory(Written(W, A), writtenSet[W, A](M, s))
+
+pub def writerFunctor[W: Type, A: Type](M: Monoid(W), s: IsSet(A)): Endofunctor(writerCategory[W, A](M, s)) =
+    (
+        suc,
+        (
+            λ x => λ y => λ f => λ p => (fst(p), f(snd(p))),
+            (λ x => refl, λ x => λ y => λ z => λ f => λ g => refl)
+        )
+    )
+
+// The outer log was produced first. Neither commutativity nor
+// cancellation is needed to combine it with the inner log.
+pub def writerMonad[W: Type, A: Type](M: Monoid(W), s: IsSet(A)): Monad(writerCategory[W, A](M, s)) =
+    let C = writerCategory[W, A](M, s) in
+    let T = writerFunctor[W, A](M, s) in
+    let e: Transformation[Nat, Nat](C, C, idFunctor(C), T) = (λ n => λ a => (identity(M), a), λ x => λ y => λ f => refl) in
+    let m: Transformation[Nat, Nat](C, C, composeFunctor[Nat, Nat, Nat](C, C, C, T, T), T) = (
+            λ n => λ p => (product(M, fst(p), fst(snd(p))), snd(snd(p))),
+            λ x => λ y => λ f => refl
+        ) in
+    let left = identityLeft(M) in
+    let right = identityRight(M) in
+    let assoc = productAssoc(M) in
+    (
+        T,
+        (
+            e,
+            (
+                m,
+                (
+                    λ n => path i => λ p => (left(fst(p), i), snd(p)),
+                    (
+                        λ n => path i => λ p => (right(fst(p), i), snd(p)),
+                        λ n => path i => λ p => (
+                            assoc(fst(p), fst(snd(p)), fst(snd(snd(p))), i),
+                            snd(snd(snd(p)))
+                        )
+                    )
+                )
+            )
+        )
+    )

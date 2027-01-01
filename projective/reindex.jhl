@@ -1,0 +1,68 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, inverse, inverseInverse, mul }
+import "../algebra/subgroup.jhl" { difference, differenceUnique, mulDifference }
+import "../foundations/cubical.jhl" { idEquiv }
+import "../foundations/equivalence.jhl" { BiInv, composeBiInv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/productequiv.jhl" { prodBiInv }
+
+// If f = a + t·x and g = b + u·y, the data of (f,g) are equivalent
+// to the constant a and the three Laurent coordinates (b−a,−x,y).
+pub def overlapIndices[P: Type, R: Type](G: Group(P), K: Group(R), z: Prod(Prod(R, P), Prod(R, P))): Prod(R, Prod(R, Prod(P, P))) =
+    let a = fst(fst(z)) in
+    (a, (difference(K, a, fst(snd(z))), (inverse(G, snd(fst(z))), snd(snd(z)))))
+
+pub def overlapReindex[P: Type, R: Type](G: Group(P), K: Group(R)): BiInv(Prod(Prod(R, P), Prod(R, P)), Prod(R, Prod(R, Prod(P, P))), overlapIndices[P, R](G, K)) =
+    let T = Prod(R, P) in
+    let V = Prod(R, Prod(R, Prod(P, P))) in
+    let g: V -> Prod(T, T) = λ w => (
+            (fst(w), inverse(G, fst(snd(snd(w))))),
+            (mul(K, fst(w), fst(snd(w))), snd(snd(snd(w))))
+        ) in
+    (
+        (
+            g,
+            λ z => path i => (
+                (fst(fst(z)), inverseInverse(G, snd(fst(z)), i)),
+                (mulDifference(K, fst(fst(z)), fst(snd(z)), i), snd(snd(z)))
+            )
+        ),
+        (
+            g,
+            λ w => let a = fst(w) in
+            let b = fst(snd(w)) in
+            let p = differenceUnique(K, a, mul(K, a, b), b, refl) in
+            path i => (a, (p(rev(i)), (inverseInverse(G, fst(snd(snd(w))), i), snd(snd(snd(w))))))
+        )
+    )
+
+pub def chartReindex[P: Type, W: Type, R: Type](
+    G: Group(P),
+    K: Group(R),
+    read: P -> Prod(R, P),
+    m: Prod(R, Prod(P, P)) -> W,
+    s: BiInv(P, Prod(R, P), read),
+    t: BiInv(Prod(R, Prod(P, P)), W, m)
+): BiInv(
+    Prod(P, P),
+    Prod(R, W),
+    λ z => let v = overlapIndices[P, R](G, K, (read(fst(z)), read(snd(z)))) in
+    (fst(v), m(snd(v)))
+) =
+    let U = Prod(P, P) in
+    let V = Prod(R, P) in
+    let T = Prod(R, U) in
+    let h: U -> Prod(V, V) = λ z => (read(fst(z)), read(snd(z))) in
+    let i: Prod(R, T) -> Prod(R, W) = λ z => (fst(z), m(snd(z))) in
+    let k = overlapIndices[P, R](G, K) in
+    composeBiInv[U, Prod(V, V), Prod(R, W)](
+        h,
+        λ z => i(k(z)),
+        prodBiInv[P, P, V, V](read, read, s, s),
+        composeBiInv[Prod(V, V), Prod(R, T), Prod(R, W)](
+            k,
+            i,
+            overlapReindex[P, R](G, K),
+            prodBiInv[R, T, R, W](λ x => x, m, snd(idEquiv(R)), t)
+        )
+    )

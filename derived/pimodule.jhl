@@ -1,0 +1,48 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/module.jhl" { Module, restrictScalars, scalar }
+import "../algebra/moduleiso.jhl" { ModuleIso, moduleIsoByClasses }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../data/nat.jhl" { Nat, zero }
+import "pi.jhl" { SimplicialPi, simplicialPiGroup, vertexClass }
+import "piaction.jhl" { piAction }
+import "pizero.jhl" { piZeroRing, vertexHom }
+import "simplicial.jhl" { SimplicialRing }
+pub import "pimodulebase.jhl" *
+
+// A coefficient map into the vertices makes each π_n a module
+// over the coefficient ring, by restriction along A -> S₀ -> π₀(S).
+pub def piOver[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialRing(X), h: RingHom(A, X(zero), C, fst(S)(zero)), n: Nat): Module(A, SimplicialPi[X](S, n), C) =
+    let P = SimplicialPi[X](S, zero) in
+    let D = piZeroRing[X](S) in
+    let k = composeRingHom[A, X(zero), P](C, fst(S)(zero), D, h, vertexHom[X](S)) in
+    restrictScalars[A, P, SimplicialPi[X](S, n)](C, D, k, piModule[X](S, n))
+
+// Package coefficient computations as a linear isomorphism, keeping
+// the original additive coordinate maps and both inverse laws.
+pub def PiModuleIso[A: Type, X: Nat -> Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialRing(X),
+    h: RingHom(A, X(zero), C, fst(S)(zero)),
+    n: Nat,
+    V: Module(A, M, C)
+): Type =
+    ModuleIso[A, SimplicialPi[X](S, n), M](C, piOver[A, X](C, S, h, n), V)
+
+pub def piModuleByClasses[A: Type, X: Nat -> Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialRing(X),
+    h: RingHom(A, X(zero), C, fst(S)(zero)),
+    n: Nat,
+    V: Module(A, M, C),
+    e: GroupIso(SimplicialPi[X](S, n), M, simplicialPiGroup[X](S, n), fst(fst(V))),
+    put: M -> SimplicialPi[X](S, n),
+    beta: Pi(x: M, Path(M, fst(fst(e))(put(x)), x)),
+    law: Pi(a: A, Pi(x: M, Path(
+        M,
+        fst(fst(e))(piAction[X](S, n, vertexClass[X](S, fst(h)(a)), put(x))),
+        scalar[A, M](C, V, a, x)
+    )))
+): PiModuleIso[A, X, M](C, S, h, n, V) =
+    moduleIsoByClasses[A, SimplicialPi[X](S, n), M](C, piOver[A, X](C, S, h, n), V, e, put, beta, law)

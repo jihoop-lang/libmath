@@ -1,0 +1,62 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/surjection.jhl" { Surjective }
+import "group.jhl" { unit }
+import "ideal.jhl" { Ideal }
+import "idealproduct.jhl" { IdealSquare, IdealTimesModule, idealProductInclusion }
+import "module.jhl" { LinearMap, Module, restrictScalars }
+import "quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "reducebase.jhl" { Reduction, reduceClass, reductionKernel, reductionLift, reductionModule, reductionOnto }
+import "ring.jhl" { CommRing }
+import "subgroup.jhl" { Subtype }
+import "submodule.jhl" { idealModule }
+
+// I/I² is the reduction of the A-module I modulo I.
+pub def Conormal[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Type =
+    Reduction[A, Subtype(A, P)](C, idealModule(C, P, I_), P)
+
+pub def conormalModule[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Module(QuotRing(C, P), Conormal(C, P, I_), quotientRing(C, P, I_)) =
+    reductionModule[A, Subtype(A, P)](C, idealModule(C, P, I_), P, I_)
+
+pub def conormalClass[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Subtype(A, P) -> Conormal(C, P, I_) =
+    reduceClass[A, Subtype(A, P)](C, idealModule(C, P, I_), P)
+
+pub lemma conormalOnto[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Surjective(Subtype(A, P), Conormal(C, P, I_), conormalClass(C, P, I_)) =
+    reductionOnto[A, Subtype(A, P)](C, idealModule(C, P, I_), P)
+
+// Membership in the square is tested in A, independently of the
+// chosen proof that an element belongs to I.
+pub opaque conormalKernel[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), x: Subtype(A, P)): BiEquiv(
+    Path(
+        Conormal(C, P, I_),
+        conormalClass(C, P, I_, x),
+        unit(fst(fst(conormalModule(C, P, I_))))
+    ),
+    IdealSquare(C, P, fst(x))
+) =
+    let a = reductionKernel[A, Subtype(A, P)](C, idealModule(C, P, I_), P, x) in
+    let b = idealProductInclusion(C, P, P, I_, x) in
+    let X = Path(
+            Conormal(C, P, I_),
+            conormalClass(C, P, I_, x),
+            unit(fst(fst(conormalModule(C, P, I_))))
+        ) in
+    let Y = IdealTimesModule[A, Subtype(A, P)](C, idealModule(C, P, I_), P, x) in
+    (
+        λ p => fst(b)(fst(a)(p)),
+        composeBiInv[X, Y, IdealSquare(C, P, fst(x))](fst(a), fst(b), snd(a), snd(b))
+    )
+
+// An A-linear map from I to an A/I-module automatically kills I².
+pub def conormalLift[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    W: Module(QuotRing(C, P), M, quotientRing(C, P, I_)),
+    f: LinearMap[A, Subtype(A, P), M](
+        C,
+        idealModule(C, P, I_),
+        restrictScalars[A, QuotRing(C, P), M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W)
+    )
+): LinearMap[QuotRing(C, P), Conormal(C, P, I_), M](quotientRing(C, P, I_), conormalModule(C, P, I_), W) =
+    reductionLift[A, Subtype(A, P), M](C, idealModule(C, P, I_), P, I_, W, f)

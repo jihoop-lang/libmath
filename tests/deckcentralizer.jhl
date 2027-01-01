@@ -1,0 +1,135 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../coverings.jhl" *
+
+private lemma centralizer(X: Type, a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): GroupIso(
+    CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+    MonodromyCentralizer(a, A, s, coverRepresentation(a, c, A, s, F)),
+    coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)),
+    centralizerGroup(a, A, s, coverRepresentation(a, c, A, s, F))
+) =
+    coverDeckIso(a, c, A, s, F)
+
+private lemma read(
+    X: Type,
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    p: CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+    z: A
+): Path(
+    A,
+    fst(deckPermutation(a, c, A, s, F, p))(z),
+    transport(snd(F), transport(path i => fst(p(i))(a), backwards(snd(F), z)))
+) =
+    refl
+
+private lemma commutes(
+    X: Type,
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    p: CoverDeck(a, A, forgetFamilyMark(a, A, F))
+): CommutesWithAction(a, A, s, coverRepresentation(a, c, A, s, F), deckPermutation(a, c, A, s, F, p)) =
+    snd(fst(fst(coverDeckIso(a, c, A, s, F)))(p))
+
+private lemma oneValue(
+    X: Type,
+    P: X -> Type,
+    Q: X -> Type(1),
+    s: Pi(x: X, IsSet(Q(x))),
+    d: IsContr(SetTrunc(Sigma(x: X, P(x)))),
+    f: Pi(x: X, P(x) -> Q(x)),
+    g: Pi(x: X, P(x) -> Q(x)),
+    y: X,
+    v: P(y),
+    h: Path(Q(y), f(y, v), g(y, v))
+): Path(Pi(x: X, P(x) -> Q(x)), f, g) =
+    coverMapsAgree.{1}[X](P, Q, s, d, f, g, y, v, h)
+
+private lemma free(
+    X: Type,
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: UnmarkedFamily(X, a, A),
+    d: IsContr(SetTrunc(Sigma(t: X, fst(F)(t)))),
+    p: CoverDeck(a, A, F),
+    n: Path(CoverDeck(a, A, F), p, refl) -> Empty,
+    x: X,
+    z: fst(F)(x)
+): Path(fst(F)(x), coverDeckAction(a, A, F, p, x, z), z) -> Empty =
+    coverDeckFree(a, c, A, s, F, d, p, n, x, z)
+
+private def U(): DoubleCover = forgetFamilyMark(base, Bool, sheetFamily)
+
+private def swap(): Deck(U) = deckSwap(U)
+
+private lemma shared(t: Circle_, z: Sheet(t)): Path(Sheet(t), coverDeckAction(base, Bool, U, swap, t, z), deckAction(U, swap, t, z)) =
+    refl
+
+private lemma connected(): IsContr(SetTrunc(SheetTotal)) =
+    componentsFromPaths(
+        redPoint,
+        λ t => truncMap[Path(Circle_, base, readSheet(t)), Path(SheetTotal, redPoint, t)](
+            λ p => concat(path i => traverseSheet(p(i)), t, traverseRead(snd(t))),
+            circleConnected(readSheet(t))
+        )
+    )
+
+private lemma nonIdentity(p: Path(Deck(U), swap, refl)): Empty =
+    boolApart(
+        true,
+        concat3(
+            sym(deckSwapBit(U)),
+            deckBit(U, refl),
+            path i => deckBit(U, p(i)),
+            false,
+            deckBitRefl(U)
+        )
+    )
+
+private lemma movesRed(): Path(Sheet(base), coverDeckAction(base, Bool, U, swap, base, red), red) -> Empty =
+    coverDeckFree(base, circleConnected, Bool, boolSet, U, connected, swap, nonIdentity, base, red)
+
+// A quarter turn permutes all four labels. Reflecting across the
+// diagonal reverses this action and cannot be a deck transformation.
+private def SquareLabels(): Type = Prod(Bool, Bool)
+
+private def labels(): IsSet(SquareLabels) = prodSet[Bool, Bool](boolSet, boolSet)
+
+private def quarter(): BiEquiv(SquareLabels, SquareLabels) =
+    equiv_[SquareLabels, SquareLabels](
+        λ z => (snd(z), not(fst(z))),
+        λ z => (not(snd(z)), fst(z)),
+        λ z => path i => (flipColorTwice(fst(z), i), snd(z)),
+        λ z => path i => (fst(z), flipColorTwice(snd(z), i))
+    )
+
+private def diagonal(): BiEquiv(SquareLabels, SquareLabels) =
+    let f: SquareLabels -> SquareLabels = λ z => (snd(z), fst(z)) in
+    equiv_[SquareLabels, SquareLabels](f, f, λ z => refl, λ z => refl)
+
+private def four(): MarkedCover(Circle_, base, SquareLabels) = (circleCover(quarter), refl)
+
+private def rotate(): CoverRepresentation(Circle_, base, SquareLabels, labels) =
+    coverRepresentation(base, circleConnected, SquareLabels, labels, four)
+
+private lemma notCentral(h: CommutesWithAction(base, SquareLabels, labels, rotate, diagonal)): Empty =
+    let z: SquareLabels = (false, false) in
+    let p = coverAction(base, circleConnected, SquareLabels, labels, four, loop, z) in
+    let q = h(loopClass(Circle_, base, loop), z) in
+    boolApart(
+        true,
+        concat3(
+            path i => snd(p(rev(i))),
+            fst(p(i0)),
+            path i => fst(q(i)),
+            false,
+            path i => fst(p(i))
+        )
+    )

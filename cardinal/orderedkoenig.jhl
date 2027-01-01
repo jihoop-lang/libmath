@@ -1,0 +1,229 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/decidable.jhl" { Decidable, decisionProp, proved, refuted }
+import "../foundations/empty.jhl" { Empty, negationProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "aleph.jhl" { alephLTOmega, alephOmega, alephOrder, alephSet }
+import "arithmetic.jhl" { cardPow }
+import "basic.jhl" { cardinality }
+import "bernstein.jhl" { ExcludedMiddle, cardLTOfNe }
+import "cantor.jhl" { cardOntoPath }
+import "comparison.jhl" { smallerInjection }
+import "countable.jhl" { aleph0, natObject }
+import "family.jhl" { cardProduct, cardSum, prodFamily, sumFamily }
+import "koenig.jhl" { Escape, koenigNoSurjection }
+import "limit.jhl" { wellOrderSum }
+import "minimum.jhl" { orderMinimum }
+import "natorder.jhl" { omegaOrder }
+import "order.jhl" { CardLE, CardLT, Injection, cardLE }
+import "wellorder.jhl" { PointsOf, WellOrder, WellOrdered, classical }
+
+// A surjection out of a well-order has a section. For each fiber take
+// its least element. The section supplies an injection in reverse.
+pub opaque leastPreimages(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    Y: SetObject,
+    f: PointsOf(U) -> fst(Y),
+    onto: Surjective(PointsOf(U), fst(Y), f)
+): Injection(fst(Y), PointsOf(U)) =
+    let m = λ y: fst(Y) => orderMinimum(em, U, λ a => Path(fst(Y), f(a), y), λ a => snd(Y)(f(a))(y), onto(y)) in
+    let section = λ y: fst(Y) => fst(m(y)) in
+    let right = λ y: fst(Y) => fst(snd(m(y))) in
+    (
+        section,
+        λ x => λ y => λ p => path i => hcomp(fst(Y), f(p(i)), rev(i), path k => right(x, k), i, path k => right(y, k))
+    )
+
+// From a larger well-order select the least point missed by a map.
+// Otherwise the map would be onto and yield the forbidden injection.
+pub opaque orderedEscape(
+    em: ExcludedMiddle,
+    U: WellOrdered,
+    V: WellOrdered,
+    no: CardLE(cardinality(fst(V)), cardinality(fst(U))) -> Empty
+): Escape(PointsOf(U), PointsOf(V)) =
+    λ f => let A = PointsOf(U) in
+    let B = PointsOf(V) in
+    let F = FiberOf(A, B, f) in
+    let outside = λ b: B => F(b) -> Empty in
+    let M = Sigma(b: B, outside(b)) in
+    let some = classical[Trunc(M)](
+            em,
+            truncIsProp(M),
+            λ none => no(cardLE(
+                    fst(V),
+                    fst(U),
+                    leastPreimages(
+                        em,
+                        U,
+                        fst(V),
+                        f,
+                        λ b => classical[Trunc(F(b))](
+                            em,
+                            truncIsProp(F(b)),
+                            λ missed => none(inc(M, (b, λ w => missed(inc(F(b), w)))))
+                        )
+                    )
+                ))
+        ) in
+    let m = orderMinimum(em, V, outside, λ b => negationProp(F(b)), some) in
+    (fst(m), λ a => λ p => fst(snd(m))((a, p)))
+
+// Embed a tagged element in a product. Only its own coordinate differs
+// from the default. Each default must be outside the coordinate image.
+pub def markedValue(
+    I_: SetObject,
+    Y: fst(I_) -> SetObject,
+    i: fst(I_),
+    y: fst(Y(i)),
+    d: Pi(j: fst(I_), fst(Y(j))),
+    j: fst(I_),
+    eq: Decidable(Path(fst(I_), i, j))
+): fst(Y(j)) =
+    match eq {
+        proved(p) => transport(path k => fst(Y(p(k))), y),
+        refuted(_) => d(j)
+    }
+
+pub def markCoordinate(
+    em: ExcludedMiddle,
+    I_: SetObject,
+    Y: fst(I_) -> SetObject,
+    d: Pi(j: fst(I_), fst(Y(j))),
+    i: fst(I_),
+    y: fst(Y(i)),
+    j: fst(I_)
+): fst(Y(j)) =
+    markedValue(I_, Y, i, y, d, j, em(Path(fst(I_), i, j), snd(I_)(i)(j)))
+
+pub opaque markHere(
+    em: ExcludedMiddle,
+    I_: SetObject,
+    Y: fst(I_) -> SetObject,
+    d: Pi(j: fst(I_), fst(Y(j))),
+    i: fst(I_),
+    y: fst(Y(i))
+): Path(fst(Y(i)), markCoordinate(em, I_, Y, d, i, y, i), y) =
+    let E = Path(fst(I_), i, i) in
+    let p = decisionProp[E](snd(I_)(i)(i), em(E, snd(I_)(i)(i)), proved(E, refl)) in
+    concat[
+        fst(Y(i)),
+        markCoordinate(em, I_, Y, d, i, y, i),
+        markedValue(I_, Y, i, y, d, i, p(i1))
+    ](
+        path k => markedValue(I_, Y, i, y, d, i, p(k)),
+        y,
+        path k => transp(path j => fst(Y(i)), k, y)
+    )
+
+pub opaque markElse(
+    em: ExcludedMiddle,
+    I_: SetObject,
+    Y: fst(I_) -> SetObject,
+    d: Pi(j: fst(I_), fst(Y(j))),
+    i: fst(I_),
+    y: fst(Y(i)),
+    j: fst(I_),
+    no: Path(fst(I_), i, j) -> Empty
+): Path(fst(Y(j)), markCoordinate(em, I_, Y, d, i, y, j), d(j)) =
+    let E = Path(fst(I_), i, j) in
+    let p = decisionProp[E](snd(I_)(i)(j), em(E, snd(I_)(i)(j)), refuted(E, no)) in
+    path k => markedValue(I_, Y, i, y, d, j, p(k))
+
+pub opaque markedInjection(
+    em: ExcludedMiddle,
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    Y: fst(I_) -> SetObject,
+    f: Pi(i: fst(I_), Injection(fst(X(i)), fst(Y(i)))),
+    d: Pi(i: fst(I_), fst(Y(i))),
+    miss: Pi(i: fst(I_), Pi(a: fst(X(i)), Path(fst(Y(i)), fst(f(i))(a), d(i)) -> Empty))
+): Injection(fst(sumFamily(I_, X)), fst(prodFamily(I_, Y))) =
+    let A = fst(sumFamily(I_, X)) in
+    let B = fst(prodFamily(I_, Y)) in
+    let put = λ u: A => markCoordinate(em, I_, Y, d, fst(u), fst(f(fst(u)))(snd(u))) in
+    let here = λ u: A => markHere(em, I_, Y, d, fst(u), fst(f(fst(u)))(snd(u))) in
+    let tag: Pi(u: A, Pi(v: A, Path(B, put(u), put(v)) -> Path(fst(I_), fst(u), fst(v)))) = λ u => λ v => λ p => classical[Path(fst(I_), fst(u), fst(v))](
+            em,
+            snd(I_)(fst(u))(fst(v)),
+            λ no => let other = markElse(
+                    em,
+                    I_,
+                    Y,
+                    d,
+                    fst(v),
+                    fst(f(fst(v)))(snd(v)),
+                    fst(u),
+                    λ e => no(sym(e))
+                ) in
+            miss(
+                fst(u),
+                snd(u),
+                path k => hcomp(
+                    fst(Y(fst(u))),
+                    p(k, fst(u)),
+                    rev(k),
+                    path l => here(u, l),
+                    k,
+                    path l => other(l)
+                )
+            )
+        ) in
+    let reflect: Pi(u: A, Pi(v: A, Path(fst(I_), fst(u), fst(v)) -> Path(B, put(u), put(v)) -> Path(A, u, v))) = λ u => λ v => λ r => transport(
+            path k => Pi(b: fst(X(r(k))), Path(B, put(u), put((r(k), b))) -> Path(A, u, (r(k), b))),
+            λ b => λ p => path t => (
+                fst(u),
+                snd(f(fst(u)))(snd(u))(b)(path k => hcomp(
+                    fst(Y(fst(u))),
+                    p(k, fst(u)),
+                    rev(k),
+                    path l => here(u, l),
+                    k,
+                    path l => here((fst(u), b), l)
+                ))(t)
+            )
+        )(snd(v)) in
+    (put, λ u => λ v => λ p => reflect(u, v, tag(u, v, p), p))
+
+// Koenig's strict sum-product inequality for families equipped with
+// well-orders. The increasing injections and off-image defaults are
+// both specified by minima, so no choice principle is needed.
+pub lemma koenigLT(
+    em: ExcludedMiddle,
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    Y: fst(I_) -> SetObject,
+    u: Pi(i: fst(I_), WellOrder(fst(X(i)))),
+    v: Pi(i: fst(I_), WellOrder(fst(Y(i)))),
+    h: Pi(i: fst(I_), CardLT(cardinality(X(i)), cardinality(Y(i))))
+): CardLT(cardSum(I_, X), cardProduct(I_, Y)) =
+    let U: fst(I_) -> WellOrdered = λ i => (X(i), u(i)) in
+    let V: fst(I_) -> WellOrdered = λ i => (Y(i), v(i)) in
+    let f = λ i: fst(I_) => smallerInjection(em, U(i), V(i), snd(h(i))) in
+    let miss = λ i: fst(I_) => orderedEscape(em, U(i), V(i), snd(h(i))) in
+    let d = λ i: fst(I_) => miss(i, fst(f(i))) in
+    cardLTOfNe(
+        em,
+        cardSum(I_, X),
+        cardProduct(I_, Y),
+        cardLE(
+            sumFamily(I_, X),
+            prodFamily(I_, Y),
+            markedInjection(em, I_, X, Y, f, λ i => fst(d(i)), λ i => snd(d(i)))
+        ),
+        λ p => koenigNoSurjection(I_, X, Y, miss, cardOntoPath(p))
+    )
+
+pub lemma alephOmegaPowLT(em: ExcludedMiddle): CardLT(alephOmega, cardPow(alephOmega, aleph0)) =
+    koenigLT(
+        em,
+        natObject,
+        alephSet,
+        λ n => sumFamily(natObject, alephSet),
+        alephOrder(em),
+        λ n => wellOrderSum(em, omegaOrder, alephSet, alephOrder(em)),
+        alephLTOmega(em)
+    )

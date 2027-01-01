@@ -1,0 +1,132 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fraction.jhl" { denMul }
+import "../algebra/linear.jhl" { ringLinear }
+import "../algebra/module.jhl" { regularModule, restrictScalars }
+import "../algebra/moduleden.jhl" { DenFraction, expandDenFraction }
+import "../algebra/ring.jhl" { times }
+import "../data/nat.jhl" { Nat }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "closedat.jhl" { ClosedAt }
+import "cycles.jhl" { PiCycle }
+import "simplicialden.jhl" { DegreeDen, DegreeDenFractions, SimplicialDen }
+import "denfaces.jhl" { denTimes }
+import "dennormalized.jhl" { closeDen, normalizeDen }
+import "moore.jhl" { InMoore, MooreChains }
+import "piaction.jhl" { scaleClosed, scaleNormalized }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing }
+
+pub def LiftAfterDen[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    n: Nat,
+    P: X(n) -> Type,
+    y: Y(n)
+): Type =
+    let f = fst(fst(h)(n)) in
+    Sigma(t: DegreeDen[X](S, D, n), Sigma(x: X(n), Sigma(p: P(x), Path(Y(n), times(fst(fst(T)(n)), f(fst(t)), y), f(x)))))
+
+private opaque liftDenFraction[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat,
+    P: X(n) -> Type,
+    Q: Y(n) -> Type,
+    y: Y(n),
+    scale: Pi(b: Y(n), Q(times(fst(fst(T)(n)), b, y))),
+    clear: Pi(x: X(n), Q(fst(fst(h)(n))(x)) -> Trunc(Sigma(t: DegreeDen[X](S, D, n), P(denTimes[X](S, D, n, x, t)))))
+): Trunc(LiftAfterDen[X, Y](S, T, h, D, n, P, y)) =
+    let C = fst(S)(n) in
+    let U = fst(D)(n) in
+    let f = fst(h)(n) in
+    let E = fst(T)(n) in
+    let W = restrictScalars[X(n), Y(n), Y(n)](C, E, f, regularModule(E)) in
+    let F = DenFraction[X(n), X(n), Y(n)](C, U, W, fst(f), y) in
+    let L = LiftAfterDen[X, Y](S, T, h, D, n, P, y) in
+    let p = truncIsProp(L) in
+    truncRec[F, Trunc(L)](
+        λ w => let t = fst(w) in
+        let x = fst(snd(w)) in
+        let e = snd(snd(w)) in
+        let v = transport(path i => Q(e(i)), scale(fst(f)(fst(t)))) in
+        truncRec[Sigma(u: DegreeDen[X](S, D, n), P(denTimes[X](S, D, n, x, u))), Trunc(L)](
+            λ a => inc(
+                L,
+                (
+                    denMul(C, U, fst(a), t),
+                    (
+                        denTimes[X](S, D, n, x, fst(a)),
+                        (
+                            snd(a),
+                            expandDenFraction[X(n), X(n), Y(n)](
+                                C,
+                                U,
+                                regularModule(C),
+                                W,
+                                ringLinear[X(n), Y(n)](C, E, f),
+                                y,
+                                t,
+                                x,
+                                e,
+                                fst(a)
+                            )
+                        )
+                    )
+                )
+            ),
+            p,
+            clear(x, v)
+        ),
+        p,
+        fst(d(n))(y)
+    )
+
+pub opaque liftMooreDen[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat,
+    y: MooreChains[Y](T, n)
+): Trunc(LiftAfterDen[X, Y](S, T, h, D, n, InMoore[X](S, n), fst(y))) =
+    liftDenFraction[X, Y](
+        S,
+        T,
+        h,
+        D,
+        d,
+        n,
+        InMoore[X](S, n),
+        InMoore[Y](T, n),
+        fst(y),
+        λ b => scaleNormalized[Y](T, n, b, y),
+        normalizeDen[X, Y](S, T, h, D, d, n)
+    )
+
+pub opaque liftCycleDen[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    D: SimplicialDen[X](S),
+    d: DegreeDenFractions[X, Y](S, T, h, D),
+    n: Nat,
+    y: PiCycle[Y](T, n)
+): Trunc(LiftAfterDen[X, Y](S, T, h, D, n, ClosedAt[X](S, n), fst(fst(y)))) =
+    liftDenFraction[X, Y](
+        S,
+        T,
+        h,
+        D,
+        d,
+        n,
+        ClosedAt[X](S, n),
+        ClosedAt[Y](T, n),
+        fst(fst(y)),
+        λ b => (scaleNormalized[Y](T, n, b, fst(y)), scaleClosed[Y](T, n, b, y)),
+        closeDen[X, Y](S, T, h, D, d, n)
+    )

@@ -1,0 +1,104 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/effective.jhl" { EquivalenceRel, quotientPath }
+import "../foundations/quotient.jhl" { Quotient, classOf }
+import "group.jhl" { Group, invMul, inverse, inverseInverse, inverseProduct, mul, mulAssoc }
+import "grouphom.jhl" { GroupHom }
+import "quotgroup.jhl" { Stable, classHom, quotGroup }
+import "subgroup.jhl" { Normal, Subgroup, conjugate, difference, differenceUnique, mulDifference }
+
+// x and y represent the same left coset when x⁻¹y belongs to P.
+pub def CosetRel[A: Type](G: Group(A), P: A -> Type, x: A, y: A): Type =
+    P(difference(G, x, y))
+
+pub def Cosets[A: Type](G: Group(A), P: A -> Type): Type = Quotient(A, CosetRel(G, P))
+
+pub def coset[A: Type](G: Group(A), P: A -> Type, x: A): Cosets(G, P) =
+    classOf(A, CosetRel(G, P), x)
+
+// No normality is needed for the equivalence relation or its effectiveness.
+pub opaque cosetEquivalence[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P)): EquivalenceRel(A, CosetRel(G, P)) =
+    let d = difference(G) in
+    let rev_ = λ x: A => λ y: A => concat(
+            inverseProduct(G, inverse(G, x), y),
+            d(y, x),
+            path i => mul(G, inverse(G, y), inverseInverse(G, x, i))
+        ) in
+    let join_ = λ x: A => λ y: A => λ z: A => concat(
+            mulAssoc(G, inverse(G, x), y, d(y, z)),
+            d(x, z),
+            path i => mul(G, inverse(G, x), mulDifference(G, y, z, i))
+        ) in
+    (
+        λ x => λ y => fst(S)(d(x, y)),
+        (
+            λ x => transport(path i => P(invMul(G, x, rev(i))), fst(snd(S))),
+            (
+                λ x => λ y => λ h => transport(path i => P(rev_(x, y, i)), snd(snd(snd(S)))(d(x, y))(h)),
+                λ x => λ y => λ z => λ h => λ k => transport(
+                    path i => P(join_(x, y, z, i)),
+                    fst(snd(snd(S)))(d(x, y))(d(y, z))(h)(k)
+                )
+            )
+        )
+    )
+
+pub lemma cosetPath[A: Type](G: Group(A), P: A -> Type, S: Subgroup(A, G, P), x: A, y: A): BiEquiv(Path(Cosets(G, P), coset(G, P, x), coset(G, P, y)), P(difference(G, x, y))) =
+    quotientPath[A](CosetRel(G, P), cosetEquivalence(G, P, S), x, y)
+
+// Right multiplication conjugates x⁻¹y by the inverse of the multiplier.
+pub opaque differenceRight[A: Type](G: Group(A), x: A, y: A, z: A): Path(
+    A,
+    conjugate(G, inverse(G, z), difference(G, x, y)),
+    difference(G, mul(G, x, z), mul(G, y, z))
+) =
+    let a = inverse(G, z) in
+    let b = inverse(G, x) in
+    path i => hcomp(
+        A,
+        mulAssoc(G, mul(G, a, b), y, z, i),
+        rev(i),
+        path j => mul(G, mulAssoc(G, a, b, y, j), inverseInverse(G, z, rev(j))),
+        i,
+        path j => mul(G, inverseProduct(G, x, z, rev(j)), mul(G, y, z))
+    )
+
+pub opaque differenceLeft[A: Type](G: Group(A), x: A, y: A, z: A): Path(A, difference(G, y, z), difference(G, mul(G, x, y), mul(G, x, z))) =
+    differenceUnique(
+        G,
+        mul(G, x, y),
+        mul(G, x, z),
+        difference(G, y, z),
+        concat(
+            mulAssoc(G, x, y, difference(G, y, z)),
+            mul(G, x, z),
+            path i => mul(G, x, mulDifference(G, y, z, i))
+        )
+    )
+
+pub opaque cosetStable[A: Type](G: Group(A), P: A -> Type, N: Normal(A, G, P)): Stable(A, G, CosetRel(G, P)) =
+    let rev_ = fst(snd(snd(cosetEquivalence(G, P, fst(N))))) in
+    let d = difference(G) in
+    let inv = λ x: A => λ y: A => path i => mul(
+            G,
+            concat(
+                mulDifference(G, y, x),
+                inverse(G, inverse(G, x)),
+                sym(inverseInverse(G, x)),
+                i
+            ),
+            inverse(G, y)
+        ) in
+    (
+        λ x => λ y => λ h => λ z => transport(path i => P(differenceRight(G, x, y, z, i)), snd(N)(inverse(G, z))(d(x, y))(h)),
+        (
+            λ x => λ y => λ z => λ h => transport(path i => P(differenceLeft(G, x, y, z, i)), h),
+            λ x => λ y => λ h => transport(path i => P(inv(x, y, i)), snd(N)(y)(d(y, x))(rev_(x, y, h)))
+        )
+    )
+
+pub def cosetGroup[A: Type](G: Group(A), P: A -> Type, N: Normal(A, G, P)): Group(Cosets(G, P)) =
+    quotGroup(G, CosetRel(G, P), cosetStable(G, P, N))
+
+pub def projection[A: Type](G: Group(A), P: A -> Type, N: Normal(A, G, P)): GroupHom(A, Cosets(G, P), G, cosetGroup(G, P, N)) =
+    classHom(G, CosetRel(G, P), cosetStable(G, P, N))

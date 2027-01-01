@@ -1,0 +1,91 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { composeHom, homExt, idHom }
+import "../algebra/grouppath.jhl" { Groups, groupPathBeta, groupUnivalence }
+import "../algebra/hom.jhl" { GroupIso, isoExt }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "category.jhl" { Category }
+import "groupcategory.jhl" { groupCategory }
+import "isomorphism.jhl" { Iso, catIsoExt, isoBackward, isoIdentity, isoLeft, isoRight }
+import "univalent.jhl" { IsUnivalent, isoToPath, univalentBy }
+
+pub def allGroups.{u = 0}(): Category.{u + 1, u}(Groups.{u}) =
+    groupCategory.{u + 1, u}[Groups.{u}](λ X => fst(X), λ X => snd(X))
+
+// Convert pointwise inverse laws into equalities of homomorphisms.
+// Both maps, including the witnesses that they preserve multiplication,
+// are carried across unchanged.
+pub def groupIsoToCat.{u = 0}(X: Groups.{u}, Y: Groups.{u}, d: GroupIso(fst(X), fst(Y), snd(X), snd(Y))): Iso(allGroups.{u}, X, Y) =
+    let G = snd(X) in
+    let H = snd(Y) in
+    let f = fst(d) in
+    let g = fst(snd(d)) in
+    let l = composeHom[fst(X), fst(Y), fst(X)](G, H, G, f, g) in
+    let r = composeHom[fst(Y), fst(X), fst(Y)](H, G, H, g, f) in
+    (
+        f,
+        (
+            g,
+            (
+                homExt[fst(X), fst(X)](G, G, l, idHom(G), fst(snd(snd(d)))),
+                homExt[fst(Y), fst(Y)](H, H, r, idHom(H), snd(snd(snd(d))))
+            )
+        )
+    )
+
+pub def catToGroupIso.{u = 0}(X: Groups.{u}, Y: Groups.{u}, d: Iso(allGroups.{u}, X, Y)): GroupIso(fst(X), fst(Y), snd(X), snd(Y)) =
+    (
+        fst(d),
+        (
+            isoBackward(allGroups.{u}, X, Y, d),
+            (
+                λ x => path i => fst(isoLeft(allGroups.{u}, X, Y, d, i))(x),
+                λ y => path i => fst(isoRight(allGroups.{u}, X, Y, d, i))(y)
+            )
+        )
+    )
+
+pub def groupIsoComparison.{u = 0}(X: Groups.{u}, Y: Groups.{u}): BiEquiv(GroupIso(fst(X), fst(Y), snd(X), snd(Y)), Iso(allGroups.{u}, X, Y)) =
+    let f = groupIsoToCat.{u}(X, Y) in
+    let g = catToGroupIso.{u}(X, Y) in
+    equiv_[GroupIso(fst(X), fst(Y), snd(X), snd(Y)), Iso(allGroups.{u}, X, Y)](
+        f,
+        g,
+        λ e => isoExt[fst(X), fst(Y)](snd(X), snd(Y), g(f(e)), e, λ x => refl, λ y => refl),
+        λ d => catIsoExt(allGroups.{u}, X, Y, f(g(d)), d, refl)
+    )
+
+private def groupPaths.{u = 0}(X: Groups.{u}, Y: Groups.{u}): BiEquiv(Path(Groups.{u}, X, Y), Iso(allGroups.{u}, X, Y)) =
+    let I_ = GroupIso(fst(X), fst(Y), snd(X), snd(Y)) in
+    composeEquiv[Path(Groups.{u}, X, Y), I_, Iso(allGroups.{u}, X, Y)](groupUnivalence[fst(X), fst(Y)](snd(X), snd(Y)), groupIsoComparison.{u}(X, Y))
+
+private opaque groupsUnit.{u = 0}(X: Groups.{u}): Path(
+    Iso(allGroups.{u}, X, X),
+    fst(groupPaths.{u}(X, X))(refl),
+    isoIdentity(allGroups.{u}, X)
+) =
+    let d = fst(groupPaths.{u}(X, X))(refl) in
+    catIsoExt(
+        allGroups.{u},
+        X,
+        X,
+        d,
+        isoIdentity(allGroups.{u}, X),
+        homExt[fst(X), fst(X)](
+            snd(X),
+            snd(X),
+            fst(d),
+            idHom(snd(X)),
+            λ x => path i => transp(path jhl_unused2833 => fst(X), i, x)
+        )
+    )
+
+pub def allGroupsUnivalent.{u = 0}(): IsUnivalent(allGroups.{u}) =
+    univalentBy(allGroups.{u}, groupPaths.{u}, groupsUnit.{u})
+
+pub lemma groupIsoAction.{u = 0}(X: Groups.{u}, Y: Groups.{u}, d: Iso(allGroups.{u}, X, Y), x: fst(X)): Path(
+    fst(Y),
+    transport(path i => fst(isoToPath(allGroups.{u}, allGroupsUnivalent.{u}, X, Y, d, i)), x),
+    fst(fst(d))(x)
+) =
+    groupPathBeta[fst(X), fst(Y)](snd(X), snd(Y), catToGroupIso.{u}(X, Y, d), x)

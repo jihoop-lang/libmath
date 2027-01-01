@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { SetObject }
+import "algebracomparison.jhl" { algebraFromAdjunction, eilenbergMooreComparison }
+import "category.jhl" { allSets }
+import "eilenbergmoore.jhl" { MonadAlgebra, MonadAlgebraMap, algebraAction, algebraMapExt, eilenbergMoore }
+import "exponential.jhl" { exponentialAdjunction, exponentialFunctor, productFunctor }
+import "functor.jhl" { FullyFaithful, Functor, mapArrow }
+import "state.jhl" { stateMonad }
+
+// The state algebra on W -> Y evaluates the returned function in
+// the final state of the computation.
+pub def stateAlgebra.{u = 0}(W: SetObject.{u}, Y: SetObject.{u}): MonadAlgebra(allSets.{u}, stateMonad.{u}(W)) =
+    algebraFromAdjunction.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](
+        allSets.{u},
+        allSets.{u},
+        productFunctor.{u}(W),
+        exponentialFunctor.{u}(W),
+        exponentialAdjunction.{u}(W),
+        Y
+    )
+
+pub lemma stateEvaluation.{u = 0}(
+    W: SetObject.{u},
+    Y: SetObject.{u},
+    p: fst(W) -> Prod(fst(W), fst(W) -> fst(Y)),
+    w: fst(W)
+): Path(
+    fst(Y),
+    algebraAction(allSets.{u}, stateMonad.{u}(W), stateAlgebra.{u}(W, Y), p, w),
+    snd(p(w))(fst(p(w)))
+) =
+    refl
+
+pub def stateComparison.{u = 0}(W: SetObject.{u}): Functor.{u + 1, u, u + 1, u}[SetObject.{u}, MonadAlgebra(allSets.{u}, stateMonad.{u}(W))](allSets.{u}, eilenbergMoore(allSets.{u}, stateMonad.{u}(W))) =
+    eilenbergMooreComparison.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](
+        allSets.{u},
+        allSets.{u},
+        productFunctor.{u}(W),
+        exponentialFunctor.{u}(W),
+        exponentialAdjunction.{u}(W)
+    )
+
+// Choose a state w0. A map of these algebras is determined by its
+// value at w0 on constant functions. For h : W -> Y use the action
+// square at the computation w |-> (w0, constant(h(w))).
+pub def stateComparisonFullyFaithful.{u = 0}(W: SetObject.{u}, w0: fst(W)): let S = allSets.{u} in
+let M = stateMonad.{u}(W) in
+FullyFaithful.{u + 1, u, u + 1, u}[SetObject.{u}, MonadAlgebra(S, M)](S, eilenbergMoore(S, M), stateComparison.{u}(W)) =
+    let S = allSets.{u} in
+    let M = stateMonad.{u}(W) in
+    let E = eilenbergMoore(S, M) in
+    let F = stateComparison.{u}(W) in
+    let a = stateAlgebra.{u}(W) in
+    let m = mapArrow.{u + 1, u, u + 1, u}[SetObject.{u}, MonadAlgebra(S, M)](S, E, F) in
+    λ X => λ Y => let H = MonadAlgebraMap(S, M, a(X), a(Y)) in
+    let read = λ f: H => λ x: fst(X) => fst(f)(λ jhl_unused2396 => x)(w0) in
+    let recover = λ f: H => algebraMapExt(
+            S,
+            M,
+            a(X),
+            a(Y),
+            m(X, Y, read(f)),
+            f,
+            path i => λ h => snd(f)(rev(i))(λ w => (w0, λ jhl_unused2553 => h(w)))
+        ) in
+    ((read, λ g => refl), (read, recover))

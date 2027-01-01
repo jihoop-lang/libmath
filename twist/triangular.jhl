@@ -1,0 +1,108 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, invMul, inverse, mul, mulAssoc, mulUnit, undoRight, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homUnit }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/product.jhl" { firstHom, prodGroup, secondHom }
+import "../algebra/subgroup.jhl" { difference, differenceUnique, mulDifference }
+import "../cech/split.jhl" { KernelCoordinate }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/surjection.jhl" { FiberOf }
+
+// Solve −x + b = a for x. Both identities hold in any group.
+private opaque differenceSolve[P: Type](G: Group(P), b: P, a: P): Path(P, difference(G, mul(G, b, inverse(G, a)), b), a) =
+    let x = mul(G, b, inverse(G, a)) in
+    sym(differenceUnique(
+            G,
+            x,
+            b,
+            a,
+            path i => hcomp(
+                P,
+                mul(G, b, invMul(G, a, i)),
+                rev(i),
+                path j => mulAssoc(G, b, inverse(G, a), a, rev(j)),
+                i,
+                path j => mulUnit(G, b, j)
+            )
+        ))
+
+private opaque differenceRecover[P: Type](G: Group(P), x: P, b: P): Path(P, mul(G, b, inverse(G, difference(G, x, b))), x) =
+    let d = difference(G, x, b) in
+    concat(
+        path i => mul(G, mulDifference(G, x, b, rev(i)), inverse(G, d)),
+        x,
+        undoRight(G, d, x)
+    )
+
+// Read the distinguished block in the second factor of P × P.
+pub def blockProjection[P: Type, V: Type](G: Group(P), K: Group(V), e: GroupIso(P, Prod(V, P), G, prodGroup[V, P](K, G))): GroupHom(Prod(P, P), V, prodGroup[P, P](G, G), K) =
+    let H = prodGroup[P, P](G, G) in
+    let T = prodGroup[V, P](K, G) in
+    let c = composeHom[P, Prod(V, P), V](G, T, K, fst(e), firstHom[V, P](K, G)) in
+    composeHom[Prod(P, P), P, V](H, G, K, secondHom[P, P](G, G), c)
+
+// Suppose P ≅ V × P via cut, and W ≅ P × P via halves. For a map
+// (x,y) ↦ (−x + b(y), tail(y)) the kernel is the block V, and every
+// element of W lifts. No extra property of the function b is needed.
+pub def triangularRow[P: Type, V: Type, W: Type](
+    G: Group(P),
+    K: Group(V),
+    L: Group(W),
+    e: GroupIso(P, Prod(V, P), G, prodGroup[V, P](K, G)),
+    j: GroupIso(Prod(P, P), W, prodGroup[P, P](G, G), L),
+    a: GroupHom(Prod(P, P), W, prodGroup[P, P](G, G), L),
+    b: P -> P,
+    eq: Pi(z: Prod(P, P), Path(
+        W,
+        fst(a)(z),
+        fst(fst(j))((difference(G, fst(z), b(snd(z))), snd(fst(fst(e))(snd(z)))))
+    ))
+): Prod(
+    KernelCoordinate[Prod(P, P), W, V](prodGroup[P, P](G, G), L, K, fst(a)),
+    Pi(w: W, FiberOf(Prod(P, P), W, fst(a), w))
+) =
+    let U = Prod(P, P) in
+    let H = prodGroup[P, P](G, G) in
+    let cut = fst(fst(e)) in
+    let fill = fst(fst(snd(e))) in
+    let join_ = fst(fst(j)) in
+    let halves = fst(fst(snd(j))) in
+    let c = blockProjection[P, V](G, K, e) in
+    let pre: V -> W -> U = λ v => λ w => let s = halves(w) in
+        let y = fill((v, snd(s))) in
+        (mul(G, b(y), inverse(G, fst(s))), y) in
+    let read = λ v: V => λ w: W => snd(snd(snd(e)))((v, snd(halves(w)))) in
+    let onto = λ v: V => λ w: W => let z = pre(v, w) in
+        let p = differenceSolve(G, b(snd(z)), fst(halves(w))) in
+        let q = path i => join_((p(i), snd(read(v, w, i)))) in
+        concat(eq(z), w, concat(q, w, snd(snd(snd(j)))(w))) in
+    let back: Pi(z: U, Path(U, pre(fst(c)(z), fst(a)(z)), z)) = λ z => let y = snd(z) in
+        let s = cut(y) in
+        let x = difference(G, fst(z), b(y)) in
+        let h = concat(path i => halves(eq(z, i)), (x, snd(s)), fst(snd(snd(j)))((x, snd(s)))) in
+        let k = concat(path i => fill((fst(s), snd(h(i)))), y, fst(snd(snd(e)))(y)) in
+        let p = concat(
+                path i => mul(G, b(k(i)), inverse(G, fst(h(i)))),
+                fst(z),
+                differenceRecover(G, fst(z), b(y))
+            ) in
+        path i => (p(i), k(i)) in
+    let base = concat(
+            path i => pre(homUnit[U, V](H, K, c, rev(i)), homUnit[U, W](H, L, a, rev(i))),
+            unit(H),
+            back(unit(H))
+        ) in
+    (
+        (
+            c,
+            (
+                λ v => (
+                    pre(v, unit(L)),
+                    (onto(v, unit(L)), path i => fst(read(v, unit(L), i)))
+                ),
+                λ z => λ p => λ q => path i => hcomp(U, pre(q(i), p(i)), rev(i), path s => back(z, s), i, path s => base(s))
+            )
+        ),
+        λ w => (pre(unit(K), w), onto(unit(K), w))
+    )

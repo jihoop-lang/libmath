@@ -1,0 +1,79 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualeval.jhl" { dualDecompose }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualProjection, dualScalar, dualVariable }
+import "../algebra/group.jhl" { undoRight }
+import "../algebra/radical.jhl" { Nilpotent, nilradical }
+import "../algebra/reduceddual.jhl" { dualVariableNilpotent }
+import "../algebra/ring.jhl" { CommRing, additive, plus, ringNeg, times }
+import "../closed/subspace.jhl" { Homeomorphism }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/disjunction.jhl" { orRec }
+import "../foundations/empty.jhl" { absurd }
+import "../geometry/spectrum.jhl" { Spec, basicProp, basicSum, specExt, specMap }
+import "../geometry/zariski.jhl" { specContinuous, zariski }
+import "locus.jhl" { nilpotentsVanish }
+
+pub opaque stripNilpotent[A: Type](
+    C: CommRing(A),
+    p: Spec(C),
+    x: A,
+    y: A,
+    h: Nilpotent(C, y),
+    t: fst(p)(plus(fst(C), x, y))
+): fst(p)(x) =
+    orRec[fst(p)(x), fst(p)(y), fst(p)(x)](
+        basicProp(C, x, p),
+        λ u => u,
+        λ u => absurd(fst(p)(x), nilpotentsVanish(C, p, y, h, u)),
+        basicSum(C, p, x, y, t)
+    )
+
+pub opaque addNilpotent[A: Type](C: CommRing(A), p: Spec(C), x: A, y: A, h: Nilpotent(C, y), t: fst(p)(x)): fst(p)(plus(fst(C), x, y)) =
+    let R = fst(C) in
+    let n = snd(snd(snd(fst(nilradical(C)))))(y)(h) in
+    stripNilpotent(
+        C,
+        p,
+        plus(R, x, y),
+        ringNeg(R, y),
+        n,
+        transport(path i => fst(p)(undoRight(additive(R), y, x, rev(i))), t)
+    )
+
+// Both directions come from ring maps, even when the base itself has nilpotents.
+pub def dualHomeomorphism[A: Type](C: CommRing(A)): Homeomorphism(zariski(C), zariski(dualExtension(C))) =
+    let D = dualExtension(C) in
+    let f = specMap[Dual(A), A](D, C, dualProjection(C)) in
+    let g = specMap[A, Dual(A)](C, D, dualScalar(C)) in
+    let a = fst(dualScalar(C)) in
+    let t = dualVariable(C) in
+    let b = λ x: Dual(A) => times(fst(D), t, a(snd(x))) in
+    let n = λ x: Dual(A) => transport(
+            path i => Nilpotent(D, snd(D)(a(snd(x)))(t)(i)),
+            snd(nilradical(D))(a(snd(x)))(t)(dualVariableNilpotent(C))
+        ) in
+    let l = λ p: Spec(C) => specExt(C, g(f(p)), p, λ x => λ u => u, λ x => λ u => u) in
+    let r = λ q: Spec(D) => specExt(
+            D,
+            f(g(q)),
+            q,
+            λ x => λ u => transport(
+                path i => fst(q)(dualDecompose(C, x, i)),
+                addNilpotent(D, q, a(fst(x)), b(x), n(x), u)
+            ),
+            λ x => λ u => stripNilpotent(
+                D,
+                q,
+                a(fst(x)),
+                b(x),
+                n(x),
+                transport(path i => fst(q)(dualDecompose(C, x, rev(i))), u)
+            )
+        ) in
+    (
+        equiv_(f, g, l, r),
+        (
+            specContinuous[Dual(A), A](D, C, dualProjection(C)),
+            specContinuous[A, Dual(A)](C, D, dualScalar(C))
+        )
+    )

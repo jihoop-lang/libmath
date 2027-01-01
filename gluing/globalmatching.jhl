@@ -1,0 +1,241 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, mul }
+import "../algebra/monoid.jhl" { makeMonoid }
+import "../algebra/operation.jhl" { Associative, BinOp, Commutative }
+import "../algebra/ring.jhl" {
+    CommRing,
+    LeftDistributive,
+    RightDistributive,
+    distribLeft,
+    distribRight,
+    oneTimes,
+    plus,
+    ringOne,
+    times,
+    timesAssoc,
+    timesOne
+}
+import "../algebra/ringhom.jhl" { RingHom, addHom, mapAdd, mapMul, mapOne, ringHomExt, ringSet }
+import "../algebra/ringproduct.jhl" { prodCommRing }
+import "../cech/matching.jhl" { matchingPairGroup }
+import "../cech/pair.jhl" { MatchingPair, matchingPairExt }
+import "../foundations/cubical.jhl" { concat, sym }
+
+private def pairProduct.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): BinOp(MatchingPair[A, B, W](fst(f), fst(g))) =
+    λ x => λ y => (
+        (
+            times(fst(C), fst(fst(x)), fst(fst(y))),
+            times(fst(D), snd(fst(x)), snd(fst(y)))
+        ),
+        path i => hcomp(
+            W,
+            times(fst(K), snd(x)(i), snd(y)(i)),
+            rev(i),
+            path j => mapMul[A, W](C, K, f, fst(fst(x)), fst(fst(y)), rev(j)),
+            i,
+            path j => mapMul[B, W](D, K, g, snd(fst(x)), snd(fst(y)), rev(j))
+        )
+    )
+
+private def pairOne.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): MatchingPair[A, B, W](fst(f), fst(g)) =
+    (
+        (ringOne(fst(C)), ringOne(fst(D))),
+        concat(mapOne[A, W](C, K, f), fst(g)(ringOne(fst(D))), sym(mapOne[B, W](D, K, g)))
+    )
+
+private def ProductLaws.{u = 0}(X: Type(u), add: BinOp(X), m: BinOp(X), e: X): Type(u) =
+    Sigma(a: Associative(X, m), Sigma(l: Pi(x: X, Path(X, m(e, x), x)), Sigma(r: Pi(x: X, Path(X, m(x, e), x)), Sigma(c: Commutative(X, m), Sigma(d: LeftDistributive(X, add, m), RightDistributive(X, add, m))))))
+
+private opaque pairProductLaws.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): ProductLaws(
+    MatchingPair[A, B, W](fst(f), fst(g)),
+    mul(fst(matchingPairGroup[A, B, W](
+                fst(fst(C)),
+                fst(fst(D)),
+                fst(fst(K)),
+                addHom[A, W](C, K, f),
+                addHom[B, W](D, K, g)
+            ))),
+    pairProduct[A, B, W](C, D, K, f, g),
+    pairOne[A, B, W](C, D, K, f, g)
+) =
+    let P = prodCommRing[A, B](C, D) in
+    let R = fst(P) in
+    let ext = matchingPairExt[A, B, W](fst(f), fst(g), ringSet(K)) in
+    let G = matchingPairGroup[A, B, W](
+            fst(fst(C)),
+            fst(fst(D)),
+            fst(fst(K)),
+            addHom[A, W](C, K, f),
+            addHom[B, W](D, K, g)
+        ) in
+    let add = mul(fst(G)) in
+    let m = pairProduct[A, B, W](C, D, K, f, g) in
+    let e = pairOne[A, B, W](C, D, K, f, g) in
+    (
+        λ x => λ y => λ z => ext(m(m(x, y), z), m(x, m(y, z)), timesAssoc(R, fst(x), fst(y), fst(z))),
+        (
+            λ x => ext(m(e, x), x, oneTimes(R, fst(x))),
+            (
+                λ x => ext(m(x, e), x, timesOne(R, fst(x))),
+                (
+                    λ x => λ y => ext(m(x, y), m(y, x), snd(P)(fst(x))(fst(y))),
+                    (
+                        λ x => λ y => λ z => ext(
+                            m(x, add(y, z)),
+                            add(m(x, y), m(x, z)),
+                            distribLeft(R, fst(x), fst(y), fst(z))
+                        ),
+                        λ x => λ y => λ z => ext(
+                            m(add(y, z), x),
+                            add(m(y, x), m(z, x)),
+                            distribRight(R, fst(x), fst(y), fst(z))
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+// The ring of matching pairs is the fiber product of rings. Its
+// additive group is exactly the group used by the Čech complex.
+pub def matchingPairRing.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): CommRing(MatchingPair[A, B, W](fst(f), fst(g))) =
+    let X = MatchingPair[A, B, W](fst(f), fst(g)) in
+    let G = matchingPairGroup[A, B, W](
+            fst(fst(C)),
+            fst(fst(D)),
+            fst(fst(K)),
+            addHom[A, W](C, K, f),
+            addHom[B, W](D, K, g)
+        ) in
+    let t = pairProductLaws[A, B, W](C, D, K, f, g) in
+    let M = makeMonoid[X](
+            pairProduct[A, B, W](C, D, K, f, g),
+            groupSet(fst(G)),
+            fst(t),
+            pairOne[A, B, W](C, D, K, f, g),
+            fst(snd(t)),
+            fst(snd(snd(t)))
+        ) in
+    let z = snd(snd(snd(t))) in
+    ((G, (M, snd(z))), fst(z))
+
+pub def matchingLeftHom.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): RingHom(MatchingPair[A, B, W](fst(f), fst(g)), A, matchingPairRing[A, B, W](C, D, K, f, g), C) =
+    (λ x => fst(fst(x)), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub def matchingRightHom.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), W: Type(w)](
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K)
+): RingHom(MatchingPair[A, B, W](fst(f), fst(g)), B, matchingPairRing[A, B, W](C, D, K, f, g), D) =
+    (λ x => snd(fst(x)), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+// Two maps with equal composites give a map into the matching ring.
+pub def matchingRingMap.{s = 0, u = 0, v = 0, w = 0}[N: Type(s), A: Type(u), B: Type(v), W: Type(w)](
+    E: CommRing(N),
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K),
+    l: RingHom(N, A, E, C),
+    r: RingHom(N, B, E, D),
+    e: Pi(n: N, Path(W, fst(f)(fst(l)(n)), fst(g)(fst(r)(n))))
+): RingHom(N, MatchingPair[A, B, W](fst(f), fst(g)), E, matchingPairRing[A, B, W](C, D, K, f, g)) =
+    let h: N -> MatchingPair[A, B, W](fst(f), fst(g)) = λ n => ((fst(l)(n), fst(r)(n)), e(n)) in
+    let ext = matchingPairExt[A, B, W](fst(f), fst(g), ringSet(K)) in
+    let R = fst(matchingPairRing[A, B, W](C, D, K, f, g)) in
+    (
+        h,
+        (
+            λ x => λ y => ext(
+                h(plus(fst(E), x, y)),
+                plus(R, h(x), h(y)),
+                path i => (mapAdd[N, A](E, C, l, x, y, i), mapAdd[N, B](E, D, r, x, y, i))
+            ),
+            (
+                λ x => λ y => ext(
+                    h(times(fst(E), x, y)),
+                    times(R, h(x), h(y)),
+                    path i => (mapMul[N, A](E, C, l, x, y, i), mapMul[N, B](E, D, r, x, y, i))
+                ),
+                ext(
+                    h(ringOne(fst(E))),
+                    ringOne(R),
+                    path i => (mapOne[N, A](E, C, l, i), mapOne[N, B](E, D, r, i))
+                )
+            )
+        )
+    )
+
+// The projections determine the map uniquely, even when the proofs of
+// compatibility used to construct the matching pairs differ.
+pub opaque matchingRingMapExt.{s = 0, u = 0, v = 0, w = 0}[N: Type(s), A: Type(u), B: Type(v), W: Type(w)](
+    E: CommRing(N),
+    C: CommRing(A),
+    D: CommRing(B),
+    K: CommRing(W),
+    f: RingHom(A, W, C, K),
+    g: RingHom(B, W, D, K),
+    h: RingHom(
+        N,
+        MatchingPair[A, B, W](fst(f), fst(g)),
+        E,
+        matchingPairRing[A, B, W](C, D, K, f, g)
+    ),
+    k: RingHom(
+        N,
+        MatchingPair[A, B, W](fst(f), fst(g)),
+        E,
+        matchingPairRing[A, B, W](C, D, K, f, g)
+    ),
+    l: Pi(n: N, Path(A, fst(fst(fst(h)(n))), fst(fst(fst(k)(n))))),
+    r: Pi(n: N, Path(B, snd(fst(fst(h)(n))), snd(fst(fst(k)(n)))))
+): Path(
+    RingHom(
+        N,
+        MatchingPair[A, B, W](fst(f), fst(g)),
+        E,
+        matchingPairRing[A, B, W](C, D, K, f, g)
+    ),
+    h,
+    k
+) =
+    ringHomExt[N, MatchingPair[A, B, W](fst(f), fst(g))](
+        E,
+        matchingPairRing[A, B, W](C, D, K, f, g),
+        h,
+        k,
+        λ n => matchingPairExt[A, B, W](fst(f), fst(g), ringSet(K), fst(h)(n), fst(k)(n), path i => (l(n, i), r(n, i)))
+    )

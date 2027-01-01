@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intgroup.jhl" { addComm, integerGroup }
+import "../algebra/subgroup.jhl" { difference, mulDifference }
+import "../data/integer.jhl" { Int, addInt }
+import "../foundations/cubical.jhl" { concat3, equiv_, pathToEquiv, sym, transportMap }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/pathequiv.jhl" { pathEquiv }
+import "circle.jhl" { Circle_, base }
+import "cyclicfixed.jhl" { TurnFixed, turnOrbit, turnOrbitAdd }
+import "winding.jhl" { turns }
+
+// Subtract the common x turns. Equality between the two destinations
+// is precisely a return path after y - x turns, even in a higher fiber.
+pub def turnDifference.{u = 0}(P: Circle_ -> Type(u), r: P(base), x: Int, y: Int): BiEquiv(
+    Path(P(base), turnOrbit.{u}(P, r, x), turnOrbit.{u}(P, r, y)),
+    TurnFixed.{u}(difference(integerGroup, x, y), P, r)
+) =
+    let A = P(base) in
+    let f = turnOrbit.{u}(P, r) in
+    let d = difference(integerGroup, x, y) in
+    let e = pathToEquiv[A, A](path i => P(turns(x, i))) in
+    let q = concat3(
+            path i => f(mulDifference(integerGroup, x, y, rev(i))),
+            f(addInt(d, x)),
+            path i => f(addComm(x, d, i)),
+            fst(e)(f(d)),
+            turnOrbitAdd.{u}(P, r, d, x)
+        ) in
+    let X = Path(A, f(x), f(y)) in
+    let Y = Path(A, f(y), f(x)) in
+    let Z = Path(A, fst(e)(f(d)), f(x)) in
+    let W = TurnFixed.{u}(d, P, r) in
+    let k = composeEquiv[X, Y, Z](
+            equiv_[X, Y](λ p => sym(p), λ p => sym(p), λ p => refl, λ p => refl),
+            pathToEquiv[Y, Z](path i => Path(A, q(i), f(x)))
+        ) in
+    composeEquiv[X, Z, W](k, reverseEquiv[W, Z](pathEquiv[A, A](e, f(d), r)))
+
+// A fiberwise equivalence identifies all return paths, retaining
+// the point rather than choosing a new representative of its orbit.
+pub def turnChange.{u = 0, v = 0}(
+    P: Circle_ -> Type(u),
+    Q: Circle_ -> Type(v),
+    e: Pi(x: Circle_, BiEquiv(P(x), Q(x))),
+    r: P(base),
+    z: Int
+): BiEquiv(TurnFixed.{u}(z, P, r), TurnFixed.{v}(z, Q, fst(e(base))(r))) =
+    let f = λ x: Circle_ => fst(e(x)) in
+    let h = transportMap.{0, u, v}[Circle_](P, Q, f, base, base, turns(z), r) in
+    let D = TurnFixed.{u}(z, P, r) in
+    let F = λ x: Q(base) => Path(Q(base), x, f(base, r)) in
+    let G = F(f(base, turnOrbit.{u}(P, r, z))) in
+    let H = TurnFixed.{v}(z, Q, f(base, r)) in
+    composeEquiv[D, G, H](
+        pathEquiv[P(base), Q(base)](e(base), turnOrbit.{u}(P, r, z), r),
+        pathToEquiv[G, H](path i => F(h(rev(i))))
+    )

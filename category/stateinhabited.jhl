@@ -1,0 +1,82 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/equivalence.jhl" { BiInv, biInjective }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/sets.jhl" { SetObject, boolSet, propSet }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "category.jhl" { allSets }
+import "eilenbergmoore.jhl" { MonadAlgebra, MonadAlgebraMap, eilenbergMoore }
+import "fullyfaithful.jhl" { fullyFaithfulProp }
+import "functor.jhl" { FullyFaithful }
+import "state.jhl" { stateMonad }
+import "statealgebra.jhl" { stateAlgebra, stateComparison, stateComparisonFullyFaithful }
+import "stateclassification.jhl" { stateClassification, stateInvariants, stateRepresentationPath }
+
+// For small W the exact condition is mere inhabitation. In the
+// reverse direction take an algebra map from (W -> Bool) to
+// (W -> Trunc W). Its square holds since Trunc W is a proposition.
+// Fullness produces a function Bool -> Trunc W.
+pub lemma stateComparisonCriterion(W: SetObject): let M = stateMonad(W) in
+let E = eilenbergMoore(allSets, M) in
+let H = FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](allSets, E, stateComparison(W)) in
+BiEquiv(Trunc(fst(W)), H) =
+    let M = stateMonad(W) in
+    let E = eilenbergMoore(allSets, M) in
+    let H = FullyFaithful.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](allSets, E, stateComparison(W)) in
+    let h = fullyFaithfulProp.{1, 0, 1, 0}[SetObject, MonadAlgebra(allSets, M)](allSets, E, stateComparison(W)) in
+    let P = Trunc(fst(W)) in
+    let p = truncIsProp(fst(W)) in
+    let X: SetObject = (Bool, boolSet) in
+    let Y: SetObject = (P, propSet[P](p)) in
+    let m: MonadAlgebraMap(allSets, M, stateAlgebra(W, X), stateAlgebra(W, Y)) = (
+            λ jhl_unused1799 => inc(fst(W)),
+            path i => λ k => λ w => p(inc(fst(W), w), inc(fst(W), fst(k(w))), i)
+        ) in
+    propEquiv.{0, 1}[P, H](
+        p,
+        h,
+        truncRec.{1}[fst(W), H](stateComparisonFullyFaithful(W), h),
+        λ full => fst(snd(full(X, Y)))(m)(false)
+    )
+
+// The proof of invertibility is a proposition. Eliminate the
+// truncation there and keep the comparison itself unchanged.
+pub def stateClassificationMere(W: SetObject, w: Trunc(fst(W))): BiEquiv(SetObject, MonadAlgebra(allSets, stateMonad(W))) =
+    let A = MonadAlgebra(allSets, stateMonad(W)) in
+    let f = stateAlgebra(W) in
+    let H = BiInv(SetObject, A, f) in
+    (
+        f,
+        truncRec.{1}[fst(W), H](λ v => snd(stateClassification(W, v)), isBiInvProp[SetObject, A](f), w)
+    )
+
+// If the comparison is invertible then its section is a left inverse.
+private opaque recoverParameter(
+    W: SetObject,
+    Y: SetObject,
+    h: BiInv(SetObject, MonadAlgebra(allSets, stateMonad(W)), stateAlgebra(W))
+): Path(SetObject, stateInvariants(W, stateAlgebra(W, Y)), Y) =
+    let f = stateAlgebra(W) in
+    biInjective(f, h, stateInvariants(W, f(Y)), Y, sym(stateRepresentationPath(W, f(Y))))
+
+// For the converse take Y = Trunc W. The function w |-> inc(w)
+// is fixed by every write. Object injectivity would recover an
+// element of Y from this invariant.
+pub lemma stateObjectCriterion(W: SetObject): let A = MonadAlgebra(allSets, stateMonad(W)) in
+BiEquiv(Trunc(fst(W)), BiInv(SetObject, A, stateAlgebra(W))) =
+    let A = MonadAlgebra(allSets, stateMonad(W)) in
+    let f = stateAlgebra(W) in
+    let H = BiInv(SetObject, A, f) in
+    let P = Trunc(fst(W)) in
+    let p = truncIsProp(fst(W)) in
+    let Y: SetObject = (P, propSet[P](p)) in
+    let Z = stateInvariants(W, f(Y)) in
+    let z: fst(Z) = (inc(fst(W)), λ u => path i => λ v => p(inc(fst(W), u), inc(fst(W), v), i)) in
+    propEquiv.{0, 1}[P, H](
+        p,
+        isBiInvProp[SetObject, A](f),
+        λ w => snd(stateClassificationMere(W, w)),
+        λ h => let q = recoverParameter(W, Y, h) in
+        transport(path i => fst(q(i)), z)
+    )

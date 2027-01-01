@@ -1,0 +1,208 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { Slot, firstSlot }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "components.jhl" { ComponentsRing, EqualizesFaces, componentsExt }
+import "interval.jhl" { Cut, dropFirst, highCut, insideCut, lastFace, lowCut, onCuts }
+import "maps.jhl" { degenerateUnique, simplicialHomExt }
+import "simplex.jhl" { SimplexOp, cutLe, faceOp, finalOp, simplexCompose, simplexExt, simplexId }
+import "simplicial.jhl" {
+    SimplicialHom,
+    SimplicialRing,
+    act,
+    actCompose,
+    actId,
+    constantFamily,
+    constantRing,
+    makeSimplicialHom,
+    simplicialNatural
+}
+
+// A vertex of an n-simplex is an operator n -> 0. Join the vertex
+// sending all cuts to low to any other vertex by a single edge.
+pub def lowVertex(n: Nat): SimplexOp(n, zero) =
+    (λ i => lowCut(Empty), λ i => λ j => λ p => refl)
+
+pub def edgeCut(x: Cut(Empty)): Cut(Slot(suc(zero))) =
+    match x {
+        lowCut => lowCut(Slot(suc(zero))),
+        highCut => insideCut(Slot(suc(zero)), firstSlot(Empty)),
+        insideCut(i) => match i {}
+    }
+
+pub opaque edgeOrdered(x: Cut(Empty), y: Cut(Empty)): Path(Bool, cutLe(zero, x, y), true) -> Path(Bool, cutLe(suc(zero), edgeCut(x), edgeCut(y)), true) =
+    match x {
+        lowCut => λ p => refl,
+        highCut => match y {
+                lowCut => λ p => p,
+                highCut => λ p => refl,
+                insideCut(i) => match i {}
+            },
+        insideCut(i) => match i {}
+    }
+
+pub def joinVertex(n: Nat, v: SimplexOp(n, zero)): SimplexOp(n, suc(zero)) =
+    (
+        λ i => edgeCut(fst(v)(i)),
+        λ i => λ j => λ p => edgeOrdered(fst(v)(i), fst(v)(j), snd(v)(i)(j)(p))
+    )
+
+pub opaque edgeCutLow(x: Cut(Empty)): Path(Cut(Empty), onCuts(suc(zero), zero, dropFirst(zero), edgeCut(x)), lowCut(Empty)) =
+    match x {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(i) => match i {}
+    }
+
+pub opaque edgeCutHigh(x: Cut(Empty)): Path(Cut(Empty), onCuts(suc(zero), zero, lastFace(zero), edgeCut(x)), x) =
+    match x {
+        lowCut => refl,
+        highCut => refl,
+        insideCut(i) => match i {}
+    }
+
+pub opaque vertexIndependent[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: EqualizesFaces[X, A](S, C, h),
+    n: Nat,
+    v: SimplexOp(n, zero),
+    x: X(n)
+): Path(
+    A,
+    fst(h)(fst(act[X](S, n, zero, lowVertex(n)))(x)),
+    fst(h)(fst(act[X](S, n, zero, v))(x))
+) =
+    let j = joinVertex(n, v) in
+    let r = faceOp(zero, firstSlot(Empty)) in
+    let s = finalOp(zero) in
+    let k = simplexCompose(n, suc(zero), zero, j) in
+    let l = simplexExt(n, zero, k(r), lowVertex(n), λ i => edgeCutLow(fst(v)(i))) in
+    let t = simplexExt(n, zero, k(s), v, λ i => edgeCutHigh(fst(v)(i))) in
+    let a = λ u: SimplexOp(n, zero) => fst(act[X](S, n, zero, u))(x) in
+    let b = λ u: SimplexOp(suc(zero), zero) => actCompose[X](S, n, suc(zero), zero, j, u, x) in
+    path i => hcomp(
+        A,
+        p(fst(act[X](S, n, suc(zero), j))(x), i),
+        rev(i),
+        path w => fst(h)(concat(b(r), a(lowVertex(n)), path q => a(l(q)), w)),
+        i,
+        path w => fst(h)(concat(b(s), a(v), path q => a(t(q)), w))
+    )
+
+// Make the degree-zero map definitionally the given h. This keeps
+// the coequalizer certificate usable without transporting a ring law.
+pub def vertexEvaluation[X: Nat -> Type, A: Type](S: SimplicialRing(X), C: CommRing(A), h: RingHom(X(zero), A, fst(S)(zero), C), n: Nat): RingHom(X(n), A, fst(S)(n), C) =
+    match n {
+        zero => h,
+        suc(k) => composeRingHom[X(suc(k)), X(zero), A](
+                fst(S)(suc(k)),
+                fst(S)(zero),
+                C,
+                act[X](S, suc(k), zero, lowVertex(suc(k))),
+                h
+            )
+    }
+
+pub opaque vertexEvaluationAt[X: Nat -> Type, A: Type](S: SimplicialRing(X), C: CommRing(A), h: RingHom(X(zero), A, fst(S)(zero), C), n: Nat): Pi(x: X(n), Path(
+    A,
+    fst(h)(fst(act[X](S, n, zero, lowVertex(n)))(x)),
+    fst(vertexEvaluation[X, A](S, C, h, n))(x)
+)) =
+    match n {
+        zero => λ x => let e = degenerateUnique(zero, lowVertex(zero), simplexId(zero)) in
+            path i => fst(h)(concat(path t => fst(act[X](S, zero, zero, e(t)))(x), x, actId[X](S, zero, x), i)),
+        suc(k) => λ x => refl
+    }
+
+// Evaluate on a vertex. Vertex independence makes this natural for
+// every simplex operator, including the degeneracies.
+pub def toConstant[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: EqualizesFaces[X, A](S, C, h)
+): SimplicialHom[X, constantFamily(A)](S, constantRing(C)) =
+    let q = vertexEvaluationAt[X, A](S, C, h) in
+    makeSimplicialHom[X, constantFamily(A)](
+        S,
+        constantRing(C),
+        vertexEvaluation[X, A](S, C, h),
+        λ n => λ m => λ r => λ x => let e = vertexIndependent[X, A](S, C, h, p, n, simplexCompose(n, m, zero, r, lowVertex(m)), x) in
+        let a = concat(
+                path i => fst(h)(actCompose[X](S, n, m, zero, r, lowVertex(m), x, i)),
+                e(i0),
+                sym(e)
+            ) in
+        path i => hcomp(
+            A,
+            a(i),
+            rev(i),
+            path j => q(m, fst(act[X](S, n, m, r))(x), j),
+            i,
+            path j => q(n, x, j)
+        )
+    )
+
+pub opaque equalizesConstant[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C))
+): EqualizesFaces[X, A](S, C, fst(f)(zero)) =
+    let square = simplicialNatural[X, constantFamily(A)](S, constantRing(C), f, suc(zero), zero) in
+    λ e => concat(
+        square(faceOp(zero, firstSlot(Empty)), e),
+        square(finalOp(zero), e, i0),
+        sym(square(finalOp(zero), e))
+    )
+
+pub opaque toConstantExt[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    f: SimplicialHom[X, constantFamily(A)](S, constantRing(C)),
+    g: SimplicialHom[X, constantFamily(A)](S, constantRing(C)),
+    e: Pi(x: X(zero), Path(A, fst(fst(f)(zero))(x), fst(fst(g)(zero))(x)))
+): Path(SimplicialHom[X, constantFamily(A)](S, constantRing(C)), f, g) =
+    let square = simplicialNatural[X, constantFamily(A)](S, constantRing(C)) in
+    simplicialHomExt[X, constantFamily(A)](
+        S,
+        constantRing(C),
+        f,
+        g,
+        λ n => λ x => path i => hcomp(
+            A,
+            e(fst(act[X](S, n, zero, lowVertex(n)))(x), i),
+            rev(i),
+            path j => square(f, n, zero, lowVertex(n), x, j),
+            i,
+            path j => square(g, n, zero, lowVertex(n), x, j)
+        )
+    )
+
+// For any presentation h : S₀ -> A of π₀, maps S -> const B
+// correspond to ordinary ring maps A -> B. Both inverses are checked.
+pub lemma mapsToConstant[X: Nat -> Type, A: Type, B: Type](
+    S: SimplicialRing(X),
+    C: CommRing(A),
+    h: RingHom(X(zero), A, fst(S)(zero), C),
+    p: ComponentsRing[X, A](S, C, h),
+    D: CommRing(B)
+): BiEquiv(RingHom(A, B, C, D), SimplicialHom[X, constantFamily(B)](S, constantRing(D))) =
+    let H = RingHom(A, B, C, D) in
+    let K = SimplicialHom[X, constantFamily(B)](S, constantRing(D)) in
+    let k = λ f: H => composeRingHom[X(zero), A, B](fst(S)(zero), C, D, h, f) in
+    let eq = λ f: H => λ x: X(suc(zero)) => path i => fst(f)(fst(p)(x)(i)) in
+    let put = λ f: H => toConstant[X, B](S, D, k(f), eq(f)) in
+    let lift = λ g: K => snd(p)(B)(D)(fst(g)(zero))(equalizesConstant[X, B](S, D, g)) in
+    let get = λ g: K => fst(lift(g)) in
+    let law = λ g: K => fst(snd(lift(g))) in
+    equiv_[H, K](
+        put,
+        get,
+        λ f => componentsExt[X, A, B](S, C, h, p, D, get(put(f)), f, law(put(f))),
+        λ g => toConstantExt[X, B](S, D, put(get(g)), g, law(g))
+    )

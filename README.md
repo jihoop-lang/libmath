@@ -1,4 +1,25 @@
-# libmath 0.2.2
+# libmath 0.2.2 · Jihoop Lambda
+
+[Lambda guide](LAMBDA.md) · [한국어 사용법](LAMBDA.ko.md) · [Native entry point](mod.jhl) · [Jihoop Lambda compiler](https://github.com/jihoop-lang/jihoop/tree/Lambda)
+
+The `lambda` branch includes **1,646 native library modules**, 321 proof files
+and seven runnable examples in `.jhl`. Start with [the switches](examples/switches.jhl),
+or use the [majority vote program](examples/vote.jhl) to recover a bit from
+three copies. Its proofs use the field F₂ and the checked ring solver.
+
+Run these commands from this directory with [the Lambda driver](LAMBDA.md#build-the-driver) on your path.
+
+```sh
+jhl check mod.jhl
+jhl run examples/switches.jhl
+jhl run examples/vote.jhl -- 1011 1110 0010
+```
+
+A successful check is silent. The two programs print `false true false` and
+`1010`. All native imports are relative and stay inside this checkout.
+The existing `.jhp` sources and their package instructions follow below.
+
+## Original Jihoop package
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 

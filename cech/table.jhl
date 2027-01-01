@@ -1,0 +1,107 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, Group }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/product.jhl" { prodGroup }
+import "../cohomology/complex.jhl" { Cohomology, cochainGroup, cochainWindow }
+import "../cohomology/split.jhl" { cohomologyVanishing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/homology.jhl" { exactHomology }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { onePath, star }
+import "diagonal.jhl" { SplitTotalTable, vanishingIso }
+import "ends.jhl" { splitTotalTwoIso, splitTotalZeroIso }
+import "middle.jhl" { splitMiddleLift }
+import "twoterm.jhl" {
+    CechTwoTerms,
+    SplitCechRows,
+    TwoRestriction,
+    cechTwoSquare,
+    cechTwoTotal,
+    chartDifferential,
+    lowerDifference,
+    upperDifference
+}
+
+pub opaque splitTotalOne[P: Type, W: Type, R: Type](
+    G: AbelianGroup(P),
+    H: AbelianGroup(W),
+    K: Group(R),
+    d: GroupHom(P, P, fst(G), fst(G)),
+    e: GroupHom(W, W, fst(H), fst(H)),
+    f: TwoRestriction[P, W](G, H, d, e),
+    g: TwoRestriction[P, W](G, H, d, e),
+    s: SplitCechRows[P, W, R](G, H, K, d, e, f, g)
+): IsContr(Cohomology[CechTwoTerms(P, W)](cechTwoTotal[P, W](G, H, d, e, f, g), suc(zero))) =
+    let X = CechTwoTerms(P, W) in
+    let C = cechTwoTotal[P, W](G, H, d, e, f, g) in
+    let k = suc(zero) in
+    let B = prodGroup[P, P](fst(G), fst(G)) in
+    let lift = splitMiddleLift[Prod(P, P), W, R](
+            B,
+            fst(H),
+            K,
+            chartDifferential[P](G, d),
+            e,
+            lowerDifference[P, W](G, H, d, e, f, g),
+            upperDifference[P, W](G, H, d, e, f, g),
+            cechTwoSquare[P, W](G, H, d, e, f, g),
+            s
+        ) in
+    exactHomology[X(zero), X(k), X(suc(k))](
+        B,
+        fst(C)(k),
+        cochainGroup[X](C, suc(k)),
+        cochainWindow[X](C, k),
+        λ z => let u = lift(fst(fst(z)), snd(fst(z)), path i => snd(snd(z)(i))) in
+        (fst(u), path i => (fst(snd(u))(i), snd(snd(u))(i)))
+    )
+
+// Higher degrees vanish for every two-term diagram, independently
+// of any exactness assumptions on the rows.
+pub opaque cechTwoHigher[P: Type, W: Type](
+    G: AbelianGroup(P),
+    H: AbelianGroup(W),
+    d: GroupHom(P, P, fst(G), fst(G)),
+    e: GroupHom(W, W, fst(H), fst(H)),
+    f: TwoRestriction[P, W](G, H, d, e),
+    g: TwoRestriction[P, W](G, H, d, e),
+    n: Nat
+): IsContr(Cohomology[CechTwoTerms(P, W)](cechTwoTotal[P, W](G, H, d, e, f, g), suc(suc(suc(n))))) =
+    cohomologyVanishing[CechTwoTerms(P, W)](
+        cechTwoTotal[P, W](G, H, d, e, f, g),
+        suc(suc(suc(n))),
+        (
+            ((star, star), star),
+            λ x => path i => ((onePath(fst(fst(x)), i), onePath(snd(fst(x)), i)), onePath(snd(x), i))
+        )
+    )
+
+// All total degrees, as actual group isomorphisms. In degrees zero
+// and two the maps compute the coordinate and residue respectively.
+pub def splitTotalTable[P: Type, W: Type, R: Type](
+    G: AbelianGroup(P),
+    H: AbelianGroup(W),
+    K: Group(R),
+    d: GroupHom(P, P, fst(G), fst(G)),
+    e: GroupHom(W, W, fst(H), fst(H)),
+    f: TwoRestriction[P, W](G, H, d, e),
+    g: TwoRestriction[P, W](G, H, d, e),
+    s: SplitCechRows[P, W, R](G, H, K, d, e, f, g)
+): SplitTotalTable[CechTwoTerms(P, W), R](cechTwoTotal[P, W](G, H, d, e, f, g), K) =
+    let X = CechTwoTerms(P, W) in
+    let C = cechTwoTotal[P, W](G, H, d, e, f, g) in
+    λ n => match n {
+        zero => splitTotalZeroIso[P, W, R](G, H, K, d, e, f, g, s),
+        suc(k) => match k {
+                zero => vanishingIso[X](C, suc(zero), splitTotalOne[P, W, R](G, H, K, d, e, f, g, s)),
+                suc(j) => match j {
+                        zero => splitTotalTwoIso[P, W, R](G, H, K, d, e, f, g, s),
+                        suc(l) => vanishingIso[X](
+                                C,
+                                suc(suc(suc(l))),
+                                cechTwoHigher[P, W](G, H, d, e, f, g, l)
+                            )
+                    }
+            }
+    }

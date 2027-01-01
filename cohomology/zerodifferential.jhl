@@ -1,0 +1,53 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { idHom }
+import "../algebra/hom.jhl" { GroupIso }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cochainD,
+    cochainGroup,
+    cochainIn,
+    cohomologyClass,
+    cohomologyGroup
+}
+import "split.jhl" { splitCohomology }
+
+// A complex with zero differentials can have different terms in every degree.
+pub def ZeroDifferential[X: Nat -> Type](C: Cochain(X)): Type =
+    Pi(n: Nat, Pi(x: X(n), Path(X(suc(n)), cochainD[X](C, n, x), unit(cochainGroup[X](C, suc(n))))))
+
+private opaque previousZero[X: Nat -> Type](C: Cochain(X), d: ZeroDifferential[X](C), n: Nat): Pi(x: X(predNat(n)), Path(X(n), fst(cochainIn[X](C, n))(x), unit(cochainGroup[X](C, n)))) =
+    match n {
+        zero => λ x => refl,
+        suc(k) => d(k)
+    }
+
+// The two arrows adjacent to the chosen term suffice.
+pub def localZeroIso[X: Nat -> Type](
+    C: Cochain(X),
+    n: Nat,
+    left: Pi(x: X(predNat(n)), Path(X(n), fst(cochainIn[X](C, n))(x), unit(cochainGroup[X](C, n)))),
+    right: Pi(x: X(n), Path(X(suc(n)), cochainD[X](C, n, x), unit(cochainGroup[X](C, suc(n)))))
+): GroupIso(Cohomology[X](C, n), X(n), cohomologyGroup[X](C, n), cochainGroup[X](C, n)) =
+    let z = unit(cochainGroup[X](C, predNat(n))) in
+    splitCohomology[X, X(n)](
+        C,
+        n,
+        cochainGroup[X](C, n),
+        idHom(cochainGroup[X](C, n)),
+        left,
+        λ t => λ p => (z, concat(left(z), fst(t), sym(p))),
+        λ x => ((x, right(x)), refl)
+    )
+
+// Every term is already its own cohomology. The projection computes
+// on representatives, including in degree zero.
+pub def zeroDifferentialIso[X: Nat -> Type](C: Cochain(X), d: ZeroDifferential[X](C), n: Nat): GroupIso(Cohomology[X](C, n), X(n), cohomologyGroup[X](C, n), cochainGroup[X](C, n)) =
+    localZeroIso[X](C, n, previousZero[X](C, d, n), d(n))
+
+pub lemma zeroDifferentialValue[X: Nat -> Type](C: Cochain(X), d: ZeroDifferential[X](C), n: Nat, x: Cocycle[X](C, n)): Path(X(n), fst(fst(zeroDifferentialIso[X](C, d, n)))(cohomologyClass[X](C, n, x)), fst(x)) =
+    refl

@@ -1,0 +1,96 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul }
+import "../algebra/kerneldifference.jhl" { kernelDifference }
+import "../algebra/kernelideal.jhl" { kernelElementExt }
+import "../algebra/liftoffset.jhl" { offsetTelescope }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/semilinear.jhl" { LinearOver }
+import "../differential/polyderivation.jhl" { polyDerivationExt }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algCompose, algRing, bracket, evaluateFree, extendFreeExt, freeOn }
+import "basis.jhl" { liftFormBasis }
+import "displacement.jhl" { liftDisplacement }
+import "forms.jhl" { readAt }
+import "polynomialideal.jhl" { RelationIdeal, relationIdealModule, relationOffset }
+import "relations.jhl" {
+    CotangentTriangles,
+    EdgeAugmentation,
+    EdgeForms,
+    edgeAlgebra,
+    edgeFormsModule,
+    evaluateEdge,
+    rebracketEdge
+}
+
+pub def RelationFunctional[R: Type, M: Type](K: CommRing(R), A: RAlgebra(K), W: Module(fst(A), M, algRing(K, A))): Type =
+    let P = freeOn(K, A) in
+    LinearOver[fst(P), fst(A), RelationIdeal(K, A), M](
+        algRing(K, P),
+        algRing(K, A),
+        fst(evaluateFree(K, A)),
+        relationIdealModule(K, A),
+        W
+    )
+
+// Send the free basis element d[x] to v(x - [εx]).
+pub def relationEdges[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    W: Module(fst(A), M, algRing(K, A)),
+    v: RelationFunctional[R, M](K, A, W)
+): LinearMap[fst(A), EdgeForms(K, A, u), M](algRing(K, A), edgeFormsModule(K, A, u), W) =
+    liftFormBasis[R, M](K, A, fst(freeOn(K, A)), u, W, λ x => fst(fst(v))(relationOffset(K, A, x)))
+
+// The two polynomial faces lift the same augmentation. Their
+// difference is a derivation after applying v. Its value on [x]
+// agrees with the assignment above, so it determines the entire
+// derivation and gives the triangle identity on every w.
+pub opaque relationTriangleLaw[R: Type, M: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    u: AlgMap(K, edgeAlgebra(K, A), A),
+    aug: EdgeAugmentation(K, A, u),
+    W: Module(fst(A), M, algRing(K, A)),
+    v: RelationFunctional[R, M](K, A, W)
+): CotangentTriangles(K, A, u, M, W, relationEdges[R, M](K, A, u, W, v)) =
+    let P = freeOn(K, A) in
+    let Q = edgeAlgebra(K, A) in
+    let B = algRing(K, P) in
+    let C = algRing(K, A) in
+    let G = fst(fst(W)) in
+    let p = evaluateFree(K, A) in
+    let a = evaluateEdge(K, A) in
+    let b = rebracketEdge(K, A) in
+    let j = bracket(K, A) in
+    let cmp = λ k: AlgMap(K, Q, P) => algCompose(K, Q, P, A, k, p) in
+    let l = extendFreeExt(K, P, A, cmp(b), u, λ x => sym(aug(x))) in
+    let r = extendFreeExt(K, P, A, cmp(a), u, λ x => sym(aug(x))) in
+    let L = λ w: fst(Q) => path i => fst(fst(l(i)))(w) in
+    let T = λ w: fst(Q) => path i => fst(fst(r(i)))(w) in
+    let z = λ w: fst(Q) => concat(L(w), fst(fst(cmp(a)))(w), sym(T(w))) in
+    let d = λ w: fst(Q) => kernelDifference[fst(P), fst(A)](B, C, fst(p), fst(fst(b))(w), fst(fst(a))(w), z(w)) in
+    let e = liftDisplacement[R, M](K, A, P, Q, p, u, b, a, L, T, W, v) in
+    let D = readAt[R, M](K, A, Q, u, W, relationEdges[R, M](K, A, u, W, v)) in
+    let V = restrictScalars[fst(Q), fst(A), M](algRing(K, Q), C, fst(u), W) in
+    let h = fst(fst(v)) in
+    let k = polyDerivationExt[R, M](
+            K,
+            fst(P),
+            V,
+            e,
+            D,
+            λ x => path i => h(kernelElementExt[fst(P), fst(A)](B, C, fst(p), d(bracket(K, P, x)), relationOffset(K, A, x), refl, i))
+        ) in
+    λ w => let x = fst(fst(b))(w) in
+    let y = fst(fst(a))(w) in
+    let t = offsetTelescope[fst(P), fst(A)](B, C, fst(p), j, λ c => refl, x, y, z(w)) in
+    path i => hcomp(
+        M,
+        snd(fst(v))(relationOffset(K, A, x))(d(w))(i),
+        rev(i),
+        path m => h(t(rev(m))),
+        i,
+        path m => mul(G, h(relationOffset(K, A, x)), fst(fst(k(m)))(w))
+    )

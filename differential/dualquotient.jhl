@@ -1,0 +1,106 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel }
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualScalar, dualVariable }
+import "../algebra/group.jhl" { mulUnit, unit }
+import "../algebra/module.jhl" { Module, oneScalar, scalar }
+import "../algebra/principalideal.jhl" { Multiples, principalGenerator, principalIdeal, principalLinearEquiv }
+import "../algebra/quotlinear.jhl" { linearResidueExt, quotientModule }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residue, residueKernel }
+import "../algebra/ring.jhl" { CommRing, additive, plus, times, timesOne }
+import "../algebra/ringhom.jhl" { mapAdd }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/quotient.jhl" { quotProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "derivation.jhl" { Derivation }
+import "dualderivation.jhl" { dualConstraint, dualDerivationFormula, dualSlope, slopeProduct }
+import "universal.jhl" { Factorization, IsUniversal, factorizationExt }
+
+// For every base A, the single relation on dε is 2ε dε = 0.
+pub def twiceEpsilon[A: Type](C: CommRing(A)): Dual(A) =
+    plus(fst(dualExtension(C)), dualVariable(C), dualVariable(C))
+
+pub def DualForms[A: Type](C: CommRing(A)): Type =
+    QuotRing(dualExtension(C), Multiples(dualExtension(C), twiceEpsilon(C)))
+
+pub def dualFormsModule[A: Type](C: CommRing(A)): Module(Dual(A), DualForms(C), dualExtension(C)) =
+    let B = dualExtension(C) in
+    let t = twiceEpsilon(C) in
+    quotientModule(B, Multiples(B, t), principalIdeal(B, t))
+
+pub def dualForm[A: Type](C: CommRing(A), x: Dual(A)): DualForms(C) =
+    residue(dualExtension(C), Multiples(dualExtension(C), twiceEpsilon(C)), x)
+
+// The product rule holds in B/(2ε) because its discrepancy in B is a
+// multiple of the generator. The derivative computes directly as [b].
+pub def dualQuotientD[A: Type](C: CommRing(A)): Derivation[A, Dual(A), DualForms(C)](C, dualExtension(C), dualScalar(C), dualFormsModule(C)) =
+    let B = dualExtension(C) in
+    let T = fst(B) in
+    let t = twiceEpsilon(C) in
+    let P = Multiples(B, t) in
+    let I_ = principalIdeal(B, t) in
+    let F = fst(quotientRing(B, P, I_)) in
+    let q = dualForm(C) in
+    let d = λ x: Dual(A) => q(dualSlope(C, x)) in
+    (
+        (
+            d,
+            λ x => λ y => path i => q(mapAdd[A, Dual(A)](C, B, dualScalar(C), snd(x), snd(y), i))
+        ),
+        (
+            λ x => λ y => let u = fst(dualScalar(C))(times(fst(C), snd(x), snd(y))) in
+            let a = d(times(T, x, y)) in
+            let k = fst(fst(snd(residueKernel(B, P, I_, times(T, u, t)))))(snd(I_)(u)(t)(principalGenerator(B, t))) in
+            let z = concat(path i => plus(F, a, k(i)), a, mulUnit(additive(F), a)) in
+            sym(concat(path i => q(slopeProduct(C, x, y, i)), a, z)),
+            λ a => refl
+        )
+    )
+
+pub def dualQuotientUniversal[A: Type](C: CommRing(A)): IsUniversal[A, Dual(A), DualForms(C)](C, dualExtension(C), dualScalar(C), dualFormsModule(C), dualQuotientD(C)) =
+    let B = dualExtension(C) in
+    let t = twiceEpsilon(C) in
+    let e = dualVariable(C) in
+    let U = dualFormsModule(C) in
+    let d = dualQuotientD(C) in
+    λ M => λ V => λ g => let m = fst(fst(g))(e) in
+    let h = concat(
+            fst(snd(snd(snd(V))))(m)(e)(e),
+            unit(fst(fst(V))),
+            dualConstraint[A, M](C, V, g)
+        ) in
+    let f = fst(fst(snd(principalLinearEquiv[Dual(A), M](B, t, V))))((m, h)) in
+    let u: Factorization[A, Dual(A), DualForms(C), M](C, B, dualScalar(C), U, V, d, g) = (f, dualDerivationFormula[A, M](C, V, g)) in
+    (
+        u,
+        λ v => let p = concat(
+                oneScalar[Dual(A), M](B, V, m),
+                fst(fst(fst(v)))(dualForm(C, dualSlope(C, e))),
+                sym(snd(v)(e))
+            ) in
+        let l = linearResidueExt[Dual(A), M](B, Multiples(B, t), principalIdeal(B, t), V, f, fst(v), p) in
+        factorizationExt[A, Dual(A), DualForms(C), M](C, B, dualScalar(C), U, V, d, g, u, v, λ x => path i => fst(fst(l(i)))(x))
+    )
+
+// Every form is a multiple of dε. The coefficient need not be unique.
+pub lemma dualFormCyclic[A: Type](C: CommRing(A)): Surjective(
+    Dual(A),
+    DualForms(C),
+    λ x => scalar[Dual(A), DualForms(C)](
+        dualExtension(C),
+        dualFormsModule(C),
+        x,
+        fst(fst(dualQuotientD(C)))(dualVariable(C))
+    )
+) =
+    let B = dualExtension(C) in
+    let R = CosetRel(additive(fst(B)), Multiples(B, twiceEpsilon(C))) in
+    let u = fst(fst(dualQuotientD(C)))(dualVariable(C)) in
+    let s = scalar[Dual(A), DualForms(C)](B, dualFormsModule(C)) in
+    let F = FiberOf(Dual(A), DualForms(C), λ x => s(x, u)) in
+    quotProp[Dual(A)](
+        R,
+        λ y => Trunc(F(y)),
+        λ y => truncIsProp(F(y)),
+        λ x => inc(F(dualForm(C, x)), (x, path i => dualForm(C, timesOne(fst(B), x, i))))
+    )

@@ -1,0 +1,88 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouppath.jhl" { Groups }
+import "../algebra/hom.jhl" { inversionIso }
+import "../algebra/intgroup.jhl" { integerAbelian, integerGroup }
+import "../category.jhl" *
+import "../data/integer.jhl" { Int, down, intZero, up }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { IsSet, boolSet }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "../topology/sheets.jhl" { colorSwap }
+
+private def flags(): SetObject = (Bool, boolSet)
+
+private def swap(): Iso(allSets, flags, flags) = equivSetIso(flags, flags, colorSwap)
+
+private def swapLoop(): Path(SetObject, flags, flags) =
+    isoToPath(allSets, allSetsUnivalent, flags, flags, swap)
+
+private lemma swaps(): Path(Bool, transport(path i => fst(swapLoop(i)), true), false) = refl
+
+// The property lives one level below the objects. Its two witnesses
+// can be chosen independently when lifting the loop.
+private def inhabited(X: SetObject): Type = Trunc(fst(X))
+
+private def InhabitedSet(): Type(1) = Sigma(X: SetObject, inhabited(X))
+
+private def sets(): Category.{1, 0}(InhabitedSet) =
+    fullSubcategory.{1, 0, 0}[SetObject](allSets, inhabited)
+
+private def liftSwap(): Path(InhabitedSet, (flags, inc(Bool, false)), (flags, inc(Bool, true))) =
+    let U = fullSubcategoryUnivalent.{1, 0, 0}[SetObject](allSets, allSetsUnivalent, inhabited, λ X => truncIsProp(fst(X))) in
+    isoToPath(sets, U, (flags, inc(Bool, false)), (flags, inc(Bool, true)), swap)
+
+private lemma forgetWitness(): Path(Path(SetObject, flags, flags), path i => fst(liftSwap(i)), swapLoop) =
+    refl
+
+private lemma allArrows(): FullyFaithful.{1, 0, 1, 0}[InhabitedSet, SetObject](sets, allSets, fullInclusion.{1, 0, 0}[SetObject](allSets, inhabited)) =
+    fullInclusionFullyFaithful.{1, 0, 0}[SetObject](allSets, inhabited)
+
+// The loop is genuinely nontrivial, even though paths between sets
+// form a set. Transport would identify false and true if it were refl.
+private lemma nontrivial(p: Path(Path(SetObject, flags, flags), swapLoop, refl(flags))): Empty =
+    boolApart(false, path j => transport(path i => fst(p(j, i)), true))
+
+private lemma recoversSwap(): Path(Iso(allSets, flags, flags), idToIso(allSets, flags, flags, swapLoop), swap) =
+    isoToPathBeta(allSets, allSetsUnivalent, flags, flags, swap)
+
+// Two different labels for the very same set give an example of a
+// category which is not univalent.
+private def repeated(): Category(Bool) =
+    setCategory[Bool](λ jhl_unused2489 => Bool, λ jhl_unused2503 => boolSet)
+
+private lemma distinctLabels(U: IsUnivalent(repeated)): Empty =
+    let d: Iso(repeated, false, true) = (λ x => x, (λ x => x, (refl, refl))) in
+    boolApart(false, isoToPath(repeated, U, false, true, d))
+
+private def integers(): Groups = (Int, integerGroup)
+
+private def negate(): Iso(allGroups, integers, integers) =
+    groupIsoToCat(integers, integers, inversionIso(integerAbelian))
+
+private def sign(): Path(Groups, integers, integers) =
+    isoToPath(allGroups, allGroupsUnivalent, integers, integers, negate)
+
+private lemma signChange(): Path(Int, transport(path i => fst(sign(i)), up(intZero)), down(intZero)) =
+    groupIsoAction(integers, integers, negate, up(intZero))
+
+// Test both the object and hom universe shifts independently of the
+// concrete small examples above.
+private lemma largeGroups(X: Groups.{1}, Y: Groups.{1}): IsSet(Path(Groups.{1}, X, Y)) =
+    objectPathSet(allGroups.{1}, allGroupsUnivalent.{1}, X, Y)
+
+private lemma coreOpposite.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C)): IsUnivalent(coreCategory(opCategory(C))) =
+    coreUnivalent(opCategory(C), oppositeUnivalent(C, U))
+
+private lemma viaYoneda[O: Type](
+    C: Category(O),
+    U: IsUnivalent(C),
+    x: O,
+    y: O,
+    d: Iso(allPresheaves(C), representable(C, x), representable(C, y))
+): Path(
+    Path(O, x, y),
+    fst(snd(snd(yonedaObjectIso(C, U, x, y))))(d),
+    isoToPath(C, U, x, y, fst(snd(snd(yonedaIso(C, x, y))))(d))
+) =
+    refl

@@ -1,0 +1,42 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/equivalence.jhl" { biInjective, inverseLeft }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { IsSet, subtypePath }
+import "../foundations/surjection.jhl" { FiberOf }
+
+// If reduction forgets exactly the first coordinate, each fiber is
+// parametrized by that coordinate. Only the target needs to be a set.
+pub opaque localReductionFiber.{u = 0, v = 0}[D: Type, T: Type, P: Type(u), Q: Type(v)](
+    points: BiEquiv(Prod(D, T), P),
+    values: BiEquiv(T, Q),
+    s: IsSet(Q),
+    red: P -> Q,
+    law: Pi(d: D, Pi(x: T, Path(Q, red(fst(points)((d, x))), fst(values)(x)))),
+    x: T
+): BiEquiv(D, FiberOf.{u, v}(P, Q, red, fst(values)(x))) =
+    let V = Prod(D, T) in
+    let a = fst(points) in
+    let b = fst(values) in
+    let read = fst(snd(snd(points))) in
+    let back = inverseLeft.{0, u}[V, P](a, snd(points)) in
+    let F = FiberOf.{u, v}(P, Q, red, b(x)) in
+    let put: D -> F = λ d => (a((d, x)), law(d, x)) in
+    let get: F -> D = λ w => fst(read(fst(w))) in
+    equiv_.{0, max(u, v)}[D, F](
+        put,
+        get,
+        λ d => path i => fst(back((d, x), i)),
+        λ w => let p = fst(w) in
+        let y = read(p) in
+        let t = snd(snd(snd(points)))(p) in
+        let e = concat(path i => red(t(i)), b(x), snd(w)) in
+        let q = biInjective.{0, v}[T, Q](b, snd(values), snd(y), x, concat(sym(law(fst(y), snd(y))), b(x), e)) in
+        subtypePath.{u, v}[P](
+            λ z => Path(Q, red(z), b(x)),
+            λ z => s(red(z), b(x)),
+            put(get(w)),
+            w,
+            concat(path i => a((fst(y), q(rev(i)))), p, t)
+        )
+    )

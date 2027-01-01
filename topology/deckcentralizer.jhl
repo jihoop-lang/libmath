@@ -1,0 +1,132 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group }
+import "../algebra/grouphom.jhl" { Preserves }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/subgroup.jhl" { Subgroup, subgroupIsoOfEquiv, subgroupOn }
+import "../foundations/cubical.jhl" { backwards, concat, concat3, transportBack, transportConcatTypes }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv }
+import "../foundations/pathequiv.jhl" { IsGroupoid }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, piSet }
+import "../foundations/typecomponent.jhl" { typeComponentSet }
+import "../foundations/univalence.jhl" { equivExt }
+import "coverclass.jhl" { coverTypes }
+import "covermaps.jhl" { ActionEquivs, Intertwines, intertwinesProp }
+import "covermorphisms.jhl" { composeActionMaps, coverIsomorphisms }
+import "coverrepresentation.jhl" { CoverRepresentation, MarkedCover, coverRepresentation }
+import "familysplit.jhl" { familyIsomorphisms }
+import "fundamental.jhl" { Pi1, mapLoopConcat }
+import "loopgroup.jhl" { loopGroup }
+import "monodromy.jhl" { BasedConnected }
+import "setuniverse.jhl" { equivalencesIntoSet, permutationGroup }
+import "unmarked.jhl" { CoverDeck, UnmarkedFamily, forgetFamilyMark }
+
+// The permutations commuting with the action form a subgroup.
+pub def CommutesWithAction[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s), e: BiEquiv(A, A)): Type =
+    Intertwines(a, A, s, A, s, k, k, fst(e))
+
+pub opaque centralizerSubgroup[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s)): Subgroup(BiEquiv(A, A), permutationGroup(A, s), CommutesWithAction(a, A, s, k)) =
+    let E = BiEquiv(A, A) in
+    let P = CommutesWithAction(a, A, s, k) in
+    let compose = composeActionMaps(a, A, s, A, s, A, s, k, k, k) in
+    let inv = λ e: E => λ h: P(e) => λ g: Pi1(X, a) => λ z: A => let f = fst(e) in
+        let b = fst(snd(snd(e))) in
+        let r = snd(snd(snd(e))) in
+        let m = fst(fst(k)(g)) in
+        biInjective(
+            f,
+            snd(e),
+            b(m(z)),
+            m(b(z)),
+            concat3(
+                r(m(z)),
+                m(f(b(z))),
+                path i => m(r(z, rev(i))),
+                f(m(b(z))),
+                path i => h(g, b(z), rev(i))
+            )
+        ) in
+    (
+        λ e => intertwinesProp(a, A, s, A, s, k, k, fst(e)),
+        (
+            λ g => λ z => refl,
+            (
+                λ e => λ f => λ h => λ p => snd(compose((fst(e), h), (fst(f), p))),
+                inv
+            )
+        )
+    )
+
+pub def MonodromyCentralizer[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s)): Type =
+    ActionEquivs(a, A, s, A, s, k, k)
+
+pub def centralizerGroup[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s)): Group(MonodromyCentralizer(a, A, s, k)) =
+    subgroupOn(
+        permutationGroup(A, s),
+        CommutesWithAction(a, A, s, k),
+        centralizerSubgroup(a, A, s, k)
+    )
+
+pub opaque coverGroupoid[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A)): IsGroupoid(UnmarkedFamily(X, a, A)) =
+    λ F => λ G => let V = λ x: X => BiEquiv(fst(F)(x), fst(G)(x)) in
+    let e = familyIsomorphisms(a, A, F, G) in
+    let h = λ x: X => equivalencesIntoSet(fst(F)(x), fst(G)(x), typeComponentSet(A, s, coverTypes(a, c, A, G, x))) in
+    injectiveSet(fst(e), piSet[X](V, h), biInjective(fst(e), snd(e)))
+
+pub def coverDeckGroup[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), U: UnmarkedFamily(X, a, A)): Group(CoverDeck(a, A, U)) =
+    loopGroup(UnmarkedFamily(X, a, A), U, coverGroupoid(a, c, A, s, U, U))
+
+// Read the permutation at a. The source and target use the same marking.
+pub def deckPermutation[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    p: CoverDeck(a, A, forgetFamilyMark(a, A, F))
+): BiEquiv(A, A) =
+    fst(fst(coverIsomorphisms(a, c, A, s, F, F))(p))
+
+private opaque deckProduct[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): Preserves(
+    CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+    BiEquiv(A, A),
+    coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)),
+    permutationGroup(A, s),
+    deckPermutation(a, c, A, s, F)
+) =
+    let U = forgetFamilyMark(a, A, F) in
+    let ev = λ f: UnmarkedFamily(X, a, A) => fst(f)(a) in
+    let L = snd(F) in
+    let d = deckPermutation(a, c, A, s, F) in
+    λ p => λ q => equivExt(
+        d(concat(p, U, q)),
+        composeEquiv(d(p), d(q)),
+        λ z => let P = path i => ev(p(i)) in
+        let Q = path i => ev(q(i)) in
+        let x = backwards(L, z) in
+        let y = transport(P, x) in
+        let h = mapLoopConcat(ev, U, p, q) in
+        concat3(
+            path i => transport(L, transport(h(i), x)),
+            transport(L, transport(Q, y)),
+            path i => transport(L, transportConcatTypes(P, Q, x, i)),
+            fst(d(q))(fst(d(p))(z)),
+            path i => transport(L, transport(Q, transportBack(L, y, rev(i))))
+        )
+    )
+
+pub def coverDeckIso[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): GroupIso(
+    CoverDeck(a, A, forgetFamilyMark(a, A, F)),
+    MonodromyCentralizer(a, A, s, coverRepresentation(a, c, A, s, F)),
+    coverDeckGroup(a, c, A, s, forgetFamilyMark(a, A, F)),
+    centralizerGroup(a, A, s, coverRepresentation(a, c, A, s, F))
+) =
+    let k = coverRepresentation(a, c, A, s, F) in
+    let U = forgetFamilyMark(a, A, F) in
+    subgroupIsoOfEquiv[CoverDeck(a, A, U), BiEquiv(A, A)](
+        coverDeckGroup(a, c, A, s, U),
+        permutationGroup(A, s),
+        CommutesWithAction(a, A, s, k),
+        centralizerSubgroup(a, A, s, k),
+        coverIsomorphisms(a, c, A, s, F, F),
+        deckProduct(a, c, A, s, F)
+    )

@@ -1,0 +1,57 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/sets.jhl" { piSet, sigmaSet }
+import "basic.jhl" { Cardinal, cardinality }
+import "order.jhl" { CardLE, Injection, cardLE }
+
+// An indexed family comes with its sets, so forming either total does
+// not require a simultaneous choice of representatives for cardinals.
+pub def sumFamily(I_: SetObject, X: fst(I_) -> SetObject): SetObject =
+    (
+        Sigma(i: fst(I_), fst(X(i))),
+        sigmaSet[fst(I_)](λ i => fst(X(i)), snd(I_), λ i => snd(X(i)))
+    )
+
+pub def prodFamily(I_: SetObject, X: fst(I_) -> SetObject): SetObject =
+    (Pi(i: fst(I_), fst(X(i))), piSet[fst(I_)](λ i => fst(X(i)), λ i => snd(X(i))))
+
+pub def cardSum(I_: SetObject, X: fst(I_) -> SetObject): Cardinal =
+    cardinality(sumFamily(I_, X))
+
+pub def cardProduct(I_: SetObject, X: fst(I_) -> SetObject): Cardinal =
+    cardinality(prodFamily(I_, X))
+
+// Projecting a path of tagged elements gives a loop in the index set.
+// Contract the loop before reading the path in the fiber.
+pub opaque sameTag(
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    j: fst(I_),
+    x: fst(X(j)),
+    y: fst(X(j)),
+    p: Path(fst(sumFamily(I_, X)), (j, x), (j, y))
+): Path(fst(X(j)), x, y) =
+    let r = snd(I_)(j)(j)(path i => fst(p(i)))(refl) in
+    transport(path k => PathP(path i => fst(X(r(k, i))), x, y), path i => snd(p(i)))
+
+pub lemma cardLESum(I_: SetObject, X: fst(I_) -> SetObject, j: fst(I_)): CardLE(cardinality(X(j)), cardSum(I_, X)) =
+    cardLE(X(j), sumFamily(I_, X), (λ x => (j, x), sameTag(I_, X, j)))
+
+// A family of injections supplies a single injection of the tagged sum.
+// A family of merely inhabited injection types would not supply the maps.
+pub def sumIntoProduct(
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    Y: SetObject,
+    h: Pi(i: fst(I_), Injection(fst(X(i)), fst(Y)))
+): Injection(fst(sumFamily(I_, X)), Prod(fst(I_), fst(Y))) =
+    let f: fst(sumFamily(I_, X)) -> Prod(fst(I_), fst(Y)) = λ p => (fst(p), fst(h(fst(p)))(snd(p))) in
+    let reflect: Pi(i: fst(I_), Pi(x: fst(X(i)), Pi(j: fst(I_), Pi(y: fst(X(j)), Path(fst(I_), i, j) -> Path(fst(Y), fst(h(i))(x), fst(h(j))(y)) -> Path(fst(sumFamily(I_, X)), (i, x), (j, y)))))) = λ i => λ x => λ j => λ y => λ p => transport(
+            path k => Pi(z: fst(X(p(k))), Path(fst(Y), fst(h(i))(x), fst(h(p(k)))(z)) -> Path(fst(sumFamily(I_, X)), (i, x), (p(k), z))),
+            λ z => λ q => path t => (i, snd(h(i))(x)(z)(q)(t))
+        )(y) in
+    (
+        f,
+        λ u => λ v => λ p => reflect(fst(u), snd(u), fst(v), snd(v), path t => fst(p(t)), path t => snd(p(t)))
+    )

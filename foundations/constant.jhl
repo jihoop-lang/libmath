@@ -1,0 +1,43 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, sym }
+import "proposition.jhl" { IsProp, mereElim }
+import "sets.jhl" { IsSet, subtypePath }
+import "truncation.jhl" { Trunc, truncRec }
+
+pub def WeaklyConstant.{u = 0, v = 0}(A: Type(u), B: Type(v), f: A -> B): Type(max(u, v)) =
+    Pi(x: A, Pi(y: A, Path(B, f(x), f(y))))
+
+// A common value is unique for a merely inhabited domain.
+private opaque valueProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, s: IsSet(B), eliminate: Pi(P: Type(max(u, v)), IsProp(P) -> (A -> P) -> P)): IsProp(Sigma(b: B, Pi(x: A, Path(B, b, f(x))))) =
+    let P = λ b: B => Pi(x: A, Path(B, b, f(x))) in
+    let h: Pi(b: B, IsProp(P(b))) = λ b => λ p => λ q => path i => λ x => s(b, f(x), p(x), q(x), i) in
+    λ p => λ q => subtypePath.{v, max(u, v)}[B](
+        P,
+        h,
+        p,
+        q,
+        mereElim.{u, v}[A, Path(B, fst(p), fst(q))](
+            eliminate,
+            s(fst(p), fst(q)),
+            λ x => concat(snd(p)(x), fst(q), sym(snd(q)(x)))
+        )
+    )
+
+// Include the comparison paths in the subtype so they survive
+// elimination, even for a large domain with no small truncation.
+pub def commonValue.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    f: A -> B,
+    s: IsSet(B),
+    c: WeaklyConstant(A, B, f),
+    eliminate: Pi(P: Type(max(u, v)), IsProp(P) -> (A -> P) -> P)
+): Sigma(b: B, Pi(x: A, Path(B, b, f(x)))) =
+    eliminate(
+        Sigma(b: B, Pi(x: A, Path(B, b, f(x)))),
+        valueProp[A, B](f, s, eliminate),
+        λ x => (f(x), c(x))
+    )
+
+// A weakly constant function to a set factors through propositional
+// truncation, with a definitional computation on each representative.
+pub def factorConstant.{v = 0}[A: Type, B: Type(v)](f: A -> B, s: IsSet(B), c: WeaklyConstant.{0, v}(A, B, f), t: Trunc(A)): Sigma(b: B, Pi(x: A, Path(B, b, f(x)))) =
+    commonValue[A, B](f, s, c, λ P => λ h => λ g => truncRec.{v}[A, P](g, h, t))

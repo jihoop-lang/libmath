@@ -1,0 +1,144 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/quotient.jhl" { classOnto, quotExt, quotProp, quotRec }
+import "../foundations/sets.jhl" { subtypePath }
+import "cosets.jhl" { CosetRel }
+import "descent.jhl" { preservesOn }
+import "group.jhl" { groupSet, unit }
+import "grouphom.jhl" { homUnit }
+import "groupkernel.jhl" { fromKernel }
+import "ideal.jhl" { Ideal }
+import "linear.jhl" { fromRegular, linearExt }
+import "module.jhl" { LinearMap, Module, oneScalar, regularModule, restrictScalars, scalar }
+import "quotring.jhl" { QuotRing, quotientRing, residue, residueHom, residueKernel }
+import "ring.jhl" { CommRing, additive, ringOne, timesOne }
+import "subgroup.jhl" { difference }
+
+// The A-module A/I, with scalar action induced by the residue map.
+pub def quotientModule[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): Module(A, QuotRing(C, P), C) =
+    let D = quotientRing(C, P, I_) in
+    restrictScalars[A, QuotRing(C, P), QuotRing(C, P)](C, D, residueHom(C, P, I_), regularModule(D))
+
+pub def residueLinear[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): LinearMap[A, A, QuotRing(C, P)](C, regularModule(C), quotientModule(C, P, I_)) =
+    ((residue(C, P), λ a => λ b => refl), λ a => λ b => refl)
+
+// A linear map killing I descends to A/I and computes on representatives.
+pub def liftLinearResidue[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    V: Module(A, M, C),
+    f: LinearMap[A, A, M](C, regularModule(C), V),
+    kills: Pi(x: A, P(x) -> Path(M, fst(fst(f))(x), unit(fst(fst(V)))))
+): LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V) =
+    let G = additive(fst(C)) in
+    let H = fst(fst(V)) in
+    let R = CosetRel(G, P) in
+    let Q = QuotRing(C, P) in
+    let W = quotientModule(C, P, I_) in
+    let u = scalar[A, Q](C, W) in
+    let v = scalar[A, M](C, V) in
+    let g = quotRec[A, M](
+            R,
+            groupSet(H),
+            fst(fst(f)),
+            λ x => λ y => λ r => fromKernel[A, M](G, H, fst(f), x, y, kills(difference(G, x, y), r))
+        ) in
+    (
+        (
+            g,
+            preservesOn[A, Q, M](residue(C, P), classOnto(A, R), fst(fst(W)), H, g, snd(fst(f)))
+        ),
+        λ a => quotProp[A](
+            R,
+            λ q => Path(M, g(u(a, q)), v(a, g(q))),
+            λ q => groupSet(H, g(u(a, q)), v(a, g(q))),
+            snd(f)(a)
+        )
+    )
+
+// Every map out of A/I is determined by the image of [1].
+pub opaque linearResidueValue[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    V: Module(A, M, C),
+    f: LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V),
+    x: A
+): Path(
+    M,
+    fst(fst(f))(residue(C, P, x)),
+    scalar[A, M](C, V, x, fst(fst(f))(residue(C, P, ringOne(fst(C)))))
+) =
+    let r = residue(C, P) in
+    let p = snd(f)(x)(r(ringOne(fst(C)))) in
+    concat(path i => fst(fst(f))(r(timesOne(fst(C), x, rev(i)))), p(i1), p)
+
+pub opaque linearResidueExt[A: Type, M: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    V: Module(A, M, C),
+    f: LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V),
+    g: LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V),
+    e: Path(
+        M,
+        fst(fst(f))(residue(C, P, ringOne(fst(C)))),
+        fst(fst(g))(residue(C, P, ringOne(fst(C))))
+    )
+): Path(LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V), f, g) =
+    let h = quotExt[A, M](
+            CosetRel(additive(fst(C)), P),
+            groupSet(fst(fst(V))),
+            fst(fst(f)),
+            fst(fst(g)),
+            λ x => path i => hcomp(
+                M,
+                scalar[A, M](C, V, x, e(i)),
+                rev(i),
+                path j => linearResidueValue[A, M](C, P, I_, V, f, x, rev(j)),
+                i,
+                path j => linearResidueValue[A, M](C, P, I_, V, g, x, rev(j))
+            )
+        ) in
+    linearExt[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V, f, g, λ q => path i => h(i, q))
+
+// Hom_A(A/I,M) is equivalent to the elements of M annihilated by I.
+// Neither an ideal generator nor a choice of representatives is needed.
+pub def quotientLinearEquiv[A: Type, M: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P), V: Module(A, M, C)): BiEquiv(
+    LinearMap[A, QuotRing(C, P), M](C, quotientModule(C, P, I_), V),
+    Sigma(m: M, Pi(x: A, P(x) -> Path(M, scalar[A, M](C, V, x, m), unit(fst(fst(V))))))
+) =
+    let Q = QuotRing(C, P) in
+    let W = quotientModule(C, P, I_) in
+    let L = LinearMap[A, Q, M](C, W, V) in
+    let G = fst(fst(V)) in
+    let s = scalar[A, M](C, V) in
+    let z = unit(G) in
+    let T = λ m: M => Pi(x: A, P(x) -> Path(M, s(x, m), z)) in
+    let D = Sigma(m: M, T(m)) in
+    let get: L -> D = λ f => (
+            fst(fst(f))(residue(C, P, ringOne(fst(C)))),
+            λ x => λ t => let p = fst(fst(snd(residueKernel(C, P, I_, x))))(t) in
+            path i => hcomp(
+                M,
+                fst(fst(f))(p(i)),
+                rev(i),
+                path j => linearResidueValue[A, M](C, P, I_, V, f, x, j),
+                i,
+                path j => homUnit[Q, M](fst(fst(W)), G, fst(f), j)
+            )
+        ) in
+    let put = λ m: D => liftLinearResidue[A, M](C, P, I_, V, fromRegular[A, M](C, V, fst(m)), snd(m)) in
+    equiv_[L, D](
+        get,
+        put,
+        λ f => linearResidueExt[A, M](C, P, I_, V, put(get(f)), f, oneScalar[A, M](C, V, fst(get(f)))),
+        λ m => subtypePath[M](
+            T,
+            λ y => λ a => λ b => path i => λ x => λ t => groupSet(G, s(x, y), z, a(x, t), b(x, t), i),
+            get(put(m)),
+            m,
+            oneScalar[A, M](C, V, fst(m))
+        )
+    )

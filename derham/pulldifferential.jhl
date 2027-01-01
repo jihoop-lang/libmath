@@ -1,0 +1,73 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { inverse }
+import "../algebra/grouphom.jhl" { composeHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat }
+import "operator.jhl" { exteriorD, exteriorHom, exteriorWedgeD }
+import "forms.jhl" { Forms, formsModule, wedgeD }
+import "generators.jhl" { formsHomExt }
+import "pullback.jhl" { pullForms, pullFormsLinear, pullWedgeD }
+
+// The two additive maps agree on da ∧ x. Expand the two differentials
+// to move past the leading factor. Then use the commuting square for x.
+pub opaque pullExteriorD[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    n: Nat
+): Pi(x: Forms[R, A](K, C, h, n), Path(
+    Forms[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k), suc(n)),
+    pullForms[R, A, B](K, C, D, h, k, suc(n), exteriorD[R, A](K, C, h, n, x)),
+    exteriorD[R, B](
+        K,
+        D,
+        composeRingHom[R, A, B](K, C, D, h, k),
+        n,
+        pullForms[R, A, B](K, C, D, h, k, n, x)
+    )
+)) =
+    let b = composeRingHom[R, A, B](K, C, D, h, k) in
+    let X = Forms[R, A](K, C, h) in
+    let Y = Forms[R, B](K, D, b) in
+    let G = λ r: Nat => fst(fst(formsModule[R, A](K, C, h, r))) in
+    let H = λ r: Nat => fst(fst(formsModule[R, B](K, D, b, r))) in
+    let d = exteriorHom[R, A](K, C, h) in
+    let e = exteriorHom[R, B](K, D, b) in
+    let p = λ r: Nat => fst(pullFormsLinear[R, A, B](K, C, D, h, k, r)) in
+    let w = wedgeD[R, B](K, D, b) in
+    match n {
+        zero => λ x => refl,
+        suc(r) with (ih) => let l = suc(r) in
+            let m = suc(l) in
+            let f = composeHom[X(l), X(m), Y(m)](G(l), G(m), H(m), d(l), p(m)) in
+            let g = composeHom[X(l), Y(l), Y(m)](G(l), H(l), H(m), p(l), e(l)) in
+            formsHomExt[R, A, Y(m)](
+                K,
+                C,
+                h,
+                fst(formsModule[R, B](K, D, b, m)),
+                r,
+                f,
+                g,
+                λ a => λ x => let u = fst(k)(a) in
+                let v = fst(p(r))(x) in
+                let q = exteriorWedgeD[R, B](K, D, b, r, u, v) in
+                let t = concat(
+                        path i => fst(e(l))(pullWedgeD[R, A, B](K, C, D, h, k, r, a, x, i)),
+                        q(i1),
+                        q
+                    ) in
+                path i => hcomp(
+                    Y(m),
+                    inverse[Y(m)](H(m), w(l, u, ih(x, i))),
+                    rev(i),
+                    path j => fst(p(m))(exteriorWedgeD[R, A](K, C, h, r, a, x, rev(j))),
+                    i,
+                    path j => t(rev(j))
+                )
+            )
+    }

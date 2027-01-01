@@ -1,0 +1,75 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, Group }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/product.jhl" { prodAbelian }
+import "../cohomology/split.jhl" { cohomologyVanishing }
+import "../cohomology/twoterm.jhl" { TwoTerm, twoTerm }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr, oneContr }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "complex.jhl" { CechTerms }
+import "diagonal.jhl" { CohomologyIs, splitRowTarget, vanishingIso }
+import "rowends.jhl" { splitLowerRow, splitUpperRow }
+import "rows.jhl" { cechRows }
+import "twoterm.jhl" { SplitCechRows, TwoRestriction, lowerDifference, upperDifference }
+
+// An E₁ entry is Čech cohomology in degree q of the fixed internal
+// degree p. The whole page is given by a family of group isomorphisms.
+pub def SplitRowTable[P: Type, W: Type, R: Type](
+    G: AbelianGroup(P),
+    H: AbelianGroup(W),
+    K: Group(R),
+    d: GroupHom(P, P, fst(G), fst(G)),
+    e: GroupHom(W, W, fst(H), fst(H)),
+    f: TwoRestriction[P, W](G, H, d, e),
+    g: TwoRestriction[P, W](G, H, d, e)
+): Type =
+    let X = TwoTerm(P, P) in
+    let Y = TwoTerm(W, W) in
+    let C = twoTerm[P, P](G, G, d) in
+    let D = twoTerm[W, W](H, H, e) in
+    let rows = cechRows[X, X, Y](C, C, D, f, g) in
+    Pi(p: Nat, Pi(q: Nat, CohomologyIs[CechTerms(X(p), X(p), Y(p)), fst(splitRowTarget[R](K, p, q))](rows(p), q, snd(splitRowTarget[R](K, p, q)))))
+
+private opaque trivialRow(q: Nat): IsContr(CechTerms(One, One, One, q)) =
+    match q {
+        zero => ((star, star), λ y => path i => (onePath(fst(y), i), onePath(snd(y), i))),
+        suc(k) => match k {
+                zero => oneContr,
+                suc(_) => oneContr
+            }
+    }
+
+pub def splitRowTable[P: Type, W: Type, R: Type](
+    G: AbelianGroup(P),
+    H: AbelianGroup(W),
+    K: Group(R),
+    d: GroupHom(P, P, fst(G), fst(G)),
+    e: GroupHom(W, W, fst(H), fst(H)),
+    f: TwoRestriction[P, W](G, H, d, e),
+    g: TwoRestriction[P, W](G, H, d, e),
+    s: SplitCechRows[P, W, R](G, H, K, d, e, f, g)
+): SplitRowTable[P, W, R](G, H, K, d, e, f, g) =
+    let X = TwoTerm(P, P) in
+    let Y = TwoTerm(W, W) in
+    let C = twoTerm[P, P](G, G, d) in
+    let D = twoTerm[W, W](H, H, e) in
+    let rows = cechRows[X, X, Y](C, C, D, f, g) in
+    let B = prodAbelian[P, P](G, G) in
+    λ p => match p {
+        zero => splitLowerRow[Prod(P, P), W, R](B, H, K, lowerDifference[P, W](G, H, d, e, f, g), fst(fst(s)), snd(fst(s))),
+        suc(k) => match k {
+                zero => splitUpperRow[Prod(P, P), W, R](
+                        B,
+                        H,
+                        K,
+                        upperDifference[P, W](G, H, d, e, f, g),
+                        fst(snd(s)),
+                        snd(snd(s))
+                    ),
+                suc(j) => λ q => let T = CechTerms(One, One, One) in
+                    let E = rows(suc(suc(j))) in
+                    vanishingIso[T](E, q, cohomologyVanishing[T](E, q, trivialRow(q)))
+            }
+    }

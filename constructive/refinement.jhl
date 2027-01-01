@@ -1,0 +1,112 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing, times }
+import "basis.jhl" { BasicCover, ZIncl, zBasic, zBasicLeast, zGenerator, zJoin }
+import "basissheaf.jhl" { BasisGlue, BasisMatching, BasisRestriction, BasisSheaf, basisDescent }
+import "frame.jhl" { zDistribute, zLeft, zRight }
+import "opens.jhl" { BelowOpen, ZOpen, zMeet }
+import "sections.jhl" { ZSection, extendBasis }
+import "site.jhl" { ZCover, ZMatching }
+
+// For each D(f) use all basic opens in Vᵢ ∩ D(f). The refinement
+// is small and its indices include the evidence needed to evaluate
+// a section of Vᵢ. No choices of representatives are involved.
+pub def ZPieces[A: Type](C: CommRing(A), J: Type, V: J -> ZOpen(C), f: A): Type =
+    Sigma(i: J, Sigma(g: A, fst(zMeet(C, V(i), zBasic(C, f)))(g)))
+
+pub def pieceBasic[A: Type](C: CommRing(A), J: Type, V: J -> ZOpen(C), f: A, w: ZPieces(C, J, V, f)): A =
+    fst(snd(w))
+
+pub def pieceBelow[A: Type](C: CommRing(A), J: Type, V: J -> ZOpen(C), f: A, w: ZPieces(C, J, V, f)): ZIncl(C, pieceBasic(C, J, V, f, w), f) =
+    zBasicLeast(C, fst(snd(w)), zBasic(C, f), snd(snd(snd(w))))
+
+pub opaque pieceCover[A: Type](
+    C: CommRing(A),
+    J: Type,
+    V: J -> ZOpen(C),
+    f: A,
+    h: BelowOpen(C, zBasic(C, f), zJoin(C, J, V))
+): BasicCover(C, f, ZPieces(C, J, V, f), pieceBasic(C, J, V, f)) =
+    let D = zBasic(C, f) in
+    let l = zDistribute(C, J, V, D) in
+    transport(path i => BelowOpen(C, D, l(i)), λ x => λ p => (h(x, p), p))
+
+pub def pieceValues[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    J: Type,
+    V: J -> ZOpen(C),
+    y: Pi(i: J, ZSection(C, F, r, V(i))),
+    f: A,
+    w: ZPieces(C, J, V, f)
+): F(pieceBasic(C, J, V, f, w)) =
+    fst(y(fst(w)))(fst(snd(w)))(fst(snd(snd(w))))
+
+pub opaque piecesMatch[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    J: Type,
+    V: J -> ZOpen(C),
+    y: Pi(i: J, ZSection(C, F, r, V(i))),
+    e: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, y),
+    f: A
+): BasisMatching(C, F, r, ZPieces(C, J, V, f), pieceBasic(C, J, V, f), pieceValues(C, F, r, J, V, y, f)) =
+    let g = pieceBasic(C, J, V, f) in
+    λ u => λ v => let i = fst(u) in
+    let j = fst(v) in
+    let a = fst(snd(snd(u))) in
+    let b = fst(snd(snd(v))) in
+    let t = times(fst(C), g(u), g(v)) in
+    let l = zLeft(C, g(u), g(v)) in
+    let m = zRight(C, g(u), g(v)) in
+    let p = zBasicLeast(C, g(u), V(i), a, t, l(t, zGenerator(C, t))) in
+    let q = zBasicLeast(C, g(v), V(j), b, t, m(t, zGenerator(C, t))) in
+    path k => hcomp(
+        F(t),
+        fst(e(i, j, k))(t)((p, q)),
+        rev(k),
+        path w => snd(y(i))(g(u))(t)(a)(p)(l)(rev(w)),
+        k,
+        path w => snd(y(j))(g(v))(t)(b)(q)(m)(rev(w))
+    )
+
+pub def pasteBasic[A: Type](
+    C: CommRing(A),
+    F: A -> Type,
+    r: BasisRestriction(C, F),
+    S: BasisSheaf(C, F, r),
+    U: ZOpen(C),
+    J: Type,
+    V: J -> ZOpen(C),
+    h: ZCover(C, U, J, V),
+    y: Pi(i: J, ZSection(C, F, r, V(i))),
+    e: ZMatching(C, extendBasis(C, F, r, fst(S)), J, V, y),
+    f: A,
+    p: fst(U)(f)
+): BasisGlue(
+    C,
+    F,
+    r,
+    f,
+    ZPieces(C, J, V, f),
+    pieceBasic(C, J, V, f),
+    pieceBelow(C, J, V, f),
+    pieceValues(C, F, r, J, V, y, f)
+) =
+    let W = zJoin(C, J, V) in
+    let a = pieceCover(C, J, V, f, zBasicLeast(C, f, W, snd(h)(f)(p))) in
+    fst(basisDescent(
+            C,
+            F,
+            r,
+            S,
+            f,
+            ZPieces(C, J, V, f),
+            pieceBasic(C, J, V, f),
+            pieceBelow(C, J, V, f),
+            a,
+            pieceValues(C, F, r, J, V, y, f),
+            piecesMatch(C, F, r, S, J, V, y, e, f)
+        ))

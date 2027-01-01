@@ -1,0 +1,156 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ringhom.jhl" { idRingHom }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod }
+import "immersion.jhl" { OpenImmersion }
+import "inverseimage.jhl" { inverseImageRings, inverseImageSheaf }
+import "morphism.jhl" { LRMorphism, inverseOpen, pullSection, stalkMap }
+import "ringsheaf.jhl" { LocallyRingedSpace, RingSheaf, ringAt, structure }
+import "sheaf.jhl" { Assignment, Formula, Section, Sheaf, domainOf, restrictSection, valueAt }
+import "space.jhl" { Open, Space, nearBoth, nearMap, nearPatch, patch, preOpen }
+import "subspace.jhl" {
+    LandsIn,
+    factorContinuous,
+    factorEmbedding,
+    factorPoint,
+    forgetOpen,
+    subContinuous,
+    subEmbedding,
+    subspace
+}
+
+// Restrict the domains of all local formulas. Stalks and the values
+// of the generators are unchanged.
+pub def restrictSheaf(T: Space, H: Sheaf(T), U: Open(T)): Sheaf(subspace(T, U)) =
+    inverseImageSheaf(subspace(T, U), T, forgetOpen(T, U), subContinuous(T, U), H)
+
+pub def restrictRings(T: Space, O: RingSheaf(T), U: Open(T)): RingSheaf(subspace(T, U)) =
+    inverseImageRings(subspace(T, U), T, forgetOpen(T, U), subContinuous(T, U), O)
+
+pub def openSubspace(X: LocallyRingedSpace, U: Open(fst(X))): LocallyRingedSpace =
+    (
+        subspace(fst(X), U),
+        (restrictRings(fst(X), structure(X), U), λ x => snd(snd(X))(fst(x)))
+    )
+
+pub def openInclusion(X: LocallyRingedSpace, U: Open(fst(X))): OpenImmersion(openSubspace(X, U), X) =
+    let T = fst(X) in
+    let H = fst(structure(X)) in
+    let c = subContinuous(T, U) in
+    let m: LRMorphism(openSubspace(X, U), X) = (
+            forgetOpen(T, U),
+            (
+                c,
+                (
+                    λ x => idRingHom(ringAt(X, fst(x))),
+                    (
+                        λ x => λ a => λ t => t,
+                        λ V => λ a => λ x => λ t => λ Q => λ h => λ k => snd(a)(fst(x))(t)(Q)(h)(λ g => λ n => k(g, c(x, Formula(T, H, V, fst(a), g), n)))
+                    )
+                )
+            )
+        ) in
+    (
+        m,
+        (
+            subEmbedding(T, U),
+            λ x => ((λ a => a, λ a => refl), (λ a => a, λ a => refl))
+        )
+    )
+
+// A section on V inside U is also a section on its open image in X.
+pub def ambientOpen(T: Space, U: Open(T), V: Open(subspace(T, U))): Open(T) =
+    fst(snd(subEmbedding(T, U))(V))
+
+pub def ambientSection(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    V: Open(subspace(T, U)),
+    a: Section(subspace(T, U), restrictSheaf(T, H, U), V)
+): Section(T, H, ambientOpen(T, U, V)) =
+    let W = ambientOpen(T, U, V) in
+    let b: Assignment(T, H, W) = λ x => λ t => fst(a)((x, fst(t)))(snd(t)) in
+    (
+        b,
+        λ x => λ t => λ Q => λ h => λ k => snd(a)((x, fst(t)))(snd(t))(Q)(h)(λ g => λ n => n(
+            Q,
+            h,
+            λ d => λ u => λ m => let G = domainOf(T, H, g) in
+            let w = nearBoth(
+                    T,
+                    x,
+                    fst(U),
+                    patch(T, d),
+                    snd(snd(U))(x)(fst(t)),
+                    nearPatch(T, x, d, u)
+                ) in
+            k(
+                g,
+                nearMap(
+                    T,
+                    x,
+                    λ y => Prod(fst(U)(y), patch(T, d, y)),
+                    Formula(T, H, W, b, g),
+                    λ y => λ z => let r = fst(m((y, fst(z)), snd(z))) in
+                    (
+                        r,
+                        λ l => let e = m((y, fst(l)), snd(z)) in
+                        concat(
+                            path i => valueAt(T, H, g, y, fst(snd(G))(y)(r)(fst(e))(i)),
+                            b(y, l),
+                            snd(e)(snd(l))
+                        )
+                    ),
+                    w
+                )
+            )
+        ))
+    )
+
+pub def factorLR(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    U: Open(fst(Y)),
+    m: LRMorphism(X, Y),
+    t: LandsIn(fst(X), fst(Y), U, fst(m))
+): LRMorphism(X, openSubspace(Y, U)) =
+    let T = fst(X) in
+    let W = fst(Y) in
+    let g = factorPoint(T, W, U, fst(m), t) in
+    let c = factorContinuous(T, W, U, fst(m), fst(snd(m)), t) in
+    (
+        g,
+        (
+            c,
+            (
+                stalkMap(X, Y, m),
+                (
+                    fst(snd(snd(snd(m)))),
+                    λ V => λ a => let A = ambientOpen(W, U, V) in
+                    let b = ambientSection(W, fst(structure(Y)), U, V, a) in
+                    let P = preOpen(T, subspace(W, U), g, c, V) in
+                    snd(restrictSection(
+                            T,
+                            fst(structure(X)),
+                            inverseOpen(X, Y, m, A),
+                            P,
+                            λ x => λ v => (t(x), v),
+                            pullSection(X, Y, m, A, b)
+                        ))
+                )
+            )
+        )
+    )
+
+pub def factorImmersion(
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    U: Open(fst(Y)),
+    j: OpenImmersion(X, Y),
+    t: LandsIn(fst(X), fst(Y), U, fst(fst(j)))
+): OpenImmersion(X, openSubspace(Y, U)) =
+    (
+        factorLR(X, Y, U, fst(j), t),
+        (factorEmbedding(fst(X), fst(Y), U, fst(fst(j)), fst(snd(j)), t), snd(snd(j)))
+    )

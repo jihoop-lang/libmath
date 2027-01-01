@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { xor2, xorZero }
+import "../algebra/f2automorphisms.jhl" { twoRingAutomorphisms }
+import "../algebra/f2pair.jhl" { F2Pair, twoRing, twoRingObject }
+import "../algebra/ringequiv.jhl" { RingEquiv }
+import "../category/isomorphism.jhl" { Iso }
+import "../category/ringcategory.jhl" { ringCategory }
+import "../category/ringiso.jhl" { ringIsoComparison }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, inverseRight, reverseEquiv }
+import "../geometry/isomorphism.jhl" { SchemeIso }
+import "../geometry/twopoints.jhl" { onSide, sameSide, sideOf, sidePoint, twoPoint, twoSpec }
+import "../geometry/twosections.jhl" { twoGlobalRecovery, twoScheme }
+import "mapsfunctor.jhl" { RecoveredRing }
+import "specisos.jhl" { recoveredSpecIsos }
+
+pub def twoRecovered(): RecoveredRing = (twoRingObject, twoGlobalRecovery)
+
+// Every scheme automorphism, including all stalk and section data,
+// comes from exactly one of the two permutations of the factors.
+private def fromRings(): BiEquiv(Bool, SchemeIso(twoScheme, twoScheme)) =
+    let I_ = Iso(ringCategory, twoRingObject, twoRingObject) in
+    let choices = composeEquiv[Bool, RingEquiv(F2Pair, F2Pair, twoRing, twoRing), I_](twoRingAutomorphisms, ringIsoComparison(twoRingObject, twoRingObject)) in
+    composeEquiv[Bool, I_, SchemeIso(twoScheme, twoScheme)](choices, recoveredSpecIsos(twoRecovered, twoRecovered))
+
+pub def twoPointPermutation(swap: Bool): SchemeIso(twoScheme, twoScheme) =
+    fst(fromRings)(swap)
+
+pub def twoPointCode(d: SchemeIso(twoScheme, twoScheme)): Bool =
+    sideOf(fst(fst(d))(twoPoint(false)))
+
+pub lemma twoPointAction(swap: Bool, b: Bool): Path(twoSpec, twoPoint(xor2(swap, b)), fst(fst(twoPointPermutation(swap)))(twoPoint(b))) =
+    if swap { if b { onSide(fst(fst(twoPointPermutation(true)))(twoPoint(true)), false, sameSide(true)) } else { onSide(
+                fst(fst(twoPointPermutation(true)))(twoPoint(false)),
+                true,
+                sameSide(false)
+            ) } } else { onSide(fst(fst(twoPointPermutation(false)))(twoPoint(b)), b, sameSide(b)) }
+
+pub opaque codePermutation(swap: Bool): Path(Bool, twoPointCode(twoPointPermutation(swap)), swap) =
+    concat(
+        path i => sideOf(twoPointAction(swap, false, rev(i))),
+        swap,
+        concat(sidePoint(xor2(swap, false)), swap, xorZero(swap))
+    )
+
+// The inverse can be read directly from the image of the first point.
+pub opaque classifyTwoPoint(d: SchemeIso(twoScheme, twoScheme)): Path(SchemeIso(twoScheme, twoScheme), twoPointPermutation(twoPointCode(d)), d) =
+    inverseRight[Bool, SchemeIso(twoScheme, twoScheme)](twoPointPermutation, ((twoPointCode, codePermutation), snd(snd(fromRings))), d)
+
+pub def twoPointAutomorphisms(): BiEquiv(Bool, SchemeIso(twoScheme, twoScheme)) =
+    equiv_[Bool, SchemeIso(twoScheme, twoScheme)](twoPointPermutation, twoPointCode, codePermutation, classifyTwoPoint)
+
+pub opaque twoPointExt(
+    d: SchemeIso(twoScheme, twoScheme),
+    e: SchemeIso(twoScheme, twoScheme),
+    p: Path(twoSpec, fst(fst(d))(twoPoint(false)), fst(fst(e))(twoPoint(false)))
+): Path(SchemeIso(twoScheme, twoScheme), d, e) =
+    biInjective[SchemeIso(twoScheme, twoScheme), Bool](
+        twoPointCode,
+        snd(reverseEquiv[Bool, SchemeIso(twoScheme, twoScheme)](twoPointAutomorphisms)),
+        d,
+        e,
+        path i => sideOf(p(i))
+    )

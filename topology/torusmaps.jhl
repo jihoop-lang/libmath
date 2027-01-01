@@ -1,0 +1,81 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "circle.jhl" { Circle_, base, circleInd_, circleRec_, loop }
+import "hopf.jhl" { meridian }
+import "sphere.jhl" { Sphere, pole, sphereRec, surface }
+import "spheremaps.jhl" { sphereDegreeMap }
+import "sphereorientation.jhl" { reflectSphere }
+import "squaretranspose.jhl" { transposeInverse, transposeSquare }
+import "torus.jhl" { Torus, lat, lon, origin, pairTorus, tile }
+import "toruscollapse.jhl" { collapseTorus }
+import "torusuniversal.jhl" { torusInd, torusRec }
+import "winding.jhl" { turns }
+
+pub def swapTorus(): Torus -> Torus =
+    torusRec(origin, lat, lon, path i => path j => tile(j, i))
+
+pub lemma swapTorusTwice(t: Torus): Path(Torus, swapTorus(swapTorus(t)), t) =
+    torusInd(
+        λ z => Path(Torus, swapTorus(swapTorus(z)), z),
+        refl,
+        path i => refl,
+        path j => refl,
+        path i => path j => refl,
+        t
+    )
+
+pub def torusSwap(): BiEquiv(Torus, Torus) =
+    equiv_[Torus, Torus](swapTorus, swapTorus, swapTorusTwice, swapTorusTwice)
+
+pub lemma collapseSwap(t: Torus): Path(Sphere, collapseTorus(swapTorus(t)), reflectSphere(collapseTorus(t))) =
+    let u = sphereRec(pole, transposeSquare[Sphere, pole](surface)) in
+    let h = torusInd(
+            λ z => Path(Sphere, collapseTorus(swapTorus(z)), u(collapseTorus(z))),
+            refl,
+            path i => refl,
+            path j => refl,
+            path i => path j => refl,
+            t
+        ) in
+    concat(
+        h,
+        reflectSphere(collapseTorus(t)),
+        path i => sphereRec(pole, transposeInverse[Sphere, pole](surface, i), collapseTorus(t))
+    )
+
+// Wrap the longitude n times. The latitude is unchanged. On the tile
+// the two coordinates are independent, even for negative n.
+pub def windLon(n: Int): Torus -> Torus =
+    torusRec(
+        origin,
+        path i => pairTorus(turns(n, i), base),
+        lat,
+        path i => path j => pairTorus(turns(n, i), loop(j))
+    )
+
+pub def windLat(n: Int, t: Torus): Torus = swapTorus(windLon(n, swapTorus(t)))
+
+pub def windTorus(m: Int, n: Int, t: Torus): Torus = windLon(m, windLat(n, t))
+
+// The quotient sends a vertical circle at x to the meridian indexed
+// by x. Applying this identity to the n turns gives the degree-n map.
+pub lemma collapsePair(x: Circle_, y: Circle_): Path(Sphere, collapseTorus(pairTorus(x, y)), circleRec_(pole, meridian(x), y)) =
+    let P = λ z: Circle_ => λ w: Circle_ => Path(Sphere, collapseTorus(pairTorus(z, w)), circleRec_(pole, meridian(z), w)) in
+    circleInd_(
+        λ z => Pi(w: Circle_, P(z, w)),
+        circleInd_(P(base), refl, path j => refl),
+        path i => circleInd_(P(loop(i)), refl, path j => refl),
+        x,
+        y
+    )
+
+pub lemma collapseLon(n: Int, t: Torus): Path(Sphere, collapseTorus(windLon(n, t)), sphereDegreeMap(n, collapseTorus(t))) =
+    torusInd(
+        λ z => Path(Sphere, collapseTorus(windLon(n, z)), sphereDegreeMap(n, collapseTorus(z))),
+        refl,
+        path i => collapsePair(turns(n, i), base),
+        path j => collapsePair(base, loop(j)),
+        path i => path j => collapsePair(turns(n, i), loop(j)),
+        t
+    )

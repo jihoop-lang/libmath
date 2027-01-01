@@ -1,0 +1,152 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mul, rightTranslation }
+import "../algebra/intmod.jhl" { IntMod, intMod, intModGroup, intModSet }
+import "../algebra/intpower.jhl" { intOne }
+import "../algebra/intsubgroups.jhl" { multiplesSubgroup }
+import "../data/integer.jhl" { Int, addInt, intZero, up }
+import "../foundations/cubical.jhl" { concat3, transportMap }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/homotopy.jhl" { equivLine, functionLine }
+import "../foundations/maps.jhl" { fiberTotal }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet, isSetProp }
+import "../foundations/surjection.jhl" { FiberOf }
+import "circle.jhl" { Circle_, base, circleCover, circleInd_, coverBeta, loop }
+import "circleclasses.jhl" { circleFiberAtDegree }
+import "circlemaps.jhl" { circleDegreeMap, circleDegreeMapBeta, windingAtBase }
+import "circlemonodromy.jhl" { circleMonodromyAt }
+import "connected.jhl" { circleConnected, connectedPropAt }
+import "cosetrotation.jhl" { cosetRotation, cosetRotationRight }
+import "winding.jhl" { Cover, Loops, decodeEncode, follow, followTurns, turns, winding }
+
+// Maps of circle families are built from a single commuting square.
+pub def circleFamilyMap.{u = 0, v = 0}(
+    F: Circle_ -> Type(u),
+    G: Circle_ -> Type(v),
+    f: F(base) -> G(base),
+    h: Pi(x: F(base), Path(
+        G(base),
+        transport(path i => G(loop(i)), f(x)),
+        f(transport(path i => F(loop(i)), x))
+    )),
+    t: Circle_
+): F(t) -> G(t) =
+    circleInd_.{max(u, v)}(
+        λ x => F(x) -> G(x),
+        f,
+        functionLine.{u, v}[F(base), F(base), G(base), G(base)](path i => F(loop(i)), path i => G(loop(i)), f, f, h),
+        t
+    )
+
+// An equivalence of the reference fibers extends to all fibers
+// when it commutes with transport around the generator.
+pub def circleFamilyEquiv.{u = 0, v = 0}(
+    F: Circle_ -> Type(u),
+    G: Circle_ -> Type(v),
+    e: BiEquiv(F(base), G(base)),
+    h: Pi(x: F(base), Path(
+        G(base),
+        transport(path i => G(loop(i)), fst(e)(x)),
+        fst(e)(transport(path i => F(loop(i)), x))
+    )),
+    t: Circle_
+): BiEquiv(F(t), G(t)) =
+    circleInd_.{max(u, v)}(
+        λ x => BiEquiv(F(x), G(x)),
+        e,
+        equivLine.{u, v}[F(base), F(base), G(base), G(base)](path i => F(loop(i)), path i => G(loop(i)), e, e, h),
+        t
+    )
+
+// Translation by one residue specifies a family for every signed d.
+pub def residueRotation(d: Int): BiEquiv(IntMod(d), IntMod(d)) =
+    cosetRotation(multiplesSubgroup(d))
+
+pub lemma residueRotationRight(d: Int): Path(
+    BiEquiv(IntMod(d), IntMod(d)),
+    residueRotation(d),
+    rightTranslation(intModGroup(d), intMod(d, intOne))
+) =
+    cosetRotationRight(multiplesSubgroup(d))
+
+pub def CyclicCover(d: Int, t: Circle_): Type = circleCover(residueRotation(d), t)
+
+pub lemma cyclicStep(d: Int, m: Int): Path(
+    IntMod(d),
+    transport(path i => CyclicCover(d, loop(i)), intMod(d, m)),
+    intMod(d, up(m))
+) =
+    coverBeta(residueRotation(d), intMod(d, m))
+
+// Reduction modulo d on every fiber of the universal cover.
+pub def cyclicReduce(d: Int, t: Circle_): Cover(t) -> CyclicCover(d, t) =
+    circleFamilyMap(Cover, CyclicCover(d), intMod(d), cyclicStep(d), t)
+
+pub opaque cyclicFollow(d: Int, p: Loops, m: Int): Path(
+    IntMod(d),
+    transport(path i => CyclicCover(d, p(i)), intMod(d, m)),
+    intMod(d, addInt(m, winding(p)))
+) =
+    let w = winding(p) in
+    concat3(
+        transportMap[Circle_](Cover, CyclicCover(d), cyclicReduce(d), base, base, p, m),
+        intMod(d, follow(turns(w), m)),
+        path i => intMod(d, follow(decodeEncode(base, p, rev(i)), m)),
+        intMod(d, addInt(m, w)),
+        path i => intMod(d, followTurns(m, w, i))
+    )
+
+pub def cyclicSet(d: Int, t: Circle_): IsSet(CyclicCover(d, t)) =
+    connectedPropAt[Circle_](
+        base,
+        circleConnected,
+        λ x => IsSet(CyclicCover(d, x)),
+        λ x => isSetProp(CyclicCover(d, x)),
+        base,
+        intModSet(d),
+        t
+    )
+
+private opaque compareTurn(d: Int, h: Path(Int, d, intZero) -> Empty, r: IntMod(d)): Path(
+    FiberOf(Circle_, Circle_, circleDegreeMap(d), base),
+    transport(
+        path i => FiberOf(Circle_, Circle_, circleDegreeMap(d), loop(i)),
+        fst(circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h))(r)
+    ),
+    fst(circleFiberAtDegree(circleDegreeMap(d), d, circleDegreeMapBeta(d), h))(transport(path i => CyclicCover(d, loop(i)), r))
+) =
+    let f = circleDegreeMap(d) in
+    let L = fst(circleFiberAtDegree(f, d, circleDegreeMapBeta(d), h)) in
+    let t = transport(path i => CyclicCover(d, loop(i)), r) in
+    let step = λ n: Int => mul(intModGroup(d), r, intMod(d, n)) in
+    concat3(
+        circleMonodromyAt(f, d, circleDegreeMapBeta(d), h, loop, r),
+        L(step(intOne)),
+        path i => L(step(windingAtBase(loop, i))),
+        L(t),
+        path i => L(coverBeta(residueRotation(d), r, rev(i)))
+    )
+
+// The equivalence on residues over base now extends to an actual
+// equivalence of families, with the same computation at base.
+pub def cyclicFibers(d: Int, h: Path(Int, d, intZero) -> Empty, t: Circle_): BiEquiv(CyclicCover(d, t), FiberOf(Circle_, Circle_, circleDegreeMap(d), t)) =
+    let f = circleDegreeMap(d) in
+    circleFamilyEquiv(
+        CyclicCover(d),
+        FiberOf(Circle_, Circle_, f),
+        circleFiberAtDegree(f, d, circleDegreeMapBeta(d), h),
+        compareTurn(d, h),
+        t
+    )
+
+pub def cyclicTotal(d: Int, h: Path(Int, d, intZero) -> Empty): BiEquiv(Circle_, Sigma(t: Circle_, CyclicCover(d, t))) =
+    let f = circleDegreeMap(d) in
+    let F = FiberOf(Circle_, Circle_, f) in
+    let X = Sigma(t: Circle_, F(t)) in
+    let Y = Sigma(t: Circle_, CyclicCover(d, t)) in
+    let e = fiberwiseSigma[Circle_](CyclicCover(d), F, cyclicFibers(d, h)) in
+    composeEquiv[Circle_, X, Y](fiberTotal(f), reverseEquiv[Y, X](e))
+
+pub lemma cyclicProjection(d: Int, h: Path(Int, d, intZero) -> Empty, x: Circle_): Path(Circle_, fst(fst(cyclicTotal(d, h))(x)), circleDegreeMap(d, x)) =
+    refl

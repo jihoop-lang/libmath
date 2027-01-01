@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv, biInjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "modulecomparison.jhl" { InvertsAction, moduleComparison }
+import "modulepower.jhl" { ModuleEqual, ModuleFraction, PowerClears, PowerReflects }
+import "powers.jhl" { mapRingPower, ringPower }
+import "ring.jhl" { CommRing }
+import "ringhom.jhl" { RingHom }
+
+// In a square over k : A → B, an equivalence on the original modules
+// induces one after inverting f and k(f). No inverse of k is required.
+pub opaque powerComparisonOver[A: Type, B: Type, M: Type, N: Type, P: Type, Q: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    k: RingHom(A, B, C, D),
+    f: A,
+    V: Module(A, M, C),
+    W: Module(B, N, D),
+    L: Module(A, P, C),
+    R: Module(B, Q, D),
+    i: LinearMap[A, M, P](C, V, L),
+    j: N -> Q,
+    v: LinearMap[A, M, N](C, V, restrictScalars[A, B, N](C, D, k, W)),
+    l: LinearMap[A, P, Q](C, L, restrictScalars[A, B, Q](C, D, k, R)),
+    u: BiInv(M, N, fst(fst(v))),
+    p: Pi(x: M, Path(Q, fst(fst(l))(fst(fst(i))(x)), j(fst(fst(v))(x)))),
+    d: InvertsAction[A, P](C, L, f),
+    e: InvertsAction[B, Q](D, R, fst(k)(f)),
+    c: PowerClears[A, M, P](C, L, f, fst(fst(i))),
+    b: PowerClears[B, N, Q](D, R, fst(k)(f), j),
+    r: PowerReflects[B, N, Q](D, W, fst(k)(f), j)
+): BiInv(P, Q, fst(fst(l))) =
+    let T = restrictScalars[A, B, Q](C, D, k, R) in
+    let g = fst(fst(v)) in
+    let h = λ x: M => fst(fst(l))(fst(fst(i))(x)) in
+    let s = scalar[B, Q](D, R) in
+    let t = scalar[B, N](D, W) in
+    let a = fst(k)(f) in
+    let m = mapRingPower[A, B](C, D, k, f) in
+    let inv: InvertsAction[A, Q](C, T, f) = λ n => transport(path z => BiInv(Q, Q, s(m(n, rev(z)))), e(n)) in
+    let F = ModuleFraction[A, M, Q](C, T, f, h) in
+    let clears: PowerClears[A, M, Q](C, T, f, h) = λ y => truncRec[ModuleFraction[B, N, Q](D, R, a, j, y), Trunc(F(y))](
+            λ w => let n = fst(w) in
+            let z = fst(snd(w)) in
+            let x = fst(snd(u))(z) in
+            let q = concat(p(x), j(z), path o => j(snd(snd(u))(z)(o))) in
+            inc(
+                F(y),
+                (
+                    n,
+                    (
+                        x,
+                        path o => hcomp(
+                            Q,
+                            snd(snd(w))(o),
+                            rev(o),
+                            path t0 => s(m(n, rev(t0)), y),
+                            o,
+                            path t0 => q(rev(t0))
+                        )
+                    )
+                )
+            ),
+            truncIsProp(F(y)),
+            b(y)
+        ) in
+    let eq = λ n: Nat => λ x: M => concat(
+            snd(v)(ringPower(C, f, n))(x),
+            t(ringPower(D, a, n), g(x)),
+            path o => t(m(n, o), g(x))
+        ) in
+    let reflects: PowerReflects[A, M, Q](C, V, f, h) = λ x => λ y => λ w => let z = path o => hcomp(Q, w(o), rev(o), path t0 => p(x, t0), o, path t0 => p(y, t0)) in
+        let E = ModuleEqual[A, M](C, V, f, x, y) in
+        truncRec[ModuleEqual[B, N](D, W, a, g(x), g(y)), Trunc(E)](
+            λ q => let n = fst(q) in
+            let h0 = scalar[A, M](C, V, ringPower(C, f, n)) in
+            inc(
+                E,
+                (
+                    n,
+                    biInjective[M, N](
+                        g,
+                        u,
+                        h0(x),
+                        h0(y),
+                        path o => hcomp(
+                            N,
+                            snd(q)(o),
+                            rev(o),
+                            path t0 => eq(n, x, rev(t0)),
+                            o,
+                            path t0 => eq(n, y, rev(t0))
+                        )
+                    )
+                )
+            ),
+            truncIsProp(E),
+            r(g(x), g(y), z)
+        ) in
+    moduleComparison[A, M, P, Q](C, V, L, T, f, i, l, d, inv, c, clears, reflects)

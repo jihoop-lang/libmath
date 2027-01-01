@@ -1,0 +1,144 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat }
+import "../derived/interval.jhl" { onSameCuts }
+import "../derived/simplex.jhl" { SimplexOp, simplexCompose, simplexExt, simplexId }
+import "action.jhl" { polynomialAction, polynomialActionCompose, polynomialActionId, polynomialLevel }
+import "algebra.jhl" { AlgMap, RAlgebra, algCompose, algExt, algId }
+import "diagonal.jhl" { FreeDiagonal, freeDiagonal }
+import "diagram.jhl" { SimplicialAlgMap, SimplicialAlgebra }
+
+pub def polynomialMap[R: Type](K: CommRing(R), A: RAlgebra(K), B: RAlgebra(K), h: AlgMap(K, A, B), n: Nat): AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, B, n)) =
+    polynomialAction(K, A, B, h, n, n, simplexId(n))
+
+// A commuting square in R-algebras gives a square after simultaneous
+// change of degree and algebra.
+pub opaque polynomialSquare[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    C: RAlgebra(K),
+    D: RAlgebra(K),
+    h: AlgMap(K, A, B),
+    k: AlgMap(K, C, D),
+    p: AlgMap(K, A, C),
+    q: AlgMap(K, B, D),
+    e: Pi(x: fst(A), Path(fst(D), fst(fst(q))(fst(fst(h))(x)), fst(fst(k))(fst(fst(p))(x)))),
+    n: Nat,
+    m: Nat,
+    r: SimplexOp(n, m),
+    x: fst(polynomialLevel(K, A, n))
+): Path(
+    fst(polynomialLevel(K, D, m)),
+    fst(fst(polynomialMap(K, B, D, q, m)))(fst(fst(polynomialAction(K, A, B, h, n, m, r)))(x)),
+    fst(fst(polynomialAction(K, C, D, k, n, m, r)))(fst(fst(polynomialMap(K, A, C, p, n)))(x))
+) =
+    let l = algCompose(K, A, B, D, h, q) in
+    let t = algCompose(K, A, C, D, p, k) in
+    let v = polynomialActionCompose(K, A, B, D, h, q, t, algExt(K, A, D, l, t, e), n, m, m, r, simplexId(m), x) in
+    let w = polynomialActionCompose(K, A, C, D, p, k, t, refl, n, n, m, simplexId(n), r, x) in
+    let s = simplexExt(
+            n,
+            m,
+            simplexCompose(n, m, m, r, simplexId(m)),
+            simplexCompose(n, n, m, simplexId(n), r),
+            λ i => onSameCuts(m, fst(r)(i))
+        ) in
+    path j => hcomp(
+        fst(polynomialLevel(K, D, m)),
+        fst(fst(polynomialAction(K, A, D, t, n, m, s(j))))(x),
+        rev(j),
+        path i => v(rev(i)),
+        j,
+        path i => w(rev(i))
+    )
+
+pub def resolveMap[R: Type](
+    K: CommRing(R),
+    F: Nat -> RAlgebra(K),
+    G: Nat -> RAlgebra(K),
+    S: SimplicialAlgebra(K, F),
+    T: SimplicialAlgebra(K, G),
+    h: SimplicialAlgMap(K, F, G, S, T)
+): SimplicialAlgMap(
+    K,
+    FreeDiagonal(K, F),
+    FreeDiagonal(K, G),
+    freeDiagonal(K, F, S),
+    freeDiagonal(K, G, T)
+) =
+    (
+        λ n => polynomialMap(K, F(n), G(n), fst(h)(n), n),
+        λ n => λ m => λ r => polynomialSquare(
+            K,
+            F(n),
+            F(m),
+            G(n),
+            G(m),
+            fst(S)(n)(m)(r),
+            fst(T)(n)(m)(r),
+            fst(h)(n),
+            fst(h)(m),
+            snd(h)(n)(m)(r),
+            n,
+            m,
+            r
+        )
+    )
+
+pub opaque polynomialMapId[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): Path(
+    AlgMap(K, polynomialLevel(K, A, n), polynomialLevel(K, A, n)),
+    polynomialMap(K, A, A, algId(K, A), n),
+    algId(K, polynomialLevel(K, A, n))
+) =
+    let U = polynomialLevel(K, A, n) in
+    algExt(
+        K,
+        U,
+        U,
+        polynomialMap(K, A, A, algId(K, A), n),
+        algId(K, U),
+        polynomialActionId(K, A, algId(K, A), refl, n)
+    )
+
+pub opaque polynomialMapCompose[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    C: RAlgebra(K),
+    a: AlgMap(K, A, B),
+    b: AlgMap(K, B, C),
+    n: Nat
+): let P = λ D: RAlgebra(K) => polynomialLevel(K, D, n) in
+Path(
+    AlgMap(K, P(A), P(C)),
+    algCompose(K, P(A), P(B), P(C), polynomialMap(K, A, B, a, n), polynomialMap(K, B, C, b, n)),
+    polynomialMap(K, A, C, algCompose(K, A, B, C, a, b), n)
+) =
+    let P = λ D: RAlgebra(K) => polynomialLevel(K, D, n) in
+    let c = algCompose(K, A, B, C, a, b) in
+    let i = simplexId(n) in
+    let p = simplexExt(n, n, simplexCompose(n, n, n, i, i), i, λ j => refl) in
+    let l = algCompose(
+            K,
+            P(A),
+            P(B),
+            P(C),
+            polynomialMap(K, A, B, a, n),
+            polynomialMap(K, B, C, b, n)
+        ) in
+    algExt(
+        K,
+        P(A),
+        P(C),
+        l,
+        polynomialMap(K, A, C, c, n),
+        λ x => path t => hcomp(
+            fst(P(C)),
+            polynomialActionCompose(K, A, B, C, a, b, c, refl, n, n, n, i, i, x, t),
+            rev(t),
+            path j => fst(fst(l))(x),
+            t,
+            path j => fst(fst(polynomialAction(K, A, C, c, n, n, p(j))))(x)
+        )
+    )

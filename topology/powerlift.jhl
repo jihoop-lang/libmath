@@ -1,0 +1,224 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/integerring.jhl" { mulInt, mulIntAssoc, mulIntComm }
+import "../algebra/intmod.jhl" { IntMod, intMod }
+import "../data/integer.jhl" { Int, intZero }
+import "../data/intset.jhl" { intSet }
+import "../foundations/cubical.jhl" { concat, concat3, equiv_, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/equivalence.jhl" { biInjective, composeEquiv, reverseEquiv }
+import "../foundations/fiberpaths.jhl" { coordinateFiber }
+import "../foundations/product.jhl" { Prod, prodContrRight }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { Trunc, truncIsProp, truncMap }
+import "circle.jhl" { Circle_, base, circleInd_ }
+import "circleclasses.jhl" { circleFiberAtDegree }
+import "circledegree.jhl" { circleDegreeProduct, circleMapDegreeCompose }
+import "circlelift.jhl" { LiftDegree, MarkedLift, circleLiftsAtDegree, liftDegreeProp }
+import "circlemaps.jhl" { circleDegreeMap, circleDegreeMapBeta, circleMapDegree, windingAt }
+import "fibercosets.jhl" { turnsAt }
+import "loopgroup.jhl" { concatRefl }
+import "overmaps.jhl" { MapsOver, composeMapsOver, fiberMaps, mapOverAt }
+import "winding.jhl" { Loops, turns }
+
+pub def PowerLift(m: Int, n: Int): Type =
+    MapsOver[Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n))
+
+// The chosen factor has exactly the desired degree map, with a
+// constant triangle at base. Its loop square is the integer equation.
+pub def factorPower(m: Int, n: Int, k: Int, p: Path(Int, mulInt(n, k), m)): PowerLift(m, n) =
+    let e = windingAt(base) in
+    let q = path i => circleDegreeMap(n, turns(k, i)) in
+    let r = concat3(
+            circleDegreeMapBeta(m),
+            mulInt(n, k),
+            sym(p),
+            fst(e)(q),
+            sym(circleDegreeProduct(n, k))
+        ) in
+    let s = biInjective[Loops, Int](fst(e), snd(e), turns(m), q, r) in
+    (
+        circleDegreeMap(k),
+        circleInd_(
+            λ t => Path(Circle_, circleDegreeMap(m, t), circleDegreeMap(n, circleDegreeMap(k, t))),
+            refl,
+            path i => path j => s(j, i)
+        )
+    )
+
+pub def composeLiftDegree(m: Int, n: Int, k: Int, p: LiftDegree(m, n), q: LiftDegree(n, k)): LiftDegree(m, k) =
+    (
+        mulInt(fst(q), fst(p)),
+        concat3(
+            sym(mulIntAssoc(k, fst(q), fst(p))),
+            mulInt(n, fst(p)),
+            path i => mulInt(snd(q)(i), fst(p)),
+            m,
+            snd(p)
+        )
+    )
+
+pub def powerLiftData(m: Int, n: Int): BiEquiv(
+    PowerLift(m, n),
+    Prod(FiberOf(Circle_, Circle_, circleDegreeMap(n), base), LiftDegree(m, n))
+) =
+    circleLiftsAtDegree(
+        circleDegreeMap(m),
+        circleDegreeMap(n),
+        m,
+        n,
+        circleDegreeMapBeta(m),
+        circleDegreeMapBeta(n)
+    )
+
+pub def powerLiftDegree(m: Int, n: Int, u: PowerLift(m, n)): LiftDegree(m, n) =
+    snd(fst(powerLiftData(m, n))(u))
+
+pub lemma powerLiftCompose(m: Int, n: Int, k: Int, u: PowerLift(m, n), v: PowerLift(n, k)): Path(
+    Int,
+    fst(powerLiftDegree(
+            m,
+            k,
+            composeMapsOver[Circle_, Circle_, Circle_, Circle_](circleDegreeMap(m), circleDegreeMap(n), circleDegreeMap(k), u, v)
+        )),
+    fst(composeLiftDegree(m, n, k, powerLiftDegree(m, n, u), powerLiftDegree(n, k, v)))
+) =
+    circleMapDegreeCompose(fst(v), fst(u))
+
+// When n is nonzero and divides m, no choice of quotient remains.
+pub def powerLiftFiber(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: LiftDegree(m, n)): BiEquiv(PowerLift(m, n), FiberOf(Circle_, Circle_, circleDegreeMap(n), base)) =
+    let F = FiberOf(Circle_, Circle_, circleDegreeMap(n), base) in
+    let e = powerLiftData(m, n) in
+    let Q = LiftDegree(m, n) in
+    composeEquiv[PowerLift(m, n), Prod(F, Q), F](e, prodContrRight(F, Q, (q, liftDegreeProp(m, n, h, q))))
+
+pub def powerLifts(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: LiftDegree(m, n)): BiEquiv(IntMod(n), PowerLift(m, n)) =
+    let F = FiberOf(Circle_, Circle_, circleDegreeMap(n), base) in
+    let e = circleFiberAtDegree(circleDegreeMap(n), n, circleDegreeMapBeta(n), h) in
+    composeEquiv[IntMod(n), F, PowerLift(m, n)](e, reverseEquiv[PowerLift(m, n), F](powerLiftFiber(m, n, h, q)))
+
+pub lemma powerLiftsAt(m: Int, n: Int, h: Path(Int, n, intZero) -> Empty, q: LiftDegree(m, n), r: Int): Path(
+    FiberOf(Circle_, Circle_, circleDegreeMap(n), base),
+    mapOverAt[Circle_, Circle_, Circle_](
+        circleDegreeMap(m),
+        circleDegreeMap(n),
+        fst(powerLifts(m, n, h, q))(intMod(n, r)),
+        base
+    ),
+    (base, turnsAt(base, r))
+) =
+    snd(snd(snd(powerLiftFiber(m, n, h, q))))((base, turnsAt(base, r)))
+
+// When both degrees vanish, the quotient records an arbitrary integer.
+pub def zeroLiftDegree(): BiEquiv(LiftDegree(intZero, intZero), Int) =
+    let Q = LiftDegree(intZero, intZero) in
+    equiv_[Q, Int](
+        λ q => fst(q),
+        λ n => (n, mulIntComm(intZero, n)),
+        λ q => path i => (
+            fst(q),
+            intSet(mulInt(intZero, fst(q)), intZero, mulIntComm(intZero, fst(q)), snd(q), i)
+        ),
+        λ n => refl
+    )
+
+pub def zeroCircleLifts(
+    f: Circle_ -> Circle_,
+    g: Circle_ -> Circle_,
+    p: Path(Int, circleMapDegree(f), intZero),
+    q: Path(Int, circleMapDegree(g), intZero)
+): BiEquiv(
+    MapsOver[Circle_, Circle_, Circle_](f, g),
+    Prod(FiberOf(Circle_, Circle_, g, f(base)), Int)
+) =
+    let K = MapsOver[Circle_, Circle_, Circle_](f, g) in
+    let F = FiberOf(Circle_, Circle_, g, f(base)) in
+    let Q = LiftDegree(intZero, intZero) in
+    composeEquiv[K, Prod(F, Q), Prod(F, Int)](
+        circleLiftsAtDegree(f, g, intZero, intZero, p, q),
+        fiberwiseSigma[F](λ x => Q, λ x => Int, λ x => zeroLiftDegree)
+    )
+
+pub def BasedPowerLift(m: Int, n: Int): Type =
+    MarkedLift(circleDegreeMap(m), circleDegreeMap(n), (base, refl))
+
+// Prescribe the inverse of the coordinate map so a supplied quotient
+// computes to the corresponding circle map with no residual transport.
+pub def basedPowerLifts(m: Int, n: Int): BiEquiv(LiftDegree(m, n), BasedPowerLift(m, n)) =
+    let F = FiberOf(Circle_, Circle_, circleDegreeMap(n), base) in
+    let U = BasedPowerLift(m, n) in
+    let Q = LiftDegree(m, n) in
+    let d = powerLiftData(m, n) in
+    let e = coordinateFiber[PowerLift(m, n), F, Q](d, (base, refl)) in
+    let factor: Q -> U = λ q => (factorPower(m, n, fst(q), snd(q)), refl) in
+    let left = λ q: Q => subtypePath[Int](
+            λ k => Path(Int, mulInt(n, k), m),
+            λ k => intSet(mulInt(n, k), m),
+            fst(e)(factor(q)),
+            q,
+            circleDegreeMapBeta(fst(q))
+        ) in
+    equiv_[Q, U](
+        factor,
+        fst(e),
+        left,
+        λ u => biInjective[U, Q](fst(e), snd(e), factor(fst(e)(u)), u, left(fst(e)(u)))
+    )
+
+// Without a chosen sheet, mere existence is still divisibility.
+pub def powerLiftExists(m: Int, n: Int): BiEquiv(Trunc(PowerLift(m, n)), Trunc(LiftDegree(m, n))) =
+    let K = PowerLift(m, n) in
+    let Q = LiftDegree(m, n) in
+    propEquiv[Trunc(K), Trunc(Q)](
+        truncIsProp(K),
+        truncIsProp(Q),
+        truncMap[K, Q](powerLiftDegree(m, n)),
+        truncMap[Q, K](λ q => factorPower(m, n, fst(q), snd(q)))
+    )
+
+pub def composeBasedLift(m: Int, n: Int, k: Int, u: BasedPowerLift(m, n), v: BasedPowerLift(n, k)): BasedPowerLift(m, k) =
+    let f = circleDegreeMap(m) in
+    let g = circleDegreeMap(n) in
+    let h = circleDegreeMap(k) in
+    let w = composeMapsOver[Circle_, Circle_, Circle_, Circle_](f, g, h, fst(u), fst(v)) in
+    let a = fst(fiberMaps[Circle_, Circle_, Circle_](g, h))(fst(v))(base) in
+    let b = mapOverAt[Circle_, Circle_, Circle_](g, h, fst(v), base) in
+    let p = concat3(
+            path i => a(snd(u)(i)),
+            b,
+            path i => (fst(b), concatRefl(snd(b), i)),
+            (base, refl),
+            snd(v)
+        ) in
+    (w, p)
+
+// Composition corresponds to multiplying the two signed factors.
+// This also covers the case where every quotient solves 0 * k = 0.
+pub opaque basedFactorCompose(m: Int, n: Int, k: Int, p: LiftDegree(m, n), q: LiftDegree(n, k)): Path(
+    BasedPowerLift(m, k),
+    composeBasedLift(m, n, k, fst(basedPowerLifts(m, n))(p), fst(basedPowerLifts(n, k))(q)),
+    fst(basedPowerLifts(m, k))(composeLiftDegree(m, n, k, p, q))
+) =
+    let e = reverseEquiv[LiftDegree(m, k), BasedPowerLift(m, k)](basedPowerLifts(m, k)) in
+    let u = composeBasedLift(m, n, k, fst(basedPowerLifts(m, n))(p), fst(basedPowerLifts(n, k))(q)) in
+    let v = fst(basedPowerLifts(m, k))(composeLiftDegree(m, n, k, p, q)) in
+    let r = concat(
+            circleDegreeProduct(fst(q), fst(p)),
+            circleMapDegree(fst(fst(v))),
+            sym(circleDegreeMapBeta(mulInt(fst(q), fst(p))))
+        ) in
+    biInjective[BasedPowerLift(m, k), LiftDegree(m, k)](
+        fst(e),
+        snd(e),
+        u,
+        v,
+        subtypePath[Int](
+            λ j => Path(Int, mulInt(k, j), m),
+            λ j => intSet(mulInt(k, j), m),
+            fst(e)(u),
+            fst(e)(v),
+            r
+        )
+    )

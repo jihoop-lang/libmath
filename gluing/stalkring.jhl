@@ -1,0 +1,315 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/commlaws.jhl" { CommRingLaws, ringFromLaws }
+import "../algebra/group.jhl" { invMul, mulAssoc, unitMul }
+import "../algebra/operation.jhl" { BinOp }
+import "../algebra/ring.jhl" {
+    CommRing,
+    additive,
+    distribLeft,
+    oneTimes,
+    plus,
+    ringNeg,
+    ringOne,
+    ringZero,
+    times,
+    timesAssoc
+}
+import "../algebra/ringhom.jhl" { RingHom, mapAdd, mapMul, mapNeg, mapOne, mapZero, ringSet }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/product.jhl" { Prod, prodSet }
+import "../foundations/proposition.jhl" { propLine }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, piSet }
+import "pair.jhl" { MatchingGerms, PatchRing }
+
+// The two components determine a matching germ. The compatibility
+// equation takes values in a set, so its proof is unique.
+pub opaque germExt(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    x: MatchingGerms(A, B, P, Q, C, D, m),
+    y: MatchingGerms(A, B, P, Q, C, D, m),
+    p: Pi(a: A, Path(P(a), fst(x)(a), fst(y)(a))),
+    q: Pi(b: B, Path(Q(b), fst(snd(x))(b), fst(snd(y))(b)))
+): Path(MatchingGerms(A, B, P, Q, C, D, m), x, y) =
+    path i => (
+        λ a => p(a, i),
+        (
+            λ b => q(b, i),
+            λ a => λ b => let f = fst(fst(m(a, b))) in
+            propLine(
+                path j => Path(Q(b), f(p(a, j)), q(b, j)),
+                snd(snd(x))(a)(b),
+                snd(snd(y))(a)(b),
+                ringSet(D(b), f(fst(y)(a)), fst(snd(y))(b)),
+                i
+            )
+        )
+    )
+
+pub opaque germSet(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): IsSet(MatchingGerms(A, B, P, Q, C, D, m)) =
+    let X = Pi(a: A, P(a)) in
+    let Y = Pi(b: B, Q(b)) in
+    let S = prodSet[X, Y](piSet[A](P, λ a => ringSet(C(a))), piSet[B](Q, λ b => ringSet(D(b)))) in
+    injectiveSet[MatchingGerms(A, B, P, Q, C, D, m), Prod(X, Y)](
+        λ x => (fst(x), fst(snd(x))),
+        S,
+        λ x => λ y => λ p => germExt(
+            A,
+            B,
+            P,
+            Q,
+            C,
+            D,
+            m,
+            x,
+            y,
+            λ a => path i => fst(p(i))(a),
+            λ b => path i => snd(p(i))(b)
+        )
+    )
+
+private def germZero(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): MatchingGerms(A, B, P, Q, C, D, m) =
+    (
+        λ a => ringZero(fst(C(a))),
+        (
+            λ b => ringZero(fst(D(b))),
+            λ a => λ b => mapZero[P(a), Q(b)](C(a), D(b), fst(m(a, b)))
+        )
+    )
+
+private def germOne(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): MatchingGerms(A, B, P, Q, C, D, m) =
+    (
+        λ a => ringOne(fst(C(a))),
+        (
+            λ b => ringOne(fst(D(b))),
+            λ a => λ b => mapOne[P(a), Q(b)](C(a), D(b), fst(m(a, b)))
+        )
+    )
+
+private def germNeg(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    x: MatchingGerms(A, B, P, Q, C, D, m)
+): MatchingGerms(A, B, P, Q, C, D, m) =
+    (
+        λ a => ringNeg(fst(C(a)), fst(x)(a)),
+        (
+            λ b => ringNeg(fst(D(b)), fst(snd(x))(b)),
+            λ a => λ b => let n = ringNeg(fst(D(b))) in
+            concat(
+                mapNeg[P(a), Q(b)](C(a), D(b), fst(m(a, b)), fst(x)(a)),
+                n(fst(snd(x))(b)),
+                path i => n(snd(snd(x))(a)(b)(i))
+            )
+        )
+    )
+
+private def germAdd(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): BinOp(MatchingGerms(A, B, P, Q, C, D, m)) =
+    λ x => λ y => (
+        λ a => plus(fst(C(a)), fst(x)(a), fst(y)(a)),
+        (
+            λ b => plus(fst(D(b)), fst(snd(x))(b), fst(snd(y))(b)),
+            λ a => λ b => let t = plus(fst(D(b))) in
+            concat(
+                mapAdd[P(a), Q(b)](C(a), D(b), fst(m(a, b)), fst(x)(a), fst(y)(a)),
+                t(fst(snd(x))(b), fst(snd(y))(b)),
+                path i => t(snd(snd(x))(a)(b)(i), snd(snd(y))(a)(b)(i))
+            )
+        )
+    )
+
+private def germMul(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): BinOp(MatchingGerms(A, B, P, Q, C, D, m)) =
+    λ x => λ y => (
+        λ a => times(fst(C(a)), fst(x)(a), fst(y)(a)),
+        (
+            λ b => times(fst(D(b)), fst(snd(x))(b), fst(snd(y))(b)),
+            λ a => λ b => let t = times(fst(D(b))) in
+            concat(
+                mapMul[P(a), Q(b)](C(a), D(b), fst(m(a, b)), fst(x)(a), fst(y)(a)),
+                t(fst(snd(x))(b), fst(snd(y))(b)),
+                path i => t(snd(snd(x))(a)(b)(i), snd(snd(y))(a)(b)(i))
+            )
+        )
+    )
+
+private opaque germLaws(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): CommRingLaws(
+    MatchingGerms(A, B, P, Q, C, D, m),
+    germZero(A, B, P, Q, C, D, m),
+    germOne(A, B, P, Q, C, D, m),
+    germNeg(A, B, P, Q, C, D, m),
+    germAdd(A, B, P, Q, C, D, m),
+    germMul(A, B, P, Q, C, D, m)
+) =
+    let ext = germExt(A, B, P, Q, C, D, m) in
+    let z = germZero(A, B, P, Q, C, D, m) in
+    let e = germOne(A, B, P, Q, C, D, m) in
+    let n = germNeg(A, B, P, Q, C, D, m) in
+    let p = germAdd(A, B, P, Q, C, D, m) in
+    let t = germMul(A, B, P, Q, C, D, m) in
+    let r = λ x: MatchingGerms(A, B, P, Q, C, D, m) => fst(snd(x)) in
+    (
+        germSet(A, B, P, Q, C, D, m),
+        (
+            λ x => λ y => λ w => ext(
+                p(p(x, y), w),
+                p(x, p(y, w)),
+                λ a => mulAssoc(additive(fst(C(a))), fst(x)(a), fst(y)(a), fst(w)(a)),
+                λ b => mulAssoc(additive(fst(D(b))), r(x, b), r(y, b), r(w, b))
+            ),
+            (
+                λ x => λ y => ext(
+                    p(x, y),
+                    p(y, x),
+                    λ a => snd(fst(fst(C(a))))(fst(x)(a))(fst(y)(a)),
+                    λ b => snd(fst(fst(D(b))))(r(x, b))(r(y, b))
+                ),
+                (
+                    λ x => ext(
+                        p(z, x),
+                        x,
+                        λ a => unitMul(additive(fst(C(a))), fst(x)(a)),
+                        λ b => unitMul(additive(fst(D(b))), r(x, b))
+                    ),
+                    (
+                        λ x => ext(
+                            p(n(x), x),
+                            z,
+                            λ a => invMul(additive(fst(C(a))), fst(x)(a)),
+                            λ b => invMul(additive(fst(D(b))), r(x, b))
+                        ),
+                        (
+                            λ x => λ y => λ w => ext(
+                                t(t(x, y), w),
+                                t(x, t(y, w)),
+                                λ a => timesAssoc(fst(C(a)), fst(x)(a), fst(y)(a), fst(w)(a)),
+                                λ b => timesAssoc(fst(D(b)), r(x, b), r(y, b), r(w, b))
+                            ),
+                            (
+                                λ x => λ y => ext(
+                                    t(x, y),
+                                    t(y, x),
+                                    λ a => snd(C(a))(fst(x)(a))(fst(y)(a)),
+                                    λ b => snd(D(b))(r(x, b))(r(y, b))
+                                ),
+                                (
+                                    λ x => ext(
+                                        t(e, x),
+                                        x,
+                                        λ a => oneTimes(fst(C(a)), fst(x)(a)),
+                                        λ b => oneTimes(fst(D(b)), r(x, b))
+                                    ),
+                                    λ x => λ y => λ w => ext(
+                                        t(x, p(y, w)),
+                                        p(t(x, y), t(x, w)),
+                                        λ a => distribLeft(fst(C(a)), fst(x)(a), fst(y)(a), fst(w)(a)),
+                                        λ b => distribLeft(fst(D(b)), r(x, b), r(y, b), r(w, b))
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+// No cover or membership assumptions are needed for this ring.
+pub def germRing(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D)
+): CommRing(MatchingGerms(A, B, P, Q, C, D, m)) =
+    ringFromLaws[MatchingGerms(A, B, P, Q, C, D, m)](
+        germZero(A, B, P, Q, C, D, m),
+        germOne(A, B, P, Q, C, D, m),
+        germNeg(A, B, P, Q, C, D, m),
+        germAdd(A, B, P, Q, C, D, m),
+        germMul(A, B, P, Q, C, D, m),
+        germLaws(A, B, P, Q, C, D, m)
+    )
+
+pub def germLeft(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    a: A
+): RingHom(MatchingGerms(A, B, P, Q, C, D, m), P(a), germRing(A, B, P, Q, C, D, m), C(a)) =
+    (λ x => fst(x)(a), (λ x => λ y => refl, (λ x => λ y => refl, refl)))
+
+pub def germRight(
+    A: Type,
+    B: Type,
+    P: A -> Type,
+    Q: B -> Type,
+    C: Pi(a: A, CommRing(P(a))),
+    D: Pi(b: B, CommRing(Q(b))),
+    m: PatchRing(A, B, P, Q, C, D),
+    b: B
+): RingHom(MatchingGerms(A, B, P, Q, C, D, m), Q(b), germRing(A, B, P, Q, C, D, m), D(b)) =
+    (λ x => fst(snd(x))(b), (λ x => λ y => refl, (λ x => λ y => refl, refl)))

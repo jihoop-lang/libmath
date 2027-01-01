@@ -1,0 +1,130 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/additivemaps.jhl" { negateHom, sumHom }
+import "../algebra/group.jhl" { AbelianGroup, inverse, inverseUnit, mul, mulInv, mulUnit, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homInverse, idHom }
+import "../algebra/product.jhl" { firstHom, pairHom, prodAbelian, secondHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/product.jhl" { Prod }
+import "cochain.jhl" { Cochain, cochainD, cochainGroup }
+import "morphism.jhl" { CochainMap }
+
+// The mapping fiber of t : X → Y has term X⁰ in degree zero and
+// Xⁿ⁺¹ × Yⁿ in degree n+1. No artificial summand is needed in degree zero.
+pub def FiberTerms(X: Nat -> Type, Y: Nat -> Type, n: Nat): Type =
+    match n {
+        zero => X(zero),
+        suc(k) => Prod(X(suc(k)), Y(k))
+    }
+
+pub def fiberGroups[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), n: Nat): AbelianGroup(FiberTerms(X, Y, n)) =
+    match n {
+        zero => fst(C)(zero),
+        suc(k) => prodAbelian[X(suc(k)), Y(k)](fst(C)(suc(k)), fst(D)(k))
+    }
+
+pub def fiberFirst[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), n: Nat): GroupHom(FiberTerms(X, Y, n), X(n), fst(fiberGroups[X, Y](C, D, n)), cochainGroup[X](C, n)) =
+    match n {
+        zero => idHom[X(zero)](cochainGroup[X](C, zero)),
+        suc(k) => firstHom[X(suc(k)), Y(k)](cochainGroup[X](C, suc(k)), cochainGroup[Y](D, k))
+    }
+
+// The second component of the differential is t(x) in degree zero
+// and t(x) − d(y) in all positive degrees.
+pub def fiberSecondD[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), t: CochainMap[X, Y](C, D), n: Nat): GroupHom(FiberTerms(X, Y, n), Y(n), fst(fiberGroups[X, Y](C, D, n)), cochainGroup[Y](D, n)) =
+    match n {
+        zero => fst(t)(zero),
+        suc(k) => let l = suc(k) in
+            let T = FiberTerms(X, Y, l) in
+            let G = cochainGroup[X](C, l) in
+            let H = cochainGroup[Y](D) in
+            let U = fst(fiberGroups[X, Y](C, D, l)) in
+            let f = composeHom[T, X(l), Y(l)](U, G, H(l), fiberFirst[X, Y](C, D, l), fst(t)(l)) in
+            let g = composeHom[T, Y(k), Y(l)](U, H(k), H(l), secondHom[X(l), Y(k)](G, H(k)), fst(snd(D))(k)) in
+            sumHom[T, Y(l)](U, fst(D)(l), f, negateHom[T, Y(l)](U, fst(D)(l), g))
+    }
+
+pub def fiberD[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), t: CochainMap[X, Y](C, D), n: Nat): GroupHom(
+    FiberTerms(X, Y, n),
+    FiberTerms(X, Y, suc(n)),
+    fst(fiberGroups[X, Y](C, D, n)),
+    fst(fiberGroups[X, Y](C, D, suc(n)))
+) =
+    let T = FiberTerms(X, Y, n) in
+    let G = cochainGroup[X](C) in
+    let U = fst(fiberGroups[X, Y](C, D, n)) in
+    pairHom[T, X(suc(n)), Y(n)](
+        U,
+        G(suc(n)),
+        cochainGroup[Y](D, n),
+        composeHom[T, X(n), X(suc(n))](U, G(n), G(suc(n)), fiberFirst[X, Y](C, D, n), fst(snd(C))(n)),
+        fiberSecondD[X, Y](C, D, t, n)
+    )
+
+// Subtracting a coboundary leaves the differential unchanged.
+pub opaque dSubtractBoundary[Y: Nat -> Type](D: Cochain(Y), n: Nat, x: Y(suc(n)), y: Y(n)): Path(
+    Y(suc(suc(n))),
+    cochainD[Y](
+        D,
+        suc(n),
+        mul(
+            cochainGroup[Y](D, suc(n)),
+            x,
+            inverse(cochainGroup[Y](D, suc(n)), cochainD[Y](D, n, y))
+        )
+    ),
+    cochainD[Y](D, suc(n), x)
+) =
+    let G = cochainGroup[Y](D, suc(n)) in
+    let H = cochainGroup[Y](D, suc(suc(n))) in
+    let d = fst(snd(D))(suc(n)) in
+    let z = cochainD[Y](D, n, y) in
+    let p = concat(
+            homInverse[Y(suc(n)), Y(suc(suc(n)))](G, H, d, z),
+            unit(H),
+            concat(path i => inverse(H, snd(snd(D))(n)(y)(i)), unit(H), inverseUnit(H))
+        ) in
+    concat(
+        snd(d)(x)(inverse(G, z)),
+        fst(d)(x),
+        concat(path i => mul(H, fst(d)(x), p(i)), fst(d)(x), mulUnit(H, fst(d)(x)))
+    )
+
+private opaque fiberSecondRule[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), t: CochainMap[X, Y](C, D), n: Nat): Pi(x: FiberTerms(X, Y, n), Path(
+    Y(suc(n)),
+    cochainD[Y](D, n, fst(fiberSecondD[X, Y](C, D, t, n))(x)),
+    fst(fst(t)(suc(n)))(cochainD[X](C, n, fst(fiberFirst[X, Y](C, D, n))(x)))
+)) =
+    match n {
+        zero => λ x => sym(snd(t)(zero)(x)),
+        suc(k) => λ x => let p = snd(t)(suc(k))(fst(x)) in
+            concat(
+                dSubtractBoundary[Y](D, k, fst(fst(t)(suc(k)))(fst(x)), snd(x)),
+                p(i0),
+                sym(p)
+            )
+    }
+
+pub opaque fiberSquared[X: Nat -> Type, Y: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    t: CochainMap[X, Y](C, D),
+    n: Nat,
+    x: FiberTerms(X, Y, n)
+): Path(
+    FiberTerms(X, Y, suc(suc(n))),
+    fst(fiberD[X, Y](C, D, t, suc(n)))(fst(fiberD[X, Y](C, D, t, n))(x)),
+    unit[FiberTerms(X, Y, suc(suc(n)))](fst(fiberGroups[X, Y](C, D, suc(suc(n)))))
+) =
+    let y = fst(fiberFirst[X, Y](C, D, n))(x) in
+    let u = fst(fst(t)(suc(n)))(cochainD[X](C, n, y)) in
+    let H = cochainGroup[Y](D, suc(n)) in
+    let p = fiberSecondRule[X, Y](C, D, t, n, x) in
+    let q = concat(path i => mul(H, u, inverse(H, p(i))), unit(H), mulInv(H, u)) in
+    path i => (snd(snd(C))(n)(y)(i), q(i))
+
+pub def mappingFiber[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), t: CochainMap[X, Y](C, D)): Cochain(FiberTerms(X, Y)) =
+    (fiberGroups[X, Y](C, D), (fiberD[X, Y](C, D, t), fiberSquared[X, Y](C, D, t)))
+
+pub def fiberProjection[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), t: CochainMap[X, Y](C, D)): CochainMap[FiberTerms(X, Y), X](mappingFiber[X, Y](C, D, t), C) =
+    (fiberFirst[X, Y](C, D), λ n => λ x => refl)

@@ -1,0 +1,90 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2CommRing, trueNonzero }
+import "../algebra/group.jhl" { unit }
+import "../algebra/grouphom.jhl" { homUnit }
+import "../algebra/linear.jhl" { idLinear, zeroLinear }
+import "../algebra/module.jhl" { LinearMap, regularModule }
+import "../algebra/ring.jhl" { CommRing }
+import "../cohomology/cochain.jhl" { cochainD, cochainGroup }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../simplicial/chain.jhl" { ModuleChain }
+import "../simplicial/functor.jhl" { homologyMapId }
+import "../simplicial/homology.jhl" { ChainHomology, chainCokernel, chainCycleClass }
+import "../simplicial/induced.jhl" { homologyMap }
+import "../simplicial/module.jhl" { constantModule }
+import "../simplicial/morphism.jhl" { idChain }
+import "../simplicial/normalized.jhl" { NormalTerms, normalizeModule }
+import "../simplicial/page.jhl" { SimplicialCochain, pageDifferentialVertex, pageTerms, simplicialPage }
+import "../simplicial/vertices.jhl" { killEdges }
+
+private lemma preservesIdentity[A: Type, X: Nat -> Type](C: CommRing(A), D: ModuleChain(C, X), n: Nat, z: ChainHomology[A, X](C, D, n)): Path(
+    ChainHomology[A, X](C, D, n),
+    fst(fst(homologyMap[A, X, X](C, D, D, idChain[A, X](C, D), n)))(z),
+    z
+) =
+    homologyMapId[A, X](C, D, n, z)
+
+// Constant columns with F₂ --id--> F₂ --0--> F₂ --0--> ...
+// The first page differential on [1] is [1], which is nonzero.
+private def K(): CommRing(Bool) = f2CommRing
+
+private def X(p: Nat, n: Nat): Type = Bool
+
+private def arrow(p: Nat): LinearMap[Bool, Bool, Bool](K, regularModule(K), regularModule(K)) =
+    let V = regularModule(K) in
+    match p {
+        zero => idLinear[Bool, Bool](K, V),
+        suc(k) => zeroLinear[Bool, Bool, Bool](K, V, V)
+    }
+
+private def diagram(): SimplicialCochain(K, X) =
+    (
+        λ p => constantModule[Bool, Bool](K, regularModule(K)),
+        (
+            λ p => (λ n => arrow(p), λ n => λ m => λ r => λ x => refl),
+            λ p => λ n => λ x => refl
+        )
+    )
+
+private def row(): Nat -> Type = pageTerms[Bool, X](K, diagram, zero)
+
+private def vertex(p: Nat): Bool -> row(p) =
+    let S = fst(diagram)(p) in
+    chainCycleClass[Bool, NormalTerms[Bool, X(p)](K, S)](K, normalizeModule[Bool, X(p)](K, S), zero)
+
+private lemma firstStep(): Path(
+    row(suc(zero)),
+    cochainD[row](simplicialPage[Bool, X](K, diagram, zero), zero, vertex(zero, true)),
+    vertex(suc(zero), true)
+) =
+    pageDifferentialVertex[Bool, X](K, diagram, zero, true)
+
+private lemma firstNonzero(): let P = simplicialPage[Bool, X](K, diagram, zero) in
+Path(
+    row(suc(zero)),
+    cochainD[row](P, zero, vertex(zero, true)),
+    unit(cochainGroup[row](P, suc(zero)))
+) -> Empty =
+    let n = suc(zero) in
+    let V = regularModule(K) in
+    let S = fst(diagram)(n) in
+    let id = idLinear[Bool, Bool](K, V) in
+    let q = chainCokernel[Bool, NormalTerms[Bool, X(n)](K, S)](K, normalizeModule[Bool, X(n)](K, S), zero) in
+    let e = fst(snd(q)(Bool)(V)(id)(killEdges[Bool, X(n), Bool](K, S, V, id, λ x => refl))) in
+    let G = cochainGroup[row](simplicialPage[Bool, X](K, diagram, zero), n) in
+    λ h => trueNonzero(path i => hcomp(
+            Bool,
+            fst(fst(fst(e)))(concat(sym(firstStep), unit(G), h, i)),
+            rev(i),
+            path j => snd(e)(true)(j),
+            i,
+            path j => homUnit[row(n), Bool](G, fst(fst(V)), fst(fst(e)), j)
+        ))
+
+private lemma twoSteps(q: Nat): let E = pageTerms[Bool, X](K, diagram, q) in
+let P = simplicialPage[Bool, X](K, diagram, q) in
+let d = cochainD[E](P) in
+Pi(x: E(zero), Path(E(suc(suc(zero))), d(suc(zero), d(zero, x)), unit(cochainGroup[E](P, suc(suc(zero)))))) =
+    snd(snd(simplicialPage[Bool, X](K, diagram, q)))(zero)

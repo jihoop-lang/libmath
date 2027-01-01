@@ -1,0 +1,116 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dual.jhl" { DualF2 }
+import "../algebra/f2.jhl" { trueNonzero }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/polyline.jhl" { Univariate }
+import "../algebra/polynomial.jhl" { polyScalar }
+import "../algebra/ring.jhl" { CommRing, additive, ringNeg, times }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/unit.jhl" { One }
+import "../laurent/core.jhl" { Laurent, laurentRing, laurentT, laurentU }
+import "../laurent/division.jhl" { polyCons, polyHead, polyTail, polyTailCons }
+import "../laurent/inversion.jhl" { laurentInversion }
+import "../laurent/shift.jhl" { combineBackward, combineForward, partsBackward, partsForward }
+import "../laurent/split.jhl" {
+    LaurentParts,
+    combineParts,
+    laurentCombine,
+    laurentParts,
+    laurentSplit,
+    laurentSplitIso,
+    partsCombine,
+    partsGroup
+}
+import "../laurent/splitinversion.jhl" { constantSignedInversion, partsInversion, swapParts }
+import "z4.jhl" { z4 }
+
+// The actual additive isomorphism is defined over every commutative
+// ring. In particular it is not restricted to integral domains.
+private def decomposition[R: Type](K: CommRing(R)): GroupIso(Laurent(K), LaurentParts(K), additive(fst(laurentRing(K))), partsGroup(K)) =
+    laurentSplitIso(K)
+
+private lemma arbitraryFraction[R: Type](K: CommRing(R), y: Laurent(K)): Path(Laurent(K), laurentCombine(K, fst(laurentSplit(K))(y)), y) =
+    combineParts(K, y)
+
+// Work over ℤ/4.  g = 1 + 2t + t² + 3u,  u = 1/t.
+private def one(): DualF2 = (true, false)
+
+private def two(): DualF2 = (false, true)
+
+private def three(): DualF2 = (true, true)
+
+private def P(): Type = Univariate(z4)
+
+private def c(): DualF2 -> P = fst(polyScalar(z4, One))
+
+private def L(): Type = Laurent(z4)
+
+private def A(): Type = LaurentParts(z4)
+
+private def z(): A = (one, (polyCons(z4, two, c(one)), c(three)))
+
+private def g(): L = laurentCombine(z4, z)
+
+private def read(): L -> A = laurentParts(z4)
+
+private def coeffT(w: A): DualF2 = polyHead(z4, fst(snd(w)))
+
+private def coeffU(w: A): DualF2 = polyHead(z4, snd(snd(w)))
+
+private lemma recover(): Path(A, read(g), z) = partsCombine(z4, z)
+
+private lemma firstPositive(): Path(DualF2, coeffT(read(g)), two) =
+    path i => coeffT(recover(i))
+
+private lemma firstNegative(): Path(DualF2, coeffU(read(g)), three) =
+    path i => coeffU(recover(i))
+
+private lemma secondPositive(): Path(DualF2, polyHead(z4, polyTail(z4, fst(snd(read(g))))), one) =
+    let q = polyTailCons(z4, two, c(one)) in
+    let p = concat(path i => polyTail(z4, fst(snd(recover(i)))), c(one), q) in
+    path i => polyHead(z4, p(i))
+
+// The two shifts bring different coefficients to the middle.
+private def tg(): L = times(fst(laurentRing(z4)), laurentT(z4), g)
+
+private def ug(): L = times(fst(laurentRing(z4)), laurentU(z4), g)
+
+private lemma shiftT(): Path(DualF2, fst(read(tg)), three) =
+    let p = concat(
+            path i => read(combineForward(z4, z, rev(i))),
+            partsForward(z4, z),
+            partsCombine(z4, partsForward(z4, z))
+        ) in
+    path i => fst(p(i))
+
+private lemma shiftU(): Path(DualF2, fst(read(ug)), two) =
+    let p = concat(
+            path i => read(combineBackward(z4, z, rev(i))),
+            partsBackward(z4, z),
+            partsCombine(z4, partsBackward(z4, z))
+        ) in
+    path i => fst(p(i))
+
+private def reflected(): L = fst(laurentInversion(z4))(g)
+
+private lemma reflect(): Path(A, read(reflected), swapParts(z4, z)) =
+    concat(partsInversion(z4, g), swapParts(z4, z), path i => swapParts(z4, recover(i)))
+
+private lemma distinct(e: Path(L, reflected, g)): Empty =
+    let p = concat(sym(reflect), z, concat(path i => read(e(i)), z, recover)) in
+    trueNonzero(path i => fst(coeffT(p(i))))
+
+// The signed inversion on dlog coefficients sends 1 to −1 = 3.
+private def signed(): L = ringNeg(fst(laurentRing(z4)), reflected)
+
+private lemma signedMiddle(): Path(DualF2, fst(read(signed)), three) =
+    concat(constantSignedInversion(z4, g), three, path i => ringNeg(fst(z4), fst(recover(i))))
+
+private lemma signDetected(e: Path(L, signed, reflected)): Empty =
+    let p = concat(
+            sym(signedMiddle),
+            one,
+            concat(path i => fst(read(e(i))), one, path i => fst(reflect(i)))
+        ) in
+    trueNonzero(path i => snd(p(i)))

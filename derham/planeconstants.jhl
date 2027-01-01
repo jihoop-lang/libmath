@@ -1,0 +1,48 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/dualextension.jhl" { Dual, dualExtension, dualProjection }
+import "../algebra/module.jhl" { Module, regularModule, restrictScalars }
+import "../algebra/ring.jhl" { CommRing, plus, times }
+import "../data/nat.jhl" { suc, zero }
+import "../differential/derivation.jhl" { Derivation, pullDerivation }
+import "../differential/kahler.jhl" { differential, evalForm, formZero }
+import "plane.jhl" { Plane, planeRing, planeScalar, planeSwapHom }
+import "planeforms.jhl" { planeForms }
+
+// Differentiating in y and setting y = 0 takes u + yv to v. This is
+// a derivation to B/(y) even when 2 ≠ 0, because the y-action is zero.
+private def axisModule[A: Type](C: CommRing(A)): Module(Plane(A), Dual(A), planeRing(C)) =
+    let D = dualExtension(C) in
+    restrictScalars[Plane(A), Dual(A), Dual(A)](planeRing(C), D, dualProjection(D), regularModule(D))
+
+private def axisDerivative[A: Type](C: CommRing(A)): Derivation[A, Plane(A), Dual(A)](C, planeRing(C), planeScalar(C), axisModule(C)) =
+    let D = dualExtension(C) in
+    let R = fst(D) in
+    (
+        (λ z => snd(z), λ u => λ v => refl),
+        (
+            λ u => λ v => path i => plus(R, times(R, fst(u), snd(v)), snd(D)(snd(u))(fst(v))(i)),
+            λ r => refl
+        )
+    )
+
+// Evaluation along both coordinate axes recovers b,c,d from
+// d(a+bx+cy+dxy). Hence the only functions with dz=0 are constants.
+pub opaque planeConstant[A: Type](
+    C: CommRing(A),
+    z: Plane(A),
+    p: Path(
+        planeForms(C, suc(zero)),
+        differential(A, Plane(A), planeRing(C), fst(planeScalar(C)), z),
+        formZero(A, Plane(A), planeRing(C), fst(planeScalar(C)))
+    )
+): Path(Plane(A), fst(planeScalar(C))(fst(fst(z))), z) =
+    let B = planeRing(C) in
+    let j = planeScalar(C) in
+    let s = planeSwapHom(C) in
+    let V = axisModule(C) in
+    let W = restrictScalars[Plane(A), Plane(A), Dual(A)](B, B, s, V) in
+    let y = axisDerivative(C) in
+    let x = pullDerivation[A, Plane(A), Plane(A), Dual(A)](C, B, B, j, s, V, y) in
+    let u = evalForm[A, Plane(A), Dual(A)](C, B, j, W, x) in
+    let v = evalForm[A, Plane(A), Dual(A)](C, B, j, V, y) in
+    path i => ((fst(fst(z)), fst(u(p(rev(i))))), v(p(rev(i))))

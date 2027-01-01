@@ -1,0 +1,166 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/sets.jhl" { IsSet, arrowSet, boolSet }
+import "../geometry/space.jhl" { Open, Points, Space, continuousId, continuousOnBasis, nearAll, patch }
+import "../geometry/subspace.jhl" { forgetOpen, subContinuous, subEmbedding, subspace }
+import "../geometry/twopoints.jhl" {
+    chooseSide,
+    onSide,
+    sameSide,
+    sideOf,
+    sideOpen,
+    sideUnique,
+    sidesDisjoint,
+    twoPoint,
+    twoRing
+}
+import "../geometry/zariski.jhl" { zariski }
+import "../gluing/space.jhl" { glueSpace }
+import "../gluing/span.jhl" { Embedding, GluedSpace, embedOpen, intoOpenImage }
+import "../gluing/spatial.jhl" {
+    MatchingMaps,
+    SpaceMap,
+    glueSpaceMap,
+    glueSpaceMapLeft,
+    glueSpaceMapRight,
+    glueSpaceUniversal,
+    restrictGluedMap
+}
+import "../gluing/spatialcover.jhl" { openFamilyExt }
+import "../gluing/spatialvalues.jhl" { glueFamily }
+
+// Keep the left copy of Spec(F₂ × F₂) fixed and collapse the right
+// copy onto the common point. Both prescriptions agree on their overlap.
+private def X(): Space = zariski(twoRing)
+
+private def O(): Open(X) = sideOpen(false)
+
+private def T(): Space = subspace(X, O)
+
+private def j(): Embedding(T, X) =
+    (forgetOpen(X, O), (subContinuous(X, O), subEmbedding(X, O)))
+
+private def G(): GluedSpace(T, X, X, j, j) = glueSpace(T, X, X, j, j)
+
+private def S(): Space = fst(G)
+
+private def l(): Embedding(X, S) = fst(snd(G))
+
+private def r(): Embedding(X, S) = fst(snd(snd(G)))
+
+private def fixed(): SpaceMap(X, X) = (λ x => x, continuousId(X))
+
+private def collapse(): SpaceMap(X, X) =
+    let f = λ x: Points(X) => twoPoint(false) in
+    (
+        f,
+        continuousOnBasis(
+            X,
+            X,
+            f,
+            λ x => λ b => λ u => nearAll(X, x, λ y => patch(X, b, f(y)), λ y => u)
+        )
+    )
+
+private def pair(): MatchingMaps(T, X, X, j, j, X) =
+    ((fixed, collapse), λ w => sym(onSide(fst(w), false, snd(w))))
+
+private def retraction(): SpaceMap(S, X) = glueSpaceMap(T, X, X, j, j, G, X, pair)
+
+private lemma keep(x: Points(X)): Path(Points(X), fst(retraction)(fst(l)(x)), x) =
+    glueSpaceMapLeft(T, X, X, j, j, G, X, pair, x)
+
+private lemma send(y: Points(X)): Path(Points(X), fst(retraction)(fst(r)(y)), twoPoint(false)) =
+    glueSpaceMapRight(T, X, X, j, j, G, X, pair, y)
+
+// The glued map witnesses that the two remaining points are distinct.
+private lemma distinguishes(e: Path(Points(S), fst(l)(twoPoint(true)), fst(r)(twoPoint(true)))): Empty =
+    let p = concat(
+            sym(keep(twoPoint(true))),
+            twoPoint(false),
+            concat(path i => fst(retraction)(e(i)), twoPoint(false), send(twoPoint(true)))
+        ) in
+    sidesDisjoint(
+        twoPoint(false),
+        false,
+        sameSide(false),
+        transport(path i => fst(sideOpen(true))(p(i)), sameSide(true))
+    )
+
+// Both round trips include the continuity and agreement witnesses.
+private def pushout(): BiEquiv(SpaceMap(S, X), MatchingMaps(T, X, X, j, j, X)) =
+    glueSpaceUniversal(T, X, X, j, j, G, X)
+
+private lemma recover(f: SpaceMap(S, X)): Path(
+    SpaceMap(S, X),
+    glueSpaceMap(T, X, X, j, j, G, X, restrictGluedMap(T, X, X, j, j, G, X, f)),
+    f
+) =
+    snd(fst(snd(pushout)))(f)
+
+private lemma restricts(): Path(
+    MatchingMaps(T, X, X, j, j, X),
+    restrictGluedMap(T, X, X, j, j, G, X, retraction),
+    pair
+) =
+    snd(snd(snd(pushout)))(pair)
+
+// The domain of the function in this fiber varies with the point.
+// A chart label on the left agrees with zero from the right because
+// it has value zero on the entire common image.
+private def D(s: Points(S)): Type = fst(embedOpen(X, S, l))(s)
+
+private def P(s: Points(S)): Type = D(s) -> Bool
+
+private def sets(s: Points(S)): IsSet(P(s)) = arrowSet[D(s), Bool](boolSet)
+
+private def F(x: Points(X)): P(fst(l)(x)) = λ u => sideOf(x)
+
+private def H(y: Points(X)): P(fst(r)(y)) = λ v => false
+
+private lemma compatible(x: Points(X), y: Points(X), e: Path(Points(S), fst(l)(x), fst(r)(y))): PathP(path i => P(e(i)), F(x), H(y)) =
+    let w = snd(snd(snd(snd(snd(G)))))(x)(y)(e) in
+    let v = transport(path i => fst(O)(fst(snd(w))(i)), snd(fst(w))) in
+    path i => λ u => sideUnique(x, sideOf(x), false, snd(chooseSide(x)), v, i)
+
+private def solution(): Sigma(d: Pi(s: Points(S), P(s)), Sigma(left: Pi(x: Points(X), Path(P(fst(l)(x)), d(fst(l)(x)), F(x))), Pi(y: Points(X), Path(P(fst(r)(y)), d(fst(r)(y)), H(y))))) =
+    glueFamily.{0}(X, X, S, l, r, fst(snd(snd(snd(G)))), P, sets, F, H, compatible)
+
+private lemma readLeft(): Path(
+    Bool,
+    fst(solution)(fst(l)(twoPoint(true)))(intoOpenImage(X, S, l, twoPoint(true))),
+    true
+) =
+    let x = twoPoint(true) in
+    let u = intoOpenImage(X, S, l, x) in
+    concat(
+        path i => fst(snd(solution))(x)(i)(u),
+        true,
+        sideUnique(x, sideOf(x), true, snd(chooseSide(x)), sameSide(true))
+    )
+
+private lemma readRight(y: Points(X), u: D(fst(r)(y))): Path(Bool, fst(solution)(fst(r)(y))(u), false) =
+    path i => snd(snd(solution))(y)(i)(u)
+
+private lemma uniqueSolution(
+    d: Pi(s: Points(S), P(s)),
+    left: Pi(x: Points(X), Path(P(fst(l)(x)), d(fst(l)(x)), F(x))),
+    right: Pi(y: Points(X), Path(P(fst(r)(y)), d(fst(r)(y)), H(y)))
+): Path(Pi(s: Points(S), P(s)), d, fst(solution)) =
+    let a = fst(solution) in
+    let p = openFamilyExt.{0}(
+            X,
+            X,
+            S,
+            l,
+            r,
+            fst(snd(snd(snd(G)))),
+            P,
+            sets,
+            d,
+            a,
+            λ x => concat(left(x), a(fst(l)(x)), sym(fst(snd(solution))(x))),
+            λ y => concat(right(y), a(fst(r)(y)), sym(snd(snd(solution))(y)))
+        ) in
+    path i => λ s => p(s, i)

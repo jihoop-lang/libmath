@@ -1,0 +1,151 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ideal.jhl" { Ideal, zeroIdeal }
+import "../algebra/radical.jhl" { IsRadical, Radical, radicalIdeal, radicalIdempotent, radicalMonotone }
+import "../algebra/ring.jhl" { CommRing, plus, ringNeg, ringZero, times }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet, isPropProp, propSet, sigmaPathExt, subtypePath }
+import "../foundations/univalence.jhl" { typePathExt }
+
+// An open is determined by the basic opens below it. Membership of a
+// ring element is small even though the frame itself lives in Type1.
+pub def OpenLaws[A: Type](C: CommRing(A), P: A -> Type): Type =
+    Prod(Ideal(C, P), IsRadical(C, P))
+
+pub def ZOpen[A: Type](C: CommRing(A)): Type(1) = Sigma(P: A -> Type, OpenLaws(C, P))
+
+pub def zIdeal[A: Type](C: CommRing(A), U: ZOpen(C)): Ideal(C, fst(U)) = fst(snd(U))
+
+pub def zProp[A: Type](C: CommRing(A), U: ZOpen(C), x: A): IsProp(fst(U)(x)) =
+    fst(fst(zIdeal(C, U)))(x)
+
+pub def BelowOpen[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)): Type =
+    Pi(x: A, fst(U)(x) -> fst(V)(x))
+
+pub opaque belowProp[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)): IsProp(BelowOpen(C, U, V)) =
+    λ f => λ g => path i => λ x => λ u => zProp(C, V, x, f(x, u), g(x, u), i)
+
+pub def zRefl[A: Type](C: CommRing(A), U: ZOpen(C)): BelowOpen(C, U, U) =
+    λ x => λ u => u
+
+pub def zTrans[A: Type](
+    C: CommRing(A),
+    U: ZOpen(C),
+    V: ZOpen(C),
+    W: ZOpen(C),
+    f: BelowOpen(C, U, V),
+    g: BelowOpen(C, V, W)
+): BelowOpen(C, U, W) =
+    λ x => λ u => g(x, f(x, u))
+
+private opaque openLawsProp[A: Type](C: CommRing(A), P: A -> Type): IsProp(OpenLaws(C, P)) =
+    let R = fst(C) in
+    λ u => λ v => let s = fst(fst(u)) in
+    let t = fst(fst(v)) in
+    let p = fst(s) in
+    let a = snd(snd(s)) in
+    let b = snd(snd(t)) in
+    path i => (
+        (
+            (
+                λ x => isPropProp(P(x), p(x), fst(t)(x), i),
+                (
+                    p(ringZero(R), fst(snd(s)), fst(snd(t)), i),
+                    (
+                        λ x => λ y => λ h => λ k => p(plus(R, x, y), fst(a)(x)(y)(h)(k), fst(b)(x)(y)(h)(k), i),
+                        λ x => λ h => p(ringNeg(R, x), snd(a)(x)(h), snd(b)(x)(h), i)
+                    )
+                )
+            ),
+            λ x => λ y => λ h => p(times(R, x, y), snd(fst(u))(x)(y)(h), snd(fst(v))(x)(y)(h), i)
+        ),
+        λ x => λ h => p(x, snd(u)(x)(h), snd(v)(x)(h), i)
+    )
+
+pub opaque zExt[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C), f: BelowOpen(C, U, V), g: BelowOpen(C, V, U)): Path(ZOpen(C), U, V) =
+    subtypePath.{1, 0}[A -> Type](
+        OpenLaws(C),
+        openLawsProp(C),
+        U,
+        V,
+        path i => λ x => fst(propExt((fst(U)(x), zProp(C, U, x)), (fst(V)(x), zProp(C, V, x)), f(x), g(x), i))
+    )
+
+pub opaque zSet[A: Type](C: CommRing(A)): IsSet(ZOpen(C)) =
+    λ U => λ V => λ p => λ q => sigmaPathExt.{1, 0}[A -> Type](
+        OpenLaws(C),
+        λ P => propSet[OpenLaws(C, P)](openLawsProp(C, P)),
+        U,
+        V,
+        p,
+        q,
+        path i => path j => λ x => typePathExt(
+            path k => fst(p(k))(x),
+            path k => fst(q(k))(x),
+            λ a => zProp(
+                C,
+                V,
+                x,
+                transport(path k => fst(p(k))(x), a),
+                transport(path k => fst(q(k))(x), a)
+            ),
+            i,
+            j
+        )
+    )
+
+pub def zRadical[A: Type](C: CommRing(A), P: A -> Type, I_: Ideal(C, P)): ZOpen(C) =
+    (Radical(C, P), (radicalIdeal(C, P, I_), radicalIdempotent(C, P)))
+
+pub opaque zRadicalLeast[A: Type](
+    C: CommRing(A),
+    P: A -> Type,
+    I_: Ideal(C, P),
+    U: ZOpen(C),
+    h: Pi(x: A, P(x) -> fst(U)(x))
+): BelowOpen(C, zRadical(C, P, I_), U) =
+    λ x => λ w => snd(snd(U))(x)(radicalMonotone(C, P, fst(U), h, x, w))
+
+// The empty open contains exactly the nilpotent elements.
+pub def zBottom[A: Type](C: CommRing(A)): ZOpen(C) =
+    zRadical(C, λ x => Path(A, x, ringZero(fst(C))), zeroIdeal(C))
+
+pub opaque zLeast[A: Type](C: CommRing(A), U: ZOpen(C)): BelowOpen(C, zBottom(C), U) =
+    zRadicalLeast(
+        C,
+        λ x => Path(A, x, ringZero(fst(C))),
+        zeroIdeal(C),
+        U,
+        λ x => λ p => transport(path i => fst(U)(p(rev(i))), fst(snd(fst(zIdeal(C, U)))))
+    )
+
+pub def zMeet[A: Type](C: CommRing(A), U: ZOpen(C), V: ZOpen(C)): ZOpen(C) =
+    let P = λ x: A => Prod(fst(U)(x), fst(V)(x)) in
+    let I_ = zIdeal(C, U) in
+    let J = zIdeal(C, V) in
+    let a = snd(snd(fst(I_))) in
+    let b = snd(snd(fst(J))) in
+    let K: Ideal(C, P) = (
+            (
+                λ x => λ u => λ v => path i => (zProp(C, U, x, fst(u), fst(v), i), zProp(C, V, x, snd(u), snd(v), i)),
+                (
+                    (fst(snd(fst(I_))), fst(snd(fst(J)))),
+                    (
+                        λ x => λ y => λ u => λ v => (fst(a)(x)(y)(fst(u))(fst(v)), fst(b)(x)(y)(snd(u))(snd(v))),
+                        λ x => λ u => (snd(a)(x)(fst(u)), snd(b)(x)(snd(u)))
+                    )
+                )
+            ),
+            λ x => λ y => λ u => (snd(I_)(x)(y)(fst(u)), snd(J)(x)(y)(snd(u)))
+        ) in
+    (
+        P,
+        (
+            K,
+            λ x => λ w => (
+                snd(snd(U))(x)(radicalMonotone(C, P, fst(U), λ y => λ t => fst(t), x, w)),
+                snd(snd(V))(x)(radicalMonotone(C, P, fst(V), λ y => λ t => snd(t), x, w))
+            )
+        )
+    )

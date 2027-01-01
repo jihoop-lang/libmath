@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, inverse, inverseInverse, unit }
+import "../algebra/grouphom.jhl" { GroupHom, composeHom, homUnit, inversePreserves }
+import "../algebra/product.jhl" { firstHom, prodGroup }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, inverseLeft }
+import "../foundations/product.jhl" { Prod }
+import "split.jhl" { SplitRows, splitRows }
+
+// Coordinates on the two rows. The lower row is the projection
+// R × W → W. The upper one sends x to (0,−x) in R × U.
+pub def rowsFromCoordinates[U: Type, W: Type, R: Type](
+    G: Group(U),
+    L: Group(W),
+    K: Group(R),
+    a: GroupHom(U, W, G, L),
+    b: U -> W,
+    c: GroupHom(U, R, G, K),
+    lower: BiInv(U, Prod(R, W), λ x => (fst(c)(x), fst(a)(x))),
+    m: GroupHom(Prod(R, U), W, prodGroup[R, U](K, G), L),
+    upper: BiInv(Prod(R, U), W, fst(m)),
+    eq: Pi(x: U, Path(W, b(x), fst(m)((unit(K), inverse(G, x)))))
+): SplitRows[U, W, R](G, L, K, fst(a), b) =
+    let V = Prod(R, W) in
+    let T = Prod(R, U) in
+    let q = unit(K) in
+    let z = unit(L) in
+    let low: U -> V = λ x => (fst(c)(x), fst(a)(x)) in
+    let s = fst(snd(lower)) in
+    let t = snd(snd(lower)) in
+    let k = fst(snd(upper)) in
+    let l = inverseLeft[T, W](fst(m), upper) in
+    let r = snd(snd(upper)) in
+    let H = prodGroup[R, U](K, G) in
+    let res = composeHom[W, T, R](L, H, K, (k, inversePreserves[T, W](H, L, m, k, l, r)), firstHom[R, U](K, G)) in
+    let read = λ x: U => concat(path i => k(eq(x, i)), (q, inverse(G, x)), l((q, inverse(G, x)))) in
+    splitRows[U, W, R](
+        G,
+        L,
+        K,
+        fst(a),
+        b,
+        c,
+        λ u => (s((u, z)), (path i => snd(t((u, z), i)), path i => fst(t((u, z), i)))),
+        λ x => λ p => λ v => biInjective[U, V](
+            low,
+            lower,
+            x,
+            unit(G),
+            path i => hcomp(
+                V,
+                (v(i), p(i)),
+                rev(i),
+                path j => low(x),
+                i,
+                path j => (homUnit[U, R](G, K, c, rev(j)), homUnit[U, W](G, L, a, rev(j)))
+            )
+        ),
+        λ w => (s((q, w)), path i => snd(t((q, w), i))),
+        λ x => λ y => λ p => let h = path i => hcomp(T, k(p(i)), rev(i), path j => read(x, j), i, path j => read(y, j)) in
+        path i => hcomp(
+            U,
+            inverse(G, snd(h(i))),
+            rev(i),
+            path j => inverseInverse(G, x, j),
+            i,
+            path j => inverseInverse(G, y, j)
+        ),
+        res,
+        λ x => path i => fst(read(x, i)),
+        λ w => λ p => let y = snd(k(w)) in
+        let x = inverse(G, y) in
+        let e = path i => fst(m)((p(rev(i)), inverseInverse(G, y, i))) in
+        (x, concat(eq(x), w, concat(e, w, r(w)))),
+        λ u => (fst(m)((u, unit(G))), path i => fst(l((u, unit(G)), i)))
+    )

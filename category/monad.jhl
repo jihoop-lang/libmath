@@ -1,0 +1,93 @@
+// Converted to Jihoop Lambda by jhl port.
+import "category.jhl" { Category, Hom, catId, compose, idThen }
+import "functor.jhl" {
+    ArrowMap,
+    Functor,
+    Transformation,
+    composeFunctor,
+    idFunctor,
+    idTransformation,
+    mapArrow
+}
+
+pub def Endofunctor.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Type(max(o, h)) =
+    Functor.{o, h, o, h}[O, O](C, C)
+
+// The two paths from T to T insert a unit outside and inside T.
+// The third law compares both ways to multiply three layers into one.
+pub def MonadLaws.{o = 0, h = 0}[O: Type(o)](
+    C: Category.{o, h}(O),
+    T: Endofunctor(C),
+    e: Pi(x: O, Hom(C, x, fst(T)(x))),
+    m: Pi(x: O, Hom(C, fst(T)(fst(T)(x)), fst(T)(x)))
+): Type(max(o, h)) =
+    let t = fst(T) in
+    let fmap = mapArrow.{o, h, o, h}[O, O](C, C, T) in
+    Sigma(left: Pi(x: O, Path(Hom(C, t(x), t(x)), compose(C, t(x), t(t(x)), t(x), e(t(x)), m(x)), catId(C, t(x)))), Sigma(right: Pi(x: O, Path(
+        Hom(C, t(x), t(x)),
+        compose(C, t(x), t(t(x)), t(x), fmap(x, t(x), e(x)), m(x)),
+        catId(C, t(x))
+    )), Pi(x: O, Path(
+        Hom(C, t(t(t(x))), t(x)),
+        compose(C, t(t(t(x))), t(t(x)), t(x), m(t(x)), m(x)),
+        compose(C, t(t(t(x))), t(t(x)), t(x), fmap(t(t(x)), t(x), m(x)), m(x))
+    ))))
+
+// The unit is a transformation Id => T and multiplication is T T => T.
+// Naturality of both is part of the data, in addition to the three laws.
+pub def Monad.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Type(max(o, h)) =
+    Sigma(T: Endofunctor(C), Sigma(e: Transformation.{o, h, o, h}[O, O](C, C, idFunctor(C), T), Sigma(m: Transformation.{o, h, o, h}[O, O](C, C, composeFunctor.{o, h, o, h, o, h}[O, O, O](C, C, C, T, T), T), MonadLaws(C, T, fst(e), fst(m)))))
+
+pub def monadObj.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): O -> O =
+    fst(fst(M))
+
+pub def monadMap.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): ArrowMap.{o, h, o, h}[O, O](C, C, monadObj(C, M)) =
+    mapArrow.{o, h, o, h}[O, O](C, C, fst(M))
+
+pub def monadUnit.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Transformation.{o, h, o, h}[O, O](C, C, idFunctor(C), fst(M)) =
+    fst(snd(M))
+
+pub def monadMultiplication.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Transformation.{o, h, o, h}[O, O](C, C, composeFunctor.{o, h, o, h, o, h}[O, O, O](C, C, C, fst(M), fst(M)), fst(M)) =
+    fst(snd(snd(M)))
+
+pub def eta.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): Hom(C, x, monadObj(C, M, x)) =
+    fst(monadUnit(C, M))(x)
+
+pub def mu.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): Hom(C, monadObj(C, M, monadObj(C, M, x)), monadObj(C, M, x)) =
+    fst(monadMultiplication(C, M))(x)
+
+pub lemma monadLaws.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): MonadLaws(C, fst(M), eta(C, M), mu(C, M)) =
+    snd(snd(snd(M)))
+
+pub lemma monadLeftUnit.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): let t = monadObj(C, M) in
+Path(
+    Hom(C, t(x), t(x)),
+    compose(C, t(x), t(t(x)), t(x), eta(C, M, t(x)), mu(C, M, x)),
+    catId(C, t(x))
+) =
+    fst(monadLaws(C, M))(x)
+
+pub lemma monadRightUnit.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): let t = monadObj(C, M) in
+let fmap = monadMap(C, M) in
+Path(
+    Hom(C, t(x), t(x)),
+    compose(C, t(x), t(t(x)), t(x), fmap(x, t(x), eta(C, M, x)), mu(C, M, x)),
+    catId(C, t(x))
+) =
+    fst(snd(monadLaws(C, M)))(x)
+
+pub lemma monadAssoc.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), x: O): let t = monadObj(C, M) in
+let m = mu(C, M) in
+let fmap = monadMap(C, M) in
+Path(
+    Hom(C, t(t(t(x))), t(x)),
+    compose(C, t(t(t(x))), t(t(x)), t(x), m(t(x)), m(x)),
+    compose(C, t(t(t(x))), t(t(x)), t(x), fmap(t(t(x)), t(x), m(x)), m(x))
+) =
+    snd(snd(monadLaws(C, M)))(x)
+
+pub def identityMonad.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): Monad(C) =
+    let T = idFunctor(C) in
+    let id = idTransformation.{o, h, o, h}[O, O](C, C, T) in
+    let law = λ x: O => idThen(C, x, x, catId(C, x)) in
+    (T, (id, (id, (law, (law, λ x => refl)))))

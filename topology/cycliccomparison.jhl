@@ -1,0 +1,58 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { mulUnit }
+import "../algebra/intmod.jhl" { IntMod, intModGroup, intModSet }
+import "../algebra/intreduction.jhl" { IntDivides }
+import "../data/integer.jhl" { Int }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/product.jhl" { Prod }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/univalence.jhl" { equivExt }
+import "cycliccover.jhl" { CyclicCover }
+import "cyclicfixed.jhl" { TurnFixed, TurnFixedPoints, cyclicExtend, cyclicExtendBeta, cyclicMapsTo }
+import "cyclicmaps.jhl" { CyclicMap, cyclicMap, cyclicMapExt, cyclicMaps, cyclicOffset, cyclicTurnPeriod }
+
+// The general classification for a cyclic target. Replacing each
+// fixed-point predicate by divisibility leaves its sheet unchanged.
+pub def cyclicMapsByTurns(m: Int, n: Int): BiEquiv(CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))) =
+    let P = CyclicCover(n) in
+    let h = fiberwiseSigma.{0, 0, 0}[IntMod(n)](TurnFixed(m, P), λ r => IntDivides(n, m), cyclicTurnPeriod(m, n)) in
+    composeEquiv[CyclicMap(m, n), TurnFixedPoints(m, P), Prod(IntMod(n), IntDivides(n, m))](cyclicMapsTo(m, P, intModSet(n)), h)
+
+// Even the divisibility witnesses agree by computation in this direction.
+pub lemma cyclicReadByTurns(m: Int, n: Int, f: CyclicMap(m, n)): Path(
+    Prod(IntMod(n), IntDivides(n, m)),
+    fst(cyclicMapsByTurns(m, n))(f),
+    fst(cyclicMaps(m, n))(f)
+) =
+    refl
+
+pub lemma cyclicMapsComparison(m: Int, n: Int): Path(
+    BiEquiv(CyclicMap(m, n), Prod(IntMod(n), IntDivides(n, m))),
+    cyclicMapsByTurns(m, n),
+    cyclicMaps(m, n)
+) =
+    let D = Prod(IntMod(n), IntDivides(n, m)) in
+    equivExt[CyclicMap(m, n), D](cyclicMapsByTurns(m, n), cyclicMaps(m, n), cyclicReadByTurns(m, n))
+
+// The general inverse transports around the circle. The specialized
+// inverse computes by reducing a representative and adding the offset.
+pub lemma cyclicExtendComparison(m: Int, n: Int, r: IntMod(n), h: TurnFixed(m, CyclicCover(n), r)): Path(
+    CyclicMap(m, n),
+    cyclicExtend(m, CyclicCover(n), intModSet(n), r, h),
+    cyclicMap(m, n, fst(cyclicTurnPeriod(m, n, r))(h), r)
+) =
+    let P = CyclicCover(n) in
+    let f = cyclicExtend(m, P, intModSet(n), r, h) in
+    let g = cyclicMap(m, n, fst(cyclicTurnPeriod(m, n, r))(h), r) in
+    cyclicMapExt(
+        m,
+        n,
+        f,
+        g,
+        concat(
+            cyclicExtendBeta(m, P, intModSet(n), r, h),
+            cyclicOffset(m, n, g),
+            sym(mulUnit(intModGroup(n), r))
+        )
+    )

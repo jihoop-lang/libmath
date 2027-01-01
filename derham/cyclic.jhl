@@ -1,0 +1,61 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, inverse, inverseUnit, unit }
+import "../algebra/grouphom.jhl" { idHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../cohomology/cochain.jhl" { zeroHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/surjection.jhl" { Surjective, bySurjection }
+import "alternating.jhl" { wedgeDRepeat, wedgeDSkew }
+import "forms.jhl" { Forms, formsModule, wedgeD }
+import "generators.jhl" { formsHomExt }
+import "vanishing.jhl" { formsVanishing }
+
+// Assume that every one-form is a multiple of dt. No choice of
+// coefficients or uniqueness of such expressions is required.
+pub def GeneratedByD[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), t: A): Type =
+    Surjective(A, Forms[R, A](K, C, h, suc(zero)), wedgeD[R, A](K, C, h, zero, t))
+
+// First dt ∧ y = 0. Then da ∧ (b dt) = -dt ∧ (b da) = 0.
+pub opaque cyclicTwoZero[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    t: A,
+    gen: GeneratedByD[R, A](K, C, h, t)
+): IsContr(Forms[R, A](K, C, h, suc(suc(zero)))) =
+    let X = Forms[R, A](K, C, h) in
+    let L = X(suc(zero)) in
+    let T = X(suc(suc(zero))) in
+    let G = fst(formsModule[R, A](K, C, h, suc(suc(zero)))) in
+    let H = fst(G) in
+    let z = unit[T](H) in
+    let p = wedgeD[R, A](K, C, h, zero) in
+    let w = wedgeD[R, A](K, C, h, suc(zero)) in
+    let extend = λ a: A => bySurjection[A, L](p(t), gen, λ y => Path(T, w(a, y), z), λ y => groupSet[T](H, w(a, y), z)) in
+    let repeat = extend(t, wedgeDRepeat[R, A](K, C, h, zero, t)) in
+    let all = λ a: A => extend(
+            a,
+            λ b => let r = repeat(p(a, b)) in
+            path i => hcomp(
+                T,
+                inverse[T](H, r(i)),
+                rev(i),
+                path j => wedgeDSkew[R, A](K, C, h, zero, a, t, b, rev(j)),
+                i,
+                path j => inverseUnit[T](H, j)
+            )
+        ) in
+    let q = formsHomExt[R, A, T](K, C, h, G, suc(zero), idHom[T](H), zeroHom[T, T](H, H), all) in
+    (z, λ x => path i => q(x, rev(i)))
+
+pub opaque cyclicHigherZero[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    t: A,
+    gen: GeneratedByD[R, A](K, C, h, t),
+    n: Nat
+): IsContr(Forms[R, A](K, C, h, suc(suc(n)))) =
+    formsVanishing[R, A](K, C, h, suc(suc(zero)), cyclicTwoZero[R, A](K, C, h, t, gen), n)

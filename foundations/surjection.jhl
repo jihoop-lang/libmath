@@ -1,0 +1,106 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, sym }
+import "proposition.jhl" { IsProp }
+import "sets.jhl" { IsSet, subtypePath }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncMap, truncRec }
+
+pub def FiberOf.{u = 0, v = 0}(A: Type(u), B: Type(v), f: A -> B, y: B): Type(max(u, v)) =
+    Sigma(x: A, Path(B, f(x), y))
+
+// Each fiber is merely inhabited. No choice of representatives is needed.
+pub def Surjective(A: Type, B: Type, f: A -> B): Type =
+    Pi(y: B, Trunc(FiberOf(A, B, f, y)))
+
+pub opaque surjectiveProp[A: Type, B: Type](f: A -> B): IsProp(Surjective(A, B, f)) =
+    λ u => λ v => path i => λ y => truncIsProp(FiberOf(A, B, f, y), u(y), v(y), i)
+
+pub def Injective.{u = 0, v = 0}(A: Type(u), B: Type(v), f: A -> B): Type(max(u, v)) =
+    Pi(x: A, Pi(y: A, Path(B, f(x), f(y)) -> Path(A, x, y)))
+
+pub lemma injectiveProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, s: IsSet(A)): IsProp(Injective(A, B, f)) =
+    λ h => λ k => path i => λ x => λ y => λ p => s(x, y, h(x, y, p), k(x, y, p), i)
+
+pub lemma sectionOnto[A: Type, B: Type](f: A -> B, g: B -> A, right: Pi(y: B, Path(B, f(g(y)), y))): Surjective(A, B, f) =
+    λ y => inc(FiberOf(A, B, f, y), (g(y), right(y)))
+
+pub def composeSurjective[A: Type, B: Type, C: Type](f: A -> B, g: B -> C, h: Surjective(A, B, f), k: Surjective(B, C, g)): Surjective(A, C, λ x => g(f(x))) =
+    λ z => let T = FiberOf(A, C, λ x => g(f(x)), z) in
+    truncRec[FiberOf(B, C, g, z), Trunc(T)](
+        λ t => truncMap[FiberOf(A, B, f, fst(t)), T](λ u => (fst(u), concat(path i => g(snd(u)(i)), z, snd(t))), h(fst(t))),
+        truncIsProp(T),
+        k(z)
+    )
+
+// If an injection carries the family f to a surjective family q,
+// every element of B already has a representative in f.
+pub opaque ontoByInjection[A: Type, B: Type, C: Type](
+    f: A -> B,
+    g: B -> C,
+    q: A -> C,
+    inj: Injective(B, C, g),
+    onto: Surjective(A, C, q),
+    beta: Pi(x: A, Path(C, g(f(x)), q(x)))
+): Surjective(A, B, f) =
+    λ y => let F = FiberOf(A, B, f, y) in
+    truncRec[FiberOf(A, C, q, g(y)), Trunc(F)](
+        λ z => inc(F, (fst(z), inj(f(fst(z)), y, concat(beta(fst(z)), g(y), snd(z))))),
+        truncIsProp(F),
+        onto(g(y))
+    )
+
+pub opaque fiberProp.{u = 0, v = 0}[A: Type(u), B: Type(v)](f: A -> B, s: IsSet(B), inj: Injective(A, B, f), y: B): IsProp(FiberOf(A, B, f, y)) =
+    λ u => λ v => subtypePath.{u, v}[A](
+        λ x => Path(B, f(x), y),
+        λ x => s(f(x), y),
+        u,
+        v,
+        inj(fst(u), fst(v), concat(snd(u), f(fst(v)), sym(snd(v))))
+    )
+
+// A small surjection detects propositions in any universe.
+pub opaque bySurjection.{u = 0}[A: Type, B: Type](
+    f: A -> B,
+    onto: Surjective(A, B, f),
+    P: B -> Type(u),
+    h: Pi(x: B, IsProp(P(x))),
+    base: Pi(a: A, P(f(a))),
+    x: B
+): P(x) =
+    truncRec.{u}[FiberOf(A, B, f, x), P(x)](λ t => transport(path i => P(snd(t)(i)), base(fst(t))), h(x), onto(x))
+
+pub opaque byPairs.{u = 0}[A: Type, B: Type](
+    f: A -> B,
+    onto: Surjective(A, B, f),
+    P: B -> B -> Type(u),
+    h: Pi(x: B, Pi(y: B, IsProp(P(x, y)))),
+    base: Pi(a: A, Pi(b: A, P(f(a), f(b)))),
+    x: B,
+    y: B
+): P(x, y) =
+    bySurjection.{u}[A, B](
+        f,
+        onto,
+        λ u => P(u, y),
+        λ u => h(u, y),
+        λ a => bySurjection.{u}[A, B](f, onto, P(f(a)), h(f(a)), base(a), y),
+        x
+    )
+
+pub opaque byTriples[A: Type, B: Type](
+    f: A -> B,
+    onto: Surjective(A, B, f),
+    P: B -> B -> B -> Type,
+    h: Pi(x: B, Pi(y: B, Pi(z: B, IsProp(P(x, y, z))))),
+    base: Pi(a: A, Pi(b: A, Pi(c: A, P(f(a), f(b), f(c))))),
+    x: B,
+    y: B,
+    z: B
+): P(x, y, z) =
+    bySurjection(
+        f,
+        onto,
+        λ u => P(u, y, z),
+        λ u => h(u, y, z),
+        λ a => byPairs(f, onto, P(f(a)), h(f(a)), base(a), y, z),
+        x
+    )

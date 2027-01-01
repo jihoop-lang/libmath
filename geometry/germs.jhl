@@ -1,0 +1,128 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/product.jhl" { Prod }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/truncation.jhl" { Trunc }
+import "sheaf.jhl" {
+    Assignment,
+    Formula,
+    Section,
+    Sheaf,
+    allGerms,
+    domainOf,
+    equalGerms,
+    fiberSet,
+    generatorSection,
+    generators,
+    valueAt
+}
+import "space.jhl" { Near, Open, Points, Space, nearAt, nearBoth, nearMap }
+
+// A representative is an actual section with the required value.
+pub lemma representsGerm(T: Space, H: Sheaf(T), x: Points(T), a: fst(H)(x)): Trunc(Sigma(g: generators(T, H), Sigma(u: fst(domainOf(T, H, g))(x), Path(fst(H)(x), fst(generatorSection(T, H, g))(x)(u), a)))) =
+    allGerms(T, H, x, a)
+
+pub opaque formulaProp(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    a: Assignment(T, H, U),
+    g: generators(T, H),
+    x: Points(T)
+): IsProp(Formula(T, H, U, a, g, x)) =
+    let V = domainOf(T, H, g) in
+    let e = valueAt(T, H, g, x) in
+    let R = λ t: fst(V)(x) => Pi(u: fst(U)(x), Path(fst(H)(x), e(t), a(x, u))) in
+    λ p => λ q => subtypePath[fst(V)(x)](
+        R,
+        λ t => λ r => λ s => path i => λ u => fiberSet(T, H, x, e(t), a(x, u), r(u), s(u), i),
+        p,
+        q,
+        fst(snd(V))(x)(fst(p))(fst(q))
+    )
+
+pub def AgreeAt(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    V: Open(T),
+    a: Section(T, H, U),
+    b: Section(T, H, V),
+    x: Points(T)
+): Type =
+    Pi(u: fst(U)(x), Pi(v: fst(V)(x), Path(fst(H)(x), fst(a)(x)(u), fst(b)(x)(v))))
+
+// Two sections have the same value in the fiber iff they are equal as
+// germs. First reduce to generators, then shrink the two neighborhoods.
+pub opaque sameGerm(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    V: Open(T),
+    a: Section(T, H, U),
+    b: Section(T, H, V),
+    x: Points(T),
+    u: fst(U)(x),
+    v: fst(V)(x),
+    r: Path(fst(H)(x), fst(a)(x)(u), fst(b)(x)(v))
+): Near(T, x, AgreeAt(T, H, U, V, a, b)) =
+    λ Q => λ s => λ k => snd(a)(x)(u)(Q)(s)(λ g => λ m => snd(b)(x)(v)(Q)(s)(λ h => λ n => let G = Formula(T, H, U, fst(a), g) in
+    let K = Formula(T, H, V, fst(b), h) in
+    let p = nearAt(T, x, G, formulaProp(T, H, U, fst(a), g, x), m) in
+    let q = nearAt(T, x, K, formulaProp(T, H, V, fst(b), h, x), n) in
+    let e = path i => hcomp(
+            fst(H)(x),
+            r(i),
+            rev(i),
+            path j => snd(p)(u)(rev(j)),
+            i,
+            path j => snd(q)(v)(rev(j))
+        ) in
+    let w = equalGerms(T, H, g, h, x, fst(p), fst(q), e) in
+    let R = AgreeAt(
+            T,
+            H,
+            domainOf(T, H, g),
+            domainOf(T, H, h),
+            generatorSection(T, H, g),
+            generatorSection(T, H, h)
+        ) in
+    let P = λ y: Points(T) => Prod(G(y), K(y)) in
+    nearMap(
+        T,
+        x,
+        λ y => Prod(P(y), R(y)),
+        AgreeAt(T, H, U, V, a, b),
+        λ y => λ z => λ l => λ t => let d = fst(fst(z)) in
+        let f = snd(fst(z)) in
+        path i => hcomp(
+            fst(H)(y),
+            snd(z)(fst(d))(fst(f))(i),
+            rev(i),
+            path j => snd(d)(l)(j),
+            i,
+            path j => snd(f)(t)(j)
+        ),
+        nearBoth(T, x, P, R, nearBoth(T, x, G, K, m, n), w),
+        Q,
+        s,
+        k
+    )))
+
+pub lemma germValue(
+    T: Space,
+    H: Sheaf(T),
+    U: Open(T),
+    V: Open(T),
+    a: Section(T, H, U),
+    b: Section(T, H, V),
+    x: Points(T),
+    u: fst(U)(x),
+    v: fst(V)(x),
+    t: Near(T, x, AgreeAt(T, H, U, V, a, b))
+): Path(fst(H)(x), fst(a)(x)(u), fst(b)(x)(v)) =
+    t(
+        Path(fst(H)(x), fst(a)(x)(u), fst(b)(x)(v)),
+        fiberSet(T, H, x, fst(a)(x)(u), fst(b)(x)(v)),
+        λ c => λ h => λ w => w(x, h, u, v)
+    )

@@ -1,0 +1,80 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/linear.jhl" { fromRegular }
+import "../algebra/module.jhl" { LinearMap }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, idRingHom }
+import "../data/nat.jhl" { Nat, plusNat, suc, zero }
+import "forms.jhl" { Forms, firstPair, formPair, formsModule, wedgeD, wedgeDLinear }
+import "pullstep.jhl" { FormPairMap, pullNextPair }
+import "symbol.jhl" { wedgeOneLinear }
+
+// Multiplication on the right by y sends a to a·y and da to da ∧ y.
+// Together these are a map of adjacent pairs over the identity of A.
+private def wedgeStart[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    q: Nat,
+    y: Forms[R, A](K, C, h, q)
+): FormPairMap[A, A](C, C, idRingHom(C), firstPair[R, A](K, C, h), formPair[R, A](K, C, h, q)) =
+    (
+        fromRegular[A, Forms[R, A](K, C, h, q)](C, formsModule[R, A](K, C, h, q), y),
+        (
+            wedgeOneLinear[R, A](K, C, h, q, y),
+            λ a => λ b => path i => snd(wedgeDLinear[R, A](K, C, h, q, a))(b)(y)(rev(i))
+        )
+    )
+
+// The same extension that transports pullbacks now transports right
+// multiplication. At each step it preserves the relation da ∧ da = 0.
+pub def wedgePair[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    q: Nat,
+    y: Forms[R, A](K, C, h, q),
+    p: Nat
+): FormPairMap[A, A](C, C, idRingHom(C), formPair[R, A](K, C, h, p), formPair[R, A](K, C, h, plusNat(p, q))) =
+    match p {
+        zero => wedgeStart[R, A](K, C, h, q, y),
+        suc(k) with (F) => pullNextPair[R, A, A](
+                C,
+                C,
+                fst(h),
+                idRingHom(C),
+                formPair[R, A](K, C, h, k),
+                formPair[R, A](K, C, h, plusNat(k, q)),
+                F
+            )
+    }
+
+pub def wedgeRight[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    p: Nat,
+    q: Nat,
+    y: Forms[R, A](K, C, h, q)
+): let X = Forms[R, A](K, C, h) in
+let V = formsModule[R, A](K, C, h) in
+LinearMap[A, X(p), X(plusNat(p, q))](C, V(p), V(plusNat(p, q))) =
+    fst(wedgePair[R, A](K, C, h, q, y, p))
+
+pub def wedge[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    p: Nat,
+    q: Nat,
+    x: Forms[R, A](K, C, h, p),
+    y: Forms[R, A](K, C, h, q)
+): Forms[R, A](K, C, h, plusNat(p, q)) =
+    fst(fst(wedgeRight[R, A](K, C, h, p, q, y)))(x)
+
+// Multiplication commutes with adding an exact one-form on the left.
+pub opaque wedgePrepend[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), p: Nat): Pi(q: Nat, Pi(a: A, Pi(x: Forms[R, A](K, C, h, p), Pi(y: Forms[R, A](K, C, h, q), Path(
+    Forms[R, A](K, C, h, suc(plusNat(p, q))),
+    wedge[R, A](K, C, h, suc(p), q, wedgeD[R, A](K, C, h, p, a, x), y),
+    wedgeD[R, A](K, C, h, plusNat(p, q), a, wedge[R, A](K, C, h, p, q, x, y))
+))))) =
+    λ q => λ a => λ x => λ y => snd(snd(wedgePair[R, A](K, C, h, q, y, p)))(a)(x)

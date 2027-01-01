@@ -1,0 +1,114 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { Above, Below, Int, addInt, intZero }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/natorder.jhl" { NatBefore, decideNat }
+import "../data/natset.jhl" { natSet }
+import "../data/slotindex.jhl" { decideSlot }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, concat3, sym }
+import "../foundations/decidable.jhl" { DecEq, Decidable, decideBy, mapDecision, proved, refuted }
+import "../foundations/empty.jhl" { Empty, absurd, emptyProp }
+import "../foundations/equivalence.jhl" { biInjective }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/truncation.jhl" { inc, truncRec }
+import "intdivision.jhl" { IntDivision, divideIntLaw, divisionUnique, quotientInt, remainderInt }
+import "intdomain.jhl" { absZeroInt, decideIntZero, nonzeroInt }
+import "integerring.jhl" { mulInt, mulIntComm }
+import "intgroup.jhl" { integerGroup }
+import "intmod.jhl" { IntMod, intModZero }
+import "intreduction.jhl" { IntDivides, intDividesProp }
+import "intremainders.jhl" { intModSlots }
+import "intunits.jhl" { absInt }
+import "subgroup.jhl" { difference, differenceUnique, mulDifference }
+
+private opaque positive(n: Nat): (Path(Nat, n, zero) -> Empty) -> NatBefore(zero, n) =
+    match n {
+        zero => λ no => absurd(NatBefore(zero, zero), no(refl)),
+        suc(_) => λ no => refl
+    }
+
+// When a solution exists, uniqueness of division forces zero remainder.
+pub opaque factorRemainder(d: Int, h: Path(Int, d, intZero) -> Empty, m: Int, q: FiberOf(Int, Int, mulInt(d), m)): Path(Nat, remainderInt(d, h, m), zero) =
+    let b = positive(absInt(d), λ p => h(absZeroInt(d, p))) in
+    let t: IntDivision(d, m) = (fst(q), ((zero, b), snd(q))) in
+    let u = snd(divisionUnique(d, h, m))(t) in
+    path i => fst(fst(snd(u(i))))
+
+pub def remainderFactor(
+    d: Int,
+    h: Path(Int, d, intZero) -> Empty,
+    m: Int,
+    p: Path(Nat, remainderInt(d, h, m), zero)
+): FiberOf(Int, Int, mulInt(d), m) =
+    let q = quotientInt(d, h, m) in
+    (
+        q,
+        concat(path i => addInt(mulInt(d, q), Above(p(rev(i)))), m, divideIntLaw(d, h, m))
+    )
+
+pub def intDividesRemainder(d: Int, h: Path(Int, d, intZero) -> Empty, m: Int): BiEquiv(IntDivides(d, m), Path(Nat, remainderInt(d, h, m), zero)) =
+    let P = Path(Nat, remainderInt(d, h, m), zero) in
+    let F = FiberOf(Int, Int, mulInt(d), m) in
+    let s = natSet(remainderInt(d, h, m), zero) in
+    propEquiv[IntDivides(d, m), P](
+        intDividesProp(d, m),
+        s,
+        truncRec[F, P](factorRemainder(d, h, m), s),
+        λ p => inc(F, remainderFactor(d, h, m, p))
+    )
+
+// A successful decision returns the factor, including for negative
+// inputs. In the exceptional equation 0 * q = 0 choose q = 0.
+pub def decideIntFactor(d: Int, m: Int): Decidable(FiberOf(Int, Int, mulInt(d), m)) =
+    let F = FiberOf(Int, Int, mulInt(d), m) in
+    match decideIntZero(d) {
+        proved(z) => mapDecision[Path(Int, m, intZero), F](
+                λ p => (intZero, sym(p)),
+                λ q => concat3(
+                    sym(snd(q)),
+                    mulInt(intZero, fst(q)),
+                    path i => mulInt(z(i), fst(q)),
+                    intZero,
+                    mulIntComm(intZero, fst(q))
+                ),
+                decideIntZero(m)
+            ),
+        refuted(h) => mapDecision[Path(Nat, remainderInt(d, h, m), zero), F](
+                remainderFactor(d, h, m),
+                factorRemainder(d, h, m),
+                decideNat(remainderInt(d, h, m), zero)
+            )
+    }
+
+pub def decideIntDivides(d: Int, m: Int): Decidable(IntDivides(d, m)) =
+    let F = FiberOf(Int, Int, mulInt(d), m) in
+    match decideIntFactor(d, m) {
+        proved(q) => proved(IntDivides(d, m), inc(F, q)),
+        refuted(no) => refuted(IntDivides(d, m), truncRec[F, Empty](no, emptyProp))
+    }
+
+pub def decideInt(x: Int, y: Int): Decidable(Path(Int, x, y)) =
+    let d = difference(integerGroup, x, y) in
+    mapDecision[Path(Int, d, intZero), Path(Int, x, y)](
+        λ p => concat(path i => addInt(x, p(rev(i))), y, mulDifference(integerGroup, x, y)),
+        λ q => sym(differenceUnique(integerGroup, x, y, intZero, q)),
+        decideIntZero(d)
+    )
+
+private def decideFiniteMod(d: Int, h: Path(Int, d, intZero) -> Empty): DecEq(IntMod(d)) =
+    let e = intModSlots(d, h) in
+    decideBy[IntMod(d), Slot(absInt(d))](fst(e), biInjective(fst(e), snd(e)), decideSlot(absInt(d)))
+
+pub def decideIntMod(d: Int): DecEq(IntMod(d)) =
+    match d {
+        Above(m) => match m {
+                zero => decideBy[IntMod(intZero), Int](
+                        fst(intModZero),
+                        biInjective(fst(intModZero), snd(intModZero)),
+                        decideInt
+                    ),
+                suc(n) => decideFiniteMod(Above(suc(n)), nonzeroInt(Above(suc(n)), refl))
+            },
+        Below(n) => decideFiniteMod(Below(n), nonzeroInt(Below(n), refl))
+    }

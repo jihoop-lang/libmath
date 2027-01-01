@@ -1,0 +1,85 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/generatedring.jhl" { LinearGenerators }
+import "../algebra/group.jhl" { mul }
+import "../algebra/linear.jhl" { composeLinear }
+import "../algebra/linearrelations.jhl" { LinearRelations }
+import "../algebra/linearsum.jhl" { sumLinear }
+import "../algebra/module.jhl" { LinearMap, Module }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/simplex.jhl" { SimplexOp, finalOp }
+import "module.jhl" { SimplicialModule, moduleAct }
+import "triangles.jhl" { TriangleLaw, triangleFirst, triangleMiddle }
+
+private def one(): Nat = suc(zero)
+
+private def two(): Nat = suc(one)
+
+// Faces a,b,c in order on a generating family of triangles.
+pub def GeneratorFaces[A: Type, X: Nat -> Type, J: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    w: J -> X(two),
+    a: J -> X(one),
+    b: J -> X(one),
+    c: J -> X(one)
+): Type =
+    let d = moduleAct[A, X](C, S, two, one) in
+    Pi(x: J, Sigma(p: Path(X(one), d(triangleFirst, w(x)), a(x)), Sigma(q: Path(X(one), d(triangleMiddle, w(x)), b(x)), Path(X(one), d(finalOp(one), w(x)), c(x)))))
+
+pub def GeneratorTriangles[A: Type, B: Type, J: Type](C: CommRing(A), V: Module(A, B, C), a: J -> B, b: J -> B, c: J -> B): LinearRelations[A, B](C, V) =
+    λ M => λ W => λ f => let h = fst(fst(f)) in
+    Pi(x: J, Path(M, h(b(x)), mul(fst(fst(W)), h(c(x)), h(a(x)))))
+
+pub opaque triangleOnGenerators[A: Type, X: Nat -> Type, J: Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    w: J -> X(two),
+    a: J -> X(one),
+    b: J -> X(one),
+    c: J -> X(one),
+    faces: GeneratorFaces[A, X, J](C, S, w, a, b, c),
+    W: Module(A, M, C),
+    f: LinearMap[A, X(one), M](C, fst(S)(one), W),
+    law: TriangleLaw[A, X, M](C, S, W, f)
+): GeneratorTriangles[A, X(one), J](C, fst(S)(one), a, b, c, M, W, f) =
+    let h = fst(fst(f)) in
+    λ x => path k => hcomp(
+        M,
+        law(w(x), k),
+        rev(k),
+        path r => h(fst(snd(faces(x)))(r)),
+        k,
+        path r => mul(fst(fst(W)), h(snd(snd(faces(x)))(r)), h(fst(faces(x))(r)))
+    )
+
+pub opaque triangleFromGenerators[A: Type, X: Nat -> Type, J: Type, M: Type](
+    C: CommRing(A),
+    S: SimplicialModule(C, X),
+    w: J -> X(two),
+    span: LinearGenerators[A, J, X(two)](C, fst(S)(two), w),
+    a: J -> X(one),
+    b: J -> X(one),
+    c: J -> X(one),
+    faces: GeneratorFaces[A, X, J](C, S, w, a, b, c),
+    W: Module(A, M, C),
+    f: LinearMap[A, X(one), M](C, fst(S)(one), W),
+    law: GeneratorTriangles[A, X(one), J](C, fst(S)(one), a, b, c, M, W, f)
+): TriangleLaw[A, X, M](C, S, W, f) =
+    let V = fst(S) in
+    let h = fst(fst(f)) in
+    let g = λ j: SimplexOp(two, one) => composeLinear[A, X(two), X(one), M](C, V(two), V(one), W, fst(snd(S))(two)(one)(j), f) in
+    span(
+        M,
+        W,
+        g(triangleMiddle),
+        sumLinear[A, X(two), M](C, V(two), W, g(finalOp(one)), g(triangleFirst)),
+        λ x => path k => hcomp(
+            M,
+            law(x, k),
+            rev(k),
+            path j => h(fst(snd(faces(x)))(rev(j))),
+            k,
+            path j => mul(fst(fst(W)), h(snd(snd(faces(x)))(rev(j))), h(fst(faces(x))(rev(j))))
+        )
+    )

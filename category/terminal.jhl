@@ -1,0 +1,80 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/sets.jhl" { propSet }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "category.jhl" { Category, Hom, catId, compose, idThen, makeCategory, thenId }
+import "functor.jhl" { Functor, Transformation, composeFunctor, joinFunctorLaw, mapId, transformationExt }
+
+pub def terminalCategory(): Category(One) =
+    makeCategory[One](
+        λ x => λ y => One,
+        λ x => star,
+        λ x => λ y => λ z => λ f => λ g => star,
+        λ x => λ y => propSet[One](contrProp[One](oneContr)),
+        (
+            λ x => λ y => onePath,
+            (
+                λ x => λ y => onePath,
+                λ x => λ y => λ z => λ w => λ f => λ g => λ h => refl
+            )
+        )
+    )
+
+pub def pointFunctor.{b = 0, w = 0}[B: Type(b)](D: Category.{b, w}(B), d: B): Functor.{0, 0, b, w}[One, B](terminalCategory, D) =
+    (
+        λ x => d,
+        (
+            λ x => λ y => λ f => catId(D, d),
+            (
+                λ x => refl,
+                λ x => λ y => λ z => λ f => λ g => sym(idThen(D, d, d, catId(D, d)))
+            )
+        )
+    )
+
+// Given L : D -> E, a transformation from the point at s to the
+// restriction of L to d is determined by a single map s -> L(d).
+pub def pointEvaluation.{b = 0, w = 0, c = 0, v = 0}[B: Type(b), T: Type(c)](
+    D: Category.{b, w}(B),
+    E: Category.{c, v}(T),
+    d: B,
+    s: T,
+    L: Functor.{b, w, c, v}[B, T](D, E)
+): let F = pointFunctor.{b, w}[B](D, d) in
+let G = pointFunctor.{c, v}[T](E, s) in
+let H = composeFunctor.{0, 0, b, w, c, v}[One, B, T](terminalCategory, D, E, F, L) in
+BiEquiv(Transformation.{0, 0, c, v}[One, T](terminalCategory, E, G, H), Hom(E, s, fst(L)(d))) =
+    let F = pointFunctor.{b, w}[B](D, d) in
+    let G = pointFunctor.{c, v}[T](E, s) in
+    let H = composeFunctor.{0, 0, b, w, c, v}[One, B, T](terminalCategory, D, E, F, L) in
+    let N = Transformation.{0, 0, c, v}[One, T](terminalCategory, E, G, H) in
+    let t = fst(L)(d) in
+    let M = Hom(E, s, t) in
+    let q = mapId.{b, w, c, v}[B, T](D, E, L, d) in
+    let lift: M -> N = λ h => (
+            λ x => h,
+            λ x => λ y => λ f => joinFunctorLaw(
+                path i => compose(E, s, t, t, h, q(i)),
+                compose(E, s, s, t, catId(E, s), h),
+                joinFunctorLaw(
+                    thenId(E, s, t, h),
+                    compose(E, s, s, t, catId(E, s), h),
+                    sym(idThen(E, s, t, h))
+                )
+            )
+        ) in
+    equiv_[N, M](
+        λ r => fst(r)(star),
+        lift,
+        λ r => transformationExt.{0, 0, c, v}[One, T](
+            terminalCategory,
+            E,
+            G,
+            H,
+            lift(fst(r)(star)),
+            r,
+            λ x => path i => fst(r)(onePath(x, i))
+        ),
+        λ h => refl
+    )

@@ -1,0 +1,125 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { groupSet, unitMul }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive, ringZero }
+import "../algebra/ringhom.jhl" { addHom, mapZero }
+import "../algebra/subgroup.jhl" { difference, differenceUnique }
+import "../data/nat.jhl" { Nat }
+import "../data/slots.jhl" { Slot }
+import "../foundations/cubical.jhl" { concat, sym }
+import "based.jhl" { basedCycle, pointFunction }
+import "basedpi.jhl" { basedPi }
+import "cycles.jhl" { PiCycle, piClass, piCycleExt, piExt }
+import "homotopypi.jhl" { centeredValue, homotopicCycles }
+import "interval.jhl" { lowCut }
+import "pi.jhl" { SimplicialPi, simplicialPiGroup }
+import "pimap.jhl" { WeakEquivalence, mapCycle, mapPi }
+import "sethomotopy.jhl" { SimplicialRetraction }
+import "simplicial.jhl" { SimplicialHom, SimplicialRing }
+
+pub opaque sectionOnCycles[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    r: SimplicialRetraction[X, Y](S, T, h),
+    n: Nat,
+    y: PiCycle[Y](T, n)
+): Path(
+    PiCycle[Y](T, n),
+    mapCycle[X, Y](S, T, h, n, basedCycle[Y, X](T, S, pointFunction[Y, X](T, S, fst(r)), n, y)),
+    y
+) =
+    let C = fst(S)(n) in
+    let D = fst(T)(n) in
+    let a = fst(fst(y)) in
+    let z = ringZero(fst(D)) in
+    let s = fst(fst(r))(n) in
+    let p = fst(snd(r))(n) in
+    let x = basedCycle[Y, X](T, S, pointFunction[Y, X](T, S, fst(r)), n, y) in
+    let G = additive(fst(D)) in
+    let q = mapDifference[X(n), Y(n)](additive(fst(C)), G, addHom[X(n), Y(n)](C, D, fst(h)(n)), s(z), s(a)) in
+    piCycleExt[Y](
+        T,
+        n,
+        mapCycle[X, Y](S, T, h, n, x),
+        y,
+        path i => hcomp(
+            Y(n),
+            difference(G, p(z, i), p(a, i)),
+            rev(i),
+            path j => q(rev(j)),
+            i,
+            path j => differenceUnique(G, z, a, a, unitMul(G, a), rev(j))
+        )
+    )
+
+pub opaque retractOnCycles[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    r: SimplicialRetraction[X, Y](S, T, h),
+    n: Nat,
+    x: PiCycle[X](S, n)
+): Path(
+    SimplicialPi[X](S, n),
+    piClass[X](S, n, x),
+    piClass[X](
+        S,
+        n,
+        basedCycle[Y, X](T, S, pointFunction[Y, X](T, S, fst(r)), n, mapCycle[X, Y](S, T, h, n, x))
+    )
+) =
+    let H = snd(snd(r)) in
+    let s = fst(fst(r))(n) in
+    let a = fst(fst(x)) in
+    let l = centeredValue[X, X](S, S, fst(H), n, lowCut(Slot(n)), λ b => b, fst(snd(snd(H)))(n), refl, a) in
+    let q = snd(snd(snd(H)))(n) in
+    let z = ringZero(fst(fst(T)(n))) in
+    let b = concat(
+            q(ringZero(fst(fst(S)(n)))),
+            s(z),
+            path i => s(mapZero[X(n), Y(n)](fst(S)(n), fst(T)(n), fst(h)(n), i))
+        ) in
+    let y = basedCycle[Y, X](T, S, pointFunction[Y, X](T, S, fst(r)), n, mapCycle[X, Y](S, T, h, n, x)) in
+    homotopicCycles[X, X](
+        S,
+        S,
+        fst(H),
+        fst(snd(H)),
+        n,
+        x,
+        x,
+        y,
+        l,
+        path i => difference(additive(fst(fst(S)(n))), b(i), q(a, i))
+    )
+
+// The inverse on π is induced by y ↦ s(y) − s(0). No choice of a cycle
+// representative and no algebra structure on the section are required.
+pub opaque weakRetraction[X: Nat -> Type, Y: Nat -> Type](
+    S: SimplicialRing(X),
+    T: SimplicialRing(Y),
+    h: SimplicialHom[X, Y](S, T),
+    r: SimplicialRetraction[X, Y](S, T, h)
+): WeakEquivalence[X, Y](S, T, h) =
+    λ n => let P = SimplicialPi[X](S, n) in
+    let Q = SimplicialPi[Y](T, n) in
+    let u = fst(mapPi[X, Y](S, T, h, n)) in
+    let v = basedPi[Y, X](T, S, pointFunction[Y, X](T, S, fst(r)), n) in
+    let a = piExt[X, P](
+            S,
+            n,
+            groupSet[P](simplicialPiGroup[X](S, n)),
+            λ x => v(u(x)),
+            λ x => x,
+            λ x => sym(retractOnCycles[X, Y](S, T, h, r, n, x))
+        ) in
+    let b = piExt[Y, Q](
+            T,
+            n,
+            groupSet[Q](simplicialPiGroup[Y](T, n)),
+            λ y => u(v(y)),
+            λ y => y,
+            λ y => path i => piClass[Y](T, n, sectionOnCycles[X, Y](S, T, h, r, n, y, i))
+        ) in
+    ((v, λ x => path i => a(i, x)), (v, λ y => path i => b(i, y)))

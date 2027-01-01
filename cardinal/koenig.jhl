@@ -1,0 +1,98 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/natset.jhl" { natSet }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/decidable.jhl" { Decidable, decisionProp, proved, refuted }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { truncRec }
+import "arithmetic.jhl" { cardPow, expObject }
+import "bernstein.jhl" { ExcludedMiddle, cardLTOfNe }
+import "beth.jhl" { bethOmega, bethOmegaSet, bethSet }
+import "cantor.jhl" { CardOnto, Surjection, cantorDiagonal, cardOntoPath, diagonalMisses }
+import "countable.jhl" { aleph0, decideNat, natObject }
+import "family.jhl" { cardProduct, cardSum, prodFamily, sumFamily }
+import "order.jhl" { CardLT, cardLE }
+
+// A constructive form of Koenig's diagonal argument. Given a way to
+// miss any enumeration in each coordinate, miss a proposed enumeration
+// of the product by the tagged sum. No choice of missing values is hidden.
+pub def Escape(A: Type, B: Type): Type =
+    Pi(f: A -> B, Sigma(y: B, Pi(x: A, Path(B, f(x), y) -> Empty)))
+
+pub lemma escapeNotOnto[A: Type, B: Type](miss: Escape(A, B), f: A -> B): Surjective(A, B, f) -> Empty =
+    let t = miss(f) in
+    λ onto => truncRec[FiberOf(A, B, f, fst(t)), Empty](λ z => snd(t)(fst(z))(snd(z)), emptyProp, onto(fst(t)))
+
+pub def koenigDiagonal(
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    Y: fst(I_) -> SetObject,
+    miss: Pi(i: fst(I_), Escape(fst(X(i)), fst(Y(i))))
+): Escape(fst(sumFamily(I_, X)), fst(prodFamily(I_, Y))) =
+    λ f => let d = λ i: fst(I_) => miss(i, λ x => f((i, x), i)) in
+    (λ i => fst(d(i)), λ z => λ p => snd(d(fst(z)))(snd(z))(path j => p(j, fst(z))))
+
+pub lemma koenigNoSurjection(
+    I_: SetObject,
+    X: fst(I_) -> SetObject,
+    Y: fst(I_) -> SetObject,
+    miss: Pi(i: fst(I_), Escape(fst(X(i)), fst(Y(i))))
+): CardOnto(cardSum(I_, X), cardProduct(I_, Y)) -> Empty =
+    let A = fst(sumFamily(I_, X)) in
+    let B = fst(prodFamily(I_, Y)) in
+    let d = koenigDiagonal(I_, X, Y, miss) in
+    truncRec[Surjection(A, B), Empty](λ s => escapeNotOnto[A, B](d, fst(s), snd(s)), emptyProp)
+
+// Read the component at a specified tag. Outside that component we
+// need a default value, here the constantly false predicate.
+pub def readStage(n: Nat, m: Nat, x: fst(bethSet(m)), d: Decidable(Path(Nat, m, suc(n)))): fst(bethSet(suc(n))) =
+    match d {
+        proved(p) => transport(path i => fst(bethSet(p(i))), x),
+        refuted(_) => λ a => false
+    }
+
+pub def projectStage(n: Nat, t: fst(bethOmegaSet)): fst(bethSet(suc(n))) =
+    readStage(n, fst(t), snd(t), decideNat(fst(t), suc(n)))
+
+pub opaque projectHere(n: Nat, x: fst(bethSet(suc(n)))): Path(fst(bethSet(suc(n))), projectStage(n, (suc(n), x)), x) =
+    let m = suc(n) in
+    let p = decisionProp[Path(Nat, m, m)](natSet(m, m), decideNat(m, m), proved(Path(Nat, m, m), refl)) in
+    concat[fst(bethSet(m)), projectStage(n, (m, x)), readStage(n, m, x, p(i1))](
+        path i => readStage(n, m, x, p(i)),
+        x,
+        path i => transp(path j => fst(bethSet(m)), i, x)
+    )
+
+// At coordinate n, use a missing binary predicate on stage n and
+// place it in stage n+1. This beats every row tagged with n.
+pub def escapeStage(n: Nat): Escape(fst(bethSet(n)), fst(bethOmegaSet)) =
+    λ f => let A = fst(bethSet(n)) in
+    let rows = λ x: A => projectStage(n, f(x)) in
+    let d = cantorDiagonal[A](rows) in
+    (
+        (suc(n), d),
+        λ x => λ p => diagonalMisses[A](
+            rows,
+            x,
+            concat[A -> Bool, rows(x), projectStage(n, (suc(n), d))](path i => projectStage(n, p(i)), d, projectHere(n, d))
+        )
+    )
+
+pub lemma bethOmegaNoEnumeration(): CardOnto(bethOmega, cardPow(bethOmega, aleph0)) -> Empty =
+    koenigNoSurjection(natObject, bethSet, λ n => bethOmegaSet, escapeStage)
+
+pub lemma bethOmegaPowLT(em: ExcludedMiddle): CardLT(bethOmega, cardPow(bethOmega, aleph0)) =
+    let sequences = expObject(bethOmegaSet, natObject) in
+    cardLTOfNe(
+        em,
+        bethOmega,
+        cardPow(bethOmega, aleph0),
+        cardLE(
+            bethOmegaSet,
+            sequences,
+            (λ x => λ n => x, λ x => λ y => λ p => path i => p(i, zero))
+        ),
+        λ p => bethOmegaNoEnumeration(cardOntoPath(p))
+    )

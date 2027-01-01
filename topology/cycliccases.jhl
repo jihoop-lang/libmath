@@ -1,0 +1,76 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/intmod.jhl" { IntMod, intMod, intModOne, intModOnto, intModTwo, intModZero }
+import "../algebra/intpower.jhl" { intOne, intTwo }
+import "../algebra/parity.jhl" { oddUp }
+import "../data/integer.jhl" { Int, intZero, successor, up }
+import "../data/intset.jhl" { intSet }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat3, sym }
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/fibers.jhl" { contrAlong, isContrProp }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet, boolSet }
+import "../foundations/surjection.jhl" { bySurjection }
+import "circle.jhl" { Circle_, base, circleCover, coverBeta, loop }
+import "connected.jhl" { circleConnected, connectedPropAt }
+import "cycliccover.jhl" { CyclicCover, circleFamilyEquiv, residueRotation }
+import "sheets.jhl" { Color, Sheet, colorSwap, sheetEquiv }
+import "universal.jhl" { circleCoverContr }
+import "winding.jhl" { Cover }
+
+// To identify a cyclic cover with a given permutation, check only the
+// labels represented by integers and their immediate successors.
+pub def cyclicLabels(
+    d: Int,
+    B: Type,
+    s: IsSet(B),
+    p: BiEquiv(B, B),
+    e: BiEquiv(IntMod(d), B),
+    step: Pi(n: Int, Path(B, fst(p)(fst(e)(intMod(d, n))), fst(e)(intMod(d, up(n))))),
+    t: Circle_
+): BiEquiv(CyclicCover(d, t), circleCover(p, t)) =
+    let a = λ r: IntMod(d) => fst(p)(fst(e)(r)) in
+    let b = λ r: IntMod(d) => fst(e)(fst(residueRotation(d))(r)) in
+    let h = bySurjection(
+            intMod(d),
+            intModOnto(d),
+            λ r => Path(B, a(r), b(r)),
+            λ r => s(a(r), b(r)),
+            step
+        ) in
+    circleFamilyEquiv(
+        CyclicCover(d),
+        circleCover(p),
+        e,
+        λ r => concat3(
+            coverBeta(p, fst(e)(r)),
+            b(r),
+            h(r),
+            fst(e)(transport(path i => CyclicCover(d, loop(i)), r)),
+            path i => fst(e)(coverBeta(residueRotation(d), r, rev(i)))
+        ),
+        t
+    )
+
+pub def cyclicZero(t: Circle_): BiEquiv(CyclicCover(intZero, t), Cover(t)) =
+    cyclicLabels(intZero, Int, intSet, successor, intModZero, λ n => refl, t)
+
+pub def cyclicZeroTotal(): IsContr(Sigma(t: Circle_, CyclicCover(intZero, t))) =
+    contrAlong(fiberwiseSigma[Circle_](CyclicCover(intZero), Cover, cyclicZero), circleCoverContr)
+
+pub def cyclicOne(t: Circle_): IsContr(CyclicCover(intOne, t)) =
+    connectedPropAt[Circle_](
+        base,
+        circleConnected,
+        λ x => IsContr(CyclicCover(intOne, x)),
+        λ x => isContrProp(CyclicCover(intOne, x)),
+        base,
+        intModOne,
+        t
+    )
+
+pub def cyclicTwo(t: Circle_): BiEquiv(CyclicCover(intTwo, t), Color(t)) =
+    cyclicLabels(intTwo, Bool, boolSet, colorSwap, intModTwo, λ n => sym(oddUp(n)), t)
+
+pub def cyclicSheets(t: Circle_): BiEquiv(CyclicCover(intTwo, t), Sheet(t)) =
+    composeEquiv[CyclicCover(intTwo, t), Color(t), Sheet(t)](cyclicTwo(t), reverseEquiv(sheetEquiv(t)))

@@ -1,0 +1,169 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { AbelianGroup, groupSet, unit }
+import "../algebra/grouphom.jhl" { composeHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derham/forms.jhl" { formsModule }
+import "../derham/generators.jhl" { formsHomExt }
+import "../derham/readsymbol.jhl" { FormFunctional, readFormSymbol, readSymbolAlternates, readSymbolLaws }
+import "../derham/symboldescent.jhl" { descendSymbolLaws }
+import "../derham/symbols.jhl" { AlternatingSymbol, extendFormSymbol }
+import "../foundations/surjection.jhl" { Surjective, bySurjection }
+import "../foundations/unit.jhl" { star }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algBase, algRing }
+import "pull.jhl" {
+    AlgebraForms,
+    algebraFormsModule,
+    algebraWedgeD,
+    pullAlgebraForms,
+    pullForm,
+    pullFormScale,
+    pullFormWedge
+}
+import "surjection.jhl" { pullFormOnto }
+
+pub def OnForms[R: Type, N: Type](K: CommRing(R), A: RAlgebra(K), G: AbelianGroup(N)): Nat -> Type =
+    FormFunctional[R, fst(A), N](K, algRing(K, A), algBase(K, A), G)
+
+pub def FormFactor[R: Type, N: Type](
+    K: CommRing(R),
+    P: RAlgebra(K),
+    A: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, P, G, p)
+): Type =
+    Sigma(w: OnForms[R, N](K, A, G, p), Pi(x: AlgebraForms(K, P, p), Path(N, fst(w)(pullForm(K, P, A, u, p, x)), fst(t)(x))))
+
+// For each a in A we have a functional on lower forms. On the image
+// of a lifted pair it must return t(db ∧ y).
+pub def SymbolFactor[R: Type, N: Type](
+    K: CommRing(R),
+    P: RAlgebra(K),
+    A: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, P, G, suc(p))
+): Type =
+    Sigma(g: fst(A) -> OnForms[R, N](K, A, G, p), Pi(b: fst(P), Pi(y: AlgebraForms(K, P, p), Path(
+        N,
+        fst(g(fst(fst(u))(b)))(pullForm(K, P, A, u, p, y)),
+        fst(t)(algebraWedgeD(K, P, p, b, y))
+    ))))
+
+// Lift the repeated entry just once. This retains the alternating
+// relation in characteristic two.
+private opaque descendRepeat[R: Type, N: Type](
+    K: CommRing(R),
+    P: RAlgebra(K),
+    A: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    onto: Surjective(fst(P), fst(A), fst(fst(u))),
+    G: AbelianGroup(N),
+    p: Nat
+): Pi(t: OnForms[R, N](K, P, G, suc(p)), Pi(g: SymbolFactor[R, N](K, P, A, u, G, p, t), AlternatingSymbol[R, fst(A), N](K, algRing(K, A), algBase(K, A), G, p, fst(g)))) =
+    let f = fst(fst(u)) in
+    let q = pullForm(K, P, A, u) in
+    let H = fst(G) in
+    let z = unit(H) in
+    match p {
+        zero => λ t => λ g => star,
+        suc(n) => λ t => λ g => let X = AlgebraForms(K, P, n) in
+            let Y = AlgebraForms(K, A, n) in
+            let v = pullFormOnto(K, P, A, u, onto, n) in
+            let w = algebraWedgeD(K, A, n) in
+            let r = λ a: fst(A) => fst(fst(g)(a)) in
+            let k = λ a: fst(A) => λ y: Y => r(a, w(a, y)) in
+            let alt = readSymbolAlternates[R, fst(P), N](K, algRing(K, P), algBase(K, P), G, suc(n), t) in
+            λ a => λ y => bySurjection[fst(P), fst(A)](
+                f,
+                onto,
+                λ b => Path(N, k(b, y), z),
+                λ b => groupSet(H, k(b, y), z),
+                λ b => bySurjection[X, Y](
+                    q(n),
+                    v,
+                    λ l => Path(N, k(f(b), l), z),
+                    λ l => groupSet(H, k(f(b), l), z),
+                    λ x => path i => hcomp(
+                        N,
+                        snd(g)(b)(algebraWedgeD(K, P, n, b, x))(i),
+                        rev(i),
+                        path j => r(f(b), pullFormWedge(K, P, A, u, n, b, x, j)),
+                        i,
+                        path j => alt(b, x, j)
+                    ),
+                    y
+                ),
+                a
+            )
+    }
+
+// Reduce descent in degree p+1 to descent on the products db ∧ y.
+pub opaque factorOnSymbols[R: Type, N: Type](
+    K: CommRing(R),
+    P: RAlgebra(K),
+    A: RAlgebra(K),
+    u: AlgMap(K, P, A),
+    onto: Surjective(fst(P), fst(A), fst(fst(u))),
+    G: AbelianGroup(N),
+    p: Nat,
+    t: OnForms[R, N](K, P, G, suc(p)),
+    g: SymbolFactor[R, N](K, P, A, u, G, p, t)
+): FormFactor[R, N](K, P, A, u, G, suc(p), t) =
+    let B = algRing(K, P) in
+    let C = algRing(K, A) in
+    let j = algBase(K, P) in
+    let h = algBase(K, A) in
+    let X = AlgebraForms(K, P) in
+    let Y = AlgebraForms(K, A) in
+    let l = descendSymbolLaws[R, fst(P), fst(A), X(p), Y(p), N](
+            B,
+            C,
+            fst(j),
+            fst(h),
+            fst(u),
+            snd(u),
+            onto,
+            formsModule[R, fst(P)](K, B, j, p),
+            formsModule[R, fst(A)](K, C, h, p),
+            pullForm(K, P, A, u, p),
+            pullFormOnto(K, P, A, u, onto, p),
+            pullFormScale(K, P, A, u, p),
+            G,
+            readFormSymbol[R, fst(P), N](K, B, j, G, p, t),
+            fst(g),
+            snd(g),
+            readSymbolLaws[R, fst(P), N](K, B, j, G, p, t)
+        ) in
+    let w = extendFormSymbol[R, fst(A), N](K, C, h, G, p, fst(g), l, descendRepeat[R, N](K, P, A, u, onto, G, p, t, g)) in
+    let k = suc(p) in
+    let a = composeHom[X(k), Y(k), N](
+            fst(fst(algebraFormsModule(K, P, k))),
+            fst(fst(algebraFormsModule(K, A, k))),
+            fst(G),
+            fst(pullAlgebraForms(K, P, A, u, k)),
+            fst(w)
+        ) in
+    (
+        fst(w),
+        formsHomExt[R, fst(P), N](
+            K,
+            B,
+            j,
+            G,
+            p,
+            a,
+            t,
+            λ b => λ x => path i => hcomp(
+                N,
+                snd(w)(fst(fst(u))(b))(pullForm(K, P, A, u, p, x))(i),
+                rev(i),
+                path r => fst(fst(w))(pullFormWedge(K, P, A, u, p, b, x, rev(r))),
+                i,
+                path r => snd(g)(b)(x)(r)
+            )
+        )
+    )

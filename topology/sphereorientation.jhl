@@ -1,0 +1,120 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { xor2 }
+import "../algebra/integerring.jhl" { integerRing }
+import "../algebra/intgroup.jhl" { negInt }
+import "../algebra/intunits.jhl" {
+    absInt,
+    intNegative,
+    integerUnitCriterion,
+    integerUnitSign,
+    signedOne,
+    signedOneNegative
+}
+import "../algebra/localring.jhl" { IsUnit }
+import "../data/integer.jhl" { Int }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/cubical.jhl" { concat, concat3, equiv_, idEquiv, sym }
+import "../foundations/decidable.jhl" { Decidable }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/sets.jhl" { boolSet }
+import "../foundations/settrunc.jhl" { SetTrunc, setTruncClasses }
+import "../foundations/truncation.jhl" { Trunc, truncMap }
+import "../foundations/univalence.jhl" { equivExt }
+import "degree.jhl" {
+    DegreeLaws,
+    decideAtDegree,
+    degreeBiInv,
+    degreeSignCompose,
+    degreeUnit,
+    degreeUnitEquiv
+}
+import "hopf.jhl" { degreeSurface, sphereDegree }
+import "pi2.jhl" { degreeReverse }
+import "sphere.jhl" { Sphere, pole, sphereInd, sphereRec, surface }
+import "sphereaction.jhl" { sphereMapDegreeCompose }
+import "spheremaps.jhl" {
+    sameMapDegree,
+    sphereMapClasses,
+    sphereMapDegree,
+    sphereMapDegreeId,
+    sphereMapDegreeSquare
+}
+
+pub def sphereDegreeLaws(): DegreeLaws[Sphere](sphereMapClasses) =
+    (sphereMapDegreeId, sphereMapDegreeCompose)
+
+pub def sphereDegreeUnit(f: Sphere -> Sphere, h: BiInv(Sphere, Sphere, f)): IsUnit(integerRing, sphereMapDegree(f)) =
+    degreeUnit[Sphere](sphereMapClasses, sphereDegreeLaws, f, h)
+
+pub def unitSphereDegree(f: Sphere -> Sphere, u: IsUnit(integerRing, sphereMapDegree(f))): BiInv(Sphere, Sphere, f) =
+    degreeBiInv[Sphere](sphereMapClasses, sphereDegreeLaws, f, u)
+
+pub def sphereUnitEquiv(f: Sphere -> Sphere): BiEquiv(BiInv(Sphere, Sphere, f), IsUnit(integerRing, sphereMapDegree(f))) =
+    degreeUnitEquiv[Sphere](sphereMapClasses, sphereDegreeLaws, f)
+
+pub def sphereEquivalenceCriterion(f: Sphere -> Sphere): BiEquiv(BiInv(Sphere, Sphere, f), Path(Nat, absInt(sphereMapDegree(f)), suc(zero))) =
+    composeEquiv(sphereUnitEquiv(f), integerUnitCriterion(sphereMapDegree(f)))
+
+// A concrete orientation reversal negates the first dimension
+// of the generating square. Two reversals cancel by induction.
+pub def reflectSphere(): Sphere -> Sphere = sphereRec(pole, sym(surface))
+
+pub lemma reflectSphereTwice(x: Sphere): Path(Sphere, reflectSphere(reflectSphere(x)), x) =
+    sphereInd(
+        λ y => Path(Sphere, reflectSphere(reflectSphere(y)), y),
+        refl,
+        path i => path j => refl(surface(i, j)),
+        x
+    )
+
+pub def sphereReflection(): BiEquiv(Sphere, Sphere) =
+    equiv_[Sphere, Sphere](reflectSphere, reflectSphere, reflectSphereTwice, reflectSphereTwice)
+
+pub lemma sphereReflectionDegree(): Path(Int, sphereMapDegree(reflectSphere), signedOne(true)) =
+    concat3(
+        sphereMapDegreeSquare(sym(surface)),
+        negInt(sphereDegree(surface)),
+        degreeReverse(surface),
+        signedOne(true),
+        path i => negInt(degreeSurface(i))
+    )
+
+pub def reversesSphere(e: BiEquiv(Sphere, Sphere)): Bool =
+    intNegative(sphereMapDegree(fst(e)))
+
+pub lemma sphereDegreeSign(e: BiEquiv(Sphere, Sphere)): Path(Int, sphereMapDegree(fst(e)), signedOne(reversesSphere(e))) =
+    integerUnitSign(sphereMapDegree(fst(e)), sphereDegreeUnit(fst(e), snd(e)))
+
+pub def sphereOrientation(reverse: Bool): BiEquiv(Sphere, Sphere) =
+    if reverse { sphereReflection } else { idEquiv(Sphere) }
+
+pub lemma orientationDegree(reverse: Bool): Path(Int, sphereMapDegree(fst(sphereOrientation(reverse))), signedOne(reverse)) =
+    if reverse { sphereReflectionDegree } else { sphereMapDegreeId }
+
+pub lemma orientationBeta(reverse: Bool): Path(Bool, reversesSphere(sphereOrientation(reverse)), reverse) =
+    concat(
+        path i => intNegative(orientationDegree(reverse, i)),
+        reverse,
+        signedOneNegative(reverse)
+    )
+
+pub opaque orientationEta(e: BiEquiv(Sphere, Sphere)): Trunc(Path(BiEquiv(Sphere, Sphere), sphereOrientation(reversesSphere(e)), e)) =
+    let b = reversesSphere(e) in
+    let r = sphereOrientation(b) in
+    let p = concat(orientationDegree(b), sphereMapDegree(fst(e)), sym(sphereDegreeSign(e))) in
+    truncMap[Path(Sphere -> Sphere, fst(r), fst(e)), Path(BiEquiv(Sphere, Sphere), r, e)](
+        λ h => equivExt(r, e, λ x => path i => h(i, x)),
+        fst(sameMapDegree(fst(r), fst(e)))(p)
+    )
+
+pub def sphereOrientations(): BiEquiv(SetTrunc(BiEquiv(Sphere, Sphere)), Bool) =
+    setTruncClasses[BiEquiv(Sphere, Sphere), Bool](reversesSphere, boolSet, sphereOrientation, orientationBeta, orientationEta)
+
+pub lemma reversesSphereCompose(e: BiEquiv(Sphere, Sphere), f: BiEquiv(Sphere, Sphere)): Path(Bool, reversesSphere(composeEquiv(e, f)), xor2(reversesSphere(e), reversesSphere(f))) =
+    degreeSignCompose[Sphere](sphereMapClasses, sphereDegreeLaws, e, f)
+
+pub def decideSphereEquivalence(f: Sphere -> Sphere): Decidable(BiInv(Sphere, Sphere, f)) =
+    decideAtDegree[Sphere](sphereMapClasses, sphereDegreeLaws, f, sphereMapDegree(f), refl)
+
+pub def decideSphereAtDegree(f: Sphere -> Sphere, n: Int, p: Path(Int, sphereMapDegree(f), n)): Decidable(BiInv(Sphere, Sphere, f)) =
+    decideAtDegree[Sphere](sphereMapClasses, sphereDegreeLaws, f, n, p)

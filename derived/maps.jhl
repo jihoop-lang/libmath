@@ -1,0 +1,156 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, ringHomExt, ringHomSet }
+import "../category/category.jhl" { Category, makeCategory, opCategory }
+import "../category/functor.jhl" { idTransformation }
+import "../category/ringcategory.jhl" { RingObject, ringCategory }
+import "../data/nat.jhl" { Nat, zero }
+import "../foundations/cubical.jhl" { concat, equiv_, sym }
+import "../foundations/sets.jhl" { IsSet, injectiveSet, piSet }
+import "simplex.jhl" { simplexCompose, simplexId, simplexOpposite }
+pub import "simplex.jhl" { degenerateOp, degenerateUnique }
+import "simplicial.jhl" {
+    AffinePresentation,
+    SimplicialHom,
+    SimplicialRing,
+    act,
+    actCompose,
+    actId,
+    constantFamily,
+    constantRing,
+    makeSimplicialHom,
+    simplicialExt,
+    simplicialFunctor,
+    simplicialNatural
+}
+
+// Strict maps of simplicial rings. As in the category library,
+// composeSimplicial(S, T, U, f, g) applies f first.
+pub def idSimplicial.{u = 0}[X: Nat -> Type(u)](S: SimplicialRing.{u}(X)): SimplicialHom.{u}[X, X](S, S) =
+    idTransformation.{0, 0, u + 1, u}[Nat, RingObject.{u}](simplexOpposite, ringCategory.{u}, simplicialFunctor.{u}[X](S))
+
+pub def composeSimplicial.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u), Z: Nat -> Type(u)](
+    S: SimplicialRing.{u}(X),
+    T: SimplicialRing.{u}(Y),
+    U: SimplicialRing.{u}(Z),
+    f: SimplicialHom.{u}[X, Y](S, T),
+    g: SimplicialHom.{u}[Y, Z](T, U)
+): SimplicialHom.{u}[X, Z](S, U) =
+    makeSimplicialHom.{u}[X, Z](
+        S,
+        U,
+        λ n => composeRingHom[X(n), Y(n), Z(n)](fst(S)(n), fst(T)(n), fst(U)(n), fst(f)(n), fst(g)(n)),
+        λ n => λ m => λ r => λ x => let p = simplicialNatural.{u}[X, Y](S, T, f, n, m, r, x) in
+        let q = simplicialNatural.{u}[Y, Z](T, U, g, n, m, r, fst(fst(f)(n))(x)) in
+        concat(path i => fst(fst(g)(m))(p(i)), q(i1), q)
+    )
+
+pub opaque simplicialHomExt.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](
+    S: SimplicialRing.{u}(X),
+    T: SimplicialRing.{u}(Y),
+    f: SimplicialHom.{u}[X, Y](S, T),
+    g: SimplicialHom.{u}[X, Y](S, T),
+    e: Pi(n: Nat, Pi(x: X(n), Path(Y(n), fst(fst(f)(n))(x), fst(fst(g)(n))(x))))
+): Path(SimplicialHom.{u}[X, Y](S, T), f, g) =
+    simplicialExt.{u}[X, Y](
+        S,
+        T,
+        f,
+        g,
+        λ n => ringHomExt[X(n), Y(n)](fst(S)(n), fst(T)(n), fst(f)(n), fst(g)(n), e(n))
+    )
+
+pub opaque simplicialHomSet.{u = 0}[X: Nat -> Type(u), Y: Nat -> Type(u)](S: SimplicialRing.{u}(X), T: SimplicialRing.{u}(Y)): IsSet(SimplicialHom.{u}[X, Y](S, T)) =
+    let H = λ n: Nat => RingHom(X(n), Y(n), fst(S)(n), fst(T)(n)) in
+    injectiveSet[SimplicialHom.{u}[X, Y](S, T), Pi(n: Nat, H(n))](
+        λ f => fst(f),
+        piSet.{0, u}[Nat](H, λ n => ringHomSet[X(n), Y(n)](fst(S)(n), fst(T)(n))),
+        λ f => λ g => λ p => simplicialExt.{u}[X, Y](S, T, f, g, λ n => path i => p(i, n))
+    )
+
+// The category of presentations has small hom-sets. Its opposite
+// describes arrows of affines before inverting weak equivalences.
+pub def simplicialCategory(): Category.{1, 0}(AffinePresentation) =
+    let H = λ S: AffinePresentation => λ T: AffinePresentation => SimplicialHom[fst(S), fst(T)](snd(S), snd(T)) in
+    let id = λ S: AffinePresentation => idSimplicial[fst(S)](snd(S)) in
+    let c = λ S: AffinePresentation => λ T: AffinePresentation => λ U: AffinePresentation => composeSimplicial[fst(S), fst(T), fst(U)](snd(S), snd(T), snd(U)) in
+    let ext = λ S: AffinePresentation => λ T: AffinePresentation => simplicialHomExt[fst(S), fst(T)](snd(S), snd(T)) in
+    makeCategory.{1, 0}[AffinePresentation](
+        H,
+        id,
+        c,
+        λ S => λ T => simplicialHomSet[fst(S), fst(T)](snd(S), snd(T)),
+        (
+            λ S => λ T => λ f => ext(S, T, c(S, S, T, id(S), f), f, λ n => λ x => refl),
+            (
+                λ S => λ T => λ f => ext(S, T, c(S, T, T, f, id(T)), f, λ n => λ x => refl),
+                λ R => λ S => λ T => λ U => λ f => λ g => λ h => ext(
+                    R,
+                    U,
+                    c(R, T, U, c(R, S, T, f, g), h),
+                    c(R, S, U, f, c(S, T, U, g, h)),
+                    λ n => λ x => refl
+                )
+            )
+        )
+    )
+
+pub def affinePresentationCategory(): Category.{1, 0}(AffinePresentation) =
+    opCategory(simplicialCategory)
+
+pub def discreteAffine[A: Type](C: CommRing(A)): AffinePresentation =
+    (constantFamily(A), constantRing(C))
+
+pub def constantHom.{u = 0}[A: Type(u), B: Type(u)](C: CommRing(A), D: CommRing(B), h: RingHom(A, B, C, D)): SimplicialHom.{u}[constantFamily(A), constantFamily(B)](constantRing(C), constantRing(D)) =
+    makeSimplicialHom.{u}[constantFamily(A), constantFamily(B)](constantRing(C), constantRing(D), λ n => h, λ n => λ m => λ r => λ a => refl)
+
+// A map out of a constant ring is specified by its map on vertices.
+pub def extendScalars.{u = 0}[A: Type(u), X: Nat -> Type(u)](C: CommRing(A), S: SimplicialRing.{u}(X), h: RingHom(A, X(zero), C, fst(S)(zero))): SimplicialHom.{u}[constantFamily(A), X](constantRing(C), S) =
+    let k = act.{u}[X](S) in
+    let d = degenerateOp in
+    makeSimplicialHom.{u}[constantFamily(A), X](
+        constantRing(C),
+        S,
+        λ n => composeRingHom[A, X(zero), X(n)](C, fst(S)(zero), fst(S)(n), h, k(zero, n, d(n))),
+        λ n => λ m => λ r => λ a => let e = degenerateUnique(m, d(m), simplexCompose(zero, n, m, d(n), r)) in
+        let p = actCompose.{u}[X](S, zero, n, m, d(n), r, fst(h)(a)) in
+        concat(path i => fst(k(zero, m, e(i)))(fst(h)(a)), p(i0), sym(p))
+    )
+
+pub lemma mapsFromConstant[A: Type, X: Nat -> Type](C: CommRing(A), S: SimplicialRing(X)): BiEquiv(
+    SimplicialHom[constantFamily(A), X](constantRing(C), S),
+    RingHom(A, X(zero), C, fst(S)(zero))
+) =
+    let H = SimplicialHom[constantFamily(A), X](constantRing(C), S) in
+    let K = RingHom(A, X(zero), C, fst(S)(zero)) in
+    let g = extendScalars[A, X](C, S) in
+    equiv_[H, K](
+        λ f => fst(f)(zero),
+        g,
+        λ f => simplicialHomExt[constantFamily(A), X](
+            constantRing(C),
+            S,
+            g(fst(f)(zero)),
+            f,
+            λ n => λ a => sym(simplicialNatural[constantFamily(A), X](constantRing(C), S, f, zero, n, degenerateOp(n), a))
+        ),
+        λ h => ringHomExt[A, X(zero)](
+            C,
+            fst(S)(zero),
+            fst(g(h))(zero),
+            h,
+            λ a => let e = degenerateUnique(zero, degenerateOp(zero), simplexId(zero)) in
+            concat(
+                path i => fst(act[X](S, zero, zero, e(i)))(fst(h)(a)),
+                fst(h)(a),
+                actId[X](S, zero, fst(h)(a))
+            )
+        )
+    )
+
+pub def vertexInDegree[X: Nat -> Type](S: SimplicialRing(X), n: Nat): RingHom(X(zero), X(n), fst(S)(zero), fst(S)(n)) =
+    act[X](S, zero, n, degenerateOp(n))
+
+pub opaque vertexInDegreeZero[X: Nat -> Type](S: SimplicialRing(X), x: X(zero)): Path(X(zero), fst(vertexInDegree[X](S, zero))(x), x) =
+    let e = degenerateUnique(zero, degenerateOp(zero), simplexId(zero)) in
+    concat(path i => fst(act[X](S, zero, zero, e(i)))(x), x, actId[X](S, zero, x))

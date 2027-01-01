@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/f2.jhl" { f2Add, f2CommRing, trueNonzero }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { idRingHom }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { contrProp }
+import "../foundations/empty.jhl" { Empty }
+import "groups.jhl" { barClass, barHomotopy, readClass }
+import "pi.jhl" { IdentifiesPiZero, SimplicialPi, constantHigher, simplicialPiGroup }
+import "simplicial.jhl" { constantFamily, constantRing }
+import "truncation.jhl" { derivedPoint }
+
+pub def PointPi(n: Nat): Type = SimplicialPi[fst(derivedPoint)](snd(derivedPoint), n)
+
+pub lemma pointHomotopy(n: Nat): GroupIso(
+    PointPi(n),
+    Bool,
+    simplicialPiGroup[fst(derivedPoint)](snd(derivedPoint), n),
+    fst(f2Add)
+) =
+    barHomotopy(f2CommRing, n)
+
+pub def pointClass(n: Nat, b: Bool): PointPi(n) = barClass(f2CommRing, n, b)
+
+pub def readPoint(n: Nat): PointPi(n) -> Bool = fst(fst(pointHomotopy(n)))
+
+// Compose the two maps while n is still a variable. A concrete
+// evaluation then needs only the coefficient, with no ring-law terms.
+pub def classCoordinate(n: Nat, b: Bool): Bool = readPoint(n, pointClass(n, b))
+
+pub lemma readRepresentative(n: Nat, b: Bool): Path(Bool, classCoordinate(n, b), b) =
+    readClass(f2CommRing, n, b)
+
+pub lemma pointDistinct(n: Nat): Path(PointPi(n), pointClass(n, true), pointClass(n, false)) -> Empty =
+    λ p => trueNonzero(path i => hcomp(
+            Bool,
+            readPoint(n, p(i)),
+            rev(i),
+            path j => readRepresentative(n, true, j),
+            i,
+            path j => readRepresentative(n, false, j)
+        ))
+
+// The isomorphism in degree zero really is the coequalizer map on vertices.
+pub lemma pointPiZero(): IdentifiesPiZero[fst(derivedPoint), Bool](snd(derivedPoint), f2CommRing, idRingHom(f2CommRing)) =
+    (pointHomotopy(zero), λ b => refl)
+
+// Thus no positive degree can agree with that of any discrete ring.
+pub lemma pointNotDiscrete[A: Type](C: CommRing(A), n: Nat): BiEquiv(PointPi(suc(n)), SimplicialPi[constantFamily(A)](constantRing(C), suc(n))) -> Empty =
+    let K = SimplicialPi[constantFamily(A)](constantRing(C), suc(n)) in
+    let c = contrProp[K](constantHigher(C, n)) in
+    let x = pointClass(suc(n), true) in
+    let y = pointClass(suc(n), false) in
+    λ e => let g = fst(fst(snd(e))) in
+    let law = snd(fst(snd(e))) in
+    pointDistinct(
+        suc(n),
+        path i => hcomp(
+            PointPi(suc(n)),
+            g(c(fst(e)(x), fst(e)(y), i)),
+            rev(i),
+            path j => law(x, j),
+            i,
+            path j => law(y, j)
+        )
+    )

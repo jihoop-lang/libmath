@@ -1,0 +1,104 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/component.jhl" { Mere, PathWitnesses, mereSmall, merely }
+import "../foundations/constant.jhl" { WeaklyConstant, commonValue }
+import "../foundations/cubical.jhl" { concat, equiv_, pathInd, sym }
+import "../foundations/equivalence.jhl" { inverseLeft }
+import "../foundations/proposition.jhl" { IsProp }
+import "../foundations/sets.jhl" { IsSet }
+import "pointed.jhl" { PointedMap }
+
+pub def LoopsConnected.{v = 0}[Y: Type(v)](b: Y): Type(max(1, v)) =
+    Pi(P: Path(Y, b, b) -> Type, (Pi(p: Path(Y, b, b), IsProp(P(p)))) -> P(refl) -> Pi(p: Path(Y, b, b), P(p)))
+
+// A set-valued function on paths to b is constant when the loops at
+// b are connected. Path induction reduces an arbitrary path to a loop.
+pub opaque pathsConstant.{v = 0}[Y: Type(v), A: Type](b: Y, h: LoopsConnected(b), s: IsSet(A), y: Y, f: Path(Y, y, b) -> A): WeaklyConstant(Path(Y, y, b), A, f) =
+    let P = λ z: Y => λ p: Path(Y, b, z) => Pi(g: Path(Y, z, b) -> A, Pi(q: Path(Y, z, b), Path(A, g(sym(p)), g(q)))) in
+    let d: P(b, refl) = λ g => h(λ p => Path(A, g(refl), g(p)), λ p => s(g(refl), g(p)), refl) in
+    λ p => pathInd.{v, v}(Y, b, P, d, y, sym(p), f)
+
+// Choose the common value of an invariant over all possible pointing
+// paths. This construction never selects a path out of mere existence.
+pub opaque forgetPoint.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v), A: Type](
+    a: X,
+    b: Y,
+    c: PathWitnesses.{w, v}[Y](b),
+    h: LoopsConnected(b),
+    s: IsSet(A),
+    read: PointedMap.{u, v}(X, a, Y, b) -> A,
+    f: X -> Y
+): Sigma(z: A, Pi(p: Path(Y, f(a), b), Path(A, z, read((f, p))))) =
+    let P = Path(Y, f(a), b) in
+    let value = λ p: P => read((f, p)) in
+    let k = pathsConstant[Y, A](b, h, s, f(a), value) in
+    let W = fst(c(f(a))) in
+    let t = fst(snd(c(f(a)))) in
+    let lift = snd(snd(c(f(a)))) in
+    let r = commonValue[W, A](λ x => value(lift(x)), s, λ x => λ y => k(lift(x), lift(y)), t) in
+    (
+        fst(r),
+        λ p => mereSmall[W, Path(A, fst(r), value(p))](t, s(fst(r), value(p)), λ x => concat(snd(r)(x), value(p), k(lift(x), p)))
+    )
+
+// A class map on pointed maps descends even if the pointed mapping
+// space has higher paths. Only a mere path back to a representative
+// is needed, since the target of the invariant is a set.
+pub def forgetComponents.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v), A: Type, B: Type](
+    a: X,
+    b: Y,
+    c: PathWitnesses.{w, v}[Y](b),
+    h: LoopsConnected(b),
+    s: IsSet(A),
+    classify: PointedMap.{u, v}(X, a, Y, b) -> A,
+    g: A -> PointedMap.{u, v}(X, a, Y, b),
+    r: Pi(z: A, Path(A, classify(g(z)), z)),
+    l: Pi(f: PointedMap.{u, v}(X, a, Y, b), Mere(Path(PointedMap.{u, v}(X, a, Y, b), g(classify(f)), f))),
+    t: IsSet(B)
+): BiEquiv(A -> B, (X -> Y) -> B) =
+    let M = PointedMap.{u, v}(X, a, Y, b) in
+    let read = forgetPoint.{u, v, w}[X, Y, A](a, b, c, h, s, classify) in
+    let rep = λ z: A => fst(g(z)) in
+    let beta = λ z: A => concat(snd(read(rep(z)))(snd(g(z))), z, r(z)) in
+    let eta = λ k: (X -> Y) -> B => λ f: X -> Y => let Q = Path(B, k(rep(fst(read(f)))), k(f)) in
+        let W = fst(c(f(a))) in
+        let lift = snd(snd(c(f(a)))) in
+        mereSmall[W, Q](
+            fst(snd(c(f(a)))),
+            t(k(rep(fst(read(f)))), k(f)),
+            λ x => let m: M = (f, lift(x)) in
+            let v = k(rep(classify(m))) in
+            let p = mereSmall[Path(M, g(classify(m)), m), Path(B, v, k(f))](l(m), t(v, k(f)), λ q => path i => k(fst(q(i)))) in
+            concat(path i => k(rep(snd(read(f))(lift(x))(i))), k(f), p)
+        ) in
+    equiv_[A -> B, (X -> Y) -> B](
+        λ k => λ f => k(fst(read(f))),
+        λ k => λ z => k(rep(z)),
+        λ k => path i => λ z => k(beta(z, i)),
+        λ k => path i => λ f => eta(k, f, i)
+    )
+
+// If the pointed mapping space is equivalent to a small set A, then
+// A also classifies all unpointed maps against every small test set.
+pub def forgetPointUniversal.{u = 0, v = 0, w = 0}[X: Type(u), Y: Type(v), A: Type, B: Type](
+    a: X,
+    b: Y,
+    c: PathWitnesses.{w, v}[Y](b),
+    h: LoopsConnected(b),
+    s: IsSet(A),
+    e: BiEquiv(PointedMap.{u, v}(X, a, Y, b), A),
+    t: IsSet(B)
+): BiEquiv(A -> B, (X -> Y) -> B) =
+    let M = PointedMap.{u, v}(X, a, Y, b) in
+    let g = fst(snd(snd(e))) in
+    forgetComponents.{u, v, w}[X, Y, A, B](
+        a,
+        b,
+        c,
+        h,
+        s,
+        fst(e),
+        g,
+        snd(snd(snd(e))),
+        λ f => merely[Path(M, g(fst(e)(f)), f)](inverseLeft[M, A](fst(e), snd(e), f)),
+        t
+    )

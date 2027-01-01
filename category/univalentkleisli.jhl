@@ -1,0 +1,56 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { idEquiv, sym }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/homotopy.jhl" { homotopyBiInv }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { isBiInvProp }
+import "../foundations/twoofthree.jhl" { cancelFirst, composeOver }
+import "category.jhl" { Category, Hom, thenId }
+import "embedding.jhl" { mapIdToIso }
+import "fullyfaithful.jhl" { fullyFaithfulIso, mapIso }
+import "functor.jhl" { FullyFaithful }
+import "isomorphism.jhl" { Iso }
+import "kleisli.jhl" { kleisli }
+import "kleisliadjunction.jhl" { kleisliFree, kleisliLift }
+import "monad.jhl" { Monad, identityMonad }
+import "univalent.jhl" { IsUnivalent, idToIso, isUnivalentProp }
+
+// Each Kleisli isomorphism is the pure lift of a unique base
+// isomorphism. This condition can fail for effectful arrows.
+pub def KleisliIsoLifts.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): Type(max(o, h)) =
+    let K = kleisli(C, M) in
+    let m = mapIso.{o, h, o, h}[O, O](C, K, kleisliFree(C, M)) in
+    Pi(x: O, Pi(y: O, BiInv(Iso(C, x, y), Iso(K, x, y), m(x, y))))
+
+private opaque kleisliIsoLiftsProp.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C)): IsProp(KleisliIsoLifts(C, M)) =
+    let K = kleisli(C, M) in
+    let m = mapIso.{o, h, o, h}[O, O](C, K, kleisliFree(C, M)) in
+    λ p => λ q => path i => λ x => λ y => isBiInvProp[Iso(C, x, y), Iso(K, x, y)](m(x, y), p(x, y), q(x, y), i)
+
+// Free is the identity on objects. Naturality of idToIso thus
+// compares two maps out of the very same object path space.
+pub lemma kleisliUnivalenceCriterion.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), M: Monad(C), U: IsUnivalent(C)): BiEquiv(IsUnivalent(kleisli(C, M)), KleisliIsoLifts(C, M)) =
+    let K = kleisli(C, M) in
+    let F = kleisliFree(C, M) in
+    let m = mapIso.{o, h, o, h}[O, O](C, K, F) in
+    let p = λ x: O => λ y: O => path i => λ q: Path(O, x, y) => mapIdToIso.{o, h, o, h}[O, O](C, K, F, x, y, q, rev(i)) in
+    propEquiv[IsUnivalent(K), KleisliIsoLifts(C, M)](
+        isUnivalentProp(K),
+        kleisliIsoLiftsProp(C, M),
+        λ V => λ x => λ y => cancelFirst[Path(O, x, y), Iso(C, x, y), Iso(K, x, y)](idToIso(C, x, y), m(x, y), idToIso(K, x, y), p(x, y), U(x, y), V(x, y)),
+        λ h => λ x => λ y => composeOver[Path(O, x, y), Iso(C, x, y), Iso(K, x, y)](idToIso(C, x, y), m(x, y), idToIso(K, x, y), p(x, y), U(x, y), h(x, y))
+    )
+
+// For the identity monad the pure lift agrees with the identity
+// function on hom-sets by the right identity law of C.
+pub lemma identityKleisliFullyFaithful.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O)): let M = identityMonad(C) in
+FullyFaithful.{o, h, o, h}[O, O](C, kleisli(C, M), kleisliFree(C, M)) =
+    let m = kleisliLift(C, identityMonad(C)) in
+    λ x => λ y => let H = Hom(C, x, y) in
+    homotopyBiInv[H, H](λ f => f, m(x, y), λ f => sym(thenId(C, x, y, f)), snd(idEquiv(H)))
+
+pub lemma identityKleisliUnivalent.{o = 0, h = 0}[O: Type(o)](C: Category.{o, h}(O), U: IsUnivalent(C)): IsUnivalent(kleisli(C, identityMonad(C))) =
+    let M = identityMonad(C) in
+    let F = kleisliFree(C, M) in
+    let e = fullyFaithfulIso.{o, h, o, h}[O, O](C, kleisli(C, M), F, identityKleisliFullyFaithful(C)) in
+    fst(snd(snd(kleisliUnivalenceCriterion(C, M, U))))(λ x => λ y => snd(e(x, y)))

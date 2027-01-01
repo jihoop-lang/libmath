@@ -1,0 +1,117 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/grouphom.jhl" { composeHom, idHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derham/generators.jhl" { formsHomExt }
+import "../foundations/cubical.jhl" { concat }
+import "../resolution/algebra.jhl" { AlgMap, RAlgebra, algBase, algRing }
+import "pull.jhl" {
+    AlgebraForms,
+    algebraFormsModule,
+    algebraWedgeD,
+    pullAlgebraForms,
+    pullForm,
+    pullFormWedge,
+    pullFormZero
+}
+
+// State both laws pointwise in the algebra maps. This is the form
+// supplied by a simplicial algebra and by a splitting of its faces.
+pub opaque pullFormId[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    f: AlgMap(K, A, A),
+    e: Pi(a: fst(A), Path(fst(A), fst(fst(f))(a), a)),
+    p: Nat
+): Pi(x: AlgebraForms(K, A, p), Path(AlgebraForms(K, A, p), pullForm(K, A, A, f, p, x), x)) =
+    let X = AlgebraForms(K, A) in
+    match p {
+        zero => λ x => concat(pullFormZero(K, A, A, f, x), x, e(x)),
+        suc(n) with (ih) => let k = suc(n) in
+            let G = fst(algebraFormsModule(K, A, k)) in
+            formsHomExt[R, fst(A), X(k)](
+                K,
+                algRing(K, A),
+                algBase(K, A),
+                G,
+                n,
+                fst(pullAlgebraForms(K, A, A, f, k)),
+                idHom[X(k)](fst(G)),
+                λ a => λ x => path i => hcomp(
+                    X(k),
+                    algebraWedgeD(K, A, n, e(a, i), ih(x, i)),
+                    rev(i),
+                    path j => pullFormWedge(K, A, A, f, n, a, x, rev(j)),
+                    i,
+                    path j => algebraWedgeD(K, A, n, a, x)
+                )
+            )
+    }
+
+pub opaque pullFormCompose[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    C: RAlgebra(K),
+    f: AlgMap(K, A, B),
+    g: AlgMap(K, B, C),
+    h: AlgMap(K, A, C),
+    e: Pi(a: fst(A), Path(fst(C), fst(fst(g))(fst(fst(f))(a)), fst(fst(h))(a))),
+    p: Nat
+): Pi(x: AlgebraForms(K, A, p), Path(
+    AlgebraForms(K, C, p),
+    pullForm(K, B, C, g, p, pullForm(K, A, B, f, p, x)),
+    pullForm(K, A, C, h, p, x)
+)) =
+    let X = AlgebraForms(K, A) in
+    let Y = AlgebraForms(K, B) in
+    let Z = AlgebraForms(K, C) in
+    let v = pullForm(K, B, C, g) in
+    match p {
+        zero => λ a => path i => hcomp(
+                fst(C),
+                e(a, i),
+                rev(i),
+                path j => concat(
+                    path t => v(zero, pullFormZero(K, A, B, f, a, t)),
+                    fst(fst(g))(fst(fst(f))(a)),
+                    pullFormZero(K, B, C, g, fst(fst(f))(a))
+                )(rev(j)),
+                i,
+                path j => pullFormZero(K, A, C, h, a, rev(j))
+            ),
+        suc(n) with (ih) => let k = suc(n) in
+            let G = fst(algebraFormsModule(K, C, k)) in
+            let u = composeHom[X(k), Y(k), Z(k)](
+                    fst(fst(algebraFormsModule(K, A, k))),
+                    fst(fst(algebraFormsModule(K, B, k))),
+                    fst(G),
+                    fst(pullAlgebraForms(K, A, B, f, k)),
+                    fst(pullAlgebraForms(K, B, C, g, k))
+                ) in
+            formsHomExt[R, fst(A), Z(k)](
+                K,
+                algRing(K, A),
+                algBase(K, A),
+                G,
+                n,
+                u,
+                fst(pullAlgebraForms(K, A, C, h, k)),
+                λ a => λ x => let b = fst(fst(f))(a) in
+                let y = pullForm(K, A, B, f, n, x) in
+                let t = pullForm(K, A, B, f, k, algebraWedgeD(K, A, n, a, x)) in
+                let z = algebraWedgeD(K, B, n, b, y) in
+                path i => hcomp(
+                    Z(k),
+                    algebraWedgeD(K, C, n, e(a, i), ih(x, i)),
+                    rev(i),
+                    path j => concat[Z(k), v(k, t), v(k, z)](
+                        path l => v(k, pullFormWedge(K, A, B, f, n, a, x, l)),
+                        algebraWedgeD(K, C, n, fst(fst(g))(b), v(n, y)),
+                        pullFormWedge(K, B, C, g, n, b, y)
+                    )(rev(j)),
+                    i,
+                    path j => pullFormWedge(K, A, C, h, n, a, x, rev(j))
+                )
+            )
+    }

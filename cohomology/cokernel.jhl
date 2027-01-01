@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/cosets.jhl" { CosetRel, Cosets, cosetGroup, cosetStable }
+import "../algebra/firstiso.jhl" { quotientIso }
+import "../algebra/group.jhl" { AbelianGroup, Group, groupSet, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom }
+import "../algebra/groupkernel.jhl" { fromKernel, intoKernel }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/image.jhl" { InImage, imageSubgroup }
+import "../algebra/subgroup.jhl" { abelianNormal, difference }
+import "../data/nat.jhl" { suc, zero }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { equiv_, sym }
+import "../foundations/quotient.jhl" { classOnto }
+import "../foundations/sets.jhl" { subtypePath }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { inc, truncIsProp }
+import "boundary.jhl" { cohomologyKernel }
+import "complex.jhl" {
+    Cocycle,
+    Cohomologous,
+    Cohomology,
+    classProjection,
+    cocycleExt,
+    cocycleGroup,
+    cohomologyClass,
+    cohomologyGroup
+}
+import "twoterm.jhl" { TwoTerm, twoTerm }
+
+// For A -> B concentrated in degrees zero and one, every b is closed.
+pub def twoTermClass[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H))): let X = TwoTerm(A, B) in
+let C = twoTerm[A, B](G, H, f) in
+GroupHom(B, Cohomology[X](C, suc(zero)), fst(H), cohomologyGroup[X](C, suc(zero))) =
+    let X = TwoTerm(A, B) in
+    let C = twoTerm[A, B](G, H, f) in
+    let n = suc(zero) in
+    let Z = Cocycle[X](C, n) in
+    let z: B -> Z = λ b => (b, refl) in
+    let p = classProjection[X](C, n) in
+    let m = mul[Z](cocycleGroup[X](C, n)) in
+    (
+        λ b => fst(p)(z(b)),
+        λ b => λ c => path i => hcomp(
+            Cohomology[X](C, n),
+            snd(p)(z(b))(z(c))(i),
+            rev(i),
+            path j => fst(p)(cocycleExt[X](C, n, m(z(b), z(c)), z(mul(fst(H), b, c)), refl, j)),
+            i,
+            path j => snd(p)(z(b))(z(c))(i1)
+        )
+    )
+
+pub opaque twoTermClassOnto[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H))): Surjective(
+    B,
+    Cohomology[TwoTerm(A, B)](twoTerm[A, B](G, H, f), suc(zero)),
+    fst(twoTermClass[A, B](G, H, f))
+) =
+    let X = TwoTerm(A, B) in
+    let C = twoTerm[A, B](G, H, f) in
+    let n = suc(zero) in
+    let Z = Cocycle[X](C, n) in
+    let Q = Cohomology[X](C, n) in
+    let c = cohomologyClass[X](C, n) in
+    let t = fst(twoTermClass[A, B](G, H, f)) in
+    let F = FiberOf(B, Q, t) in
+    bySurjection[Z, Q](
+        c,
+        classOnto(Z, Cohomologous[X](C, n)),
+        InImage[B, Q](t),
+        λ y => truncIsProp(F(y)),
+        λ z => inc(
+            F(c(z)),
+            (fst(z), path i => c(cocycleExt[X](C, n, (fst(z), refl), z, refl, i)))
+        )
+    )
+
+pub opaque twoTermClassKernel[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H)), b: B): let X = TwoTerm(A, B) in
+let C = twoTerm[A, B](G, H, f) in
+let Q = Cohomology[X](C, suc(zero)) in
+BiEquiv(
+    Path(Q, fst(twoTermClass[A, B](G, H, f))(b), unit[Q](cohomologyGroup[X](C, suc(zero)))),
+    InImage[A, B](fst(f), b)
+) =
+    cohomologyKernel[TwoTerm(A, B)](twoTerm[A, B](G, H, f), suc(zero), (b, refl))
+
+pub def additiveCokernelGroup[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H))): Group(Cosets(fst(H), InImage[A, B](fst(f)))) =
+    let P = InImage[A, B](fst(f)) in
+    cosetGroup(fst(H), P, abelianNormal(H, P, imageSubgroup[A, B](fst(G), fst(H), f)))
+
+// B / im f ≅ H¹. Quotient injectivity turns a merely inhabited fiber
+// of the class map into a unique inverse class. No splitting is needed.
+pub def twoTermCokernel[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H))): let X = TwoTerm(A, B) in
+let C = twoTerm[A, B](G, H, f) in
+GroupIso(
+    Cosets(fst(H), InImage[A, B](fst(f))),
+    Cohomology[X](C, suc(zero)),
+    additiveCokernelGroup[A, B](G, H, f),
+    cohomologyGroup[X](C, suc(zero))
+) =
+    let X = TwoTerm(A, B) in
+    let C = twoTerm[A, B](G, H, f) in
+    let Q = Cohomology[X](C, suc(zero)) in
+    let U = cohomologyGroup[X](C, suc(zero)) in
+    let P = InImage[A, B](fst(f)) in
+    let N = abelianNormal(H, P, imageSubgroup[A, B](fst(G), fst(H), f)) in
+    let t = twoTermClass[A, B](G, H, f) in
+    let k = twoTermClassKernel[A, B](G, H, f) in
+    let d = difference(fst(H)) in
+    quotientIso[B, Q](
+        fst(H),
+        U,
+        CosetRel(fst(H), P),
+        cosetStable(fst(H), P, N),
+        t,
+        λ x => λ y => λ p => fromKernel[B, Q](fst(H), U, t, x, y, fst(fst(snd(k(d(x, y)))))(p)),
+        λ x => λ y => λ p => fst(k(d(x, y)))(intoKernel[B, Q](fst(H), U, t, x, y, p)),
+        twoTermClassOnto[A, B](G, H, f)
+    )
+
+pub opaque twoTermOneVanishing[A: Type, B: Type](G: AbelianGroup(A), H: AbelianGroup(B), f: GroupHom(A, B, fst(G), fst(H))): BiEquiv(
+    IsContr(Cohomology[TwoTerm(A, B)](twoTerm[A, B](G, H, f), suc(zero))),
+    Surjective(A, B, fst(f))
+) =
+    let X = TwoTerm(A, B) in
+    let C = twoTerm[A, B](G, H, f) in
+    let Q = Cohomology[X](C, suc(zero)) in
+    let U = cohomologyGroup[X](C, suc(zero)) in
+    let z = unit[Q](U) in
+    let t = fst(twoTermClass[A, B](G, H, f)) in
+    let k = twoTermClassKernel[A, B](G, H, f) in
+    let S = Surjective(A, B, fst(f)) in
+    let get: IsContr(Q) -> S = λ h => λ b => fst(k(b))(contrProp[Q](h, t(b), z)) in
+    let put: S -> IsContr(Q) = λ s => (
+            z,
+            bySurjection[B, Q](
+                t,
+                twoTermClassOnto[A, B](G, H, f),
+                λ x => Path(Q, z, x),
+                groupSet[Q](U, z),
+                λ b => sym(fst(fst(snd(k(b))))(s(b)))
+            )
+        ) in
+    equiv_[IsContr(Q), S](
+        get,
+        put,
+        λ h => subtypePath[Q](
+            λ x => Pi(y: Q, Path(Q, x, y)),
+            λ x => λ p => λ q => path i => λ y => groupSet[Q](U, x, y, p(y), q(y), i),
+            put(get(h)),
+            h,
+            sym(snd(h)(z))
+        ),
+        λ s => path i => λ b => truncIsProp(FiberOf(A, B, fst(f), b), get(put(s), b), s(b), i)
+    )

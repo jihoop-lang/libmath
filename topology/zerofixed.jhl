@@ -1,0 +1,66 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/integer.jhl" { intZero }
+import "../foundations/contractible.jhl" { contrProp }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv, reverseEquiv }
+import "../foundations/fibers.jhl" { contrAlong }
+import "../foundations/pathover.jhl" { pathOverEquiv }
+import "../foundations/proposition.jhl" { propEquiv }
+import "../foundations/reindex.jhl" { equivFiberContr, isBiInvProp }
+import "../foundations/sets.jhl" { IsSet, isSetProp, setFromLoops, subtypePath }
+import "../foundations/surjection.jhl" { FiberOf }
+import "../foundations/totalspace.jhl" { projectionFiber }
+import "circle.jhl" { Circle_, base }
+import "cyclicfixed.jhl" { TurnFixed, TurnFixedPoints, turnOrbit }
+
+// At zero turns the extra equality is exactly a loop at the chosen
+// point. Its space can have higher paths.
+pub lemma zeroFixedFiber.{u = 0}(P: Circle_ -> Type(u), r: P(base)): BiEquiv(
+    FiberOf(TurnFixedPoints.{u}(intZero, P), P(base), λ t => fst(t), r),
+    Path(P(base), r, r)
+) =
+    let A = P(base) in
+    let D = TurnFixedPoints.{u}(intZero, P) in
+    let F = FiberOf(D, A, λ t => fst(t), r) in
+    let W = TurnFixed.{u}(intZero, P, r) in
+    let L = Path(A, r, r) in
+    composeEquiv[F, W, L](
+        projectionFiber.{u, u}[A](TurnFixed.{u}(intZero, P), r),
+        reverseEquiv[L, W](pathOverEquiv(refl(A), r, r))
+    )
+
+pub def forgetZeroFixed.{u = 0}(P: Circle_ -> Type(u), s: IsSet(P(base))): BiEquiv(TurnFixedPoints.{u}(intZero, P), P(base)) =
+    let A = P(base) in
+    let D = TurnFixedPoints.{u}(intZero, P) in
+    let k: A -> D = λ r => (r, path i => transp(refl(A), i, r)) in
+    equiv_[D, A](
+        λ t => fst(t),
+        k,
+        λ t => subtypePath.{u, u}[A](
+            TurnFixed.{u}(intZero, P),
+            λ r => s(turnOrbit.{u}(P, r, intZero), r),
+            k(fst(t)),
+            t,
+            refl
+        ),
+        λ r => refl
+    )
+
+// Forgetting the equality after zero turns is an equivalence precisely
+// for a set. Each fiber of that projection is a loop space.
+pub lemma zeroFixedCriterion.{u = 0}(P: Circle_ -> Type(u)): BiEquiv(BiInv(TurnFixedPoints.{u}(intZero, P), P(base), λ t => fst(t)), IsSet(P(base))) =
+    let A = P(base) in
+    let D = TurnFixedPoints.{u}(intZero, P) in
+    let k = λ t: D => fst(t) in
+    let B = BiInv(D, A, k) in
+    let get = λ b: B => setFromLoops(
+            A,
+            λ r => let F = FiberOf(D, A, k, r) in
+            let L = Path(A, r, r) in
+            let c = contrAlong(
+                    reverseEquiv[F, L](zeroFixedFiber.{u}(P, r)),
+                    equivFiberContr[D, A]((k, b), r)
+                ) in
+            λ p => contrProp[L](c, refl(r), p)
+        ) in
+    propEquiv[B, IsSet(A)](isBiInvProp[D, A](k), isSetProp(A), get, λ s => snd(forgetZeroFixed.{u}(P, s)))

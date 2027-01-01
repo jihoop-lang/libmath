@@ -1,0 +1,73 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { localizationAway }
+import "../algebra/localring.jhl" { IsUnit, cancelUnit }
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt, polyT }
+import "../algebra/polynomial.jhl" { polyRing, polyScalar }
+import "../algebra/ring.jhl" { CommRing, ringOne, times }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom, mapMul, mapOne }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/unit.jhl" { One }
+import "core.jhl" { Laurent, laurentInverse, laurentLeft, laurentRight, laurentRing, laurentT, laurentU }
+
+private def evalLift[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A, u: IsUnit(C, a)): Sigma(g: RingHom(Laurent(K), A, laurentRing(K), C), Pi(f: Univariate(K), Path(A, fst(g)(fst(laurentLeft(K))(f)), fst(evalAt[R, A](K, C, h, a))(f)))) =
+    snd(snd(localizationAway(polyRing(K, One), polyT(K))))(A)(C)(evalAt[R, A](K, C, h, a))(u)
+
+// A Laurent polynomial may be evaluated at any unit of an R-algebra.
+pub def laurentEval[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A, u: IsUnit(C, a)): RingHom(Laurent(K), A, laurentRing(K), C) =
+    fst(evalLift[R, A](K, C, h, a, u))
+
+pub lemma laurentEvalLeft[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    a: A,
+    u: IsUnit(C, a),
+    f: Univariate(K)
+): Path(
+    A,
+    fst(laurentEval[R, A](K, C, h, a, u))(fst(laurentLeft(K))(f)),
+    fst(evalAt[R, A](K, C, h, a))(f)
+) =
+    snd(evalLift[R, A](K, C, h, a, u))(f)
+
+pub lemma laurentEvalT[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A, u: IsUnit(C, a)): Path(A, fst(laurentEval[R, A](K, C, h, a, u))(laurentT(K)), a) =
+    laurentEvalLeft[R, A](K, C, h, a, u, polyT(K))
+
+pub opaque laurentEvalU[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), a: A, u: IsUnit(C, a)): Path(A, fst(laurentEval[R, A](K, C, h, a, u))(laurentU(K)), fst(u)) =
+    let D = laurentRing(K) in
+    let k = laurentEval[R, A](K, C, h, a, u) in
+    let b = fst(k)(laurentU(K)) in
+    let v = times(fst(C)) in
+    let e = ringOne(fst(C)) in
+    let p = concat(path i => fst(k)(laurentInverse(K, i)), e, mapOne[Laurent(K), A](D, C, k)) in
+    let q = concat(sym(mapMul[Laurent(K), A](D, C, k, laurentT(K), laurentU(K))), e, p) in
+    let r = concat(path i => v(laurentEvalT[R, A](K, C, h, a, u, rev(i)), b), e, q) in
+    cancelUnit(C, a, u, b, fst(u), concat(r, v(a, fst(u)), sym(snd(u))))
+
+pub opaque laurentEvalRight[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    a: A,
+    u: IsUnit(C, a),
+    f: Univariate(K)
+): Path(
+    A,
+    fst(laurentEval[R, A](K, C, h, a, u))(fst(laurentRight(K))(f)),
+    fst(evalAt[R, A](K, C, h, fst(u)))(f)
+) =
+    let P = Univariate(K) in
+    let B = polyRing(K, One) in
+    let k = laurentEval[R, A](K, C, h, a, u) in
+    let g = composeRingHom[P, Laurent(K), A](B, laurentRing(K), C, laurentRight(K), k) in
+    let p = polyExt[R, A](
+            K,
+            One,
+            C,
+            g,
+            evalAt[R, A](K, C, h, fst(u)),
+            λ r => laurentEvalLeft[R, A](K, C, h, a, u, fst(polyScalar(K, One))(r)),
+            λ x => laurentEvalU[R, A](K, C, h, a, u)
+        ) in
+    path i => fst(p(i))(f)

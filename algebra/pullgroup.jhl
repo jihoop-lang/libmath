@@ -1,0 +1,97 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/equivalence.jhl" { biInjective, inverseLeft }
+import "../foundations/sets.jhl" { injectiveSet }
+import "group.jhl" {
+    AbelianGroup,
+    Group,
+    groupSet,
+    invMul,
+    inverse,
+    makeGroup,
+    mul,
+    mulAssoc,
+    mulInv,
+    mulUnit,
+    unit,
+    unitMul
+}
+import "hom.jhl" { GroupIso, groupIsoOfEquiv }
+import "monoid.jhl" { makeMonoid }
+
+// Map the arguments forward, multiply there and return along the
+// chosen right inverse. The two carrier levels can be different.
+pub def pullMul.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A), x: X, y: X): X =
+    fst(snd(snd(e)))(mul(G, fst(e)(x), fst(e)(y)))
+
+private opaque pullAssoc.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A), x: X, y: X, z: X): Path(X, pullMul(e, G, pullMul(e, G, x, y), z), pullMul(e, G, x, pullMul(e, G, y, z))) =
+    let f = fst(e) in
+    let g = fst(snd(snd(e))) in
+    let r = snd(snd(snd(e))) in
+    path i => g(hcomp(
+            A,
+            mulAssoc(G, f(x), f(y), f(z), i),
+            rev(i),
+            path j => mul(G, r(mul(G, f(x), f(y)), rev(j)), f(z)),
+            i,
+            path j => mul(G, f(x), r(mul(G, f(y), f(z)), rev(j)))
+        ))
+
+private opaque pullUnits.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A), x: X): Sigma(left: Path(X, pullMul(e, G, fst(snd(snd(e)))(unit(G)), x), x), Path(X, pullMul(e, G, x, fst(snd(snd(e)))(unit(G))), x)) =
+    let a = fst(e)(x) in
+    let g = fst(snd(snd(e))) in
+    let p = snd(snd(snd(e)))(unit(G)) in
+    let l = inverseLeft(fst(e), snd(e), x) in
+    (
+        concat(path i => g(concat(path j => mul(G, p(j), a), a, unitMul(G, a), i)), x, l),
+        concat(path i => g(concat(path j => mul(G, a, p(j)), a, mulUnit(G, a), i)), x, l)
+    )
+
+private opaque pullInverses.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A), x: X): Sigma(left: Path(
+    X,
+    pullMul(e, G, fst(snd(snd(e)))(inverse(G, fst(e)(x))), x),
+    fst(snd(snd(e)))(unit(G))
+), Path(
+    X,
+    pullMul(e, G, x, fst(snd(snd(e)))(inverse(G, fst(e)(x)))),
+    fst(snd(snd(e)))(unit(G))
+)) =
+    let a = fst(e)(x) in
+    let g = fst(snd(snd(e))) in
+    let p = snd(snd(snd(e)))(inverse(G, a)) in
+    (
+        path i => g(concat(path j => mul(G, p(j), a), unit(G), invMul(G, a), i)),
+        path i => g(concat(path j => mul(G, a, p(j)), unit(G), mulInv(G, a), i))
+    )
+
+pub def pullGroup.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A)): Group(X) =
+    let g = fst(snd(snd(e))) in
+    let s = injectiveSet[X, A](fst(e), groupSet(G), biInjective(fst(e), snd(e))) in
+    let M = makeMonoid[X](
+            pullMul(e, G),
+            s,
+            pullAssoc(e, G),
+            g(unit(G)),
+            λ x => fst(pullUnits(e, G, x)),
+            λ x => snd(pullUnits(e, G, x))
+        ) in
+    makeGroup[X](
+        M,
+        λ x => g(inverse(G, fst(e)(x))),
+        λ x => fst(pullInverses(e, G, x)),
+        λ x => snd(pullInverses(e, G, x))
+    )
+
+pub def pullGroupIso.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), G: Group(A)): GroupIso(X, A, pullGroup(e, G), G) =
+    groupIsoOfEquiv[X, A](
+        pullGroup(e, G),
+        G,
+        e,
+        λ x => λ y => snd(snd(snd(e)))(mul(G, fst(e)(x), fst(e)(y)))
+    )
+
+pub def pullAbelian.{u = 0, v = 0}[X: Type(u), A: Type(v)](e: BiEquiv(X, A), D: AbelianGroup(A)): AbelianGroup(X) =
+    (
+        pullGroup(e, fst(D)),
+        λ x => λ y => path i => fst(snd(snd(e)))(snd(D)(fst(e)(x))(fst(e)(y))(i))
+    )

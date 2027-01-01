@@ -1,0 +1,142 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { biInjective, composeBiInv, composeEquiv, inverseLeft }
+import "../foundations/proposition.jhl" { propLine }
+import "group.jhl" { AbelianGroup, Group, groupSet, inverse, inverseInverse, inverseProduct, mul }
+import "grouphom.jhl" { GroupHom, Preserves, composeHom, homExt, idHom, inversePreserves }
+import "operation.jhl" { Commutative }
+
+pub def GroupIso.{u = 0, v = 0}(A: Type(u), B: Type(v), G: Group(A), H: Group(B)): Type(max(u, v)) =
+    Sigma(h: GroupHom(A, B, G, H), Sigma(k: GroupHom(B, A, H, G), Sigma(left: Pi(x: A, Path(A, fst(k)(fst(h)(x)), x)), Pi(y: B, Path(B, fst(h)(fst(k)(y)), y)))))
+
+pub def makeGroupIso.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    G: Group(A),
+    H: Group(B),
+    h: GroupHom(A, B, G, H),
+    g: B -> A,
+    left: Pi(x: A, Path(A, g(fst(h)(x)), x)),
+    right: Pi(y: B, Path(B, fst(h)(g(y)), y))
+): GroupIso(A, B, G, H) =
+    (h, ((g, inversePreserves[A, B](G, H, h, g, left, right)), (left, right)))
+
+// A forward product law upgrades an equivalence. Use the right
+// inverse for both laws, even if e specifies different inverses.
+pub def groupIsoOfEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), e: BiEquiv(A, B), h: Preserves(A, B, G, H, fst(e))): GroupIso(A, B, G, H) =
+    let b = snd(e) in
+    makeGroupIso[A, B](G, H, (fst(e), h), fst(snd(b)), inverseLeft[A, B](fst(e), b), snd(snd(b)))
+
+// Inversion in the target corrects a reversed product law.
+pub def groupIsoOfAntiEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    G: Group(A),
+    H: Group(B),
+    e: BiEquiv(A, B),
+    h: Pi(x: A, Pi(y: A, Path(B, fst(e)(mul(G, x, y)), mul(H, fst(e)(y), fst(e)(x)))))
+): GroupIso(A, B, G, H) =
+    let f = fst(e) in
+    let inv = inverse(H) in
+    let k = equiv_[B, B](inv, inv, inverseInverse(H), inverseInverse(H)) in
+    groupIsoOfEquiv[A, B](
+        G,
+        H,
+        composeEquiv[A, B, B](e, k),
+        λ x => λ y => concat(
+            path i => inv(h(x, y, i)),
+            mul(H, inv(f(x)), inv(f(y))),
+            inverseProduct(H, f(y), f(x))
+        )
+    )
+
+pub def reverseIso.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), e: GroupIso(A, B, G, H)): GroupIso(B, A, H, G) =
+    (fst(snd(e)), (fst(e), (snd(snd(snd(e))), fst(snd(snd(e))))))
+
+pub def isoEquiv.{u = 0, v = 0}[A: Type(u), B: Type(v), G: Group(A), H: Group(B)](e: GroupIso(A, B, G, H)): BiEquiv(A, B) =
+    equiv_[A, B](fst(fst(e)), fst(fst(snd(e))), fst(snd(snd(e))), snd(snd(snd(e))))
+
+pub def idIso.{u = 0}[A: Type(u)](G: Group(A)): GroupIso(A, A, G, G) =
+    (idHom(G), (idHom(G), (λ x => refl, λ y => refl)))
+
+pub def composeIso.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](
+    G: Group(A),
+    H: Group(B),
+    K: Group(C),
+    d: GroupIso(A, B, G, H),
+    e: GroupIso(B, C, H, K)
+): GroupIso(A, C, G, K) =
+    let p = composeBiInv[A, B, C](
+            fst(fst(d)),
+            fst(fst(e)),
+            snd(isoEquiv[A, B, G, H](d)),
+            snd(isoEquiv[B, C, H, K](e))
+        ) in
+    (
+        composeHom[A, B, C](G, H, K, fst(d), fst(e)),
+        (
+            composeHom[C, B, A](K, H, G, fst(snd(e)), fst(snd(d))),
+            (snd(fst(p)), snd(snd(p)))
+        )
+    )
+
+pub lemma isoInjective.{u = 0, v = 0}[A: Type(u), B: Type(v), G: Group(A), H: Group(B)](e: GroupIso(A, B, G, H), x: A, y: A, p: Path(B, fst(fst(e))(x), fst(fst(e))(y))): Path(A, x, y) =
+    biInjective[A, B](fst(fst(e)), snd(isoEquiv[A, B, G, H](e)), x, y, p)
+
+pub lemma pullCommutative.{u = 0, v = 0}[A: Type(u), B: Type(v)](G: Group(A), H: Group(B), e: GroupIso(A, B, G, H), comm: Commutative(B, mul(H))): Commutative(A, mul(G)) =
+    let h = fst(e) in
+    λ x => λ y => isoInjective[A, B, G, H](
+        e,
+        mul(G, x, y),
+        mul(G, y, x),
+        path i => hcomp(
+            B,
+            comm(fst(h)(x), fst(h)(y), i),
+            rev(i),
+            path j => snd(h)(x)(y)(rev(j)),
+            i,
+            path j => snd(h)(y)(x)(rev(j))
+        )
+    )
+
+pub opaque isoExt.{u = 0, v = 0}[A: Type(u), B: Type(v)](
+    G: Group(A),
+    H: Group(B),
+    d: GroupIso(A, B, G, H),
+    e: GroupIso(A, B, G, H),
+    forward_: Pi(x: A, Path(B, fst(fst(d))(x), fst(fst(e))(x))),
+    reverse: Pi(y: B, Path(A, fst(fst(snd(d)))(y), fst(fst(snd(e)))(y)))
+): Path(GroupIso(A, B, G, H), d, e) =
+    let f = homExt[A, B](G, H, fst(d), fst(e), forward_) in
+    let g = homExt[B, A](H, G, fst(snd(d)), fst(snd(e)), reverse) in
+    let l = propLine(
+            path i => Pi(x: A, Path(A, fst(g(i))(fst(f(i))(x)), x)),
+            fst(snd(snd(d))),
+            fst(snd(snd(e))),
+            λ p => λ q => path i => λ x => groupSet(G, fst(fst(snd(e)))(fst(fst(e))(x)), x, p(x), q(x), i)
+        ) in
+    let r = propLine(
+            path i => Pi(y: B, Path(B, fst(f(i))(fst(g(i))(y)), y)),
+            snd(snd(snd(d))),
+            snd(snd(snd(e))),
+            λ p => λ q => path i => λ y => groupSet(H, fst(fst(e))(fst(fst(snd(e)))(y)), y, p(y), q(y), i)
+        ) in
+    path i => (f(i), (g(i), (l(i), r(i))))
+
+// For an abelian group, inversion is an automorphism.
+pub def inversionIso.{u = 0}[A: Type(u)](D: AbelianGroup(A)): GroupIso(A, A, fst(D), fst(D)) =
+    let G = fst(D) in
+    let inv = inverse(G) in
+    let h: GroupHom(A, A, G, G) = (
+            inv,
+            λ x => λ y => concat(inverseProduct(G, x, y), mul(G, inv(x), inv(y)), snd(D)(inv(y))(inv(x)))
+        ) in
+    makeGroupIso[A, A](G, G, h, inv, inverseInverse(G), inverseInverse(G))
+
+// Precomposition with an isomorphism changes the source of a
+// homomorphism. Both inverse laws compare the whole homomorphism.
+pub def precomposeGroupIso.{u = 0, v = 0, w = 0}[A: Type(u), B: Type(v), C: Type(w)](G: Group(A), H: Group(B), K: Group(C), e: GroupIso(A, B, G, H)): BiEquiv(GroupHom(B, C, H, K), GroupHom(A, C, G, K)) =
+    let f = composeHom[A, B, C](G, H, K, fst(e)) in
+    let g = composeHom[B, A, C](H, G, K, fst(snd(e))) in
+    equiv_[GroupHom(B, C, H, K), GroupHom(A, C, G, K)](
+        f,
+        g,
+        λ h => homExt[B, C](H, K, g(f(h)), h, λ x => path i => fst(h)(snd(snd(snd(e)))(x)(i))),
+        λ h => homExt[A, C](G, K, f(g(h)), h, λ x => path i => fst(h)(fst(snd(snd(e)))(x)(i)))
+    )

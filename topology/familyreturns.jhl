@@ -1,0 +1,104 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { equiv_, fromPathP, toPathP }
+import "../foundations/equivalence.jhl" { composeEquiv }
+import "../foundations/pointfamily.jhl" { PointedFamilyMap }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/reindex.jhl" { fiberwiseSigma }
+import "../foundations/sets.jhl" { IsSet, isSetProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/totalspace.jhl" { realizedFiber }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "connected.jhl" { connectedPropAt }
+import "fixedsections.jhl" { BasedConnected, TransportFixed, fixedSections }
+
+// A loop returning to r must also return to its proposed image y.
+pub def PreservesReturns.{v = 0}[X: Type](a: X, F: X -> Type, r: F(a), G: X -> Type(v), y: G(a)): Type(v) =
+    Pi(p: Path(X, a, a), Path(F(a), transport(path i => F(p(i)), r), r) -> Path(G(a), transport(path i => G(p(i)), y), y))
+
+pub opaque preservesReturnsProp.{v = 0}[X: Type](a: X, F: X -> Type, r: F(a), G: X -> Type(v), s: IsSet(G(a)), y: G(a)): IsProp(PreservesReturns.{v}[X](a, F, r, G, y)) =
+    λ f => λ g => path i => λ p => λ h => s(transport(path j => G(p(j)), y), y, f(p, h), g(p, h), i)
+
+// A loop in the total space consists of a loop in X and a dependent
+// path in F. The latter is exactly a witness of return.
+private opaque fixedReturns.{v = 0}[X: Type](a: X, F: X -> Type, r: F(a), G: X -> Type(v), s: IsSet(G(a)), y: G(a)): BiEquiv(
+    TransportFixed.{0, v}[Sigma(x: X, F(x))]((a, r), λ t => G(fst(t)), y),
+    PreservesReturns.{v}[X](a, F, r, G, y)
+) =
+    let T = Sigma(x: X, F(x)) in
+    let A = TransportFixed.{0, v}[T]((a, r), λ t => G(fst(t)), y) in
+    let B = PreservesReturns.{v}[X](a, F, r, G, y) in
+    propEquiv[A, B](
+        λ f => λ g => path i => λ p => s(transport(path j => G(fst(p(j))), y), y, f(p), g(p), i),
+        preservesReturnsProp.{v}[X](a, F, r, G, s, y),
+        λ h => λ p => λ q => h(path i => (p(i), toPathP(path j => F(p(j)), r, r, q, i))),
+        λ h => λ p => h(
+            path i => fst(p(i)),
+            fromPathP(path i => F(fst(p(i))), r, r, path i => snd(p(i)))
+        )
+    )
+
+// Regard a map as a section over the source total space. Connectedness
+// is required only there, and only the target fiber must be a set.
+pub lemma familyMaps.{v = 0}[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type(v),
+    s: IsSet(G(a))
+): BiEquiv(Pi(x: X, F(x) -> G(x)), Sigma(y: G(a), PreservesReturns.{v}[X](a, F, r, G, y))) =
+    let T = Sigma(x: X, F(x)) in
+    let b: T = (a, r) in
+    let P = λ t: T => G(fst(t)) in
+    let k = connectedPropAt.{v}[T](b, c, λ t => IsSet(P(t)), λ t => isSetProp(P(t)), b, s) in
+    let A = Pi(x: X, F(x) -> G(x)) in
+    let B = Pi(t: T, P(t)) in
+    let U = TransportFixed.{0, v}[T](b, P) in
+    let V = PreservesReturns.{v}[X](a, F, r, G) in
+    let D = Sigma(y: G(a), U(y)) in
+    let E = Sigma(y: G(a), V(y)) in
+    let e = equiv_[A, B](
+            λ f => λ t => f(fst(t), snd(t)),
+            λ g => λ x => λ z => g((x, z)),
+            λ f => refl,
+            λ g => refl
+        ) in
+    let d = fiberwiseSigma.{v, v, v}[G(a)](U, V, fixedReturns.{v}[X](a, F, r, G, s)) in
+    composeEquiv[A, D, E](composeEquiv[A, B, D](e, fixedSections.{v}[T](b, c, P, k)), d)
+
+pub lemma pointedFamilyMaps.{v = 0}[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    c: BasedConnected(Sigma(x: X, F(x)), (a, r)),
+    G: X -> Type(v),
+    s: IsSet(G(a)),
+    y: G(a)
+): BiEquiv(PointedFamilyMap.{0, 0, v}[X](a, F, r, G, y), PreservesReturns.{v}[X](a, F, r, G, y)) =
+    let A = Pi(x: X, F(x) -> G(x)) in
+    realizedFiber.{v, v, v}[G(a), A](PreservesReturns.{v}[X](a, F, r, G), familyMaps.{v}[X](a, F, r, c, G, s), y)
+
+// A single source point gives an inhabited image. If the target
+// total space is connected the image contains every point.
+pub lemma familyMapOnto[X: Type](
+    a: X,
+    F: X -> Type,
+    r: F(a),
+    G: X -> Type,
+    y: G(a),
+    c: BasedConnected(Sigma(x: X, G(x)), (a, y)),
+    f: Pi(x: X, F(x) -> G(x)),
+    x: X
+): Surjective(F(x), G(x), f(x)) =
+    let T = Sigma(t: X, G(t)) in
+    let V = λ q: T => FiberOf(F(fst(q)), G(fst(q)), f(fst(q)), snd(q)) in
+    let b: T = (a, f(a, r)) in
+    λ z => connectedPropAt[T](
+        (a, y),
+        c,
+        λ q => Trunc(V(q)),
+        λ q => truncIsProp(V(q)),
+        b,
+        inc(V(b), (r, refl)),
+        (x, z)
+    )

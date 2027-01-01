@@ -1,0 +1,271 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_ }
+import "equivalence.jhl" { inverseLeft }
+import "proposition.jhl" { IsProp, propLine }
+import "sets.jhl" { IsSet, arrowSet, overSet, propSet }
+import "settrunc.jhl" { SetTrunc, inc0, setTruncExt, setTruncRec, truncIsSet }
+import "surjection.jhl" { FiberOf, Injective, Surjective, byPairs, fiberProp }
+import "truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+
+// The set quotient of an arbitrary small relation. Each witness of R
+// gives a path. The last constructor identifies all parallel paths.
+pub hit Quotient(A: Type, R: A -> A -> Type) {
+    classOf(a: A): Quotient(A, R)
+    relate(a: A, b: A, r: R(a, b)): Path(Quotient(A, R), classOf(A, R, a), classOf(A, R, b))
+    squashQ(
+        x: Quotient(A, R),
+        y: Quotient(A, R),
+        p: Path(Quotient(A, R), x, y),
+        q: Path(Quotient(A, R), x, y)
+    ): Path(Path(Quotient(A, R), x, y), p, q)
+}
+
+pub lemma quotientSet(A: Type, R: A -> A -> Type): IsSet(Quotient(A, R)) = squashQ(A, R)
+
+pub def Respects.{u = 0}(A: Type, B: Type(u), R: A -> A -> Type, f: A -> B): Type(u) =
+    Pi(a: A, Pi(b: A, R(a, b) -> Path(B, f(a), f(b))))
+
+pub def quotRec.{u = 0}[A: Type, B: Type(u)](
+    R: A -> A -> Type,
+    s: IsSet(B),
+    f: A -> B,
+    h: Respects.{u}(A, B, R, f),
+    t: Quotient(A, R)
+): B =
+    match t {
+        classOf(a) => f(a),
+        relate(a, b, r, i) => h(a, b, r, i),
+        squashQ(_, _, _, _, i, j) with (x, y, p, q) => s(x, y, p, q, i, j)
+    }
+
+pub def quotInd.{u = 0}[A: Type](
+    R: A -> A -> Type,
+    P: Quotient(A, R) -> Type(u),
+    s: Pi(x: Quotient(A, R), IsSet(P(x))),
+    f: Pi(a: A, P(classOf(A, R, a))),
+    h: Pi(a: A, Pi(b: A, Pi(r: R(a, b), PathP(path i => P(relate(A, R, a, b, r, i)), f(a), f(b))))),
+    t: Quotient(A, R)
+): P(t) =
+    match t return { Quotient(z) => P(z) } {
+        classOf(a) => f(a),
+        relate(a, b, r, i) => h(a, b, r, i),
+        squashQ(x, y, p, q, i, j) with (u, v, l, k) => propLine(
+                path r => PathP(path jhl_1931_t => P(squashQ(A, R, x, y, p, q, r, jhl_1931_t)), u, v),
+                l,
+                k,
+                overSet(path jhl_2014_t => P(q(jhl_2014_t)), u, v, s(y)),
+                i,
+                j
+            )
+    }
+
+pub def quotProp.{u = 0}[A: Type](
+    R: A -> A -> Type,
+    P: Quotient(A, R) -> Type(u),
+    h: Pi(x: Quotient(A, R), IsProp(P(x))),
+    f: Pi(a: A, P(classOf(A, R, a))),
+    t: Quotient(A, R)
+): P(t) =
+    quotInd.{u}[A](
+        R,
+        P,
+        λ x => propSet[P(x)](h(x)),
+        f,
+        λ a => λ b => λ r => propLine(path i => P(relate(A, R, a, b, r, i)), f(a), f(b), h(classOf(A, R, b))),
+        t
+    )
+
+// A map to a set is determined by its values on the generators.
+pub opaque quotExt.{u = 0}[A: Type, B: Type(u)](
+    R: A -> A -> Type,
+    s: IsSet(B),
+    f: Quotient(A, R) -> B,
+    g: Quotient(A, R) -> B,
+    h: Pi(a: A, Path(B, f(classOf(A, R, a)), g(classOf(A, R, a))))
+): Path(Quotient(A, R) -> B, f, g) =
+    path i => λ t => quotProp.{u}[A](R, λ x => Path(B, f(x), g(x)), λ x => s(f(x), g(x)), h, t, i)
+
+pub def Compatible.{u = 0}(A: Type, B: Type(u), R: A -> A -> Type): Type(u) =
+    Sigma(f: A -> B, Respects.{u}(A, B, R, f))
+
+// Descending a compatible map computes on the relation paths as well
+// as the points. This makes the second inverse law reflexivity.
+pub lemma quotientUniversal.{u = 0}[A: Type, B: Type(u)](R: A -> A -> Type, s: IsSet(B)): BiEquiv(Quotient(A, R) -> B, Compatible.{u}(A, B, R)) =
+    let restrict: (Quotient(A, R) -> B) -> Compatible.{u}(A, B, R) = λ g => (
+            λ a => g(classOf(A, R, a)),
+            λ a => λ b => λ r => path i => g(relate(A, R, a, b, r, i))
+        ) in
+    let descend: Compatible.{u}(A, B, R) -> Quotient(A, R) -> B = λ t => quotRec.{u}[A, B](R, s, fst(t), snd(t)) in
+    equiv_[Quotient(A, R) -> B, Compatible.{u}(A, B, R)](
+        restrict,
+        descend,
+        λ g => quotExt.{u}[A, B](R, s, descend(restrict(g)), g, λ a => refl),
+        λ t => refl
+    )
+
+// A binary operation descends when changing either representative
+// preserves its result. First descend every row, then the function
+// assigning a row to a representative.
+pub def quotRec2.{u = 0}[A: Type, B: Type(u)](
+    R: A -> A -> Type,
+    s: IsSet(B),
+    f: A -> A -> B,
+    left: Pi(a: A, Pi(b: A, R(a, b) -> Pi(c: A, Path(B, f(a, c), f(b, c))))),
+    right: Pi(a: A, Respects.{u}(A, B, R, f(a)))
+): Quotient(A, R) -> Quotient(A, R) -> B =
+    let Q = Quotient(A, R) in
+    let row = λ a: A => quotRec.{u}[A, B](R, s, f(a), right(a)) in
+    quotRec.{u}[A, Q -> B](
+        R,
+        arrowSet[Q, B](s),
+        row,
+        λ a => λ b => λ r => quotExt.{u}[A, B](R, s, row(a), row(b), left(a, b, r))
+    )
+
+// Mapping representatives along a relation-preserving function.
+pub def quotMap[A: Type, B: Type](
+    R: A -> A -> Type,
+    S: B -> B -> Type,
+    f: A -> B,
+    h: Pi(x: A, Pi(y: A, R(x, y) -> S(f(x), f(y))))
+): Quotient(A, R) -> Quotient(B, S) =
+    quotRec[A, Quotient(B, S)](
+        R,
+        quotientSet(B, S),
+        λ x => classOf(B, S, f(x)),
+        λ x => λ y => λ r => relate(B, S, f(x), f(y), h(x, y, r))
+    )
+
+pub lemma classOnto(A: Type, R: A -> A -> Type): Surjective(A, Quotient(A, R), classOf(A, R)) =
+    let F = FiberOf(A, Quotient(A, R), classOf(A, R)) in
+    quotProp[A](
+        R,
+        λ x => Trunc(F(x)),
+        λ x => truncIsProp(F(x)),
+        λ a => inc(F(classOf(A, R, a)), (a, refl))
+    )
+
+// Classes are separated as soon as equal images imply related inputs.
+pub opaque quotientInjective[A: Type, B: Type](
+    R: A -> A -> Type,
+    f: Quotient(A, R) -> B,
+    h: Pi(a: A, Pi(b: A, Path(B, f(classOf(A, R, a)), f(classOf(A, R, b))) -> R(a, b)))
+): Injective(Quotient(A, R), B, f) =
+    let Q = Quotient(A, R) in
+    byPairs(
+        classOf(A, R),
+        classOnto(A, R),
+        λ x => λ y => Path(B, f(x), f(y)) -> Path(Q, x, y),
+        λ x => λ y => λ u => λ v => path i => λ p => quotientSet(A, R, x, y, u(p), v(p), i),
+        λ a => λ b => λ p => relate(A, R, a, b, h(a, b, p))
+    )
+
+// A surjection to a set presents that set as a quotient when the
+// relation captures equality of images in both directions. The
+// inverse needs no choice since its fibers are propositions.
+pub def quotientByMap[A: Type, B: Type](
+    R: A -> A -> Type,
+    s: IsSet(B),
+    f: A -> B,
+    respects: Respects(A, B, R, f),
+    reflects: Pi(x: A, Pi(y: A, Path(B, f(x), f(y)) -> R(x, y))),
+    onto: Surjective(A, B, f)
+): BiEquiv(Quotient(A, R), B) =
+    let Q = Quotient(A, R) in
+    let g = quotRec[A, B](R, s, f, respects) in
+    let inj = quotientInjective[A, B](R, g, reflects) in
+    let pre = λ b: B => truncRec[FiberOf(A, B, f, b), FiberOf(Q, B, g, b)](
+            λ t => (classOf(A, R, fst(t)), snd(t)),
+            fiberProp[Q, B](g, s, inj, b),
+            onto(b)
+        ) in
+    equiv_[Q, B](
+        g,
+        λ b => fst(pre(b)),
+        λ x => inj(fst(pre(g(x))), x, snd(pre(g(x)))),
+        λ b => snd(pre(b))
+    )
+
+pub opaque quotMapId(A: Type, R: A -> A -> Type): Path(
+    Quotient(A, R) -> Quotient(A, R),
+    quotMap[A, A](R, R, λ x => x, λ x => λ y => λ r => r),
+    λ x => x
+) =
+    quotExt[A, Quotient(A, R)](
+        R,
+        quotientSet(A, R),
+        quotMap[A, A](R, R, λ x => x, λ x => λ y => λ r => r),
+        λ x => x,
+        λ x => refl
+    )
+
+pub opaque quotMapCompose[A: Type, B: Type, C: Type](
+    R: A -> A -> Type,
+    S: B -> B -> Type,
+    T: C -> C -> Type,
+    f: A -> B,
+    g: B -> C,
+    h: Pi(x: A, Pi(y: A, R(x, y) -> S(f(x), f(y)))),
+    k: Pi(x: B, Pi(y: B, S(x, y) -> T(g(x), g(y))))
+): Path(
+    Quotient(A, R) -> Quotient(C, T),
+    quotMap[A, C](R, T, λ x => g(f(x)), λ x => λ y => λ r => k(f(x), f(y), h(x, y, r))),
+    λ t => quotMap[B, C](S, T, g, k, quotMap[A, B](R, S, f, h, t))
+) =
+    quotExt[A, Quotient(C, T)](
+        R,
+        quotientSet(C, T),
+        quotMap[A, C](R, T, λ x => g(f(x)), λ x => λ y => λ r => k(f(x), f(y), h(x, y, r))),
+        λ t => quotMap[B, C](S, T, g, k, quotMap[A, B](R, S, f, h, t)),
+        λ x => refl
+    )
+
+// Quotienting any type by its existing paths is set truncation.
+pub def eqRel(A: Type, x: A, y: A): Type = Path(A, x, y)
+
+pub lemma quotientByEquality(A: Type): BiEquiv(Quotient(A, eqRel(A)), SetTrunc(A)) =
+    let R = eqRel(A) in
+    let Q = Quotient(A, R) in
+    let f = quotRec[A, SetTrunc(A)](R, truncIsSet(A), inc0(A), λ x => λ y => λ p => path i => inc0(A, p(i))) in
+    let g = setTruncRec[A, Q](classOf(A, R), quotientSet(A, R)) in
+    let l = quotExt[A, Q](R, quotientSet(A, R), λ u => g(f(u)), λ u => u, λ a => refl) in
+    let r = setTruncExt[A, SetTrunc(A)](truncIsSet(A), λ u => f(g(u)), λ u => u, λ a => refl) in
+    equiv_(f, g, λ u => path i => l(i, u), λ u => path i => r(i, u))
+
+// Quotienting a set by a relation that implies equality adds no new
+// identifications. The relation may have multiple witnesses.
+pub def quotientTrivial[A: Type](R: A -> A -> Type, s: IsSet(A), eq: Pi(x: A, Pi(y: A, R(x, y) -> Path(A, x, y)))): BiEquiv(Quotient(A, R), A) =
+    let Q = Quotient(A, R) in
+    let f = quotRec[A, A](R, s, λ x => x, eq) in
+    let g = classOf(A, R) in
+    let l = quotExt[A, Q](R, quotientSet(A, R), λ u => g(f(u)), λ u => u, λ a => refl) in
+    equiv_[Q, A](f, g, λ u => path i => l(i, u), λ x => refl)
+
+// Lift an equivalence that respects the relations in both directions.
+// The right inverse of e supplies the map on representatives back to A.
+pub def quotMapEquiv[A: Type, B: Type](
+    R: A -> A -> Type,
+    S: B -> B -> Type,
+    e: BiEquiv(A, B),
+    h: Pi(x: A, Pi(y: A, R(x, y) -> S(fst(e)(x), fst(e)(y)))),
+    k: Pi(x: B, Pi(y: B, S(x, y) -> R(fst(snd(snd(e)))(x), fst(snd(snd(e)))(y))))
+): BiEquiv(Quotient(A, R), Quotient(B, S)) =
+    let P = Quotient(A, R) in
+    let Q = Quotient(B, S) in
+    let f = quotMap[A, B](R, S, fst(e), h) in
+    let g = quotMap[B, A](S, R, fst(snd(snd(e))), k) in
+    let l = quotExt[A, P](
+            R,
+            quotientSet(A, R),
+            λ t => g(f(t)),
+            λ t => t,
+            λ x => path i => classOf(A, R, inverseLeft(fst(e), snd(e), x, i))
+        ) in
+    let r = quotExt[B, Q](
+            S,
+            quotientSet(B, S),
+            λ t => f(g(t)),
+            λ t => t,
+            λ x => path i => classOf(B, S, snd(snd(snd(e)))(x)(i))
+        ) in
+    equiv_[P, Q](f, g, λ t => path i => l(i, t), λ t => path i => r(i, t))

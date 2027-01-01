@@ -1,0 +1,66 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/effective.jhl" { Props, propExt, propsSet }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/sets.jhl" { IsSet, arrowSet, injectiveSet, isPropProp, subtypePath }
+import "group.jhl" { Group, inverse, mul, unit }
+import "subgroup.jhl" { Subgroup }
+
+// Subgroups of a fixed group have no choice of generators or labels.
+pub def Subgroups[A: Type](G: Group(A)): Type(1) = Sigma(P: A -> Type, Subgroup(A, G, P))
+
+pub opaque subgroupProp[A: Type](G: Group(A), P: A -> Type): IsProp(Subgroup(A, G, P)) =
+    λ h => λ k => path i => (
+        λ x => isPropProp(P(x), fst(h)(x), fst(k)(x), i),
+        (
+            fst(h)(unit(G))(fst(snd(h)))(fst(snd(k)))(i),
+            (
+                λ x => λ y => λ p => λ q => fst(h)(mul(G, x, y))(fst(snd(snd(h)))(x)(y)(p)(q))(fst(snd(snd(k)))(x)(y)(p)(q))(i),
+                λ x => λ p => fst(h)(inverse(G, x))(snd(snd(snd(h)))(x)(p))(snd(snd(snd(k)))(x)(p))(i)
+            )
+        )
+    )
+
+pub def SubgroupInclusion[A: Type](G: Group(A), H: Subgroups(G), K: Subgroups(G)): Type =
+    Pi(x: A, fst(H)(x) -> fst(K)(x))
+
+pub opaque subgroupInclusionProp[A: Type](G: Group(A), H: Subgroups(G), K: Subgroups(G)): IsProp(SubgroupInclusion(G, H, K)) =
+    λ f => λ g => path i => λ x => λ h => fst(snd(K))(x)(f(x, h))(g(x, h))(i)
+
+private def subgroupPredicate[A: Type](G: Group(A), H: Subgroups(G), x: A): Props =
+    (fst(H)(x), fst(snd(H))(x))
+
+pub opaque subgroupsSet[A: Type](G: Group(A)): IsSet(Subgroups(G)) =
+    injectiveSet.{1, 1}[Subgroups(G), A -> Props](
+        subgroupPredicate(G),
+        arrowSet.{0, 1}[A, Props](propsSet),
+        λ H => λ K => λ p => subtypePath.{1, 0}[A -> Type](Subgroup(A, G), subgroupProp(G), H, K, path i => λ x => fst(p(i, x)))
+    )
+
+pub opaque subgroupPath[A: Type](
+    G: Group(A),
+    H: Subgroups(G),
+    K: Subgroups(G),
+    f: SubgroupInclusion(G, H, K),
+    g: SubgroupInclusion(G, K, H)
+): Path(Subgroups(G), H, K) =
+    subtypePath.{1, 0}[A -> Type](
+        Subgroup(A, G),
+        subgroupProp(G),
+        H,
+        K,
+        path i => λ x => fst(propExt(subgroupPredicate(G, H, x), subgroupPredicate(G, K, x), f(x), g(x), i))
+    )
+
+pub lemma subgroupEquality[A: Type](G: Group(A), H: Subgroups(G), K: Subgroups(G)): BiEquiv(Path(Subgroups(G), H, K), Prod(SubgroupInclusion(G, H, K), SubgroupInclusion(G, K, H))) =
+    let B = SubgroupInclusion(G, H, K) in
+    let C = SubgroupInclusion(G, K, H) in
+    propEquiv.{1, 0}[Path(Subgroups(G), H, K), Prod(B, C)](
+        subgroupsSet(G, H, K),
+        pairProp[B, C](subgroupInclusionProp(G, H, K), subgroupInclusionProp(G, K, H)),
+        λ p => (
+            λ x => λ h => transport(path i => fst(p(i))(x), h),
+            λ x => λ k => transport(path i => fst(p(rev(i)))(x), k)
+        ),
+        λ u => subgroupPath(G, H, K, fst(u), snd(u))
+    )

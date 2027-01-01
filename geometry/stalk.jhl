@@ -1,0 +1,147 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/fracops.jhl" { fracAdd, fracMul, locAdd, locMul }
+import "../algebra/fraction.jhl" {
+    Den,
+    Expansion,
+    Fraction,
+    Localization,
+    denMul,
+    denOne,
+    fraction,
+    fractionEffective,
+    fractionOnto,
+    localize
+}
+import "../algebra/localization.jhl" { fractionOne, localizationRing }
+import "../algebra/localring.jhl" { IsLocal, IsUnit, LocalRing, unitProp }
+import "../algebra/ring.jhl" { CommRing, ringOne, ringZero, times }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/disjunction.jhl" { Or, orMap, orProp }
+import "../foundations/effective.jhl" { propExt }
+import "../foundations/surjection.jhl" { byPairs, bySurjection }
+import "../foundations/truncation.jhl" { truncRec }
+import "spectrum.jhl" {
+    Spec,
+    basicFactors,
+    basicOne,
+    basicOpen,
+    basicProduct,
+    basicProp,
+    basicSum,
+    basicZero,
+    pointDen
+}
+
+// Stalks are actual rings of fractions. No representatives are selected
+// for arbitrary classes. All elimination here is into propositions.
+pub def Stalk[A: Type](C: CommRing(A), p: Spec(C)): Type =
+    Localization(C, pointDen(C, p))
+
+pub def stalkRing[A: Type](C: CommRing(A), p: Spec(C)): CommRing(Stalk(C, p)) =
+    localizationRing(C, pointDen(C, p))
+
+pub def germ[A: Type](C: CommRing(A), p: Spec(C), a: A, s: A, d: fst(p)(s)): Stalk(C, p) =
+    fraction(C, pointDen(C, p), (a, (s, d)))
+
+// A fraction is a unit exactly when the numerator also belongs to the
+// filter. In the forward construction a/s has inverse s/a.
+pub def fractionUnit[A: Type](C: CommRing(A), p: Spec(C), x: Fraction(C, pointDen(C, p)), h: fst(p)(fst(x))): IsUnit(stalkRing(C, p), fraction(C, pointDen(C, p), x)) =
+    let S = pointDen(C, p) in
+    let f = fraction(C, S) in
+    let a: Den(C, S) = (fst(x), h) in
+    let s = snd(x) in
+    let d = denMul(C, S, s, a) in
+    (
+        f((fst(s), a)),
+        concat(
+            path i => f((snd(C)(fst(a))(fst(s))(i), d)),
+            localize(C, S, ringOne(fst(C))),
+            fractionOne(C, S, d)
+        )
+    )
+
+pub opaque oneNumerator[A: Type](
+    C: CommRing(A),
+    p: Spec(C),
+    x: Fraction(C, pointDen(C, p)),
+    e: Path(Stalk(C, p), fraction(C, pointDen(C, p), x), ringOne(fst(stalkRing(C, p))))
+): fst(p)(fst(x)) =
+    let S = pointDen(C, p) in
+    let y: Fraction(C, S) = (ringOne(fst(C)), denOne(C, S)) in
+    let get = λ w: Expansion(C, S, x, y) => let u = fst(w) in
+        let v = fst(snd(w)) in
+        let n = basicProduct(C, p, fst(v), fst(y), snd(v), basicOne(C, p)) in
+        snd(basicFactors(
+                C,
+                p,
+                fst(u),
+                fst(x),
+                transport(path i => fst(p)(fst(snd(snd(w))(rev(i)))), n)
+            )) in
+    truncRec[Expansion(C, S, x, y), fst(p)(fst(x))](get, basicProp(C, fst(x), p), fractionEffective(C, S, x, y, e))
+
+pub opaque unitNumerator[A: Type](
+    C: CommRing(A),
+    p: Spec(C),
+    x: Fraction(C, pointDen(C, p)),
+    h: IsUnit(stalkRing(C, p), fraction(C, pointDen(C, p), x))
+): fst(p)(fst(x)) =
+    let S = pointDen(C, p) in
+    let L = Stalk(C, p) in
+    let e = ringOne(fst(stalkRing(C, p))) in
+    let m = locMul(C, S, fraction(C, S, x)) in
+    let s = basicProp(C, fst(x), p) in
+    bySurjection(
+        fraction(C, S),
+        fractionOnto(C, S),
+        λ y => Path(L, m(y), e) -> fst(p)(fst(x)),
+        λ y => λ u => λ v => path i => λ t => s(u(t), v(t), i),
+        λ y => λ t => fst(basicFactors(C, p, fst(x), fst(y), oneNumerator(C, p, fracMul(C, S, x, y), t))),
+        fst(h),
+        snd(h)
+    )
+
+pub opaque stalkLocal[A: Type](C: CommRing(A), p: Spec(C)): IsLocal(stalkRing(C, p)) =
+    let S = pointDen(C, p) in
+    let F = Fraction(C, S) in
+    let f = fraction(C, S) in
+    let R = stalkRing(C, p) in
+    let U = IsUnit(R) in
+    let nonzero = λ q: Path(Stalk(C, p), ringOne(fst(R)), ringZero(fst(R))) => basicZero(C, p, oneNumerator(C, p, (ringZero(fst(C)), denOne(C, S)), sym(q))) in
+    let split = λ x: F => λ y: F => λ h: U(f(fracAdd(C, S, x, y))) => let a = fst(x) in
+        let b = fst(y) in
+        let s = fst(snd(x)) in
+        let t = fst(snd(y)) in
+        let m = times(fst(C)) in
+        let sum = unitNumerator(C, p, fracAdd(C, S, x, y), h) in
+        orMap[fst(p)(m(a, t)), fst(p)(m(s, b)), U(f(x)), U(f(y))](
+            λ r => fractionUnit(C, p, x, fst(basicFactors(C, p, a, t, r))),
+            λ r => fractionUnit(C, p, y, snd(basicFactors(C, p, s, b, r))),
+            basicSum(C, p, m(a, t), m(s, b), sum)
+        ) in
+    (
+        nonzero,
+        byPairs(
+            f,
+            fractionOnto(C, S),
+            λ x => λ y => U(locAdd(C, S, x, y)) -> Or(U(x), U(y)),
+            λ x => λ y => λ u => λ v => path i => λ z => orProp(U(x), U(y), u(z), v(z), i),
+            split
+        )
+    )
+
+pub def localStalk[A: Type](C: CommRing(A), p: Spec(C)): LocalRing(Stalk(C, p)) =
+    (stalkRing(C, p), stalkLocal(C, p))
+
+pub lemma unitLocus[A: Type](C: CommRing(A), p: Spec(C), a: A): Path(Type, IsUnit(stalkRing(C, p), localize(C, pointDen(C, p), a)), basicOpen(C, a, p)) =
+    let S = pointDen(C, p) in
+    let x: Fraction(C, S) = (a, denOne(C, S)) in
+    let z = fraction(C, S, x) in
+    let R = stalkRing(C, p) in
+    path i => fst(propExt(
+            (IsUnit(R, z), unitProp(R, z)),
+            (fst(p)(a), basicProp(C, a, p)),
+            unitNumerator(C, p, x),
+            fractionUnit(C, p, x),
+            i
+        ))

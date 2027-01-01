@@ -1,0 +1,110 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/equivalence.jhl" { composeEquiv, reverseEquiv }
+import "../foundations/sets.jhl" { SetObject }
+import "adjunction.jhl" { Adjunction }
+import "adjunctioniso.jhl" { adjunctionIso }
+import "category.jhl" { allSets, opCategory }
+import "exponential.jhl" { exponentialAdjunction, exponentialFunctor, productFunctor }
+import "fullyfaithful.jhl" { fullyFaithfulIso }
+import "functorcategory.jhl" { functorCategory }
+import "isomorphism.jhl" { Iso, isoOppositeEquiv }
+import "monad.jhl" { Endofunctor }
+import "naturalisomorphism.jhl" { NaturalIso }
+import "presheaf.jhl" { Presheaf, allPresheaves }
+import "univalentpresheaves.jhl" { setValuedFullyFaithful, setValuedFunctor }
+import "univalentsets.jhl" { setEquivIso }
+import "yoneda.jhl" { representable, yonedaIso }
+
+// A natural isomorphism (W -> -) => (V -> -) comes from exactly
+// one equivalence V -> W. Apply Yoneda in the opposite of sets,
+// then view the presheaves as set-valued functors.
+pub def exponentialIsos.{u = 0}(W: SetObject.{u}, V: SetObject.{u}): BiEquiv(
+    BiEquiv(fst(V), fst(W)),
+    NaturalIso.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](allSets.{u}, allSets.{u}, exponentialFunctor.{u}(W), exponentialFunctor.{u}(V))
+) =
+    let S = allSets.{u} in
+    let C = opCategory(S) in
+    let D = allPresheaves.{u + 1, u, u}(C) in
+    let E = functorCategory.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](S, S) in
+    let T = BiEquiv(fst(V), fst(W)) in
+    let a = representable(C, W) in
+    let b = representable(C, V) in
+    let p = composeEquiv[T, Iso(S, V, W), Iso(C, W, V)](setEquivIso.{u}(V, W), isoOppositeEquiv(S, V, W)) in
+    let q = composeEquiv[T, Iso(C, W, V), Iso(D, a, b)](p, yonedaIso(C, W, V)) in
+    let r = fullyFaithfulIso.{u + 1, u + 1, u + 1, u + 1}[Presheaf.{u + 1, u, u}(C), Endofunctor(S)](
+            D,
+            E,
+            setValuedFunctor.{u + 1, u, u}(C),
+            setValuedFullyFaithful.{u + 1, u, u}(C),
+            a,
+            b
+        ) in
+    composeEquiv[T, Iso(D, a, b), Iso(E, exponentialFunctor.{u}(W), exponentialFunctor.{u}(V))](q, r)
+
+pub def ProductAdjunction.{u = 0}(W: SetObject.{u}, V: SetObject.{u}): Type(u + 1) =
+    Adjunction.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](allSets.{u}, allSets.{u}, productFunctor.{u}(W), exponentialFunctor.{u}(V))
+
+// Both functors are fixed. Picking an adjunction is equivalent to
+// identifying their two parameters, even when they differ as sets.
+pub def productAdjunctions.{u = 0}(W: SetObject.{u}, V: SetObject.{u}): BiEquiv(ProductAdjunction.{u}(W, V), BiEquiv(fst(V), fst(W))) =
+    let S = allSets.{u} in
+    let G = exponentialFunctor.{u}(W) in
+    let J = exponentialFunctor.{u}(V) in
+    let T = NaturalIso.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](S, S, G, J) in
+    let h = adjunctionIso.{u + 1, u, u + 1, u}[SetObject.{u}, SetObject.{u}](S, S, productFunctor.{u}(W), G, J, exponentialAdjunction.{u}(W)) in
+    composeEquiv[ProductAdjunction.{u}(W, V), T, BiEquiv(fst(V), fst(W))](h, reverseEquiv(exponentialIsos.{u}(W, V)))
+
+pub lemma exponentialIsoAction.{u = 0}(
+    W: SetObject.{u},
+    V: SetObject.{u},
+    e: BiEquiv(fst(V), fst(W)),
+    Y: SetObject.{u},
+    h: fst(W) -> fst(Y),
+    v: fst(V)
+): Path(fst(Y), fst(fst(fst(exponentialIsos.{u}(W, V))(e)))(Y)(h)(v), h(fst(e)(v))) =
+    refl
+
+pub def productAdjunctionBy.{u = 0}(W: SetObject.{u}, V: SetObject.{u}, e: BiEquiv(fst(V), fst(W))): ProductAdjunction.{u}(W, V) =
+    fst(reverseEquiv(productAdjunctions.{u}(W, V)))(e)
+
+pub lemma productAdjunctionUnit.{u = 0}(
+    W: SetObject.{u},
+    V: SetObject.{u},
+    e: BiEquiv(fst(V), fst(W)),
+    X: SetObject.{u},
+    x: fst(X),
+    v: fst(V)
+): Path(
+    fst(fst(productFunctor.{u}(W))(X)),
+    fst(fst(productAdjunctionBy.{u}(W, V, e)))(X)(x)(v),
+    (fst(e)(v), x)
+) =
+    refl
+
+pub lemma productAdjunctionCounit.{u = 0}(
+    W: SetObject.{u},
+    V: SetObject.{u},
+    e: BiEquiv(fst(V), fst(W)),
+    Y: SetObject.{u},
+    w: fst(W),
+    h: fst(V) -> fst(Y)
+): Path(
+    fst(Y),
+    fst(fst(snd(productAdjunctionBy.{u}(W, V, e))))(Y)((w, h)),
+    h(fst(reverseEquiv(e))(w))
+) =
+    refl
+
+// Apply the unit square to the constant family of identities on W.
+// Evaluating the resulting pair extracts the parameter from any input.
+pub lemma productAdjunctionRead.{u = 0}(
+    W: SetObject.{u},
+    V: SetObject.{u},
+    s: ProductAdjunction.{u}(W, V),
+    X: SetObject.{u},
+    x: fst(X),
+    v: fst(V)
+): Path(fst(W), fst(fst(productAdjunctions.{u}(W, V))(s))(v), fst(fst(fst(s))(X)(x)(v))) =
+    let A = fst(exponentialFunctor.{u}(W))(W) in
+    let p = snd(fst(s))(X)(A)(λ jhl_unused4374 => λ w => w) in
+    path i => snd(p(rev(i), x, v))(fst(p(rev(i), x, v)))

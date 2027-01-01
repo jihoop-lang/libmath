@@ -1,0 +1,127 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/proposition.jhl" { IsProp }
+import "../geometry/immersion.jhl" { OpenImage, OpenInjection }
+import "../geometry/space.jhl" { Near, Open, Points, Space, basisLaws, indices, nearMap, patch, preOpen }
+import "pointpartial.jhl" { PartialMember, PartialPoint, PointChart, partialMemberProp }
+import "span.jhl" { Embedding }
+
+// The image of a basic open in a chart, expressed by its partial
+// inverse. Both the support and the basic membership are small.
+pub def chartPatch[X: Type(1)](U: Space, a: X -> PartialPoint(Points(U)), b: indices(U), s: X): Type =
+    PartialMember[Points(U)](patch(U, b), a(s))
+
+pub opaque chartPatchProp[X: Type(1)](U: Space, a: X -> PartialPoint(Points(U)), b: indices(U), s: X): IsProp(chartPatch[X](U, a, b, s)) =
+    partialMemberProp[Points(U)](patch(U, b), fst(basisLaws(U))(b), a(s))
+
+pub def ChartNeighborhoods(U: Space, S: Space, a: Points(S) -> PartialPoint(Points(U))): Type(1) =
+    let D = chartPatch[Points(S)](U, a) in
+    Pi(b: indices(U), Pi(s: Points(S), D(b, s) -> Near(S, s, D(b))))
+
+// The basis condition already ensures that every open in the chart
+// has an open image in S.
+private opaque nearChartImage(
+    U: Space,
+    S: Space,
+    a: Points(S) -> PartialPoint(Points(U)),
+    h: ChartNeighborhoods(U, S, a),
+    O: Open(U),
+    s: Points(S),
+    v: PartialMember[Points(U)](fst(O), a(s))
+): Near(S, s, λ t => PartialMember[Points(U)](fst(O), a(t))) =
+    let P = λ t: Points(S) => PartialMember[Points(U)](fst(O), a(t)) in
+    let x = snd(a(s))(fst(v)) in
+    λ Q => λ q => λ z => snd(snd(O))(x)(snd(v))(Q)(q)(λ b => λ u => λ k => nearMap(
+        S,
+        s,
+        chartPatch[Points(S)](U, a, b),
+        P,
+        λ t => λ w => (fst(w), k(snd(a(t))(fst(w)), snd(w))),
+        h(b, s, (fst(v), u)),
+        Q,
+        q,
+        z
+    ))
+
+pub def chartInjection(
+    U: Space,
+    S: Space,
+    f: Points(U) -> Points(S),
+    a: Points(S) -> PartialPoint(Points(U)),
+    c: PointChart[Points(U), Points(S)](f, a),
+    h: ChartNeighborhoods(U, S, a)
+): OpenInjection(U, S, f) =
+    let recover = snd(snd(c)) in
+    (
+        fst(c),
+        λ O => let P = λ s: Points(S) => PartialMember[Points(U)](fst(O), a(s)) in
+        (
+            (
+                P,
+                (
+                    λ s => partialMemberProp[Points(U)](fst(O), fst(snd(O)), a(s)),
+                    nearChartImage(U, S, a, h, O)
+                )
+            ),
+            (
+                λ x => λ u => let b = fst(snd(c))(x) in
+                let y = snd(a(f(x)))(b) in
+                let q = fst(c)(y)(x)(recover(f(x), b)) in
+                (b, transport(path i => fst(O)(q(rev(i))), u)),
+                λ s => λ v => (snd(a(s))(fst(v)), (snd(v), recover(s, fst(v))))
+            )
+        )
+    )
+
+// Pulling back an image along the same injection recovers the open.
+pub opaque nearOwnImage(
+    U: Space,
+    S: Space,
+    f: Points(U) -> Points(S),
+    inj: Pi(x: Points(U), Pi(y: Points(U), Path(Points(S), f(x), f(y)) -> Path(Points(U), x, y))),
+    O: Open(U),
+    im: OpenImage(U, S, f, O),
+    x: Points(U),
+    u: fst(fst(im))(f(x))
+): Near(U, x, λ y => fst(fst(im))(f(y))) =
+    let v = snd(snd(im))(f(x))(u) in
+    let e = inj(fst(v), x, snd(snd(v))) in
+    let w = transport(path i => fst(O)(e(i)), fst(snd(v))) in
+    nearMap(U, x, fst(O), λ y => fst(fst(im))(f(y)), fst(snd(im)), snd(snd(O))(x)(w))
+
+// The inverse image of a V-open in U is the image along j of its
+// inverse image along k. This uses exactly the overlap of the two maps.
+pub opaque nearOtherImage(
+    T: Space,
+    U: Space,
+    V: Space,
+    S: Space,
+    j: Embedding(T, U),
+    k: Embedding(T, V),
+    f: Points(U) -> Points(S),
+    g: Points(V) -> Points(S),
+    join_: Pi(w: Points(T), Path(Points(S), f(fst(j)(w)), g(fst(k)(w)))),
+    overlap: Pi(x: Points(U), Pi(y: Points(V), Path(Points(S), f(x), g(y)) -> Sigma(w: Points(T), Sigma(p: Path(Points(U), fst(j)(w), x), Path(Points(V), fst(k)(w), y))))),
+    O: Open(V),
+    im: OpenImage(V, S, g, O),
+    x: Points(U),
+    u: fst(fst(im))(f(x))
+): Near(U, x, λ y => fst(fst(im))(f(y))) =
+    let A = preOpen(T, V, fst(k), fst(snd(k)), O) in
+    let B = snd(snd(snd(j)))(A) in
+    let P = fst(fst(B)) in
+    let Q = fst(fst(im)) in
+    let y = snd(snd(im))(f(x))(u) in
+    let w = overlap(x, fst(y), sym(snd(snd(y)))) in
+    let v = transport(path i => fst(O)(snd(snd(w))(rev(i))), fst(snd(y))) in
+    let t = transport(path i => P(fst(snd(w))(i)), fst(snd(B))(fst(w))(v)) in
+    nearMap(
+        U,
+        x,
+        P,
+        λ z => Q(f(z)),
+        λ z => λ h => let b = snd(snd(B))(z)(h) in
+        let e = concat(sym(join_(fst(b))), f(z), path i => f(snd(snd(b))(i))) in
+        transport(path i => Q(e(i)), fst(snd(im))(fst(k)(fst(b)))(fst(snd(b)))),
+        snd(snd(fst(B)))(x)(t)
+    )

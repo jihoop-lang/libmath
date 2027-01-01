@@ -1,0 +1,68 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/hom.jhl" { GroupIso, composeIso, idIso, isoInjective, reverseIso }
+import "../data/nat.jhl" { Nat, suc }
+import "cochain.jhl" { Cochain, cochainD, cochainGroup }
+import "morphism.jhl" { CochainMap, composeCochain }
+
+// An isomorphism in every degree, with a single square to check.
+// Injectivity makes the opposite square follow automatically.
+pub def CochainIso[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y)): Type =
+    Sigma(e: Pi(n: Nat, GroupIso(X(n), Y(n), cochainGroup[X](C, n), cochainGroup[Y](D, n))), Pi(n: Nat, Pi(x: X(n), Path(
+        Y(suc(n)),
+        fst(fst(e(suc(n))))(cochainD[X](C, n, x)),
+        cochainD[Y](D, n, fst(fst(e(n)))(x))
+    ))))
+
+pub def idCochainIso[X: Nat -> Type](C: Cochain(X)): CochainIso[X, X](C, C) =
+    (λ n => idIso[X(n)](cochainGroup[X](C, n)), λ n => λ x => refl)
+
+pub def forwardCochain[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), e: CochainIso[X, Y](C, D)): CochainMap[X, Y](C, D) =
+    (λ n => fst(fst(e)(n)), snd(e))
+
+pub def inverseCochain[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), e: CochainIso[X, Y](C, D)): CochainMap[Y, X](D, C) =
+    let G = cochainGroup[X](C) in
+    let H = cochainGroup[Y](D) in
+    let g = λ n: Nat => fst(snd(fst(e)(n))) in
+    let r = λ n: Nat => snd(snd(snd(fst(e)(n)))) in
+    (
+        g,
+        λ n => λ y => let d = cochainD[Y](D, n) in
+        let x = fst(g(n))(y) in
+        isoInjective[X(suc(n)), Y(suc(n)), G(suc(n)), H(suc(n))](
+            fst(e)(suc(n)),
+            fst(g(suc(n)))(d(y)),
+            cochainD[X](C, n, x),
+            path i => hcomp(
+                Y(suc(n)),
+                d(r(n)(y)(rev(i))),
+                rev(i),
+                path j => r(suc(n))(d(y))(rev(j)),
+                i,
+                path j => snd(e)(n)(x)(rev(j))
+            )
+        )
+    )
+
+pub def reverseCochainIso[X: Nat -> Type, Y: Nat -> Type](C: Cochain(X), D: Cochain(Y), e: CochainIso[X, Y](C, D)): CochainIso[Y, X](D, C) =
+    (
+        λ n => reverseIso[X(n), Y(n)](cochainGroup[X](C, n), cochainGroup[Y](D, n), fst(e)(n)),
+        snd(inverseCochain[X, Y](C, D, e))
+    )
+
+pub def composeCochainIso[X: Nat -> Type, Y: Nat -> Type, Z: Nat -> Type](
+    C: Cochain(X),
+    D: Cochain(Y),
+    E: Cochain(Z),
+    e: CochainIso[X, Y](C, D),
+    k: CochainIso[Y, Z](D, E)
+): CochainIso[X, Z](C, E) =
+    (
+        λ n => composeIso[X(n), Y(n), Z(n)](
+            cochainGroup[X](C, n),
+            cochainGroup[Y](D, n),
+            cochainGroup[Z](E, n),
+            fst(e)(n),
+            fst(k)(n)
+        ),
+        snd(composeCochain[X, Y, Z](C, D, E, forwardCochain[X, Y](C, D, e), forwardCochain[Y, Z](D, E, k)))
+    )

@@ -1,0 +1,64 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat }
+import "../geometry/ringsheaf.jhl" { RingSections }
+import "../geometry/sectionring.jhl" { restrictRingHom, sectionRing }
+import "../geometry/sheaf.jhl" { sectionExt }
+import "../geometry/space.jhl" { Open, Space, SubOpen }
+import "sheaf.jhl" {
+    Fibers,
+    SimplicialSheaf,
+    degreeSheaf,
+    diagramAt,
+    onSections,
+    operatorRestricts,
+    sectionOperator
+}
+import "simplex.jhl" { SimplexOp, simplexCompose, simplexId }
+import "simplicial.jhl" {
+    SimplexAction,
+    SimplicialHom,
+    SimplicialRing,
+    actCompose,
+    actId,
+    makeSimplicialHom,
+    makeSimplicialRing
+}
+
+// A simplicial sheaf has small stalks, but its rings of sections live
+// in Type1. Both use exactly the same simplicial ring structure.
+pub def sectionFamily(T: Space, W: SimplicialSheaf(T), U: Open(T), n: Nat): Type(1) =
+    RingSections(T, degreeSheaf(T, W, n), U)
+
+pub def sectionAction(T: Space, W: SimplicialSheaf(T), U: Open(T)): SimplexAction.{1}[sectionFamily(T, W, U)](λ n => sectionRing(T, degreeSheaf(T, W, n), U)) =
+    λ n => λ m => λ r => (onSections(T, W, n, m, r, U), sectionOperator(T, W, n, m, r, U))
+
+pub def simplicialSections(T: Space, W: SimplicialSheaf(T), U: Open(T)): SimplicialRing.{1}(sectionFamily(T, W, U)) =
+    let F = Fibers(T, fst(W)) in
+    let S = diagramAt(T, W) in
+    let k = λ n: Nat => λ m: Nat => λ r: SimplexOp(n, m) => onSections(T, W, n, m, r, U) in
+    let ext = λ n: Nat => sectionExt(T, fst(W)(n), U) in
+    makeSimplicialRing.{1}[sectionFamily(T, W, U)](
+        λ n => sectionRing(T, degreeSheaf(T, W, n), U),
+        sectionAction(T, W, U),
+        λ n => λ a => ext(
+            n,
+            k(n, n, simplexId(n), a),
+            a,
+            λ p => λ u => actId[F(p)](S(p), n, fst(a)(p)(u))
+        ),
+        λ n => λ m => λ l => λ r => λ s => λ a => ext(
+            l,
+            k(m, l, s, k(n, m, r, a)),
+            k(n, l, simplexCompose(n, m, l, r, s), a),
+            λ p => λ u => actCompose[F(p)](S(p), n, m, l, r, s, fst(a)(p)(u))
+        )
+    )
+
+// Restriction is a natural transformation of the two simplex diagrams.
+pub def simplicialRestriction(T: Space, W: SimplicialSheaf(T), U: Open(T), V: Open(T), v: SubOpen(T, V, U)): SimplicialHom.{1}[sectionFamily(T, W, U), sectionFamily(T, W, V)](simplicialSections(T, W, U), simplicialSections(T, W, V)) =
+    makeSimplicialHom.{1}[sectionFamily(T, W, U), sectionFamily(T, W, V)](
+        simplicialSections(T, W, U),
+        simplicialSections(T, W, V),
+        λ n => restrictRingHom(T, degreeSheaf(T, W, n), U, V, v),
+        λ n => λ m => λ r => operatorRestricts(T, W, n, m, r, U, V, v)
+    )

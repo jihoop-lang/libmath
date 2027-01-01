@@ -1,0 +1,202 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/ring.jhl" { CommRing }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../derived/identities.jhl" { endSlot }
+import "../derived/simplex.jhl" { slotLeRefl }
+import "../foundations/cubical.jhl" { concat }
+import "algebra.jhl" { AlgMap, RAlgebra, algCompose, algExt, algId }
+import "composeat.jhl" { towerCompositeAt }
+import "composition.jhl" { composeOrder, identityTower, onTowerValues }
+import "evaluation.jhl" { climbToTop, collapseLevels, collapseOrder, collapseTower, towerEval, towerUnit }
+import "levels.jhl" { belowEnd }
+import "lift.jhl" { liftTower }
+import "maximum.jhl" { pinchBase, pinchLevels, pinchNatural, pinchOrder, slotMaxLeft }
+import "tower.jhl" {
+    LevelOrder,
+    PreservesBaseLevel,
+    TowerIndex,
+    climbId,
+    iterateFree,
+    outerLevel,
+    tower,
+    towerBase
+}
+import "towermap.jhl" { TowerMorphism, TowerValues }
+import "unique.jhl" { compareTowers }
+
+pub def pinchTower[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, i: TowerIndex(n)): TowerMorphism(K, A, A, algId(K, A), n, n, pinchLevels(n, i), pinchOrder(n, i)) =
+    liftTower(K, A, A, algId(K, A), n, n, pinchLevels(n, i), pinchOrder(n, i), pinchBase(n, i))
+
+pub def atPinch[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, i: TowerIndex(n), x: fst(iterateFree(K, A, n))): TowerValues(K, A, n) =
+    (
+        pinchLevels(n, i, outerLevel(n)),
+        fst(fst(fst(pinchTower(K, A, n, i))(outerLevel(n))))(x)
+    )
+
+// Evaluate the outer layers down to a chosen cut, then wrap the
+// resulting value in fresh variables up to the original level.
+pub def towerContraction[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, i: TowerIndex(n)): fst(iterateFree(K, A, n)) -> fst(iterateFree(K, A, n)) =
+    λ x => climbToTop(K, A, n, atPinch(K, A, n, i, x))
+
+pub opaque contractionStart[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(iterateFree(K, A, n))): Path(fst(iterateFree(K, A, n)), towerContraction(K, A, n, outerLevel(n), x), x) =
+    let a = algId(K, A) in
+    let i = outerLevel(n) in
+    let p = compareTowers(
+            K,
+            A,
+            A,
+            a,
+            a,
+            n,
+            n,
+            pinchLevels(n, i),
+            λ j => j,
+            pinchOrder(n, i),
+            λ j => λ k => λ q => q,
+            pinchTower(K, A, n, i),
+            identityTower(K, A, n),
+            refl,
+            λ j => refl,
+            i,
+            x
+        ) in
+    let s = climbToTop(K, A, n) in
+    concat[fst(iterateFree(K, A, n)), s(p(i0)), s(p(i1))](path t => s(p(t)), x, climbId(K, A, n, i, refl, x))
+
+private def constantEnd(n: Nat): TowerIndex(zero) -> TowerIndex(n) = λ i => endSlot(n)
+
+private def endOrder(n: Nat): LevelOrder(zero, n, constantEnd(n)) =
+    λ i => λ j => λ p => slotLeRefl(suc(n), endSlot(n))
+
+private def includeBase[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat): TowerMorphism(K, A, A, algId(K, A), zero, n, constantEnd(n), endOrder(n)) =
+    (
+        λ i => towerBase(K, A, n),
+        (
+            λ i => λ j => λ p => λ x => path t => climbId(
+                K,
+                A,
+                n,
+                endSlot(n),
+                endOrder(n, i, j, p),
+                fst(fst(towerBase(K, A, n)))(x),
+                rev(t)
+            ),
+            λ x => refl
+        )
+    )
+
+pub opaque contractionEnd[R: Type](K: CommRing(R), A: RAlgebra(K), n: Nat, x: fst(iterateFree(K, A, n))): Path(
+    fst(iterateFree(K, A, n)),
+    towerContraction(K, A, n, endSlot(n), x),
+    towerUnit(K, A, n, fst(fst(towerEval(K, A, n)))(x))
+) =
+    let a = algId(K, A) in
+    let i = endSlot(n) in
+    let p = towerCompositeAt(
+            K,
+            A,
+            A,
+            A,
+            a,
+            a,
+            a,
+            n,
+            zero,
+            n,
+            collapseLevels(n),
+            constantEnd(n),
+            pinchLevels(n, i),
+            collapseOrder(n),
+            endOrder(n),
+            pinchOrder(n, i),
+            collapseTower(K, A, A, a, n),
+            includeBase(K, A, n),
+            pinchTower(K, A, n, i),
+            algExt(K, A, A, algCompose(K, A, A, A, a, a), a, λ y => refl),
+            λ j => path t => slotMaxLeft(suc(n), i, j, belowEnd(n, j), rev(t)),
+            outerLevel(n),
+            x
+        ) in
+    path t => climbToTop(K, A, n, p(rev(t)))
+
+pub opaque pinchSquare[R: Type](
+    K: CommRing(R),
+    A: RAlgebra(K),
+    B: RAlgebra(K),
+    a: AlgMap(K, A, B),
+    n: Nat,
+    m: Nat,
+    f: TowerIndex(n) -> TowerIndex(m),
+    o: LevelOrder(n, m, f),
+    e: PreservesBaseLevel(n, m, f),
+    h: TowerMorphism(K, A, B, a, n, m, f, o),
+    i: TowerIndex(n),
+    j: TowerIndex(n),
+    x: fst(tower(K, A, n, j))
+): let l = pinchTower(K, A, n, i) in
+let r = pinchTower(K, B, m, f(i)) in
+let u = onTowerValues(K, A, A, n, n, pinchLevels(n, i), fst(l)) in
+let v = onTowerValues(K, B, B, m, m, pinchLevels(m, f(i)), fst(r)) in
+let k = onTowerValues(K, A, B, n, m, f, fst(h)) in
+Path(TowerValues(K, B, m), k(u((j, x))), v(k((j, x)))) =
+    let b = algId(K, A) in
+    let c = algId(K, B) in
+    let l = pinchLevels(n, i) in
+    let r = pinchLevels(m, f(i)) in
+    let s = pinchOrder(n, i) in
+    let t = pinchOrder(m, f(i)) in
+    let g = λ k: TowerIndex(n) => f(l(k)) in
+    let v = composeOrder(n, n, m, l, f, s, o) in
+    let d = concat(path u => f(pinchBase(n, i, u)), endSlot(m), e) in
+    let w = liftTower(K, A, B, a, n, m, g, v, d) in
+    let p = towerCompositeAt(
+            K,
+            A,
+            A,
+            B,
+            b,
+            a,
+            a,
+            n,
+            n,
+            m,
+            l,
+            f,
+            g,
+            s,
+            o,
+            v,
+            pinchTower(K, A, n, i),
+            h,
+            w,
+            algExt(K, A, B, algCompose(K, A, A, B, b, a), a, λ z => refl),
+            λ k => refl,
+            j,
+            x
+        ) in
+    let q = towerCompositeAt(
+            K,
+            A,
+            B,
+            B,
+            a,
+            c,
+            a,
+            n,
+            m,
+            m,
+            f,
+            r,
+            g,
+            o,
+            t,
+            v,
+            h,
+            pinchTower(K, B, m, f(i)),
+            w,
+            algExt(K, A, B, algCompose(K, A, B, B, a, c), a, λ z => refl),
+            λ k => path u => pinchNatural(n, m, f, o, i, k, rev(u)),
+            j,
+            x
+        ) in
+    concat[TowerValues(K, B, m), p(i0), p(i1)](p, q(i0), path u => q(rev(u)))

@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "list.jhl" { List_, cons_, foldRight, nil_ }
+import "nat.jhl" { Nat, plusNat, suc, zero }
+
+pub data Rose(A: Type) = rose(label: A, children: List_(Rose(A)))
+
+pub def roseLeaf[A: Type](x: A): Rose(A) = rose(A, x, nil_(Rose(A)))
+
+// The nested hypothesis is the list of folded subtrees in the original
+// order. A leaf supplies an empty list.
+pub def roseFold[A: Type](t: Rose(A), B: Type, step: A -> List_(B) -> B): B =
+    match t {
+        rose(x, _) with (ys) => step(x, ys)
+    }
+
+pub def roseSize[A: Type](t: Rose(A)): Nat =
+    roseFold(
+        t,
+        Nat,
+        λ jhl_unused566 => λ counts => suc(foldRight(counts, Nat, plusNat, zero))
+    )
+
+pub def roseMap[A: Type](t: Rose(A), B: Type, f: A -> B): Rose(B) =
+    match t {
+        rose(x, _) with (ys) => rose(B, f(x), ys)
+    }
+
+// The same induction can start on the list. The return clause names
+// the outer family so that cons recurses into both the head and tail.
+pub def rosesMap[A: Type](xs: List_(Rose(A)), B: Type, f: A -> B): List_(Rose(B)) =
+    match xs return { Rose(_) => Rose(B) } {
+        rose(x, _) with (ys) => rose(B, f(x), ys)
+    }
+
+pub lemma roseMapId[A: Type](t: Rose(A)): Path(Rose(A), roseMap(t, A, λ x => x), t) =
+    match t return {
+        Rose(r) => Path(Rose(A), roseMap(r, A, λ x => x), r),
+        List_(xs) => Path(List_(Rose(A)), rosesMap(xs, A, λ x => x), xs)
+    } {
+        rose(x, _) with (p) => path i => rose(A, x, p(i)),
+        nil_ => refl,
+        cons_(_, _) with (p, q) => path i => cons_(Rose(A), p(i), q(i))
+    }
+
+pub lemma rosesMapId[A: Type](ts: List_(Rose(A))): Path(List_(Rose(A)), rosesMap(ts, A, λ x => x), ts) =
+    match ts return {
+        Rose(r) => Path(Rose(A), roseMap(r, A, λ x => x), r),
+        List_(xs) => Path(List_(Rose(A)), rosesMap(xs, A, λ x => x), xs)
+    } {
+        rose(x, _) with (p) => path i => rose(A, x, p(i)),
+        nil_ => refl,
+        cons_(_, _) with (p, q) => path i => cons_(Rose(A), p(i), q(i))
+    }
+
+pub lemma roseMapCompose[A: Type](t: Rose(A), B: Type, C: Type, f: A -> B, g: B -> C): Path(Rose(C), roseMap(roseMap(t, B, f), C, g), roseMap(t, C, λ x => g(f(x)))) =
+    match t return {
+        Rose(r) => Path(Rose(C), roseMap(roseMap(r, B, f), C, g), roseMap(r, C, λ x => g(f(x)))),
+        List_(xs) => Path(
+            List_(Rose(C)),
+            rosesMap(rosesMap(xs, B, f), C, g),
+            rosesMap(xs, C, λ x => g(f(x)))
+        )
+    } {
+        rose(x, _) with (p) => path i => rose(C, g(f(x)), p(i)),
+        nil_ => refl,
+        cons_(_, _) with (p, q) => path i => cons_(Rose(C), p(i), q(i))
+    }

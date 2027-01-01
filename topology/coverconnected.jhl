@@ -1,0 +1,109 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { backTransport, backwards }
+import "../foundations/fibers.jhl" { isContrProp }
+import "../foundations/product.jhl" { Prod, pairProp }
+import "../foundations/proposition.jhl" { IsProp, propEquiv }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/settrunc.jhl" { SetTrunc, setTruncProp }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection, sectionOnto, surjectiveProp }
+import "../foundations/truncation.jhl" { Trunc, truncIsProp, truncMap, truncRec }
+import "connected.jhl" { componentsFromPaths, pathsFromComponents }
+pub import "connected.jhl" { fiberInclusionOnto }
+import "coverlifting.jhl" { CoverTotal, sameCoverComponent }
+import "coverrepresentation.jhl" { CoverRepresentation, MarkedCover, coverRepresentation }
+import "coversections.jhl" { labelOrbit }
+import "fundamental.jhl" { Pi1 }
+import "monodromy.jhl" { BasedConnected }
+
+private opaque labelsOnto[X: Type](a: X, A: Type, F: MarkedCover(X, a, A)): Surjective(fst(F)(a), A, λ x => transport(snd(F), x)) =
+    sectionOnto[fst(F)(a), A](λ x => transport(snd(F), x), backwards(snd(F)), backTransport(snd(F)))
+
+// Fix one point x above a. The total space is connected from (a,x)
+// exactly when its label reaches every other label by monodromy.
+pub opaque coverConnected[X: Type](
+    a: X,
+    c: BasedConnected(X, a),
+    A: Type,
+    s: IsSet(A),
+    F: MarkedCover(X, a, A),
+    x: fst(F)(a)
+): BiEquiv(
+    BasedConnected(CoverTotal(a, A, F), (a, x)),
+    Surjective(
+        Pi1(X, a),
+        A,
+        labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), transport(snd(F), x))
+    )
+) =
+    let T = CoverTotal(a, A, F) in
+    let B = fst(F)(a) in
+    let H = Pi1(X, a) in
+    let z: T = (a, x) in
+    let mark = λ u: B => transport(snd(F), u) in
+    let f = labelOrbit(a, A, s, coverRepresentation(a, c, A, s, F), mark(x)) in
+    let l = sameCoverComponent(a, c, A, s, F, x) in
+    let C = BasedConnected(T, z) in
+    let S = Surjective(H, A, f) in
+    propEquiv[C, S](
+        λ h => λ k => path i => λ t => truncIsProp(Path(T, z, t), h(t), k(t), i),
+        surjectiveProp(f),
+        λ h => bySurjection[B, A](
+            mark,
+            labelsOnto(a, A, F),
+            λ w => Trunc(FiberOf(H, A, f, w)),
+            λ w => truncIsProp(FiberOf(H, A, f, w)),
+            λ y => fst(l(y))(h((a, y)))
+        ),
+        λ h => bySurjection[B, T](
+            λ y => (a, y),
+            fiberInclusionOnto(a, c, fst(F)),
+            λ t => Trunc(Path(T, z, t)),
+            λ t => truncIsProp(Path(T, z, t)),
+            λ y => fst(snd(snd(l(y))))(h(mark(y)))
+        )
+    )
+
+pub def TransitiveCover[X: Type](a: X, A: Type, s: IsSet(A), k: CoverRepresentation(X, a, A, s)): Type =
+    Pi(z: A, Surjective(Pi1(X, a), A, labelOrbit(a, A, s, k, z)))
+
+// If no point has been chosen, transitivity alone also holds for
+// an empty set of labels. Keep the mere inhabitant as a separate factor.
+pub opaque coverTransitive[X: Type](a: X, c: BasedConnected(X, a), A: Type, s: IsSet(A), F: MarkedCover(X, a, A)): BiEquiv(
+    IsContr(SetTrunc(CoverTotal(a, A, F))),
+    Prod(Trunc(A), TransitiveCover(a, A, s, coverRepresentation(a, c, A, s, F)))
+) =
+    let T = CoverTotal(a, A, F) in
+    let B = fst(F)(a) in
+    let U = IsContr(SetTrunc(T)) in
+    let k = coverRepresentation(a, c, A, s, F) in
+    let V = TransitiveCover(a, A, s, k) in
+    let mark = λ x: B => transport(snd(F), x) in
+    let f = labelOrbit(a, A, s, k) in
+    let t = λ z: A => surjectiveProp(f(z)) in
+    let v: IsProp(V) = λ h => λ l => path i => λ z => t(z, h(z), l(z), i) in
+    let inhabit = setTruncProp[T](
+            λ w => Trunc(A),
+            λ w => truncIsProp(A),
+            λ w => truncMap[Path(X, a, fst(w)), A](λ p => mark(backwards(path i => fst(F)(p(i)), snd(w))), c(fst(w)))
+        ) in
+    let l = coverConnected(a, c, A, s, F) in
+    propEquiv[U, Prod(Trunc(A), V)](
+        isContrProp(SetTrunc(T)),
+        pairProp[Trunc(A), V](truncIsProp(A), v),
+        λ h => (
+            inhabit(fst(h)),
+            bySurjection[B, A](
+                mark,
+                labelsOnto(a, A, F),
+                λ z => Surjective(Pi1(X, a), A, f(z)),
+                t,
+                λ x => fst(l(x))(pathsFromComponents[T]((a, x), h))
+            )
+        ),
+        λ h => truncRec[B, U](
+            λ x => componentsFromPaths[T]((a, x), fst(snd(snd(l(x))))(snd(h)(mark(x)))),
+            isContrProp(SetTrunc(T)),
+            truncMap[A, B](backwards(snd(F)), fst(h))
+        )
+    )

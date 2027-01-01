@@ -1,0 +1,84 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, plusNat }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { BiInv }
+import "../foundations/truncation.jhl" { Trunc }
+import "away.jhl" { powerAdd, ringPower }
+import "localring.jhl" { IsUnit }
+import "module.jhl" { LinearMap, Module, oneScalar, regularModule, restrictScalars, scalar, scalarAssoc }
+import "ring.jhl" { CommRing }
+import "ringhom.jhl" { RingHom }
+
+// These two tests for localization use only A-modules. They make no
+// requirement that a fraction have a unique numerator or exponent.
+pub def ModuleFraction[A: Type, M: Type, N: Type](C: CommRing(A), W: Module(A, N, C), f: A, i: M -> N, y: N): Type =
+    Sigma(n: Nat, Sigma(x: M, Path(N, scalar[A, N](C, W, ringPower(C, f, n), y), i(x))))
+
+pub def PowerClears[A: Type, M: Type, N: Type](C: CommRing(A), W: Module(A, N, C), f: A, i: M -> N): Type =
+    Pi(y: N, Trunc(ModuleFraction[A, M, N](C, W, f, i, y)))
+
+pub def ModuleEqual[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, x: M, y: M): Type =
+    let s = scalar[A, M](C, V) in
+    Sigma(n: Nat, Path(M, s(ringPower(C, f, n), x), s(ringPower(C, f, n), y)))
+
+pub def PowerReflects[A: Type, M: Type, N: Type](C: CommRing(A), V: Module(A, M, C), f: A, i: M -> N): Type =
+    Pi(x: M, Pi(y: M, Path(N, i(x), i(y)) -> Trunc(ModuleEqual[A, M](C, V, f, x, y))))
+
+pub opaque unitScalarInv[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), a: A, u: IsUnit(C, a)): BiInv(M, M, scalar[A, M](C, V, a)) =
+    let s = scalar[A, M](C, V) in
+    let b = fst(u) in
+    let p = λ x: M => concat(path i => s(snd(u)(i), x), x, oneScalar[A, M](C, V, x)) in
+    (
+        (
+            s(b),
+            λ x => concat(
+                sym(scalarAssoc[A, M](C, V, b, a, x)),
+                x,
+                concat(path i => s(snd(C)(b)(a)(i), x), x, p(x))
+            )
+        ),
+        (s(b), λ x => concat(sym(scalarAssoc[A, M](C, V, a, b, x)), x, p(x)))
+    )
+
+pub opaque modulePowerAdd[A: Type, M: Type](C: CommRing(A), V: Module(A, M, C), f: A, n: Nat, m: Nat, x: M): Path(
+    M,
+    scalar[A, M](C, V, ringPower(C, f, plusNat(n, m)), x),
+    scalar[A, M](C, V, ringPower(C, f, n), scalar[A, M](C, V, ringPower(C, f, m), x))
+) =
+    let s = scalar[A, M](C, V) in
+    let p = ringPower(C, f) in
+    concat(
+        path i => s(powerAdd(C, f, n, m, i), x),
+        s(p(n), s(p(m), x)),
+        scalarAssoc[A, M](C, V, p(n), p(m), x)
+    )
+
+// Clear a second factor from either side of a fraction.
+pub opaque raiseFraction[A: Type, M: Type, N: Type](
+    C: CommRing(A),
+    V: Module(A, M, C),
+    W: Module(A, N, C),
+    f: A,
+    i: LinearMap[A, M, N](C, V, W),
+    y: N,
+    n: Nat,
+    m: Nat,
+    x: M,
+    e: Path(N, scalar[A, N](C, W, ringPower(C, f, m), y), fst(fst(i))(x))
+): Path(
+    N,
+    scalar[A, N](C, W, ringPower(C, f, plusNat(n, m)), y),
+    fst(fst(i))(scalar[A, M](C, V, ringPower(C, f, n), x))
+) =
+    let a = ringPower(C, f, n) in
+    path t => hcomp(
+        N,
+        scalar[A, N](C, W, a, e(t)),
+        rev(t),
+        path j => modulePowerAdd[A, N](C, W, f, n, m, y, rev(j)),
+        t,
+        path j => snd(i)(a)(x)(rev(j))
+    )
+
+pub def ClearsScalars[A: Type, B: Type](C: CommRing(A), D: CommRing(B), k: RingHom(A, B, C, D), f: A): Type =
+    PowerClears[A, A, B](C, restrictScalars[A, B, B](C, D, k, regularModule(D)), f, fst(k))

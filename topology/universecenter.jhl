@@ -1,0 +1,153 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/family.jhl" { piGroup }
+import "../algebra/group.jhl" { AbelianGroup, Group, mul }
+import "../algebra/hom.jhl" { GroupIso, groupIsoOfEquiv, pullCommutative, reverseIso }
+import "../algebra/operation.jhl" { Commutative }
+import "../data/nat.jhl" { Nat, suc }
+import "../foundations/contractible.jhl" { IsContr }
+import "../foundations/cubical.jhl" { concat, concat3, fromPathP, idEquiv, pathToEquiv, sym, transportMap }
+import "../foundations/equivalence.jhl" { BiInv, composeEquiv }
+import "../foundations/homotopy.jhl" { equivGroupoid, equivHomotopy }
+import "../foundations/pathequiv.jhl" { IsGroupoid, groupoidAlong }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/univalence.jhl" { univalence }
+import "basechange.jhl" { pointedLoopBiInv, pointedLoopMap, pointedLoopMapConcat }
+import "fundamental.jhl" { mapLoopConcat }
+import "higher.jhl" { DoubleLoop, eckmannHilton, higherLoopsContr, iteratedLoops }
+import "loopgroup.jhl" { loopGroup }
+import "universegroup.jhl" { pathToEquivRefl }
+
+// The homotopy center consists of self-homotopies of the identity.
+// Each point carries a loop, varying coherently with the point.
+pub def HomotopyCenter.{u = 0}(X: Type(u)): Type(u) = Pi(x: X, Path(X, x, x))
+
+pub def UniverseSquares.{u = 0}(X: Type(u)): Type(u + 1) = DoubleLoop.{u + 1}(Type(u), X)
+
+// This comparison needs no truncation hypothesis. First apply
+// univalence to loops. Then identify paths between equivalences
+// with pointwise homotopies, sending the identity to itself.
+private def centerMap.{u = 0}(X: Type(u), p: UniverseSquares(X)): HomotopyCenter(X) =
+    let m = pointedLoopMap(fst(univalence(X, X)), refl(X), idEquiv(X), pathToEquivRefl(X)) in
+    λ x => path i => fst(m(p, i))(x)
+
+private opaque centerBiInv.{u = 0}(X: Type(u)): BiInv(UniverseSquares(X), HomotopyCenter(X), centerMap(X)) =
+    let id = idEquiv(X) in
+    let L = Path(BiEquiv(X, X), id, id) in
+    let ueq = univalence(X, X) in
+    let h = pathToEquivRefl(X) in
+    let e: BiEquiv(UniverseSquares(X), L) = (
+            pointedLoopMap(fst(ueq), refl(X), id, h),
+            pointedLoopBiInv(ueq, refl(X), id, h)
+        ) in
+    snd(composeEquiv[UniverseSquares(X), L, HomotopyCenter(X)](e, equivHomotopy(id, id)))
+
+// Transport x along each row, keeping both constant rows fixed by
+// the extent i ∨ ~i. This gives a direct computation of the center map.
+pub def squareTransport.{u = 0}(X: Type(u), p: UniverseSquares(X), x: X): Path(X, x, x) =
+    path i => transp(path j => p(i, j), i | rev(i), x)
+
+private opaque compareCenter.{u = 0}(X: Type(u), p: UniverseSquares(X), x: X): Path(Path(X, x, x), centerMap(X)(p)(x), squareTransport(X, p, x)) =
+    let E = BiEquiv(X, X) in
+    let P = λ e: E => Path(E, e, e) in
+    let Q = λ e: E => Path(X, fst(e)(x), fst(e)(x)) in
+    let r = pathToEquivRefl(X) in
+    let a = path i => pathToEquiv(p(i)) in
+    let v = transportMap.{u, u, u}[E](
+            P,
+            Q,
+            λ e => λ q => path i => fst(q(i))(x),
+            pathToEquiv(refl(X)),
+            idEquiv(X),
+            r,
+            a
+        ) in
+    let w = fromPathP(
+            path t => Q(r(t)),
+            path i => transport(p(i), x),
+            squareTransport(X, p, x),
+            path t => path i => transp(path j => p(i, j), t & (i | rev(i)), x)
+        ) in
+    concat(sym(v), squareTransport(X, p, x), w)
+
+private opaque centerMapConcat.{u = 0}(X: Type(u), p: UniverseSquares(X), q: UniverseSquares(X), x: X): Path(
+    Path(X, x, x),
+    centerMap(X)(concat(p, refl(X), q))(x),
+    concat(centerMap(X)(p)(x), x, centerMap(X)(q)(x))
+) =
+    let id = idEquiv(X) in
+    let e = univalence(X, X) in
+    let h = pathToEquivRefl(X) in
+    let m = pointedLoopMap(fst(e), refl(X), id, h) in
+    let ev = λ f: BiEquiv(X, X) => fst(f)(x) in
+    let z = concat(centerMap(X)(p)(x), x, centerMap(X)(q)(x)) in
+    concat(
+        path i => path j => ev(pointedLoopMapConcat(fst(e), refl(X), id, h, p, q, i, j)),
+        z,
+        mapLoopConcat(ev, id, m(p), m(q))
+    )
+
+private opaque squareTransportBiInv.{u = 0}(X: Type(u)): BiInv(UniverseSquares(X), HomotopyCenter(X), squareTransport(X)) =
+    transport(
+        path i => BiInv(
+            UniverseSquares(X),
+            HomotopyCenter(X),
+            λ p => λ x => compareCenter(X, p, x, i)
+        ),
+        centerBiInv(X)
+    )
+
+// Use the row computation as the forward map. Its inverse laws
+// follow from the univalence comparison above.
+pub def universeCenter.{u = 0}(X: Type(u)): BiEquiv(UniverseSquares(X), HomotopyCenter(X)) =
+    (squareTransport(X), squareTransportBiInv(X))
+
+pub lemma universeCenterBeta.{u = 0}(X: Type(u), p: UniverseSquares(X), x: X): Path(
+    Path(X, x, x),
+    fst(universeCenter(X))(p)(x),
+    path i => transp(path j => p(i, j), i | rev(i), x)
+) =
+    refl
+
+pub opaque universeCenterConcat.{u = 0}(X: Type(u), p: UniverseSquares(X), q: UniverseSquares(X), x: X): Path(
+    Path(X, x, x),
+    squareTransport(X, concat(p, refl(X), q), x),
+    concat(squareTransport(X, p, x), x, squareTransport(X, q, x))
+) =
+    let a = concat(centerMap(X, p, x), x, centerMap(X, q, x)) in
+    let b = concat(squareTransport(X, p, x), x, squareTransport(X, q, x)) in
+    concat3(
+        sym(compareCenter(X, concat(p, refl(X), q), x)),
+        a,
+        centerMapConcat(X, p, q, x),
+        b,
+        path i => concat(compareCenter(X, p, x, i), x, compareCenter(X, q, x, i))
+    )
+
+pub opaque universeSquaresSet.{u = 0}(X: Type(u), s: IsGroupoid(X)): IsSet(UniverseSquares(X)) =
+    groupoidAlong(univalence(X, X), equivGroupoid(X, X, s), refl, refl)
+
+pub def universeSquareGroup.{u = 0}(X: Type(u), s: IsGroupoid(X)): Group(UniverseSquares(X)) =
+    loopGroup(Path(Type(u), X, X), refl, universeSquaresSet(X, s))
+
+pub def centerGroup.{u = 0}(X: Type(u), s: IsGroupoid(X)): Group(HomotopyCenter(X)) =
+    piGroup.{u, u}[X](λ x => Path(X, x, x), λ x => loopGroup(X, x, s(x, x)))
+
+pub def universeCenterIso.{u = 0}(X: Type(u), s: IsGroupoid(X)): GroupIso(UniverseSquares(X), HomotopyCenter(X), universeSquareGroup(X, s), centerGroup(X, s)) =
+    groupIsoOfEquiv[UniverseSquares(X), HomotopyCenter(X)](
+        universeSquareGroup(X, s),
+        centerGroup(X, s),
+        universeCenter(X),
+        λ p => λ q => path i => λ x => universeCenterConcat(X, p, q, x, i)
+    )
+
+pub opaque centerCommutative.{u = 0}(X: Type(u), s: IsGroupoid(X)): Commutative(HomotopyCenter(X), mul(centerGroup(X, s))) =
+    let G = universeSquareGroup(X, s) in
+    let H = centerGroup(X, s) in
+    let e = reverseIso[UniverseSquares(X), HomotopyCenter(X)](G, H, universeCenterIso(X, s)) in
+    pullCommutative[HomotopyCenter(X), UniverseSquares(X)](H, G, e, λ p => λ q => eckmannHilton.{u + 1}[Type(u), X](p, q))
+
+pub def centerAbelian.{u = 0}(X: Type(u), s: IsGroupoid(X)): AbelianGroup(HomotopyCenter(X)) =
+    (centerGroup(X, s), centerCommutative(X, s))
+
+pub lemma universeGroupoidHigher.{u = 0}(X: Type(u), s: IsGroupoid(X), n: Nat): IsContr(fst(iteratedLoops.{u + 1}(Type(u), X, suc(suc(suc(n)))))) =
+    higherLoopsContr(Path(Type(u), X, X), refl, universeSquaresSet(X, s), n)

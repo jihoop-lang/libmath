@@ -1,0 +1,103 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { FiberOf, Surjective }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "fraction.jhl" { Den, Denominators, Multiplicative, denMul, denOne }
+import "locmap.jhl" { MapsDen }
+import "ring.jhl" { CommRing, times }
+import "ringhom.jhl" { RingHom, mapMul, mapOne }
+
+// Mere existence of a lift suffices. In particular this can be used
+// with quotient maps without choosing any representatives.
+pub def CoversDen[A: Type, B: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    T: Denominators(D),
+    h: RingHom(A, B, C, D)
+): Type =
+    Pi(t: Den(D, T), Trunc(Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), fst(t)))))
+
+private opaque preimageMultiplicative[A: Type, B: Type](C: CommRing(A), D: CommRing(B), T: Denominators(D), h: RingHom(A, B, C, D)): Multiplicative(C, λ x => fst(T)(fst(h)(x))) =
+    let P = fst(T) in
+    (
+        λ x => fst(snd(T))(fst(h)(x)),
+        (
+            transport(path i => P(mapOne[A, B](C, D, h, rev(i))), fst(snd(snd(T)))),
+            λ x => λ y => λ p => λ q => transport(
+                path i => P(mapMul[A, B](C, D, h, x, y, rev(i))),
+                snd(snd(snd(T)))(fst(h)(x))(fst(h)(y))(p)(q)
+            )
+        )
+    )
+
+pub def preimageDen[A: Type, B: Type](C: CommRing(A), D: CommRing(B), T: Denominators(D), h: RingHom(A, B, C, D)): Denominators(C) =
+    (λ x => fst(T)(fst(h)(x)), preimageMultiplicative[A, B](C, D, T, h))
+
+pub opaque coversPreimage[A: Type, B: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    T: Denominators(D),
+    h: RingHom(A, B, C, D),
+    onto: Surjective(A, B, fst(h))
+): CoversDen[A, B](C, preimageDen[A, B](C, D, T, h), D, T, h) =
+    let S = preimageDen[A, B](C, D, T, h) in
+    λ t => let P = Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), fst(t))) in
+    truncRec[FiberOf(A, B, fst(h), fst(t)), Trunc(P)](
+        λ w => inc(P, ((fst(w), transport(path i => fst(T)(snd(w)(rev(i))), snd(t))), snd(w))),
+        truncIsProp(P),
+        onto(fst(t))
+    )
+
+pub def DenWitness[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D), b: B): Type =
+    Sigma(s: Den(C, S), Path(B, fst(h)(fst(s)), b))
+
+private opaque imageDenProduct[A: Type, B: Type](
+    C: CommRing(A),
+    S: Denominators(C),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    a: B,
+    b: B,
+    p: Trunc(DenWitness[A, B](C, S, D, h, a)),
+    q: Trunc(DenWitness[A, B](C, S, D, h, b))
+): Trunc(DenWitness[A, B](C, S, D, h, times(fst(D), a, b))) =
+    let E = DenWitness[A, B](C, S, D, h) in
+    let m = times(fst(D)) in
+    let P = E(m(a, b)) in
+    truncRec[E(a), Trunc(P)](
+        λ x => truncRec[E(b), Trunc(P)](
+            λ y => inc(
+                P,
+                (
+                    denMul(C, S, fst(x), fst(y)),
+                    concat(
+                        mapMul[A, B](C, D, h, fst(fst(x)), fst(fst(y))),
+                        m(a, b),
+                        path i => m(snd(x)(i), snd(y)(i))
+                    )
+                )
+            ),
+            truncIsProp(P),
+            q
+        ),
+        truncIsProp(P),
+        p
+    )
+
+pub def imageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)): Denominators(D) =
+    let E = DenWitness[A, B](C, S, D, h) in
+    let e = mapOne[A, B](C, D, h) in
+    (
+        λ b => Trunc(E(b)),
+        (
+            λ b => truncIsProp(E(b)),
+            (inc(E(e(i1)), (denOne(C, S), e)), imageDenProduct[A, B](C, S, D, h))
+        )
+    )
+
+pub def mapsImageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)): MapsDen[A, B](C, S, D, imageDen[A, B](C, S, D, h), h) =
+    λ t => inc(DenWitness[A, B](C, S, D, h, fst(h)(fst(t))), (t, refl))
+
+pub def coversImageDen[A: Type, B: Type](C: CommRing(A), S: Denominators(C), D: CommRing(B), h: RingHom(A, B, C, D)): CoversDen[A, B](C, S, D, imageDen[A, B](C, S, D, h), h) =
+    λ t => snd(t)

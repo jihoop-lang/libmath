@@ -1,0 +1,154 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../cech/pair.jhl" { MatchingPair }
+import "../foundations/unit.jhl" { star }
+import "../geometry/immersion.jhl" { OpenImmersion, composeImmersion }
+import "../geometry/morphism.jhl" { Global, globalExt, pullGlobalHom, stalkMap }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace, stalkAt }
+import "../geometry/space.jhl" { Points }
+import "diagram.jhl" { GlueDiagram }
+import "lift.jhl" { liftChartAgreement, liftGermPath }
+
+// A pair of global functions agreeing after restriction to the overlap.
+pub def MatchingGlobal(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y)
+): Type(1) =
+    MatchingPair[Global(X), Global(Y), Global(Z)](fst(pullGlobalHom(Z, X, fst(j))), fst(pullGlobalHom(Z, Y, fst(k))))
+
+pub def restrictGlobalPair(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    a: Global(S)
+): MatchingGlobal(Z, X, Y, j, k) =
+    let u = fst(pullGlobalHom(X, S, fst(l)))(a) in
+    let v = fst(pullGlobalHom(Y, S, fst(r)))(a) in
+    (
+        (u, v),
+        globalExt(
+            Z,
+            fst(pullGlobalHom(Z, X, fst(j)))(u),
+            fst(pullGlobalHom(Z, Y, fst(k)))(v),
+            λ w => path i => fst(fst(pullGlobalHom(Z, S, fst(snd(d))(i)))(a))(w)(star)
+        )
+    )
+
+// Return the germ of a chart function in the ambient stalk using the
+// inverse to the stalk homomorphism of the open immersion.
+pub def chartGlobalValue(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    j: OpenImmersion(X, S),
+    a: Global(X),
+    x: Points(fst(X))
+): stalkAt(S, fst(fst(j))(x)) =
+    fst(snd(snd(snd(j))(x)))(fst(a)(x)(star))
+
+pub opaque chartGlobalBack(
+    X: LocallyRingedSpace,
+    S: LocallyRingedSpace,
+    j: OpenImmersion(X, S),
+    a: Global(X),
+    x: Points(fst(X))
+): Path(
+    stalkAt(X, x),
+    fst(stalkMap(X, S, fst(j), x))(chartGlobalValue(X, S, j, a, x)),
+    fst(a)(x)(star)
+) =
+    snd(snd(snd(snd(j))(x)))(fst(a)(x)(star))
+
+// At a point of Z both lifted values have equal images in its stalk.
+// The path of morphisms in the gluing diagram compares the stalk maps.
+private opaque chartGlobalJoin(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    a: MatchingGlobal(Z, X, Y, j, k),
+    w: Points(fst(Z))
+): PathP(
+    path i => stalkAt(S, fst(fst(snd(d))(i))(w)),
+    chartGlobalValue(X, S, l, fst(fst(a)), fst(fst(j))(w)),
+    chartGlobalValue(Y, S, r, snd(fst(a)), fst(fst(k))(w))
+) =
+    let x = fst(fst(j))(w) in
+    let y = fst(fst(k))(w) in
+    let u = fst(fst(a)) in
+    let v = snd(fst(a)) in
+    let A = stalkAt(S, fst(fst(l))(x)) in
+    let B = stalkAt(S, fst(fst(r))(y)) in
+    let W = stalkAt(Z, w) in
+    let p = fst(snd(d)) in
+    let f = fst(stalkMap(Z, S, p(i0), w)) in
+    let g = fst(stalkMap(Z, S, p(i1), w)) in
+    liftGermPath[A, B, W](
+        path i => stalkAt(S, fst(p(i))(w)),
+        f,
+        g,
+        path i => fst(stalkMap(Z, S, p(i), w)),
+        snd(snd(composeImmersion(Z, Y, S, k, r)))(w),
+        chartGlobalValue(X, S, l, u, x),
+        chartGlobalValue(Y, S, r, v, y),
+        path i => hcomp(
+            W,
+            fst(snd(a)(i))(w)(star),
+            rev(i),
+            path t => fst(stalkMap(Z, X, fst(j), w))(chartGlobalBack(X, S, l, u, x, rev(t))),
+            i,
+            path t => fst(stalkMap(Z, Y, fst(k), w))(chartGlobalBack(Y, S, r, v, y, rev(t)))
+        )
+    )
+
+// Lift arbitrary coincident chart points to Z. The resulting path of
+// germs lies over the prescribed equality since the points of S form a set.
+pub opaque chartGlobalAgree(
+    Z: LocallyRingedSpace,
+    X: LocallyRingedSpace,
+    Y: LocallyRingedSpace,
+    j: OpenImmersion(Z, X),
+    k: OpenImmersion(Z, Y),
+    S: LocallyRingedSpace,
+    l: OpenImmersion(X, S),
+    r: OpenImmersion(Y, S),
+    d: GlueDiagram(Z, X, Y, j, k, S, l, r),
+    a: MatchingGlobal(Z, X, Y, j, k),
+    x: Points(fst(X)),
+    y: Points(fst(Y)),
+    p: Path(Points(fst(S)), fst(fst(l))(x), fst(fst(r))(y))
+): PathP(
+    path i => stalkAt(S, p(i)),
+    chartGlobalValue(X, S, l, fst(fst(a)), x),
+    chartGlobalValue(Y, S, r, snd(fst(a)), y)
+) =
+    liftChartAgreement.{0}(
+        Z,
+        X,
+        Y,
+        j,
+        k,
+        S,
+        l,
+        r,
+        d,
+        stalkAt(S),
+        chartGlobalValue(X, S, l, fst(fst(a))),
+        chartGlobalValue(Y, S, r, snd(fst(a))),
+        chartGlobalJoin(Z, X, Y, j, k, S, l, r, d, a),
+        x,
+        y,
+        p
+    )

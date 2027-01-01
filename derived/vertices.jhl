@@ -1,0 +1,143 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { invMul, mul, mulUnit, unit }
+import "../algebra/groupkernel.jhl" { mapDifference }
+import "../algebra/ring.jhl" { additive, plus }
+import "../algebra/ringhom.jhl" { addHom, mapAdd }
+import "../algebra/subgroup.jhl" { difference, mulDifference }
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../data/slots.jhl" { firstSlot, laterSlot }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/empty.jhl" { Empty }
+import "../foundations/quotient.jhl" { quotProp }
+import "../foundations/sets.jhl" { IsSet }
+import "../foundations/surjection.jhl" { FiberOf, Surjective, bySurjection }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp }
+import "cycles.jhl" {
+    BoundsDifference,
+    PiCycle,
+    PiRelation,
+    piClass,
+    piCycleExt,
+    piRec,
+    piRelate,
+    vertexCycle
+}
+pub import "edge.jhl" { constantEdge, edgeRetract, initialFace }
+import "moore.jhl" { MooreChains, lastMap }
+import "pi.jhl" { SimplicialPi, vertexClass }
+import "simplex.jhl" { SimplexOp, faceOp, finalOp }
+import "simplicial.jhl" { SimplicialRing, act }
+
+pub opaque vertexOnto[X: Nat -> Type](S: SimplicialRing(X)): Surjective(X(zero), SimplicialPi[X](S, zero), vertexClass[X](S)) =
+    let F = FiberOf(X(zero), SimplicialPi[X](S, zero), vertexClass[X](S)) in
+    let c = piClass[X](S, zero) in
+    quotProp[PiCycle[X](S, zero)](
+        PiRelation[X](S, zero),
+        λ t => Trunc(F(t)),
+        λ t => truncIsProp(F(t)),
+        λ z => inc(
+            F(c(z)),
+            (
+                fst(fst(z)),
+                path i => c(piCycleExt[X](S, zero, vertexCycle[X](S, fst(fst(z))), z, refl, i))
+            )
+        )
+    )
+
+// Normalize an edge e by subtracting s₀(d₀(e)). Its Moore boundary
+// is exactly d₁(e) - d₀(e).
+pub opaque edgePath[X: Nat -> Type](S: SimplicialRing(X), e: X(suc(zero))): Path(
+    SimplicialPi[X](S, zero),
+    vertexClass[X](S, fst(initialFace[X](S))(e)),
+    vertexClass[X](S, fst(lastMap[X](S, zero))(e))
+) =
+    let A = X(zero) in
+    let B = X(suc(zero)) in
+    let C = fst(S)(zero) in
+    let D = fst(S)(suc(zero)) in
+    let G = additive(fst(C)) in
+    let H = additive(fst(D)) in
+    let a = fst(initialFace[X](S))(e) in
+    let b = fst(lastMap[X](S, zero))(e) in
+    let t = constantEdge[X](S, a) in
+    let z = difference(H, t, e) in
+    let law = λ r: SimplexOp(suc(zero), zero) => let f = act[X](S, suc(zero), zero, r) in
+        concat(
+            mapDifference[B, A](H, G, addHom[B, A](D, C, f), t, e),
+            difference(G, a, fst(f)(e)),
+            path i => difference(G, edgeRetract[X](S, r, a, i), fst(f)(e))
+        ) in
+    piRelate[X](
+        S,
+        zero,
+        vertexCycle[X](S, a),
+        vertexCycle[X](S, b),
+        (
+            z,
+            λ i => match i {
+                firstSlot => concat(law(faceOp(zero, firstSlot(Empty))), unit(G), invMul(G, a)),
+                laterSlot(j) => match j {}
+            }
+        ),
+        law(finalOp(zero))
+    )
+
+// Conversely a boundary d₁(z) = y - x with d₀(z) = 0 gives the edge
+// s₀(x) + z. Thus agreement on edges suffices to descend to π₀.
+private opaque vertexRespects[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    f: X(zero) -> A,
+    eq: Pi(e: X(suc(zero)), Path(A, f(fst(initialFace[X](S))(e)), f(fst(lastMap[X](S, zero))(e))))
+): Pi(x: PiCycle[X](S, zero), Pi(y: PiCycle[X](S, zero), Pi(z: MooreChains[X](S, suc(zero)), BoundsDifference[X](S, zero, x, y, z) -> Path(A, f(fst(fst(x))), f(fst(fst(y))))))) =
+    let C = fst(S)(zero) in
+    let D = fst(S)(suc(zero)) in
+    let G = additive(fst(C)) in
+    let d = faceOp(zero, firstSlot(Empty)) in
+    let u = initialFace[X](S) in
+    let v = lastMap[X](S, zero) in
+    λ x => λ y => λ z => λ p => let a = fst(fst(x)) in
+    let b = fst(fst(y)) in
+    let t = constantEdge[X](S, a) in
+    let e = plus(fst(D), t, fst(z)) in
+    let l = path i => hcomp(
+            X(zero),
+            mul(G, edgeRetract[X](S, d, a, i), snd(z)(firstSlot(Empty))(i)),
+            rev(i),
+            path j => mapAdd[X(suc(zero)), X(zero)](D, C, u, t, fst(z), rev(j)),
+            i,
+            path j => mulUnit(G, a, j)
+        ) in
+    let r = path i => hcomp(
+            X(zero),
+            mul(G, edgeRetract[X](S, finalOp(zero), a, i), p(i)),
+            rev(i),
+            path j => mapAdd[X(suc(zero)), X(zero)](D, C, v, t, fst(z), rev(j)),
+            i,
+            path j => mulDifference(G, a, b, j)
+        ) in
+    path i => hcomp(A, eq(e, i), rev(i), path j => f(l(j)), i, path j => f(r(j)))
+
+pub def vertexRec[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    s: IsSet(A),
+    f: X(zero) -> A,
+    eq: Pi(e: X(suc(zero)), Path(A, f(fst(initialFace[X](S))(e)), f(fst(lastMap[X](S, zero))(e))))
+): SimplicialPi[X](S, zero) -> A =
+    piRec[X, A](S, zero, s, λ x => f(fst(fst(x))), vertexRespects[X, A](S, f, eq))
+
+pub opaque vertexExt[X: Nat -> Type, A: Type](
+    S: SimplicialRing(X),
+    s: IsSet(A),
+    f: SimplicialPi[X](S, zero) -> A,
+    g: SimplicialPi[X](S, zero) -> A,
+    h: Pi(x: X(zero), Path(A, f(vertexClass[X](S, x)), g(vertexClass[X](S, x))))
+): Path(SimplicialPi[X](S, zero) -> A, f, g) =
+    path i => λ t => bySurjection[X(zero), SimplicialPi[X](S, zero)](
+        vertexClass[X](S),
+        vertexOnto[X](S),
+        λ x => Path(A, f(x), g(x)),
+        λ x => s(f(x), g(x)),
+        h,
+        t,
+        i
+    )

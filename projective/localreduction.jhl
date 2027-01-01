@@ -1,0 +1,85 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/polyinduction.jhl" { polyExt }
+import "../algebra/polyline.jhl" { Univariate, evalAt }
+import "../algebra/polynomial.jhl" { polyRing }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../category/functor.jhl" { joinFunctorLaw }
+import "../category/slice.jhl" { sliceCompose }
+import "../foundations/cubical.jhl" { sym }
+import "../foundations/unit.jhl" { One }
+import "../geometry/affine.jhl" { affineSpace }
+import "../geometry/affinemap.jhl" { affineMap }
+import "../geometry/affinetriangle.jhl" { affinePointTriangle }
+import "../geometry/morphism.jhl" { LRMorphism, composeLR }
+import "../geometry/morphismlaws.jhl" { lrAssoc }
+import "../geometry/over.jhl" { MapOver, lrCategory }
+import "../geometry/ringsheaf.jhl" { LocallyRingedSpace }
+import "affinepointsmap.jhl" { lineValueMap }
+
+// An algebra homomorphism C → D acts on valued points by precomposition
+// with Spec(D) → Spec(C). For a quotient map this is reduction.
+pub def reduceValuePoint[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(R, B, K, D),
+    u: RingHom(A, B, C, D),
+    e: Pi(r: R, Path(B, fst(u)(fst(h)(r)), fst(k)(r))),
+    S: LocallyRingedSpace,
+    p: LRMorphism(S, affineSpace(K))
+): MapOver(affineSpace(C), S, affineSpace(K), affineMap[R, A](K, C, h), p) -> MapOver(affineSpace(D), S, affineSpace(K), affineMap[R, B](K, D, k), p) =
+    let X = affineSpace(C) in
+    let W = affineSpace(D) in
+    let T = affineSpace(K) in
+    let m = affineMap[A, B](C, D, u) in
+    sliceCompose(
+        lrCategory,
+        T,
+        (W, affineMap[R, B](K, D, k)),
+        (X, affineMap[R, A](K, C, h)),
+        (S, p),
+        (m, affinePointTriangle[R, A, B](K, C, D, h, u, k, e))
+    )
+
+pub opaque reduceChartValue[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(R, B, K, D),
+    u: RingHom(A, B, C, D),
+    e: Pi(r: R, Path(B, fst(u)(fst(h)(r)), fst(k)(r))),
+    S: LocallyRingedSpace,
+    j: LRMorphism(affineSpace(polyRing(K, One)), S),
+    a: A
+): let X = affineSpace(C) in
+let W = affineSpace(D) in
+let Y = affineSpace(polyRing(K, One)) in
+Path(
+    LRMorphism(W, S),
+    composeLR(
+        W,
+        X,
+        S,
+        affineMap[A, B](C, D, u),
+        composeLR(X, Y, S, lineValueMap[R, A](K, C, h, a), j)
+    ),
+    composeLR(W, Y, S, lineValueMap[R, B](K, D, k, fst(u)(a)), j)
+) =
+    let X = affineSpace(C) in
+    let W = affineSpace(D) in
+    let P = polyRing(K, One) in
+    let Y = affineSpace(P) in
+    let m = affineMap[A, B](C, D, u) in
+    let f = evalAt[R, A](K, C, h, a) in
+    let g = evalAt[R, B](K, D, k, fst(u)(a)) in
+    let q = composeRingHom[Univariate(K), A, B](P, C, D, f, u) in
+    let t = polyExt[R, B](K, One, D, q, g, e, λ z => refl) in
+    let v = affinePointTriangle[Univariate(K), A, B](P, C, D, f, u, g, λ x => path i => fst(t(i))(x)) in
+    joinFunctorLaw(
+        sym(lrAssoc(W, X, Y, S, m, lineValueMap[R, A](K, C, h, a), j)),
+        composeLR(W, Y, S, lineValueMap[R, B](K, D, k, fst(u)(a)), j),
+        path i => composeLR(W, Y, S, v(i), j)
+    )

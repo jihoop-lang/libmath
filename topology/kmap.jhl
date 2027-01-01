@@ -1,0 +1,111 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, mul, unit }
+import "../algebra/grouphom.jhl" { GroupHom, homUnit }
+import "../foundations/cubical.jhl" { concat, sym }
+import "coordinates.jhl" { TransitionLaws, chartOrigin, coordinateTorsor, coordsExt }
+import "monodromy.jhl" { composeActions, diffAct, diffUnique, torsorDiff }
+import "pointed.jhl" { PointedMap }
+import "torsor.jhl" { K1, kBase, kFrame, torsorAct, torsorInhabited, torsorSet, torsorUnit }
+
+// Extend a G-torsor T along k : G -> H. Each point of T serves as
+// a chart. When changing from u to v, apply k to the unique element
+// taking v to u. This order makes the left H-action commute with
+// the changes of coordinates on the right.
+pub def mapTransition[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    k: GroupHom(A, B, G, H),
+    T: K1(A, G),
+    u: torsorSet(G, T),
+    v: torsorSet(G, T)
+): B =
+    fst(k)(torsorDiff(G, T, v, u))
+
+private opaque mapLaws[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), T: K1(A, G)): TransitionLaws(H, mapTransition(G, H, k, T)) =
+    let d = torsorDiff(G, T) in
+    let u = λ x: torsorSet(G, T) => concat(
+            path i => fst(k)(diffUnique(G, T, x, x, unit(G), torsorUnit(G, T, x), i)),
+            unit(H),
+            homUnit[A, B](G, H, k)
+        ) in
+    (
+        u,
+        λ x => λ y => λ z => let g = d(y, x) in
+        let h = d(z, y) in
+        let p = composeActions(G, T, z, y, x, g, h, diffAct(G, T, y, x), diffAct(G, T, z, y)) in
+        concat(
+            path i => fst(k)(diffUnique(G, T, z, x, mul(G, g, h), p, i)),
+            mul(H, fst(k)(g), fst(k)(h)),
+            snd(k)(g)(h)
+        )
+    )
+
+pub def kMap[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), T: K1(A, G)): K1(B, H) =
+    coordinateTorsor(H, mapTransition(G, H, k, T), mapLaws(G, H, k, T), torsorInhabited(G, T))
+
+pub def kMapPoint[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H), T: K1(A, G), u: torsorSet(G, T)): torsorSet(H, kMap(G, H, k, T)) =
+    chartOrigin(H, mapTransition(G, H, k, T), mapLaws(G, H, k, T), u)
+
+private opaque mapDiffAct[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    k: GroupHom(A, B, G, H),
+    T: K1(A, G),
+    u: torsorSet(G, T),
+    v: torsorSet(G, T)
+): Path(
+    torsorSet(H, kMap(G, H, k, T)),
+    torsorAct(H, kMap(G, H, k, T), fst(k)(torsorDiff(G, T, u, v)), kMapPoint(G, H, k, T, u)),
+    kMapPoint(G, H, k, T, v)
+) =
+    let t = mapTransition(G, H, k, T) in
+    let act = torsorAct(H, kMap(G, H, k, T)) in
+    let f = kMapPoint(G, H, k, T) in
+    coordsExt(H, t, act(t(v, u), f(u)), f(v), λ w => sym(snd(mapLaws(G, H, k, T))(v)(u)(w)))
+
+pub opaque kMapDiff[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    k: GroupHom(A, B, G, H),
+    T: K1(A, G),
+    u: torsorSet(G, T),
+    v: torsorSet(G, T)
+): Path(
+    B,
+    torsorDiff(H, kMap(G, H, k, T), kMapPoint(G, H, k, T, u), kMapPoint(G, H, k, T, v)),
+    fst(k)(torsorDiff(G, T, u, v))
+) =
+    let f = kMapPoint(G, H, k, T) in
+    diffUnique(
+        H,
+        kMap(G, H, k, T),
+        f(u),
+        f(v),
+        fst(k)(torsorDiff(G, T, u, v)),
+        mapDiffAct(G, H, k, T, u, v)
+    )
+
+pub opaque kMapAction[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    k: GroupHom(A, B, G, H),
+    T: K1(A, G),
+    g: A,
+    u: torsorSet(G, T)
+): Path(
+    torsorSet(H, kMap(G, H, k, T)),
+    kMapPoint(G, H, k, T, torsorAct(G, T, g, u)),
+    torsorAct(H, kMap(G, H, k, T), fst(k)(g), kMapPoint(G, H, k, T, u))
+) =
+    let v = torsorAct(G, T, g, u) in
+    let act = torsorAct(H, kMap(G, H, k, T)) in
+    let x = kMapPoint(G, H, k, T, u) in
+    concat(
+        sym(mapDiffAct(G, H, k, T, u, v)),
+        act(fst(k)(g), x),
+        path i => act(fst(k)(diffUnique(G, T, u, v, g, refl, i)), x)
+    )
+
+pub def kMapPointed[A: Type, B: Type](G: Group(A), H: Group(B), k: GroupHom(A, B, G, H)): PointedMap.{1, 1}(K1(A, G), kBase(G), K1(B, H), kBase(H)) =
+    let t = kMap(G, H, k, kBase(G)) in
+    (kMap(G, H, k), sym(kFrame(H, t, kMapPoint(G, H, k, kBase(G), unit(G)))))

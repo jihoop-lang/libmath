@@ -1,0 +1,67 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/linear.jhl" { linearExt }
+import "../algebra/module.jhl" { Module, restrictScalars }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom }
+import "../foundations/cubical.jhl" { equiv_ }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "derivation.jhl" { derivationExt }
+import "point.jhl" { IsAugmentation }
+import "pointcotangent.jhl" { PointCotangent, TangentDerivation, pointCotangentModule, pointDifferentialClass }
+import "pointmaps.jhl" { PointLinear, linearTangent, pointLinearExt, tangentLinear, tangentLinearBeta }
+import "sections.jhl" { SplitLift, derivationLifts }
+
+// Restricting a tangent derivation to the ideal and extending along δ
+// are inverse operations on the full types of maps, including the laws.
+pub def pointTangentEquiv[A: Type, B: Type, M: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: RingHom(B, A, D, C),
+    s: IsAugmentation[A, B](C, D, h, p),
+    V: Module(A, M, C)
+): BiEquiv(PointLinear[A, B, M](C, D, h, p, V), TangentDerivation[A, B, M](C, D, h, p, V)) =
+    let L = PointCotangent[A, B](C, D, p) in
+    let U = pointCotangentModule[A, B](C, D, h, p) in
+    let W = restrictScalars[B, A, M](D, C, p, V) in
+    let f = linearTangent[A, B, M](C, D, h, p, s, V) in
+    let g = tangentLinear[A, B, M](C, D, h, p, s, V) in
+    equiv_[PointLinear[A, B, M](C, D, h, p, V), TangentDerivation[A, B, M](C, D, h, p, V)](
+        f,
+        g,
+        λ l => linearExt[A, L, M](
+            C,
+            U,
+            V,
+            g(f(l)),
+            l,
+            pointLinearExt[A, B, M](
+                C,
+                D,
+                h,
+                p,
+                V,
+                g(f(l)),
+                l,
+                λ x => path i => fst(fst(l))(pointDifferentialClass[A, B](C, D, h, p, s, x, i))
+            )
+        ),
+        λ d => derivationExt[A, B, M](C, D, h, W, f(g(d)), d, tangentLinearBeta[A, B, M](C, D, h, p, s, V, d))
+    )
+
+// Geometrically, a lift of the point through A ⊕ M is specified by
+// its linear map I/I² → M. Taking M = A gives ordinary tangent vectors.
+pub def pointLiftEquiv[A: Type, B: Type, M: Type](
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(A, B, C, D),
+    p: RingHom(B, A, D, C),
+    s: IsAugmentation[A, B](C, D, h, p),
+    V: Module(A, M, C)
+): BiEquiv(PointLinear[A, B, M](C, D, h, p, V), SplitLift[A, B, A, M](C, D, C, h, p, V)) =
+    let L = PointLinear[A, B, M](C, D, h, p, V) in
+    let T = TangentDerivation[A, B, M](C, D, h, p, V) in
+    let U = SplitLift[A, B, A, M](C, D, C, h, p, V) in
+    let f = pointTangentEquiv[A, B, M](C, D, h, p, s, V) in
+    let g = derivationLifts[A, B, A, M](C, D, C, h, p, V) in
+    (λ l => fst(g)(fst(f)(l)), composeBiInv[L, T, U](fst(f), fst(g), snd(f), snd(g)))

@@ -1,0 +1,336 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/away.jhl" { IsAway }
+import "../algebra/extension.jhl" { baseGen, extensionIso, pureTensor }
+import "../algebra/fraction.jhl" { Denominators, Fraction, Localization, fraction }
+import "../algebra/localization.jhl" { localizationHom, localizationRing }
+import "../algebra/module.jhl" { LinearMap, Module, restrictScalars, scalar }
+import "../algebra/moduleiso.jhl" { ModuleIso }
+import "../algebra/ring.jhl" { CommRing }
+import "../algebra/ringhom.jhl" { RingHom, composeRingHom }
+import "../algebra/scalars.jhl" { IsScalarExtension, precomposeExtension }
+import "../foundations/cubical.jhl" { concat, sym }
+import "../foundations/equivalence.jhl" { BiInv, biInjective, composeBiInv, inverseLeft }
+import "../geometry/spectrum.jhl" { Spec, pointDen }
+import "../geometry/stalk.jhl" { Stalk, stalkRing }
+import "derivation.jhl" { Derivation, derivationExt, mapDerivation, pullDerivation }
+pub import "extended.jhl" { ExtendedForms, extendedFormsMap, extendedFormsModule }
+import "kahler.jhl" { Kahler, differential, kahlerD, kahlerLift, kahlerModule }
+import "localization.jhl" { awayDerivations, fractionDerivative, localizationDerivations }
+import "maps.jhl" { mapForms }
+import "represent.jhl" { kahlerUniversal }
+import "universal.jhl" { IsUniversal, universalEquiv }
+
+// Restriction must be invertible for every B-module, with the same
+// A-module structure on the coefficients as in extension of scalars.
+pub def DerivationRestriction[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): Type(1) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    Pi(M: Type, Pi(W: Module(B, M, D), BiInv(
+        Derivation[R, B, M](K, D, j, W),
+        Derivation[R, A, M](K, C, h, restrictScalars[A, B, M](C, D, k, W)),
+        pullDerivation[R, A, B, M](K, C, D, h, k, W)
+    )))
+
+// For any two universal presentations, i : L -> N taking d(a) to
+// e(k(a)) induces extension of scalars if derivations restrict bijectively.
+// Compare precomposition with i via the two representing equivalences.
+pub def differentialScalarExtension[R: Type, A: Type, B: Type, L: Type, N: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    U: Module(A, L, C),
+    V: Module(B, N, D),
+    d: Derivation[R, A, L](K, C, h, U),
+    e: Derivation[R, B, N](K, D, composeRingHom[R, A, B](K, C, D, h, k), V),
+    u: IsUniversal[R, A, L](K, C, h, U, d),
+    v: IsUniversal[R, B, N](K, D, composeRingHom[R, A, B](K, C, D, h, k), V, e),
+    i: LinearMap[A, L, N](C, U, restrictScalars[A, B, N](C, D, k, V)),
+    commutes: Pi(a: A, Path(N, fst(fst(i))(fst(fst(d))(a)), fst(fst(e))(fst(k)(a)))),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k)
+): IsScalarExtension[A, B, L, N](C, D, k, U, V, i) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    λ M => λ W => let T = restrictScalars[A, B, M](C, D, k, W) in
+    let X = LinearMap[B, N, M](D, V, W) in
+    let Y = LinearMap[A, L, M](C, U, T) in
+    let Q = Derivation[R, B, M](K, D, j, W) in
+    let P = Derivation[R, A, M](K, C, h, T) in
+    let b = universalEquiv[R, B, N, M](K, D, j, V, W, e, v) in
+    let a = universalEquiv[R, A, L, M](K, C, h, U, T, d, u) in
+    let pull = pullDerivation[R, A, B, M](K, C, D, h, k, W) in
+    let pre = precomposeExtension[A, B, L, N, M](C, D, k, U, V, i, W) in
+    let composite = λ f: X => pull(fst(b)(f)) in
+    let inv = composeBiInv[X, Q, P](fst(b), pull, snd(b), res(M, W)) in
+    let square = λ f: X => derivationExt[R, A, M](
+            K,
+            C,
+            h,
+            T,
+            composite(f),
+            fst(a)(pre(f)),
+            λ x => path t => fst(fst(f))(commutes(x, rev(t)))
+        ) in
+    let back = λ g: Y => fst(snd(inv))(fst(a)(g)) in
+    (
+        (
+            back,
+            λ f => concat(
+                path t => fst(snd(inv))(square(f, rev(t))),
+                f,
+                inverseLeft[X, P](composite, inv, f)
+            )
+        ),
+        (
+            back,
+            λ g => biInjective[Y, P](
+                fst(a),
+                snd(a),
+                pre(back(g)),
+                g,
+                concat(sym(square(back(g))), fst(a)(g), snd(snd(inv))(fst(a)(g)))
+            )
+        )
+    )
+
+// Keep the inverse on Hom explicit. Factoring the inverse laws out
+// avoids unfolding the representability proofs at a concrete ring.
+private def liftOnForms[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k),
+    W: Module(B, M, D),
+    f: LinearMap[A, Kahler[R, A](K, C, h), M](C, kahlerModule[R, A](K, C, h), restrictScalars[A, B, M](C, D, k, W))
+): LinearMap[B, Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)), M](D, kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)), W) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let t = mapDerivation[R, A, Kahler[R, A](K, C, h), M](
+            K,
+            C,
+            h,
+            kahlerModule[R, A](K, C, h),
+            restrictScalars[A, B, M](C, D, k, W),
+            f,
+            kahlerD[R, A](K, C, h)
+        ) in
+    kahlerLift[R, B, M](K, D, j, W, fst(snd(res(M, W)))(t))
+
+private def InversePair[X: Type, Y: Type](f: X -> Y, g: Y -> X): Type =
+    Sigma(left: Pi(x: X, Path(X, g(f(x)), x)), Pi(y: Y, Path(Y, f(g(y)), y)))
+
+private opaque liftOnFormsLaws[R: Type, A: Type, B: Type, M: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k),
+    W: Module(B, M, D)
+): InversePair(
+    precomposeExtension[
+        A,
+        B,
+        Kahler[R, A](K, C, h),
+        Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+        M
+    ](
+        C,
+        D,
+        k,
+        kahlerModule[R, A](K, C, h),
+        kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+        mapForms[R, A, B](K, C, D, h, k),
+        W
+    ),
+    liftOnForms[R, A, B, M](K, C, D, h, k, res, W)
+) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    let t = differentialScalarExtension[R, A, B, Kahler[R, A](K, C, h), Kahler[R, B](K, D, j)](
+            K,
+            C,
+            D,
+            h,
+            k,
+            kahlerModule[R, A](K, C, h),
+            kahlerModule[R, B](K, D, j),
+            kahlerD[R, A](K, C, h),
+            kahlerD[R, B](K, D, j),
+            kahlerUniversal[R, A](K, C, h),
+            kahlerUniversal[R, B](K, D, j),
+            mapForms[R, A, B](K, C, D, h, k),
+            λ a => refl,
+            res,
+            M,
+            W
+        ) in
+    (snd(fst(t)), snd(snd(t)))
+
+pub def kahlerScalarExtension[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k)
+): IsScalarExtension[
+    A,
+    B,
+    Kahler[R, A](K, C, h),
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k))
+](
+    C,
+    D,
+    k,
+    kahlerModule[R, A](K, C, h),
+    kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    mapForms[R, A, B](K, C, D, h, k)
+) =
+    λ M => λ W => let back = liftOnForms[R, A, B, M](K, C, D, h, k, res, W) in
+    let law = liftOnFormsLaws[R, A, B, M](K, C, D, h, k, res, W) in
+    ((back, fst(law)), (back, snd(law)))
+
+pub def FormsComparison[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D)
+): Type =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    ModuleIso[B, ExtendedForms[R, A, B](K, C, D, h, k), Kahler[R, B](K, D, j)](D, extendedFormsModule[R, A, B](K, C, D, h, k), kahlerModule[R, B](K, D, j))
+
+pub def formsBaseChange[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k)
+): FormsComparison[R, A, B](K, C, D, h, k) =
+    let j = composeRingHom[R, A, B](K, C, D, h, k) in
+    extensionIso[A, B, Kahler[R, A](K, C, h), Kahler[R, B](K, D, j)](
+        C,
+        D,
+        k,
+        kahlerModule[R, A](K, C, h),
+        kahlerModule[R, B](K, D, j),
+        mapForms[R, A, B](K, C, D, h, k),
+        kahlerScalarExtension[R, A, B](K, C, D, h, k, res)
+    )
+
+// The comparison isomorphism has the first transitivity map as
+// its forward map, on arbitrary forms as well as pure tensors.
+pub lemma formsBaseChangeForward[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k),
+    x: ExtendedForms[R, A, B](K, C, D, h, k)
+): Path(
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    fst(fst(fst(formsBaseChange[R, A, B](K, C, D, h, k, res))))(x),
+    fst(fst(extendedFormsMap[R, A, B](K, C, D, h, k)))(x)
+) =
+    refl
+
+// Forward computation on b ⊗ da is b·d(k(a)).
+pub lemma formsBaseChangeBeta[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    res: DerivationRestriction[R, A, B](K, C, D, h, k),
+    b: B,
+    a: A
+): Path(
+    Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+    fst(fst(fst(formsBaseChange[R, A, B](K, C, D, h, k, res))))(pureTensor[A, B, Kahler[R, A](K, C, h)](C, D, k, kahlerModule[R, A](K, C, h), b, differential(R, A, C, fst(h), a))),
+    scalar[B, Kahler[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k))](
+        D,
+        kahlerModule[R, B](K, D, composeRingHom[R, A, B](K, C, D, h, k)),
+        b,
+        differential(R, B, D, λ r => fst(k)(fst(h)(r)), fst(k)(a))
+    )
+) =
+    refl
+
+// S⁻¹A ⊗_A Ω¹(A/R) ≅ Ω¹(S⁻¹A/R), as S⁻¹A-modules.
+pub def localizationForms[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), S: Denominators(C)): FormsComparison[R, A, Localization(C, S)](K, C, localizationRing(C, S), h, localizationHom(C, S)) =
+    formsBaseChange[R, A, Localization(C, S)](
+        K,
+        C,
+        localizationRing(C, S),
+        h,
+        localizationHom(C, S),
+        λ M => λ W => snd(localizationDerivations[R, A, M](K, C, h, S, W))
+    )
+
+// The inverse takes d(a/s) to the quotient rule in the tensor module.
+// This also computes for denominators which are zero divisors in A.
+pub lemma localizationFormsFraction[R: Type, A: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    h: RingHom(R, A, K, C),
+    S: Denominators(C),
+    x: Fraction(C, S)
+): Path(
+    ExtendedForms[R, A, Localization(C, S)](K, C, localizationRing(C, S), h, localizationHom(C, S)),
+    fst(fst(snd(fst(localizationForms[R, A](K, C, h, S)))))(differential(
+        R,
+        Localization(C, S),
+        localizationRing(C, S),
+        λ r => fst(localizationHom(C, S))(fst(h)(r)),
+        fraction(C, S, x)
+    )),
+    fractionDerivative[
+        A,
+        ExtendedForms[R, A, Localization(C, S)](K, C, localizationRing(C, S), h, localizationHom(C, S))
+    ](
+        C,
+        S,
+        extendedFormsModule[R, A, Localization(C, S)](K, C, localizationRing(C, S), h, localizationHom(C, S)),
+        λ a => baseGen(
+            A,
+            Localization(C, S),
+            Kahler[R, A](K, C, h),
+            C,
+            localizationRing(C, S),
+            localizationHom(C, S),
+            kahlerModule[R, A](K, C, h),
+            differential(R, A, C, fst(h), a)
+        ),
+        x
+    )
+) =
+    refl
+
+pub def awayForms[R: Type, A: Type, B: Type](
+    K: CommRing(R),
+    C: CommRing(A),
+    D: CommRing(B),
+    h: RingHom(R, A, K, C),
+    k: RingHom(A, B, C, D),
+    f: A,
+    L: IsAway[A, B](C, D, k, f)
+): FormsComparison[R, A, B](K, C, D, h, k) =
+    formsBaseChange[R, A, B](
+        K,
+        C,
+        D,
+        h,
+        k,
+        λ M => λ W => snd(awayDerivations[R, A, B, M](K, C, D, h, k, W, f, L))
+    )
+
+pub def stalkForms[R: Type, A: Type](K: CommRing(R), C: CommRing(A), h: RingHom(R, A, K, C), p: Spec(C)): FormsComparison[R, A, Stalk(C, p)](K, C, stalkRing(C, p), h, localizationHom(C, pointDen(C, p))) =
+    localizationForms[R, A](K, C, h, pointDen(C, p))

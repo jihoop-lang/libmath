@@ -1,0 +1,138 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../data/nat.jhl" { Nat, suc, zero }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/disjunction.jhl" { onLeft, onRight }
+import "../foundations/truncation.jhl" { Trunc, inc, truncIsProp, truncRec }
+import "../foundations/unit.jhl" { One }
+import "aleph.jhl" { aleph, alephLEOmega, alephLTOmega, alephOmega, alephOrdered }
+import "arithmetic.jhl" { cardPow, cardTwo, oneObject, twoObject }
+import "basic.jhl" { Cardinal, cardTrans }
+import "bernstein.jhl" { ExcludedMiddle }
+import "beth.jhl" { beth, bethLEOmega, bethLTOmega, bethOmega, cantorLT }
+import "countable.jhl" { DedekindInfinite, aleph0 }
+import "exponent.jhl" { cardPowMonoExponent }
+import "finite.jhl" { finiteCard, finiteLTAleph0 }
+import "finitearithmetic.jhl" { finitePow, finiteTwo, powNat }
+import "infinity.jhl" { finiteIffBelowAleph0 }
+import "limit.jhl" { alephOmegaLeast, alephOmegaOrdered, bethOmegaLeastOrdered }
+import "maximum.jhl" { compareCards }
+import "order.jhl" { CardLE, CardLT, cardLE, cardLELT, cardLEPath, cardLERefl, cardLTProp }
+import "successor.jhl" { WellOrderable, cardSucc, cardSuccLeast, wellOrderableLE }
+import "wellorder.jhl" { classical }
+
+// Infinite sizes closed under successors or binary powers of all
+// strictly smaller sizes, respectively.
+pub def LimitCardinal(x: Cardinal): Type(2) =
+    Sigma(infinite: DedekindInfinite(x), Pi(a: Cardinal, CardLT(a, x) -> CardLT(cardSucc(a), x)))
+
+pub def StrongLimit(x: Cardinal): Type(2) =
+    Sigma(infinite: DedekindInfinite(x), Pi(a: Cardinal, CardLT(a, x) -> CardLT(cardPow(cardTwo, a), x)))
+
+pub lemma strongLimitIsLimit(em: ExcludedMiddle, x: Cardinal, w: WellOrderable(x), h: StrongLimit(x)): LimitCardinal(x) =
+    (
+        fst(h),
+        λ a => λ p => let b = cardPow(cardTwo, a) in
+        let q = snd(h)(a)(p) in
+        cardLELT(
+            cardSucc(a),
+            b,
+            x,
+            cardSuccLeast(em, a, b, wellOrderableLE(em, b, x, fst(q), w), snd(cantorLT(em, a))),
+            q
+        )
+    )
+
+pub lemma aleph0StrongLimit(em: ExcludedMiddle): StrongLimit(aleph0) =
+    (
+        cardLERefl(aleph0),
+        λ a => λ p => let t = fst(fst(snd(finiteIffBelowAleph0(em, a))))(p) in
+        let two = suc(suc(zero)) in
+        let k = powNat(two, fst(t)) in
+        let u = cardTrans(
+                path i => cardPow(finiteTwo(rev(i)), snd(t)(i)),
+                finiteCard(k),
+                finitePow(two, fst(t))
+            ) in
+        cardLELT(cardPow(cardTwo, a), finiteCard(k), aleph0, cardLEPath(u), finiteLTAleph0(k))
+    )
+
+// Any cardinal strictly below a well-orderable least upper bound
+// must fall strictly below some term of the sequence.
+pub def BelowStage(f: Nat -> Cardinal, a: Cardinal): Type =
+    Trunc(Sigma(n: Nat, CardLT(a, f(n))))
+
+pub opaque belowStage(
+    em: ExcludedMiddle,
+    f: Nat -> Cardinal,
+    x: Cardinal,
+    w: WellOrderable(x),
+    upper: Pi(n: Nat, CardLE(f(n), x)),
+    a: Cardinal,
+    p: CardLT(a, x),
+    least: WellOrderable(a) -> (Pi(n: Nat, CardLE(f(n), a))) -> CardLE(x, a)
+): BelowStage(f, a) =
+    let D = Sigma(n: Nat, CardLT(a, f(n))) in
+    let wa = wellOrderableLE(em, a, x, fst(p), w) in
+    classical[Trunc(D)](
+        em,
+        truncIsProp(D),
+        λ no => snd(p)(least(
+            wa,
+            λ n => match compareCards(em, f(n), a, wellOrderableLE(em, f(n), x, upper(n), w), wa) {
+                onLeft(q) => q,
+                onRight(r) => match no(inc(D, (n, r))) {}
+            }
+        ))
+    )
+
+pub lemma alephOmegaCofinal(em: ExcludedMiddle, a: Cardinal, p: CardLT(a, alephOmega)): BelowStage(aleph, a) =
+    belowStage(
+        em,
+        aleph,
+        alephOmega,
+        alephOmegaOrdered(em),
+        alephLEOmega,
+        a,
+        p,
+        alephOmegaLeast(em, a)
+    )
+
+pub lemma bethOmegaCofinal(em: ExcludedMiddle, w: WellOrderable(bethOmega), a: Cardinal, p: CardLT(a, bethOmega)): BelowStage(beth, a) =
+    belowStage(em, beth, bethOmega, w, bethLEOmega, a, p, bethOmegaLeastOrdered(em, w, a))
+
+pub lemma alephOmegaLimit(em: ExcludedMiddle): LimitCardinal(alephOmega) =
+    (
+        alephLEOmega(zero),
+        λ a => λ p => truncRec[Sigma(n: Nat, CardLT(a, aleph(n))), CardLT(cardSucc(a), alephOmega)](
+            λ t => cardLELT(
+                cardSucc(a),
+                aleph(fst(t)),
+                alephOmega,
+                cardSuccLeast(em, a, aleph(fst(t)), alephOrdered(em, fst(t)), snd(snd(t))),
+                alephLTOmega(em, fst(t))
+            ),
+            cardLTProp(cardSucc(a), alephOmega),
+            alephOmegaCofinal(em, a, p)
+        )
+    )
+
+pub lemma bethOmegaStrongLimit(em: ExcludedMiddle, w: WellOrderable(bethOmega)): StrongLimit(bethOmega) =
+    let pos = cardLE(
+            oneObject,
+            twoObject,
+            (λ u => false, λ u => λ v => λ p => contrProp[One](oneContr, u, v))
+        ) in
+    (
+        bethLEOmega(zero),
+        λ a => λ p => truncRec[Sigma(n: Nat, CardLT(a, beth(n))), CardLT(cardPow(cardTwo, a), bethOmega)](
+            λ t => cardLELT(
+                cardPow(cardTwo, a),
+                beth(suc(fst(t))),
+                bethOmega,
+                cardPowMonoExponent(em, cardTwo, a, beth(fst(t)), pos, fst(snd(t))),
+                bethLTOmega(em, suc(fst(t)))
+            ),
+            cardLTProp(cardPow(cardTwo, a), bethOmega),
+            bethOmegaCofinal(em, w, a, p)
+        )
+    )

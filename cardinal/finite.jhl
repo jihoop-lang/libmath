@@ -1,0 +1,239 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../category/category.jhl" { SetObject }
+import "../data/nat.jhl" { Nat, predNat, suc, zero }
+import "../data/slots.jhl" { More, Slot, firstSlot, laterSlot, singleSlot, slotSet, unshiftSlot }
+import "../foundations/contractible.jhl" { contrProp, oneContr }
+import "../foundations/cubical.jhl" { equiv_, idEquiv, sym }
+import "../foundations/decidable.jhl" { boolApart }
+import "../foundations/disjunction.jhl" { Alternative, onLeft, onRight }
+import "../foundations/empty.jhl" { Empty, emptyProp }
+import "../foundations/truncation.jhl" { truncRec }
+import "../foundations/unit.jhl" { One, onePath, star }
+import "arithmetic.jhl" {
+    cardAdd,
+    cardMul,
+    cardOne,
+    cardOnePlusOne,
+    cardPow,
+    cardTwo,
+    cardZero,
+    emptyObject,
+    oneObject,
+    sumObject
+}
+import "basic.jhl" { Cardinal, cardPath, cardTrans, cardinality }
+import "countable.jhl" { CountablyInfinite, aleph0, aleph0Add, aleph0Mul, isZeroNat, natObject, oneAddAleph0 }
+import "laws.jhl" { cardAddAssoc, cardMulAdd, cardMulOne, cardZeroAdd }
+import "monotone.jhl" { cardAddMono, cardLEAdd }
+import "natorder.jhl" { NatBefore, natConnected, strictSequence }
+import "order.jhl" { CardLE, CardLT, Injection, cardLE, cardLEPath, cardLETrans, cardLTDistinct }
+import "power.jhl" { cardPowAdd, cardPowOne }
+
+pub lemma oneLENat(): CardLE(cardOne, aleph0) =
+    cardLE(
+        oneObject,
+        natObject,
+        (λ u => zero, λ u => λ v => λ p => contrProp[One](oneContr, u, v))
+    )
+
+pub lemma twoLENat(): CardLE(cardTwo, aleph0) =
+    cardLETrans(
+        cardTwo,
+        cardAdd(aleph0, aleph0),
+        aleph0,
+        cardLETrans(
+            cardTwo,
+            cardAdd(cardOne, cardOne),
+            cardAdd(aleph0, aleph0),
+            cardLEPath(sym(cardOnePlusOne)),
+            cardAddMono(cardOne, cardOne, aleph0, aleph0, oneLENat, oneLENat)
+        ),
+        cardLEPath(aleph0Add)
+    )
+
+pub def slotObject(n: Nat): SetObject = (Slot(n), slotSet(n))
+
+pub def finiteCard(n: Nat): Cardinal = cardinality(slotObject(n))
+
+pub lemma finiteZero(): Path(Cardinal, finiteCard(zero), cardZero) =
+    cardPath(slotObject(zero), emptyObject, idEquiv(Empty))
+
+pub lemma finiteOne(): Path(Cardinal, finiteCard(suc(zero)), cardOne) =
+    cardPath(slotObject(suc(zero)), oneObject, singleSlot)
+
+pub def moreSum(A: Type): BiEquiv(More(A), Alternative(One, A)) =
+    let f = λ i: More(A) => match i {
+            firstSlot => onLeft(One, A, star),
+            laterSlot(x) => onRight(One, A, x)
+        } in
+    let g = λ z: Alternative(One, A) => match z {
+            onLeft(_) => firstSlot(A),
+            onRight(x) => laterSlot(A, x)
+        } in
+    equiv_(
+        f,
+        g,
+        λ i => match i {
+            firstSlot => refl,
+            laterSlot(_) => refl
+        },
+        λ z => match z {
+            onLeft(u) => path i => onLeft(One, A, onePath(u, i)),
+            onRight(_) => refl
+        }
+    )
+
+pub lemma finiteSuc(n: Nat): Path(Cardinal, finiteCard(suc(n)), cardAdd(cardOne, finiteCard(n))) =
+    cardPath(slotObject(suc(n)), sumObject(oneObject, slotObject(n)), moreSum(Slot(n)))
+
+pub opaque finiteAddAleph0(n: Nat): CountablyInfinite(cardAdd(finiteCard(n), aleph0)) =
+    match n {
+        zero => cardTrans(path i => cardAdd(finiteZero(i), aleph0), aleph0, cardZeroAdd(aleph0)),
+        suc(k) with (p) => cardTrans(
+                path i => cardAdd(finiteSuc(k, i), aleph0),
+                aleph0,
+                cardTrans(
+                    cardAddAssoc(cardOne, finiteCard(k), aleph0),
+                    aleph0,
+                    cardTrans(path i => cardAdd(cardOne, p(i)), aleph0, oneAddAleph0)
+                )
+            )
+    }
+
+// Exactly the positive finite multipliers and exponents preserve aleph0.
+pub opaque aleph0MulFinite(n: Nat): CountablyInfinite(cardMul(aleph0, finiteCard(suc(n)))) =
+    match n {
+        zero => cardTrans(path i => cardMul(aleph0, finiteOne(i)), aleph0, cardMulOne(aleph0)),
+        suc(k) with (p) => cardTrans(
+                path i => cardMul(aleph0, finiteSuc(suc(k), i)),
+                aleph0,
+                cardTrans(
+                    cardMulAdd(aleph0, cardOne, finiteCard(suc(k))),
+                    aleph0,
+                    cardTrans(path i => cardAdd(cardMulOne(aleph0, i), p(i)), aleph0, aleph0Add)
+                )
+            )
+    }
+
+pub opaque aleph0PowFinite(n: Nat): CountablyInfinite(cardPow(aleph0, finiteCard(suc(n)))) =
+    match n {
+        zero => cardTrans(path i => cardPow(aleph0, finiteOne(i)), aleph0, cardPowOne(aleph0)),
+        suc(k) with (p) => cardTrans(
+                path i => cardPow(aleph0, finiteSuc(suc(k), i)),
+                aleph0,
+                cardTrans(
+                    cardPowAdd(aleph0, cardOne, finiteCard(suc(k))),
+                    aleph0,
+                    cardTrans(path i => cardMul(cardPowOne(aleph0, i), p(i)), aleph0, aleph0Mul)
+                )
+            )
+    }
+
+// Remove an arbitrary point u of More(A). If u was a later slot,
+// reuse its old position for the first slot.
+pub def omitSlot[A: Type](u: More(A), v: More(A)): (Path(More(A), v, u) -> Empty) -> A =
+    match v {
+        firstSlot => match u {
+                firstSlot => λ no => match no(refl) {},
+                laterSlot(a) => λ no => a
+            },
+        laterSlot(b) => λ no => b
+    }
+
+pub opaque omitSlotInj[A: Type](u: More(A), v: More(A), w: More(A)): Pi(p: Path(More(A), v, u) -> Empty, Pi(q: Path(More(A), w, u) -> Empty, Path(A, omitSlot(u, v, p), omitSlot(u, w, q)) -> Path(More(A), v, w))) =
+    match v {
+        firstSlot => match w {
+                firstSlot => λ p => λ q => λ r => refl,
+                laterSlot(b) => match u {
+                        firstSlot => λ p => match p(refl) {},
+                        laterSlot(a) => λ p => λ q => λ r => match q(path i => laterSlot(A, r(rev(i)))) {}
+                    }
+            },
+        laterSlot(b) => match w {
+                firstSlot => match u {
+                        firstSlot => λ p => λ q => match q(refl) {},
+                        laterSlot(a) => λ p => λ q => λ r => match p(path i => laterSlot(A, r(i))) {}
+                    },
+                laterSlot(c) => λ p => λ q => λ r => path i => laterSlot(A, r(i))
+            }
+    }
+
+// Delete the image of a distinguished point. An injection from the
+// remaining domain into the other slots survives the deletion.
+pub def deleteSlotImage[A: Type, B: Type, C: Type](
+    f: Injection(A, More(B)),
+    u: A,
+    rest: Injection(C, A),
+    away: Pi(c: C, Path(A, fst(rest)(c), u) -> Empty)
+): Injection(C, B) =
+    let b = fst(f)(u) in
+    let v = λ c: C => fst(f)(fst(rest)(c)) in
+    let miss = λ c: C => λ p: Path(More(B), v(c), b) => away(c, snd(f)(fst(rest)(c))(u)(p)) in
+    (
+        λ c => omitSlot(b, v(c), miss(c)),
+        λ c => λ d => λ p => snd(rest)(c)(d)(snd(f)(fst(rest)(c))(fst(rest)(d))(omitSlotInj(b, v(c), v(d), miss(c), miss(d), p)))
+    )
+
+pub def shrinkNatInjection[A: Type](f: Injection(Nat, More(A))): Injection(Nat, A) =
+    deleteSlotImage[Nat, A, Nat](
+        f,
+        zero,
+        (suc, λ n => λ m => λ p => path i => predNat(p(i))),
+        λ n => λ p => boolApart(false, path i => isZeroNat(p(i)))
+    )
+
+pub def laterInjection(A: Type): Injection(A, More(A)) =
+    (laterSlot(A), λ x => λ y => λ p => path i => unshiftSlot(x, p(i)))
+
+pub lemma laterNotFirst(A: Type, a: A): Path(More(A), laterSlot(A, a), firstSlot(A)) -> Empty =
+    let tag = λ v: More(A) => match v {
+            firstSlot => true,
+            laterSlot(_) => false
+        } in
+    λ p => boolApart(false, path i => tag(p(i)))
+
+pub opaque pigeonhole(n: Nat): Injection(Slot(suc(n)), Slot(n)) -> Empty =
+    match n {
+        zero => λ f => fst(f)(firstSlot(Empty)),
+        suc(k) with (ih) => λ f => ih(deleteSlotImage[Slot(suc(suc(k))), Slot(k), Slot(suc(k))](
+                    f,
+                    firstSlot(Slot(suc(k))),
+                    laterInjection(Slot(suc(k))),
+                    laterNotFirst(Slot(suc(k)))
+                ))
+    }
+
+pub lemma finiteStep(n: Nat): CardLT(finiteCard(n), finiteCard(suc(n))) =
+    (
+        cardLE(slotObject(n), slotObject(suc(n)), laterInjection(Slot(n))),
+        truncRec[Injection(Slot(suc(n)), Slot(n)), Empty](pigeonhole(n), emptyProp)
+    )
+
+pub lemma finiteLT(n: Nat, m: Nat): NatBefore(n, m) -> CardLT(finiteCard(n), finiteCard(m)) =
+    strictSequence(finiteCard, finiteStep, n, m)
+
+pub lemma finiteCardInjective(): Pi(n: Nat, Pi(m: Nat, Path(Cardinal, finiteCard(n), finiteCard(m)) -> Path(Nat, n, m))) =
+    λ n => λ m => λ p => natConnected(
+        n,
+        m,
+        λ r => cardLTDistinct(finiteCard(n), finiteCard(m), finiteLT(n, m, r), p),
+        λ r => cardLTDistinct(finiteCard(m), finiteCard(n), finiteLT(m, n, r), sym(p))
+    )
+
+pub opaque natNotFinite(n: Nat): Injection(Nat, Slot(n)) -> Empty =
+    match n {
+        zero => λ f => fst(f)(zero),
+        suc(k) with (ih) => λ f => ih(shrinkNatInjection[Slot(k)](f))
+    }
+
+pub lemma finiteLTAleph0(n: Nat): CardLT(finiteCard(n), aleph0) =
+    (
+        cardLETrans(
+            finiteCard(n),
+            cardAdd(finiteCard(n), aleph0),
+            aleph0,
+            cardLEAdd(finiteCard(n), aleph0),
+            cardLEPath(finiteAddAleph0(n))
+        ),
+        truncRec[Injection(Nat, Slot(n)), Empty](natNotFinite(n), emptyProp)
+    )

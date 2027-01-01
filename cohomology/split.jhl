@@ -1,0 +1,158 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/group.jhl" { Group, groupSet, unit }
+import "../algebra/grouphom.jhl" { GroupHom, Preserves, inversePreserves }
+import "../algebra/groupkernel.jhl" { fromKernel, intoKernel }
+import "../algebra/hom.jhl" { GroupIso }
+import "../algebra/subgroup.jhl" { difference }
+import "../data/nat.jhl" { Nat, predNat, suc }
+import "../derived/homology.jhl" { exactHomology }
+import "../foundations/contractible.jhl" { IsContr, contrProp }
+import "../foundations/cubical.jhl" { concat }
+import "../foundations/surjection.jhl" { FiberOf }
+import "complex.jhl" {
+    Cochain,
+    Cocycle,
+    Cohomology,
+    cochainGroup,
+    cochainIn,
+    cochainWindow,
+    cocycleGroup,
+    cohomologyClass,
+    cohomologyExt,
+    cohomologyGroup,
+    cohomologyRec,
+    cohomologyRelate
+}
+import "maps.jhl" { cohomologyHom }
+
+private opaque coordinateRespects[X: Nat -> Type, A: Type](
+    C: Cochain(X),
+    n: Nat,
+    H: Group(A),
+    f: GroupHom(X(n), A, cochainGroup[X](C, n), H),
+    kill: Pi(x: X(predNat(n)), Path(A, fst(f)(fst(cochainIn[X](C, n))(x)), unit(H)))
+): Pi(x: Cocycle[X](C, n), Pi(y: Cocycle[X](C, n), Pi(z: X(predNat(n)), Path(X(n), fst(cochainIn[X](C, n))(z), difference(cochainGroup[X](C, n), fst(x), fst(y))) -> Path(A, fst(f)(fst(x)), fst(f)(fst(y)))))) =
+    let G = cochainGroup[X](C, n) in
+    λ x => λ y => λ w => λ p => fromKernel[X(n), A](G, H, f, fst(x), fst(y), concat(path i => fst(f)(p(rev(i))), unit(H), kill(w)))
+
+private opaque coordinateLaw[X: Nat -> Type, A: Type](
+    C: Cochain(X),
+    n: Nat,
+    H: Group(A),
+    f: GroupHom(X(n), A, cochainGroup[X](C, n), H),
+    kill: Pi(x: X(predNat(n)), Path(A, fst(f)(fst(cochainIn[X](C, n))(x)), unit(H)))
+): Preserves(
+    Cohomology[X](C, n),
+    A,
+    cohomologyGroup[X](C, n),
+    H,
+    cohomologyRec[X, A](
+        C,
+        n,
+        groupSet(H),
+        λ z => fst(f)(fst(z)),
+        coordinateRespects[X, A](C, n, H, f, kill)
+    )
+) =
+    snd(cohomologyHom[X, A](
+            C,
+            n,
+            H,
+            (λ z => fst(f)(fst(z)), λ x => λ y => snd(f)(fst(x))(fst(y))),
+            coordinateRespects[X, A](C, n, H, f, kill)
+        ))
+
+// An additive coordinate on cochains descends if it vanishes on boundaries.
+pub def descendCoordinate[X: Nat -> Type, A: Type](
+    C: Cochain(X),
+    n: Nat,
+    H: Group(A),
+    f: GroupHom(X(n), A, cochainGroup[X](C, n), H),
+    kill: Pi(x: X(predNat(n)), Path(A, fst(f)(fst(cochainIn[X](C, n))(x)), unit(H)))
+): GroupHom(Cohomology[X](C, n), A, cohomologyGroup[X](C, n), H) =
+    (
+        cohomologyRec[X, A](
+            C,
+            n,
+            groupSet(H),
+            λ z => fst(f)(fst(z)),
+            coordinateRespects[X, A](C, n, H, f, kill)
+        ),
+        coordinateLaw[X, A](C, n, H, f, kill)
+    )
+
+private opaque splitCoordinateBack[X: Nat -> Type, A: Type](
+    C: Cochain(X),
+    n: Nat,
+    H: Group(A),
+    f: GroupHom(X(n), A, cochainGroup[X](C, n), H),
+    kill: Pi(x: X(predNat(n)), Path(A, fst(f)(fst(cochainIn[X](C, n))(x)), unit(H))),
+    lift: Pi(z: Cocycle[X](C, n), Path(A, fst(f)(fst(z)), unit(H)) -> FiberOf(X(predNat(n)), X(n), fst(cochainIn[X](C, n)), fst(z))),
+    split: Pi(a: A, FiberOf(Cocycle[X](C, n), A, λ z => fst(f)(fst(z)), a))
+): Pi(q: Cohomology[X](C, n), Path(
+    Cohomology[X](C, n),
+    cohomologyClass[X](C, n, fst(split(fst(descendCoordinate[X, A](C, n, H, f, kill))(q)))),
+    q
+)) =
+    let G = cochainGroup[X](C, n) in
+    let Z = Cocycle[X](C, n) in
+    let U = cocycleGroup[X](C, n) in
+    let Q = Cohomology[X](C, n) in
+    let V = cohomologyGroup[X](C, n) in
+    let get = descendCoordinate[X, A](C, n, H, f, kill) in
+    let put = λ a: A => cohomologyClass[X](C, n, fst(split(a))) in
+    let p = cohomologyExt[X, Q](
+            C,
+            n,
+            groupSet(V),
+            λ q => put(fst(get)(q)),
+            λ q => q,
+            λ z => let t = split(fst(f)(fst(z))) in
+            let w = fst(t) in
+            let u = intoKernel[X(n), A](G, H, f, fst(w), fst(z), snd(t)) in
+            let v = lift(difference[Z](U, w, z), u) in
+            cohomologyRelate[X](C, n, w, z, fst(v), snd(v))
+        ) in
+    λ q => path i => p(i, q)
+
+private opaque inverseCoordinateLaw[A: Type, B: Type](
+    G: Group(A),
+    H: Group(B),
+    f: GroupHom(A, B, G, H),
+    g: B -> A,
+    left: Pi(x: A, Path(A, g(fst(f)(x)), x)),
+    right: Pi(y: B, Path(B, fst(f)(g(y)), y))
+): Preserves(B, A, H, G, g) =
+    inversePreserves[A, B](G, H, f, g, left, right)
+
+// Only closed cochains with zero coordinate need a primitive. A chosen
+// closed representative for each coordinate then computes cohomology,
+// even if the outgoing differential is nonzero.
+pub def splitCohomology[X: Nat -> Type, A: Type](
+    C: Cochain(X),
+    n: Nat,
+    H: Group(A),
+    f: GroupHom(X(n), A, cochainGroup[X](C, n), H),
+    kill: Pi(x: X(predNat(n)), Path(A, fst(f)(fst(cochainIn[X](C, n))(x)), unit(H))),
+    lift: Pi(z: Cocycle[X](C, n), Path(A, fst(f)(fst(z)), unit(H)) -> FiberOf(X(predNat(n)), X(n), fst(cochainIn[X](C, n)), fst(z))),
+    split: Pi(a: A, FiberOf(Cocycle[X](C, n), A, λ z => fst(f)(fst(z)), a))
+): GroupIso(Cohomology[X](C, n), A, cohomologyGroup[X](C, n), H) =
+    let get = descendCoordinate[X, A](C, n, H, f, kill) in
+    let put = λ a: A => cohomologyClass[X](C, n, fst(split(a))) in
+    let back = splitCoordinateBack[X, A](C, n, H, f, kill, lift, split) in
+    let sec = λ a: A => snd(split(a)) in
+    let law = inverseCoordinateLaw[Cohomology[X](C, n), A](cohomologyGroup[X](C, n), H, get, put, back, sec) in
+    (get, ((put, law), (back, sec)))
+
+// A zero term forces the cohomology in that degree to vanish.
+pub opaque cohomologyVanishing[X: Nat -> Type](C: Cochain(X), n: Nat, w: IsContr(X(n))): IsContr(Cohomology[X](C, n)) =
+    let G = cochainGroup[X](C) in
+    let m = predNat(n) in
+    let z = unit[X(m)](G(m)) in
+    exactHomology[X(m), X(n), X(suc(n))](
+        G(m),
+        fst(C)(n),
+        G(suc(n)),
+        cochainWindow[X](C, n),
+        λ t => (z, contrProp[X(n)](w, fst(cochainIn[X](C, n))(z), fst(t)))
+    )

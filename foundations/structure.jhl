@@ -1,0 +1,99 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { equiv_, pathToEquiv, ua_, uaBeta }
+import "equivalence.jhl" { composeEquiv, reverseEquiv }
+import "proposition.jhl" { IsProp }
+import "reindex.jhl" { reindexSigma, sigmaPathData }
+import "sets.jhl" { subtypePathEquiv }
+import "univalence.jhl" { uaEta, uaRight, univalence }
+
+// Structures need not be sets. The second component records the actual
+// identification of the structures along the equivalence of carriers.
+pub def Structured.{u = 0, v = 0}(S: Type(u) -> Type(v)): Type(max(u + 1, v)) =
+    Sigma(A: Type(u), S(A))
+
+pub def StructuredEquiv.{u = 0, v = 0}(S: Type(u) -> Type(v), X: Structured.{u, v}(S), Y: Structured.{u, v}(S)): Type(max(u, v)) =
+    Sigma(e: BiEquiv(fst(X), fst(Y)), PathP(path i => S(ua_(e, i)), snd(X), snd(Y)))
+
+pub def structurePath.{u = 0, v = 0}(
+    S: Type(u) -> Type(v),
+    X: Structured.{u, v}(S),
+    Y: Structured.{u, v}(S),
+    d: StructuredEquiv.{u, v}(S, X, Y)
+): Path(Structured.{u, v}(S), X, Y) =
+    path i => (ua_(fst(d), i), snd(d)(i))
+
+pub lemma structurePathBeta.{u = 0, v = 0}(
+    S: Type(u) -> Type(v),
+    X: Structured.{u, v}(S),
+    Y: Structured.{u, v}(S),
+    d: StructuredEquiv.{u, v}(S, X, Y),
+    x: fst(X)
+): Path(
+    fst(Y),
+    transport(path i => fst(structurePath.{u, v}(S, X, Y, d, i)), x),
+    fst(fst(d))(x)
+) =
+    uaBeta(fst(d), x)
+
+// The triangle of univalence used in the lift is proof data. Keep the
+// maps transparent while shielding clients from normalization of its box.
+private opaque carrierEta.{u = 0}[A: Type(u), B: Type(u)](p: Path(Type(u), A, B)): Path(Path(Type(u), A, B), ua_(pathToEquiv(p)), p) =
+    uaEta(p)
+
+pub def pathStructure.{u = 0, v = 0}(
+    S: Type(u) -> Type(v),
+    X: Structured.{u, v}(S),
+    Y: Structured.{u, v}(S),
+    p: Path(Structured.{u, v}(S), X, Y)
+): StructuredEquiv.{u, v}(S, X, Y) =
+    let q = path i => fst(p(i)) in
+    (
+        pathToEquiv(q),
+        transport(
+            path j => PathP(path i => S(carrierEta(q, rev(j), i)), snd(X), snd(Y)),
+            path i => snd(p(i))
+        )
+    )
+
+// First split the path of pairs. Then use univalence to reindex the
+// dependent path by a carrier equivalence. Both maps retain the fiber.
+private opaque structureLaws.{u = 0, v = 0}(S: Type(u) -> Type(v), X: Structured.{u, v}(S), Y: Structured.{u, v}(S)): Sigma(left: Pi(p: Path(Structured.{u, v}(S), X, Y), Path(
+    Path(Structured.{u, v}(S), X, Y),
+    structurePath.{u, v}(S, X, Y, pathStructure.{u, v}(S, X, Y, p)),
+    p
+)), Pi(d: StructuredEquiv.{u, v}(S, X, Y), Path(
+    StructuredEquiv.{u, v}(S, X, Y),
+    pathStructure.{u, v}(S, X, Y, structurePath.{u, v}(S, X, Y, d)),
+    d
+))) =
+    let P = Path(Type(u), fst(X), fst(Y)) in
+    let E = BiEquiv(fst(X), fst(Y)) in
+    let fibers = λ p: P => PathP(path i => S(p(i)), snd(X), snd(Y)) in
+    let split = sigmaPathData.{u + 1, v}[Type(u)](S, X, Y) in
+    let base = equiv_[E, P](
+            λ e => ua_(e),
+            λ p => pathToEquiv(p),
+            λ e => uaRight(e),
+            λ p => carrierEta(p)
+        ) in
+    let total = reindexSigma.{u, u + 1, v}[E, P](base, fibers) in
+    let D = Sigma(p: P, fibers(p)) in
+    let Z = StructuredEquiv.{u, v}(S, X, Y) in
+    let e = composeEquiv[Path(Structured.{u, v}(S), X, Y), D, Z](split, reverseEquiv[Z, D](total)) in
+    (snd(fst(snd(e))), snd(snd(snd(e))))
+
+pub def structureIdentity.{u = 0, v = 0}(S: Type(u) -> Type(v), X: Structured.{u, v}(S), Y: Structured.{u, v}(S)): BiEquiv(Path(Structured.{u, v}(S), X, Y), StructuredEquiv.{u, v}(S, X, Y)) =
+    let laws = structureLaws.{u, v}(S, X, Y) in
+    equiv_[Path(Structured.{u, v}(S), X, Y), StructuredEquiv.{u, v}(S, X, Y)](pathStructure.{u, v}(S, X, Y), structurePath.{u, v}(S, X, Y), fst(laws), snd(laws))
+
+// For a property every carrier equivalence automatically respects the
+// structure. Its witness is unique even when the carriers have loops.
+pub def propertyIdentity.{u = 0, v = 0}(
+    S: Type(u) -> Type(v),
+    h: Pi(A: Type(u), IsProp(S(A))),
+    X: Structured.{u, v}(S),
+    Y: Structured.{u, v}(S)
+): BiEquiv(Path(Structured.{u, v}(S), X, Y), BiEquiv(fst(X), fst(Y))) =
+    let E = BiEquiv(fst(X), fst(Y)) in
+    let D = Path(Structured.{u, v}(S), X, Y) in
+    composeEquiv[D, Path(Type(u), fst(X), fst(Y)), E](subtypePathEquiv.{u + 1, v}[Type(u)](S, h, X, Y), univalence(fst(X), fst(Y)))

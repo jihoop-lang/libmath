@@ -1,0 +1,160 @@
+// Converted to Jihoop Lambda by jhl port.
+import "cubical.jhl" { concat, cong, equiv_, fromPathP, pathToEquiv, sym }
+import "equivalence.jhl" { BiInv, composeEquiv }
+import "pathequiv.jhl" { pathEquiv }
+import "product.jhl" { Prod }
+import "proposition.jhl" { IsProp }
+import "reindex.jhl" { fiberwiseSigma, reindexSigma, sigmaPathData }
+import "surjection.jhl" { FiberOf }
+
+// Move the start of the composite along its first factor. The last
+// face of the box keeps q itself when that factor has disappeared.
+pub lemma slideConcat.{u = 0}[A: Type(u), x: A, y: A](p: Path(A, x, y), z: A, q: Path(A, y, z)): PathP(path i => Path(A, p(i), z), concat(p, z, q), q) =
+    path i => path j => hcomp(A, p(i | j), rev(j), path k => p(i), j, path k => q(k), i, path k => q(j & k))
+
+// Deforming the end of a square back along its base edge gives
+// an ordinary equality of paths with both endpoints fixed.
+pub def fiberTriangle.{u = 0}[A: Type(u), x: A, y: A](r: Path(A, x, y), z: A, p: Path(A, x, z), q: Path(A, y, z)): BiEquiv(PathP(path i => Path(A, r(i), z), p, q), Path(Path(A, x, z), concat(r, z, q), p)) =
+    let T = Path(A, x, z) in
+    let H = path i => PathP(path j => Path(A, r(rev(i) & j), z), p, slideConcat(r, z, q, rev(i))) in
+    let U = Path(T, concat(r, z, q), p) in
+    composeEquiv[H(i0), H(i1), U](
+        pathToEquiv(H),
+        equiv_[H(i1), U](λ a => sym(a), λ b => sym(b), λ a => refl, λ b => refl)
+    )
+
+// A path in the fiber consists of a path in X and a triangle in Y.
+// The forward map keeps the projection to X by computation.
+pub def fiberPaths.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, y: Y, a: FiberOf(X, Y, f, y), b: FiberOf(X, Y, f, y)): BiEquiv(
+    Path(FiberOf(X, Y, f, y), a, b),
+    FiberOf(
+        Path(X, fst(a), fst(b)),
+        Path(Y, f(fst(a)), y),
+        λ r => concat(cong(f, fst(a), fst(b), r), y, snd(b)),
+        snd(a)
+    )
+) =
+    let P = λ x: X => Path(Y, f(x), y) in
+    let T = Path(FiberOf(X, Y, f, y), a, b) in
+    let L = Path(X, fst(a), fst(b)) in
+    let Q = λ r: L => PathP(path i => P(r(i)), snd(a), snd(b)) in
+    let R = λ r: L => Path(P(fst(a)), concat(cong(f, fst(a), fst(b), r), y, snd(b)), snd(a)) in
+    composeEquiv[T, Sigma(r: L, Q(r)), Sigma(r: L, R(r))](
+        sigmaPathData.{u, v}[X](P, a, b),
+        fiberwiseSigma.{u, v, v}[L](Q, R, λ r => fiberTriangle(cong(f, fst(a), fst(b), r), y, snd(a), snd(b)))
+    )
+
+pub lemma fiberPathsBeta.{u = 0, v = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    y: Y,
+    a: FiberOf(X, Y, f, y),
+    b: FiberOf(X, Y, f, y),
+    q: Path(FiberOf(X, Y, f, y), a, b)
+): Path(
+    Path(X, fst(a), fst(b)),
+    fst(fst(fiberPaths.{u, v}[X, Y](f, y, a, b))(q)),
+    path i => fst(q(i))
+) =
+    refl
+
+// A map inducing equivalences on paths has propositional fibers.
+// Join the two lifts over y in the codomain, reflect that edge along f,
+// then use the same square to identify their second coordinates.
+pub opaque embeddingFiberProp.{u = 0, v = 0}[X: Type(u), Y: Type(v)](
+    f: X -> Y,
+    paths: Pi(a: X, Pi(b: X, BiInv(Path(X, a, b), Path(Y, f(a), f(b)), cong(f, a, b)))),
+    y: Y
+): IsProp(FiberOf(X, Y, f, y)) =
+    λ a => λ b => let p = snd(a) in
+    let q = snd(b) in
+    let r = path i => hcomp(Y, y, rev(i), path j => p(rev(j)), i, path j => q(rev(j))) in
+    let section = snd(paths(fst(a), fst(b))) in
+    let s = fst(section)(r) in
+    let beta = snd(section)(r) in
+    let line: PathP(path i => Path(Y, r(i), y), p, q) = path i => path t => hcomp(
+            Y,
+            y,
+            rev(i),
+            path j => p(t | rev(j)),
+            i,
+            path j => q(t | rev(j)),
+            t,
+            path j => y
+        ) in
+    let edge = transport(path k => PathP(path i => Path(Y, beta(rev(k), i), y), p, q), line) in
+    path i => (s(i), edge(i))
+
+// A commuting square with equivalences along its sides compares
+// the fibers without moving all four types into a common universe.
+pub def fiberSquare.{u = 0, v = 0, w = 0, z = 0}[A: Type(u), B: Type(v), C: Type(w), D: Type(z)](
+    f: A -> B,
+    g: C -> D,
+    e: BiEquiv(A, C),
+    d: BiEquiv(B, D),
+    h: Pi(x: A, Path(D, fst(d)(f(x)), g(fst(e)(x)))),
+    y: B
+): BiEquiv(FiberOf(A, B, f, y), FiberOf(C, D, g, fst(d)(y))) =
+    let P = λ x: A => Path(B, f(x), y) in
+    let Q = λ x: C => Path(D, g(x), fst(d)(y)) in
+    let R = λ x: A => Q(fst(e)(x)) in
+    let T = λ x: A => Path(D, fst(d)(f(x)), fst(d)(y)) in
+    let U = Sigma(x: A, P(x)) in
+    let V = Sigma(x: A, R(x)) in
+    let W = Sigma(x: C, Q(x)) in
+    let p = fiberwiseSigma.{u, v, z}[A](
+            P,
+            R,
+            λ x => composeEquiv[P(x), T(x), R(x)](pathEquiv(d, f(x), y), pathToEquiv(path i => Path(D, h(x, i), fst(d)(y))))
+        ) in
+    composeEquiv[U, V, W](p, reindexSigma.{u, w, z}[A, C](e, Q))
+
+// Move only the path coordinate. Even over an open domain type
+// the underlying point stays fixed by computation.
+pub def moveFiber.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, y: Y, z: Y, p: Path(Y, y, z)): BiEquiv(FiberOf(X, Y, f, y), FiberOf(X, Y, f, z)) =
+    fiberwiseSigma.{u, v, v}[X](
+        λ x => Path(Y, f(x), y),
+        λ x => Path(Y, f(x), z),
+        λ x => pathToEquiv(path i => Path(Y, f(x), p(i)))
+    )
+
+// Moving the endpoint of the fiber appends the given path to its
+// path coordinate. The point of the domain remains unchanged.
+pub opaque fiberTransport.{u = 0, v = 0}[X: Type(u), Y: Type(v)](f: X -> Y, y: Y, z: Y, p: Path(Y, y, z), a: FiberOf(X, Y, f, y)): Path(
+    FiberOf(X, Y, f, z),
+    transport(path i => FiberOf(X, Y, f, p(i)), a),
+    (fst(a), concat(snd(a), z, p))
+) =
+    let q = snd(a) in
+    let F = FiberOf(X, Y, f) in
+    fromPathP(
+        path i => F(p(i)),
+        a,
+        (fst(a), concat(q, z, p)),
+        path i => (
+            fst(a),
+            path j => hcomp(
+                Y,
+                q(j),
+                rev(j),
+                path k => f(fst(a)),
+                j,
+                path k => p(i & k),
+                rev(i),
+                path k => q(j)
+            )
+        )
+    )
+
+// Fixing the first coordinate of a product decomposition leaves the
+// second. It is read directly, including at open universe levels.
+pub def coordinateFiber.{u = 0, v = 0, w = 0}[X: Type(u), A: Type(v), B: Type(w)](e: BiEquiv(X, Prod(A, B)), a: A): BiEquiv(FiberOf(X, A, λ x => fst(fst(e)(x)), a), B) =
+    let P = λ t: Prod(A, B) => Path(A, fst(t), a) in
+    let T = Sigma(t: Prod(A, B), P(t)) in
+    let U = FiberOf(X, A, λ x => fst(fst(e)(x)), a) in
+    let k = equiv_[T, B](
+            λ t => snd(fst(t)),
+            λ b => ((a, b), refl),
+            λ t => path i => ((snd(t)(rev(i)), snd(fst(t))), path j => snd(t)(rev(i) | j)),
+            λ b => refl
+        ) in
+    composeEquiv[U, T, B](reindexSigma.{u, max(v, w), v}[X, Prod(A, B)](e, P), k)

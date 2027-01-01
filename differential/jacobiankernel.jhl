@@ -1,0 +1,146 @@
+// Converted to Jihoop Lambda by jhl port.
+import "../algebra/generatedideal.jhl" { GeneratesIdeal }
+import "../algebra/group.jhl" { groupSet, unit }
+import "../algebra/ideal.jhl" { Ideal }
+import "../algebra/module.jhl" { Module, restrictScalars }
+import "../algebra/polynomial.jhl" { Polynomial, polyRing, polyScalar }
+import "../algebra/quotring.jhl" { QuotRing, quotientRing, residueHom }
+import "../algebra/ring.jhl" { CommRing }
+import "../foundations/cubical.jhl" { concat, equiv_ }
+import "../foundations/equivalence.jhl" { composeBiInv }
+import "../foundations/sets.jhl" { arrowSet, subtypePath }
+import "derivation.jhl" { Derivation }
+import "generators.jhl" { generatorDerivations }
+import "jacobian.jhl" { JacobianKernel, jacobianApply }
+import "polyderivation.jhl" { polyDerivations, polyDerive }
+import "quotient.jhl" { DerivationMod, ResidueDerivation }
+
+// Express the equations D(f_j) = 0 in coordinates D(x) = u_x.
+pub def constrainedPolynomials[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    V: Module(Polynomial(R, K, X), M, polyRing(K, X)),
+    J: Type,
+    f: J -> Polynomial(R, K, X)
+): BiEquiv(
+    Sigma(d: Derivation[R, Polynomial(R, K, X), M](K, polyRing(K, X), polyScalar(K, X), V), Pi(j: J, Path(M, fst(fst(d))(f(j)), unit(fst(fst(V)))))),
+    JacobianKernel[R, M](K, X, V, J, f)
+) =
+    let D = Derivation[R, Polynomial(R, K, X), M](K, polyRing(K, X), polyScalar(K, X), V) in
+    let G = fst(fst(V)) in
+    let z = unit(G) in
+    let H = λ d: D => Pi(j: J, Path(M, fst(fst(d))(f(j)), z)) in
+    let L = Sigma(d: D, H(d)) in
+    let p = polyDerivations[R, M](K, X, V) in
+    let T = JacobianKernel[R, M](K, X, V, J, f) in
+    let a = λ u: X -> M => λ j: J => jacobianApply[R, M](K, X, V, f(j), u) in
+    let b = λ j: J => z in
+    let get: L -> T = λ t => (
+            fst(p)(fst(t)),
+            path i => λ j => concat(path r => fst(fst(snd(fst(snd(p)))(fst(t))(r)))(f(j)), z, snd(t)(j), i)
+        ) in
+    let put: T -> L = λ s => (polyDerive[R, M](K, X, V, fst(s)), λ j => path i => snd(s)(i)(j)) in
+    equiv_[L, T](
+        get,
+        put,
+        λ t => subtypePath[D](
+            H,
+            λ d => λ u => λ v => path i => λ j => groupSet(G, fst(fst(d))(f(j)), z, u(j), v(j), i),
+            put(get(t)),
+            t,
+            snd(fst(snd(p)))(fst(t))
+        ),
+        λ s => subtypePath[X -> M](
+            λ u => Path(J -> M, a(u), b),
+            λ u => arrowSet[J, M](groupSet(G), a(u), b),
+            get(put(s)),
+            s,
+            refl
+        )
+    )
+
+// For B = R[X]/I with chosen equations generating I, derivations
+// into any B-module are exactly assignments in the Jacobian kernel.
+private def rawJacobian[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    P: Polynomial(R, K, X) -> Type,
+    I_: Ideal(polyRing(K, X), P),
+    J: Type,
+    f: J -> Polynomial(R, K, X),
+    gen: GeneratesIdeal(polyRing(K, X), P, J, f),
+    W: Module(QuotRing(polyRing(K, X), P), M, quotientRing(polyRing(K, X), P, I_))
+): BiEquiv(
+    ResidueDerivation[R, Polynomial(R, K, X), M](K, polyRing(K, X), polyScalar(K, X), P, I_, W),
+    JacobianKernel[R, M](
+        K,
+        X,
+        restrictScalars[Polynomial(R, K, X), QuotRing(polyRing(K, X), P), M](
+            polyRing(K, X),
+            quotientRing(polyRing(K, X), P, I_),
+            residueHom(polyRing(K, X), P, I_),
+            W
+        ),
+        J,
+        f
+    )
+) =
+    let A = Polynomial(R, K, X) in
+    let C = polyRing(K, X) in
+    let h = polyScalar(K, X) in
+    let B = QuotRing(C, P) in
+    let V = restrictScalars[A, B, M](C, quotientRing(C, P, I_), residueHom(C, P, I_), W) in
+    let L = ResidueDerivation[R, A, M](K, C, h, P, I_, W) in
+    let T = Sigma(d: DerivationMod[R, A, M](K, C, h, P, I_, W), Pi(j: J, Path(M, fst(fst(d))(f(j)), unit(fst(fst(W)))))) in
+    let e = generatorDerivations[R, A, M](K, C, h, P, I_, J, f, gen, W) in
+    let p = constrainedPolynomials[R, M](K, X, V, J, f) in
+    (
+        λ d => fst(p)(fst(e)(d)),
+        composeBiInv[L, T, JacobianKernel[R, M](K, X, V, J, f)](fst(e), fst(p), snd(e), snd(p))
+    )
+
+// Seal only the inverse laws. Both assignment and descent still
+// compute, without expanding the proof of uniqueness at every point.
+private def InverseLaws[X: Type, Y: Type](t: BiEquiv(X, Y)): Type =
+    Sigma(left: Pi(x: X, Path(X, fst(fst(snd(t)))(fst(t)(x)), x)), Pi(y: Y, Path(Y, fst(t)(fst(snd(snd(t)))(y)), y)))
+
+private opaque jacobianInverse[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    P: Polynomial(R, K, X) -> Type,
+    I_: Ideal(polyRing(K, X), P),
+    J: Type,
+    f: J -> Polynomial(R, K, X),
+    gen: GeneratesIdeal(polyRing(K, X), P, J, f),
+    W: Module(QuotRing(polyRing(K, X), P), M, quotientRing(polyRing(K, X), P, I_))
+): InverseLaws(rawJacobian[R, M](K, X, P, I_, J, f, gen, W)) =
+    let u = snd(rawJacobian[R, M](K, X, P, I_, J, f, gen, W)) in
+    (snd(fst(u)), snd(snd(u)))
+
+pub def quotientJacobian[R: Type, M: Type](
+    K: CommRing(R),
+    X: Type,
+    P: Polynomial(R, K, X) -> Type,
+    I_: Ideal(polyRing(K, X), P),
+    J: Type,
+    f: J -> Polynomial(R, K, X),
+    gen: GeneratesIdeal(polyRing(K, X), P, J, f),
+    W: Module(QuotRing(polyRing(K, X), P), M, quotientRing(polyRing(K, X), P, I_))
+): BiEquiv(
+    ResidueDerivation[R, Polynomial(R, K, X), M](K, polyRing(K, X), polyScalar(K, X), P, I_, W),
+    JacobianKernel[R, M](
+        K,
+        X,
+        restrictScalars[Polynomial(R, K, X), QuotRing(polyRing(K, X), P), M](
+            polyRing(K, X),
+            quotientRing(polyRing(K, X), P, I_),
+            residueHom(polyRing(K, X), P, I_),
+            W
+        ),
+        J,
+        f
+    )
+) =
+    let e = rawJacobian[R, M](K, X, P, I_, J, f, gen, W) in
+    let p = jacobianInverse[R, M](K, X, P, I_, J, f, gen, W) in
+    (fst(e), ((fst(fst(snd(e))), fst(p)), (fst(snd(snd(e))), snd(p))))
