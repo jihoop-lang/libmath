@@ -20,7 +20,12 @@ async function languageLinks() {
     await page.goto(base + path)
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
     assert.equal(await language.locator('span').textContent(), lang.toUpperCase())
-    assert.equal(await page.locator('.hero .primary').getAttribute('href'), lang === 'ko' ? 'docs/ko/math/' : 'docs/math/')
+    assert.equal(await page.locator('.hero .primary').getAttribute('href'), '#install')
+    assert.equal(await page.locator('#docs a').first().getAttribute('href'), lang === 'ko' ? 'docs/ko/math/' : 'docs/math/')
+    assert.equal(await page.locator('.install-links a').last().getAttribute('href'),
+      'https://github.com/jihoop-lang/libmath/blob/main/LAMBDA' + (lang === 'ko' ? '.ko' : '') + '.md')
+    assert.equal(await page.locator('#commands').textContent(),
+      'git clone https://github.com/jihoop-lang/libmath.git\ncd libmath\njihoop run\njihoop prove mod.jhl\njihoop test')
     assert.equal(await page.locator('.install-links a').first().getAttribute('href'),
       'https://jihoop-lang.github.io/jihoop/?lang=' + lang + '#install')
     assert.equal(await portalLink.getAttribute('href'), portal(lang))
@@ -351,8 +356,10 @@ try {
   assert.equal(await find('#filename').innerText(), 'yoneda.jhp')
   assert.match(await find('#output').innerText(), /^identity +on +off/)
   await find('#language').click()
-  assert((await find('.hero .primary').getAttribute('href')).includes('docs/ko/math/'))
   await find('.hero .primary').click()
+  await p.waitForURL(url => url.hash === '#install')
+  assert.match(await find('#commands').innerText(), /jihoop prove mod[.]jhl/)
+  await find('#docs a').first().click()
   await p.waitForURL('**/docs/ko/math/')
   console.log('Mobile navigation, derived proof and homepage playground passed')
 

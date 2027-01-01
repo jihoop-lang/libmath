@@ -1,7 +1,10 @@
 # Checking the proofs
 
+This manual uses the original Jihoop 0.30 syntax. To work with the `.jhl`
+modules, use the [Jihoop 0.32 guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+
 Run these commands from the libmath checkout with
-[Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
+[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0).
 The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).

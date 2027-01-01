@@ -1,5 +1,8 @@
 # Mathematics library
 
+This manual uses the original Jihoop 0.30 syntax. To work with the `.jhl`
+modules, use the [Jihoop 0.32 guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+
 libmath is a collection of mathematical structures and proofs written in
 Jihoop. Try the examples in your browser or [set up a local project](#run-locally).
 
@@ -82,7 +85,7 @@ Run `jihoop test --offline lamps` in the checkout to test both claims.
 
 ## Run locally
 
-Install [Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install).
+Install [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0).
 Skip the first two commands if you already have a project.
 
 ```sh

@@ -1,7 +1,10 @@
 # libmath 문서
 
+이 문서의 예제는 기존 Jihoop 0.30 문법을 사용합니다. `.jhl` 모듈을 쓰려면
+[Jihoop 0.32 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+
 [수학 라이브러리](math.md)에서 첫 증명을 검사하고 `@libmath/` 아래의 모듈을 찾아보세요.
-웹에서 예제를 편집하거나 [Jihoop 0.30.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치해서
+웹에서 예제를 편집하거나 [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0)을 설치해서
 직접 검사할 수 있습니다. 저장소 최상위에서 `export JIHOOP_DOCS="$PWD/docs/ko"`를 실행하면
 `jihoop doc math`와 `jihoop search 요네다`로 이 문서를 읽고 검색할 수 있습니다.
 

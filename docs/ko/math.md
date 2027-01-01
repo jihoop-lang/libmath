@@ -1,5 +1,8 @@
 # 수학 라이브러리
 
+이 문서의 예제는 기존 Jihoop 0.30 문법을 사용합니다. `.jhl` 모듈을 쓰려면
+[Jihoop 0.32 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+
 libmath는 Jihoop으로 작성한 수학 구조와 증명의 모음입니다.
 브라우저에서 바로 실행하거나 [내 컴퓨터에 설치](#내-컴퓨터에서-실행하기)해 보세요.
 
@@ -73,7 +76,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 눌렀을 때 `110`이 됩니다. 같은 스위치를 다시 누르면 `101`로 돌아옵니다.
 프로그램은 이 값을 십진수로 5, 6, 5 순서로 출력합니다.
 
-[검증한 모듈](../algebra/lamps.jihoop)은 비트별 배타적 논리합으로
+[검증한 모듈](https://github.com/jihoop-lang/libmath/blob/main/algebra/lamps.jihoop)은 비트별 배타적 논리합으로
 각 자리에서 두 원소를 가진 군의 덧셈을 계산합니다.
 `bv_decide`는 모든 초기 상태와 마스크에 대해 두 번 누르면 원래 상태로
 돌아오고 선택하지 않은 전등은 그대로임을 증명합니다.
@@ -82,7 +85,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.30.0 이상](https://jihoop-lang.github.io/jihoop/?lang=ko#install)을 설치하세요.
+[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh

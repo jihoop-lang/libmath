@@ -29,7 +29,7 @@ link back to the editor. Program output stays plain text.
 ## Build and test
 
 Run from the repository root on Linux with
-[Jihoop 0.30.0 or later](https://jihoop-lang.github.io/jihoop/?lang=en#install),
+[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0),
 Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
 of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
 
@@ -78,7 +78,7 @@ NODE_PATH="$PWD/out/browser/node_modules" jihoop test browser
   publication. The [site test](../tests/checks/site.jhp) checks that the worker
   includes the current library sources.
 
-The layout and rabbit icon come from the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/main/site).
+The layout and rabbit icon come from the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/v0.31.0/site).
 The snowy landscape was generated with ImageGen. Folio bundles
 [Jihoop Gori and Gori Mono](https://github.com/jihoop-lang/fonts) for text and
 code. The published site includes their SIL Open Font License at `folio/gori/OFL.txt`.
