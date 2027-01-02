@@ -1,7 +1,6 @@
 # 증명과 테스트
 
-이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다. `.jhl` 모듈을 쓰려면
-[Jihoop Lambda 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다.
 
 [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을 설치한 뒤
 libmath를 내려받은 디렉터리에서 예제를 실행하세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는

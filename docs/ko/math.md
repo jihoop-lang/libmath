@@ -1,7 +1,6 @@
 # 수학 라이브러리
 
-이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다. `.jhl` 모듈을 쓰려면
-[Jihoop Lambda 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다.
 
 libmath는 Jihoop으로 작성한 수학 구조와 증명의 모음입니다.
 브라우저에서 바로 실행하거나 [내 컴퓨터에 설치](#내-컴퓨터에서-실행하기)해 보세요.

@@ -1,160 +1,81 @@
-# libmath for Jihoop Lambda 0.32
+# Archived libmath Lambda sources
 
 [한국어](LAMBDA.ko.md) · [Public root](mod.jhl) · [Proof files](tests/) · [Examples](examples/)
 
-## Install
+This checkout preserves 1,646 Lambda modules and 321 proof files for reference.
+The build and CI use the [Jihoop main package](README.md). The tables below
+document the archived source tree and the results of its examples.
 
-This preserved edition uses the separate [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda) compiler. The original package targets Jihoop 0.33; see [its guide](ORIGINAL.md). Keep the two toolchains separate.
+## Examples
 
-Get the historical [Jihoop Lambda 0.32.0 release](https://github.com/jihoop-lang/jihoop/releases/tag/v0.32.0)
-for Linux x86-64 or ARM64, Windows x64 or macOS on Apple Silicon. Unpack
-the archive, keep `lib` next to `bin` and put `bin` on your `PATH`.
-The default branch contains the native `.jhl` library. From a new directory
-run the following commands. Only the clone needs a network connection.
-
-```sh
-jihoop --version
-git clone https://github.com/jihoop-lang/libmath.git
-cd libmath
-jihoop run
-jihoop prove mod.jhl
-jihoop test
-```
-
-`jihoop run` reads [jihoop.project](jihoop.project) and runs
-[the switch example](examples/switches.jhl). It prints `false true false`.
-The public root covers 403 theorems in 174 files. The fast tests check
-two valid examples and two claims the compiler must reject.
-The complete library contains 1,646 modules and 321 additional proof files.
-Keep the directory structure when copying files.
-
-## Run all seven examples
-
-| Command | Result | What it checks |
-| --- | --- | --- |
-| `jihoop run examples/switches.jhl` | `false true false` | Two flips restore the light |
-| `jihoop run examples/vote.jhl -- 1011 1110 0010` | `1010` | Majority over three binary words |
-| `printf 1011 \| jihoop run examples/parity.jhl` | `odd` | Counting ones modulo two |
-| `jihoop run examples/libmath-circle.jhl` | `false true false` | Transport around a circle |
-| `jihoop run examples/libmath-fold.jhl` | `six` | Folding a list of natural numbers |
-| `printf blue \| jihoop run examples/libmath-sheets.jhl` | `blue red blue` | Double cover |
-| `printf 1 \| jihoop run examples/libmath-grove.jhl` | `gold` | Mutual induction on trees and forests |
-
-In PowerShell replace `printf 1011` with `'1011'` and likewise for the
-other two inputs. [Vote](examples/vote.jhl) uses the ring solver over
-F₂ to prove recovery when any two copies agree. Try the claim that
-[one correct copy suffices](checks/vote-two.reject).
-`jihoop check checks/vote-two.reject` reports a counterexample.
-
-## Use one module in another project
-
-Create a sibling directory to `libmath` and put this in `toggle.jhl`.
-
-```jhl
-import "@libmath/algebra/f2.jhl" { xor2, xorSelf }
-theorem cancel(b: Bool): Path(Bool, xor2(b, b), false) = xorSelf(b)
-def main(): Bytes = if xor2(true, false) then "on\n" else "off\n"
-```
-
-Try `jihoop run --package libmath ../libmath toggle.jhl` from that
-directory. It prints `on`. To keep the mapping, save this as `jihoop.project`.
-
-```text
-entry "toggle.jhl"
-package libmath "../libmath"
-```
-
-```sh
-jihoop path libmath
-jihoop lock
-jihoop prove --locked
-jihoop run --locked
-```
-
-The lock records the imported sources and their hashes. Keep the Git
-revision of the dependency as well so you can restore the same files.
-
-## Check the proofs
-
-```sh
-jihoop check algebra/f2.jhl
-jihoop check tests/intremainders.jhl
-jihoop check tests/ring_tactic.jhl
-jihoop test switch
-```
-
-[CI](.github/workflows/test.yml) runs all 1,967 modules and proof files
-in a single invocation. To reproduce it from the checkout on Linux with
-Bash 4.4 or later and several GiB of free memory, run
-
-```bash
-mapfile -d '' -t files < <(git ls-files -z -- '*.jhl' ':!examples/' ':!checks/')
-jihoop prove -- "${files[@]}"
-```
-
-The current graph contains 2,962 theorems. `jihoop test` uses the
-[checks](checks/) folder so that it can run independently of the older
-test harness and intentionally invalid `.jhp` files under `tests/`.
+| Source | Input | Result | What it checks |
+| --- | --- | --- | --- |
+| [switches.jhl](examples/switches.jhl) | — | `false true false` | Two flips restore the light |
+| [vote.jhl](examples/vote.jhl) | `1011 1110 0010` | `1010` | Majority over three binary words |
+| [parity.jhl](examples/parity.jhl) | `1011` | `odd` | Counting ones modulo two |
+| [libmath-circle.jhl](examples/libmath-circle.jhl) | — | `false true false` | Transport around a circle |
+| [libmath-fold.jhl](examples/libmath-fold.jhl) | — | `six` | Folding a list of natural numbers |
+| [libmath-sheets.jhl](examples/libmath-sheets.jhl) | `blue` | `blue red blue` | Double cover |
+| [libmath-grove.jhl](examples/libmath-grove.jhl) | `1` | `gold` | Mutual induction on trees and forests |
 
 ## Entry points
 
 Each count includes the entry file and all transitive imports, counting
 each file once per entry. Different entries share dependencies.
 
-| Module | Files | Check |
-| --- | ---: | --- |
-| [affine](affine.jhl) | 127 | `jihoop check affine.jhl` |
-| [algebra](algebra.jhl) | 62 | `jihoop check algebra.jhl` |
-| [cardinal](cardinal.jhl) | 77 | `jihoop check cardinal.jhl` |
-| [category](category.jhl) | 104 | `jihoop check category.jhl` |
-| [cech](cech.jhl) | 80 | `jihoop check cech.jhl` |
-| [charts](charts.jhl) | 104 | `jihoop check charts.jhl` |
-| [circlecovers](circlecovers.jhl) | 188 | `jihoop check circlecovers.jhl` |
-| [classifying](classifying.jhl) | 85 | `jihoop check classifying.jhl` |
-| [closed](closed.jhl) | 79 | `jihoop check closed.jhl` |
-| [cohomology](cohomology.jhl) | 59 | `jihoop check cohomology.jhl` |
-| [commutative](commutative.jhl) | 59 | `jihoop check commutative.jhl` |
-| [constructive](constructive.jhl) | 69 | `jihoop check constructive.jhl` |
-| [coverings](coverings.jhl) | 173 | `jihoop check coverings.jhl` |
-| [data](data.jhl) | 22 | `jihoop check data.jhl` |
-| [deck](deck.jhl) | 214 | `jihoop check deck.jhl` |
-| [delooping](delooping.jhl) | 97 | `jihoop check delooping.jhl` |
-| [derham](derham.jhl) | 69 | `jihoop check derham.jhl` |
-| [derived](derived.jhl) | 124 | `jihoop check derived.jhl` |
-| [descent](descent.jhl) | 105 | `jihoop check descent.jhl` |
-| [differential](differential.jhl) | 52 | `jihoop check differential.jhl` |
-| [families](families.jhl) | 20 | `jihoop check families.jhl` |
-| [firstcohomology](firstcohomology.jhl) | 94 | `jihoop check firstcohomology.jhl` |
-| [foundations](foundations.jhl) | 27 | `jihoop check foundations.jhl` |
-| [geometry](geometry.jhl) | 112 | `jihoop check geometry.jhl` |
-| [gluing](gluing.jhl) | 107 | `jihoop check gluing.jhl` |
-| [hit](hit.jhl) | 25 | `jihoop check hit.jhl` |
-| [inductive](inductive.jhl) | 9 | `jihoop check inductive.jhl` |
-| [line](line.jhl) | 59 | `jihoop check line.jhl` |
-| [mod](mod.jhl) | 174 | `jihoop check mod.jhl` |
-| [polynomial](polynomial.jhl) | 67 | `jihoop check polynomial.jhl` |
-| [projective](projective.jhl) | 93 | `jihoop check projective.jhl` |
-| [reduced](reduced.jhl) | 63 | `jihoop check reduced.jhl` |
-| [rezk](rezk.jhl) | 65 | `jihoop check rezk.jhl` |
-| [secondcohomology](secondcohomology.jhl) | 147 | `jihoop check secondcohomology.jhl` |
-| [sheaves](sheaves.jhl) | 61 | `jihoop check sheaves.jhl` |
-| [suspension](suspension.jhl) | 113 | `jihoop check suspension.jhl` |
-| [topology](topology.jhl) | 58 | `jihoop check topology.jhl` |
-| [twist](twist.jhl) | 99 | `jihoop check twist.jhl` |
-| [universe](universe.jhl) | 138 | `jihoop check universe.jhl` |
+| Module | Files |
+| --- | ---: |
+| [affine](affine.jhl) | 127 |
+| [algebra](algebra.jhl) | 62 |
+| [cardinal](cardinal.jhl) | 77 |
+| [category](category.jhl) | 104 |
+| [cech](cech.jhl) | 80 |
+| [charts](charts.jhl) | 104 |
+| [circlecovers](circlecovers.jhl) | 188 |
+| [classifying](classifying.jhl) | 85 |
+| [closed](closed.jhl) | 79 |
+| [cohomology](cohomology.jhl) | 59 |
+| [commutative](commutative.jhl) | 59 |
+| [constructive](constructive.jhl) | 69 |
+| [coverings](coverings.jhl) | 173 |
+| [data](data.jhl) | 22 |
+| [deck](deck.jhl) | 214 |
+| [delooping](delooping.jhl) | 97 |
+| [derham](derham.jhl) | 69 |
+| [derived](derived.jhl) | 124 |
+| [descent](descent.jhl) | 105 |
+| [differential](differential.jhl) | 52 |
+| [families](families.jhl) | 20 |
+| [firstcohomology](firstcohomology.jhl) | 94 |
+| [foundations](foundations.jhl) | 27 |
+| [geometry](geometry.jhl) | 112 |
+| [gluing](gluing.jhl) | 107 |
+| [hit](hit.jhl) | 25 |
+| [inductive](inductive.jhl) | 9 |
+| [line](line.jhl) | 59 |
+| [mod](mod.jhl) | 174 |
+| [polynomial](polynomial.jhl) | 67 |
+| [projective](projective.jhl) | 93 |
+| [reduced](reduced.jhl) | 63 |
+| [rezk](rezk.jhl) | 65 |
+| [secondcohomology](secondcohomology.jhl) | 147 |
+| [sheaves](sheaves.jhl) | 61 |
+| [suspension](suspension.jhl) | 113 |
+| [topology](topology.jhl) | 58 |
+| [twist](twist.jhl) | 99 |
+| [universe](universe.jhl) | 138 |
 
 ## Source and scope
 
-The library, proof files and switch example were converted with
-[`jihoop port`](https://github.com/jihoop-lang/jihoop/blob/v0.32.0/docs/port.md)
-from [libmath 0.2.2](https://github.com/jihoop-lang/libmath/tree/830b61fcb6c80f5858cd5980074711e5a130b9af).
+The original `jihoop port` tool converted the library, proofs and switch
+example from [libmath 0.2.2](https://github.com/jihoop-lang/libmath/tree/830b61fcb6c80f5858cd5980074711e5a130b9af).
 The other six examples come from the [compiler examples](https://github.com/jihoop-lang/jihoop/tree/3d16853d03179176a1cede2fe7a58d7fb6aa27d1/lambda/examples)
 with local import paths. Four of them were converted from pure Jihoop.
 The port changes syntax, names reserved by Lambda and import paths.
 A transparent proof in the original language becomes a `lemma`.
-The `.jhp` files remain the primary Jihoop 0.33 package; they are not replaced by this edition. The runtime harnesses,
+The `.jhp` files remain the primary Jihoop package. The port excluded the runtime harnesses,
 19 programs using `fn main` in `tests/`, and 13 intentionally invalid
-proof files are excluded from the positive Lambda checks. The separate
+proof files. The separate
 [`.jihoop` lamp proofs](algebra/lamps.jihoop) and [lamp program](examples/lamps.jihoop)
 use the original checked dialect.
 

@@ -1,7 +1,6 @@
 # libmath documentation
 
-This manual uses `.jhp` examples with Jihoop main. To work with the `.jhl`
-modules, use the [Jihoop Lambda guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+This manual uses `.jhp` examples with Jihoop main.
 
 Start with the [mathematics library](math.md) to check your first proof
 and find modules under `@libmath/`. Edit the examples online or

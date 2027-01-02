@@ -2,10 +2,6 @@
 
 Read the [README](README.md), check `git status` and preserve local edits.
 
-- Use [Jihoop 0.32](LAMBDA.md) for native `.jhl` sources. Run `jihoop test`
-  for the focused examples, `jihoop prove mod.jhl` for the public root
-  and `jihoop check tests/NAME.jhl` for an individual proof file.
-  The original test commands below use Jihoop 0.30.
 - Keep [mod.jhp](mod.jhp) focused on the basic subjects. Preserve public
   imports and place reusable lemmas with the definitions they depend on.
 - Check a proof in its own module and in an affected client. For changed

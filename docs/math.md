@@ -1,7 +1,6 @@
 # Mathematics library
 
-This manual uses `.jhp` examples with Jihoop main. To work with the `.jhl`
-modules, use the [Jihoop Lambda guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+This manual uses `.jhp` examples with Jihoop main.
 
 libmath is a collection of mathematical structures and proofs written in
 Jihoop. Try the examples in your browser or [set up a local project](#run-locally).

@@ -2,8 +2,7 @@
 
 CI and the [playground](site/README.md) use the `.jhp` compiler from
 [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
-The libmath v0.2.2 release remains unchanged. For the separate `.jhl`
-edition, use the [Jihoop Lambda guide](LAMBDA.md).
+The libmath v0.2.2 release remains unchanged.
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 

@@ -1,13 +1,12 @@
 # libmath
 
-[Jihoop package guide](ORIGINAL.md) · [복구 통합 안내](RECOVERY.ko.md) · [Lambda guide](LAMBDA.md) · [Lambda 한국어 사용법](LAMBDA.ko.md) · [Proof checks](https://github.com/jihoop-lang/libmath/actions/workflows/test.yml)
+[Jihoop package guide](ORIGINAL.md) · [복구 통합 안내](RECOVERY.ko.md) · [Proof checks](https://github.com/jihoop-lang/libmath/actions/workflows/test.yml)
 
 Machine-checked mathematics for [Jihoop](https://github.com/jihoop-lang/jihoop), from cubical foundations and algebra to topology and derived geometry.
 
-The primary package uses Jihoop's original `.jhp` language and `project.jhp`.
-CI builds the compiler and standard library from [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
-The independent [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda) edition
-and historical Aleph `.jihoop` sources are preserved in this checkout.
+Build and test the `.jhp` package defined in [project.jhp](project.jhp) with
+[Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
+The [Lambda sources](LAMBDA.md) and older Aleph files remain available for reference.
 
 ## Try a proof with Jihoop
 
@@ -30,22 +29,6 @@ It proves that two flips restore the original light. The
 Its [library proof](algebra/lamps.jhp) covers all starting patterns and masks.
 The [original package guide](ORIGINAL.md) describes importing modules, independent
 proof replay with a matching `jproof`, and optional generator and cross-target tests.
-
-## Jihoop Lambda edition
-
-The native `.jhl` edition includes 1,646 library modules, 321 proof files and
-seven runnable programs. Use the independent Lambda toolchain for this edition.
-
-```sh
-jihoop run examples/vote.jhl -- 1011 1110 0010
-jihoop prove mod.jhl
-jihoop test
-```
-
-The example prints `1010`. The [public Lambda root](mod.jhl) checks 403
-theorems in 174 files. The independent [Lambda CI lane](.github/workflows/test.yml)
-also checks all 2,962 theorems in the library and proof files together.
-See [the Lambda guide](LAMBDA.md) for its project format, library imports and examples.
 
 ## Releases and the online manual
 
