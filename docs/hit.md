@@ -202,7 +202,7 @@ fundamental group.
 
 ## Computation and scope
 
-The [pinned compiler](../site/builder/jihoop.lock) checks these examples.
+The [compiler from main](../site/builder/project.jhp) checks these examples.
 See Jihoop's examples of [universe-polymorphic declarations](https://github.com/jihoop-lang/jihoop/blob/v0.26.0/examples/large_families.jhp)
 and [higher recursive fields](https://github.com/jihoop-lang/jihoop/blob/v0.26.0/examples/higher_fields.jhp).
 

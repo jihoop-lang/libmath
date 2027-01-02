@@ -1,9 +1,9 @@
 # 증명과 테스트
 
-이 문서의 예제는 기존 Jihoop 0.30 문법을 사용합니다. `.jhl` 모듈을 쓰려면
-[Jihoop 0.32 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다. `.jhl` 모듈을 쓰려면
+[Jihoop Lambda 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
 
-[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0)을 설치한 뒤
+[Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을 설치한 뒤
 libmath를 내려받은 디렉터리에서 예제를 실행하세요. `examples/`와 `tests/`에는 현재 저장소를 가리키는
 프로젝트 파일이 있습니다. 새 파일에서 `@libmath/`를 쓰려면 `examples/`에 저장하거나
 [별도 프로젝트에 패키지를 추가](math.md)하세요.
@@ -90,7 +90,7 @@ AArch64에서는 ELF, Apple Silicon에서는 Mach-O, Windows x64에서는 PE32+
 리눅스에서 `jihoop test cross`는 Node.js와 QEMU를 사용해 x86-64, AArch64, WASI에서
 예제를 실행하고 각 환경의 컴파일러로 주요 증명을 검사합니다.
 WASI 예제만 실행하려면 `jihoop test cross/clients -- wasm32`를 쓰세요.
-호스트 검사에는 [고정한 컴파일러 소스](../../site/builder/jihoop.lock)나
+호스트 검사에는 [빌더에서 선택한 컴파일러 소스](../../site/builder/project.jhp)나
 `JIHOOP_CORE`에 지정한 로컬 저장소를 사용합니다.
 
 [전술 테스트](../../testing/tactics.jhp)는 불 값의 이항 연산 16개 모두에 대해 진리표로

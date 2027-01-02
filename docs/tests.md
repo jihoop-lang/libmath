@@ -1,10 +1,10 @@
 # Checking the proofs
 
-This manual uses the original Jihoop 0.30 syntax. To work with the `.jhl`
-modules, use the [Jihoop 0.32 guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+This manual uses `.jhp` examples with Jihoop main. To work with the `.jhl`
+modules, use the [Jihoop Lambda guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
 
 Run these commands from the libmath checkout with
-[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0).
+[Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
 The projects under `examples/` and `tests/` point back to this checkout.
 For a new file with `@libmath/` imports, save it under `examples/` or
 [add the package to your own project](math.md).
@@ -93,7 +93,7 @@ targets and WASI Preview 1. It inspects the outputs without running them.
 On Linux, `jihoop test cross` uses Node.js and QEMU to run examples on x86-64,
 AArch64 and WASI and check key proofs with each compiler host. For just
 the WASI clients, run `jihoop test cross/clients -- wasm32`. Host checks
-use the [pinned compiler source](../site/builder/jihoop.lock) or a local
+use the [Jihoop main compiler source](../site/builder/project.jhp) or a local
 checkout specified by `JIHOOP_CORE`.
 
 [Tactic tests](../testing/tactics.jhp) check associativity and commutativity

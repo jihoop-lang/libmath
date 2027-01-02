@@ -1,7 +1,7 @@
 # 수학 라이브러리
 
-이 문서의 예제는 기존 Jihoop 0.30 문법을 사용합니다. `.jhl` 모듈을 쓰려면
-[Jihoop 0.32 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
+이 문서의 `.jhp` 예제는 Jihoop main에서 실행합니다. `.jhl` 모듈을 쓰려면
+[Jihoop Lambda 안내](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.ko.md)를 참고하세요.
 
 libmath는 Jihoop으로 작성한 수학 구조와 증명의 모음입니다.
 브라우저에서 바로 실행하거나 [내 컴퓨터에 설치](#내-컴퓨터에서-실행하기)해 보세요.
@@ -70,13 +70,13 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 전등 64개 켜고 끄기
 
-[전등을 여러 개 고르려면](https://jihoop-lang.github.io/libmath/?lang=ko&example=lamps.jihoop#playground)
+[전등을 여러 개 고르려면](https://jihoop-lang.github.io/libmath/?lang=ko&example=lamps#playground)
 64비트 마스크에서 해당하는 자리를 1로 표시하세요.
 마지막 세 전등이 `101`이고 마스크가 `011`이면 오른쪽 두 스위치를
 눌렀을 때 `110`이 됩니다. 같은 스위치를 다시 누르면 `101`로 돌아옵니다.
 프로그램은 이 값을 십진수로 5, 6, 5 순서로 출력합니다.
 
-[검증한 모듈](https://github.com/jihoop-lang/libmath/blob/main/algebra/lamps.jihoop)은 비트별 배타적 논리합으로
+[검증한 모듈](https://github.com/jihoop-lang/libmath/blob/main/algebra/lamps.jhp)은 비트별 배타적 논리합으로
 각 자리에서 두 원소를 가진 군의 덧셈을 계산합니다.
 `bv_decide`는 모든 초기 상태와 마스크에 대해 두 번 누르면 원래 상태로
 돌아오고 선택하지 않은 전등은 그대로임을 증명합니다.
@@ -85,7 +85,7 @@ theorem cancel(x: Bool, y: Bool) -> xor2(xor2(x, y), y) == x by {
 
 ## 내 컴퓨터에서 실행하기
 
-[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0)을 설치하세요.
+[Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을 설치하세요.
 기존 프로젝트라면 처음 두 명령은 생략합니다.
 
 ```sh
@@ -99,9 +99,9 @@ jihoop fetch
 `main` 브랜치를 사용합니다.
 
 첫 프로그램을 `project.jhp` 옆에 `switches.jhp`로 저장한 뒤
-`jihoop run --offline switches.jhp`를 실행하세요. libmath 0.2.2을 사용하려면
-위 명령에서 `branch main`을 `tag v0.2.2`로 바꾸세요. `project.jhp`와
-`jihoop.lock`은 함께 커밋합니다.
+`jihoop run --offline switches.jhp`를 실행하세요. `project.jhp`를 커밋하세요.
+`jihoop fetch`를 다시 실행하면 `main`을 갱신합니다. `jihoop.lock`에는
+외부 Git 의존성만 기록합니다.
 
 ## 마이너스 1은 홀수일까?
 
@@ -280,7 +280,7 @@ theorem evaluateZero(T: Space, O: RingSheaf(T), U: Open(T), x: Points(T), u: fst
 ## 기존 증명 갱신하기
 
 - 컴파일러와 이 라이브러리를 각각 갱신합니다. 의존성은 `jihoop update libmath`로
-  바꾸고 `jihoop.lock`을 함께 커밋하세요.
+  갱신할 수 있습니다.
 - 직접 쓰는 모듈을 명시하세요. 예를 들어 벡터를 다루면서 `Int`를 쓰려면
   `data/integer.jhp`를, Writer에서 군의 곱을 쓰려면 `algebra/product.jhp`를,
   집합에서 유니밸런스 정리를 쓰려면 `foundations/univalence.jhp`를 추가합니다. 세

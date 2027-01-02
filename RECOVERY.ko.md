@@ -1,6 +1,6 @@
 # libmath: Jihoop 복구 개발과 통합
 
-현재 통합 후보는 [Jihoop 0.33.0의 고정 소스](https://github.com/jihoop-lang/jihoop/tree/bbb30e4bd93c099b958e2214d8534cecc19d0c50)를
+CI와 웹 예제는 [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을
 사용합니다. 기본 소스는 `.jhp`이며, 기존 `.jhl` 수학 연구는 별도
 [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda)로 검사합니다.
 0.2.2 릴리스와 기존 태그·릴리스 파일은 변경하지 않았습니다.

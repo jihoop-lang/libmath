@@ -1,7 +1,7 @@
 # Mathematics library
 
-This manual uses the original Jihoop 0.30 syntax. To work with the `.jhl`
-modules, use the [Jihoop 0.32 guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+This manual uses `.jhp` examples with Jihoop main. To work with the `.jhl`
+modules, use the [Jihoop Lambda guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
 
 libmath is a collection of mathematical structures and proofs written in
 Jihoop. Try the examples in your browser or [set up a local project](#run-locally).
@@ -71,13 +71,13 @@ statement of `xorZero(x)`.
 
 ## A panel of 64 lights
 
-[Select a group of lights](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps.jihoop#playground)
+[Select a group of lights](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps#playground)
 by putting a 1 in each matching bit of a 64-bit mask.
 With the last three lights in state `101` and mask `011`, flipping the two
 rightmost switches gives `110`. Flip the same switches again to restore `101`.
 In decimal, the program prints 5, 6 and 5.
 
-The [checked module](../algebra/lamps.jihoop) uses bitwise exclusive or
+The [checked module](../algebra/lamps.jhp) uses bitwise exclusive or
 to add in each copy of the two-element group. `bv_decide` proves cancellation
 for every pair of words. It also proves that unselected lights stay unchanged.
 Replace the second mask in `twice` with `1u64` to see why the masks must agree.
@@ -85,7 +85,7 @@ Run `jihoop test --offline lamps` in the checkout to test both claims.
 
 ## Run locally
 
-Install [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0).
+Install [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
 Skip the first two commands if you already have a project.
 
 ```sh
@@ -98,9 +98,9 @@ jihoop fetch
 The shorter `jihoop add libmath` selects the same Git URL and branch.
 
 Save the first program as `switches.jhp` next to `project.jhp` and run
-`jihoop run --offline switches.jhp`. To pin libmath 0.2.2, replace
-`branch main` with `tag v0.2.2` above. Commit `project.jhp` and
-`jihoop.lock` together.
+`jihoop run --offline switches.jhp`. Commit `project.jhp`.
+Run `jihoop fetch` again to refresh `main`. Only external Git dependencies
+get entries in `jihoop.lock`.
 
 ## Is minus one odd?
 
@@ -287,7 +287,7 @@ theorem evaluateZero(T: Space, O: RingSheaf(T), U: Open(T), x: Points(T), u: fst
 ## Updating existing proofs
 
 - Update the compiler and this package separately. Use `jihoop update libmath`
-  to advance the dependency and commit the updated `jihoop.lock`.
+  to advance the cached branch.
 - Import modules you use directly. For instance, add `data/integer.jhp`
   for `Int` when using vectors, `algebra/product.jhp` for products of
   groups when using Writer, and `foundations/univalence.jhp` for the

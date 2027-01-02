@@ -1,11 +1,11 @@
 # libmath documentation
 
-This manual uses the original Jihoop 0.30 syntax. To work with the `.jhl`
-modules, use the [Jihoop 0.32 guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
+This manual uses `.jhp` examples with Jihoop main. To work with the `.jhl`
+modules, use the [Jihoop Lambda guide](https://github.com/jihoop-lang/libmath/blob/main/LAMBDA.md).
 
 Start with the [mathematics library](math.md) to check your first proof
 and find modules under `@libmath/`. Edit the examples online or
-install [Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0)
+install [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)
 to check them locally.
 From this repository, run `export JIHOOP_DOCS="$PWD/docs"` to browse the manual
 with `jihoop doc math` and search it with `jihoop search Yoneda`.

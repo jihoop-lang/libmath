@@ -1,10 +1,9 @@
 # Original libmath JHP package
 
-The current source integration uses the recovered `.jhp` toolchain, pinned in CI
-to [Jihoop 0.33.0 candidate](https://github.com/jihoop-lang/jihoop/tree/bbb30e4bd93c099b958e2214d8534cecc19d0c50).
-The existing libmath v0.2.2 release remains unchanged. For the separate
-`.jhl` edition, use the [Jihoop Lambda guide](LAMBDA.md). The online playground
-and website build below intentionally retain their historical 0.30-era toolchain.
+CI and the [playground](site/README.md) use the `.jhp` compiler from
+[Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
+The libmath v0.2.2 release remains unchanged. For the separate `.jhl`
+edition, use the [Jihoop Lambda guide](LAMBDA.md).
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -25,10 +24,10 @@ and prove that the light returns to its starting state. Run the code in
 your browser or check it locally with Jihoop. The [lesson](docs/math.md)
 explains both proofs and shows how to ask for a hint.
 
-In the [64-light example](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps.jihoop#playground),
+In the [64-light example](https://jihoop-lang.github.io/libmath/?lang=en&example=lamps#playground),
 one machine word represents the lights and another selects the switches.
-The [historical proof](algebra/lamps.jihoop) covers every starting pattern and every selection.
-For Jihoop 0.33 use the equivalent [JHP proof](algebra/lamps.jhp) and [JHP program](examples/lamps.jhp), not the earlier `.jihoop` file.
+The [JHP proof](algebra/lamps.jhp) behind the [program](examples/lamps.jhp)
+covers every starting pattern and every selection.
 
 The library computes [π₂(S²) ≅ ℤ](docs/algebra.md), classifies
 [maps of connected circle covers](docs/covermaps.md) and constructs
@@ -40,7 +39,7 @@ using the standalone `jproof` executable.
 
 ## Use the package
 
-Use the matching [Jihoop 0.33.0 recovery toolchain](https://github.com/jihoop-lang/jihoop/blob/bbb30e4bd93c099b958e2214d8534cecc19d0c50/RECOVERY.md).
+Use [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
 From a project containing `project.jhp`, run the following commands.
 
 ```sh
@@ -50,8 +49,7 @@ jihoop fetch
 
 The shorter `jihoop add libmath` selects the same Git URL and branch.
 
-For the unchanged historical 0.2.2 source release, replace `branch main` with `tag v0.2.2` and use its documented historical toolchain.
-Commit `project.jhp` and `jihoop.lock` with your project. Existing
+Commit `project.jhp` and use `jihoop fetch` to refresh `main`. Existing
 `@libmath/` and `import libmath` paths keep working. Save the following as
 `switches.jhp` beside the project manifest.
 
@@ -70,7 +68,7 @@ println(start, once, toggle(once))
 Run `jihoop run --offline switches.jhp` to see `false true false`. Change
 `start` to `true` and try again. The theorem checks both starting states.
 Replace `by decide` with `by ?` to see the goal. If you track `main`, use
-`jihoop update libmath` to advance the pinned dependency.
+`jihoop update libmath` to refresh just this dependency.
 
 ## Explore this checkout
 
@@ -104,7 +102,7 @@ or `jihoop test --show programs/winding` to read a case. Run it with
 | `jihoop test cross` | Run Linux and WASI clients and compiler hosts on Linux | Node, QEMU, Git for fetching the toolchain |
 | `jihoop test generators` | Proof generators and independent finite calculations | None |
 | `jihoop test agda` | Independent Cubical Agda translations | Agda |
-| `jihoop ci site` | [Historical website](site/README.md), reference and playground | Jihoop 0.30, Node, Git |
+| `jihoop ci site` | [Website](site/README.md), reference and playground | Jihoop main, Node, Git |
 
 The original modules and their documentation were split from
 [jihoop](https://github.com/jihoop-lang/jihoop). The history records

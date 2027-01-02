@@ -267,7 +267,7 @@ function select(button, navigating = false) {
   examples.forEach(el => el.setAttribute('aria-pressed', String(el === button)))
   if (button) moreExamples.value = ''
   const id = button?.dataset.file ?? moreExamples.value
-  const filename = id.endsWith('.jihoop') ? id : id + '.jhp'
+  const filename = id + '.jhp'
   // Visiting another section with the same example must leave the cursor,
   // active run and output alone.
   if (navigating && current === 'examples/' + filename) return
@@ -304,7 +304,8 @@ $('#restore').onclick = () => {
   loadSource()
 }
 function linkedExample() {
-  const requested = parameter('example')
+  const example = parameter('example')
+  const requested = example === 'lamps.jihoop' ? 'lamps' : example
   const option = [...moreExamples.options].find(o => o.value === requested && !o.disabled)
   if (option) {
     moreExamples.value = option.value

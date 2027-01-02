@@ -5,13 +5,13 @@
 Machine-checked mathematics for [Jihoop](https://github.com/jihoop-lang/jihoop), from cubical foundations and algebra to topology and derived geometry.
 
 The primary package uses Jihoop's original `.jhp` language and `project.jhp`.
-CI pins the [Jihoop 0.33.0 recovery candidate](https://github.com/jihoop-lang/jihoop/tree/bbb30e4bd93c099b958e2214d8534cecc19d0c50) by its exact source commit.
+CI builds the compiler and standard library from [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
 The independent [Jihoop Lambda](https://github.com/jihoop-lang/jihoop-lambda) edition
 and historical Aleph `.jihoop` sources are preserved in this checkout.
 
 ## Try a proof with Jihoop
 
-Use the matching 0.33.0 toolchain (see the pinned [compiler's build instructions](https://github.com/jihoop-lang/jihoop/blob/bbb30e4bd93c099b958e2214d8534cecc19d0c50/RECOVERY.md))
+Build the [compiler from main](https://github.com/jihoop-lang/jihoop/tree/main)
 and add its executable directory to your `PATH`.
 
 ```sh
@@ -33,9 +33,8 @@ proof replay with a matching `jproof`, and optional generator and cross-target t
 
 ## Jihoop Lambda edition
 
-The native `.jhl` edition remains available: 1,646 library modules, 321
-proof files and seven runnable programs. Use the independent Lambda toolchain,
-not the 0.33 `.jhp` compiler, for this edition.
+The native `.jhl` edition includes 1,646 library modules, 321 proof files and
+seven runnable programs. Use the independent Lambda toolchain for this edition.
 
 ```sh
 jihoop run examples/vote.jhl -- 1011 1110 0010
@@ -51,11 +50,10 @@ See [the Lambda guide](LAMBDA.md) for its project format, library imports and ex
 ## Releases and the online manual
 
 The published [libmath 0.2.2 release](https://github.com/jihoop-lang/libmath/releases/tag/v0.2.2)
-and its tags and assets are unchanged; the current source integration does not create a new libmath release.
-The [English manual](https://jihoop-lang.github.io/libmath/docs/),
+and its tags and assets are unchanged. The [site builder](site/builder/project.jhp)
+uses the `main` branches of Jihoop and Folio for the
+[English manual](https://jihoop-lang.github.io/libmath/docs/),
 [한국어 문서](https://jihoop-lang.github.io/libmath/docs/ko/) and
-[historical playground](https://jihoop-lang.github.io/libmath/?example=switches#playground)
-continue to use the existing Jihoop 0.30-era website toolchain, including the earlier
-`.jihoop` lamp example. The browser environment is not the 0.33.0 compiler.
+[playground](https://jihoop-lang.github.io/libmath/?example=switches#playground).
 
 [The Jihoop Project](https://jihoop-lang.github.io/) · [Apache 2.0](LICENSE)

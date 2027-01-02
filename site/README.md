@@ -28,14 +28,11 @@ link back to the editor. Program output stays plain text.
 
 ## Build and test
 
-This website intentionally retains the earlier Wasm compiler and Aleph `.jihoop`
-playground examples. The primary library source tests use recovered Jihoop 0.33;
-the online playground still demonstrates the historic 0.30-era toolchain.
-
-Run from the repository root on Linux with
-[Jihoop 0.30.0](https://github.com/jihoop-lang/jihoop/releases/tag/v0.30.0),
-Git, gzip and a recent Node.js. The first build downloads the [locked versions](builder/jihoop.lock)
-of Jihoop and Folio. Set `FOLIO_DIR` to try a local checkout of Folio.
+Use [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main), Git and a recent Node.js
+on Linux. The [builder](builder/project.jhp) fetches Jihoop and Folio from `main`.
+It builds the WebAssembly compiler and packages the `.jhp` examples. To try a
+local Folio checkout, fetch its dependencies first and set `FOLIO_DIR`.
+Run these commands from the repository root.
 
 ```sh
 jihoop ci site

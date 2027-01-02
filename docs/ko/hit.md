@@ -197,7 +197,7 @@ def lift[A: Type, B: Type](f: A -> B, proof: IsProp(B), t: Mere(A)) -> B {
 
 ## 계산과 적용 범위
 
-여기 있는 예제는 [고정한 컴파일러](../../site/builder/jihoop.lock)에서 검사할 수 있습니다.
+여기 있는 예제는 [빌더에서 선택한 컴파일러](../../site/builder/project.jhp)에서 검사할 수 있습니다.
 Jihoop의 [우주 다형 선언](https://github.com/jihoop-lang/jihoop/blob/v0.26.0/examples/large_families.jhp)과
 [고차 재귀 필드](https://github.com/jihoop-lang/jihoop/blob/v0.26.0/examples/higher_fields.jhp) 예제도 참고하세요.
 
